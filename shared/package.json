@@ -1,0 +1,20 @@
+{
+  "name": "@intake/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure TypeScript domain: definitions, engines, ports, DTO types. Imports nothing.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "lint:definitions": "node ../tools/run-or-stub.mjs optional T03 scripts/lint-definitions.ts"
+  },
+  "devDependencies": {
+    "fast-check": "^4.11.0"
+  }
+}

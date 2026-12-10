@@ -1,0 +1,132 @@
+// The one authority for transitions (ARCH "One authority for transitions"). Pure: the server calls it before
+// every write and the browser calls it to explain why a button is disabled.
+import type { StageId, Transition } from '../../definitions/types.ts';
+import type { AuthContext, HistoryEvent } from '../../ports/models.ts';
+import { omit } from './omit.ts';
+import { unmetReasons } from './requirements.ts';
+import { actorMayRun } from './roles.ts';
+import { currentAnswersHash, routingOf } from './state.ts';
+import type {
+  ApplyContext,
+  DomainReviewState,
+  Refusal,
+  TransitionDecision,
+  TransitionInput,
+  WorkflowEngineDef,
+  WorkflowSubmission,
+} from './types.ts';
+
+const refuse = (code: Refusal['code'], ...reasons: string[]): Refusal => ({ allowed: false, code, reasons });
+
+const stageLabel = (def: WorkflowEngineDef, id: StageId): string => def.workflow.stages.find((s) => s.id === id)?.label ?? id;
+
+function roleNames(t: Transition): string {
+  return t.roles.map((r) => (r === 'submitter' ? 'the person who submitted the request' : r === 'ba' ? 'a business analyst' : r === 'admin' ? 'an administrator' : `a ${r.slice(7)} reviewer`)).join(' or ');
+}
+
+export function evaluateTransition(
+  def: WorkflowEngineDef,
+  sub: WorkflowSubmission,
+  actor: AuthContext,
+  transitionId: string,
+  input: TransitionInput = {},
+): TransitionDecision {
+  const t = def.workflow.transitions.find((x) => x.id === transitionId);
+  if (!t) return refuse('WRONG_STAGE', `"${transitionId}" is not a step this request type has.`);
+  if (!actorMayRun(actor, t, sub)) return refuse('WRONG_ROLE', `Only ${roleNames(t)} can do "${t.label}".`);
+  if (!t.from.includes(sub.stage)) {
+    return refuse('WRONG_STAGE', `"${t.label}" is not available while the request is in "${stageLabel(def, sub.stage)}". It applies to: ${t.from.map((s) => stageLabel(def, s)).join(', ')}.`);
+  }
+  let toStage: StageId;
+  if (typeof t.to === 'string') toStage = t.to;
+  else if (sub.previousStage !== undefined) toStage = sub.previousStage;
+  else return refuse('REQUIREMENT_UNMET', 'There is no earlier stage to go back to.');
+
+  const reasons = t.requires.flatMap((r) => unmetReasons(def, sub, r));
+  if (reasons.length > 0) return refuse('REQUIREMENT_UNMET', ...reasons);
+  if (t.reason === 'required' && (input.reason === undefined || input.reason.trim() === '')) {
+    return refuse('REASON_REQUIRED', `Give a reason for "${t.label}".`);
+  }
+  return { allowed: true, transition: t, toStage };
+}
+
+export type ApplyTransitionResult =
+  | { ok: true; submission: WorkflowSubmission; event: HistoryEvent }
+  | ({ ok: false } & Refusal);
+
+/** What undo needs to put back, stored on the event. */
+export interface TransitionUndoSnapshot {
+  previousStage?: StageId | undefined;
+  stageEnteredAt: string;
+  routing?: WorkflowSubmission['routing'];
+  hadRouting: boolean;
+}
+
+/**
+ * Evaluates, then returns the next aggregate and the history event, with the declared effects applied.
+ * Version bumps and persistence belong to the caller (optimistic lock), not to this function.
+ */
+export function applyTransition(
+  def: WorkflowEngineDef,
+  sub: WorkflowSubmission,
+  actor: AuthContext,
+  transitionId: string,
+  input: TransitionInput,
+  ctx: ApplyContext,
+): ApplyTransitionResult {
+  const d = evaluateTransition(def, sub, actor, transitionId, input);
+  if (!d.allowed) return { ok: false, ...d };
+  const { transition: t, toStage } = d;
+  let next: WorkflowSubmission = {
+    ...sub,
+    stage: toStage,
+    previousStage: sub.stage,
+    stageEnteredAt: ctx.now,
+    updatedAt: ctx.now,
+  };
+  const snapshot: TransitionUndoSnapshot = {
+    ...(sub.previousStage !== undefined ? { previousStage: sub.previousStage } : {}),
+    stageEnteredAt: sub.stageEnteredAt,
+    ...(sub.routing ? { routing: sub.routing } : {}),
+    hadRouting: sub.routing !== undefined,
+  };
+  for (const effect of t.effects ?? []) {
+    if (effect === 'computeRouting') next = { ...next, routing: { results: routingOf(def, sub).results, computedAt: ctx.now } };
+    else if (effect === 'openDomainReviews') next = { ...next, domainReviews: openReviews(def, sub, ctx.now) };
+    else if (effect === 'closeDomainReviews') next = { ...next, domainReviews: sub.domainReviews.map((r) => ({ ...r, closedAt: ctx.now })) };
+    else if (effect === 'assignReference') {
+      if (next.reference === undefined) {
+        if (ctx.reference === undefined) throw new Error('applyTransition: "assignReference" needs ctx.reference.');
+        next = { ...next, reference: ctx.reference };
+      }
+    }
+  }
+  const reason = input.reason?.trim();
+  const event: HistoryEvent = {
+    id: ctx.eventId,
+    submissionId: sub.id,
+    typeId: sub.typeId,
+    at: ctx.now,
+    actor: { oid: actor.oid, name: actor.name },
+    action: t.id,
+    fromStage: sub.stage,
+    toStage,
+    ...(reason ? { reason } : {}),
+    visibility: 'all',
+    detail: { transitionId: t.id, reasonVisibleToSubmitter: t.reasonVisibleToSubmitter, undoable: t.undoable, before: snapshot },
+  };
+  return { ok: true, submission: next, event };
+}
+
+/** One review per routed domain. A current sign-off is kept; a stale one is flagged for re-review. */
+function openReviews(def: WorkflowEngineDef, sub: WorkflowSubmission, now: string): DomainReviewState[] {
+  const hash = currentAnswersHash(def, sub);
+  return routingOf(def, sub).routedDomains.map((domain): DomainReviewState => {
+    const old = sub.domainReviews.find((r) => r.domain === domain);
+    if (!old) return { domain, status: 'awaiting', openedAt: now };
+    const rest = omit(old, 'closedAt');
+    if (old.status === 'signedOff') return { ...rest, status: old.answersHash === hash ? 'signedOff' : 'needsReReview' };
+    return rest;
+  });
+}
+

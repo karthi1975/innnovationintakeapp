@@ -1,0 +1,22 @@
+{
+  "name": "@intake/infra",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AWS CDK app.",
+  "scripts": {
+    "cdk:synth": "node ../tools/run-or-stub.mjs required T33 bin/app.ts -- cdk synth -c stage=dev",
+    "cdk:diff": "node ../tools/run-or-stub.mjs required T33 bin/app.ts -- cdk diff -c stage=dev",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest",
+    "test:run": "vitest run"
+  },
+  "dependencies": {
+    "@intake/shared": "*",
+    "aws-cdk-lib": "^2.278.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "aws-cdk": "^2.1150.0"
+  }
+}

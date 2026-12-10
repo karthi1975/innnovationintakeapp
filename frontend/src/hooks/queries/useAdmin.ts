@@ -1,0 +1,106 @@
+/**
+ * The admin screens' data: the catalog, one type's draft, the diff against the published version, the
+ * server's checks, publish, discard and the version history. Edits are not here: the editor sends them one by
+ * one with `useDraftEditor`, because each one needs the revision the last one returned.
+ */
+import type { AdminLintResponse, CreateTypeRequest, ExplainRequest, PublishRequest } from '@intake/shared/api/admin';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { adminService } from '../../services/adminService.ts';
+import { TYPES_QUERY_KEY } from './useTypes.ts';
+
+export const ADMIN_TYPES_KEY = ['admin', 'types'] as const;
+export const ADMIN_DRAFT_KEY = (typeId: string) => ['admin', 'draft', typeId] as const;
+export const ADMIN_DIFF_KEY = (typeId: string, revision: number | undefined) => ['admin', 'diff', typeId, revision ?? 'none'] as const;
+export const ADMIN_VERSIONS_KEY = (typeId: string) => ['admin', 'versions', typeId] as const;
+export const ADMIN_VERSION_KEY = (typeId: string, version: number | null | undefined) => ['admin', 'version', typeId, version ?? 'none'] as const;
+
+export function useAdminTypes() {
+  return useQuery({ queryKey: ADMIN_TYPES_KEY, queryFn: adminService.listTypes, staleTime: 10_000 });
+}
+
+export function useCreateType() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateTypeRequest) => adminService.createType(body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ADMIN_TYPES_KEY });
+      void qc.invalidateQueries({ queryKey: TYPES_QUERY_KEY });
+    },
+  });
+}
+
+/** The draft of one type, or `draft: null` when none is open. */
+export function useAdminDraft(typeId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ADMIN_DRAFT_KEY(typeId ?? ''),
+    queryFn: () => adminService.getDraft(typeId ?? ''),
+    enabled: enabled && typeId !== undefined && typeId !== '',
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useOpenDraft(typeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => adminService.openDraft(typeId),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ADMIN_DRAFT_KEY(typeId) }),
+  });
+}
+
+/** What the draft changes against the published version. Read again whenever the draft's revision moves. */
+export function useDraftDiff(typeId: string, revision: number | undefined) {
+  return useQuery({
+    queryKey: ADMIN_DIFF_KEY(typeId, revision),
+    queryFn: () => adminService.diff(typeId),
+    enabled: revision !== undefined,
+    staleTime: Infinity,
+  });
+}
+
+/** The server's checks (the authority: it also knows the earlier versions and runs the routing examples). */
+export function useServerLint(typeId: string) {
+  return useMutation<AdminLintResponse>({ mutationFn: () => adminService.lint(typeId) });
+}
+
+export function useExplainOnServer(typeId: string) {
+  return useMutation({ mutationFn: (body: ExplainRequest) => adminService.explain(typeId, body) });
+}
+
+export function usePublish(typeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PublishRequest) => adminService.publish(typeId, body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin'] });
+      void qc.invalidateQueries({ queryKey: TYPES_QUERY_KEY });
+    },
+  });
+}
+
+export function useDiscard(typeId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => adminService.discard(typeId),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
+export function useVersions(typeId: string | undefined) {
+  return useQuery({
+    queryKey: ADMIN_VERSIONS_KEY(typeId ?? ''),
+    queryFn: () => adminService.versions(typeId ?? ''),
+    enabled: typeId !== undefined && typeId !== '',
+    staleTime: 10_000,
+  });
+}
+
+/** One published version with its diff against the one before. A published version never changes. */
+export function useVersion(typeId: string | undefined, version: number | null | undefined) {
+  return useQuery({
+    queryKey: ADMIN_VERSION_KEY(typeId ?? '', version),
+    queryFn: () => adminService.version(typeId ?? '', version ?? 0),
+    enabled: typeId !== undefined && typeId !== '' && typeof version === 'number',
+    staleTime: Infinity,
+  });
+}

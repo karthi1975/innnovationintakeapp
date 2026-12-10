@@ -1,0 +1,106 @@
+// The ARCH "Authorization" table as data (role x action). `can()` in policy.ts implements the same rules;
+// the matrix test encodes the table a second time and checks both. The backend route sweep reads this file.
+
+export const PERSONAS = [
+  'unauthenticated',
+  'submitterOwn',
+  'submitterOther',
+  'ba',
+  'reviewerOwnDomain',
+  'reviewerOtherDomain',
+  'admin',
+] as const;
+export type Persona = (typeof PERSONAS)[number];
+
+export const POLICY_ACTIONS = [
+  'me',
+  'createDraft',
+  'listMine',
+  'readSubmission',
+  'saveAnswers',
+  'confirmCarried',
+  'transition',
+  'undo',
+  'assignRequest',
+  'assignOwnDomainReview',
+  'routingOverride',
+  'flagMisrouted',
+  'resolveFlag',
+  'stageQueue',
+  'domainQueue',
+  'signOff',
+  'attachFile',
+  'downloadAttachment',
+  'removeAttachment',
+  'exportRequest',
+  'exportQueue',
+  'aiPrefill',
+  'aiStaffTask',
+  'editFollowUp',
+  'aiDomainScore',
+  'decideSuggestion',
+  'dashboard',
+  'editDefinition',
+  'moveDefinitionVersion',
+] as const;
+export type PolicyAction = (typeof POLICY_ACTIONS)[number];
+
+/**
+ * `unauthenticated` = 401, `forbidden` = 403, `allow` = yes (with `when` if conditional: a wrong stage or
+ * missing reason then gives a 409 with reasons), `na` = the table's "-" (the persona cannot meet the resource).
+ */
+export interface Cell {
+  v: 'allow' | 'forbidden' | 'unauthenticated' | 'na';
+  when?: string;
+}
+
+export interface MatrixRow {
+  action: PolicyAction;
+  /** The table's wording, for the route sweep and docs. */
+  label: string;
+  cells: Record<Persona, Cell>;
+}
+
+const Y: Cell = { v: 'allow' };
+const F: Cell = { v: 'forbidden' };
+const U: Cell = { v: 'unauthenticated' };
+const NA: Cell = { v: 'na' };
+const W = (when: string): Cell => ({ v: 'allow', when });
+
+const row = (action: PolicyAction, label: string, c: [Cell, Cell, Cell, Cell, Cell, Cell, Cell]): MatrixRow => ({
+  action,
+  label,
+  cells: Object.fromEntries(PERSONAS.map((p, i) => [p, c[i] as Cell])) as Record<Persona, Cell>,
+});
+
+export const MATRIX: readonly MatrixRow[] = [
+  row('me', '/me, types, published definition, attention list (own)', [U, Y, Y, Y, Y, Y, Y]),
+  row('createDraft', 'Create draft (needs a published version, else 409 TYPE_NOT_AVAILABLE)', [U, Y, NA, Y, Y, Y, Y]),
+  row('listMine', 'List mine; mark decision seen', [U, Y, NA, Y, Y, Y, Y]),
+  row('readSubmission', 'Read submission / history / find by reference', [U, Y, F, Y, W('routed and reviews opened'), F, Y]),
+  row('saveAnswers', 'Save answers', [U, W('round1 in draft/moreInfo; infoResponse and sent follow-ups in moreInfo'), F, W('per stage editable'), F, F, W('as BA, plus correction with a reason')]),
+  row('confirmCarried', 'Confirm a carried-forward value', [U, F, F, Y, F, F, Y]),
+  row('transition', 'Transition', [U, W('submit, withdraw, respondInfo'), F, W('per workflow roles'), F, F, W('as BA, plus reopen')]),
+  row('undo', 'Undo own transition (D-26)', [U, F, F, W('same actor, reason, no later event'), F, F, W('same rule')]),
+  row('assignRequest', 'Assign request (D-37, D-45)', [U, F, F, Y, F, F, Y]),
+  row('assignOwnDomainReview', 'Assign own-domain review to self (D-45)', [U, F, F, F, Y, F, F]),
+  row('routingOverride', 'Routing override / Innovation manual decision', [U, F, F, W('in assessment, reason required'), F, F, Y]),
+  row('flagMisrouted', 'Flag as misrouted (D-37)', [U, F, F, F, Y, F, F]),
+  row('resolveFlag', 'Resolve misroute flag', [U, F, F, Y, F, F, Y]),
+  row('stageQueue', 'Stage queue', [U, F, F, Y, F, F, Y]),
+  row('domainQueue', 'Domain queue d', [U, F, F, Y, Y, F, Y]),
+  row('signOff', 'Sign off / withdraw with reason (D-27)', [U, F, F, F, W('while signOffOpen'), F, F]),
+  row('attachFile', 'Attach file (D-42)', [U, W('draft/moreInfo'), F, W('non-terminal'), W('if routed, domainReview/governance'), F, W('non-terminal')]),
+  row('downloadAttachment', 'Download attachment', [U, Y, F, Y, W('if routed and reviews opened'), F, Y]),
+  row('removeAttachment', 'Remove attachment (D-42)', [U, W('own upload, before the next stage change'), F, W('any, with reason'), W('own upload, before the next stage change'), F, W('any, with reason')]),
+  row('exportRequest', 'Export request (own projection)', [U, Y, F, Y, W('if readable'), F, Y]),
+  row('exportQueue', 'Export queue (list columns only, D-47)', [U, W('own My-submissions list'), NA, Y, W('own domain queue'), F, Y]),
+  row('aiPrefill', 'AI prefill', [U, W('draft/moreInfo'), F, F, F, F, F]),
+  row('aiStaffTask', 'AI routingFacts / committeeSummary / followUps', [U, F, F, Y, F, F, Y]),
+  row('editFollowUp', 'Edit an AI-proposed follow-up (no from-scratch, D-44)', [U, F, F, Y, F, F, Y]),
+  row('aiDomainScore', 'AI domainScore d', [U, F, F, W('request'), W('request + decide'), F, W('request')]),
+  row('decideSuggestion', 'Decide suggestion', [U, W('own prefill'), F, W('facts, summary, follow-ups'), W('own-domain scores'), F, W('facts, summary, follow-ups')]),
+  row('dashboard', 'Dashboard (D-36)', [U, F, F, Y, Y, Y, Y]),
+  row('editDefinition', 'Definition editor and request-type creation (D-30)', [U, F, F, F, F, F, Y]),
+  row('moveDefinitionVersion', 'Move a request to another definition version (D-28)', [U, F, F, F, F, F, W('with reason')]),
+];

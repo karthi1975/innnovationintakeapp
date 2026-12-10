@@ -1,0 +1,141 @@
+// The worker: runs one queued job. Called by the queue (in process locally, SQS in the cloud), at least once.
+// A repeat of a job that is no longer queued does nothing. Whatever happens, the lock is released and
+// the job ends `succeeded` or `failed`; the request's answers are never written here.
+import { LlmError, type AiErrorCode } from '@intake/shared/ports/errors';
+import { safeId, type MetadataEvent, type SafeId } from '@intake/shared/ports/logger';
+import type { AiJob, AiJobStatus, AiSuggestion } from '@intake/shared/ports/ai';
+import { ConflictError } from '@intake/shared/ports/errors';
+import type { HistoryEvent } from '@intake/shared/ports/models';
+import { buildPrefillRequest, dropUnsupportedFollowUps, interpretPrefill, prefillTargets, PREFILL_PROMPT_VERSION } from '../../ai/tasks/prefill.ts';
+import { suggestionId } from '../../ai/suggestionIds.ts';
+import { loadSubmission } from '../submissions/access.ts';
+import type { AiDeps } from './deps.ts';
+
+const trySafe = (value: string): SafeId | undefined => {
+  try {
+    return safeId(value.replace(/@/g, '.'));
+  } catch {
+    return undefined;
+  }
+};
+
+function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succeeded' | 'failed', extra: Partial<AiJob>): void {
+  const id = trySafe(job.id);
+  if (!id) return;
+  const model = extra.model !== undefined ? trySafe(extra.model) : undefined;
+  const promptVersion = extra.promptVersion !== undefined ? trySafe(extra.promptVersion) : undefined;
+  const event: MetadataEvent = {
+    kind: 'aiJob',
+    task: job.task,
+    jobId: id,
+    outcome,
+    ...(extra.errorCode !== undefined ? { errorCode: extra.errorCode } : {}),
+    ...(model ? { model } : {}),
+    ...(promptVersion ? { promptVersion } : {}),
+    ...(extra.tokensIn !== undefined ? { tokensIn: extra.tokensIn } : {}),
+    ...(extra.tokensOut !== undefined ? { tokensOut: extra.tokensOut } : {}),
+    ...(extra.dropped !== undefined ? { dropped: extra.dropped } : {}),
+    ...(extra.latencyMs !== undefined ? { latencyMs: extra.latencyMs } : {}),
+  };
+  try {
+    deps.logger[level](event);
+  } catch {
+    /* logging never throws */
+  }
+}
+
+/** The job as stored once it ends: the text it worked on is gone. */
+function ended(job: AiJob, fields: Partial<AiJob>): AiJob {
+  const { inputText: _text, ...rest } = job;
+  void _text;
+  return { ...rest, ...fields };
+}
+
+export async function runAiJob(deps: AiDeps, message: { submissionId: string; jobId: string }): Promise<void> {
+  const job = await deps.aiJobs.getJob(message.submissionId, message.jobId);
+  if (!job || job.status !== 'queued') return; // a repeat delivery, or nothing to do
+
+  // Only one delivery gets queued -> running; a repeat of the message (at-least-once) stops here.
+  if (!(await moveJob(deps, { ...job, status: 'running' }, 'queued'))) return;
+  try {
+    const { ws, def } = await loadSubmission(deps, job.submissionId);
+    const config = def.aiTasks.find((c) => c.kind === job.task);
+    if (job.task !== 'prefill' || !config) throw new Error('task not available');
+    // Queued while the request was in a stage that offers this help, landing after it moved on: no model call, no suggestions.
+    if (!config.stages.includes(ws.stage)) throw new Error('stage no longer offers this task');
+    const narrative = job.inputText ?? '';
+    const { request, keys } = buildPrefillRequest({ targets: prefillTargets(def, config), narrative, mode: deps.aiResponseFormat });
+
+    const result = await deps.llm.generate(request);
+    const interpreted = interpretPrefill(result.json, keys, narrative);
+    // A follow-up is suggested only where the person would see it (D-54), judged on the answers saved now.
+    const supported = dropUnsupportedFollowUps({ kept: interpreted.kept, def, saved: ws.answers });
+    const kept = supported.kept;
+    const dropped = interpreted.dropped + supported.dropped;
+
+    const suggestions: AiSuggestion[] = kept.map((payload, i) => ({
+      id: suggestionId(job.id, i + 1),
+      submissionId: job.submissionId,
+      jobId: job.id,
+      task: job.task,
+      payload,
+      verified: true, // an unverified quote is dropped above, never stored
+    }));
+    await deps.aiSuggestions.putMany(suggestions);
+    await deps.aiSuggestions.supersedePending(ws.id, job.task, job.id);
+
+    const meta = {
+      model: result.model,
+      promptVersion: PREFILL_PROMPT_VERSION,
+      tokensIn: result.usage.inputTokens,
+      tokensOut: result.usage.outputTokens,
+      dropped,
+      latencyMs: result.latencyMs,
+    };
+    if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...meta }), 'running')) {
+      emit(deps, 'info', job, 'succeeded', meta);
+      await recordGenerated(deps, ws, job, meta);
+    }
+  } catch (error) {
+    const errorCode: AiErrorCode = error instanceof LlmError ? error.errorCode : 'unavailable';
+    if (await moveJob(deps, ended(job, { status: 'failed', finishedAt: deps.clock.now(), errorCode }), 'running')) emit(deps, 'warn', job, 'failed', { errorCode });
+  } finally {
+    // Only this job's own lock: if it expired and another job took it, that one stays.
+    await deps.aiJobs.releaseLock(job.submissionId, job.task, job.domain, job.id);
+  }
+}
+
+/** One conditional job write. False when the job was no longer in the state this worker expected (a repeat or a late worker). */
+async function moveJob(deps: AiDeps, next: AiJob, expected: AiJobStatus): Promise<boolean> {
+  try {
+    await deps.aiJobs.updateJob(next, expected);
+    return true;
+  } catch (error) {
+    if (error instanceof ConflictError) return false;
+    throw error;
+  }
+}
+
+/**
+ * The request's history shows that AI produced suggestions: metadata only (task, model, prompt version, tokens, who asked),
+ * never text. It is a separate event item and does not touch the request's version, so a person typing is never made to
+ * conflict by a job finishing. A failed write here never changes the job's outcome.
+ */
+async function recordGenerated(deps: AiDeps, ws: { id: string; typeId: string }, job: AiJob, meta: { model: string; promptVersion: string; tokensIn: number; tokensOut: number; dropped: number }): Promise<void> {
+  const event: HistoryEvent = {
+    id: deps.ids.ulid(),
+    submissionId: ws.id,
+    typeId: ws.typeId,
+    at: deps.clock.now(),
+    actor: { oid: 'system:ai', name: 'AI assistant' },
+    action: 'ai.generated',
+    ...(job.domain !== undefined ? { domain: job.domain } : {}),
+    visibility: 'staff',
+    detail: { task: job.task, jobId: job.id, model: meta.model, promptVersion: meta.promptVersion, tokensIn: meta.tokensIn, tokensOut: meta.tokensOut, dropped: meta.dropped, requestedBy: job.requestedBy },
+  };
+  try {
+    await deps.submissionWriter.appendEvent(ws.id, event);
+  } catch {
+    /* the job succeeded; a missing history line is not worth failing it */
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "//": "Optional hardening. Frontmatter 'tools' lists which tools an agent may call,",
+  "//2": "but it cannot stop a permitted Bash call from writing files or mutating cloud",
+  "//3": "resources. If you want hard enforcement (e.g. QA truly cannot mutate source,",
+  "//4": "and no agent can deploy or tear down AWS infra unattended), add deny/ask rules",
+  "//5": "here and rename to settings.json. Keep these in sync with what agents need.",
+  "permissions": {
+    "deny": [
+      "Bash(rm -rf*)",
+      "Bash(git push*)",
+      "Bash(cdk destroy*)",
+      "Bash(aws * delete*)",
+      "Bash(aws dynamodb delete-table*)"
+    ],
+    "ask": [
+      "Bash(git commit*)",
+      "Bash(cdk deploy*)",
+      "Bash(npm run deploy*)",
+      "Bash(./scripts/deploy*)"
+    ]
+  }
+}

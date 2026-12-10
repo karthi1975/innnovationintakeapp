@@ -1,0 +1,82 @@
+// Shapes shared by the pipeline, the local server and (later) the Lambda entry points. `HttpEvent`
+// is a structural subset of the API Gateway proxy event, so a real event can be passed unchanged.
+import type { ZodType } from 'zod';
+import type { Capabilities } from '@intake/shared/api/me';
+import type {
+  AiJobStore,
+  AttentionReader,
+  Authenticator,
+  AuthContext,
+  Clock,
+  DefinitionProvider,
+  DefinitionStore,
+  IdGenerator,
+  JobQueue,
+  LlmClient,
+  MetadataLogger,
+  SubmissionReader,
+  SubmissionWriter,
+  SuggestionStore,
+} from '@intake/shared/ports/index';
+
+export interface HttpEvent {
+  httpMethod: string;
+  path: string;
+  headers: Readonly<Record<string, string | undefined>>;
+  queryStringParameters?: Readonly<Record<string, string | undefined>> | null;
+  pathParameters?: Readonly<Record<string, string | undefined>> | null;
+  body?: string | null;
+}
+
+export interface HttpResult {
+  statusCode: number;
+  headers: Record<string, string>;
+  body: string;
+}
+
+/** Everything a route may use. Lambda and the local server differ only in what they pass here. */
+export interface HandlerDeps {
+  authenticator: Authenticator;
+  logger: MetadataLogger;
+  clock: Clock;
+  ids: IdGenerator;
+  definitions: DefinitionProvider;
+  definitionStore: DefinitionStore;
+  submissionReader: SubmissionReader;
+  submissionWriter: SubmissionWriter;
+  attention: AttentionReader;
+  capabilities: Capabilities;
+  /** AI (ARCH "AI job design"). The model is the real endpoint, or a client that fails `not_configured`. */
+  aiJobs: AiJobStore;
+  aiSuggestions: SuggestionStore;
+  jobQueue: JobQueue;
+  llm: LlmClient;
+  /** Structured-output mode, chosen by configuration (ADR-8), never switched at run time. */
+  aiResponseFormat: 'json_schema' | 'json_object';
+}
+
+export interface RouteContext<P = undefined, Q = undefined, B = undefined> {
+  actor: AuthContext;
+  deps: HandlerDeps;
+  input: { params: P; query: Q; body: B };
+}
+
+/**
+ * A route: validation schemas and one use-case call. Method, path, role gate and policy action
+ * come from the manifest entry with the same `id`, so there is one list of routes.
+ */
+export interface Route {
+  /** Matches `ManifestEntry.id`; also the `route` field of the metadata logs. */
+  id: string;
+  schema?: { params?: ZodType; query?: ZodType; body?: ZodType };
+  run(ctx: RouteContext<unknown, unknown, unknown>): Promise<HttpResult>;
+}
+
+/** Typed constructor: the schemas fix the input types seen by `run`. */
+export function defineRoute<P = undefined, Q = undefined, B = undefined>(route: {
+  id: string;
+  schema?: { params?: ZodType<P>; query?: ZodType<Q>; body?: ZodType<B> };
+  run(ctx: RouteContext<P, Q, B>): Promise<HttpResult>;
+}): Route {
+  return route as unknown as Route;
+}

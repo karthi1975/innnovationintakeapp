@@ -1,0 +1,464 @@
+/**
+ * The analyst's workspace for one request (D-22, D-25, D-41, D-45, D-46, D-55). One screen, one job:
+ *   - a compact header: reference, title, stage, assignee, save status;
+ *   - above the work, only what needs attention: open misroute flags, the undo for the analyst's own last step;
+ *   - the work: carried-forward proposals to confirm, then the stage's questions in the many-questions layout
+ *     with a section outline (questions and sections appear and hide as the definition's conditions say);
+ *   - the rail: next steps (the one primary action), routing with reasons, and what the submitter said.
+ *
+ * Who sees what is said once, in the header, and on each answer: an answer is private until it is marked
+ * answered, and the submitter sees only the answers that were marked (D-25, D-41).
+ * HCI: Perceptibility (stage, owner, save status, privacy), Constraints (a blocked step says why), Tolerance
+ * (undo, a reason for every consequential step), Learned helplessness (a stale request says so and offers Reload).
+ */
+import { Text, makeStyles } from '@fluentui/react-components';
+import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
+import type { CarriedItem, WorkspaceView } from '@intake/shared/api/workspace';
+import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
+import { isAnswered } from '@intake/shared/engine/answers/index';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar } from '../../components/common/index.ts';
+import { AppSaveStatus } from '../../components/layout/AppSaveStatus.tsx';
+import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
+import type { FormDefinition } from '../../components/renderer/types.ts';
+import { AppAnswerList, AppCarriedForward, AppPanel, AppReasonDialog, AppWorkspaceSteps } from '../../components/reviewer/index.ts';
+import { AppRoutingPanel } from '../../components/routing/index.ts';
+import { SaveProblems } from '../../components/submission/SaveProblems.tsx';
+import { MoveVersionDialog } from '../../components/admin/MoveVersionDialog.tsx';
+import { isAdmin, useMe } from '../../hooks/queries/useMe.ts';
+import { WORKSPACE_VIEW_KEY, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
+import { useAutosave } from '../../hooks/useAutosave.ts';
+import { toApiFailure } from '../../services/submissionService.ts';
+import { brand } from '../../theme/colors.ts';
+import { density, media, textStyle } from '../../theme/density.ts';
+import type { MisrouteFlagView } from '@intake/shared/api/workspace';
+
+export interface WorkspaceLoadedProps {
+  submission: StaffSubmissionResponse;
+  view: WorkspaceView;
+  definition: Definition;
+  lastStep: string | null;
+  onStep: (label: string | null) => void;
+  onReload: () => void;
+}
+
+const useStyles = makeStyles({
+  page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
+  header: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
+  title: { ...textStyle.pageTitle },
+  line: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.section, rowGap: density.gap.tight },
+  muted: { color: brand.slateGray },
+  columns: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    columnGap: density.gap.page,
+    rowGap: density.gap.section,
+    alignItems: 'start',
+    [media.wide]: { gridTemplateColumns: `minmax(0, 1fr) ${density.width.rail}` },
+  },
+  main: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, minWidth: 0 },
+  rail: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, minWidth: 0 },
+  tabs: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, margin: 0, padding: 0, listStyleType: 'none' },
+  answerNote: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.section, rowGap: density.gap.tight },
+  footer: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, ...textStyle.small, color: brand.slateGray },
+  flagActions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, paddingTop: density.gap.tight },
+});
+
+type Problem = { kind: 'changed' } | { kind: 'error'; title: string; text: string };
+
+export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep, onReload }: WorkspaceLoadedProps) {
+  const styles = useStyles();
+  const qc = useQueryClient();
+  const me = useMe();
+  const record = submission.submission;
+  const id = record.id;
+  const requestName = record.reference ?? (record.title || 'this request');
+  usePageTitle(`${requestName} ${record.title}`.trim());
+  const actions = useWorkspaceActions(id);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [flagDialog, setFlagDialog] = useState<{ flag: MisrouteFlagView; resolution: 'keep' | 'remove' } | null>(null);
+  const [undoDialog, setUndoDialog] = useState(false);
+  const [moveDialog, setMoveDialog] = useState(false);
+  const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
+  const [notPublished, setNotPublished] = useState<string | null>(null);
+
+  const editable = submission.editableViewIds;
+  const [viewId, setViewId] = useState<string | undefined>(editable[0]);
+  const auto = useAutosave({
+    submissionId: id,
+    viewId: viewId ?? '',
+    definition,
+    initialAnswers: record.answers,
+    initialVersion: Math.max(submission.version, view.version),
+  });
+  // Another action (a step, routing, confirming carried values) moved the version on: autosave follows.
+  const latest = useRef(view.version);
+  useEffect(() => {
+    latest.current = view.version;
+    if (view.version > auto.version()) auto.setVersion(view.version);
+  }, [view.version, auto]);
+
+  const formDefinition = useMemo<FormDefinition>(
+    () => ({ sections: definition.sections, questions: definition.questions, views: definition.views.map((v) => ({ ...v, contextViewIds: [] })) }),
+    [definition],
+  );
+  const byId = useMemo(() => new Map(definition.questions.map((q) => [q.id, q] as const)), [definition.questions]);
+  const activeView = definition.views.find((v) => v.id === viewId);
+  const submitterViewId = definition.workflow.stages.find((s) => s.kind === 'draft')?.editable[0]?.viewId;
+  const submitterQuestions = (definition.views.find((v) => v.id === submitterViewId)?.questionIds ?? []).map((q) => byId.get(q)).filter((q): q is Question => q !== undefined);
+
+  // ── what happened, in words ──
+  const classify = (error: unknown): Problem => {
+    const f = toApiFailure(error);
+    if (f.code === 'CONFLICT') return { kind: 'changed' };
+    return { kind: 'error', title: 'That did not work.', text: f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message };
+  };
+  const describeError = (error: unknown): string => {
+    const f = toApiFailure(error);
+    if (f.code === 'CONFLICT') {
+      setProblem({ kind: 'changed' });
+      return 'This request changed since you opened it. Close this and reload.';
+    }
+    return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message;
+  };
+  const run = async (fn: () => Promise<void>): Promise<void> => {
+    try {
+      setProblem(null);
+      await fn();
+    } catch (error) {
+      setProblem(classify(error));
+    }
+  };
+  /** The write needs everything typed to be saved first, and the version autosave holds. */
+  const settled = async (): Promise<number> => {
+    if (!(await auto.flush())) throw new Error('Your answers are not all saved yet. Use Try again beside the save status, then continue.');
+    return auto.version();
+  };
+
+  // ── the analyst's own answers: private until marked answered ──
+  const pending = new Set(view.pendingPublish);
+  const isPrivate = (qid: string): boolean => pending.has(qid) || typed.has(qid);
+  const inView = (qid: string): boolean => activeView?.questionIds.includes(qid) ?? false;
+  const visiblePending = (activeView?.questionIds ?? []).filter((q) => isPrivate(q) && isAnswered(auto.answers[q]));
+  const markAnswered = (ids: readonly string[]): Promise<void> =>
+    run(async () => {
+      await settled();
+      const answers = Object.fromEntries(ids.map((q) => [q, (auto.valueOf(q) ?? null) as AnswerValue | null]));
+      const res = await actions.commitAnswers.mutateAsync({ viewId: viewId ?? '', answers, commit: true, expectedVersion: auto.version() });
+      auto.setVersion(res.version);
+      setTyped((t) => new Set([...t].filter((q) => !ids.includes(q))));
+      const after = qc.getQueryData<WorkspaceView>(WORKSPACE_VIEW_KEY(id));
+      const stillPrivate = ids.filter((q) => after?.pendingPublish.includes(q));
+      setNotPublished(stillPrivate.length > 0 ? `${stillPrivate.length === 1 ? 'One answer is' : `${stillPrivate.length} answers are`} still not visible to the submitter. The server did not publish ${stillPrivate.length === 1 ? 'it' : 'them'}. Change the answer, then mark it answered again.` : null);
+    });
+
+  const questionFooter = (q: Question) => {
+    if (!inView(q.id) || !isAnswered(auto.answers[q.id])) return null;
+    return isPrivate(q.id) ? (
+      <div className={styles.footer}>
+        <span>Not yet visible to the submitter</span>
+        <AppButton variant="ghost" aria-label={`Mark answered: ${q.label}`} onClick={() => void markAnswered([q.id])}>
+          Mark answered
+        </AppButton>
+      </div>
+    ) : (
+      <div className={styles.footer}>
+        <span>Visible to the submitter</span>
+      </div>
+    );
+  };
+
+  // ── carried-forward proposals ──
+  const carried = view.carried.filter((c) => editable.includes(c.viewId));
+  const confirmCarried = (items: readonly CarriedItem[]): Promise<void> =>
+    run(async () => {
+      let version = await settled();
+      for (const vid of [...new Set(items.map((c) => c.viewId))]) {
+        const group = items.filter((c) => c.viewId === vid);
+        const res = await actions.confirmCarried.mutateAsync({ viewId: vid, questionIds: group.map((c) => c.targetId), expectedVersion: version });
+        version = res.version;
+        auto.setVersion(res.version);
+        for (const c of group) if (c.suggested !== undefined) auto.adopt(c.targetId, c.suggested, res.version);
+      }
+    });
+
+  // ── steps, routing, flags, undo, assignment ──
+  const routing = view.routing;
+  const routingHolds = routing.confirmation.state === 'confirmed' && routing.determined ? [] : routing.confirmation.state === 'confirmed' ? ['Routing is not decided for every domain yet.'] : routing.confirmation.reasons;
+  const runStep = async (a: { transitionId: string; label: string }, reason: string | undefined): Promise<void> => {
+    const expectedVersion = await settled();
+    const res = await actions.step.mutateAsync({ transitionId: a.transitionId, expectedVersion, ...(reason ? { reason } : {}) });
+    auto.setVersion(res.submission.version);
+    onStep(a.label);
+  };
+  const openFlags = view.misrouteFlags.filter((f) => f.status === 'open');
+  const assignedName = view.assignee?.name;
+
+  const readOnlyViews = definition.views.filter((v) => v.id !== submitterViewId && !editable.includes(v.id));
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <AppLink to="/">Work queue</AppLink>
+        <div className={styles.titleRow}>
+          <Text as="h1" className={styles.title}>
+            {`${record.reference ? `${record.reference} ` : ''}${record.title || 'Untitled idea'}`}
+          </Text>
+          <AppBadge variant="info">{view.stage.label}</AppBadge>
+        </div>
+        <div className={styles.line}>
+          <span>
+            {assignedName ? (view.assignedToMe ? 'Assigned to you' : `Assigned to ${assignedName}`) : 'Not assigned'}
+            {view.assignedToMe ? null : (
+              <>
+                {' '}
+                <AppButton
+                  variant="ghost"
+                  aria-label={`Assign ${requestName} to me`}
+                  disabledFocusable={actions.assignToMe.isPending}
+                  onClick={() =>
+                    void run(async () => {
+                      const oid = me.data?.oid;
+                      if (!oid) throw new Error('We could not tell who you are.');
+                      const res = await actions.assignToMe.mutateAsync({ oid, expectedVersion: await settled() });
+                      auto.setVersion(res.version);
+                    })
+                  }
+                >
+                  Assign to me
+                </AppButton>
+              </>
+            )}
+          </span>
+          <span className={styles.muted}>{`Submitted by ${record.submitter.name}`}</span>
+          {me.data && isAdmin(me.data.roles) ? (
+            <AppButton variant="ghost" aria-label={`Move ${requestName} to another version`} onClick={() => setMoveDialog(true)}>
+              Move to another version…
+            </AppButton>
+          ) : null}
+          {auto.status.kind === 'idle' ? null : <AppSaveStatus status={auto.status} onRetry={auto.retry} />}
+        </div>
+        <span className={styles.muted}>Your answers are saved as you go and stay private to the team until you mark them answered. The submitter sees only the answers you mark.</span>
+      </div>
+
+      <div role="status" aria-live="polite">
+        {notPublished ? (
+          <AppMessageBar intent="warning" title="Not published">
+            {notPublished}
+          </AppMessageBar>
+        ) : null}
+      </div>
+      {problem?.kind === 'changed' ? (
+        <div role="alert">
+          <AppMessageBar intent="warning" title="This request changed. Reload to see what is new.">
+            Someone else changed it after you opened it. Nothing you did was lost, and nothing was done twice.{' '}
+            <AppButton
+              variant="secondary"
+              onClick={() => {
+                setProblem(null);
+                void actions.reload().then(onReload);
+              }}
+            >
+              Reload
+            </AppButton>
+          </AppMessageBar>
+        </div>
+      ) : null}
+      {problem?.kind === 'error' ? (
+        <div role="alert">
+          <AppMessageBar intent="error" title={problem.title}>
+            {problem.text}
+          </AppMessageBar>
+        </div>
+      ) : null}
+
+      {openFlags.map((f) => (
+        <div key={f.id} role="group" aria-label={`Misroute flag: ${f.domainLabel}`}>
+          <AppMessageBar intent="warning" title={`${f.domainLabel} was flagged as misrouted by ${f.by.name}.`}>
+            {`"${f.reason}" Governance waits until you decide.`}
+            <div className={styles.flagActions}>
+              <AppButton variant="secondary" onClick={() => setFlagDialog({ flag: f, resolution: 'keep' })}>{`Keep ${f.domainLabel}…`}</AppButton>
+              <AppButton variant="secondary" onClick={() => setFlagDialog({ flag: f, resolution: 'remove' })}>{`Remove ${f.domainLabel}…`}</AppButton>
+            </div>
+          </AppMessageBar>
+        </div>
+      ))}
+
+      {view.undo.available ? (
+        <AppMessageBar intent="info" title={`You can undo "${view.undo.label ?? 'your last step'}" until something else happens on this request.`}>
+          <AppButton variant="secondary" onClick={() => setUndoDialog(true)}>
+            {`Undo ${view.undo.label ?? 'last step'}…`}
+          </AppButton>
+        </AppMessageBar>
+      ) : lastStep && view.undo.reasons.length > 0 ? (
+        <AppMessageBar intent="info" title={`You took the step "${lastStep}".`}>
+          {view.undo.reasons.join(' ')}
+        </AppMessageBar>
+      ) : null}
+
+      <div className={styles.columns}>
+        <div className={styles.main}>
+          {editable.length > 1 ? (
+            <nav aria-label="Forms for this stage">
+              <ul className={styles.tabs}>
+                {editable.map((v) => (
+                  <li key={v}>
+                    <AppButton
+                      variant="secondary"
+                      aria-current={v === viewId ? 'true' : undefined}
+                      onClick={() =>
+                        void run(async () => {
+                          await settled();
+                          setViewId(v);
+                        })
+                      }
+                    >
+                      {definition.views.find((x) => x.id === v)?.title ?? v}
+                    </AppButton>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+
+          <AppCarriedForward items={carried} questions={definition.questions} busy={actions.confirmCarried.isPending} onConfirm={(items) => void confirmCarried(items)} />
+
+          {viewId && activeView ? (
+            <>
+              <SaveProblems auto={auto} />
+              {visiblePending.length > 0 ? (
+                <div className={styles.answerNote}>
+                  <span>{`${visiblePending.length === 1 ? '1 answer is' : `${visiblePending.length} answers are`} not yet visible to the submitter.`}</span>
+                  <AppButton variant="secondary" disabledFocusable={actions.commitAnswers.isPending} onClick={() => void markAnswered(visiblePending)}>
+                    Mark all answered
+                  </AppButton>
+                </div>
+              ) : null}
+              <AppFormRenderer
+                key={viewId}
+                definition={formDefinition}
+                viewId={viewId}
+                answers={auto.answers}
+                fieldErrors={auto.fieldErrors}
+                facts={routing.facts}
+                phiWarning={me.data?.capabilities.phiWarning ?? true}
+                conflicts={auto.conflicts}
+                onResolveConflict={auto.resolveConflict}
+                onChange={(qid, value) => {
+                  setTyped((t) => new Set(t).add(qid));
+                  auto.change(qid, value);
+                }}
+                onBlur={() => void auto.flush()}
+                questionFooter={questionFooter}
+              />
+            </>
+          ) : (
+            <AppPanel title="Answers so far">
+              <span className={styles.muted}>No answers can be changed while the request is in this stage.</span>
+              {readOnlyViews.map((v) => (
+                <AppDisclosure key={v.id} title={v.title}>
+                  <AppAnswerList questions={v.questionIds.map((q) => byId.get(q)).filter((q): q is Question => q !== undefined)} answers={record.answers} empty="Nothing was answered here." />
+                </AppDisclosure>
+              ))}
+            </AppPanel>
+          )}
+        </div>
+
+        <aside className={styles.rail} aria-label="Next steps, routing and the submitter's answers">
+          <AppWorkspaceSteps
+            requestName={requestName}
+            actions={submission.actions}
+            extraBlocked={{ sendToDomains: routingHolds }}
+            transitions={definition.workflow.transitions}
+            onRun={runStep}
+            describeError={describeError}
+            onDirectError={(error) => setProblem(classify(error))}
+          />
+          <AppRoutingPanel
+            routing={routing}
+            requestName={requestName}
+            flaggedDomains={new Set(openFlags.map((f) => f.domain))}
+            describeError={describeError}
+            onDecide={async (domain, kind, routed, reason) => {
+              const expectedVersion = await settled();
+              const res = await actions.decideRouting.mutateAsync({ domain, body: { kind, routed, reason, expectedVersion } });
+              auto.setVersion(res.version);
+            }}
+            onClear={async (domain, kind, reason) => {
+              const expectedVersion = await settled();
+              const res = await actions.clearRouting.mutateAsync({ domain, body: { kind, reason, expectedVersion } });
+              auto.setVersion(res.version);
+            }}
+            onConfirm={async () => {
+              const res = await actions.confirmRouting.mutateAsync(await settled());
+              auto.setVersion(res.version);
+            }}
+          />
+          <AppPanel title="What the submitter said">
+            <AppAnswerList questions={submitterQuestions} answers={record.answers} empty="The submitter has not answered anything." />
+          </AppPanel>
+        </aside>
+      </div>
+
+      {flagDialog ? (
+        <AppReasonDialog
+          title={`${flagDialog.resolution === 'keep' ? 'Keep' : 'Remove'} ${flagDialog.flag.domainLabel}: ${requestName}`}
+          intro={
+            <p style={{ margin: 0 }}>
+              {flagDialog.resolution === 'keep'
+                ? `${flagDialog.flag.domainLabel} stays on this request and the flag is closed with your reason.`
+                : `${flagDialog.flag.domainLabel} is taken off this request and the flag is closed with your reason.`}
+            </p>
+          }
+          reasonLabel="Your reason"
+          confirmLabel={`${flagDialog.resolution === 'keep' ? 'Keep' : 'Remove'} ${flagDialog.flag.domainLabel} on ${requestName}`}
+          describeError={describeError}
+          onCancel={() => setFlagDialog(null)}
+          onConfirm={async (reason) => {
+            const expectedVersion = await settled();
+            const res = await actions.resolveFlag.mutateAsync({ flagId: flagDialog.flag.id, body: { resolution: flagDialog.resolution, reason, expectedVersion } });
+            auto.setVersion(res.version);
+            setFlagDialog(null);
+          }}
+        />
+      ) : null}
+
+      {moveDialog ? (
+        <MoveVersionDialog
+          submissionId={id}
+          typeId={record.typeId}
+          requestName={requestName}
+          currentVersion={submission.definitionVersion}
+          expectedVersion={auto.version()}
+          definition={definition}
+          onClose={(moved) => {
+            setMoveDialog(false);
+            if (moved) void qc.invalidateQueries({ queryKey: ['workspace'] }).then(() => onReload());
+          }}
+        />
+      ) : null}
+
+      {undoDialog ? (
+        <AppReasonDialog
+          title={`Undo ${view.undo.label ?? 'your last step'}: ${requestName}`}
+          intro={<p style={{ margin: 0 }}>The submitter may already have seen what you did. They will also see that it was undone, and your reason. Nothing is erased: the history keeps both.</p>}
+          reasonLabel="Why are you undoing it?"
+          confirmLabel={`Undo ${view.undo.label ?? 'last step'} ${requestName}`}
+          variant="danger"
+          describeError={describeError}
+          onCancel={() => setUndoDialog(false)}
+          onConfirm={async (reason) => {
+            const expectedVersion = await settled();
+            const res = await actions.undo.mutateAsync({ reason, expectedVersion });
+            auto.setVersion(res.version);
+            onStep(`${view.undo.label ?? 'last step'} (undone)`);
+            setUndoDialog(false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

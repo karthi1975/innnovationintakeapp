@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest';
+import type { DomainRoutingResult } from '../engine/routing/types.ts';
+import { admin, ba, def, ev, makeSub, otherSubmitter, owner } from '../engine/workflow/fixture.ts';
+import type { WorkflowSubmission } from '../engine/workflow/index.ts';
+import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment } from './index.ts';
+
+const AT = '2026-03-01T00:00:00.000Z';
+const person = (name: string) => ({ oid: `oid-${name}`, name });
+
+const result = (domain: string, label: string, over: Partial<DomainRoutingResult>): DomainRoutingResult => ({
+  domain,
+  domainLabel: label,
+  mode: 'computed',
+  pass: 1,
+  computed: 'routed',
+  reason: 'HIDE-COMPUTED-REASON',
+  trace: [{ op: 'isTrue', result: true, actual: 'HIDE-TRACE', path: [] }],
+  missingFacts: ['HIDE-MISSING-FACT'],
+  factLabels: ['HIDE-FACT-LABEL'],
+  final: true,
+  finalReason: 'SHOW-ROUTE-REASON',
+  ...over,
+});
+
+const attachments: ProjectableAttachment[] = [
+  { id: 'a1', blobKey: 'HIDE-BLOBKEY-1', displayName: 'SHOW-ATT-STAFF.pdf', contentType: 'application/pdf', size: 10, status: 'clean', uploadedBy: person('SHOW-STAFF-UPLOADER'), uploadedAt: AT },
+  { id: 'a2', blobKey: 'HIDE-BLOBKEY-2', displayName: 'SHOW-BLOCKED.pdf', contentType: 'application/pdf', size: 10, status: 'infected', uploadedBy: owner, uploadedAt: AT },
+  { id: 'a3', blobKey: 'HIDE-BLOBKEY-3', displayName: 'HIDE-STILL-UPLOADING.pdf', contentType: 'application/pdf', size: 10, status: 'uploading', uploadedBy: owner, uploadedAt: AT },
+];
+
+const history = [
+  ev({ id: 'h1', action: 'submit', actor: person('SHOW-ACTOR-OWNER'), reason: 'SHOW-TRANS-REASON', detail: { reasonVisibleToSubmitter: true, secret: 'HIDE-EVENT-DETAIL' } }),
+  ev({ id: 'h2', action: 'backToTriage', actor: person('SHOW-ACTOR-BA'), reason: 'HIDE-TRANS-REASON-FLAGGED', detail: { reasonVisibleToSubmitter: false } }),
+  ev({ id: 'h3', action: 'aiGenerate', visibility: 'staff', actor: person('HIDE-STAFF-ACTOR'), reason: 'HIDE-STAFF-REASON' }),
+  ev({ id: 'h4', action: 'withdrawSignOff', domain: 'security', actor: person('SHOW-ACTOR-REV'), reason: 'SHOW-WITHDRAW-EVENT-REASON' }),
+  ev({ id: 'h5', action: 'exportedByOther', visibility: 'staff', actor: person('HIDE-EXPORTER') }),
+  ev({ id: 'h6', action: 'assign', actor: person('SHOW-ACTOR-ASSIGN'), reason: 'HIDE-UNKNOWN-ACTION-REASON' }),
+];
+
+function rich(patch: Partial<WorkflowSubmission> = {}): WorkflowSubmission {
+  return makeSub({
+    stage: 'assessment',
+    reference: 'SHOW-REF-0001',
+    title: 'SHOW-TITLE',
+    assignee: { oid: 'oid-asg', name: 'SHOW-ASSIGNEE' },
+    submitter: { oid: owner.oid, name: 'SHOW-OWNER-NAME', email: 'HIDE-OWNER-EMAIL@x.test' },
+    answers: {
+      'basics.title': 'SHOW-R1-TITLE',
+      'basics.usesAI': true,
+      'basics.involvesPHI': false,
+      // staff working values, not committed
+      'fact.a': false,
+      'r3.note': 'HIDE-STAFF-TYPING',
+      'gov.body': 'HIDE-GOV-WORKING',
+      'fu.1': 'SHOW-FU-ANSWER',
+      'fu.2': 'HIDE-FU-APPROVED-ANSWER',
+    },
+    visibleAnswers: {
+      'fact.a': { value: true, publishedAt: AT },
+      'r3.note': { value: 'SHOW-R3-COMMITTED', publishedAt: AT },
+    },
+    answerMeta: {
+      'basics.title': { source: 'ai', pendingPublish: false },
+      'r3.note': { source: 'HIDE-META-SOURCE', pendingPublish: true },
+    },
+    extra: { aiJob: 'HIDE-AIJOB', aiScoreDraft: 'HIDE-AI-SCORE-DRAFT', suggestions: ['HIDE-SUGGESTION'] },
+    routing: {
+      computedAt: AT,
+      results: [
+        result('security', 'Security', { finalReason: 'SHOW-ROUTE-REASON-SEC' }),
+        result('legal', 'Legal', { final: false, computed: 'notRouted', finalReason: 'SHOW-ROUTE-REASON-LEGAL (override: SHOW-OVERRIDE-REASON)' }),
+        result('security2', 'Undecided', { final: null, computed: 'undetermined', finalReason: 'HIDE-UNDETERMINED-REASON' }),
+      ],
+    },
+    manualDecisions: { legal: { routed: false, reason: 'HIDE-RAW-MANUAL' } },
+    overrides: { legal: { routed: false, reason: 'HIDE-RAW-OVERRIDE' } },
+    misrouteFlags: [
+      { id: 'f1', domain: 'legal', reason: 'SHOW-FLAG-REASON', by: person('x'), at: AT, status: 'resolved', resolution: { kind: 'keep', reason: 'SHOW-FLAG-RESOLUTION', by: person('y'), at: AT } },
+      { id: 'f2', domain: 'security', reason: 'HIDE-OPEN-FLAG-REASON', by: person('z'), at: AT, status: 'open' },
+    ],
+    followUps: [
+      { id: 'fu.1', label: 'SHOW-FU-LABEL-SENT', type: 'longText', status: 'answered' },
+      { id: 'fu.2', label: 'HIDE-FU-LABEL-APPROVED', type: 'longText', status: 'approved' },
+      { id: 'fu.3', label: 'HIDE-FU-LABEL-WITHDRAWN', type: 'longText', status: 'withdrawn' },
+      { id: 'fu.4', label: 'SHOW-FU-LABEL-UNANSWERED', type: 'yesNo', status: 'sent' },
+    ],
+    infoRequest: { message: 'SHOW-INFO-MESSAGE', askedQuestionIds: ['basics.title'], followUpIds: ['fu.1', 'fu.4'], by: person('SHOW-INFO-BY'), at: AT },
+    disqualification: { reason: 'SHOW-DQ-REASON', by: person('d'), at: AT },
+    committeeSummary: { text: 'SHOW-SUMMARY-CONFIRMED', confirmedBy: 'SHOW-CONFIRMER', confirmedAt: AT },
+    domainReviews: [
+      { domain: 'security', status: 'signedOff', openedAt: AT, signedOffBy: 'SHOW-REVIEWER', signedOffByOid: 'HIDE-REVIEWER-OID', signedOffAt: AT, comment: 'SHOW-SIGNOFF-COMMENT', answersHash: 'HIDE-HASH', assignee: { oid: 'o', name: 'HIDE-REVIEW-ASSIGNEE', at: AT }, assessment: { score: 4, rationale: 'SHOW-RATIONALE', rubricId: 'sec-sample', confirmedBy: 'rev' } },
+      { domain: 'legal', status: 'awaiting', openedAt: AT, withdrawal: { reason: 'SHOW-WITHDRAWAL-REASON', by: person('w'), at: AT }, assessment: { score: 2, rationale: 'HIDE-DRAFT-RATIONALE', rubricId: 'sec-sample' } },
+    ],
+    ...patch,
+  });
+}
+
+const project = (sub: WorkflowSubmission, opts: { history?: typeof history; attachments?: ProjectableAttachment[] } = {}) => {
+  const r = projectForSubmitter(def, owner, { submission: sub, history: opts.history ?? history, attachments: opts.attachments ?? attachments });
+  if (!r.ok) throw new Error(r.reasons.join());
+  return r.view;
+};
+
+/** Every string anywhere in the projected object, including keys. */
+function deepStrings(v: unknown, out: string[] = []): string[] {
+  if (typeof v === 'string') out.push(v);
+  else if (Array.isArray(v)) v.forEach((x) => deepStrings(x, out));
+  else if (v !== null && typeof v === 'object') for (const [k, x] of Object.entries(v)) {
+      out.push(k);
+      deepStrings(x, out);
+    }
+  return out;
+}
+const markers = (view: unknown, prefix: string) => deepStrings(view).join('\n').match(new RegExp(`${prefix}[A-Za-z0-9_-]*`, 'g')) ?? [];
+const has = (view: unknown, s: string) => deepStrings(view).some((x) => x.includes(s));
+
+describe('Submitter projection: shown', () => {
+  const view = project(rich());
+
+  it('shows every marker seeded for a "shown" row', () => {
+    const expected = [
+      'SHOW-REF-0001', 'SHOW-TITLE', 'SHOW-OWNER-NAME', 'SHOW-ASSIGNEE', 'Next after assessment',
+      'SHOW-R1-TITLE', 'SHOW-R3-COMMITTED',
+      'SHOW-ROUTE-REASON-SEC', 'SHOW-ROUTE-REASON-LEGAL', 'SHOW-OVERRIDE-REASON',
+      'SHOW-FLAG-REASON', 'SHOW-FLAG-RESOLUTION',
+      'SHOW-INFO-MESSAGE', 'SHOW-INFO-BY', 'SHOW-FU-LABEL-SENT', 'SHOW-FU-LABEL-UNANSWERED', 'SHOW-FU-ANSWER', 'Drafted with AI and checked by the analyst',
+      'SHOW-DQ-REASON', 'SHOW-TRANS-REASON', 'SHOW-ACTOR-OWNER', 'SHOW-ACTOR-BA', 'SHOW-WITHDRAW-EVENT-REASON',
+      'SHOW-REVIEWER', 'SHOW-SIGNOFF-COMMENT', 'SHOW-WITHDRAWAL-REASON',
+      'SHOW-RATIONALE', 'Sample rubric', 'SHOW-SUMMARY-CONFIRMED',
+      'SHOW-ATT-STAFF.pdf', 'SHOW-BLOCKED.pdf', 'SHOW-STAFF-UPLOADER',
+    ];
+    for (const m of expected) expect(has(view, m), m).toBe(true);
+  });
+
+  it('shows the provenance of an accepted AI suggestion (an older record with no recorded outcome reads as accepted)', () => {
+    expect(view.answers['basics.title']).toMatchObject({ value: 'SHOW-R1-TITLE', provenance: 'Suggested by AI, accepted by you' });
+  });
+
+  it('shows "edited by you" for an AI answer the person edited, and nothing for an answer that is not AI-sourced', () => {
+    const edited = project(rich({ answerMeta: { 'basics.title': { source: 'ai', aiDecision: 'edited' }, 'basics.usesAI': { source: 'carriedConfirmed' } } }));
+    expect(edited.answers['basics.title']).toMatchObject({ provenance: 'Suggested by AI, edited by you' });
+    expect(edited.answers['basics.usesAI']).not.toHaveProperty('provenance');
+    const accepted = project(rich({ answerMeta: { 'basics.title': { source: 'ai', aiDecision: 'accepted' } } }));
+    expect(accepted.answers['basics.title']).toMatchObject({ provenance: 'Suggested by AI, accepted by you' });
+    const none = project(rich({ answerMeta: {} }));
+    expect(none.answers['basics.title']).not.toHaveProperty('provenance');
+  });
+
+  it('shows the BA\'s committed value, not the working value, for a staff question', () => {
+    expect(view.answers['r3.note']?.value).toBe('SHOW-R3-COMMITTED');
+    expect(view.answers['fact.a']?.value).toBe(true);
+  });
+
+  it('routing lists decided domains only, with the reason and without traces', () => {
+    expect(view.routing.map((r) => [r.domain, r.routed])).toEqual([['security', true], ['legal', false]]);
+    expect(Object.keys(view.routing[0]!).sort()).toEqual(['domain', 'label', 'reason', 'routed']);
+  });
+
+  it('infected files are shown as blocked and never downloadable; uploads in progress are not listed', () => {
+    const blocked = view.attachments.find((a) => a.id === 'a2')!;
+    expect(blocked).toMatchObject({ blocked: true, downloadable: false, status: 'infected' });
+    expect(view.attachments.find((a) => a.id === 'a1')).toMatchObject({ blocked: false, downloadable: true });
+    expect(view.attachments.some((a) => a.id === 'a3')).toBe(false);
+  });
+
+  it('the stage strip marks done, current and upcoming', () => {
+    const s = Object.fromEntries(view.stageStrip.map((x) => [x.id, x.state]));
+    expect(s['draft']).toBe('done');
+    expect(s['assessment']).toBe('current');
+    expect(s['governance']).toBe('upcoming');
+  });
+
+  it('shows domain review status, reviewer, date, comment and withdrawal reason', () => {
+    const sec = view.domainReviews.find((r) => r.domain === 'security')!;
+    expect(sec).toMatchObject({ status: 'signedOff', reviewer: 'SHOW-REVIEWER', signedOffAt: AT, comment: 'SHOW-SIGNOFF-COMMENT' });
+    expect(view.domainReviews.find((r) => r.domain === 'legal')).toMatchObject({ status: 'awaiting', withdrawalReason: 'SHOW-WITHDRAWAL-REASON' });
+  });
+});
+
+describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', () => {
+  it('contains no HIDE marker anywhere, keys included', () => {
+    const view = project(rich());
+    expect(markers(view, 'HIDE-')).toEqual([]);
+  });
+
+  it('keeps the working value of uncommitted staff typing out', () => {
+    expect(project(rich()).answers['r3.note']?.value).not.toBe('HIDE-STAFF-TYPING');
+  });
+
+  it('a staff question never committed is absent, not blank', () => {
+    const v = project(rich({ visibleAnswers: {} }));
+    expect(v.answers['r3.note']).toBeUndefined();
+    expect(v.answers['fact.a']).toBeUndefined();
+    expect(markers(v, 'HIDE-')).toEqual([]);
+  });
+
+  it('an unconfirmed committee summary is withheld; a confirmed one shown', () => {
+    const draft = project(rich({ committeeSummary: { text: 'HIDE-SUMMARY-DRAFT' } }));
+    expect(draft.committeeSummary).toBeUndefined();
+    expect(markers(draft, 'HIDE-')).toEqual([]);
+  });
+
+  it('an unconfirmed score is withheld and a score without confirmedBy never leaks its number', () => {
+    const v = project(rich());
+    expect(v.scores.map((s) => s.domain)).toEqual(['security']);
+  });
+
+  it('open misroute flags are hidden until resolved, then shown with their resolution (D-46)', () => {
+    const open = { id: 'f9', domain: 'security', reason: 'HIDE-NEW-FLAG', by: person('q'), at: AT, status: 'open' as const };
+    const v = project(rich({ misrouteFlags: [open] }));
+    expect(v.resolvedMisrouteFlags).toEqual([]);
+    expect(markers(v, 'HIDE-')).toEqual([]);
+    const resolved = { ...open, reason: 'SHOW-NOW-RESOLVED', status: 'resolved' as const, resolution: { kind: 'remove' as const, reason: 'SHOW-REMOVED', by: person('r'), at: AT } };
+    const v2 = project(rich({ misrouteFlags: [resolved] }));
+    expect(has(v2, 'SHOW-NOW-RESOLVED') && has(v2, 'SHOW-REMOVED')).toBe(true);
+  });
+
+  it('follow-ups that are pending, approved, rejected or withdrawn are staff-only (D-40)', () => {
+    const v = project(rich());
+    expect(v.infoRequest?.followUps.map((f) => f.id)).toEqual(['fu.1', 'fu.4']);
+  });
+
+  it('a transition reason is shown only when reasonVisibleToSubmitter, and an unknown action never shows one', () => {
+    const v = project(rich());
+    const byId = Object.fromEntries(v.history.map((h) => [h.id, h]));
+    expect(byId['h1']?.reason).toBe('SHOW-TRANS-REASON');
+    expect(byId['h2']).toBeDefined();
+    expect(byId['h2']?.reason).toBeUndefined();
+    expect(byId['h6']?.reason).toBeUndefined();
+    expect(byId['h3']).toBeUndefined();
+    expect(byId['h5']).toBeUndefined();
+  });
+
+  it('a transition with no snapshot falls back to the definition flag (data, not code)', () => {
+    const d2 = { ...def, workflow: { ...def.workflow, transitions: def.workflow.transitions.map((t) => (t.id === 'requestInfo' ? { ...t, reasonVisibleToSubmitter: false } : t)) } };
+    const events = [ev({ id: 'x1', action: 'requestInfo', reason: 'HIDE-DEF-FLAG' }), ev({ id: 'x2', action: 'startAssessment', reason: 'SHOW-DEF-FLAG' })];
+    const r = projectForSubmitter(d2, owner, { submission: rich(), history: events, attachments: [] });
+    if (!r.ok) throw new Error('x');
+    expect(has(r.view, 'HIDE-DEF-FLAG')).toBe(false);
+    expect(has(r.view, 'SHOW-DEF-FLAG')).toBe(true);
+  });
+
+  it('hidden (excluded) answers are not shown even if committed', () => {
+    const v = project(
+      rich({
+        stage: 'decided',
+        visibleAnswers: { 'gov.body': { value: 'DEC', publishedAt: AT }, 'gov.decision': { value: 'approved', publishedAt: AT }, 'gov.conditions': { value: 'HIDE-HIDDEN-ANSWER', publishedAt: AT } },
+      }),
+      { history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z' })] },
+    );
+    expect(markers(v, 'HIDE-')).toEqual([]);
+    expect(v.decision?.answers['gov.decision']).toBe('approved');
+  });
+
+  it('the governance decision appears only once it is recorded', () => {
+    const gov = { 'gov.body': { value: 'SHOW-GOV-BODY', publishedAt: AT }, 'gov.decision': { value: 'HIDE-GOV-EARLY', publishedAt: AT } };
+    const early = project(rich({ stage: 'governance', visibleAnswers: gov }));
+    expect(early.decision).toBeUndefined();
+    expect(markers(early, 'HIDE-')).toEqual([]);
+    expect(has(early, 'SHOW-GOV-BODY')).toBe(false);
+    const done = project(rich({ stage: 'decided', visibleAnswers: gov }), { history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z' })] });
+    expect(done.decision?.answers['gov.body']).toBe('SHOW-GOV-BODY');
+  });
+
+  it('a reopened request hides the earlier decision again', () => {
+    const gov = { 'gov.body': { value: 'SHOW-GOV-BODY', publishedAt: AT } };
+    const v = project(rich({ stage: 'assessment', visibleAnswers: gov }), { history: [ev({ id: 'd1', action: 'recordDecision' })] });
+    expect(v.decision).toBeUndefined();
+  });
+
+  it('is built field by field: an unknown property on the aggregate cannot reach the output', () => {
+    const sneaky = { ...rich(), brandNew: 'HIDE-FUTURE-FIELD' } as WorkflowSubmission;
+    expect(markers(project(sneaky), 'HIDE-')).toEqual([]);
+  });
+});
+
+describe('Submitter projection: who may see it', () => {
+  it('another person gets FORBIDDEN, not a projection', () => {
+    const r = projectForSubmitter(def, otherSubmitter, { submission: rich(), history, attachments });
+    expect(r).toMatchObject({ ok: false, code: 'FORBIDDEN' });
+  });
+
+  it('staff are not given the owner projection by this function (they read the full record)', () => {
+    for (const a of [ba, admin]) expect(projectForSubmitter(def, a, { submission: rich(), history, attachments }).ok).toBe(false);
+  });
+
+  it('the owner who is also a BA still gets the projection', () => {
+    expect(projectForSubmitter(def, { ...ba, oid: owner.oid }, { submission: rich(), history, attachments }).ok).toBe(true);
+  });
+});
+
+
+describe('aiProvenanceLabel', () => {
+  it('has a second-person label for the owner and a third-person one for staff, for each outcome', () => {
+    expect(aiProvenanceLabel({ source: 'ai', aiDecision: 'accepted' }, 'submitter')).toBe('Suggested by AI, accepted by you');
+    expect(aiProvenanceLabel({ source: 'ai', aiDecision: 'edited' }, 'submitter')).toBe('Suggested by AI, edited by you');
+    expect(aiProvenanceLabel({ source: 'ai', aiDecision: 'accepted' }, 'staff')).toBe('Suggested by AI, accepted by the submitter');
+    expect(aiProvenanceLabel({ source: 'ai', aiDecision: 'edited' }, 'staff')).toBe('Suggested by AI, edited by the submitter');
+    expect(aiProvenanceLabel({ source: 'ai' }, 'staff')).toBe('Suggested by AI, accepted by the submitter');
+  });
+
+  it('is undefined for an answer that did not come from AI', () => {
+    expect(aiProvenanceLabel(undefined, 'staff')).toBeUndefined();
+    expect(aiProvenanceLabel({ source: 'carriedConfirmed' }, 'submitter')).toBeUndefined();
+    expect(aiProvenanceLabel({}, 'staff')).toBeUndefined();
+  });
+});

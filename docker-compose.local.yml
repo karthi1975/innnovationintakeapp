@@ -1,0 +1,12 @@
+# Local run mode (ADR-4, ADR-5): the only local database is DynamoDB Local,
+# reached through the same DynamoItemTable driver as production.
+# Keep the image tag identical to the CI `contracts-dynamodb` service container.
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:3.3.2
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/home/dynamodblocal/data"]
+    user: root
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./.local/dynamodb:/home/dynamodblocal/data

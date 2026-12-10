@@ -1,0 +1,27 @@
+import { Outlet } from 'react-router';
+import { PlatformBanner, useCurrentUser } from '@platform';
+import { isAdmin, isStaff, useMe } from '../../hooks/queries/useMe.ts';
+import { ROLE_LABEL } from '../../platform/types.ts';
+import { AppShell, type AppShellNavItem } from './AppShell.tsx';
+
+/** The design gallery is a developer page (D-55): it is linked from the mock banner only, not from the main navigation. */
+const NAV: readonly AppShellNavItem[] = [{ to: '/', label: 'Home' }];
+/** The intake team's start page is the work queue; their own requests stay one link away. */
+const STAFF_NAV: readonly AppShellNavItem[] = [
+  { to: '/', label: 'Work queue' },
+  { to: '/home', label: 'My requests' },
+];
+
+/** An administrator also has the request-type catalog and the definition editor. */
+const ADMIN_NAV: readonly AppShellNavItem[] = [...STAFF_NAV, { to: '/admin', label: 'Request types' }];
+
+/** Route layout: the shared frame, with the platform's banner (mock-mode banner locally). */
+export function RootLayout() {
+  const user = useCurrentUser();
+  const me = useMe();
+  return (
+    <AppShell banner={<PlatformBanner />} nav={me.data && isAdmin(me.data.roles) ? ADMIN_NAV : me.data && isStaff(me.data.roles) ? STAFF_NAV : NAV} user={user ? { name: user.displayName, roleLabel: ROLE_LABEL[user.role] } : undefined}>
+      <Outlet />
+    </AppShell>
+  );
+}

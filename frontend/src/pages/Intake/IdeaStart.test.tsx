@@ -1,0 +1,69 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { axe } from 'vitest-axe';
+import { FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
+import { renderApp } from '../../test/renderApp.tsx';
+
+let fake: FakeSubmissionApi;
+beforeEach(() => {
+  fake = new FakeSubmissionApi();
+  fake.install();
+});
+afterEach(() => fake.uninstall());
+
+describe('IdeaStart: two ways to begin (D-51)', () => {
+  it('offers both ways in plain words and says they can be switched later', async () => {
+    renderApp('/new/innovation');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Start an Innovation request' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Describe it and let AI draft the answers' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Answer the questions myself' })).toBeInTheDocument();
+    expect(screen.getByText(/You can switch at any time, and your answers stay/)).toBeInTheDocument();
+    expect(screen.getByText(/nothing is filled in until you accept it/)).toBeInTheDocument();
+    // the start page says each thing once
+    expect(screen.getAllByText(/You can switch at any time/)).toHaveLength(1);
+    expect(fake.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('"Start the questions" creates a draft and opens question 1 (Form mode)', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/new/innovation');
+    await user.click(await screen.findByRole('button', { name: 'Start the questions' }));
+    await screen.findByRole('textbox', { name: /short title/i });
+    expect(screen.getByRole('button', { name: /^Step 1: .*current step/ })).toHaveAttribute('aria-current', 'step');
+    expect(router.state.location.pathname).toMatch(/^\/submissions\/s\d+\/edit$/);
+    expect(fake.calls.find((c) => c.method === 'POST')?.body).toEqual({ typeId: 'innovation' });
+  });
+
+  it('"Describe my idea" creates a draft and opens the describe page (AI mode)', async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp('/new/innovation');
+    await user.click(await screen.findByRole('button', { name: 'Describe my idea' }));
+    await screen.findByRole('heading', { level: 1, name: 'Describe your idea' });
+    expect(router.state.location.pathname).toMatch(/^\/submissions\/s\d+\/describe$/);
+  });
+
+  it('says why a type cannot be started and does not create anything', async () => {
+    renderApp('/new/npp');
+    expect(await screen.findByText('This request type cannot be started yet.')).toBeInTheDocument();
+    expect(screen.getByText(/Its questions have not been added/)).toBeInTheDocument();
+    expect(fake.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('a failed create says so and the person can choose again', async () => {
+    const user = userEvent.setup();
+    renderApp('/new/innovation');
+    const button = await screen.findByRole('button', { name: 'Start the questions' });
+    // The page was loaded while the type could start; the server now says it cannot.
+    fake.types = fake.types.map((t) => (t.id === 'innovation' ? { ...t, startable: false } : t));
+    await user.click(button);
+    expect(await screen.findByText('We could not start your request.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start the questions' })).toBeInTheDocument();
+  });
+
+  it('passes axe', async () => {
+    const { container } = renderApp('/new/innovation');
+    await screen.findByRole('heading', { level: 1, name: 'Start an Innovation request' });
+    await waitFor(async () => expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations());
+  });
+});

@@ -1,0 +1,92 @@
+// The single list of API routes, read by the local server, the route sweep and (later) CDK.
+// Pure data: it imports types only, so infra can read it without pulling in backend code.
+// Each backend task appends its entries here. CDK refuses an entry whose `entry` is not a
+// `*.lambda.ts` file.
+import type { Role } from '@intake/shared/definitions/types';
+import type { PolicyAction } from '@intake/shared/policy/matrix';
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export interface ManifestEntry {
+  /** Stable short id, used in logs. */
+  id: string;
+  method: HttpMethod;
+  /** With `{name}` placeholders, e.g. `/api/submissions/{id}`. */
+  path: string;
+  /** The Lambda entry file under `backend/src`. The route itself is the sibling without `.lambda`. */
+  entry: `functions/${string}.lambda.ts`;
+  /** Read-only table access for GET, read/write for the rest. */
+  access: 'read' | 'write';
+  /** The role gate: any signed-in person, or one of these roles. */
+  auth: 'any' | readonly Role[];
+  /** The row of the authorization matrix this route belongs to. The sweep fails without one. */
+  action: PolicyAction;
+  /**
+   * `pipeline`: the shared `can(action, actor)` runs in the pipeline, for actions that need no loaded
+   * record. `usecase`: the use-case calls `can` with the loaded aggregate.
+   */
+  authorize: 'pipeline' | 'usecase';
+}
+
+export const ROUTE_MANIFEST: readonly ManifestEntry[] = [
+  { id: 'me.get', method: 'GET', path: '/api/me', entry: 'functions/me/get.lambda.ts', access: 'read', auth: 'any', action: 'me', authorize: 'pipeline' },
+  { id: 'types.list', method: 'GET', path: '/api/types', entry: 'functions/types/list.lambda.ts', access: 'read', auth: 'any', action: 'me', authorize: 'pipeline' },
+  // D-28: any signed-in person reads a published version; what they get depends on their role (staff all, others the submitter part).
+  { id: 'types.getDefinition', method: 'GET', path: '/api/types/{typeId}/definitions/{version}', entry: 'functions/types/getDefinition.lambda.ts', access: 'read', auth: 'any', action: 'me', authorize: 'pipeline' },
+  // T11: submitter API. `by-reference` is listed before `{id}` so the fixed segment wins.
+  { id: 'submissions.create', method: 'POST', path: '/api/submissions', entry: 'functions/submissions/create.lambda.ts', access: 'write', auth: 'any', action: 'createDraft', authorize: 'pipeline' },
+  { id: 'submissions.listMine', method: 'GET', path: '/api/submissions', entry: 'functions/submissions/listMine.lambda.ts', access: 'read', auth: 'any', action: 'listMine', authorize: 'pipeline' },
+  { id: 'submissions.byReference', method: 'GET', path: '/api/submissions/by-reference/{ref}', entry: 'functions/submissions/byReference.lambda.ts', access: 'read', auth: 'any', action: 'readSubmission', authorize: 'usecase' },
+  { id: 'submissions.get', method: 'GET', path: '/api/submissions/{id}', entry: 'functions/submissions/get.lambda.ts', access: 'read', auth: 'any', action: 'readSubmission', authorize: 'usecase' },
+  { id: 'submissions.history', method: 'GET', path: '/api/submissions/{id}/history', entry: 'functions/submissions/history.lambda.ts', access: 'read', auth: 'any', action: 'readSubmission', authorize: 'usecase' },
+  { id: 'submissions.seen', method: 'POST', path: '/api/submissions/{id}/seen', entry: 'functions/submissions/seen.lambda.ts', access: 'write', auth: 'any', action: 'listMine', authorize: 'usecase' },
+  { id: 'submissions.saveAnswers', method: 'PATCH', path: '/api/submissions/{id}/answers', entry: 'functions/submissions/saveAnswers.lambda.ts', access: 'write', auth: 'any', action: 'saveAnswers', authorize: 'usecase' },
+  { id: 'submissions.transition', method: 'POST', path: '/api/submissions/{id}/transitions', entry: 'functions/submissions/transition.lambda.ts', access: 'write', auth: 'any', action: 'transition', authorize: 'usecase' },
+  // AI: prefill platform. The policy action depends on the task, so the use-case calls `can` itself.
+  { id: 'ai.requestJob', method: 'POST', path: '/api/submissions/{id}/ai-jobs', entry: 'functions/ai/requestJob.lambda.ts', access: 'write', auth: 'any', action: 'aiPrefill', authorize: 'usecase' },
+  { id: 'ai.getJob', method: 'GET', path: '/api/submissions/{id}/ai-jobs/{jobId}', entry: 'functions/ai/getJob.lambda.ts', access: 'read', auth: 'any', action: 'readSubmission', authorize: 'usecase' },
+  { id: 'ai.listSuggestions', method: 'GET', path: '/api/submissions/{id}/ai-suggestions', entry: 'functions/ai/listSuggestions.lambda.ts', access: 'read', auth: 'any', action: 'readSubmission', authorize: 'usecase' },
+  { id: 'ai.decideSuggestion', method: 'POST', path: '/api/submissions/{id}/ai-suggestions/{sid}/decision', entry: 'functions/ai/decideSuggestion.lambda.ts', access: 'write', auth: 'any', action: 'decideSuggestion', authorize: 'usecase' },
+  // D-53: "Accept all". The same action and rules as the single decision, many suggestions in one transaction.
+  { id: 'ai.decideSuggestionsBatch', method: 'POST', path: '/api/submissions/{id}/ai-suggestions/decisions', entry: 'functions/ai/decideSuggestionsBatch.lambda.ts', access: 'write', auth: 'any', action: 'decideSuggestion', authorize: 'usecase' },
+  // T13: BA workspace. Staff only (`auth` is the first gate; the matrix row decides the rest).
+  { id: 'workspace.queue', method: 'GET', path: '/api/queues/{typeId}/stages/{stage}', entry: 'functions/workspace/queue.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'stageQueue', authorize: 'pipeline' },
+  { id: 'workspace.assign', method: 'PUT', path: '/api/submissions/{id}/assignee', entry: 'functions/workspace/assign.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'assignRequest', authorize: 'usecase' },
+  { id: 'workspace.view', method: 'GET', path: '/api/submissions/{id}/workspace', entry: 'functions/workspace/view.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'stageQueue', authorize: 'usecase' },
+  { id: 'workspace.confirmCarried', method: 'POST', path: '/api/submissions/{id}/carried/confirm', entry: 'functions/workspace/confirmCarried.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'confirmCarried', authorize: 'usecase' },
+  { id: 'workspace.routingPreview', method: 'GET', path: '/api/submissions/{id}/routing', entry: 'functions/workspace/routingPreview.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'stageQueue', authorize: 'usecase' },
+  { id: 'workspace.routingConfirm', method: 'POST', path: '/api/submissions/{id}/routing/confirm', entry: 'functions/workspace/routingConfirm.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'routingOverride', authorize: 'usecase' },
+  { id: 'workspace.routingDecide', method: 'PUT', path: '/api/submissions/{id}/routing/{domain}', entry: 'functions/workspace/routingDecide.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'routingOverride', authorize: 'usecase' },
+  { id: 'workspace.routingClear', method: 'DELETE', path: '/api/submissions/{id}/routing/{domain}', entry: 'functions/workspace/routingClear.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'routingOverride', authorize: 'usecase' },
+  { id: 'workspace.undo', method: 'POST', path: '/api/submissions/{id}/undo', entry: 'functions/workspace/undo.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'undo', authorize: 'usecase' },
+  { id: 'workspace.resolveFlag', method: 'PUT', path: '/api/submissions/{id}/misroute-flags/{fid}', entry: 'functions/workspace/resolveFlag.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'resolveFlag', authorize: 'usecase' },
+  // T21: domain review. `auth` is 'any' because a reviewer's role is per domain (`domain:<id>`); the use-case checks it with the matrix row.
+  { id: 'review.queue', method: 'GET', path: '/api/queues/{typeId}/domains/{domain}', entry: 'functions/review/queue.lambda.ts', access: 'read', auth: 'any', action: 'domainQueue', authorize: 'usecase' },
+  { id: 'review.get', method: 'GET', path: '/api/submissions/{id}/domains/{domain}', entry: 'functions/review/get.lambda.ts', access: 'read', auth: 'any', action: 'domainQueue', authorize: 'usecase' },
+  { id: 'review.assign', method: 'PUT', path: '/api/submissions/{id}/domains/{domain}/assignee', entry: 'functions/review/assign.lambda.ts', access: 'write', auth: 'any', action: 'assignOwnDomainReview', authorize: 'usecase' },
+  { id: 'review.signOff', method: 'POST', path: '/api/submissions/{id}/domains/{domain}/sign-off', entry: 'functions/review/signOff.lambda.ts', access: 'write', auth: 'any', action: 'signOff', authorize: 'usecase' },
+  { id: 'review.withdraw', method: 'DELETE', path: '/api/submissions/{id}/domains/{domain}/sign-off', entry: 'functions/review/withdraw.lambda.ts', access: 'write', auth: 'any', action: 'signOff', authorize: 'usecase' },
+  { id: 'review.flag', method: 'POST', path: '/api/submissions/{id}/domains/{domain}/misroute-flags', entry: 'functions/review/flag.lambda.ts', access: 'write', auth: 'any', action: 'flagMisrouted', authorize: 'usecase' },
+  // T15: the definition editor API. Admin only; the matrix row `editDefinition` is checked in the pipeline and again in each use-case.
+  { id: 'admin.types.list', method: 'GET', path: '/api/admin/types', entry: 'functions/admin/listTypes.lambda.ts', access: 'read', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.types.create', method: 'POST', path: '/api/admin/types', entry: 'functions/admin/createType.lambda.ts', access: 'write', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.types.update', method: 'PUT', path: '/api/admin/types/{typeId}', entry: 'functions/admin/updateType.lambda.ts', access: 'write', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.draft.get', method: 'GET', path: '/api/admin/types/{typeId}/draft', entry: 'functions/admin/getDraft.lambda.ts', access: 'read', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.draft.open', method: 'POST', path: '/api/admin/types/{typeId}/draft', entry: 'functions/admin/openDraft.lambda.ts', access: 'write', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.draft.edit', method: 'POST', path: '/api/admin/types/{typeId}/draft/edits', entry: 'functions/admin/edit.lambda.ts', access: 'write', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.draft.lint', method: 'POST', path: '/api/admin/types/{typeId}/draft/lint', entry: 'functions/admin/lint.lambda.ts', access: 'write', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.draft.diff', method: 'GET', path: '/api/admin/types/{typeId}/draft/diff', entry: 'functions/admin/diff.lambda.ts', access: 'read', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.draft.explain', method: 'POST', path: '/api/admin/types/{typeId}/draft/explain', entry: 'functions/admin/explain.lambda.ts', access: 'write', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.draft.publish', method: 'POST', path: '/api/admin/types/{typeId}/draft/publish', entry: 'functions/admin/publish.lambda.ts', access: 'write', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.draft.discard', method: 'POST', path: '/api/admin/types/{typeId}/draft/discard', entry: 'functions/admin/discard.lambda.ts', access: 'write', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.versions.list', method: 'GET', path: '/api/admin/types/{typeId}/versions', entry: 'functions/admin/listVersions.lambda.ts', access: 'read', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  { id: 'admin.versions.get', method: 'GET', path: '/api/admin/types/{typeId}/versions/{version}', entry: 'functions/admin/getVersion.lambda.ts', access: 'read', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
+  // D-28 exception path: the admin moves one request to another published version, with a reason. The reason is part of the policy check, so the use-case runs it.
+  { id: 'admin.submissions.upgrade', method: 'POST', path: '/api/admin/submissions/{id}/definition-upgrade', entry: 'functions/admin/upgradeSubmission.lambda.ts', access: 'write', auth: ['admin'], action: 'moveDefinitionVersion', authorize: 'usecase' },
+];
+
+export function findManifestEntry(id: string, manifest: readonly ManifestEntry[] = ROUTE_MANIFEST): ManifestEntry {
+  const entry = manifest.find((e) => e.id === id);
+  if (!entry) throw new Error(`route "${id}" is not in the manifest`);
+  return entry;
+}

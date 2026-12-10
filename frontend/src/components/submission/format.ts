@@ -1,0 +1,19 @@
+/** Small date and plural helpers for the submitter screens. */
+import type { StageStripItem } from '../layout/AppStageStrip.tsx';
+
+const sameDay = (a: Date, b: Date): boolean => a.toDateString() === b.toDateString();
+
+/** "today 10:42" or "9 Dec". Empty for a value that is not a date. */
+export function formatWhen(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  if (sameDay(d, now)) return `today ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** The submitter view's stage strip as the strip component takes it. */
+export function stripItems(strip: readonly { id: string; label: string; state: 'done' | 'current' | 'upcoming' }[]): StageStripItem[] {
+  return strip.map((s) => (s.state === 'upcoming' ? { id: s.id, label: s.label, state: 'upcoming' } : { id: s.id, label: s.label, state: s.state }));
+}

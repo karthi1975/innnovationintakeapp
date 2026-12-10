@@ -1,0 +1,151 @@
+/**
+ * AppShell: the frame every screen shares (HCI Consistency): optional banner above the header,
+ * header (product name, save status, user), main navigation, skip link and the main landmark.
+ * Layout lives in Griffel; no className is ever put on FluentProvider.
+ */
+import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import type { ReactNode } from 'react';
+import { NavLink } from 'react-router';
+import { brand } from '../../theme/colors.ts';
+import uhealthLogo from '../../assets/uhealth-logo.svg';
+import { AppBadge } from '../common/AppBadge.tsx';
+import { pad, radius } from '../common/styles.ts';
+import { density, media, textStyle } from '../../theme/density.ts';
+
+export interface AppShellNavItem {
+  to: string;
+  label: string;
+}
+
+export interface AppShellProps {
+  /** Rendered above the header (for example the mock-mode banner). */
+  banner?: ReactNode;
+  nav?: readonly AppShellNavItem[];
+  /** Save status or similar, shown in the header. */
+  status?: ReactNode;
+  user?: { name: string; roleLabel: string } | undefined;
+  children: ReactNode;
+}
+
+const useStyles = makeStyles({
+  root: { minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: brand.background, color: brand.bodyText, ...textStyle.body },
+  skip: {
+    // Off the top of the page until it is focused, then in view: a transform, so no pixel length is needed.
+    position: 'absolute',
+    left: tokens.spacingHorizontalM,
+    top: tokens.spacingVerticalM,
+    transform: 'translateY(-300%)',
+    ':focus': { transform: 'none', zIndex: 1000, backgroundColor: brand.white, color: brand.bodyText, ...pad(density.pad.rowV, density.pad.cardH) },
+  },
+  // The predecessor's treatment, made compact (D-55): a white, sticky bar no taller than 48, with the
+  // University of Utah Health lockup, a divider and an uppercase product name. A thin red rule ties it to the brand.
+  header: {
+    position: 'sticky',
+    top: 0,
+    zIndex: 100,
+    boxSizing: 'border-box',
+    minHeight: density.size.header,
+    backgroundColor: brand.white,
+    borderTopWidth: tokens.strokeWidthThick,
+    borderTopStyle: 'solid',
+    borderTopColor: brand.red,
+    borderBottomWidth: tokens.strokeWidthThin,
+    borderBottomStyle: 'solid',
+    borderBottomColor: brand.saltFlat,
+  },
+  headerInner: {
+    display: 'flex',
+    alignItems: 'center',
+    columnGap: density.gap.section,
+    minHeight: `calc(${density.size.header} - ${tokens.strokeWidthThick} - ${tokens.strokeWidthThin})`,
+    width: '100%',
+    maxWidth: density.width.page,
+    marginLeft: 'auto',
+    marginRight: 'auto',
+    boxSizing: 'border-box',
+    ...pad('0', density.pad.cardH),
+    [media.narrow]: { flexWrap: 'wrap', rowGap: density.gap.tight },
+  },
+  brand: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
+  logo: { height: density.size.logo, width: 'auto' },
+  divider: { width: tokens.strokeWidthThin, height: density.size.dot, backgroundColor: brand.saltFlat },
+  product: {
+    ...textStyle.small,
+    fontWeight: tokens.fontWeightSemibold,
+    color: brand.slateGray,
+    textTransform: 'uppercase',
+    letterSpacing: '0.08em',
+    whiteSpace: 'nowrap',
+  },
+  nav: { display: 'flex', columnGap: density.gap.tight, flexGrow: 1 },
+  navLink: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: density.size.control,
+    color: brand.bodyText,
+    textDecorationLine: 'none',
+    fontWeight: tokens.fontWeightRegular,
+    borderBottomWidth: tokens.strokeWidthThick,
+    borderBottomStyle: 'solid',
+    borderBottomColor: 'transparent',
+    ...pad('0', density.pad.rowH),
+    ':hover': { color: brand.red },
+    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red },
+  },
+  navLinkCurrent: { fontWeight: tokens.fontWeightBold, color: brand.red, borderBottomColor: brand.red },
+  status: { backgroundColor: brand.background, color: brand.bodyText, ...pad(density.gap.tight, density.pad.rowH), ...radius(tokens.borderRadiusCircular) },
+  user: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
+  userName: { fontWeight: tokens.fontWeightSemibold },
+  main: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: density.width.page,
+    boxSizing: 'border-box',
+    alignSelf: 'center',
+    ...pad(density.gap.section, density.pad.cardH),
+    outlineStyle: 'none',
+  },
+});
+
+export function AppShell({ banner, nav = [], status, user, children }: AppShellProps) {
+  const styles = useStyles();
+  return (
+    <div className={styles.root}>
+      <a className={styles.skip} href="#main-content">
+        Skip to main content
+      </a>
+      {banner}
+      <header className={styles.header}>
+        <div className={styles.headerInner}>
+          <div className={styles.brand}>
+            <img src={uhealthLogo} alt="University of Utah Health" className={styles.logo} />
+            <span className={styles.divider} aria-hidden="true" />
+            <Text className={styles.product}>Innovation Intake</Text>
+          </div>
+          <nav aria-label="Main" className={styles.nav}>
+            {nav.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                className={({ isActive }) => mergeClasses(styles.navLink, isActive && styles.navLinkCurrent)}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+          {status ? <div className={styles.status}>{status}</div> : null}
+          {user ? (
+            <div className={styles.user}>
+              <Text className={styles.userName}>{user.name}</Text>
+              <AppBadge variant="neutral">{user.roleLabel}</AppBadge>
+            </div>
+          ) : null}
+        </div>
+      </header>
+      <main id="main-content" tabIndex={-1} className={styles.main}>
+        {children}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,55 @@
+{
+  "name": "innovation-intake-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Innovation intake app: npm-workspaces monorepo (shared, backend, frontend, infra).",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend",
+    "infra"
+  ],
+  "scripts": {
+    "verify": "npm run lint && npm run typecheck && npm run lint:definitions && npm run test:run && npm run build:all",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint:definitions": "npm run lint:definitions --workspace shared",
+    "test": "npm run test:run",
+    "test:run": "npm run test:tools && npm run test:run --workspaces --if-present",
+    "test:tools": "vitest run --config tools/eslint-rules/vitest.config.ts",
+    "build:all": "npm run build --workspaces --if-present && npm run scan:sentinel",
+    "scan:sentinel": "node tools/sentinel-scan.mjs",
+    "check:secrets-encrypted": "node tools/check-sops-encrypted.mjs secrets.enc.env",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "local": "node tools/run-or-stub.mjs required T08 scripts/local.sh",
+    "local:reset": "node tools/run-or-stub.mjs required T08 scripts/local-reset.sh",
+    "local:down": "node tools/run-or-stub.mjs required T08 scripts/local-down.sh",
+    "local:smoke": "node tools/run-or-stub.mjs required T08 scripts/local-smoke.sh",
+    "test:contracts": "node tools/run-or-stub.mjs required T08 scripts/local-contracts.sh",
+    "local:secrets": "node tools/run-or-stub.mjs required T19 scripts/local-secrets.sh",
+    "ai:verify": "node tools/run-or-stub.mjs required T19 scripts/ai-verify.sh",
+    "cdk:synth": "npm run cdk:synth --workspace infra",
+    "cdk:diff": "npm run cdk:diff --workspace infra",
+    "deploy:dev": "node tools/run-or-stub.mjs required T34 scripts/deploy.sh dev",
+    "deploy:prod": "node tools/run-or-stub.mjs required T34 scripts/deploy.sh prod"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild": false,
+    "fsevents": false
+  }
+}

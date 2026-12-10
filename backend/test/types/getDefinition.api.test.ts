@@ -1,0 +1,101 @@
+// GET /api/types/{typeId}/definitions/{version}: the browser renders the version a request is pinned to (D-28).
+// Staff read the whole definition; everyone else reads only what a submitter can ever see.
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { DefinitionResponse, SubmitterDefinition } from '@intake/shared/api/types';
+import type { Definition } from '@intake/shared/definitions/types';
+import { apiFor, PEOPLE } from '../helpers/api.ts';
+import { buildTestDeps, type TestRuntime } from '../helpers/deps.ts';
+
+let rt: TestRuntime;
+let call: ReturnType<typeof apiFor>;
+beforeEach(async () => {
+  rt = await buildTestDeps({ people: PEOPLE });
+  call = apiFor(rt.deps);
+});
+
+type Failure = { error: { code: string; fieldErrors?: Record<string, string[]> } };
+const get = (who: string | undefined, typeId = 'innovation', version = '1') => call<DefinitionResponse & Failure>('types.getDefinition', who, { params: { typeId, version } });
+
+describe('definition read route', () => {
+  it('401 without a person', async () => {
+    expect((await get(undefined)).status).toBe(401);
+  });
+
+  it('a BA, an admin and a domain reviewer get the whole published definition, as stored', async () => {
+    const stored = (await rt.deps.definitions.getPublished('innovation', 1))!;
+    for (const who of ['bea', 'ada', 'dana', 'lena']) {
+      const r = await get(who);
+      expect(r.status, who).toBe(200);
+      expect(r.body).toMatchObject({ typeId: 'innovation', version: 1, audience: 'staff' });
+      expect(r.body.definition).toEqual(JSON.parse(JSON.stringify(stored)));
+    }
+  });
+
+  it('a submitter gets only the questions, sections and views a submitter can ever see, and the stage labels', async () => {
+    for (const who of ['sam', 'jamie']) {
+      const r = await get(who);
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ typeId: 'innovation', version: 1, audience: 'submitter' });
+      const def = r.body.definition as SubmitterDefinition;
+      expect(def.views.map((v) => v.id)).toEqual(['round1', 'infoResponse']);
+      expect(def.questions.map((q) => q.id)).toContain('basics.aiPurpose');
+      expect(def.stages.find((s) => s.id === 'triage')).toMatchObject({ label: 'With a business analyst' });
+      expect(def.stages.length).toBeGreaterThan(5);
+    }
+  });
+
+  it('a submitter cannot read staff-only parts: no routing rules, rubric, AI task settings, domains, transitions, staff questions or traceability notes', async () => {
+    const stored = (await rt.deps.definitions.getPublished('innovation', 1))!;
+    const r = await get('sam');
+    const body = JSON.stringify(r.body);
+    for (const key of ['routing', 'rubrics', 'aiTasks', 'domains', 'workflow', 'derivedFacts']) expect(r.body.definition, key).not.toHaveProperty(key);
+    // Every staff-only question, view and section is absent, by id and by wording.
+    const submitterViews = new Set(['round1', 'infoResponse']);
+    const staffQuestions = stored.questions.filter((q) => !stored.views.filter((v) => submitterViews.has(v.id)).some((v) => v.questionIds.includes(q.id)));
+    expect(staffQuestions.length).toBeGreaterThan(30);
+    for (const q of staffQuestions) {
+      expect(body.includes(`"${q.id}"`), q.id).toBe(false);
+      expect(body.includes(q.label), q.label).toBe(false);
+    }
+    for (const v of stored.views.filter((x) => !submitterViews.has(x.id))) expect(body.includes(`"${v.id}"`), v.id).toBe(false);
+    for (const rule of stored.routing.rules) expect(body.includes(`"domain":"${rule.domain}"`), rule.domain).toBe(false);
+    for (const rubric of stored.rubrics) for (const c of rubric.criteria) expect(body.includes(c.guidance), c.id).toBe(false);
+    expect(body).not.toContain('"source"');
+    expect(body).not.toContain('whatHappensNext');
+  });
+
+  it('a person with no role at all (and a reviewer who does not own the request) still gets the submitter part', async () => {
+    const people = { ...PEOPLE, nobody: { oid: 'oid-nobody', email: 'n@example.test', name: 'No Role', roles: [] } };
+    const rt2 = await buildTestDeps({ people });
+    const r = await apiFor(rt2.deps)<DefinitionResponse>('types.getDefinition', 'nobody', { params: { typeId: 'innovation', version: '1' } });
+    expect(r.status).toBe(200);
+    expect(r.body.audience).toBe('submitter');
+  });
+
+  it('serves each published version: an older version stays readable after a newer one is published', async () => {
+    const base = (await rt.deps.definitions.getPublished('innovation', 1))!;
+    const v2 = await rt.deps.definitionStore.publish('innovation', { ...base, version: 99 } as Definition, 1, 'second', 'ada');
+    expect(v2).toBe(2);
+    expect((await get('sam', 'innovation', '1')).body).toMatchObject({ version: 1 });
+    expect((await get('sam', 'innovation', '2')).body).toMatchObject({ version: 2 });
+    expect((await get('bea', 'innovation', '2')).body.definition).toMatchObject({ version: 2 });
+  });
+
+  it('404 for an unknown type, an unpublished version, and a type that has none published', async () => {
+    expect((await get('sam', 'nope')).status).toBe(404);
+    expect((await get('sam', 'innovation', '2')).status).toBe(404);
+    expect((await get('bea', 'innovation', '2')).status).toBe(404);
+    expect((await get('sam', 'npp', '1')).status).toBe(404);
+    expect((await get('bea', 'npp', '1')).status).toBe(404);
+    const nope = await get('sam', 'innovation', '2');
+    expect(nope.body.error).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('400 for a version that is not a whole number of 1 or more', async () => {
+    for (const bad of ['0', '-1', '1.5', 'abc', 'latest']) {
+      const r = await get('sam', 'innovation', bad);
+      expect(r.status, bad).toBe(400);
+      expect(r.body.error.fieldErrors).toHaveProperty('version');
+    }
+  });
+});

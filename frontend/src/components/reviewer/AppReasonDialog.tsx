@@ -1,0 +1,104 @@
+/**
+ * AppReasonDialog: a step that needs a reason, and says what it is about (HCI Slips vs mistakes: the button
+ * names the request; Tolerance; Feedback: a missing reason is said beside the box, not by a dead button).
+ * The caller supplies what happens on confirm; a failure is shown in the dialog and the text is kept.
+ */
+import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea, makeStyles } from '@fluentui/react-components';
+import { useId, useState, type ReactNode } from 'react';
+import { density, textStyle } from '../../theme/density.ts';
+import { AppButton, AppMessageBar } from '../common/index.ts';
+
+export interface AppReasonDialogProps {
+  title: string;
+  /** What this does and what happens next, in words. */
+  intro?: ReactNode;
+  /** The label of the reason box, for example "Why are you disqualifying it?". */
+  reasonLabel: string;
+  /** Said under the box when the reason is left empty. */
+  reasonRequiredText?: string;
+  /** Controls above the reason box (a choice). Return a message to stop the confirm, or null to go on. */
+  beforeReason?: ReactNode;
+  validate?: (() => string | null) | undefined;
+  /** The button that does it; names the request ("Disqualify INN-2026-0003"). */
+  confirmLabel: string;
+  variant?: 'primary' | 'danger' | 'secondary';
+  /** Optional reasons are allowed to be empty. */
+  reasonOptional?: boolean;
+  onCancel: () => void;
+  /** Resolves when done (the dialog closes); a rejection's message is shown here. */
+  onConfirm: (reason: string) => Promise<void>;
+  /** Plain words for a failure; defaults to the error's message. */
+  describeError?: (error: unknown) => string;
+}
+
+const useStyles = makeStyles({
+  content: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, ...textStyle.body },
+  intro: { margin: 0 },
+});
+
+export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText = 'A reason is required.', beforeReason, validate, confirmLabel, variant = 'primary', reasonOptional, onCancel, onConfirm, describeError }: AppReasonDialogProps) {
+  const styles = useStyles();
+  const uid = useId();
+  const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (): Promise<void> => {
+    if (busy) return;
+    const blocked = validate?.() ?? null;
+    if (blocked) {
+      setProblem(blocked);
+      return;
+    }
+    if (!reasonOptional && reason.trim() === '') {
+      setProblem(reasonRequiredText);
+      return;
+    }
+    setProblem(null);
+    setFailure(null);
+    setBusy(true);
+    try {
+      await onConfirm(reason.trim());
+    } catch (error) {
+      setFailure(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open modalType="alert">
+      <DialogSurface aria-describedby={intro ? `${uid}-intro` : undefined}>
+        <DialogBody>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogContent className={styles.content}>
+            {intro ? (
+              <div id={`${uid}-intro`} className={styles.intro}>
+                {intro}
+              </div>
+            ) : null}
+            {beforeReason}
+            <Field label={reasonLabel} required={!reasonOptional} validationState={problem ? 'error' : 'none'} {...(problem ? { validationMessage: problem } : {})}>
+              <Textarea value={reason} rows={3} resize="vertical" onChange={(_, d) => setReason(d.value)} />
+            </Field>
+            {failure ? (
+              <div role="alert">
+                <AppMessageBar intent="error" title="It was not done.">
+                  {failure}
+                </AppMessageBar>
+              </div>
+            ) : null}
+          </DialogContent>
+          <DialogActions>
+            <AppButton variant="secondary" onClick={onCancel}>
+              Cancel
+            </AppButton>
+            <AppButton variant={variant} disabledFocusable={busy} onClick={() => void submit()}>
+              {confirmLabel}
+            </AppButton>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  );
+}

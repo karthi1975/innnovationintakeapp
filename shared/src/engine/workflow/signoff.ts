@@ -1,0 +1,137 @@
+// Sign-offs: staleness, the allRoutedSignedOff requirement, sign off and withdraw (D-27).
+import type { DomainId } from '../../definitions/types.ts';
+import type { AuthContext, HistoryEvent } from '../../ports/models.ts';
+import { omit } from './omit.ts';
+import { actorHoldsRole } from './roles.ts';
+import { currentAnswersHash, domainLabel, routingOf } from './state.ts';
+import type { ApplyContext, DomainReviewState, Refusal, TransitionCode, WorkflowEngineDef, WorkflowSubmission } from './types.ts';
+
+export type ReviewState = 'notOpened' | 'awaiting' | 'signedOff' | 'stale';
+
+export interface ReviewStatus {
+  domain: DomainId;
+  state: ReviewState;
+}
+
+/** Routed domains and where each review stands. A sign-off made against other answers is `stale`. */
+export function reviewStatuses(def: WorkflowEngineDef, sub: WorkflowSubmission): ReviewStatus[] {
+  const hash = currentAnswersHash(def, sub);
+  return routingOf(def, sub).routedDomains.map((domain) => {
+    const r = sub.domainReviews.find((x) => x.domain === domain);
+    let state: ReviewState;
+    if (!r) state = 'notOpened';
+    else if (r.status === 'needsReReview') state = 'stale';
+    else if (r.status === 'signedOff') state = r.answersHash === hash ? 'signedOff' : 'stale';
+    else state = 'awaiting';
+    return { domain, state };
+  });
+}
+
+export function allRoutedSignedOff(def: WorkflowEngineDef, sub: WorkflowSubmission): { ok: boolean; reasons: string[] } {
+  const reasons: string[] = [];
+  for (const { domain, state } of reviewStatuses(def, sub)) {
+    const label = domainLabel(def, domain);
+    if (state === 'notOpened') reasons.push(`${label} has not been asked to review this request yet.`);
+    else if (state === 'awaiting') reasons.push(`${label} has not signed off yet.`);
+    else if (state === 'stale') reasons.push(`${label}'s sign-off is out of date because the answers changed after it was given. ${label} needs to review again.`);
+  }
+  return { ok: reasons.length === 0, reasons };
+}
+
+const refuse = (code: TransitionCode, ...reasons: string[]): Refusal => ({ allowed: false, code, reasons });
+const blank = (s: string | undefined): boolean => s === undefined || s.trim() === '';
+
+export type SignOffDecision = { allowed: true } | Refusal;
+
+function commonChecks(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId): Refusal | { review: DomainReviewState | undefined } {
+  const label = domainLabel(def, domain);
+  if (!actorHoldsRole(actor, `domain:${domain}`, sub)) return refuse('WRONG_ROLE', `Only a ${label} reviewer can do this.`);
+  const stage = def.workflow.stages.find((s) => s.id === sub.stage);
+  if (stage?.signOffOpen !== true) return refuse('WRONG_STAGE', `Sign-off is not open while the request is in "${stage?.label ?? sub.stage}".`);
+  return { review: sub.domainReviews.find((r) => r.domain === domain && r.closedAt === undefined) };
+}
+
+export function evaluateSignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId): SignOffDecision {
+  const c = commonChecks(def, sub, actor, domain);
+  if ('allowed' in c) return c;
+  const label = domainLabel(def, domain);
+  if (!c.review) return refuse('REQUIREMENT_UNMET', `${label} has not been asked to review this request.`);
+  if (c.review.status === 'signedOff' && c.review.answersHash === currentAnswersHash(def, sub)) {
+    return refuse('REQUIREMENT_UNMET', `${label} has already signed off and the answers have not changed since.`);
+  }
+  return { allowed: true };
+}
+
+export function evaluateWithdrawSignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId, input: { reason?: string | undefined }): SignOffDecision {
+  const c = commonChecks(def, sub, actor, domain);
+  if ('allowed' in c) return c;
+  const label = domainLabel(def, domain);
+  if (!c.review || c.review.status !== 'signedOff') return refuse('REQUIREMENT_UNMET', `${label} has no sign-off to withdraw.`);
+  if (c.review.signedOffByOid !== actor.oid) return refuse('WRONG_ROLE', 'You can only withdraw a sign-off you gave yourself.');
+  if (blank(input.reason)) return refuse('REASON_REQUIRED', 'Say why you are withdrawing the sign-off.');
+  return { allowed: true };
+}
+
+export type ApplyResult = { ok: true; submission: WorkflowSubmission; event: HistoryEvent } | ({ ok: false } & Refusal);
+
+const fail = (d: Refusal): { ok: false } & Refusal => ({ ok: false, ...d });
+
+export function applySignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId, input: { comment?: string | undefined }, ctx: ApplyContext): ApplyResult {
+  const d = evaluateSignOff(def, sub, actor, domain);
+  if (!d.allowed) return fail(d);
+  const hash = currentAnswersHash(def, sub);
+  const reviews = sub.domainReviews.map((r): DomainReviewState => {
+    if (r.domain !== domain) return r;
+    const rest = omit(r, 'withdrawal');
+    return {
+      ...rest,
+      status: 'signedOff',
+      signedOffBy: actor.name,
+      signedOffByOid: actor.oid,
+      signedOffAt: ctx.now,
+      answersHash: hash,
+      ...(blank(input.comment) ? {} : { comment: input.comment as string }),
+    };
+  });
+  return {
+    ok: true,
+    submission: { ...sub, domainReviews: reviews, updatedAt: ctx.now },
+    event: {
+      id: ctx.eventId,
+      submissionId: sub.id,
+      typeId: sub.typeId,
+      at: ctx.now,
+      actor: { oid: actor.oid, name: actor.name },
+      action: 'signOff',
+      domain,
+      visibility: 'all',
+      detail: { answersHash: hash },
+    },
+  };
+}
+
+export function applyWithdrawSignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId, input: { reason?: string | undefined }, ctx: ApplyContext): ApplyResult {
+  const d = evaluateWithdrawSignOff(def, sub, actor, domain, input);
+  if (!d.allowed) return fail(d);
+  const reason = (input.reason as string).trim();
+  const reviews = sub.domainReviews.map((r): DomainReviewState => {
+    if (r.domain !== domain) return r;
+    const rest = omit(r, 'signedOffBy', 'signedOffByOid', 'signedOffAt', 'answersHash', 'comment');
+    return { ...rest, status: 'awaiting', withdrawal: { reason, by: { oid: actor.oid, name: actor.name }, at: ctx.now } };
+  });
+  return {
+    ok: true,
+    submission: { ...sub, domainReviews: reviews, updatedAt: ctx.now },
+    event: {
+      id: ctx.eventId,
+      submissionId: sub.id,
+      typeId: sub.typeId,
+      at: ctx.now,
+      actor: { oid: actor.oid, name: actor.name },
+      action: 'withdrawSignOff',
+      domain,
+      reason,
+      visibility: 'all',
+    },
+  };
+}

@@ -1,0 +1,196 @@
+/**
+ * AppRoutingPanel: which IT domains review this request, and why (D-11, D-14, D-48). Every domain shows its
+ * state in words (routed, not routed, needs your decision, cannot be decided yet) and the reason in plain
+ * words, visible by default. Innovation is decided by hand and says so. Project Management is decided after
+ * the others and says what it waited for. Adding or removing a domain asks for a reason (Dyn-5). The panel
+ * says whether the routing the submitter and reviewers see is confirmed, and is stale when answers changed
+ * since; the request cannot go to domain review until it is confirmed and current.
+ */
+import { makeStyles } from '@fluentui/react-components';
+import type { RoutingDomainRow, RoutingPreview } from '@intake/shared/api/workspace';
+import { useId, useState } from 'react';
+import { brand } from '../../theme/colors.ts';
+import { density, textStyle } from '../../theme/density.ts';
+import { AppBadge, AppButton, AppMessageBar } from '../common/index.ts';
+import type { AppBadgeVariant } from '../common/index.ts';
+import { AppPanel } from '../reviewer/AppPanel.tsx';
+import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
+import { AppReasons } from '../reviewer/AppReasons.tsx';
+
+export interface AppRoutingPanelProps {
+  routing: RoutingPreview;
+  requestName: string;
+  /** Domains with an open misroute flag (resolved at the top of the screen). */
+  flaggedDomains: ReadonlySet<string>;
+  onDecide: (domain: string, kind: 'override' | 'manual', routed: boolean, reason: string) => Promise<void>;
+  onClear: (domain: string, kind: 'override' | 'manual', reason: string) => Promise<void>;
+  onConfirm: () => Promise<void>;
+  describeError: (error: unknown) => string;
+}
+
+type Choice =
+  | { type: 'decide'; row: RoutingDomainRow; routed: boolean }
+  | { type: 'clear'; row: RoutingDomainRow };
+
+const useStyles = makeStyles({
+  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
+  row: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
+  name: { ...textStyle.labelDense },
+  text: { margin: 0, ...textStyle.body },
+  muted: { ...textStyle.small, color: brand.slateGray },
+  actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight },
+  confirm: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignItems: 'flex-start' },
+});
+
+const rank = (r: RoutingDomainRow): number => (r.routed === null ? 0 : r.routed ? 1 : 2);
+
+export function stateOf(r: RoutingDomainRow): { word: string; variant: AppBadgeVariant } {
+  if (r.routed === true) return { word: 'Routed', variant: 'success' };
+  if (r.routed === false) return { word: 'Not routed', variant: 'neutral' };
+  return r.mode === 'manual' ? { word: 'Needs your decision', variant: 'warning' } : { word: 'Cannot be decided yet', variant: 'warning' };
+}
+
+export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onClear, onConfirm, describeError }: AppRoutingPanelProps) {
+  const styles = useStyles();
+  const uid = useId();
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const rows = [...routing.rows].sort((a, b) => rank(a) - rank(b));
+  const { confirmation } = routing;
+  const waiting = routing.pending.map((p) => `${p.label}: decision needed`);
+  const counts = `${routing.routedDomains.length} routed, ${rows.filter((r) => r.routed === false).length} not routed${routing.pending.length > 0 ? `, ${routing.pending.length} undecided` : ''}`;
+
+  const confirm = async (): Promise<void> => {
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      await onConfirm();
+    } catch (error) {
+      setConfirmError(describeError(error));
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const decide = (row: RoutingDomainRow, routed: boolean): void => setChoice({ type: 'decide', row, routed });
+  const changed = (r: RoutingDomainRow): RoutingDomainRow['manualDecision'] => (r.mode === 'manual' ? r.manualDecision : r.override);
+
+  const dialog = (() => {
+    if (!choice) return null;
+    const { row } = choice;
+    const kind = row.mode === 'manual' ? 'manual' : 'override';
+    if (choice.type === 'clear') {
+      return (
+        <AppReasonDialog
+          title={`Remove the ${kind === 'manual' ? 'decision' : 'override'} for ${row.label}: ${requestName}`}
+          intro={<p className={styles.text}>{kind === 'manual' ? `${row.label} goes back to waiting for your decision.` : `${row.label} goes back to what the rule says: ${row.computedReason}`}</p>}
+          reasonLabel="Why are you removing it?"
+          confirmLabel={`Remove the ${kind === 'manual' ? 'decision' : 'override'} for ${row.label}`}
+          describeError={describeError}
+          onCancel={() => setChoice(null)}
+          onConfirm={async (reason) => {
+            await onClear(row.domain, kind, reason);
+            setChoice(null);
+          }}
+        />
+      );
+    }
+    const verb = kind === 'manual' ? (choice.routed ? `Route to ${row.label}` : `Do not route to ${row.label}`) : choice.routed ? `Add ${row.label}` : `Remove ${row.label}`;
+    return (
+      <AppReasonDialog
+        title={`${verb}: ${requestName}`}
+        intro={<p className={styles.text}>{kind === 'manual' ? 'The app does not decide this domain. Your decision and reason are recorded and the submitter sees them.' : `The rule says: ${row.computedReason} Your reason is recorded and the submitter sees it.`}</p>}
+        reasonLabel={choice.routed ? `Why should ${row.label} review it?` : `Why should ${row.label} not review it?`}
+        confirmLabel={verb}
+        describeError={describeError}
+        onCancel={() => setChoice(null)}
+        onConfirm={async (reason) => {
+          await onDecide(row.domain, kind, choice.routed, reason);
+          setChoice(null);
+        }}
+      />
+    );
+  })();
+
+  return (
+    <AppPanel title="Routing" aside={<span className={styles.muted}>{counts}</span>}>
+      {confirmation.state === 'stale' ? (
+        <div role="alert">
+          <AppMessageBar intent="warning" title="Routing changed after you confirmed it.">
+            {confirmation.reasons.join(' ')} Confirm it again before sending the request to domain review.
+          </AppMessageBar>
+        </div>
+      ) : null}
+      <div className={styles.confirm}>
+        {confirmation.state === 'confirmed' ? (
+          <span className={styles.text}>{`Routing is confirmed${confirmation.by ? ` by ${confirmation.by}` : ''}.`}</span>
+        ) : confirmation.state === 'notConfirmed' ? (
+          <span className={styles.text}>Routing is not confirmed yet.</span>
+        ) : null}
+        {confirmation.state !== 'confirmed' && routing.canChange ? (
+          <>
+            <AppButton variant="secondary" disabledFocusable={!routing.determined || confirming} aria-describedby={!routing.determined ? `${uid}-wait` : undefined} onClick={!routing.determined || confirming ? undefined : () => void confirm()}>
+              Confirm routing
+            </AppButton>
+            {!routing.determined ? <AppReasons id={`${uid}-wait`} lead="Waiting for:" reasons={waiting} fold={4} /> : null}
+          </>
+        ) : null}
+        {!routing.canChange && routing.changeBlockedReason ? <span className={styles.muted}>{routing.changeBlockedReason}</span> : null}
+        {confirmError ? (
+          <div role="alert">
+            <AppMessageBar intent="error" title="Routing was not confirmed.">
+              {confirmError}
+            </AppMessageBar>
+          </div>
+        ) : null}
+      </div>
+
+      <ul className={styles.list}>
+        {rows.map((r) => {
+          const s = stateOf(r);
+          const decision = changed(r);
+          return (
+            <li key={r.domain} className={styles.row}>
+              <div className={styles.head}>
+                <span className={styles.name}>{r.label}</span>
+                <AppBadge variant={s.variant}>{s.word}</AppBadge>
+                {r.mode === 'manual' ? <AppBadge variant="info">Decided by hand</AppBadge> : null}
+                {flaggedDomains.has(r.domain) ? <AppBadge variant="danger">Flagged as misrouted</AppBadge> : null}
+              </div>
+              {r.mode === 'manual' ? (
+                <>
+                  {r.notice ? <p className={styles.text}>{r.notice}</p> : null}
+                  {r.factLabels.length > 0 ? <span className={styles.muted}>{`Facts to look at: ${r.factLabels.join('; ')}.`}</span> : null}
+                </>
+              ) : null}
+              {r.pass === 2 ? <span className={styles.muted}>Decided after the other domains, from how many of them are routed and the estimated hours.</span> : null}
+              {r.reason ? <p className={styles.text}>{r.reason}</p> : null}
+              {decision ? <span className={styles.muted}>{`${r.mode === 'manual' ? 'Decided' : 'Overridden'} by ${decision.by ?? 'the analyst'}.`}</span> : null}
+              {r.routed === null && r.missingFacts.length > 0 && r.mode === 'computed' ? <span className={styles.muted}>{`Waiting for: ${r.missingFacts.join('; ')}.`}</span> : null}
+              {routing.canChange ? (
+                <div className={styles.actions}>
+                  {r.mode === 'manual' ? (
+                    <>
+                      <AppButton variant="secondary" onClick={() => decide(r, true)}>{`Route to ${r.label}…`}</AppButton>
+                      <AppButton variant="secondary" onClick={() => decide(r, false)}>{`Do not route to ${r.label}…`}</AppButton>
+                    </>
+                  ) : r.routed === false ? (
+                    <AppButton variant="secondary" onClick={() => decide(r, true)}>{`Add ${r.label}…`}</AppButton>
+                  ) : r.routed === true ? (
+                    <AppButton variant="secondary" onClick={() => decide(r, false)}>{`Remove ${r.label}…`}</AppButton>
+                  ) : null}
+                  {decision ? (
+                    <AppButton variant="ghost" onClick={() => setChoice({ type: 'clear', row: r })}>{`Remove the ${r.mode === 'manual' ? 'decision' : 'override'} for ${r.label}…`}</AppButton>
+                  ) : null}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {dialog}
+    </AppPanel>
+  );
+}

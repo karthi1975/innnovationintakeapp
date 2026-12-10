@@ -1,0 +1,69 @@
+// GET /api/queues/{typeId}/stages/{stage}: the BA's work queue for one type and stage. One key-condition query on
+// the stage index per page; "assigned to me" is applied to the projected assignee, never by scanning.
+import type { QueueItem, QueueQuery, QueueResponse } from '@intake/shared/api/workspace';
+import type { Stage } from '@intake/shared/definitions/types';
+import { attention } from '@intake/shared/engine/attention/index';
+import type { AuthContext, SubmissionSummary } from '@intake/shared/ports/models';
+import { DomainError, invalid, notFound } from '../../http/domainError.ts';
+import type { WorkspaceDeps } from './deps.ts';
+
+const DEFAULT_LIMIT = 50;
+/** One request for "assigned to me" reads at most this many index pages before returning what it has. */
+const MAX_FETCHES = 10;
+const DAY_MS = 86_400_000;
+
+/** In words, why this request is in the BA's queue now. Derived from the attention engine for BA-owned stages. */
+function attentionReason(stage: Stage, item: SubmissionSummary, actor: AuthContext): string {
+  if (stage.kind === 'terminal') return 'Nothing is waiting';
+  if (stage.owner === 'submitter') return 'Waiting for the person who submitted it';
+  if (stage.owner === 'routedDomains') return 'Waiting for the domain reviewers';
+  const a = attention({ kind: 'submission', stageKind: stage.kind, stageOwner: stage.owner, ownerOid: '', assigneeOid: item.assigneeOid });
+  const assigned = item.assigneeOid !== undefined || item.assigneeName !== undefined;
+  if (!assigned) return a?.label ?? 'Unassigned';
+  if (item.assigneeOid === actor.oid) return 'Waiting for you';
+  return `Assigned to ${item.assigneeName ?? 'someone else'}`;
+}
+
+export async function listQueue(deps: WorkspaceDeps, actor: AuthContext, typeId: string, stageId: string, query: QueueQuery): Promise<QueueResponse> {
+  const entry = await deps.definitions.getCatalogEntry(typeId);
+  if (!entry) throw notFound('That request type does not exist.');
+  const def = await deps.definitions.getPublished(typeId);
+  if (!def) throw new DomainError('TYPE_NOT_AVAILABLE', `${entry.label} requests cannot be started yet, so there is no queue.`);
+  const stage = def.workflow.stages.find((s) => s.id === stageId);
+  if (!stage || !stage.queue) throw invalid('That stage has no queue.', { stage: [`"${stageId}" has no work queue in ${entry.label}. Pick one of the stage tabs.`] });
+
+  const limit = query.limit ?? DEFAULT_LIMIT;
+  const mineOnly = query.assignedToMe === true;
+  const items: SubmissionSummary[] = [];
+  let cursor = query.cursor;
+  for (let fetches = 0; fetches < MAX_FETCHES; fetches += 1) {
+    const page = await deps.submissionReader.listByStage(typeId, stageId, { limit, ...(cursor ? { cursor } : {}) });
+    items.push(...(mineOnly ? page.items.filter((i) => i.assigneeOid === actor.oid) : page.items));
+    cursor = page.cursor;
+    if (!cursor || !mineOnly || items.length >= limit) break;
+  }
+
+  const total = await deps.submissionReader.countByStage(typeId, stageId, mineOnly ? { assigneeOid: actor.oid } : {});
+
+  const now = Date.parse(deps.clock.now());
+  const rows = items.map((s): QueueItem => {
+    const assignee = s.assigneeName !== undefined ? { ...(s.assigneeOid !== undefined ? { oid: s.assigneeOid } : {}), name: s.assigneeName } : undefined;
+    return {
+      id: s.id,
+      typeId: s.typeId,
+      ...(s.reference !== undefined ? { reference: s.reference } : {}),
+      title: s.title,
+      submitterName: s.submitterName,
+      stage: { id: stage.id, label: stage.label },
+      ...(assignee ? { assignee } : {}),
+      assignedToMe: s.assigneeOid === actor.oid,
+      stageEnteredAt: s.stageEnteredAt,
+      ageDays: Math.max(0, Math.floor((now - Date.parse(s.stageEnteredAt)) / DAY_MS)),
+      updatedAt: s.updatedAt,
+      version: s.version,
+      attentionReason: attentionReason(stage, s, actor),
+      routedDomains: s.finalDomains,
+    };
+  });
+  return { items: rows, total, ...(cursor ? { cursor } : {}), typeId, stage: { id: stage.id, label: stage.label } };
+}

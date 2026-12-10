@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { minimalDefinition } from '../lint/minimalDefinition.ts';
+import { lintDefinition } from '../lint/lint.ts';
+import { applyEdit, describeEntityKey, entityKeyOf, type DefinitionEdit } from './edits.ts';
+import type { Condition, Definition, Question } from './types.ts';
+
+const base = (): Definition => minimalDefinition();
+const must = (def: Definition, edit: DefinitionEdit): Definition => {
+  const r = applyEdit(def, edit);
+  if (!r.ok) throw new Error(r.message);
+  return r.definition;
+};
+const newQ: Question = { id: 'q.new', sectionId: 's1', label: 'What is the budget code?', type: 'shortText', groups: [1] };
+
+describe('applyEdit', () => {
+  it('never changes its input and names the one entity it changed', () => {
+    const def = base();
+    const before = JSON.stringify(def);
+    const r = applyEdit(def, { op: 'add', collection: 'question', item: newQ });
+    expect(JSON.stringify(def)).toBe(before);
+    expect(r).toMatchObject({ ok: true, entity: 'question:q.new' });
+    if (r.ok) expect(r.definition.questions.at(-1)?.id).toBe('q.new');
+  });
+
+  it('adds at an index, refuses a duplicate id, and refuses a missing id', () => {
+    const at = must(base(), { op: 'add', collection: 'question', item: newQ, index: 1 });
+    expect(at.questions.map((q) => q.id).slice(0, 3)).toEqual(['q.name', 'q.new', 'q.cost']);
+    expect(applyEdit(base(), { op: 'add', collection: 'question', item: { ...newQ, id: 'q.name' } })).toMatchObject({ ok: false, code: 'DUPLICATE' });
+    expect(applyEdit(base(), { op: 'add', collection: 'question', item: { ...newQ, id: ' ' } })).toMatchObject({ ok: false, code: 'INVALID' });
+  });
+
+  it('updates fields, clears optional ones, and refuses to change an id or clear a required field', () => {
+    let def = must(base(), { op: 'update', collection: 'question', id: 'q.name', set: { help: 'Why we ask: it names the work.' } });
+    expect(def.questions[0]?.help).toBe('Why we ask: it names the work.');
+    def = must(def, { op: 'update', collection: 'question', id: 'q.name', clear: ['help'] });
+    expect(def.questions[0]?.help).toBeUndefined();
+    expect(applyEdit(def, { op: 'update', collection: 'question', id: 'q.name', clear: ['label'] })).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(applyEdit(def, { op: 'update', collection: 'question', id: 'nope', set: { label: 'x' } })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(applyEdit(def, { op: 'update', collection: 'question', id: 'q.name', set: { id: 'other' } as never })).toMatchObject({ ok: false, code: 'INVALID' });
+  });
+
+  it('removes, and leaves dangling references for the linter to name', () => {
+    const def = must(base(), { op: 'remove', collection: 'question', id: 'q.fact' });
+    expect(def.questions.some((q) => q.id === 'q.fact')).toBe(false);
+    const errors = lintDefinition(def).errors;
+    expect(errors.some((e) => e.rule === 'unknown-question' && e.entity?.kind === 'view')).toBe(true);
+    expect(errors.some((e) => e.rule === 'unknown-question' && e.entity?.kind === 'routing rule')).toBe(true);
+  });
+
+  it('moves a question, and a section renumbers its order', () => {
+    const q = must(base(), { op: 'move', collection: 'question', id: 'q.tags', toIndex: 0 });
+    expect(q.questions[0]?.id).toBe('q.tags');
+    let def = must(base(), { op: 'add', collection: 'section', item: { id: 's2', title: 'More', order: 2 } });
+    def = must(def, { op: 'move', collection: 'section', id: 's2', toIndex: 0 });
+    expect(def.sections.map((s) => [s.id, s.order])).toEqual([['s2', 1], ['s1', 2]]);
+    expect(applyEdit(base(), { op: 'move', collection: 'question', id: 'q.tags', toIndex: 99 })).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(applyEdit(base(), { op: 'move', collection: 'view', id: 'v1', toIndex: 0, toSectionId: 's1' })).toMatchObject({ ok: false, code: 'INVALID' });
+  });
+
+  it('sets and removes a show/hide condition and a required rule', () => {
+    const cond: Condition = { label: 'Software work', eq: [{ answer: 'q.kind' }, 'opt.a'] };
+    let def = must(base(), { op: 'setVisibleWhen', questionId: 'q.tags', condition: cond });
+    expect(def.questions.find((q) => q.id === 'q.tags')?.visibleWhen).toEqual(cond);
+    expect(lintDefinition(def).errors).toEqual([]);
+    def = must(def, { op: 'setVisibleWhen', questionId: 'q.tags', condition: null });
+    expect(def.questions.find((q) => q.id === 'q.tags')?.visibleWhen).toBeUndefined();
+    def = must(def, { op: 'setRequired', questionId: 'q.cost', required: true });
+    expect(def.questions.find((q) => q.id === 'q.cost')?.required).toBe(true);
+    expect(applyEdit(def, { op: 'setVisibleWhen', questionId: 'nope', condition: null })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+  });
+
+  it('edits the questions of a view: add, remove, reorder (a permutation only)', () => {
+    let def = must(base(), { op: 'viewAddQuestion', viewId: 'v1', questionId: 'q.flag', index: 0 });
+    expect(def.views[0]?.questionIds[0]).toBe('q.flag');
+    def = must(def, { op: 'viewRemoveQuestion', viewId: 'v1', questionId: 'q.flag' });
+    def = must(def, { op: 'viewReorderQuestions', viewId: 'v1', questionIds: ['q.tags', 'q.kind', 'q.cost', 'q.name'] });
+    expect(def.views[0]?.questionIds).toEqual(['q.tags', 'q.kind', 'q.cost', 'q.name']);
+    expect(applyEdit(def, { op: 'viewReorderQuestions', viewId: 'v1', questionIds: ['q.tags'] })).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(applyEdit(def, { op: 'viewAddQuestion', viewId: 'v1', questionId: 'q.name' })).toMatchObject({ ok: false, code: 'DUPLICATE' });
+  });
+
+  it('edits routing rules, examples, stages, transitions, rubrics and the initial stage', () => {
+    let def = must(base(), { op: 'update', collection: 'routingRule', id: 'd1', set: { reason: 'Patient data is in scope.' } as never });
+    expect(def.routing.rules[0]).toMatchObject({ domain: 'd1', reason: 'Patient data is in scope.' });
+    def = must(def, { op: 'remove', collection: 'routingExample', id: 'ex1' });
+    expect(def.routing.examples).toEqual([]);
+    def = must(def, { op: 'update', collection: 'stage', id: 'review', set: { label: 'Under review' } });
+    def = must(def, { op: 'update', collection: 'transition', id: 'approve', set: { reason: 'required' } });
+    def = must(def, { op: 'update', collection: 'rubric', id: 'r1', set: { status: 'approved' } });
+    def = must(def, { op: 'setInitialStage', stageId: 'draft' });
+    expect(def.workflow.stages.find((s) => s.id === 'review')?.label).toBe('Under review');
+    expect(def.workflow.transitions.find((t) => t.id === 'approve')?.reason).toBe('required');
+    expect(def.rubrics[0]?.status).toBe('approved');
+    expect(applyEdit(def, { op: 'setInitialStage', stageId: 'nowhere' })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+  });
+
+  it('keys an edit by the entity it changes', () => {
+    expect(entityKeyOf({ op: 'add', collection: 'question', item: newQ })).toBe('question:q.new');
+    expect(entityKeyOf({ op: 'update', collection: 'routingRule', id: 'd1' })).toBe('routingRule:d1');
+    expect(entityKeyOf({ op: 'update', collection: 'aiTask', id: 'prefill' })).toBe('aiTask:prefill');
+    expect(entityKeyOf({ op: 'setVisibleWhen', questionId: 'q.cost', condition: null })).toBe('question:q.cost');
+    expect(entityKeyOf({ op: 'viewRemoveQuestion', viewId: 'v1', questionId: 'q.cost' })).toBe('view:v1');
+    expect(entityKeyOf({ op: 'setInitialStage', stageId: 'draft' })).toBe('workflow');
+    expect(describeEntityKey('routingRule:d1')).toBe('routing rule "d1"');
+  });
+});

@@ -1,0 +1,20 @@
+/** AppLink: an in-app link (react-router) in the brand look. A link goes somewhere; a button does something. */
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Link, type LinkProps } from 'react-router';
+import { brand } from '../../theme/colors.ts';
+
+const useStyles = makeStyles({
+  link: {
+    color: brand.red,
+    fontWeight: tokens.fontWeightSemibold,
+    textDecorationLine: 'underline',
+    textUnderlineOffset: tokens.strokeWidthThick,
+    ':hover': { color: brand.redDarker },
+    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
+  },
+});
+
+export function AppLink({ className, ...rest }: LinkProps) {
+  const styles = useStyles();
+  return <Link {...rest} className={mergeClasses(styles.link, typeof className === 'string' ? className : undefined)} />;
+}

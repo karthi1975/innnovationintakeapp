@@ -1,0 +1,133 @@
+/**
+ * EditorNavigator: the left part of the editor. Areas of the definition with counts (Questions by section, Pages,
+ * Routing rules, Workflow, Rubric) and a search box. The selected item is marked with `aria-current` and words.
+ * Items changed since the published version say "Changed" (never colour alone).
+ *
+ * HCI: Discoverability (every area and its size is always visible), Structure (questions under their section),
+ * Perceptibility (where you are, what changed), Flexibility (search).
+ */
+import { Field, Input, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import type { Definition } from '@intake/shared/definitions/types';
+import { useState } from 'react';
+import { brand } from '../../theme/colors.ts';
+import { density, textStyle } from '../../theme/density.ts';
+import { AppButton } from '../common/index.ts';
+import { pad } from '../common/styles.ts';
+import { keyOfSelection, type Selection } from './editorModel.ts';
+
+export interface EditorNavigatorProps {
+  definition: Definition;
+  selected: Selection | null;
+  onSelect: (s: Selection) => void;
+  /** Entity keys changed since the published version. */
+  changed: ReadonlySet<string>;
+}
+
+const useStyles = makeStyles({
+  root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, minWidth: 0 },
+  group: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  heading: { ...textStyle.heading },
+  section: { ...textStyle.small, color: brand.slateGray, fontWeight: tokens.fontWeightSemibold, margin: 0, paddingTop: density.gap.tight },
+  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
+  item: {
+    ...textStyle.body,
+    display: 'flex',
+    width: '100%',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    columnGap: density.gap.inline,
+    minHeight: density.size.control,
+    ...pad(density.gap.tight, density.pad.controlH),
+    textAlign: 'left',
+    backgroundColor: 'transparent',
+    color: brand.bodyText,
+    cursor: 'pointer',
+    borderTopWidth: 0,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
+    borderLeftWidth: density.size.rule,
+    borderLeftStyle: 'solid',
+    borderLeftColor: 'transparent',
+    ':hover': { backgroundColor: brand.saltFlat },
+    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red },
+  },
+  current: { fontWeight: tokens.fontWeightSemibold, borderLeftColor: brand.red, backgroundColor: brand.saltFlat },
+  text: { minWidth: 0, overflowWrap: 'anywhere' },
+  mark: { ...textStyle.small, color: brand.slateGray, flexShrink: 0 },
+});
+
+const matches = (text: string, term: string): boolean => text.toLowerCase().includes(term.trim().toLowerCase());
+
+export function EditorNavigator({ definition: def, selected, onSelect, changed }: EditorNavigatorProps) {
+  const styles = useStyles();
+  const [term, setTerm] = useState('');
+  const current = selected ? keyOfSelection(selected) : '';
+  const labelOf = (domain: string): string => def.domains.find((d) => d.id === domain)?.label ?? domain;
+
+  const row = (key: string, text: string, sel: Selection, extra?: string) => (
+    <li key={key}>
+      <button type="button" className={mergeClasses(styles.item, current === key && styles.current)} aria-current={current === key ? 'true' : undefined} onClick={() => onSelect(sel)}>
+        <span className={styles.text}>{text}</span>
+        <span className={styles.mark}>{[changed.has(key) ? 'Changed' : '', extra ?? ''].filter(Boolean).join(' · ')}</span>
+      </button>
+    </li>
+  );
+
+  const questions = def.questions.filter((q) => term.trim() === '' || matches(q.label, term));
+  const views = def.views.filter((v) => term.trim() === '' || matches(v.title, term));
+  const rules = def.routing.rules.filter((r) => term.trim() === '' || matches(labelOf(r.domain), term));
+  const bySection = def.sections.map((s) => ({ section: s, items: questions.filter((q) => q.sectionId === s.id) })).filter((g) => g.items.length > 0);
+  const none = term.trim() !== '' && questions.length + views.length + rules.length === 0;
+
+  return (
+    <nav aria-label="Areas of the definition" className={styles.root}>
+      <Field label="Search the definition">
+        <Input type="search" value={term} onChange={(_, d) => setTerm(d.value)} />
+      </Field>
+      {none ? <p role="status">Nothing matches “{term.trim()}”.</p> : null}
+
+      <section className={styles.group} aria-labelledby="nav-questions">
+        <Text as="h2" id="nav-questions" className={styles.heading}>
+          Questions ({def.questions.length})
+        </Text>
+        {bySection.map(({ section, items }) => (
+          <div key={section.id}>
+            <p className={styles.section}>
+              {section.title} ({items.length})
+            </p>
+            <ul className={styles.list}>{items.map((q) => row(`question:${q.id}`, q.label, { area: 'question', id: q.id }, q.visibleWhen ? 'Conditional' : undefined))}</ul>
+          </div>
+        ))}
+        <div>
+          <AppButton variant="secondary" aria-current={current === '' && selected?.area === 'newQuestion' ? 'true' : undefined} onClick={() => onSelect({ area: 'newQuestion' })}>
+            Add a question
+          </AppButton>
+        </div>
+      </section>
+
+      <section className={styles.group} aria-labelledby="nav-views">
+        <Text as="h2" id="nav-views" className={styles.heading}>
+          Pages ({def.views.length})
+        </Text>
+        <ul className={styles.list}>{views.map((v) => row(`view:${v.id}`, v.title, { area: 'view', id: v.id }, `${v.questionIds.length} questions`))}</ul>
+      </section>
+
+      <section className={styles.group} aria-labelledby="nav-routing">
+        <Text as="h2" id="nav-routing" className={styles.heading}>
+          Routing rules ({def.routing.rules.length})
+        </Text>
+        <ul className={styles.list}>{rules.map((r) => row(`routingRule:${r.domain}`, labelOf(r.domain), { area: 'routingRule', id: r.domain }, r.mode === 'manual' ? 'By hand' : undefined))}</ul>
+      </section>
+
+      <section className={styles.group} aria-labelledby="nav-workflow">
+        <Text as="h2" id="nav-workflow" className={styles.heading}>
+          Workflow and rubric
+        </Text>
+        <ul className={styles.list}>
+          {row('workflow', `Workflow (${def.workflow.stages.length} stages)`, { area: 'workflow' }, 'Read only')}
+          {row('rubric:', `Rubric (${def.rubrics.length})`, { area: 'rubric' }, 'Read only')}
+        </ul>
+      </section>
+    </nav>
+  );
+}

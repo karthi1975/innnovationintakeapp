@@ -1,0 +1,133 @@
+// AI ports (ARCH "AI job design": AiJobStore / SuggestionStore / JobQueue / LlmClient).
+import type { AiTaskKind, DomainId } from '../definitions/types.ts';
+import type { AiErrorCode } from './errors.ts';
+import type { IsoTimestamp } from './models.ts';
+
+export type AiJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+
+/** Job item (`SUB#id / AIJOB#ulid`). */
+export interface AiJob {
+  id: string;
+  submissionId: string;
+  task: AiTaskKind;
+  domain?: DomainId;
+  status: AiJobStatus;
+  requestedBy: string;
+  createdAt: IsoTimestamp;
+  finishedAt?: IsoTimestamp;
+  errorCode?: AiErrorCode;
+  /** Numbers and ids only: model, promptVersion, tokens, dropped, latencyMs. */
+  model?: string;
+  promptVersion?: string;
+  tokensIn?: number;
+  tokensOut?: number;
+  dropped?: number;
+  latencyMs?: number;
+  /**
+   * The text the job works on (prefill: the submitter's narrative), kept only while the job is queued
+   * or running. The worker replaces the item without it when the job ends.
+   */
+  inputText?: string;
+}
+
+/** What a person did with a suggestion. `accepted` is true for accept and edit. */
+export interface AiDecision {
+  by: string;
+  at: IsoTimestamp;
+  accepted: boolean;
+  /** Absent on items written before the three outcomes were recorded. */
+  outcome?: 'accepted' | 'edited' | 'rejected';
+  /** The person's own value for an `edited` outcome. */
+  editedValue?: unknown;
+}
+
+/** Suggestion item (`SUB#id / AISUG#jobUlid#n`). */
+export interface AiSuggestion {
+  id: string;
+  submissionId: string;
+  jobId: string;
+  task: AiTaskKind;
+  /** Task-specific payload, validated by the worker before it is stored. */
+  payload: unknown;
+  /** Whether every quoted evidence string was found in the source answer. */
+  verified: boolean;
+  decision?: AiDecision;
+  /** Set when a newer job replaced this one while it was still pending. */
+  supersededByJobId?: string;
+}
+
+/**
+ * Job records and the per-(submission, task[, domain]) lock.
+ *
+ * Contract: `acquireLock` returns false while an unexpired lock exists and true otherwise; the
+ * decision compares the stored expiry with `nowEpochSeconds` itself (it never relies on TTL
+ * deletion) and two concurrent callers cannot both get true. `releaseLock` of a lock not held
+ * succeeds. `updateJob` replaces the job item only while its stored status is `expectedStatus` (a repeat delivery or a
+ * late worker gets `ConflictError`, never overwrites a newer state). A lock names its `owner` (the job id): `releaseLock`
+ * frees it only for that owner, so a worker whose lock expired cannot free the lock a newer job took.
+ */
+export interface AiJobStore {
+  createJob(job: AiJob): Promise<void>;
+  getJob(submissionId: string, jobId: string): Promise<AiJob | null>;
+  updateJob(job: AiJob, expectedStatus: AiJobStatus): Promise<void>;
+  acquireLock(submissionId: string, task: AiTaskKind, domain: DomainId | undefined, ttlSeconds: number, nowEpochSeconds: number, owner: string): Promise<boolean>;
+  releaseLock(submissionId: string, task: AiTaskKind, domain: DomainId | undefined, owner: string): Promise<void>;
+}
+
+/**
+ * Suggestions produced by a job, and the BA's decisions on them.
+ *
+ * Contract: `putMany` is idempotent per suggestion id. `list` returns suggestions in creation
+ * order. `decide` records one decision and fails with `ConflictError` if one already exists or the
+ * suggestion was superseded. `supersedePending` returns how many it changed.
+ */
+export interface SuggestionStore {
+  putMany(suggestions: AiSuggestion[]): Promise<void>;
+  list(submissionId: string): Promise<AiSuggestion[]>;
+  decide(submissionId: string, suggestionId: string, decision: AiDecision): Promise<AiSuggestion>;
+  /** Marks the pending suggestions of `task` (not of `exceptJobId`) as replaced. Decided ones are left alone. */
+  supersedePending(submissionId: string, task: AiTaskKind, exceptJobId: string): Promise<number>;
+}
+
+/**
+ * Hands a job to the worker.
+ *
+ * Contract: `enqueue` resolves once the message is accepted (not once the job ran). Delivery is
+ * at-least-once, so the worker must tolerate a repeat of the same `jobId`.
+ */
+export interface JobQueue {
+  enqueue(message: { submissionId: string; jobId: string }): Promise<void>;
+}
+
+export interface LlmMessage {
+  role: 'system' | 'user';
+  content: string;
+}
+
+export interface LlmRequest {
+  task: AiTaskKind;
+  /** e.g. 'prefill@1'. */
+  promptVersion: string;
+  messages: LlmMessage[];
+  jsonSchema: Record<string, unknown>;
+  mode: 'json_schema' | 'json_object';
+}
+
+export interface LlmResponse {
+  /** Parsed JSON; the caller validates it. */
+  json: unknown;
+  model: string;
+  usage: { inputTokens: number; outputTokens: number };
+  latencyMs: number;
+}
+
+/**
+ * The language model.
+ *
+ * Contract: `generate` resolves with parsed JSON or throws `LlmError` carrying one `AiErrorCode`
+ * (`not_configured` when no key is set). It never logs, and its errors never contain prompt or
+ * answer text. A mock exists only in automated tests; the local run uses the real endpoint.
+ */
+export interface LlmClient {
+  generate(request: LlmRequest): Promise<LlmResponse>;
+}

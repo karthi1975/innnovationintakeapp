@@ -1,0 +1,91 @@
+/**
+ * The analyst's workspace for one request: the request as staff see it, the workspace view (carried-forward
+ * proposals, routing, flags, undo), and the writes. Every write carries the version the caller last saw and
+ * answers with the new one; the page keeps one version (the autosave's) so a step never uses a stale one.
+ */
+import type { SubmissionResponse, StaffSubmissionResponse, TransitionRequest } from '@intake/shared/api/submissions';
+import type { ConfirmCarriedRequest, ResolveFlagRequest, RoutingClearRequest, RoutingDecideRequest, UndoRequest, WorkspaceView } from '@intake/shared/api/workspace';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queueService } from '../../services/queueService.ts';
+import { routingService } from '../../services/routingService.ts';
+import { submissionService } from '../../services/submissionService.ts';
+import { workspaceService } from '../../services/workspaceService.ts';
+
+export const WORKSPACE_SUBMISSION_KEY = (id: string) => ['workspace', 'submission', id] as const;
+export const WORKSPACE_VIEW_KEY = (id: string) => ['workspace', 'view', id] as const;
+
+/** The request itself: answers, the views that can be edited now, and the steps this person may take. */
+export function useWorkspaceSubmission(id: string) {
+  return useQuery<SubmissionResponse>({ queryKey: WORKSPACE_SUBMISSION_KEY(id), queryFn: () => submissionService.get(id), staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false });
+}
+
+export function useWorkspaceView(id: string) {
+  return useQuery<WorkspaceView>({ queryKey: WORKSPACE_VIEW_KEY(id), queryFn: () => workspaceService.get(id), staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false });
+}
+
+export const isStaffResponse = (r: SubmissionResponse | undefined): r is StaffSubmissionResponse => r?.audience === 'staff';
+
+/** The writes of the workspace. Each applies the server's answer to the cached view, so the screen needs no extra read. */
+export function useWorkspaceActions(id: string) {
+  const qc = useQueryClient();
+  const patchView = (change: (w: WorkspaceView) => WorkspaceView): void => {
+    qc.setQueryData<WorkspaceView>(WORKSPACE_VIEW_KEY(id), (w) => (w ? change(w) : w));
+  };
+  /** Read both again (after a step or an undo, which change the stage and what can be edited). */
+  const reload = async (): Promise<void> => {
+    await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) })]);
+  };
+
+  /** What the person may do next depends on answers, routing and confirmations: ask for the steps again. */
+  const refreshSteps = (): Promise<void> => qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) });
+
+  const assignToMe = useMutation({
+    mutationFn: async ({ oid, expectedVersion }: { oid: string; expectedVersion: number }) => queueService.assign(id, { oid, expectedVersion }),
+    onSuccess: (res) => patchView((w) => ({ ...w, version: res.version, ...(res.assignee ? { assignee: res.assignee, assignedToMe: true } : {}) })),
+  });
+  const confirmCarried = useMutation({
+    mutationFn: (body: ConfirmCarriedRequest) => workspaceService.confirmCarried(id, body),
+    onSuccess: async (res) => {
+      patchView((w) => ({ ...w, version: res.version, carried: res.carried }));
+      await refreshSteps();
+    },
+  });
+  const step = useMutation({ mutationFn: (body: TransitionRequest) => submissionService.transition(id, body), onSuccess: reload });
+  const undo = useMutation({ mutationFn: (body: UndoRequest) => workspaceService.undo(id, body), onSuccess: reload });
+  const resolveFlag = useMutation({
+    mutationFn: ({ flagId, body }: { flagId: string; body: ResolveFlagRequest }) => workspaceService.resolveFlag(id, flagId, body),
+    onSuccess: async (res) => {
+      patchView((w) => ({ ...w, version: res.version, routing: res.routing, misrouteFlags: w.misrouteFlags.map((f) => (f.id === res.flag.id ? res.flag : f)) }));
+      await refreshSteps();
+    },
+  });
+  const decideRouting = useMutation({
+    mutationFn: ({ domain, body }: { domain: string; body: RoutingDecideRequest }) => routingService.decide(id, domain, body),
+    onSuccess: async (res) => {
+      patchView((w) => ({ ...w, version: res.version, routing: res.routing }));
+      await refreshSteps();
+    },
+  });
+  const clearRouting = useMutation({
+    mutationFn: ({ domain, body }: { domain: string; body: RoutingClearRequest }) => routingService.clear(id, domain, body),
+    onSuccess: async (res) => {
+      patchView((w) => ({ ...w, version: res.version, routing: res.routing }));
+      await refreshSteps();
+    },
+  });
+  const confirmRouting = useMutation({
+    mutationFn: (expectedVersion: number) => routingService.confirm(id, { expectedVersion }),
+    onSuccess: async (res) => {
+      patchView((w) => ({ ...w, version: res.version, routing: res.routing }));
+      await refreshSteps();
+    },
+  });
+  /** Staff answers saved with `commit: true` publish them to the submitter (D-41). */
+  const commitAnswers = useMutation({
+    mutationFn: (body: Parameters<typeof submissionService.saveAnswers>[1]) => submissionService.saveAnswers(id, body),
+    onSuccess: async () => {
+      await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), refreshSteps()]);
+    },
+  });
+  return { assignToMe, confirmCarried, step, undo, resolveFlag, decideRouting, clearRouting, confirmRouting, commitAnswers, reload, patchView };
+}

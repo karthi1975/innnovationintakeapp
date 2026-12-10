@@ -1,0 +1,304 @@
+// BA workspace API (ARCH "API surface": queues, assignment, routing, undo, misroute flags). Pure types: the
+// server and the browser both import them, so a body can never drift from what the client parses.
+//
+// Staff only: every route here answers 403 to anyone who is not a BA or an admin. Every write carries
+// `expectedVersion` (the root version from the last response); a stale write answers 409 with
+// `error.currentVersion`. Workflow steps themselves (start assessment, disqualify, request information,
+// back to triage, send to domain review) go through POST /api/submissions/{id}/transitions
+// (`TransitionRequest` in submissions.ts); answers through PATCH .../answers.
+import type { AnswerValue, DomainId, QuestionId, StageId, TypeId, ViewId } from '../definitions/types.ts';
+import type { CarriedStatus } from '../engine/answers/types.ts';
+import type { ComputedOutcome } from '../engine/routing/types.ts';
+import type { IsoTimestamp } from '../ports/models.ts';
+import type { CountedPagedResponse } from './common.ts';
+import type { SubmissionResponse } from './submissions.ts';
+
+// ── work queue ──
+
+/**
+ * GET /api/queues/{typeId}/stages/{stage}?cursor&limit&assignedToMe=true
+ * One request type and one stage, oldest in the stage first. Stages without a queue (`queue: false` in the
+ * definition, e.g. drafts) answer 400. With `assignedToMe` only the caller's requests are returned; a page
+ * can then hold fewer than `limit` items while `cursor` is still present, so keep paging until it is absent.
+ * `limit` is 1 to 50 (default 50).
+ */
+export interface QueueQuery {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+  assignedToMe?: boolean | undefined;
+}
+
+export interface QueueItem {
+  id: string;
+  typeId: TypeId;
+  /** Absent only for a request that was never submitted. */
+  reference?: string;
+  title: string;
+  submitterName: string;
+  stage: { id: StageId; label: string };
+  /** `oid` is absent for a request assigned before assignee ids were projected. */
+  assignee?: { oid?: string; name: string };
+  assignedToMe: boolean;
+  stageEnteredAt: IsoTimestamp;
+  /** Whole days since the request entered this stage. */
+  ageDays: number;
+  updatedAt: IsoTimestamp;
+  /** The request's version, to send as `expectedVersion` when assigning from the queue without another read. */
+  version: number;
+  /** Why it is in this stage's queue, in words: "Unassigned", "Waiting for you", "Assigned to Ana Shah", "Waiting for the person who submitted it". */
+  attentionReason: string;
+  /** Domains whose routing result is "routed" (empty before routing). */
+  routedDomains: DomainId[];
+}
+
+/** `total` is the number of requests the queue holds for this caller (with `assignedToMe`, only the caller's own). */
+export interface QueueResponse extends CountedPagedResponse<QueueItem> {
+  typeId: TypeId;
+  stage: { id: StageId; label: string };
+}
+
+// ── assignment ──
+
+/**
+ * PUT /api/submissions/{id}/assignee. Does NOT lock the request: any BA can still act on it (D-45).
+ * `oid: null` clears the assignee. To assign someone other than yourself send their `name` too.
+ * Assigning the current assignee again is a no-op (the version does not change).
+ */
+export interface AssignRequest {
+  oid: string | null;
+  name?: string | undefined;
+  expectedVersion: number;
+}
+
+export interface AssignResponse {
+  version: number;
+  updatedAt: IsoTimestamp;
+  assignee: { oid: string; name: string } | null;
+}
+
+// ── carry-forward ──
+
+/** A value proposed from an earlier answer (D-13, D-32). Nothing is stored until the BA confirms it. */
+export interface CarriedItem {
+  targetId: QuestionId;
+  targetLabel: string;
+  /** The view the target question is answered in. */
+  viewId: ViewId;
+  sourceId: QuestionId;
+  sourceLabel: string;
+  /** The source answer now; absent when it was cleared. */
+  sourceValue?: AnswerValue;
+  status: CarriedStatus;
+  /** The value that would be stored on confirm. */
+  suggested?: AnswerValue;
+  note: string;
+  /** Present once confirmed: what was carried from where, by whom, when. */
+  confirmed?: { by: string; at: IsoTimestamp; carriedFrom?: AnswerValue };
+}
+
+/**
+ * POST /api/submissions/{id}/carried/confirm. Stores each suggestion as the answer (and publishes it to the
+ * submitter, D-41) and records what it was carried from. For a value whose source changed after it was
+ * confirmed ("sourceChanged") the BA's answer stays and the change is acknowledged. 400 `fieldErrors` names a
+ * question that has nothing to confirm; 403 for anyone but a BA or admin; 409 in a stage where the view
+ * cannot be edited, or when stale.
+ */
+export interface ConfirmCarriedRequest {
+  viewId: ViewId;
+  questionIds: QuestionId[];
+  expectedVersion: number;
+}
+
+export interface ConfirmCarriedResponse {
+  version: number;
+  updatedAt: IsoTimestamp;
+  confirmedQuestionIds: QuestionId[];
+  /** Carried items still open or confirmed, for the whole request. */
+  carried: CarriedItem[];
+}
+
+// ── routing ──
+
+export interface RoutingDecisionView {
+  routed: boolean;
+  reason: string;
+  by?: string;
+  at?: IsoTimestamp;
+}
+
+export interface RoutingDomainRow {
+  domain: DomainId;
+  label: string;
+  /** `manual` domains (Innovation today) are decided by the BA; `computed` ones by a rule. */
+  mode: 'computed' | 'manual';
+  /** 2 = decided after the others (Project Management). */
+  pass: 1 | 2;
+  /** What the rule says before any BA decision. */
+  computed: ComputedOutcome;
+  /** The rule's outcome in words, with the facts that decided it ("Estimated hours" is 90 ...). */
+  computedReason: string;
+  /** The effective result: true routed, false not routed, null undecided. */
+  routed: boolean | null;
+  /** Reason for `routed`: the rule's, or the BA's override or decision with their reason. */
+  reason: string;
+  /** Labels of the facts still unanswered, or of the domains still undecided. */
+  missingFacts: string[];
+  /** Manual domains: the facts the BA should look at. */
+  factLabels: string[];
+  /** Manual domains: why the BA must decide. */
+  notice?: string;
+  /** Manual domains: the BA's decision. */
+  manualDecision?: RoutingDecisionView;
+  /** Computed domains: the BA's override (the rule's own result is kept in `computed`). */
+  override?: RoutingDecisionView;
+}
+
+/**
+ * Whether the routing the submitter and reviewers see matches the answers and decisions now.
+ * `notConfirmed`: nobody confirmed yet. `stale`: it was confirmed, then an answer the rules read, an override or
+ * a decision changed; confirm again. Only `confirmed` lets the request go to domain review.
+ */
+export interface RoutingConfirmationView {
+  state: 'notConfirmed' | 'confirmed' | 'stale';
+  by?: string;
+  at?: IsoTimestamp;
+  /** In words, empty when `confirmed`. */
+  reasons: string[];
+}
+
+/** GET /api/submissions/{id}/routing, and the body of every routing change. Computed fresh by the routing engine. */
+export interface RoutingPreview {
+  version: number;
+  stage: StageId;
+  rows: RoutingDomainRow[];
+  routedDomains: DomainId[];
+  /** Domains still waiting for an answer or a BA decision (blocks confirming). */
+  pending: { domain: DomainId; label: string }[];
+  /** True when no domain is undecided. */
+  determined: boolean;
+  /** Derived facts used by pass 2, e.g. `routing.otherDomainsRouted`; a missing key means "not known yet". */
+  facts: Record<string, number>;
+  confirmation: RoutingConfirmationView;
+  /** Carried proposals for the questions routing reads (e.g. PHI = yes proposes "new access to non-public data"). */
+  carriedFacts: CarriedItem[];
+  /** Whether this person may change routing now, and if not why. */
+  canChange: boolean;
+  changeBlockedReason?: string;
+}
+
+/**
+ * PUT /api/submissions/{id}/routing/{domain}. `override` replaces a computed domain's result; `manual` records
+ * the BA's decision for a manual domain. A reason is required. BA: while the request is in assessment;
+ * admin: any stage. Changing anything makes a confirmed routing `stale`.
+ */
+export interface RoutingDecideRequest {
+  kind: 'override' | 'manual';
+  routed: boolean;
+  reason: string;
+  expectedVersion: number;
+}
+
+/** DELETE /api/submissions/{id}/routing/{domain} (JSON body): removes the override or decision; a reason is required. */
+export interface RoutingClearRequest {
+  kind: 'override' | 'manual';
+  reason: string;
+  expectedVersion: number;
+}
+
+export interface RoutingChangeResponse {
+  version: number;
+  routing: RoutingPreview;
+}
+
+/**
+ * POST /api/submissions/{id}/routing/confirm. Records today's routing with a fingerprint of the answers the rules
+ * read, and publishes the result (with reasons) to the submitter. 409 `REQUIREMENT_UNMET` with `blockedBy` while a
+ * domain is still undecided ("Innovation: decision needed").
+ */
+export interface ConfirmRoutingRequest {
+  expectedVersion: number;
+}
+export type ConfirmRoutingResponse = RoutingChangeResponse;
+
+// ── undo ──
+
+/**
+ * POST /api/submissions/{id}/undo (D-26). Reverses the BA's own last undoable step (request information,
+ * start assessment, disqualify) with a reason, while nothing else has happened on the request since.
+ * 409 with `blockedBy` otherwise.
+ */
+export interface UndoRequest {
+  reason: string;
+  expectedVersion: number;
+}
+
+export interface UndoResponse {
+  undoneTransitionId: string;
+  fromStage: StageId;
+  toStage: StageId;
+  version: number;
+  /** The request as the caller now sees it. */
+  submission: SubmissionResponse;
+}
+
+export interface UndoAvailability {
+  available: boolean;
+  /** The step that would be undone. */
+  transitionId?: string;
+  label?: string;
+  /** Why not, in words, when unavailable. */
+  reasons: string[];
+}
+
+// ── misroute flags (D-46) ──
+
+export interface MisrouteFlagView {
+  id: string;
+  domain: DomainId;
+  domainLabel: string;
+  reason: string;
+  by: { oid: string; name: string };
+  at: IsoTimestamp;
+  status: 'open' | 'resolved';
+  resolution?: { kind: 'remove' | 'keep'; reason: string; by: { oid: string; name: string }; at: IsoTimestamp };
+}
+
+/**
+ * PUT /api/submissions/{id}/misroute-flags/{fid}. A reviewer's flag hides nothing from the BA and blocks the move
+ * to governance until the BA resolves it. `remove` takes the domain off the request (an override, in the same
+ * write, and the routing the submitter sees is refreshed); `keep` leaves routing as it is. A reason is required.
+ * 409 when the flag is already resolved.
+ */
+export interface ResolveFlagRequest {
+  resolution: 'remove' | 'keep';
+  reason: string;
+  expectedVersion: number;
+}
+
+export interface ResolveFlagResponse {
+  version: number;
+  flag: MisrouteFlagView;
+  routing: RoutingPreview;
+}
+
+// ── workspace view ──
+
+/**
+ * GET /api/submissions/{id}/workspace: what the BA screens need beyond the request itself (`GET
+ * /api/submissions/{id}` still returns the record and the steps the person may take).
+ */
+export interface WorkspaceView {
+  submissionId: string;
+  version: number;
+  stage: { id: StageId; label: string };
+  assignee?: { oid: string; name: string };
+  assignedToMe: boolean;
+  /** Every carried-forward proposal or confirmation on the request. */
+  carried: CarriedItem[];
+  /** Questions the BA answered that the submitter cannot see yet (D-41). */
+  pendingPublish: QuestionId[];
+  routing: RoutingPreview;
+  /** Open and resolved flags; nothing is hidden from the BA. */
+  misrouteFlags: MisrouteFlagView[];
+  undo: UndoAvailability;
+}

@@ -1,0 +1,186 @@
+/**
+ * AppFieldFrame: the one frame around every field control, so the label, the required/optional text,
+ * the "Why we ask" help, the status markers, the inline error and the patient-details caption sit in
+ * the same places for every field type and every form (HCI Consistency, Affordances, Documentation).
+ */
+import { Label, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { ErrorCircle16Filled } from '@fluentui/react-icons';
+import type { Question } from '@intake/shared/definitions/types';
+import { createContext, useContext, useId, type ReactNode } from 'react';
+import { statusTint } from '../../theme/colors.ts';
+import { density, textStyle } from '../../theme/density.ts';
+import { PhiCaption, usePhiDescription } from './PhiCaption.tsx';
+
+/** The accessibility wiring a control applies to its focusable element. */
+export interface ControlA11y {
+  /** `id` for a single input that the label points at. */
+  id: string;
+  /** Id of the label text, for group controls. */
+  labelId: string;
+  /** Space-separated ids of the description (required text, status, caption, error). */
+  describedBy: string;
+  invalid: boolean;
+  required: boolean;
+  /** Id the control may add to `describedBy` for its own caption or hint. */
+  extraId: string;
+}
+
+/** Extra content a question puts between the label and the control (AI suggestion, carried value). */
+export const FieldAsideContext = createContext<ReactNode>(null);
+
+/**
+ * A layout sets this to `prominent` when one question is all that is on the page (`paged`), so the
+ * question text carries the weight of the page. Everywhere else it is `normal`.
+ */
+export const FieldEmphasisContext = createContext<'normal' | 'prominent'>('normal');
+
+export interface AppFieldFrameProps {
+  question: Question;
+  required: boolean;
+  error?: string | undefined;
+  /** Show the patient-details caption under the control. */
+  phiCaption?: boolean;
+  /** Status markers, e.g. "Suggested by AI, not saved". */
+  status?: ReactNode;
+  /** The control is a group (radios, checkboxes, person): the label names the group, not one input. */
+  grouped?: boolean;
+  /** An id for the whole question, so an error summary can link to it. */
+  anchorId?: string | undefined;
+  children: (a: ControlA11y) => ReactNode;
+}
+
+const useStyles = makeStyles({
+  root: {
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: density.gap.tight,
+  },
+  labelRow: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: tokens.spacingHorizontalS,
+  },
+  groupLabel: { ...textStyle.labelDense },
+  // One question on the screen: its label is 16 semibold. Where many share a screen it stays 14 semibold.
+  prominentLabel: { ...textStyle.heading },
+  prominentRoot: { rowGap: density.gap.inline },
+  req: {
+    ...textStyle.small,
+    color: tokens.colorNeutralForeground2,
+  },
+  help: { ...textStyle.small },
+  helpBody: {
+    marginTop: tokens.spacingVerticalXS,
+    color: tokens.colorNeutralForeground2,
+    whiteSpace: 'pre-line',
+  },
+  summary: {
+    cursor: 'pointer',
+    color: tokens.colorBrandForegroundLink,
+    width: 'fit-content',
+  },
+  error: {
+    display: 'flex',
+    alignItems: 'center',
+    columnGap: tokens.spacingHorizontalXS,
+    color: statusTint.danger.foreground,
+    ...textStyle.labelDense,
+  },
+  caption: { ...textStyle.small, color: tokens.colorNeutralForeground2 },
+  status: {
+    ...textStyle.small,
+    color: tokens.colorNeutralForeground2,
+  },
+});
+
+export function AppFieldFrame({ question, required, error, phiCaption, status, grouped, anchorId, children }: AppFieldFrameProps) {
+  const styles = useStyles();
+  const aside = useContext(FieldAsideContext);
+  const prominent = useContext(FieldEmphasisContext) === 'prominent';
+  const uid = useId();
+  const ids = {
+    id: `${uid}-control`,
+    labelId: `${uid}-label`,
+    reqId: `${uid}-req`,
+    statusId: `${uid}-status`,
+    phiId: `${uid}-phi`,
+    captionId: `${uid}-caption`,
+    errorId: `${uid}-error`,
+    extraId: `${uid}-extra`,
+  };
+  const phi = usePhiDescription(ids.phiId, Boolean(phiCaption));
+  const describedBy = [ids.reqId, status ? ids.statusId : '', question.caption ? ids.captionId : '', phi.id ?? '', error ? ids.errorId : ''].filter(Boolean).join(' ');
+  const a11y: ControlA11y = {
+    id: ids.id,
+    labelId: ids.labelId,
+    describedBy,
+    invalid: Boolean(error),
+    required,
+    extraId: ids.extraId,
+  };
+  return (
+    <div className={mergeClasses(styles.root, prominent && styles.prominentRoot)} id={anchorId} data-question-id={question.id}>
+      <div className={styles.labelRow}>
+        {grouped ? (
+          <span id={ids.labelId} className={mergeClasses(styles.groupLabel, prominent && styles.prominentLabel)}>
+            {question.label}
+          </span>
+        ) : (
+          <Label id={ids.labelId} htmlFor={ids.id} weight="semibold" className={prominent ? styles.prominentLabel : undefined}>
+            {question.label}
+          </Label>
+        )}
+        <span id={ids.reqId} className={styles.req}>
+          {required ? '(required)' : '(optional)'}
+        </span>
+      </div>
+      {/* No help text is written for this question (the source did not have any): show nothing, not an empty box or a dead "Why we ask" link. */}
+      {question.help ? (
+        <details className={styles.help}>
+          <summary className={styles.summary}>Why we ask, and an example</summary>
+          <div className={styles.helpBody}>{question.help}</div>
+        </details>
+      ) : null}
+      {status ? (
+        <div id={ids.statusId} className={styles.status}>
+          {status}
+        </div>
+      ) : null}
+      {aside}
+      {error ? (
+        <div id={ids.errorId} className={styles.error}>
+          <ErrorCircle16Filled aria-hidden />
+          <span>
+            <span>Error: </span>
+            {error}
+          </span>
+        </div>
+      ) : null}
+      <div data-field-control="">{children(a11y)}</div>
+      {/* The question's own one-line note (Question.caption): directly under the field, always visible. */}
+      {question.caption ? (
+        <div id={ids.captionId} className={styles.caption}>
+          {question.caption}
+        </div>
+      ) : null}
+      {phi.showCaption ? <PhiCaption id={ids.phiId} /> : null}
+    </div>
+  );
+}
+
+/** Attributes for one focusable input that the label points at. */
+export const inputA11y = (a: ControlA11y) => ({
+  id: a.id,
+  'aria-describedby': a.describedBy,
+  'aria-invalid': a.invalid || undefined,
+  'aria-required': a.required || undefined,
+});
+
+/** Attributes for a group control (radio group, checkbox group). */
+export const groupA11y = (a: ControlA11y) => ({
+  'aria-labelledby': a.labelId,
+  'aria-describedby': a.describedBy,
+  'aria-invalid': a.invalid || undefined,
+  'aria-required': a.required || undefined,
+});

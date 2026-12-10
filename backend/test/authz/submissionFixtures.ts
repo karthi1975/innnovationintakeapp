@@ -1,0 +1,76 @@
+// Records and request pieces the route sweep needs for the submitter API routes.
+import { PERSONAS, type Persona } from '@intake/shared/policy/matrix';
+import type { SubmissionAggregate } from '@intake/shared/ports/models';
+import { makeAggregate } from '../helpers/aggregates.ts';
+import type { TestRuntime } from '../helpers/deps.ts';
+import { aiFixtures, aiSweepSetup, type AiSweepWorld } from '../ai/sweepFixtures.ts';
+import { SWEEP_PEOPLE, type Fixtures } from './routeSweep.ts';
+import { adminFixtures, type AdminSweepWorld } from './adminFixtures.ts';
+import { reviewFixtures, reviewSweepSetup, type ReviewSweepWorld } from './reviewFixtures.ts';
+import { workspaceFixtures, workspaceSweepSetup, type WorkspaceSweepWorld } from './workspaceFixtures.ts';
+
+export interface World {
+  /** In domain review, owned by `submitterOwn`, with a Security review opened and a reference. */
+  record: string;
+  reference: string;
+  /** A closed request owned by each persona who can own one. */
+  closedOf: Partial<Record<Persona, string>>;
+  /** An AI job and suggestions on `record`. */
+  ai: AiSweepWorld;
+  /** Fresh records per staff persona for the BA workspace routes. */
+  workspace: WorkspaceSweepWorld;
+  /** Where the admin routes' draft revision stands (T15). */
+  admin: AdminSweepWorld;
+  /** One request in domain review per review route (T21). */
+  review: ReviewSweepWorld;
+}
+
+export async function setup(rt: TestRuntime): Promise<World> {
+  const record = makeAggregate({
+    id: 'SWEEPRECORD0000000000000001',
+    stage: 'domainReview',
+    previousStage: 'assessment',
+    reference: 'INN-2026-0001',
+    submitter: { oid: SWEEP_PEOPLE.submitterOwn.oid, name: 'submitterOwn', email: 'o@example.test' },
+    domainReviews: [{ domain: 'security', status: 'awaiting', openedAt: '2026-01-05T09:00:00.000Z' }],
+  });
+  await rt.deps.submissionWriter.create(record, []);
+  const closedOf: World['closedOf'] = {};
+  for (const persona of PERSONAS) {
+    if (persona === 'unauthenticated' || persona === 'submitterOther') continue;
+    const agg: SubmissionAggregate = makeAggregate({
+      stage: 'decided',
+      previousStage: 'governance',
+      submitter: { oid: SWEEP_PEOPLE[persona].oid, name: persona, email: `${persona}@example.test` },
+    });
+    await rt.deps.submissionWriter.create(agg, []);
+    closedOf[persona] = agg.id;
+  }
+  return { record: record.id, reference: 'INN-2026-0001', closedOf, ai: await aiSweepSetup(rt, record.id), workspace: await workspaceSweepSetup(rt), admin: { revision: 1 }, review: await reviewSweepSetup(rt) };
+}
+
+export const fixtures: Fixtures<World> = {
+  ...Object.fromEntries(Object.entries(workspaceFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.workspace)])),
+  ...Object.fromEntries(Object.entries(adminFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.admin)])),
+  ...Object.fromEntries(Object.entries(reviewFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.review)])),
+  ...aiFixtures((w) => w.record),
+  // The record is on version 1, so the admin's call is refused with 409 (already there): the sweep accepts the matrix's "with reason" 409.
+  'admin.submissions.upgrade': (_p, w) => ({ pathParameters: { id: w.record }, body: JSON.stringify({ toVersion: 1, reason: 'sweep', expectedVersion: 1 }) }),
+  'types.getDefinition': () => ({ pathParameters: { typeId: 'innovation', version: '1' } }),
+  'submissions.create': () => ({ body: JSON.stringify({ typeId: 'innovation' }) }),
+  'submissions.listMine': () => ({ queryStringParameters: { scope: 'mine' } }),
+  'submissions.byReference': (_p, w) => ({ pathParameters: { ref: w.reference } }),
+  'submissions.get': (_p, w) => ({ pathParameters: { id: w.record } }),
+  'submissions.history': (_p, w) => ({ pathParameters: { id: w.record } }),
+  'submissions.seen': (p, w) => ({ pathParameters: { id: w.closedOf[p] ?? w.record }, body: '{}' }),
+  'submissions.saveAnswers': (_p, w) => ({
+    pathParameters: { id: w.record },
+    body: JSON.stringify({ viewId: 'round1', answers: { 'basics.title': 'x' }, expectedVersion: 1 }),
+  }),
+  'submissions.transition': (p, w) => ({
+    pathParameters: { id: w.record },
+    // Staff can run requestInfo (wrong stage here, so 409); the owner's step is submit.
+    body: JSON.stringify({ transitionId: p === 'ba' || p === 'admin' ? 'requestInfo' : 'submit', expectedVersion: 1 }),
+  }),
+};
+

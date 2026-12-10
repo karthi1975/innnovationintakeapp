@@ -1,0 +1,134 @@
+export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
+
+// The local API server (ARCH ADR-5): reads the route manifest, turns each request into an API
+// Gateway-style event and calls `toHandler(route, localDeps)`, the same pipeline Lambda uses.
+// It binds 127.0.0.1 only. `GET /api/local/personas` is local-only and not in the manifest.
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { toHandler } from '../http/compose.ts';
+import { matchRoute, pathExists } from '../http/match.ts';
+import { errorResponse, notFound, payloadTooLarge } from '../http/responses.ts';
+import { ROUTES } from '../http/routes.registry.ts';
+import { ROUTE_MANIFEST, type ManifestEntry } from '../http/routes.manifest.ts';
+import type { HandlerDeps, HttpEvent, HttpResult, Route } from '../http/types.ts';
+import { loadLocalConfig } from './config.ts';
+import { buildLocalRuntime } from './deps.ts';
+import { installNetworkGuard, OPENAI_LOCAL_ENDPOINT } from './networkGuard.ts';
+import { personaListing } from './personas.ts';
+
+const MAX_BODY_BYTES = 1_000_000;
+const ALLOWED_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+export interface LocalServerOptions {
+  deps: HandlerDeps;
+  host?: '127.0.0.1';
+  port: number;
+  manifest?: readonly ManifestEntry[];
+  routes?: readonly Route[];
+}
+
+function readBody(req: IncomingMessage): Promise<string | 'too-large'> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', (c: Buffer) => {
+      size += c.length;
+      if (size > MAX_BODY_BYTES) {
+        resolve('too-large');
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function send(res: ServerResponse, result: HttpResult): void {
+  res.writeHead(result.statusCode, result.headers);
+  res.end(result.body);
+}
+
+export function createLocalServer(options: LocalServerOptions): Server {
+  const manifest = options.manifest ?? ROUTE_MANIFEST;
+  const routes = options.routes ?? ROUTES;
+  const handlers = new Map(
+    manifest.map((entry) => {
+      const route = routes.find((r) => r.id === entry.id);
+      if (!route) throw new Error(`manifest route "${entry.id}" has no route object`);
+      return [entry.id, toHandler(route, options.deps, entry)] as const;
+    }),
+  );
+
+  return createServer((req, res) => {
+    void (async () => {
+      try {
+        // Refuse requests whose Host is not this machine (DNS-rebinding guard).
+        const hostName = (req.headers.host ?? '').replace(/:\d+$/, '');
+        if (!ALLOWED_HOSTS.has(hostName)) return send(res, errorResponse('FORBIDDEN', 'This server answers only on this machine.'));
+
+        const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+        const method = (req.method ?? 'GET').toUpperCase();
+
+        if (method === 'GET' && url.pathname === '/api/local/personas') {
+          return send(res, { statusCode: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify({ items: personaListing() }) });
+        }
+
+        const match = matchRoute(manifest, method, url.pathname);
+        if (!match) {
+          return send(res, pathExists(manifest, url.pathname) ? errorResponse('NOT_FOUND', 'That method is not available here.') : notFound());
+        }
+        const body = method === 'GET' ? null : await readBody(req);
+        if (body === 'too-large') return send(res, payloadTooLarge('The request is too large.'));
+
+        const headers: Record<string, string | undefined> = {};
+        for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v.join(', ') : v;
+        const event: HttpEvent = {
+          httpMethod: method,
+          path: url.pathname,
+          headers,
+          queryStringParameters: Object.fromEntries(url.searchParams),
+          pathParameters: match.params,
+          body,
+        };
+        const handler = handlers.get(match.entry.id);
+        if (!handler) return send(res, notFound());
+        return send(res, await handler(event));
+      } catch {
+        res.writeHead(500, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: { code: 'INTERNAL', message: 'Something went wrong on our side. Try again.' } }));
+      }
+    })();
+  });
+}
+
+export function listen(server: Server, port: number, host: '127.0.0.1' = '127.0.0.1'): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => resolve());
+  });
+}
+
+async function main(): Promise<void> {
+  const config = loadLocalConfig();
+  // Only the local DynamoDB endpoint and the pinned AI endpoint may be reached (ARCH "Network boundary").
+  installNetworkGuard([config.dynamoAllowed, OPENAI_LOCAL_ENDPOINT]);
+  const { deps } = buildLocalRuntime(config);
+  const server = createLocalServer({ deps, port: config.port });
+  await listen(server, config.port, config.host);
+  console.log(`Local API listening on http://${config.host}:${config.port} (table ${config.table} at ${config.dynamoEndpoint})`);
+  const stop = (): void => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 1000).unref();
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : 'The local server could not start.');
+    process.exit(1);
+  });
+}

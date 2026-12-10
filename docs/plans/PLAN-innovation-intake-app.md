@@ -1,0 +1,41 @@
+# PLAN-innovation-intake-app
+
+> From: docs/architecture/ARCH-innovation-intake-app.md (§ Task breakdown is the source of truth for each task's goal, owned files and acceptance criterion; this plan sets order, parallelism and status).
+> Requirements: docs/requirements/REQ-innovation-intake-app.md (Director decisions D-1 to D-50). Design: docs/design/DESIGN-intake-ux.md, docs/design/HCI-RULES.md.
+
+## Execution order
+
+Each slice ends with the Director checkpoint written in the ARCH task table. The next slice does not start until the Director has run the checkpoint.
+
+### Slice 0: runnable skeleton
+
+| id | depends on | owns files | parallel-safe with | acceptance criterion |
+|----|-----------|-----------|--------------------|----------------------|
+| T00 | none | see ARCH T00 | none | ARCH T00 |
+| T01 | T00 | see ARCH T01 | T09 | ARCH T01 |
+| T02 | T01 (final check after T03) | `shared/src/definitions/seed/**` | T03, T04, T05, T07, T09 | ARCH T02 |
+| T03 | T01 | `shared/src/lint/**`, `shared/src/engine/diff/**`, `shared/scripts/lint-definitions.ts` | T02, T04, T05, T07, T09 | ARCH T03 |
+| T04 | T01 | `shared/src/engine/answers/**` | T02, T03, T05, T07, T09 | ARCH T04 |
+| T05 | T01 (real rules after T02) | `shared/src/engine/routing/**` | T02, T03, T04, T07, T09 | ARCH T05 |
+| T06 | T04, T05 | `shared/src/engine/{workflow,attention}/**`, `shared/src/policy/**` | T09 | ARCH T06 |
+| T07 | T01 | `shared/src/ports/**`, `shared/src/api/common.ts`, `backend/src/adapters/table/{ItemTable,schema}.ts` | T02, T03, T04, T05, T09 | ARCH T07 |
+| T08 | T06, T07 | see ARCH T08 | T10 | ARCH T08 |
+| T09 | T00 | see ARCH T09 | T01 to T07 | ARCH T09 |
+| T10 | T09, T04 | see ARCH T10 | T08 | ARCH T10 |
+| QA-0 | T00 to T10 | `docs/qa/QA-slice-0.md` | none | `npm run verify` and `npm run local:smoke` pass; diff reviewed against ARCH and HCI rules |
+
+Dispatch waves: (1) T00. (2) T01 and T09. (3) T02, T03, T04, T05, T07. (4) T06. (5) T08 and T10. (6) QA-0, then Checkpoint 0.
+
+Shared-file rule inside a wave: only the task that owns a workspace `package.json` may edit it. A builder that needs a new dependency in a file it does not own reports it instead of editing.
+
+### Slices 1 to 10
+
+In ARCH order: 1 submitter intake (T11, T12) · 2 BA workspace · 3 admin definition editor · 4 AI on the real endpoint (starts with V0, the endpoint check) · 5 domain review, governance, misroute · 6 scoring, summary, follow-up questions · 7 attachments · 8 attention list, palette, export, dashboard · 9 evaluation · 10 cloud adapters and deployment. Each slice's table is added here when the slice starts.
+
+## Gates
+- GATE 0 (requirements) approved: yes, 2026-12-10
+- GATE 1 (architecture) approved: yes, 2026-12-10
+- GATE 2 (pre-merge) approved: pending
+
+## Status log
+- 2026-12-10: Gate 1 approved. Plan written. Slice 0 started.

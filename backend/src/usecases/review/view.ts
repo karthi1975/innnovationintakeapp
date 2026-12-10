@@ -1,0 +1,90 @@
+// The review as a reviewer reads it: status, why the domain was asked, who else still has to sign, what they may do.
+import type { DomainReviewDetail, ReviewActionState, ReviewDisplayStatus, ReviewPeerView } from '@intake/shared/api/review';
+import type { Definition, DomainId } from '@intake/shared/definitions/types';
+import { currentAnswersHash, evaluateSignOff, evaluateWithdrawSignOff, type DomainReviewState, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import { can } from '@intake/shared/policy/index';
+import type { AuthContext } from '@intake/shared/ports/models';
+import { flagView } from '../workspace/preview.ts';
+import { currentRouting } from '../workspace/routingState.ts';
+import { isRemovedReview } from './removed.ts';
+
+export const domainLabelOf = (def: Pick<Definition, 'domains'>, domain: DomainId): string => def.domains.find((d) => d.id === domain)?.label ?? domain;
+
+/** `stale` when it was signed against other answers; the engine reaches the same verdict. */
+export function displayStatus(def: Pick<Definition, 'workflow' | 'views' | 'questions'>, ws: Pick<WorkflowSubmission, 'answers'>, review: Pick<DomainReviewState, 'status' | 'answersHash'>): ReviewDisplayStatus {
+  if (review.status === 'signedOff' && review.answersHash !== currentAnswersHash(def, ws)) return 'stale';
+  return review.status;
+}
+
+/** Why the domain was routed, as the submitter reads it (D-48): the confirmed result, else what routing says now. */
+export function routedReason(def: Definition, ws: WorkflowSubmission, domain: DomainId): string {
+  const snap = ws.routing?.results.find((r) => r.domain === domain);
+  if (snap) return snap.finalReason;
+  return currentRouting(def, ws).results.find((r) => r.domain === domain)?.finalReason ?? '';
+}
+
+const reasonsOf = (d: { allowed: true } | { allowed: false; reasons: string[] }): ReviewActionState => (d.allowed ? { allowed: true, reasons: [] } : { allowed: false, reasons: d.reasons });
+
+export function reviewActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, domain: DomainId, review: DomainReviewState): DetailActions {
+  const open = review.closedAt === undefined;
+  const stage = def.workflow.stages.find((s) => s.id === ws.stage);
+  const owns = can('assignOwnDomainReview', actor, { def, submission: ws, domain });
+  const base: ReviewActionState = open ? { allowed: true, reasons: [] } : { allowed: false, reasons: ['This review is closed.'] };
+  const signOpen: ReviewActionState = stage?.signOffOpen === true ? base : { allowed: false, reasons: [`Reviews are not open while the request is in "${stage?.label ?? ws.stage}".`] };
+  const flagged = ws.misrouteFlags.some((f) => f.domain === domain && f.status === 'open');
+  const flagMisrouted: ReviewActionState = !owns.allowed
+    ? { allowed: false, reasons: ['Only a reviewer of this domain can flag the request.'] }
+    : !signOpen.allowed
+      ? signOpen
+      : flagged
+        ? { allowed: false, reasons: ['You already flagged this request and the analyst has not answered yet.'] }
+        : { allowed: true, reasons: [] };
+  return {
+    signOff: reasonsOf(evaluateSignOff(def, ws, actor, domain)),
+    withdrawSignOff: reasonsOf(evaluateWithdrawSignOff(def, ws, actor, domain, { reason: 'placeholder' })),
+    flagMisrouted,
+    assignToMe: !owns.allowed ? { allowed: false, reasons: ['Only a reviewer of this domain can take this review.'] } : signOpen,
+  };
+}
+type DetailActions = DomainReviewDetail['actions'];
+
+export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor: AuthContext, domain: DomainId, review: DomainReviewState): DomainReviewDetail {
+  const routed = currentRouting(def, ws).routedDomains;
+  const peers = ws.domainReviews
+    .filter((r) => routed.includes(r.domain) && !isRemovedReview(ws, r))
+    .map((r): ReviewPeerView => {
+      const status = displayStatus(def, ws, r);
+      return {
+        domain: r.domain,
+        label: domainLabelOf(def, r.domain),
+        status,
+        ...(r.status === 'signedOff' && r.signedOffBy ? { reviewer: r.signedOffBy } : {}),
+        ...(r.status === 'signedOff' && r.signedOffAt ? { signedOffAt: r.signedOffAt } : {}),
+        ...(r.status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
+      };
+    });
+  const stage = def.workflow.stages.find((s) => s.id === ws.stage);
+  return {
+    submissionId: ws.id,
+    ...(ws.reference !== undefined ? { reference: ws.reference } : {}),
+    title: ws.title,
+    domain,
+    domainLabel: domainLabelOf(def, domain),
+    stage: { id: ws.stage, label: stage?.label ?? ws.stage },
+    version: review.version ?? 0,
+    requestVersion: ws.version,
+    status: displayStatus(def, ws, review),
+    closed: review.closedAt !== undefined,
+    routedReason: routedReason(def, ws, domain),
+    openedAt: review.openedAt,
+    ...(review.status === 'signedOff' && review.signedOffBy && review.signedOffAt
+      ? { signedOff: { by: review.signedOffBy, at: review.signedOffAt, ...(review.comment ? { comment: review.comment } : {}) } }
+      : {}),
+    ...(review.withdrawal ? { withdrawal: { reason: review.withdrawal.reason, by: review.withdrawal.by.name, at: review.withdrawal.at } } : {}),
+    ...(review.assignee ? { assignee: { oid: review.assignee.oid, name: review.assignee.name } } : {}),
+    assignedToMe: review.assignee?.oid === actor.oid,
+    peers,
+    flags: ws.misrouteFlags.filter((f) => f.domain === domain).map((f) => flagView(def, { ...f, version: 0 })),
+    actions: reviewActions(def, ws, actor, domain, review),
+  };
+}

@@ -1,0 +1,61 @@
+// Stable rule ids. The id decides the severity; messages are written at the call site.
+// Errors block publishing; warnings need acknowledgement (ARCH "Linter").
+export type LintSeverity = 'error' | 'warning';
+
+export const LINT_RULES = {
+  // structure
+  'duplicate-id': { severity: 'error', summary: 'Two things of the same kind share an id.' },
+  'unknown-field-type': { severity: 'error', summary: 'A question uses a field type the app does not have.' },
+  'options-mismatch': { severity: 'error', summary: 'Choice questions need options; other types must not have them.' },
+  'reserved-id-prefix': { severity: 'error', summary: 'The id prefix "fu." is reserved for follow-up questions.' },
+  'empty-view': { severity: 'error', summary: 'A view lists no questions.' },
+  'unknown-layout-kind': { severity: 'error', summary: 'A view uses a layout the app does not have.' },
+  // references
+  'unknown-section': { severity: 'error', summary: 'A reference to a section that does not exist.' },
+  'unknown-question': { severity: 'error', summary: 'A reference to a question that does not exist.' },
+  'unknown-option': { severity: 'error', summary: 'A reference to an option the question does not have.' },
+  'unknown-view': { severity: 'error', summary: 'A reference to a view that does not exist.' },
+  'unknown-stage': { severity: 'error', summary: 'A reference to a stage that does not exist.' },
+  'unknown-domain': { severity: 'error', summary: 'A reference to a review domain that does not exist.' },
+  'unknown-fact': { severity: 'error', summary: 'A reference to a derived fact that does not exist.' },
+  'unknown-rubric': { severity: 'error', summary: 'A reference to a rubric that does not exist.' },
+  'unknown-role': { severity: 'error', summary: 'A role that is not submitter, ba, admin or an existing domain reviewer.' },
+  // conditions
+  'unknown-operator': { severity: 'error', summary: 'A condition is malformed or uses an operator the app does not have.' },
+  'condition-type-mismatch': { severity: 'error', summary: 'A condition operator is used on a question type it cannot compare.' },
+  'condition-too-deep': { severity: 'error', summary: 'A condition is nested deeper than the allowed limit.' },
+  'condition-forward-reference': { severity: 'error', summary: 'A condition (or carry-forward) reads the question itself or a later question.' },
+  'fact-in-question-condition': { severity: 'error', summary: 'A question condition reads a derived fact, which only routing and workflow may do.' },
+  'required-never-visible': { severity: 'error', summary: 'A required question can never be shown to the person.' },
+  'carry-forward-incompatible': { severity: 'error', summary: 'Carry-forward copies from a question whose type does not fit.' },
+  // routing
+  'domain-rule-count': { severity: 'error', summary: 'A domain must have exactly one routing rule.' },
+  'manual-domain-computed-rule': { severity: 'error', summary: 'A domain has both a manual and a computed routing rule.' },
+  'routing-open-type': { severity: 'error', summary: 'Computed routing reads a question that is not a closed type.' },
+  'pass1-reads-derived-fact': { severity: 'error', summary: 'A first-pass routing rule reads a derived fact, which is only known after pass 1.' },
+  'routing-example-failed': { severity: 'error', summary: 'An embedded routing example does not give the expected result.' },
+  // workflow
+  'draft-stage-count': { severity: 'error', summary: 'The workflow must have exactly one draft stage.' },
+  'initial-not-draft': { severity: 'error', summary: 'The initial stage must be the draft stage.' },
+  'stage-unreachable': { severity: 'error', summary: 'No sequence of transitions leads to this stage.' },
+  'stage-dead-end': { severity: 'error', summary: 'A non-terminal stage has no way to reach a terminal stage.' },
+  'unknown-requirement-kind': { severity: 'error', summary: 'A transition requirement is not one of the supported kinds.' },
+  'unknown-effect-kind': { severity: 'error', summary: 'A transition effect is not one of the supported kinds.' },
+  'review-stage-sign-off': { severity: 'error', summary: 'openDomainReviews leads to a stage that does not allow sign-off.' },
+  // rubrics and AI tasks
+  'rubric-weights': { severity: 'error', summary: 'Rubric criterion weights do not add up to 1.' },
+  'rubric-status': { severity: 'error', summary: 'A rubric status is not "sample" or "approved".' },
+  'unknown-ai-task-kind': { severity: 'error', summary: 'An AI task kind is not one the app implements.' },
+  // version compatibility
+  'id-type-changed': { severity: 'error', summary: 'A question id used in an earlier version now has a different type.' },
+  'option-meaning-changed': { severity: 'warning', summary: 'An option id used in an earlier version now has a different label.' },
+  // wording and environment
+  'short-label-too-long': { severity: 'error', summary: 'A short label is longer than the step bar can show.' },
+  'id-like-label': { severity: 'warning', summary: 'A label looks like a technical id, not words for a person.' },
+  'short-label-missing': { severity: 'warning', summary: 'A question on a page of its own has a long label and no short label for the step bar.' },
+  'question-not-in-view': { severity: 'warning', summary: 'A question appears in no view, so nobody can answer it.' },
+  'sample-rubric': { severity: 'warning', summary: 'A sample rubric is disabled in deployed stages.' },
+} as const satisfies Record<string, { severity: LintSeverity; summary: string }>;
+
+export type LintRuleId = keyof typeof LINT_RULES;
+export const LINT_RULE_IDS = Object.keys(LINT_RULES) as LintRuleId[];

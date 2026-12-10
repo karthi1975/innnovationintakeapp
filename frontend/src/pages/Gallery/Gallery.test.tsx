@@ -1,0 +1,90 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'vitest-axe';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mockDirectory } from '../../platform/mock/directory.ts';
+import { renderWithProviders } from '../../test/renderWithProviders.tsx';
+import { Gallery } from './Gallery.tsx';
+
+describe('Gallery (Equity)', () => {
+  it('passes axe with no violations', async () => {
+    const { container } = renderWithProviders(<Gallery />);
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+
+  it('logs no Griffel mergeClasses warning while rendering and interacting', async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderWithProviders(<Gallery />);
+    await user.click(screen.getByRole('button', { name: 'Show the conflict dialog' }));
+    const text = spy.mock.calls.map((c) => c.map(String).join(' ')).join('\n');
+    spy.mockRestore();
+    expect(text).not.toMatch(/mergeClasses/);
+  });
+
+  it('shows every save state and every status in words, not colour alone', () => {
+    renderWithProviders(<Gallery />);
+    for (const text of ['Saving…', 'Saved 10:42', 'Not saved. Trying again… (2 of 5)', 'Approved', 'Rejected', 'Draft']) {
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    }
+    const strip = screen.getByRole('list', { name: 'Request stages' });
+    expect(within(strip).getAllByRole('listitem')).toHaveLength(6);
+    expect(within(strip).getByText('Current stage')).toBeInTheDocument();
+  });
+});
+
+describe('Gallery: step bar and pagination (D-52)', () => {
+  it('shows the step bar in each state and the pager with its range in words', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Gallery />);
+    const card = screen.getByRole('group', { name: 'Step bar and pagination' });
+    const bar = within(card).getByRole('navigation', { name: 'Sample form: steps' });
+    expect(within(bar).getAllByRole('button')).toHaveLength(5);
+    expect(within(bar).getByRole('button', { name: /^Step 3: .*current step/ })).toHaveAttribute('aria-current', 'step');
+    expect(within(bar).getByText('Needs attention')).toBeInTheDocument();
+    await user.click(within(bar).getByRole('button', { name: /^Step 1: / }));
+    expect(within(card).getByText('You chose step 1.')).toBeInTheDocument();
+    expect(within(card).getByText('Showing 1–10 of 23')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Previous page of requests' })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(within(card).getByRole('button', { name: 'Next page of requests' }));
+    await user.click(within(card).getByRole('button', { name: 'Next page of requests' }));
+    expect(within(card).getByText('Showing 21–23 of 23')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Next page of requests' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Gallery field section (T10)', () => {
+  afterEach(() => mockDirectory.setDown(false));
+
+  it('shows the field states, the PHI caption, and both layouts from the real question bank', () => {
+    renderWithProviders(<Gallery />);
+    for (const t of ['Suggested by AI, not saved', 'Carried forward, to confirm', 'Read-only. A business analyst wrote this in round 2.', 'Suggested by AI, edited by you', 'New question']) {
+      expect(screen.getAllByText(t).length).toBeGreaterThan(0);
+    }
+    expect(screen.getAllByText('Do not enter patient details.').length).toBeGreaterThan(0);
+    // round 1 is paged: a clickable step bar and Continue; round 2 is sectioned: an outline.
+    expect(screen.getByRole('navigation', { name: 'Your idea: steps' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Round 2: qualify: sections' })).toBeInTheDocument();
+  });
+
+  it('can switch the sample directory off and the person field falls back to typing', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Gallery />);
+    await user.click(screen.getByRole('button', { name: 'Simulate the directory being down' }));
+    const card = screen.getByRole('group', { name: 'Person field and the directory' });
+    await user.type(within(card).getByRole('combobox'), 'mar');
+    expect(await within(card).findByText('You can carry on: enter the person yourself.', {}, { timeout: 2000 })).toBeInTheDocument();
+    await user.type(within(card).getByRole('textbox', { name: 'Name' }), 'Pat Quill');
+    expect(within(card).getByText('Not checked against the directory.')).toBeInTheDocument();
+  });
+
+  it('opens the conflict dialog and resolves it', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Gallery />);
+    await user.click(screen.getByRole('button', { name: 'Show the conflict dialog' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Keep mine' }));
+    expect(screen.getByText('You kept yours.')).toBeInTheDocument();
+  });
+});
+
