@@ -6,6 +6,9 @@ requests. The AI calls are real and go only to the University's HIPAA endpoint.
 
 Rehearsed in Chrome on 2026-12-10. What was checked by eye is listed at the end.
 
+Sections 1 to 7 run the demo. Sections 8 to 10 say where the app stands: what is taken care of
+against the Innovation Workflow diagram, the gaps and questions, and what comes next.
+
 ## 1. Start it (about one minute)
 
 Docker Desktop must be running.
@@ -105,7 +108,73 @@ This is where round two starts; it is built but not part of this demo.
 4. Is "one question per step" right for Form mode, or would people rather see a whole section per step?
 5. Are the two follow-up questions (AI purpose, patient information) the right ones, and worded right?
 
-## 8. What was checked by eye (2026-12-10)
+## 8. What is taken care of, against the Innovation Workflow diagram
+
+Source: `Innovation Workflow.pdf`. The diagram has no explanatory text, so the mapping is a reading of
+its boxes. "Server" means the rules and data are built and tested; "screens" means a person can use it.
+
+Top flow, idea to committee:
+
+| Diagram box | In the app | State |
+|---|---|---|
+| Idea Engine | Sending in an idea in Form mode or AI mode, follow-up questions, save and resume, reference number, status page | **Built. This demo.** |
+| CMIO: clinical and commercial augmentation | The analyst's assessment has clinical, patient-value and financial sections, with answers carried forward from the submitter | Built as one analyst's work. No CMIO role or separate track |
+| CDIO: technology augmentation | The analyst's assessment has technical feasibility, architecture, security and operations sections | Built as one analyst's work. No CDIO role or separate track |
+| Analysis BOTS (Architecture, Platform, Security, Compliance, Experience, ROI) | Routing to nine domains with the reason for each, review and sign-off by a person in each domain: Security, Compliance, Legal, Architecture, Data, Applications / Portfolio, Innovation, AI, Project Management | Routing built. Review: server built, screens not. No automated analysis per area |
+| TISG SME presentation | A governance stage, blocked until every routed domain has signed off. The decision records the body (DEC, EAC, TISG, AAC or DG), the outcome, conditions and date | Server built, screens not. Committee summary not built |
+| Sources (Epic Ventures, UHealth, Phys, External) | Anyone with a University sign-in can send an idea | The channel is not recorded. No way in for people outside the University |
+
+Also built, not on the diagram: the admin editor for questions, show-or-hide rules and routing rules,
+with versions; history of every change to a request; nothing a person typed is ever replaced by AI.
+
+Lifecycle, bottom of the diagram:
+
+| Diagram part | In the app |
+|---|---|
+| Ideation, up to the first TISG / DEC gate | Covered by the flow above. The app's workflow ends at that decision |
+| Prototyping, Productization, Pre-Production, Production, End of Life | Not in the app |
+| Later IT resource gates (DEC, TISG) | Not in the app |
+| Resource planning; Lab, Department and IT OPS lanes; Innovation Factory Business Services | Not in the app |
+
+## 9. Gaps and questions
+
+Each one needs a decision. Until then the app behaves as the last column says.
+
+| # | Question | Today |
+|---|---|---|
+| 1 | Is the lifecycle after the decision (the five later phases and their gates) part of this app, or tracked somewhere else? | Not in the app. It was left out on the PM's proposal and never confirmed |
+| 2 | Should each idea record its source (Epic Ventures, UHealth, Phys, External)? Do people outside the University need a way to send an idea? | Not recorded. University sign-in only |
+| 3 | Are CMIO and CDIO separate roles with their own parallel assessments, as drawn? | One analyst does both, in sequence |
+| 4 | Does "Analysis BOTS" mean an automated analysis per area? If so, does a person confirm each one? | People review. AI only drafts intake answers |
+| 5 | Which list of areas is right: the diagram's six, or the app's nine? Platform, Experience and ROI are not review domains in the app | The app's nine, taken from the question set |
+| 6 | What does the TISG presentation need: a one-page summary, scores, the full answers? | A committee summary is planned, not built |
+| 7 | The Innovation routing rule: is it (1 and 2 and 3) or 4, or 1 and 2 and (3 or 4)? | The analyst routes Innovation by hand |
+| 8 | The real scoring rubric: criteria, weights, scale | A sample rubric, labelled as a sample |
+| 9 | Questions for the NPP, AI and EDW request types | Those types show "Not available yet" |
+| 10 | For the cloud: Azure AD groups for each role, which OpenAI key to use, and whether the AWS account may hold PHI | No deployed stage can be created |
+
+## 10. What comes next
+
+In this order unless the feedback changes it. No dates are set.
+
+1. **Feedback from this demo**, and the two known defects: AI's answer to the PHI question is thrown
+   away, and the "edited by you" mark is missing on the check page.
+2. **Independent QA** on the server again (its first run failed on two findings, since fixed) and for
+   the first time on the screens.
+3. **Reviewer and governance screens.** The server side is done; this completes the path from idea to
+   the TISG / DEC decision.
+4. **AI for the analyst:** a draft score, a draft committee summary, and up to five proposed follow-up
+   questions per run. A named person confirms each before anyone else sees it.
+5. **Attachments** on a request.
+6. **Attention list, dashboard, keyboard command palette, export** to PDF or Excel.
+7. **A second request type added through the admin editor alone**, as proof that new types need no code.
+8. **Evaluation with real users.**
+9. **Cloud deployment.** Waits on question 10 above.
+10. **Director's approval** before anything is merged or deployed.
+
+Anything decided under section 9 is added to this list.
+
+## 11. What was checked by eye (2026-12-10)
 
 Form mode: start, all eight steps, required-answer errors and their links, directory search, the AI
 follow-up appearing and required, check page, send (INN-2026-0046), request page.

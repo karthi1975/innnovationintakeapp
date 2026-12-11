@@ -213,6 +213,10 @@ Rules:
 | O-12 | After "Continue" in Form mode, should the cursor go straight into the next answer box? | Director | Focus goes to the top of the step; the person clicks or tabs into the box |
 | O-13 | May AI propose "Yes" to the PHI question from wording such as "reads patient chart notes", or is that question always answered by the person? | Director, Compliance | In three real runs on 2026-12-10 AI proposed no answer to it; the person answers, and AI then fills the follow-up |
 | O-14 | On a request's page, should sections with nothing in them yet be hidden until they have content? | Director | All sections are shown, empty ones with "(0)" |
+| O-15 | `Innovation Workflow.pdf`: is the lifecycle after the decision (Prototyping to End of Life, with its later DEC and TISG gates, resource planning and the Lab, Department and IT OPS lanes) part of this app? | Director | Out of scope on the PM's proposal, never confirmed; the workflow ends at the governance decision |
+| O-16 | `Innovation Workflow.pdf`: should each idea record its source (Epic Ventures, UHealth, Phys, External), and do people outside the University need a way in? | Director | Not recorded; University sign-in only |
+| O-17 | `Innovation Workflow.pdf`: are CMIO and CDIO separate roles with their own parallel assessments? | Director, CMIO/CDIO offices | One analyst does both, in sequence |
+| O-18 | `Innovation Workflow.pdf`: does "Analysis BOTS" mean an automated analysis per area, and which list of areas is right: the diagram's six (Architecture, Platform, Security, Compliance, Experience, ROI) or the app's nine domains? | Director | People review in the nine domains; AI only drafts intake answers |
 
 Not individually confirmed: two items in the "Out of scope" list (per-domain questionnaires; post-decision lifecycle tracking) were proposed by the PM and are marked there.
 
