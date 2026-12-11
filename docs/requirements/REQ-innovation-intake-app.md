@@ -208,6 +208,11 @@ Rules:
 | O-7 | Which other analyst questions should appear or hide depending on answers. The source question set defines only one such rule (the AI governance question appears when AI is involved). | Director, question owners | The analyst's assessment shows every other question always; rules can be added later in the admin editor |
 | O-8 | Should a request that exists but is not yours answer "not found" instead of "forbidden"? | Director | The server answers "forbidden", as the architecture says |
 | O-9 | Should a rejected AI suggestion appear in the request's history? | Director | Rejections are recorded on the suggestion only, not in the history |
+| O-10 | Should a submitter still see the review of a domain the analyst removed? | Director | It shows as "awaiting" |
+| O-11 | Should a failed AI job appear in the staff history? | Director | Only successful jobs are recorded there |
+| O-12 | After "Continue" in Form mode, should the cursor go straight into the next answer box? | Director | Focus goes to the top of the step; the person clicks or tabs into the box |
+| O-13 | May AI propose "Yes" to the PHI question from wording such as "reads patient chart notes", or is that question always answered by the person? | Director, Compliance | In three real runs on 2026-12-10 AI proposed no answer to it; the person answers, and AI then fills the follow-up |
+| O-14 | On a request's page, should sections with nothing in them yet be hidden until they have content? | Director | All sections are shown, empty ones with "(0)" |
 
 Not individually confirmed: two items in the "Out of scope" list (per-domain questionnaires; post-decision lifecycle tracking) were proposed by the PM and are marked there.
 

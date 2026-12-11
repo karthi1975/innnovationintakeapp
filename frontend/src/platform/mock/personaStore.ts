@@ -40,6 +40,12 @@ export const usePersonaStore = create<PersonaState>((set) => ({
   },
   clear: () => {
     writeStoredId(null);
+    // Whoever is picked next starts at the front door, not on the page the last person was reading.
+    try {
+      globalThis.history?.replaceState(null, '', '/');
+    } catch {
+      // A window that cannot change its address keeps it; the next person then starts where this one was.
+    }
     set({ personaId: null });
   },
 }));

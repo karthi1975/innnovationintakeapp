@@ -31,13 +31,18 @@ export function checkPersonas(personas: readonly PersonaRecord[]): void {
   }
 }
 
-export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenario[] = SCENARIOS): Promise<SeedReport> {
+export interface SeedOptions {
+  /** When the first seeded record is dated. Without it the stepped clock keeps its fixed start (tests stay deterministic). */
+  clockStart?: string;
+}
+
+export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenario[] = SCENARIOS, options: SeedOptions = {}): Promise<SeedReport> {
   const freshStore = (await deps.definitions.listCatalog()).length === 0;
   const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore });
   checkPersonas(PERSONAS);
   const ran: string[] = [];
   if (freshStore) {
-    const ctx = { deps, clock: new SteppedClock(), personas: PERSONAS };
+    const ctx = { deps, clock: new SteppedClock(options.clockStart), personas: PERSONAS };
     for (const scenario of scenarios) {
       await scenario.run(ctx);
       ran.push(scenario.name);

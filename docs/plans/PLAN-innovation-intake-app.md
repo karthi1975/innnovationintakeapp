@@ -39,3 +39,6 @@ In ARCH order: 1 submitter intake (T11, T12) · 2 BA workspace · 3 admin defini
 
 ## Status log
 - 2026-12-10: Gate 1 approved. Plan written. Slice 0 started.
+- 2026-12-10: Built and committed (`01c5934`, local `main`): slices 0 to 5 on the server (submissions, AI prefill, analyst workspace, admin definitions, domain review and governance API) and the screens for submitter intake (Form mode and AI mode), analyst queue and workspace, and the admin definition editor. QA report `docs/qa/QA-backend-slices-0-5.md` was FAIL on two findings; both were fixed, QA has not re-run.
+- 2026-12-10: Director asked for a first-round demo of the two submitter intake paths. Both were driven end to end in Chrome on the real AI endpoint; runbook in `docs/demo/DEMO-first-round.md`. Rough edges found in rehearsal were sent to two builders (frontend; backend and shared).
+- Not built: reviewer and governance screens (T22), extensibility proof (T17), scoring, summary and AI follow-ups (T23, T24), attachments (T25, T26), attention list, dashboard, palette, export (T27 to T29), evaluation (T30), cloud (T31 to T34).

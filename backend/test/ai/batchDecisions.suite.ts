@@ -124,9 +124,11 @@ export function runBatchSuite(name: string, env: Env): void {
       expect(r.body.applied.map((a: { questionId: string }) => a.questionId)).toEqual(['basics.aiPurpose', 'basics.usesAI']);
     });
 
-    it('skips "wouldOverwrite" for an answer the person typed, keeps it, leaves that suggestion pending; the same value is not an overwrite', async () => {
-      const { list } = await start(goodResponse, { 'basics.title': 'My own title', 'basics.usesAI': false });
+    it('skips "wouldOverwrite" for an answer the person typed after the suggestion was made, keeps it, leaves that suggestion pending; the same value is not an overwrite', async () => {
+      // A job never suggests for a question that is already answered, so the person types after the suggestions exist.
+      const { list } = await start(goodResponse);
       const sugs = await list();
+      expect((await call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: { 'basics.title': 'My own title', 'basics.usesAI': false }, expectedVersion: await version() } })).status).toBe(200);
       const v = await version();
       const r = await decideAll(sugs.map((s) => ({ suggestionId: s.id, decision: 'accept' as const })), v);
       expect(r.status).toBe(200);

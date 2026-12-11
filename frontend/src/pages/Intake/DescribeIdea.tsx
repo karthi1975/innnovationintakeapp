@@ -18,7 +18,7 @@ import type { Question } from '@intake/shared/definitions/types';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { AppBadge, AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
-import { FieldEmphasisContext } from '../../components/fields/AppFieldFrame.tsx';
+import { FieldEmphasisContext, RequirementTagContext } from '../../components/fields/AppFieldFrame.tsx';
 import { PhiStatement, PhiStatementContext } from '../../components/fields/PhiCaption.tsx';
 import { formatAnswer } from '../../components/fields/registry.ts';
 import { TextAreaRowsContext, TextHighlightContext } from '../../components/fields/AppTextAreaField.tsx';
@@ -282,14 +282,17 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
             <TextHighlightContext.Provider value={highlight}>
               <TextAreaRowsContext.Provider value={12}>
                 <FieldEmphasisContext.Provider value="normal">
-                  <AppQuestion
-                    question={{ ...narrativeQuestion, label: 'Describe your idea in your own words', help: '' }}
-                    value={auto.answers[NARRATIVE_QUESTION_ID]}
-                    required={false}
-                    phiWarning
-                    onChange={(v) => auto.change(NARRATIVE_QUESTION_ID, v)}
-                    onBlur={() => void auto.flush()}
-                  />
+                  {/* No "(optional)" here: "Draft answers with AI" waits for this text, so the tag would contradict the button. */}
+                  <RequirementTagContext.Provider value={false}>
+                    <AppQuestion
+                      question={{ ...narrativeQuestion, label: 'Describe your idea in your own words', help: '' }}
+                      value={auto.answers[NARRATIVE_QUESTION_ID]}
+                      required={false}
+                      phiWarning
+                      onChange={(v) => auto.change(NARRATIVE_QUESTION_ID, v)}
+                      onBlur={() => void auto.flush()}
+                    />
+                  </RequirementTagContext.Provider>
                 </FieldEmphasisContext.Provider>
               </TextAreaRowsContext.Provider>
             </TextHighlightContext.Provider>

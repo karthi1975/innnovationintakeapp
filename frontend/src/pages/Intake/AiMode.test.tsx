@@ -342,7 +342,7 @@ describe('AI intake: Accept all (D-53)', () => {
     const user = userEvent.setup();
     fake.ai.suggestions = [sg('sg9', 'basics.usesAI', true, 'we want AI'), sg('sg3', 'basics.aiPurpose', 'Read referral letters.', 'read incoming letters')];
     await describeAndDraft(user);
-    await user.click(await screen.findByRole('button', { name: 'Accept all 1 suggestion' }));
+    await user.click(await screen.findByRole('button', { name: 'Accept the suggestion' }));
     await screen.findByText(/Filled in 1 answer from the suggestions\./);
     expect(fake.submissions.get('d1')?.answers['basics.aiPurpose']).toBeUndefined();
     expect(await card(/AI suggestion for: What would the AI do/)).toBeInTheDocument();
@@ -500,7 +500,7 @@ describe('AI intake: switching mode, checking and sending', () => {
       await user.type(await ideaBox(), 'Zebra-quartz-4417 discharge steps idea');
       await user.click(screen.getByRole('button', { name: 'Draft answers with AI' }));
       fake.ai.suggestions = [sg('sg1', 'strat.problem', 'Quartz-9921 problem.', 'discharge steps')];
-      await user.click(await screen.findByRole('button', { name: 'Accept all 1 suggestion' }));
+      await user.click(await screen.findByRole('button', { name: 'Accept the suggestion' }));
       await screen.findByText(/Filled in 1 answer/);
       expect(writes.filter((w) => /Zebra|Quartz/.test(w))).toEqual([]);
       for (const store of [window.localStorage, window.sessionStorage]) {

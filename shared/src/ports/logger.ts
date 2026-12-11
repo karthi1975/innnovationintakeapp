@@ -20,6 +20,17 @@ export function safeId(value: string): SafeId {
 }
 
 /**
+ * Why a model suggestion was dropped (prefill): a closed set of codes, never text. `unknownKey`: a key the model
+ * made up; `shape`: an entry that is not an object with a text quote; `value`: an answer that does not fit its
+ * question; `quote`: a quote that is too long or not word for word in the person's text; `followUpHidden`: a
+ * follow-up that would not be shown; `alreadyAnswered`: a question that already has a saved answer.
+ */
+export const AI_DROP_REASONS = ['unknownKey', 'shape', 'value', 'quote', 'followUpHidden', 'alreadyAnswered'] as const;
+export type AiDropReason = (typeof AI_DROP_REASONS)[number];
+/** How many suggestions were dropped for each reason. */
+export type AiDropCounts = Readonly<Record<AiDropReason, number>>;
+
+/**
  * The closed set of events. Every field is a number, a boolean, a string-literal union or a
  * `SafeId`. There is deliberately no `message`, `text`, `detail` or index signature.
  */
@@ -39,6 +50,10 @@ export type MetadataEvent =
       tokensIn?: number;
       tokensOut?: number;
       dropped?: number;
+      /** `dropped` split by reason. */
+      droppedBy?: AiDropCounts;
+      /** The questions whose suggestion was dropped (ids only, never a value or a quote). */
+      droppedQuestionIds?: readonly SafeId[];
       latencyMs?: number;
     }
   | { kind: 'startup'; stage: SafeId; table: SafeId };

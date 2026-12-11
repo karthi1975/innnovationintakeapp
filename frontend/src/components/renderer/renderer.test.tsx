@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { FIELD_TYPES, FREE_TEXT_FIELD_TYPES } from '@intake/shared/definitions/registries';
 import type { AnswerValue } from '@intake/shared/definitions/types';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mockDirectory } from '../../platform/mock/directory.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
@@ -583,5 +584,177 @@ describe('axe on both layouts (Equity)', () => {
     expect(await axe(container, NO_COLOUR)).toHaveNoViolations();
     for (let i = 0; i < OPTIONAL_IDS.length; i += 1) await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await axe(container, NO_COLOUR)).toHaveNoViolations();
+  });
+});
+
+describe('Enter in a single-line answer box does what Continue does (paged)', () => {
+  /** A controlled form that keeps the answers and tells the test every change. */
+  function Controlled({ viewId, onChange, beforeContinue }: { viewId: string; onChange?: (id: string, v: AnswerValue | undefined) => void; beforeContinue?: () => Promise<boolean> }) {
+    const [answers, setAnswers] = useState<Record<string, AnswerValue | undefined>>({});
+    return (
+      <AppFormRenderer
+        definition={DEMO_DEFINITION}
+        viewId={viewId}
+        answers={answers}
+        onChange={(id, v) => {
+          onChange?.(id, v);
+          setAnswers((prev) => ({ ...prev, [id]: v }));
+        }}
+        {...(beforeContinue ? { beforeContinue } : {})}
+      />
+    );
+  }
+  /** Goes forward from the first step of `optionalPaged` to the one that has this question's box. */
+  async function walkTo(user: ReturnType<typeof userEvent.setup>, container: HTMLElement, id: string) {
+    for (let i = 0; i < OPTIONAL_IDS.length && container.querySelector(`[data-question-id="${id}"]`) === null; i += 1) {
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+    }
+    return holder(container, id);
+  }
+
+  it('a short text box: Enter moves to the next step, as Continue does, and the answer is kept', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(preview('pagedSingles'));
+    await user.type(screen.getByRole('textbox', { name: /short title/ }), 'Bedside checklist{Enter}');
+    stepIs(2);
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('textbox', { name: /short title/ })).toHaveValue('Bedside checklist');
+  });
+
+  it('with a required answer missing, Enter shows the same error summary Continue shows, and stays', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(preview('pagedSingles'));
+    await user.click(within(holder(container, 'q.title')).getByRole('textbox'));
+    await user.keyboard('{Enter}');
+    const summary = screen.getByRole('group', { name: 'There is a problem' });
+    expect(summary).toHaveFocus();
+    expect(within(summary).getByText(/What is a short title for your idea/)).toBeInTheDocument();
+    stepIs(1);
+  });
+
+  it('goes through the same hold as Continue: saves first, and stays when the save fails', async () => {
+    const user = userEvent.setup();
+    let finish: (ok: boolean) => void = () => undefined;
+    renderWithProviders(<Controlled viewId="pagedSingles" beforeContinue={() => new Promise<boolean>((r) => (finish = r))} />);
+    await user.type(screen.getByRole('textbox', { name: /short title/ }), 'Checklist{Enter}');
+    expect(screen.getByRole('button', { name: 'Saving before moving on…' })).toHaveAttribute('aria-disabled', 'true');
+    finish(false);
+    expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument();
+    stepIs(1);
+  });
+
+  it('a number box and a money box: Enter moves on', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(preview('optionalPaged'));
+    await walkTo(user, container, 'q.hours');
+    await user.type(screen.getByRole('spinbutton', { name: /hours/ }), '5{Enter}');
+    expect(container.querySelector('[data-question-id="q.cost"]')).not.toBeNull();
+    await user.type(within(holder(container, 'q.cost')).getByRole('textbox'), '1200{Enter}');
+    expect(container.querySelector('[data-question-id="q.start"]')).not.toBeNull();
+  });
+
+  it('a date box with the calendar closed: the typed date is kept and Enter moves on (it does not open the calendar)', async () => {
+    const user = userEvent.setup();
+    const changes: Array<[string, AnswerValue | undefined]> = [];
+    const { container } = renderWithProviders(<Controlled viewId="optionalPaged" onChange={(id, v) => changes.push([id, v])} />);
+    await walkTo(user, container, 'q.start');
+    const box = within(holder(container, 'q.start')).getByRole('combobox');
+    // Reached with the keyboard, as a person who types the date would: a click would open the calendar first.
+    act(() => box.focus());
+    await user.keyboard('2026-03-31{Enter}');
+    await waitFor(() => expect(container.querySelector('[data-question-id="q.kind"]')).not.toBeNull());
+    expect(changes).toContainEqual(['q.start', '2026-03-31']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a date box with the calendar open: Enter is left to the calendar (it closes it), and nothing moves on', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(preview('optionalPaged'));
+    await walkTo(user, container, 'q.start');
+    const box = within(holder(container, 'q.start')).getByRole('combobox');
+    await user.click(box);
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() => expect(box).toHaveAttribute('aria-expanded', 'true'));
+    await user.keyboard('{Enter}');
+    expect(container.querySelector('[data-question-id="q.start"]')).not.toBeNull();
+    expect(container.querySelector('[data-question-id="q.kind"]')).toBeNull();
+  });
+
+  it('a multi-line box: Enter makes a new line and never moves on', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(preview('optionalPaged'));
+    await walkTo(user, container, 'q.story');
+    const story = within(holder(container, 'q.story')).getByRole('textbox');
+    await user.type(story, 'One{Enter}Two');
+    expect(story).toHaveValue('One\nTwo');
+    expect(container.querySelector('[data-question-id="q.story"]')).not.toBeNull();
+    expect(container.querySelector('[data-question-id="q.hours"]')).toBeNull();
+  });
+
+  it('a radio, a checkbox and a button keep what Enter does for them', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(preview('pagedSingles', { initialAnswers: { 'q.title': 'T' } }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    stepIs(2);
+    const yes = within(holder(container, 'q.usesAI')).getByRole('radio', { name: 'Yes' });
+    yes.focus();
+    await user.keyboard('{Enter}');
+    stepIs(2);
+    screen.getByRole('button', { name: 'Back' }).focus();
+    await user.keyboard('{Enter}');
+    stepIs(1);
+  });
+
+  describe('the person search', () => {
+    async function openSponsorStep(user: ReturnType<typeof userEvent.setup>) {
+      const view = renderWithProviders(preview('pagedSingles', { initialAnswers: { 'q.title': 'T', 'q.usesAI': false } }));
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      stepIs(3);
+      return { ...view, sponsor: within(holder(view.container, 'q.sponsor')) };
+    }
+
+    it('with text typed and no list yet, Enter does not move on', async () => {
+      const user = userEvent.setup();
+      const { sponsor } = await openSponsorStep(user);
+      await user.type(sponsor.getByRole('combobox'), 'ma{Enter}');
+      expect(screen.queryByRole('group', { name: 'There is a problem' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Check your answers before sending' })).toBeNull();
+      stepIs(3);
+    });
+
+    it('with the list open, Enter keeps picking a person and nothing moves on', async () => {
+      const user = userEvent.setup();
+      const { sponsor } = await openSponsorStep(user);
+      await user.type(sponsor.getByRole('combobox'), 'rachel');
+      await sponsor.findByText('Rachel Kim');
+      expect(sponsor.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
+      await user.keyboard('{Enter}'); // no result chosen yet: still the search's, not Continue's
+      expect(screen.queryByRole('heading', { name: 'Check your answers before sending' })).toBeNull();
+      stepIs(3);
+      await user.keyboard('{ArrowDown}{Enter}');
+      expect(sponsor.getByText('Rachel Kim · r.kim@example.org')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Check your answers before sending' })).toBeNull();
+      stepIs(3);
+    });
+
+    it('with nothing typed, Enter does what Continue does (here, the last question: it goes on to check your answers)', async () => {
+      const user = userEvent.setup();
+      const { sponsor } = await openSponsorStep(user);
+      await user.click(sponsor.getByRole('combobox'));
+      await user.keyboard('{Enter}');
+      // the sponsor is required: the same summary Continue shows
+      expect(await screen.findByRole('group', { name: 'There is a problem' })).toBeInTheDocument();
+    });
+
+    it('the typed fallback (name and email) is a plain box: Enter moves on', async () => {
+      const user = userEvent.setup();
+      mockDirectory.setDown(true);
+      const { sponsor } = await openSponsorStep(user);
+      await user.type(sponsor.getByRole('combobox'), 'zed');
+      await sponsor.findByText('The directory search is not working right now.', {}, { timeout: 2000 });
+      await user.type(sponsor.getByRole('textbox', { name: 'Name' }), 'Zed Zimmer{Enter}');
+      expect(await screen.findByRole('heading', { name: 'Check your answers before sending' })).toBeInTheDocument();
+    });
   });
 });

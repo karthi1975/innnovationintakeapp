@@ -6,7 +6,7 @@ import { safeId, type MetadataEvent, type SafeId } from '@intake/shared/ports/lo
 import type { AiJob, AiJobStatus, AiSuggestion } from '@intake/shared/ports/ai';
 import { ConflictError } from '@intake/shared/ports/errors';
 import type { HistoryEvent } from '@intake/shared/ports/models';
-import { buildPrefillRequest, dropUnsupportedFollowUps, interpretPrefill, prefillTargets, PREFILL_PROMPT_VERSION } from '../../ai/tasks/prefill.ts';
+import { buildPrefillRequest, dropAlreadyAnswered, dropUnsupportedFollowUps, interpretPrefill, prefillTargets, summariseDrops, PREFILL_PROMPT_VERSION } from '../../ai/tasks/prefill.ts';
 import { suggestionId } from '../../ai/suggestionIds.ts';
 import { loadSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
@@ -19,7 +19,9 @@ const trySafe = (value: string): SafeId | undefined => {
   }
 };
 
-function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succeeded' | 'failed', extra: Partial<AiJob>): void {
+type DropSummary = ReturnType<typeof summariseDrops>;
+
+function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succeeded' | 'failed', extra: Partial<AiJob>, drops?: DropSummary): void {
   const id = trySafe(job.id);
   if (!id) return;
   const model = extra.model !== undefined ? trySafe(extra.model) : undefined;
@@ -35,6 +37,7 @@ function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succee
     ...(extra.tokensIn !== undefined ? { tokensIn: extra.tokensIn } : {}),
     ...(extra.tokensOut !== undefined ? { tokensOut: extra.tokensOut } : {}),
     ...(extra.dropped !== undefined ? { dropped: extra.dropped } : {}),
+    ...(drops ? { droppedBy: drops.by, droppedQuestionIds: drops.questionIds.flatMap((q) => trySafe(q) ?? []) } : {}),
     ...(extra.latencyMs !== undefined ? { latencyMs: extra.latencyMs } : {}),
   };
   try {
@@ -68,10 +71,15 @@ export async function runAiJob(deps: AiDeps, message: { submissionId: string; jo
 
     const result = await deps.llm.generate(request);
     const interpreted = interpretPrefill(result.json, keys, narrative);
-    // A follow-up is suggested only where the person would see it (D-54), judged on the answers saved now.
-    const supported = dropUnsupportedFollowUps({ kept: interpreted.kept, def, saved: ws.answers });
+    // The person may have typed while the model worked, so "already answered" is judged on what is saved now.
+    const saved = (await deps.submissionReader.load(job.submissionId))?.answers ?? ws.answers;
+    // HCI rule 2: nothing is suggested for a question that already has an answer.
+    const fresh = dropAlreadyAnswered({ kept: interpreted.kept, saved });
+    // A follow-up is suggested only where the person would see it (D-54), judged on the same saved answers.
+    const supported = dropUnsupportedFollowUps({ kept: fresh.kept, def, saved });
     const kept = supported.kept;
-    const dropped = interpreted.dropped + supported.dropped;
+    const drops = summariseDrops([...interpreted.drops, ...fresh.drops, ...supported.drops]);
+    const dropped = drops.total;
 
     const suggestions: AiSuggestion[] = kept.map((payload, i) => ({
       id: suggestionId(job.id, i + 1),
@@ -93,8 +101,8 @@ export async function runAiJob(deps: AiDeps, message: { submissionId: string; jo
       latencyMs: result.latencyMs,
     };
     if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...meta }), 'running')) {
-      emit(deps, 'info', job, 'succeeded', meta);
-      await recordGenerated(deps, ws, job, meta);
+      emit(deps, 'info', job, 'succeeded', meta, drops);
+      await recordGenerated(deps, ws, job, meta, drops);
     }
   } catch (error) {
     const errorCode: AiErrorCode = error instanceof LlmError ? error.errorCode : 'unavailable';
@@ -117,11 +125,12 @@ async function moveJob(deps: AiDeps, next: AiJob, expected: AiJobStatus): Promis
 }
 
 /**
- * The request's history shows that AI produced suggestions: metadata only (task, model, prompt version, tokens, who asked),
- * never text. It is a separate event item and does not touch the request's version, so a person typing is never made to
- * conflict by a job finishing. A failed write here never changes the job's outcome.
+ * The request's history shows that AI produced suggestions: metadata only (task, model, prompt version, tokens, who asked,
+ * and why suggestions were dropped as reason codes and question ids), never text. It is a separate event item and does not
+ * touch the request's version, so a person typing is never made to conflict by a job finishing. A failed write here never
+ * changes the job's outcome.
  */
-async function recordGenerated(deps: AiDeps, ws: { id: string; typeId: string }, job: AiJob, meta: { model: string; promptVersion: string; tokensIn: number; tokensOut: number; dropped: number }): Promise<void> {
+async function recordGenerated(deps: AiDeps, ws: { id: string; typeId: string }, job: AiJob, meta: { model: string; promptVersion: string; tokensIn: number; tokensOut: number; dropped: number }, drops: DropSummary): Promise<void> {
   const event: HistoryEvent = {
     id: deps.ids.ulid(),
     submissionId: ws.id,
@@ -131,7 +140,7 @@ async function recordGenerated(deps: AiDeps, ws: { id: string; typeId: string },
     action: 'ai.generated',
     ...(job.domain !== undefined ? { domain: job.domain } : {}),
     visibility: 'staff',
-    detail: { task: job.task, jobId: job.id, model: meta.model, promptVersion: meta.promptVersion, tokensIn: meta.tokensIn, tokensOut: meta.tokensOut, dropped: meta.dropped, requestedBy: job.requestedBy },
+    detail: { task: job.task, jobId: job.id, model: meta.model, promptVersion: meta.promptVersion, tokensIn: meta.tokensIn, tokensOut: meta.tokensOut, dropped: meta.dropped, droppedBy: drops.by, droppedQuestionIds: drops.questionIds, requestedBy: job.requestedBy },
   };
   try {
     await deps.submissionWriter.appendEvent(ws.id, event);

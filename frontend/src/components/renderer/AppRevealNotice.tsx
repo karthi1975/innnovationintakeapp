@@ -2,9 +2,12 @@
  * AppRevealNotice: the polite live region for Dyn-1 and Dyn-2 (D-54). It says, in words, which question was
  * added by the last answer and, when an answer is changed so a question goes away, that the question's answer
  * will not be sent. The region stays mounted so a screen reader announces the change without moving focus.
+ * It is for screen readers only: the sighted person already sees the new question with its "New question" tag
+ * and the reason it is shown, so the same sentence as visible text would say the fact twice and, left at the end
+ * of the form, would stay there long after it stopped being true.
  */
 import { makeStyles } from '@fluentui/react-components';
-import { density, textStyle } from '../../theme/density.ts';
+import { visuallyHidden } from '../../theme/density.ts';
 
 export interface AppRevealNoticeProps {
   /** Labels of questions the last answer revealed. */
@@ -14,7 +17,7 @@ export interface AppRevealNoticeProps {
 }
 
 const useStyles = makeStyles({
-  root: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  root: { ...visuallyHidden },
   line: { margin: 0 },
 });
 

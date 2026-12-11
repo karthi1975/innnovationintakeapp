@@ -1,9 +1,9 @@
 // The prefill task: propose answers to the round 1 questions from the submitter's own free text.
 // Everything the model proposes is a suggestion; nothing here writes an answer.
 import type { AiTaskConfig, AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
-import { isQuestionVisible } from '@intake/shared/engine/answers/index';
+import { isAnswered, isQuestionVisible } from '@intake/shared/engine/answers/index';
 import { LlmError } from '@intake/shared/ports/errors';
-import type { LlmRequest } from '@intake/shared/ports/index';
+import { AI_DROP_REASONS, type AiDropCounts, type AiDropReason, type LlmRequest } from '@intake/shared/ports/index';
 import { fromModelValue, toQuestionSchema, type QuestionKey } from '../jsonSchema.ts';
 import { quoteIsIn } from '../quotes.ts';
 
@@ -114,32 +114,67 @@ export function buildPrefillRequest(args: { targets: readonly Question[]; narrat
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** One suggestion that was not kept: why, and for which question (none for a key the model made up). */
+export interface PrefillDrop {
+  reason: AiDropReason;
+  questionId?: string;
+}
+
+const drop = (reason: AiDropReason, questionId?: string): PrefillDrop => ({ reason, ...(questionId !== undefined ? { questionId } : {}) });
+
+/** The drops as the totals a log line and the history carry: a count per reason and the questions, ids only. */
+export function summariseDrops(drops: readonly PrefillDrop[]): { total: number; by: AiDropCounts; questionIds: string[] } {
+  const by = Object.fromEntries(AI_DROP_REASONS.map((r) => [r, drops.filter((d) => d.reason === r).length])) as Record<AiDropReason, number>;
+  return { total: drops.length, by, questionIds: [...new Set(drops.flatMap((d) => (d.questionId !== undefined ? [d.questionId] : [])))] };
+}
+
 /**
  * Validates what the model returned. A question left null gets no suggestion (not counted). A value of the
- * wrong shape, or a quote that is not in the narrative, is dropped and counted. Anything that is not an
- * object at all is `invalid_output`.
+ * wrong shape, or a quote that is not in the narrative, is dropped and counted with its reason. Anything that is
+ * not an object at all is `invalid_output`.
  */
-export function interpretPrefill(json: unknown, keys: readonly QuestionKey[], narrative: string): { kept: PrefillPayload[]; dropped: number } {
+export function interpretPrefill(json: unknown, keys: readonly QuestionKey[], narrative: string): { kept: PrefillPayload[]; drops: PrefillDrop[] } {
   if (!isObj(json)) throw new LlmError('invalid_output');
   const known = new Set(keys.map((k) => k.key));
-  let dropped = Object.keys(json).filter((k) => !known.has(k)).length;
+  const drops: PrefillDrop[] = Object.keys(json)
+    .filter((k) => !known.has(k))
+    .map(() => drop('unknownKey'));
   const kept: PrefillPayload[] = [];
   for (const { key, question } of keys) {
     const entry = json[key];
     if (entry === null || entry === undefined) continue;
     if (!isObj(entry) || typeof entry['quote'] !== 'string') {
-      dropped += 1;
+      drops.push(drop('shape', question.id));
       continue;
     }
     const quote = entry['quote'].trim();
     const value = fromModelValue(question, entry['value']);
-    if (!value.ok || quote.length > MAX_QUOTE_LENGTH || !quoteIsIn(quote, narrative)) {
-      dropped += 1;
+    if (!value.ok) {
+      drops.push(drop('value', question.id));
+      continue;
+    }
+    if (quote.length > MAX_QUOTE_LENGTH || !quoteIsIn(quote, narrative)) {
+      drops.push(drop('quote', question.id));
       continue;
     }
     kept.push({ questionId: question.id, value: value.value, quote });
   }
-  return { kept, dropped };
+  return { kept, drops };
+}
+
+/**
+ * HCI rule 2 (ARCH AI-2): a suggestion never overwrites something the person already has. A question with a saved,
+ * non-empty answer (an accepted one, one the person edited, or one they typed; "No" counts) gets no suggestion,
+ * even when the model proposes the same value. A blank answer is no answer.
+ */
+export function dropAlreadyAnswered(args: { kept: readonly PrefillPayload[]; saved: Readonly<Record<string, AnswerValue>> }): { kept: PrefillPayload[]; drops: PrefillDrop[] } {
+  const kept: PrefillPayload[] = [];
+  const drops: PrefillDrop[] = [];
+  for (const payload of args.kept) {
+    if (isAnswered(args.saved[payload.questionId])) drops.push(drop('alreadyAnswered', payload.questionId));
+    else kept.push(payload);
+  }
+  return { kept, drops };
 }
 
 /**
@@ -153,20 +188,20 @@ export function dropUnsupportedFollowUps(args: {
   kept: readonly PrefillPayload[];
   def: Pick<Definition, 'questions'>;
   saved: Readonly<Record<string, AnswerValue>>;
-}): { kept: PrefillPayload[]; dropped: number } {
+}): { kept: PrefillPayload[]; drops: PrefillDrop[] } {
   const byId = new Map(args.def.questions.map((q) => [q.id, q]));
   const withJob: Record<string, AnswerValue> = { ...args.saved };
   const kept: PrefillPayload[] = [];
-  let dropped = 0;
+  const drops: PrefillDrop[] = [];
   for (const payload of args.kept) {
     const q = byId.get(payload.questionId);
     const shown = q?.visibleWhen === undefined || isQuestionVisible(args.def, args.saved, payload.questionId) || isQuestionVisible(args.def, withJob, payload.questionId);
     if (!shown) {
-      dropped += 1;
+      drops.push(drop('followUpHidden', payload.questionId));
       continue;
     }
     withJob[payload.questionId] = payload.value;
     kept.push(payload);
   }
-  return { kept, dropped };
+  return { kept, drops };
 }

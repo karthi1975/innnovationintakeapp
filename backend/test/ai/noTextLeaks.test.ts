@@ -42,6 +42,38 @@ describe('no prompt, narrative, response or key text in logs', () => {
     for (const m of MARKERS) expect(JSON.stringify(job.body)).not.toContain(m);
   });
 
+  it('why suggestions were dropped: the log line and the staff history carry reason codes, counts and question ids only', async () => {
+    const seen = capture();
+    const typed = `Typed ${RESPONSE_MARKER}`;
+    const w = await aiWorld(undefined, {
+      respond: () => ({
+        ...modelAnswer({
+          [Q.title]: { value: `Title ${RESPONSE_MARKER}`, quote: 'automated text reminders' }, // alreadyAnswered
+          [Q.beneficiaries]: { value: `People ${RESPONSE_MARKER}`, quote: `not in the text ${RESPONSE_MARKER}` }, // quote
+          [Q.usesAI]: { value: `maybe ${RESPONSE_MARKER}`, quote: 'We do not expect to use AI' }, // value
+          [Q.phiDetail]: { value: `Dates ${RESPONSE_MARKER}`, quote: 'No patient data is stored' }, // followUpHidden
+        }),
+        [Q.problem]: `plain text ${RESPONSE_MARKER}`, // shape
+        [`made_up_${RESPONSE_MARKER}`]: { value: RESPONSE_MARKER, quote: RESPONSE_MARKER }, // unknownKey
+      }),
+    });
+    await w.call('submissions.saveAnswers', 'sam', { params: { id: w.id }, body: { viewId: 'round1', answers: { 'basics.title': typed }, expectedVersion: 1 } });
+    const r = await w.call('ai.requestJob', 'sam', { params: { id: w.id }, body: { task: 'prefill', narrative: NARRATIVE } });
+    await w.rt.queue.idle();
+    const event = w.rt.logger.events.find((e) => e.event.kind === 'aiJob')!.event as { dropped?: number; droppedBy?: Record<string, unknown>; droppedQuestionIds?: string[] };
+    expect(event.dropped).toBe(6);
+    expect(Object.values(event.droppedBy ?? {}).every((n) => typeof n === 'number')).toBe(true);
+    expect(Object.keys(event.droppedBy ?? {}).sort()).toEqual(['alreadyAnswered', 'followUpHidden', 'quote', 'shape', 'unknownKey', 'value']);
+    for (const id of event.droppedQuestionIds ?? []) expect(id).toMatch(/^(basics|strat)\.[A-Za-z]+$/);
+    const history = (await w.rt.deps.submissionReader.history(w.id, { staff: true })).items.filter((e) => e.action === 'ai.generated');
+    const job = await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId: r.body.jobId } });
+    const body = JSON.stringify([w.rt.logger.events, history, job.body]);
+    for (const m of [...MARKERS, 'made_up_', 'plain text', 'maybe ', 'not in the text']) {
+      expect(body, `output has ${m}`).not.toContain(m);
+      expect(seen.text(), `stdout has ${m}`).not.toContain(m);
+    }
+  });
+
   it('a failing job and a failing HTTP call: logs and errors carry none of the markers', async () => {
     const seen = capture();
     const secrets: SecretProvider = { get: async () => KEY_MARKER };

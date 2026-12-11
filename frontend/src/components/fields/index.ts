@@ -1,5 +1,5 @@
 export { FIELD_REGISTRY, fieldEntry, formatAnswer } from './registry.ts';
-export { AppFieldFrame, FieldAsideContext, FieldEmphasisContext } from './AppFieldFrame.tsx';
+export { AppFieldFrame, FieldAsideContext, FieldEmphasisContext, RequirementTagContext } from './AppFieldFrame.tsx';
 export type { AppFieldFrameProps, ControlA11y } from './AppFieldFrame.tsx';
 export { DirectoryProvider, useDirectory } from './DirectoryContext.tsx';
 export type { DirectoryValue } from './DirectoryContext.tsx';

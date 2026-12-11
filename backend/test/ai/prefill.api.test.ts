@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ROUND1_COMPLETE } from '../helpers/api.ts';
 import { makeAggregate } from '../helpers/aggregates.ts';
 import { ok } from '../workspace/world.ts';
 import { runAiJob } from '../../src/usecases/ai/index.ts';
+import { suggestionId } from '../../src/ai/suggestionIds.ts';
 import { FailingLlmClient } from '../fakes/llm/FakeLlmClient.ts';
 import { ID_OF, NARRATIVE, NARRATIVE_MARKER, NARRATIVE_WITH_AI, Q, aiWorld, goodResponse, modelAnswer, narrativeOf } from './aiHelpers.ts';
 
@@ -370,6 +371,18 @@ describe('deciding a suggestion', () => {
     expect((await w.rt.deps.submissionReader.load(w.id))?.answers['basics.title']).toBe('Automated discharge reminders');
   });
 
+  it('409 WOULD_OVERWRITE for an edit decision too when the person typed an answer after the suggestion was made, unless replaceExisting is sent', async () => {
+    const { w, decide } = await withSuggestions();
+    await w.call('submissions.saveAnswers', 'sam', { params: { id: w.id }, body: { viewId: 'round1', answers: { 'basics.title': 'Typed title' }, expectedVersion: 1 } });
+    const r = await decide('sam', 'basics.title', { decision: 'edit', editedValue: 'Another wording', expectedVersion: 2 });
+    expect(r.status).toBe(409);
+    expect(r.body.error.code).toBe('WOULD_OVERWRITE');
+    expect((await w.rt.deps.submissionReader.load(w.id))?.answers['basics.title']).toBe('Typed title');
+    const yes = await decide('sam', 'basics.title', { decision: 'edit', editedValue: 'Another wording', expectedVersion: 2, replaceExisting: true });
+    expect(yes.status).toBe(200);
+    expect((await w.rt.deps.submissionReader.load(w.id))?.answers['basics.title']).toBe('Another wording');
+  });
+
   it('400 when accept or edit carries no expectedVersion', async () => {
     const { decide } = await withSuggestions();
     expect((await decide('sam', 'basics.title', { decision: 'accept' })).status).toBe(400);
@@ -447,6 +460,54 @@ describe('provenance survives a reload (D-53/D-54)', () => {
     expect(answers['basics.beneficiaries']).toMatchObject({ provenance: 'Suggested by AI, accepted by you' });
     expect(answers['basics.description']).toBeUndefined();
     expect((await staff()).provenance).toEqual({ 'basics.title': 'Suggested by AI, edited by the submitter', 'basics.beneficiaries': 'Suggested by AI, accepted by the submitter' });
+  });
+
+  describe('a later suggestion for an answer that came from AI and was edited by hand', () => {
+    const LATER_JOB = 'JOBLATER0000000000000000A';
+    const EDITED_LABEL = 'Suggested by AI, edited by you';
+
+    /** Accept the title, edit it by hand (a normal save), then a newer job holds a pending suggestion for the same question. */
+    async function editedThenOffered() {
+      const kit = await accepted();
+      const { w, decide } = kit;
+      await decide('basics.title', { decision: 'accept', expectedVersion: 1 });
+      const typed = await w.call('submissions.saveAnswers', 'sam', { params: { id: w.id }, body: { viewId: 'round1', answers: { 'basics.title': 'Automated discharge reminders for clinics' }, expectedVersion: 2 } });
+      expect(typed.status).toBe(200);
+      expect((await kit.mine())['basics.title']).toMatchObject({ provenance: EDITED_LABEL });
+      // A job no longer offers an answered question, so the suggestion is placed as an older or racing job would have left it.
+      const now = w.rt.deps.clock.now();
+      await w.rt.deps.aiJobs.createJob({ id: LATER_JOB, submissionId: w.id, task: 'prefill', status: 'succeeded', requestedBy: 'oid-sam', createdAt: now });
+      await w.rt.deps.aiSuggestions.putMany([
+        { id: suggestionId(LATER_JOB, 1), submissionId: w.id, jobId: LATER_JOB, task: 'prefill', payload: { questionId: 'basics.title', value: 'Automated discharge reminders', quote: 'automated text reminders' }, verified: true },
+      ]);
+      await w.rt.deps.aiSuggestions.supersedePending(w.id, 'prefill', LATER_JOB);
+      return { ...kit, later: suggestionId(LATER_JOB, 1) };
+    }
+    const staffLabel = async (staff: () => Promise<{ provenance?: Record<string, string> }>) => (await staff()).provenance?.['basics.title'];
+
+    it('dismissing it leaves the saved answer reading "edited by you" (and "edited by the submitter" for staff)', async () => {
+      const { w, mine, staff, later } = await editedThenOffered();
+      const dismissed = await w.call('ai.decideSuggestion', 'sam', { params: { id: w.id, sid: later }, body: { decision: 'reject' } });
+      expect(dismissed.status).toBe(200);
+      expect((await mine())['basics.title']).toMatchObject({ value: 'Automated discharge reminders for clinics', provenance: EDITED_LABEL });
+      expect(await staffLabel(staff)).toBe('Suggested by AI, edited by the submitter');
+      expect((await staff()).submission.answerMeta?.['basics.title']).toMatchObject({ source: 'ai', aiDecision: 'edited' });
+    });
+
+    it('a newer job replacing it (and a person who never touches it) leaves the label as it was', async () => {
+      const { w, mine } = await editedThenOffered();
+      await request(w);
+      await w.rt.queue.idle();
+      const stored = (await w.rt.deps.aiSuggestions.list(w.id)).find((s) => s.id === suggestionId(LATER_JOB, 1));
+      expect(stored?.supersededByJobId).toBeDefined();
+      expect((await mine())['basics.title']).toMatchObject({ provenance: EDITED_LABEL });
+    });
+
+    it('only a later typed save that the existing rules count as the person\'s own ends it: clearing the answer', async () => {
+      const { w, mine } = await editedThenOffered();
+      await w.call('submissions.saveAnswers', 'sam', { params: { id: w.id }, body: { viewId: 'round1', answers: { 'basics.title': null }, expectedVersion: 3 } });
+      expect((await mine())['basics.title']).toBeUndefined();
+    });
   });
 
   it('a record written before the outcome was kept (source "ai" alone) reads as accepted', async () => {
@@ -556,6 +617,130 @@ describe('running again', () => {
     expect(second.find((s) => s.questionId === 'basics.title')?.proposedValue).toBe('Second title');
     const old = await w.call('ai.decideSuggestion', 'sam', { params: { id: w.id, sid: first.find((s) => s.questionId === 'basics.title')!.id }, body: { decision: 'reject' } });
     expect(old.status).toBe(409);
+  });
+});
+
+describe('Draft again leaves answers the person already has alone (HCI rule 2, ARCH AI-2)', () => {
+  const EDITED = 'Automated discharge reminders for clinics';
+  const pending = async (w: Awaited<ReturnType<typeof aiWorld>>) =>
+    ((await w.call('ai.listSuggestions', 'sam', { params: { id: w.id } })).body.items as { id: string; questionId: string; status: string }[]).filter((s) => s.status === 'pending');
+
+  /** Run 1, then: title accepted and edited by hand, beneficiaries accepted, "uses AI" typed as No. Returns the version. */
+  async function answeredAfterFirstRun(w: Awaited<ReturnType<typeof aiWorld>>): Promise<number> {
+    await request(w);
+    await w.rt.queue.idle();
+    const first = await pending(w);
+    const decide = (q: string, expectedVersion: number) => w.call('ai.decideSuggestion', 'sam', { params: { id: w.id, sid: first.find((s) => s.questionId === q)!.id }, body: { decision: 'accept', expectedVersion } });
+    expect((await decide('basics.title', 1)).status).toBe(200);
+    expect((await decide('basics.beneficiaries', 2)).status).toBe(200);
+    const typed = await w.call('submissions.saveAnswers', 'sam', { params: { id: w.id }, body: { viewId: 'round1', answers: { 'basics.title': EDITED, 'basics.usesAI': false }, expectedVersion: 3 } });
+    expect(typed.status).toBe(200);
+    return typed.body.version as number;
+  }
+
+  it('a second run keeps no suggestion for a question with a saved answer (accepted, edited by hand, or typed), counts it, and Accept all cannot touch those answers', async () => {
+    const w = await aiWorld();
+    const version = await answeredAfterFirstRun(w);
+    const again = await request(w);
+    await w.rt.queue.idle();
+    const job = await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId: again.body.jobId } });
+    // The model offered title, beneficiaries, sponsor and "uses AI" again; only the sponsor has no answer yet.
+    expect(job.body).toMatchObject({ status: 'succeeded', suggestionCount: 1, dropped: 3 });
+    const left = await pending(w);
+    expect(left.map((s) => s.questionId)).toEqual(['strat.sponsor']);
+    const all = await w.call('ai.decideSuggestionsBatch', 'sam', { params: { id: w.id }, body: { expectedVersion: version, decisions: left.map((s) => ({ suggestionId: s.id, decision: 'accept' })) } });
+    expect(all.status).toBe(200);
+    expect(all.body.skipped).toEqual([]);
+    const answers = (await w.rt.deps.submissionReader.load(w.id))!.answers;
+    expect(answers).toMatchObject({ 'basics.title': EDITED, 'basics.usesAI': false, 'basics.beneficiaries': 'Discharged patients and nursing staff' });
+  });
+
+  it('is judged on what is saved when the model answers, not when the job started: an answer typed while the model works is kept', async () => {
+    const w = await aiWorld();
+    let release: () => void = () => undefined;
+    w.fake.gate = new Promise<void>((resolve) => void (release = resolve));
+    const r = await request(w);
+    const running = w.rt.queue.idle();
+    await vi.waitFor(() => expect(w.fake.requests).toHaveLength(1));
+    expect((await w.call('submissions.saveAnswers', 'sam', { params: { id: w.id }, body: { viewId: 'round1', answers: { 'basics.title': EDITED }, expectedVersion: 1 } })).status).toBe(200);
+    release();
+    await running;
+    const job = await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId: r.body.jobId } });
+    expect(job.body).toMatchObject({ status: 'succeeded', suggestionCount: 3, dropped: 1 });
+    expect((await pending(w)).map((s) => s.questionId).sort()).toEqual(['basics.beneficiaries', 'basics.usesAI', 'strat.sponsor']);
+  });
+
+  it('a question whose saved answer is blank counts as unanswered, so it still gets a suggestion', async () => {
+    const w = await aiWorld();
+    const made = (await w.rt.deps.submissionReader.load(w.id))!;
+    await w.rt.deps.submissionWriter.commit({ ...made, answers: { ...made.answers, 'basics.title': '   ' } }, made.version, []);
+    await request(w);
+    await w.rt.queue.idle();
+    expect((await pending(w)).map((s) => s.questionId)).toContain('basics.title');
+  });
+
+  it('a follow-up is still judged on the saved answers plus this job: its parent already saved as Yes is dropped as answered, the follow-up stays', async () => {
+    const aiText = { value: 'Pick the best reminder time for each patient', quote: 'We would use AI to pick the best reminder time for each patient.' };
+    const w = await aiWorld(undefined, { respond: () => modelAnswer({ [Q.usesAI]: { value: true, quote: aiText.quote }, [Q.aiPurpose]: aiText }) });
+    expect((await w.call('submissions.saveAnswers', 'sam', { params: { id: w.id }, body: { viewId: 'round1', answers: { 'basics.usesAI': true }, expectedVersion: 1 } })).status).toBe(200);
+    const r = await request(w, 'sam', { task: 'prefill', narrative: NARRATIVE_WITH_AI });
+    await w.rt.queue.idle();
+    expect((await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId: r.body.jobId } })).body).toMatchObject({ suggestionCount: 1, dropped: 1 });
+    expect((await pending(w)).map((s) => s.questionId)).toEqual(['basics.aiPurpose']);
+  });
+});
+
+describe('why a suggestion was dropped (staff log and history only)', () => {
+  const kept = { value: 'Pat Example', quote: 'Dr Pat Example would sponsor it' };
+  /** One model answer that is dropped for each reason once, and keeps the sponsor. */
+  const everyReason = (): unknown => ({
+    ...modelAnswer({
+      [Q.title]: { value: 'Typed already', quote: 'automated text reminders' }, // alreadyAnswered (the person typed a title)
+      [Q.beneficiaries]: { value: 'Nurses', quote: 'this sentence is not in the description' }, // quote
+      [Q.sponsor]: kept,
+      [Q.usesAI]: { value: 'maybe', quote: 'We do not expect to use AI' }, // value
+      [Q.phiDetail]: { value: 'Dates only', quote: 'No patient data is stored' }, // followUpHidden
+    }),
+    [Q.problem]: 'just text, not an object', // shape
+    zz_not_a_question: { value: 'x', quote: 'y' }, // unknownKey
+  });
+
+  async function run() {
+    const w = await aiWorld(undefined, { respond: everyReason });
+    expect((await w.call('submissions.saveAnswers', 'sam', { params: { id: w.id }, body: { viewId: 'round1', answers: { 'basics.title': 'Typed already' }, expectedVersion: 1 } })).status).toBe(200);
+    const r = await request(w);
+    await w.rt.queue.idle();
+    return { w, jobId: r.body.jobId as string };
+  }
+
+  it('the aiJob log line carries counts by reason and the ids of the dropped questions, and nothing else about them', async () => {
+    const { w } = await run();
+    const logged = w.rt.logger.events.filter((e) => e.event.kind === 'aiJob');
+    expect(logged).toHaveLength(1);
+    const event = logged[0]!.event as { dropped?: number; droppedBy?: unknown; droppedQuestionIds?: string[] };
+    expect(event.dropped).toBe(6);
+    expect(event.droppedBy).toEqual({ unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1 });
+    expect([...(event.droppedQuestionIds ?? [])].sort()).toEqual(['basics.beneficiaries', 'basics.phiDetail', 'basics.title', 'basics.usesAI', 'strat.problem']);
+  });
+
+  it('the staff-only ai.generated history detail carries the same; the submitter-visible job answer stays a total only', async () => {
+    const { w, jobId } = await run();
+    const staff = (await w.rt.deps.submissionReader.history(w.id, { staff: true })).items.find((e) => e.action === 'ai.generated');
+    expect(staff?.detail).toMatchObject({ dropped: 6, droppedBy: { unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1 } });
+    expect([...((staff?.detail?.['droppedQuestionIds'] as string[] | undefined) ?? [])].sort()).toEqual(['basics.beneficiaries', 'basics.phiDetail', 'basics.title', 'basics.usesAI', 'strat.problem']);
+    const job = await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId } });
+    expect(job.body).toMatchObject({ status: 'succeeded', suggestionCount: 1, dropped: 6 });
+    expect(job.body).not.toHaveProperty('droppedBy');
+    expect(job.body).not.toHaveProperty('droppedQuestionIds');
+  });
+
+  it('a job that drops nothing logs zero for every reason and no question ids', async () => {
+    const w = await aiWorld();
+    await request(w);
+    await w.rt.queue.idle();
+    const event = w.rt.logger.events.find((e) => e.event.kind === 'aiJob')!.event as { droppedBy?: unknown; droppedQuestionIds?: string[] };
+    expect(event.droppedBy).toEqual({ unknownKey: 0, shape: 0, value: 0, quote: 0, followUpHidden: 0, alreadyAnswered: 0 });
+    expect(event.droppedQuestionIds).toEqual([]);
   });
 });
 

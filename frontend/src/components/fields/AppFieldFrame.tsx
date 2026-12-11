@@ -34,6 +34,13 @@ export const FieldAsideContext = createContext<ReactNode>(null);
  */
 export const FieldEmphasisContext = createContext<'normal' | 'prominent'>('normal');
 
+/**
+ * Whether the frame says "(required)" or "(optional)" after the label. It is on everywhere except where the screen
+ * itself already makes the answer a matter of the person's choice and the tag would contradict it: the idea box on the
+ * one-screen AI page (the button that drafts answers waits for text there).
+ */
+export const RequirementTagContext = createContext(true);
+
 export interface AppFieldFrameProps {
   question: Question;
   required: boolean;
@@ -98,6 +105,7 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
   const styles = useStyles();
   const aside = useContext(FieldAsideContext);
   const prominent = useContext(FieldEmphasisContext) === 'prominent';
+  const showTag = useContext(RequirementTagContext);
   const uid = useId();
   const ids = {
     id: `${uid}-control`,
@@ -110,7 +118,7 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
     extraId: `${uid}-extra`,
   };
   const phi = usePhiDescription(ids.phiId, Boolean(phiCaption));
-  const describedBy = [ids.reqId, status ? ids.statusId : '', question.caption ? ids.captionId : '', phi.id ?? '', error ? ids.errorId : ''].filter(Boolean).join(' ');
+  const describedBy = [showTag ? ids.reqId : '', status ? ids.statusId : '', question.caption ? ids.captionId : '', phi.id ?? '', error ? ids.errorId : ''].filter(Boolean).join(' ');
   const a11y: ControlA11y = {
     id: ids.id,
     labelId: ids.labelId,
@@ -131,9 +139,11 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
             {question.label}
           </Label>
         )}
-        <span id={ids.reqId} className={styles.req}>
-          {required ? '(required)' : '(optional)'}
-        </span>
+        {showTag ? (
+          <span id={ids.reqId} className={styles.req}>
+            {required ? '(required)' : '(optional)'}
+          </span>
+        ) : null}
       </div>
       {/* No help text is written for this question (the source did not have any): show nothing, not an empty box or a dead "Why we ask" link. */}
       {question.help ? (

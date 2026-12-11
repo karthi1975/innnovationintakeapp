@@ -6,12 +6,15 @@
  * Continue; the error summary lists this page's errors. Choosing a step saves first and never validates.
  *
  * The page can be owned by the caller (`ctx.page`, for the step in the address) or kept here.
+ * Enter in a single-line answer box is Continue (Ease): same checks, same save first, same error summary. It is
+ * never Continue in a multi-line box, and not where Enter already belongs to the box: a person search with its
+ * list open or text typed (Enter picks), a date box with its calendar open (Enter closes it).
  * HCI: Perceptibility (where you are, what is left), Ease (any step, one tap), Constraints (a step that needs
  * attention says so, only once the person has been there), Memory and load (one chunk per page).
  */
 import { makeStyles } from '@fluentui/react-components';
 import type { PagedLayout as PagedLayoutSpec, QuestionId } from '@intake/shared/definitions/types';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { density } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { FieldEmphasisContext } from '../fields/AppFieldFrame.tsx';
@@ -28,6 +31,9 @@ const useStyles = makeStyles({
   // Continue is the one primary action and sits first, bottom-left; Back and Save and finish later follow it.
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.field, rowGap: density.gap.inline },
 });
+
+/** The kinds of `<input>` that hold one typed line. A radio, a checkbox and a button are inputs too, but not answer boxes. */
+const SINGLE_LINE_TYPES: ReadonlySet<string> = new Set(['text', 'number', 'email', 'tel', 'url', 'search']);
 
 function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpec }) {
   const styles = useStyles();
@@ -51,6 +57,9 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
   const headingRef = useRef<HTMLHeadingElement>(null);
   const pendingFocus = useRef<QuestionId | null>(null);
   const moved = useRef(false);
+  // The latest Continue, for a Continue that has to wait one turn (see `onEnter`), and the wait itself.
+  const continueNow = useRef<() => Promise<void>>(() => Promise.resolve());
+  const enterWait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // A step counts as visited once it has been shown (derived while rendering, not in an effect).
   if (!visited.has(idx)) setVisited(new Set(visited).add(idx));
@@ -79,6 +88,8 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
     if (bump > 0) summaryRef.current?.focus();
   }, [bump]);
 
+  useEffect(() => () => clearTimeout(enterWait.current), []);
+
   const chunkIndexOf = (id: QuestionId): number => chunks.findIndex((c) => c.some((q) => q.id === id));
 
   /** Saves what is typed; false keeps the person here (the save failed and says so). */
@@ -104,6 +115,32 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
       setReturnToCheck(false);
       go(total);
     } else go(idx + 1);
+  };
+
+  useEffect(() => {
+    continueNow.current = onContinue;
+  });
+
+  /** Enter in a single-line answer box: Continue. Caught on the way down, before the box's own handler runs. */
+  const onEnter = (e: KeyboardEvent<HTMLElement>): void => {
+    const box = e.target;
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.nativeEvent.isComposing) return;
+    if (!(box instanceof HTMLInputElement) || !SINGLE_LINE_TYPES.has(box.type)) return;
+    // A list or a calendar is open: Enter belongs to it (it picks, or closes it).
+    if (box.getAttribute('aria-expanded') === 'true') return;
+    // The person search with text typed: Enter is for picking a result, even before the list has come back.
+    if (box.getAttribute('role') === 'combobox' && box.getAttribute('aria-autocomplete') === 'list' && box.value !== '') return;
+    e.preventDefault();
+    if (box.getAttribute('aria-haspopup') === 'dialog') {
+      // A date box keeps what was typed until it loses focus, and would open its calendar on Enter. Leave it the way
+      // Continue does (the box loses focus, the typed date is read), then go on once that has been taken in.
+      e.stopPropagation();
+      box.blur();
+      clearTimeout(enterWait.current);
+      enterWait.current = setTimeout(() => void continueNow.current(), 0);
+      return;
+    }
+    void onContinue();
   };
 
   /** A step chosen in the bar: saved first, never validated, never blocked by what is missing. */
@@ -163,7 +200,7 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
         <>
           <AppErrorSummary ref={summaryRef} errors={shownErrors} onSelect={ctx.focusQuestion} />
           <PhiStatementContext.Provider value={statement ? statementId : null}>
-            <div ref={pageRef} tabIndex={-1} className={styles.page}>
+            <div ref={pageRef} tabIndex={-1} className={styles.page} onKeyDownCapture={onEnter}>
               {statement ? <PhiStatement id={statementId} /> : null}
               <FieldEmphasisContext.Provider value={chunk.length === 1 ? 'prominent' : 'normal'}>
                 {chunk.map((q) => (

@@ -19,6 +19,7 @@ import { buildLocalRuntime } from './deps.ts';
 import { DOCKER_NOT_RUNNING_MESSAGE, REPO_ROOT, isContainerRunning, isDockerRunning, startDynamo, stopDynamo, waitForDynamo } from './docker.ts';
 import { installNetworkGuard } from './networkGuard.ts';
 import { runSeed } from './seed/index.ts';
+import { seedClockStart } from './seed/steppedClock.ts';
 
 const say = (line: string): void => console.log(line);
 
@@ -107,7 +108,8 @@ async function main(argv: string[]): Promise<number> {
         await ensureTable(runtime.admin, config.table);
         say(`Reset table ${config.table} and cleared .local/blobs.`);
       }
-      const report = await runSeed(runtime.deps);
+      // The sample data is dated a few weeks back from the real clock, so it reads as recent and never lies in the future.
+      const report = await runSeed(runtime.deps, undefined, { clockStart: seedClockStart(runtime.deps.clock.now()) });
       const created = report.bootstrap.catalogCreated.length;
       const published = report.bootstrap.published.map((p) => `${p.typeId} v${p.version}`).join(', ') || 'none';
       say(`Definitions: ${created} catalog entries created, published: ${published}. Personas: ${report.personas}. Scenarios run: ${report.scenarios.length}${report.freshStore ? '' : ' (data already present, so none were added)'}.`);

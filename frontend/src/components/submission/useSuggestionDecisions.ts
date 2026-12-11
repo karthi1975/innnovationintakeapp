@@ -7,6 +7,7 @@
  *  - `Edit` puts the suggestion in the box; the edit is recorded once the person's text is saved;
  *  - `Dismiss` records that the person chose their own;
  *  - `acceptAll` decides every pending suggestion in one step; an answer the person typed is never replaced.
+ *    It moves nothing: the page says what it did in one sentence (`acceptAllResult`), which is where focus goes.
  *
  * Suggestions for a question that is hidden are neither shown nor counted: they appear when the question does.
  */
@@ -44,15 +45,20 @@ export const SKIP_WORDS: Record<SkipReason, string> = {
   invalid: 'the suggestion no longer fits the question',
 };
 
-/** "Filled in 5 answers. 2 are left for you: 1 because you had already answered it; ..." */
-export function acceptAllMessage(filled: number, skipped: readonly { reason: SkipReason }[]): string {
+/**
+ * "Filled in 5 answers. 2 are left for you: 1 because you had already answered it; ..."
+ * `revealed` is how many suggestions belong to questions that the accepted answers just made appear (a follow-up
+ * with a suggestion of its own); they are still to check, and the sentence says so.
+ */
+export function acceptAllMessage(filled: number, skipped: readonly { reason: SkipReason }[], revealed = 0): string {
   const answers = (n: number): string => `${n} ${n === 1 ? 'answer' : 'answers'}`;
+  const more = revealed > 0 ? ` ${revealed} more ${revealed === 1 ? 'suggestion' : 'suggestions'} to check.` : '';
   const head = filled === 0 ? 'No answers were filled in.' : `Filled in ${answers(filled)} from the suggestions.`;
-  if (skipped.length === 0) return `${head} You can still change them.`;
+  if (skipped.length === 0) return `${head} You can still change them.${more}`;
   const counts = new Map<SkipReason, number>();
   for (const s of skipped) counts.set(s.reason, (counts.get(s.reason) ?? 0) + 1);
   const why = [...counts].map(([reason, n]) => `${n} because ${SKIP_WORDS[reason]}`).join('; ');
-  return `${head} ${skipped.length === 1 ? '1 is' : `${skipped.length} are`} left for you: ${why}.${filled > 0 ? ' You can still change the filled answers.' : ''}`;
+  return `${head} ${skipped.length === 1 ? '1 is' : `${skipped.length} are`} left for you: ${why}.${filled > 0 ? ' You can still change the filled answers.' : ''}${more}`;
 }
 
 export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
@@ -158,6 +164,8 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
     if (pending.length === 0) return;
     setProblem(null);
     setOverwrite(null);
+    // Said afresh every time, so the same words twice in a row still bring focus to them again.
+    setAcceptAllResult(null);
     setBusy(true);
     try {
       if (!(await auto.flush())) {
@@ -176,10 +184,13 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
           }
         }
         auto.setVersion(res.version);
-        setAcceptAllResult(acceptAllMessage(done.length, res.skipped));
-        // The first answer filled in is where the person's attention goes next.
-        const first = done[0];
-        if (first) focusQuestion(first.questionId);
+        // Suggestions that were hidden before (a follow-up) and are on the form now, because of the answers just filled in.
+        const after: Record<QuestionId, AnswerValue | undefined> = { ...answers };
+        for (const a of done) after[a.questionId] = a.proposedValue;
+        const revealed = suggestions.filter(
+          (s) => s.status === 'proposed' && !handled.has(s.id) && byId.has(s.questionId) && !visible(s.questionId) && isQuestionVisible(definition, after, s.questionId) && !isAnswered(after[s.questionId]),
+        ).length;
+        setAcceptAllResult(acceptAllMessage(done.length, res.skipped, revealed));
       } catch (error) {
         const f = toApiFailure(error);
         if (f.code === 'CONFLICT' && f.error?.currentVersion !== undefined && !retried) {

@@ -93,6 +93,11 @@ describe('round 1 and layouts (D-1, D-22, D-31)', () => {
     expect(byId.get('basics.usesAI')!.pageGroup).toBe(byId.get('basics.involvesPHI')!.pageGroup);
   });
 
+  it('no label writes "(optional)" itself: the form adds that tag to a question that is not required', () => {
+    expect(byId.get('basics.ideaNarrative')!.label).toBe('Describe your idea in your own words.');
+    for (const q of DEF.questions) expect(q.label, q.id).not.toMatch(/\(optional\)/i);
+  });
+
   it('has the two follow-up questions of D-54, each directly after its parent, on the same page', () => {
     const ids = view('round1').questionIds;
     for (const [child, parent] of [['basics.aiPurpose', 'basics.usesAI'], ['basics.phiDetail', 'basics.involvesPHI']] as const) {

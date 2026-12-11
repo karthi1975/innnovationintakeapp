@@ -114,7 +114,7 @@ export const BASICS_QUESTIONS: Question[] = [
   {
     id: 'basics.ideaNarrative',
     sectionId: 'basics',
-    label: 'Describe your idea in your own words (optional).',
+    label: 'Describe your idea in your own words.',
     shortLabel: 'In your words',
     help: 'Why we ask: if you write it here, the assistant can suggest answers to the other questions for you to check. Do not include patient details.',
     type: 'longText',

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildTestDeps } from '../../../test/helpers/deps.ts';
-import { PERSONAS } from '../personas.ts';
+import { PERSONAS, personaOid } from '../personas.ts';
 import type { SeedScenario } from './scenario.ts';
 import { runSeed } from './index.ts';
-import { SteppedClock } from './steppedClock.ts';
+import { SCENARIOS } from './scenarios/index.ts';
+import { SEED_AGE_DAYS, SteppedClock, seedClockStart } from './steppedClock.ts';
 
 describe('seed runner', () => {
   it('bootstraps the definitions, checks the personas, and runs scenarios into an empty store', async () => {
@@ -36,6 +37,34 @@ describe('seed runner', () => {
   it('the stepped clock moves forward on every read', () => {
     const c = new SteppedClock('2026-01-01T00:00:00.000Z', 500);
     expect([c.now(), c.now(), c.now()]).toEqual(['2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.500Z', '2026-01-01T00:00:01.000Z']);
+  });
+});
+
+describe('when the sample data is dated (local CLI: prepare and reset)', () => {
+  const NOW = '2026-12-10T12:00:00.000Z';
+
+  it('the CLI start is a fixed number of days before the time it is given', () => {
+    expect(SEED_AGE_DAYS).toBe(21);
+    expect(seedClockStart(NOW)).toBe('2026-11-19T12:00:00.000Z');
+  });
+
+  it('runSeed starts the stepped clock at the start it is given, and at the fixed default when none is given', async () => {
+    const reads: string[] = [];
+    const probe: SeedScenario = { name: 'probe', run: async (ctx) => void reads.push(ctx.clock.now()) };
+    await runSeed((await buildTestDeps({ bootstrap: false })).deps, [probe], { clockStart: seedClockStart(NOW) });
+    await runSeed((await buildTestDeps({ bootstrap: false })).deps, [probe]);
+    expect(reads).toEqual(['2026-11-19T12:00:00.000Z', '2026-01-05T09:00:00.000Z']);
+  });
+
+  it('with every scenario, the oldest seeded request is about three weeks old and nothing is dated after "now"', async () => {
+    const { deps } = await buildTestDeps({ bootstrap: false });
+    let last = '';
+    const tail: SeedScenario = { name: 'tail', run: async (ctx) => void (last = ctx.clock.now()) };
+    await runSeed(deps, [...SCENARIOS, tail], { clockStart: seedClockStart(NOW) });
+    expect(last > seedClockStart(NOW) && last < NOW).toBe(true);
+    const times = (await Promise.all(['sam-ortiz', 'jamie-doe'].map((id) => deps.submissionReader.listByUser(personaOid(id), { limit: 100 })))).flatMap((page) => page.items.map((i) => i.updatedAt));
+    expect(times.length).toBeGreaterThan(20);
+    for (const at of times) expect(at >= seedClockStart(NOW) && at < NOW, at).toBe(true);
   });
 });
 

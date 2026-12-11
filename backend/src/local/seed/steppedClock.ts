@@ -17,3 +17,11 @@ export class SteppedClock implements Clock {
     return out;
   }
 }
+
+/** How many days before "now" the local CLI starts dating the sample data, so it reads as recent. */
+export const SEED_AGE_DAYS = 21;
+
+/** The start for the stepped clock when the CLI loads sample data: `days` before `nowIso`. */
+export function seedClockStart(nowIso: string, days = SEED_AGE_DAYS): string {
+  return new Date(Date.parse(nowIso) - days * 86_400_000).toISOString();
+}
