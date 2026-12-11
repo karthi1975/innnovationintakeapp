@@ -5,6 +5,7 @@ import type { Definition, DomainId } from '../definitions/types.ts';
 import { actorMayRun } from '../engine/workflow/roles.ts';
 import type { AuthContext } from '../ports/models.ts';
 import type { PolicyAction } from './matrix.ts';
+import type { PolicyRequirement } from './doorContext.ts';
 
 export type SuggestionKind = 'prefill' | 'routingFacts' | 'committeeSummary' | 'followUps' | 'domainScore';
 
@@ -39,6 +40,8 @@ export interface PolicyContext {
   queue?: 'mine' | 'domain' | 'stage';
   suggestion?: SuggestionKind;
   attachment?: { uploadedByOid: string; uploadedAt: string };
+  /** The door requirement a door action is about (built with `policyRequirementOf`). */
+  requirement?: PolicyRequirement;
 }
 
 export type PolicyRefusalCode = 'UNAUTHENTICATED' | 'FORBIDDEN' | 'WRONG_STAGE' | 'REQUIREMENT_UNMET' | 'REASON_REQUIRED';
@@ -78,6 +81,15 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
     const s = ctx.def.workflow.stages.find((x) => x.id === sub.stage);
     return s ? { id: s.id, label: s.label, kind: s.kind, owner: s.owner, signOffOpen: s.signOffOpen === true, editable: s.editable } : undefined;
   };
+  const requirement = (): PolicyRequirement => {
+    if (!ctx.requirement) throw new Error('policy: this action needs ctx.requirement');
+    return ctx.requirement;
+  };
+  /** Does the actor hold one of the roles the requirement names as responsible? (`reviewer` needs an opened review.) */
+  const responsible = (r: PolicyRequirement): boolean =>
+    (r.responsible ?? []).some((role) => (role === 'submitter' ? owner : role === 'ba' ? staff : reviewer(r.domain)));
+  /** "Responsible and Workable": a wrong role is a 403 (undefined); the right role on blocked work is a 409 with the reason. */
+  const doorWork = (r: PolicyRequirement): Verdict | undefined => (responsible(r) ? (r.blocked ? stop(r.blocked.code, r.blocked.reason) : ok) : undefined);
   const stageName = (): string => stage()?.label ?? sub?.stage ?? 'this stage';
 
   switch (action) {
@@ -169,6 +181,40 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
     case 'dashboard':
       return [staff || actor.roles.some((r) => r.startsWith('domain:')) ? ok : undefined];
     case 'editDefinition':
+      return [admin ? ok : undefined];
+    case 'readDoors':
+      return [owner ? ok : undefined, staff ? ok : undefined, anyReviewer ? ok : undefined];
+    case 'saveDoorAnswers':
+    case 'aiDoorDraft':
+    case 'updateExternalForm':
+    case 'issueDocument':
+      return [doorWork(requirement())];
+    case 'recordElsewhere': {
+      const r = requirement();
+      const v = doorWork(r);
+      return [v === ok && r.allowRecordedElsewhere !== true ? stop('REQUIREMENT_UNMET', 'This requirement cannot be recorded as kept outside the app.') : v];
+    }
+    case 'uploadTaggedDocument': {
+      const r = requirement();
+      const base = rules('attachFile', actor, ctx);
+      // The base rule lets any reviewer attach during review; a tagged upload is for the requirement's own door only.
+      const own = ctx.requirement && reviewer(r.domain);
+      return [base[0], base[1], own ? base[2] : undefined, doorWork(r)];
+    }
+    case 'retagAttachment': {
+      if (!ctx.attachment) throw new Error('policy: this action needs ctx.attachment');
+      const own = ctx.attachment.uploadedByOid === actor.oid;
+      return [staff ? ok : undefined, own && owner ? ok : undefined, own && reviewer(ctx.domain) ? ok : undefined];
+    }
+    case 'waiveRequirement': {
+      if (!staff) return [];
+      if (blank(ctx.reason)) return [stop('REASON_REQUIRED', 'Say why this requirement is being waived or restored.')];
+      if (ctx.requirement && ctx.requirement.applicable === false) return [stop('REQUIREMENT_UNMET', 'This requirement is not needed for this request, so there is nothing to waive.')];
+      return [ok];
+    }
+    case 'readDoorSnapshots':
+      return [owner && requirement().submitterSees === 'statusAndContent' ? ok : undefined, staff ? ok : undefined, anyReviewer ? ok : undefined];
+    case 'editDoorDefinition':
       return [admin ? ok : undefined];
     case 'moveDefinitionVersion':
       return [admin ? (blank(ctx.reason) ? stop('REASON_REQUIRED', 'Say why you are moving this request to another version.') : ok) : undefined];

@@ -11,6 +11,7 @@ import { EnvFileProvider } from '../adapters/secrets/envFile.ts';
 import { TableAiJobRepository } from '../adapters/table/repositories/TableAiJobRepository.ts';
 import { TableSuggestionRepository } from '../adapters/table/repositories/TableSuggestionRepository.ts';
 import { TableAttentionReader } from '../adapters/table/repositories/TableAttentionReader.ts';
+import { TableDoorRepository } from '../adapters/table/repositories/TableDoorRepository.ts';
 import { TableDefinitionRepository } from '../adapters/table/repositories/TableDefinitionRepository.ts';
 import { TableSubmissionRepository } from '../adapters/table/repositories/TableSubmissionRepository.ts';
 import { ConsoleJsonLogger, SystemClock, UlidGenerator } from '../http/system.ts';
@@ -52,6 +53,7 @@ export function buildLocalRuntime(config: LocalConfig): LocalRuntime {
     submissionReader: submissions,
     submissionWriter: submissions,
     attention: new TableAttentionReader(table),
+    doors: new TableDoorRepository(table),
     // Local: the SAMPLE rubric may run, uploads are allowed, and the PHI warning is on (O-3, O-5).
     capabilities: { scoringAvailable: true, attachmentsAvailable: true, phiWarning: true },
     aiJobs: new TableAiJobRepository(table),

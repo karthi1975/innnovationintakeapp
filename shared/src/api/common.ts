@@ -14,6 +14,7 @@ export type ErrorCode =
   | 'CONFLICT' // 409 stale version, carries currentVersion
   | 'RUBRIC_NOT_APPROVED' // 409
   | 'JOB_ALREADY_RUNNING' // 409
+  | 'NOT_CONFIGURED' // 409 the request type has no AI help of that kind set up for this door (doorDraft)
   | 'WOULD_OVERWRITE' // 409 accepting an AI suggestion over an answer the person typed, without `replaceExisting` (AI-2)
   | 'TYPE_NOT_AVAILABLE' // 409 the request type has no published version yet
   | 'PAYLOAD_TOO_LARGE' // 413
@@ -83,6 +84,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   CONFLICT: 409,
   RUBRIC_NOT_APPROVED: 409,
   JOB_ALREADY_RUNNING: 409,
+  NOT_CONFIGURED: 409,
   WOULD_OVERWRITE: 409,
   TYPE_NOT_AVAILABLE: 409,
   PAYLOAD_TOO_LARGE: 413,

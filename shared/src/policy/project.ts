@@ -2,12 +2,15 @@
 // Built field by field from an explicit list: nothing is copied by spreading, so a field added to the
 // aggregate later cannot reach the submitter until someone decides to show it.
 import type { AnswerValue, Definition, DomainId, QuestionId } from '../definitions/types.ts';
+import type { DoorRequirement } from '../definitions/doors.ts';
 import { effectiveAnswers } from '../engine/answers/effective.ts';
+import { requirementStates } from '../engine/doors/doors.ts';
+import type { DocumentModel, DoorsInput, RequirementState, StateOptions } from '../engine/doors/types.ts';
 import { decisionViewIds } from '../engine/workflow/state.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
 
-export type ProjectionDef = WorkflowEngineDef & Pick<Definition, 'rubrics'>;
+export type ProjectionDef = WorkflowEngineDef & Pick<Definition, 'rubrics' | 'doorRequirements' | 'documentKinds'>;
 
 export type ScanStatus = 'uploading' | 'scanning' | 'clean' | 'infected' | 'notScanned';
 
@@ -28,6 +31,26 @@ export interface ProjectionInput {
   /** All history events of the request; staff-only ones are dropped here. */
   history: readonly HistoryEvent[];
   attachments: readonly ProjectableAttachment[];
+  /** Door state as stored. Optional: without it, or with no door requirements, the view has no `doors`. */
+  doors?: DoorsInput | undefined;
+  /** Committed values and extras a produced document reads, passed on to the door engine. */
+  doorOptions?: StateOptions | undefined;
+}
+
+/** What the request owner sees of one door requirement, as far as its `submitterSees` setting allows. */
+export interface SubmitterDoorItem {
+  requirementId: string;
+  domain: DomainId;
+  label: string;
+  state: RequirementState;
+  /** Plain words for the state; empty when none is needed. */
+  reason: string;
+  /** `statusAndContent` only, and only committed values. */
+  content?: {
+    answers?: Record<QuestionId, AnswerValue>;
+    externalForm?: { status: string; reference?: string; link?: string };
+    document?: { seq: number; issuedAt: IsoTimestamp; model: DocumentModel };
+  };
 }
 
 export const FOLLOW_UP_LABEL = 'Drafted with AI and checked by the analyst';
@@ -88,6 +111,8 @@ export interface SubmitterView {
   }[];
   scores: { domain: DomainId; label: string; score: number; rationale: string; rubricLabel?: string }[];
   committeeSummary?: string;
+  /** Present only when the request has door requirements the owner may see (`submitterSees` is not `nothing`). */
+  doors?: SubmitterDoorItem[];
   decision?: { answers: Record<QuestionId, AnswerValue> };
   attachments: { id: string; displayName: string; contentType: string; size: number; status: ScanStatus; uploadedBy: string; uploadedAt: IsoTimestamp; blocked: boolean; downloadable: boolean }[];
   history: { id: string; at: IsoTimestamp; actor: string; action: string; label: string; fromStage?: string; toStage?: string; domain?: DomainId; reason?: string }[];
@@ -206,6 +231,8 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
       };
     });
 
+  const doors = projectDoors(def, sub, input, shown);
+
   const view: SubmitterView = {
     id: sub.id,
     ...(sub.reference !== undefined ? { reference: sub.reference } : {}),
@@ -224,6 +251,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     domainReviews,
     scores,
     ...(sub.committeeSummary?.confirmedBy ? { committeeSummary: sub.committeeSummary.text } : {}),
+    ...(doors.length > 0 ? { doors } : {}),
     ...(decisionRecorded ? { decision: { answers: decisionAnswers } } : {}),
     attachments: input.attachments
       .filter((a) => a.status !== 'uploading')
@@ -241,4 +269,61 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     history,
   };
   return { ok: true, view };
+}
+
+/** Door questions a requirement shows: its own view, plus the result view of a required document. */
+function requirementViewIds(r: DoorRequirement): string[] {
+  return r.kind === 'questions' ? [r.viewId] : r.kind === 'requiredDocument' && r.resultViewId !== undefined ? [r.resultViewId] : [];
+}
+
+/**
+ * Door work as the owner sees it (ARCH-door-requirements section 7). `nothing` leaves the requirement out, `status`
+ * gives its state in words, `statusAndContent` adds committed values. A value typed by staff is committed only once it is
+ * in `visibleAnswers` (D-41); a value in `answers` is shown only when the owner is the sole person who answers the
+ * requirement. `submitterSees: null` (undecided) is treated as `nothing`.
+ */
+function projectDoors(def: ProjectionDef, sub: WorkflowSubmission, input: ProjectionInput, shown: Record<QuestionId, AnswerValue>): SubmitterDoorItem[] {
+  const doors = input.doors;
+  const reqs = def.doorRequirements ?? [];
+  if (doors === undefined || reqs.length === 0) return [];
+  const states = requirementStates(def, sub, doors, input.doorOptions);
+  const out: SubmitterDoorItem[] = [];
+  for (const r of reqs) {
+    const sees = r.settings.submitterSees;
+    if (sees !== 'status' && sees !== 'statusAndContent') continue;
+    const st = states.find((x) => x.requirementId === r.id);
+    if (!st || st.state === 'inactive' || st.state === 'notApplicable') continue;
+    const item: SubmitterDoorItem = { requirementId: r.id, domain: r.domain, label: r.label, state: st.state, reason: st.reason };
+    if (sees === 'statusAndContent') {
+      const content: NonNullable<SubmitterDoorItem['content']> = {};
+      const own = r.settings.responsible?.length === 1 && r.settings.responsible[0] === 'submitter';
+      const values: Record<QuestionId, AnswerValue> = { ...shown };
+      for (const q of def.questions) {
+        if (q.scope !== 'door') continue;
+        const v = own ? doors.doorAnswers.answers[q.id] : doors.doorAnswers.visibleAnswers[q.id]?.value;
+        if (v !== undefined && v !== null) values[q.id] = v;
+      }
+      const effective = effectiveAnswers(def, values);
+      const ids = requirementViewIds(r).flatMap((vid) => def.views.find((v) => v.id === vid)?.questionIds ?? []);
+      const answers: Record<QuestionId, AnswerValue> = {};
+      for (const id of ids) if (effective[id] !== undefined) answers[id] = effective[id] as AnswerValue;
+      if (Object.keys(answers).length > 0) content.answers = answers;
+      const prog = doors.progress.find((p) => p.requirementId === r.id);
+      if (r.kind === 'externalForm' && prog?.externalForm) {
+        const ef = prog.externalForm;
+        content.externalForm = {
+          status: r.statusOptions.find((o) => o.id === ef.statusId)?.label ?? ef.statusId,
+          ...(ef.reference !== undefined ? { reference: ef.reference } : {}),
+          ...(ef.link !== undefined ? { link: ef.link } : {}),
+        };
+      }
+      if (r.kind === 'producedDocument') {
+        const latest = doors.snapshots.filter((s) => s.requirementId === r.id).reduce<(typeof doors.snapshots)[number] | undefined>((b, s) => (b === undefined || s.seq > b.seq ? s : b), undefined);
+        if (latest) content.document = { seq: latest.seq, issuedAt: latest.issuedAt, model: latest.model };
+      }
+      if (Object.keys(content).length > 0) item.content = content;
+    }
+    out.push(item);
+  }
+  return out;
 }

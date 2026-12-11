@@ -6,6 +6,7 @@ import type { TestRuntime } from '../helpers/deps.ts';
 import { aiFixtures, aiSweepSetup, type AiSweepWorld } from '../ai/sweepFixtures.ts';
 import { SWEEP_PEOPLE, type Fixtures } from './routeSweep.ts';
 import { adminFixtures, type AdminSweepWorld } from './adminFixtures.ts';
+import { doorsFixtures, doorsSweepSetup, type DoorSweepWorld } from './doorsFixtures.ts';
 import { reviewFixtures, reviewSweepSetup, type ReviewSweepWorld } from './reviewFixtures.ts';
 import { workspaceFixtures, workspaceSweepSetup, type WorkspaceSweepWorld } from './workspaceFixtures.ts';
 
@@ -23,6 +24,8 @@ export interface World {
   admin: AdminSweepWorld;
   /** One request in domain review per review route (T21). */
   review: ReviewSweepWorld;
+  /** One request of the door test type, with door requirements of every kind (D07). */
+  doors: DoorSweepWorld;
 }
 
 export async function setup(rt: TestRuntime): Promise<World> {
@@ -46,13 +49,14 @@ export async function setup(rt: TestRuntime): Promise<World> {
     await rt.deps.submissionWriter.create(agg, []);
     closedOf[persona] = agg.id;
   }
-  return { record: record.id, reference: 'INN-2026-0001', closedOf, ai: await aiSweepSetup(rt, record.id), workspace: await workspaceSweepSetup(rt), admin: { revision: 1 }, review: await reviewSweepSetup(rt) };
+  return { record: record.id, reference: 'INN-2026-0001', closedOf, ai: await aiSweepSetup(rt, record.id), workspace: await workspaceSweepSetup(rt), admin: { revision: 1 }, review: await reviewSweepSetup(rt), doors: await doorsSweepSetup(rt) };
 }
 
 export const fixtures: Fixtures<World> = {
   ...Object.fromEntries(Object.entries(workspaceFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.workspace)])),
   ...Object.fromEntries(Object.entries(adminFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.admin)])),
   ...Object.fromEntries(Object.entries(reviewFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.review)])),
+  ...Object.fromEntries(Object.entries(doorsFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.doors)])),
   ...aiFixtures((w) => w.record),
   // The record is on version 1, so the admin's call is refused with 409 (already there): the sweep accepts the matrix's "with reason" 409.
   'admin.submissions.upgrade': (_p, w) => ({ pathParameters: { id: w.record }, body: JSON.stringify({ toVersion: 1, reason: 'sweep', expectedVersion: 1 }) }),

@@ -4,6 +4,7 @@
 //
 // An edit changes ONE entity (a question, a view, a routing rule, ...). `entityKeyOf` names it, so the server can
 // refuse an edit when someone else changed that entity after the editor last looked (entity revisions).
+import type { DocumentKind, DoorProfile, DoorRequirement } from './doors.ts';
 import type {
   AiTaskConfig,
   Condition,
@@ -21,7 +22,7 @@ import type {
 } from './types.ts';
 
 /** The lists of an editable definition, each holding entities that have an id. */
-export const EDIT_COLLECTIONS = ['section', 'question', 'view', 'domain', 'routingRule', 'routingExample', 'derivedFact', 'stage', 'transition', 'rubric', 'aiTask'] as const;
+export const EDIT_COLLECTIONS = ['section', 'question', 'view', 'domain', 'routingRule', 'routingExample', 'derivedFact', 'stage', 'transition', 'rubric', 'aiTask', 'doorRequirement', 'documentKind', 'doorProfile'] as const;
 export type EditCollection = (typeof EDIT_COLLECTIONS)[number];
 
 export interface EditItems {
@@ -36,6 +37,9 @@ export interface EditItems {
   transition: Transition;
   rubric: Rubric;
   aiTask: AiTaskConfig;
+  doorRequirement: DoorRequirement;
+  documentKind: DocumentKind;
+  doorProfile: DoorProfile;
 }
 
 /** The field that identifies an entity inside its list: a routing rule is named by its domain, an AI task by its kind. */
@@ -51,6 +55,9 @@ export const ID_FIELD: Readonly<Record<EditCollection, 'id' | 'domain' | 'kind'>
   transition: 'id',
   rubric: 'id',
   aiTask: 'kind',
+  doorRequirement: 'id',
+  documentKind: 'id',
+  doorProfile: 'domain',
 };
 
 /** Optional fields that `clear` may remove. Required fields are never removable, so an edit cannot break the shape. */
@@ -66,6 +73,9 @@ export const CLEARABLE_FIELDS: Readonly<Record<EditCollection, readonly string[]
   transition: ['confirm', 'effects'],
   rubric: [],
   aiTask: ['targetViewId', 'rubricId', 'maxItems'],
+  doorRequirement: ['openQuestions', 'resultViewId'],
+  documentKind: [],
+  doorProfile: [],
 };
 
 type SetOf<T, K extends PropertyKey> = T extends unknown ? Partial<Omit<T, K>> : never;
@@ -166,7 +176,7 @@ export function describeEntityKey(key: string): string {
   if (key === 'workflow') return 'the workflow';
   const at = key.indexOf(':');
   if (at < 0) return key;
-  const names: Record<string, string> = { routingRule: 'routing rule', routingExample: 'routing example', derivedFact: 'derived fact', aiTask: 'AI task' };
+  const names: Record<string, string> = { routingRule: 'routing rule', routingExample: 'routing example', derivedFact: 'derived fact', aiTask: 'AI task', doorRequirement: 'door requirement', documentKind: 'document kind', doorProfile: 'door profile' };
   const kind = key.slice(0, at);
   return `${names[kind] ?? kind} "${key.slice(at + 1)}"`;
 }
@@ -174,7 +184,16 @@ export function describeEntityKey(key: string): string {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const fail = (code: EditFailureCode, message: string): EditResult => ({ ok: false, code, message });
 
-function listOf(def: Definition, collection: EditCollection): Record<string, unknown>[] {
+/** The door lists are optional in a definition; `create` adds an empty one so an add has somewhere to go. */
+function doorList<T>(def: Definition, key: 'doorRequirements' | 'documentKinds' | 'doorProfiles', create: boolean): T[] {
+  if (def[key] === undefined) {
+    if (!create) return [];
+    (def as unknown as Record<string, unknown[]>)[key] = [];
+  }
+  return def[key] as unknown as T[];
+}
+
+function listOf(def: Definition, collection: EditCollection, create = false): Record<string, unknown>[] {
   switch (collection) {
     case 'section':
       return def.sections as unknown as Record<string, unknown>[];
@@ -198,6 +217,12 @@ function listOf(def: Definition, collection: EditCollection): Record<string, unk
       return def.rubrics as unknown as Record<string, unknown>[];
     case 'aiTask':
       return def.aiTasks as unknown as Record<string, unknown>[];
+    case 'doorRequirement':
+      return doorList<Record<string, unknown>>(def, 'doorRequirements', create);
+    case 'documentKind':
+      return doorList<Record<string, unknown>>(def, 'documentKinds', create);
+    case 'doorProfile':
+      return doorList<Record<string, unknown>>(def, 'doorProfiles', create);
   }
 }
 
@@ -213,6 +238,9 @@ const NAME: Record<EditCollection, string> = {
   transition: 'transition',
   rubric: 'rubric',
   aiTask: 'AI task',
+  doorRequirement: 'door requirement',
+  documentKind: 'document kind',
+  doorProfile: 'door profile',
 };
 
 const clone = (def: Definition): Definition => structuredClone(def);
@@ -240,7 +268,7 @@ export function applyEdit(definition: Definition, edit: DefinitionEdit): EditRes
       if (!isObj(item)) return fail('INVALID', `A ${NAME[edit.collection]} must be an object.`);
       const id = item[idField];
       if (typeof id !== 'string' || id.trim() === '') return fail('INVALID', `The new ${NAME[edit.collection]} needs an "${idField}".`);
-      const list = listOf(next, edit.collection);
+      const list = listOf(next, edit.collection, true);
       if (list.some((x) => x[idField] === id)) return fail('DUPLICATE', `There is already a ${NAME[edit.collection]} "${id}". Choose another id.`);
       const at = edit.index === undefined ? list.length : Math.min(Math.max(0, edit.index), list.length);
       list.splice(at, 0, structuredClone(item));
@@ -253,6 +281,7 @@ export function applyEdit(definition: Definition, edit: DefinitionEdit): EditRes
       if (!target) return fail('NOT_FOUND', `There is no ${NAME[edit.collection]} "${edit.id}".`);
       const set = (edit.set ?? {}) as Record<string, unknown>;
       if (idField in set) return fail('INVALID', `The ${idField} of a ${NAME[edit.collection]} cannot be changed. Add a new one and remove this one.`);
+      if (edit.collection === 'doorRequirement' && 'kind' in set) return fail('INVALID', 'The kind of a door requirement cannot be changed. Add a new one and remove this one.');
       const clearable = CLEARABLE_FIELDS[edit.collection];
       for (const field of edit.clear ?? []) {
         if (!clearable.includes(field)) return fail('INVALID', `"${field}" cannot be cleared on a ${NAME[edit.collection]}; it is required.`);

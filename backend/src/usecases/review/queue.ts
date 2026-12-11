@@ -3,18 +3,19 @@
 // keyed read per row for what the index does not project (assignee, sign-off, routing reason). No scan.
 import type { DomainQueueItem, DomainQueueQuery, DomainQueueResponse, ReviewStatus } from '@intake/shared/api/review';
 import type { Definition, DomainId } from '@intake/shared/definitions/types';
+import type { DoorsInput } from '@intake/shared/engine/doors/index';
 import type { DomainReviewState } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, SubmissionSummary } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, fromAggregate } from '../submissions/access.ts';
-import type { ReviewDeps } from './deps.ts';
+import type { DoorAwareDeps } from '../submissions/response.ts';
 import { displayStatus, domainLabelOf, routedReason } from './view.ts';
 
 const DEFAULT_LIMIT = 50;
 const DAY_MS = 86_400_000;
 export const REVIEW_STATUSES: readonly ReviewStatus[] = ['awaiting', 'needsReReview', 'signedOff'];
 
-export async function listDomainQueue(deps: ReviewDeps, actor: AuthContext, typeId: string, domain: DomainId, query: DomainQueueQuery): Promise<DomainQueueResponse> {
+export async function listDomainQueue(deps: DoorAwareDeps, actor: AuthContext, typeId: string, domain: DomainId, query: DomainQueueQuery): Promise<DomainQueueResponse> {
   // Who first: a reviewer of another domain learns nothing about this one, not even whether the type exists.
   authorize('domainQueue', actor, { domain });
   const entry = await deps.definitions.getCatalogEntry(typeId);
@@ -39,7 +40,7 @@ export async function listDomainQueue(deps: ReviewDeps, actor: AuthContext, type
   return { items, total: counts[status], ...(page.cursor ? { cursor: page.cursor } : {}), typeId, domain: { id: domain, label: domainLabelOf(current, domain) }, status, counts };
 }
 
-async function rowFor(deps: ReviewDeps, actor: AuthContext, s: SubmissionSummary, domain: DomainId, defs: Map<number, Definition>, now: number): Promise<DomainQueueItem | null> {
+async function rowFor(deps: DoorAwareDeps, actor: AuthContext, s: SubmissionSummary, domain: DomainId, defs: Map<number, Definition>, now: number): Promise<DomainQueueItem | null> {
   const agg = await deps.submissionReader.load(s.id);
   const review = agg?.domainReviews.find((r) => r.domain === domain) as DomainReviewState | undefined;
   if (!agg || !review) return null;
@@ -51,6 +52,8 @@ async function rowFor(deps: ReviewDeps, actor: AuthContext, s: SubmissionSummary
     defs.set(agg.definitionVersion, def);
   }
   const { ws } = await fromAggregate(deps, agg);
+  // A sign-off on a door-bearing type is judged against the door's own answers: one door read per row, only for such types.
+  const doorInput = (def.doorRequirements ?? []).length > 0 ? await doorsInputOf(deps, agg.id) : undefined;
   const stage = def.workflow.stages.find((x) => x.id === agg.stage);
   return {
     id: agg.id,
@@ -60,7 +63,7 @@ async function rowFor(deps: ReviewDeps, actor: AuthContext, s: SubmissionSummary
     submitterName: agg.submitter.name,
     stage: { id: agg.stage, label: stage?.label ?? agg.stage },
     domain,
-    reviewStatus: displayStatus(def, ws, review),
+    reviewStatus: displayStatus(def, ws, review, doorInput),
     ...(review.assignee ? { assignee: { oid: review.assignee.oid, name: review.assignee.name } } : {}),
     assignedToMe: review.assignee?.oid === actor.oid,
     openedAt: review.openedAt,
@@ -69,4 +72,10 @@ async function rowFor(deps: ReviewDeps, actor: AuthContext, s: SubmissionSummary
     ...(review.status === 'signedOff' && review.signedOffBy && review.signedOffAt ? { signedOff: { by: review.signedOffBy, at: review.signedOffAt } } : {}),
     updatedAt: agg.updatedAt,
   };
+}
+
+async function doorsInputOf(deps: DoorAwareDeps, id: string): Promise<DoorsInput> {
+  if (deps.doors === undefined) throw new Error('This request type has door requirements but the door store is not available.');
+  const state = await deps.doors.load(id);
+  return { doorAnswers: state.answers, progress: state.progress, snapshots: state.snapshots, taggedAttachments: [] };
 }

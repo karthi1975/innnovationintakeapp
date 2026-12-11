@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ERROR_STATUS } from '../api/common.ts';
 import { admin, ba, def, otherSubmitter, owner, revLegal, revSec } from '../engine/workflow/fixture.ts';
 import type { AuthContext } from '../ports/models.ts';
-import { can, MATRIX, PERSONAS, type Persona, type PolicyAction, type PolicyContext } from './index.ts';
+import { can, DOOR_POLICY_ACTIONS, MATRIX, PERSONAS, type Persona, type PolicyAction, type PolicyContext } from './index.ts';
 
 // The ARCH "Authorization" table, encoded as data. Column order is PERSONAS:
 // unauthenticated, submitter own, submitter other's, BA, reviewer own domain, reviewer other domain, admin.
@@ -90,7 +90,8 @@ function scenario(action: PolicyAction, persona: Persona): PolicyContext {
 describe('Authorization matrix (ARCH table, cell by cell)', () => {
   it('matrix.ts has exactly the table rows, in order, with the same cells', () => {
     expect(PERSONAS).toEqual(['unauthenticated', 'submitterOwn', 'submitterOther', 'ba', 'reviewerOwnDomain', 'reviewerOtherDomain', 'admin']);
-    expect(MATRIX.map((r) => r.action)).toEqual(TABLE.map(([a]) => a));
+    // The door rows have their own cell-by-cell test (doorMatrix.test.ts).
+    expect(MATRIX.map((r) => r.action).filter((a) => !(DOOR_POLICY_ACTIONS as readonly string[]).includes(a))).toEqual(TABLE.map(([a]) => a));
     for (const [action, marks] of TABLE) {
       const row = MATRIX.find((r) => r.action === action)!;
       const got = PERSONAS.map((p): Mark => {

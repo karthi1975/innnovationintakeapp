@@ -6,6 +6,7 @@ import {
   carriedValues,
   effectiveAnswers,
   isAnswered,
+  sameValue,
   validateAnswer,
   validateAnswers,
   validateFollowUpAnswer,
@@ -18,6 +19,13 @@ const opts = [
   { id: 'a', label: 'A' },
   { id: 'other', label: 'Other', allowsOtherText: true },
 ];
+const TBL = {
+  columns: [
+    { id: 'name', label: 'Name', type: 'shortText', maxLength: 10 },
+    { id: 'cost', label: 'Cost', type: 'number' },
+  ],
+  constraints: { maxRows: 2 },
+};
 const q = (type: string, extra: object = {}) => ({ label: 'Q', type, ...extra });
 
 describe('validateAnswer: shapes and plain-language messages', () => {
@@ -36,6 +44,21 @@ describe('validateAnswer: shapes and plain-language messages', () => {
     ['money', {}, { amount: 100, currency: 'EUR' }, 'Amounts are in US dollars (USD). Enter the amount in dollars.'],
     ['money', {}, { amount: -1, currency: 'USD' }, 'The amount cannot be negative. Enter 0 or more.'],
     ['money', { constraints: { max: 50 } }, { amount: 100, currency: 'USD' }, 'The amount must be 50 or less. Enter a smaller number.'],
+    ['moneyRange', {}, { low: 100, high: 200, currency: 'USD' }, null],
+    ['moneyRange', {}, { low: 200, high: 200, currency: 'USD' }, null],
+    ['moneyRange', {}, { low: 300, high: 200, currency: 'USD' }, 'The low amount is higher than the high amount. Swap them or lower the low amount.'],
+    ['moneyRange', {}, { low: -1, high: 200, currency: 'USD' }, 'Amounts cannot be negative. Enter 0 or more.'],
+    ['moneyRange', {}, { low: 1, high: 2 }, 'Amounts are in US dollars (USD). Enter the amounts in dollars.'],
+    ['moneyRange', {}, { low: 1 }, 'Enter a low and a high amount in dollars, for example 2500 and 4000.'],
+    ['moneyRange', {}, 5, 'Enter a low and a high amount in dollars, for example 2500 and 4000.'],
+    ['table', TBL, { rows: [{ name: 'A', cost: 3 }] }, null],
+    ['table', TBL, { rows: [] }, null],
+    ['table', TBL, { rows: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] }, 'This table has 3 rows but allows 2. Remove 1 row.'],
+    ['table', TBL, { rows: [{ nope: 'A' }] }, 'Row 1 has a column this table does not have. Remove it.'],
+    ['table', TBL, { rows: [{ name: 'A' }, { name: 'abcdefghijk' }] }, 'Row 2, Name: this is 1 characters too long (limit 10). Shorten it.'],
+    ['table', TBL, { rows: [{ cost: 'x' }] }, 'Row 1, Cost: enter a number, for example 12 or 3.5.'],
+    ['table', TBL, { rows: [{ name: 5 }] }, 'Row 1, Name: enter text.'],
+    ['table', TBL, [], 'Enter the table as a list of rows.'],
     ['date', {}, '2026-02-28', null],
     ['date', {}, '2026-02-30', 'Enter a real date as year-month-day, for example 2026-03-31.'],
     ['date', {}, '31/03/2026', 'Enter a real date as year-month-day, for example 2026-03-31.'],
@@ -76,6 +99,18 @@ describe('validateAnswer: shapes and plain-language messages', () => {
     expect(isAnswered({ value: false })).toBe(true);
     expect(isAnswered('  ')).toBe(false);
     expect(isAnswered({ selected: [] })).toBe(false);
+    expect(isAnswered({ low: 0, high: 5, currency: 'USD' })).toBe(true);
+    expect(isAnswered({ rows: [] })).toBe(false);
+    expect(isAnswered({ rows: [{ name: ' ' }] })).toBe(false);
+    expect(isAnswered({ rows: [{ name: 'A' }] })).toBe(true);
+  });
+
+  it('sameValue handles moneyRange and table', () => {
+    expect(sameValue({ low: 1, high: 2, currency: 'USD' }, { currency: 'USD', high: 2, low: 1 })).toBe(true);
+    expect(sameValue({ low: 1, high: 2, currency: 'USD' }, { low: 1, high: 3, currency: 'USD' })).toBe(false);
+    expect(sameValue({ rows: [{ a: 'x', b: 1 }] }, { rows: [{ b: 1, a: 'x' }] })).toBe(true);
+    expect(sameValue({ rows: [{ a: 'x' }, { a: 'y' }] }, { rows: [{ a: 'y' }, { a: 'x' }] })).toBe(false);
+    expect(sameValue({ rows: [] }, { rows: [{ a: 'x' }] })).toBe(false);
   });
 
   it('unknown field type gets a message', () => {

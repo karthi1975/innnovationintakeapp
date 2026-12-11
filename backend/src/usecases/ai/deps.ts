@@ -1,8 +1,10 @@
 // What the AI use-cases need: ports only.
-import type { AiJobStore, JobQueue, LlmClient, MetadataLogger, SuggestionStore } from '@intake/shared/ports/index';
+import type { AiJobStore, DoorStore, JobQueue, LlmClient, MetadataLogger, SuggestionStore } from '@intake/shared/ports/index';
 import type { SubmissionDeps } from '../submissions/deps.ts';
 
 export interface AiDeps extends SubmissionDeps {
+  /** Door answers: the draft judges "already answered" on them, and an accepted draft is saved through them. */
+  doors: DoorStore;
   aiJobs: AiJobStore;
   aiSuggestions: SuggestionStore;
   jobQueue: JobQueue;

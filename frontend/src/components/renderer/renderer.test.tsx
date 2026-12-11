@@ -357,7 +357,8 @@ describe('patient-details warning (O-5)', () => {
     expect(statementId).toBeTruthy();
     for (const q of onScreen) {
       const el = holder(container, q.id);
-      const box = within(el).getAllByRole('textbox').at(-1) as HTMLElement;
+      // a table with no rows has no box yet: its group carries the pointer
+      const box = (within(el).queryAllByRole('textbox').at(-1) ?? el.querySelector('[role="group"]')) as HTMLElement;
       expect(box.getAttribute('aria-describedby') ?? '', q.id).toContain(statementId);
     }
   });

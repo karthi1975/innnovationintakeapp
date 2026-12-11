@@ -67,6 +67,13 @@ describe('Gallery field section (T10)', () => {
     expect(screen.getByRole('navigation', { name: 'Round 2: qualify: sections' })).toBeInTheDocument();
   });
 
+  it('shows the money range and the table controls', () => {
+    renderWithProviders(<Gallery />);
+    expect(screen.getAllByRole('group', { name: /range do you expect the cost/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Add row' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\d+ of 4 rows/).length).toBeGreaterThan(0);
+  });
+
   it('can switch the sample directory off and the person field falls back to typing', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Gallery />);

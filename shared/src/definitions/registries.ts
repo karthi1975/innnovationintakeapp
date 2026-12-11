@@ -1,8 +1,10 @@
 // Closed registries (ARCH: extending one needs code). Types in types.ts are structural; these
 // arrays are the runtime source of truth for linters, editors and renderers.
+import type { DocumentKind, DoorRequirement, ResponsibleRole } from './doors.ts';
 import type {
   AiTaskKind,
   FieldType,
+  TableColumn,
   Requirement,
   Role,
   TransitionEffect,
@@ -19,10 +21,12 @@ export const FIELD_TYPES = [
   'yesNo',
   'yesNoDescribe',
   'person',
+  'moneyRange',
+  'table',
 ] as const satisfies readonly FieldType[];
 
 /** Field types whose answers are free text and therefore always show the PHI warning (O-5). */
-export const FREE_TEXT_FIELD_TYPES = ['shortText', 'longText', 'yesNoDescribe'] as const satisfies readonly FieldType[];
+export const FREE_TEXT_FIELD_TYPES = ['shortText', 'longText', 'yesNoDescribe', 'table'] as const satisfies readonly FieldType[];
 
 /** Field types that carry an `options` list. */
 export const CHOICE_FIELD_TYPES = ['singleChoice', 'multiChoice'] as const satisfies readonly FieldType[];
@@ -78,7 +82,26 @@ export const AI_TASK_KINDS = [
   'domainScore',
   'committeeSummary',
   'followUps',
+  'doorDraft',
 ] as const satisfies readonly AiTaskKind[];
+
+export const DOOR_REQUIREMENT_KINDS = [
+  'questions',
+  'producedDocument',
+  'requiredDocument',
+  'externalForm',
+] as const satisfies readonly DoorRequirement['kind'][];
+export const RESPONSIBLE_ROLES = ['submitter', 'ba', 'reviewer'] as const satisfies readonly ResponsibleRole[];
+export const DOCUMENT_EXTRACTORS = ['none', 'generic', 'hecvat4'] as const satisfies readonly DocumentKind['extractor'][];
+export const TEMPLATE_SYSTEM_SOURCES = [
+  'reference',
+  'title',
+  'typeLabel',
+  'submittedAt',
+  'attachments',
+  'routedDomains',
+] as const;
+export const TABLE_COLUMN_TYPES = ['shortText', 'longText', 'number'] as const satisfies readonly TableColumn['type'][];
 
 export const FIXED_ROLES = ['submitter', 'ba', 'admin'] as const satisfies readonly Role[];
 export const DERIVED_FACT_KINDS = ['countRoutedDomains'] as const;

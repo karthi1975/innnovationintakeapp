@@ -4,6 +4,7 @@ import type { AiTaskKind, AnswerValue } from '@intake/shared/definitions/types';
 import type { PolicyAction } from '@intake/shared/policy/index';
 import type { AiJob, AiSuggestion } from '@intake/shared/ports/ai';
 import type { Audience } from '../submissions/access.ts';
+import type { DoorDraftPayload } from '../../ai/tasks/doorDraft.ts';
 import type { PrefillPayload } from '../../ai/tasks/prefill.ts';
 
 export const actionFor = (task: AiTaskKind): PolicyAction => (task === 'prefill' ? 'aiPrefill' : task === 'domainScore' ? 'aiDomainScore' : 'aiStaffTask');
@@ -31,17 +32,22 @@ export const statusOf = (s: AiSuggestion): AiSuggestionStatus => (s.decision ===
 export const isPrefillPayload = (p: unknown): p is PrefillPayload =>
   typeof p === 'object' && p !== null && typeof (p as PrefillPayload).questionId === 'string' && typeof (p as PrefillPayload).quote === 'string' && 'value' in p;
 
+export const isDoorDraftPayload = (p: unknown): p is DoorDraftPayload => isPrefillPayload(p) && typeof (p as DoorDraftPayload).requirementId === 'string';
+
 /** Null for a task whose payload this build does not present. */
 export function toSuggestionResponse(s: AiSuggestion): AiSuggestionResponse | null {
-  if (s.task !== 'prefill' || !isPrefillPayload(s.payload)) return null;
+  const p = s.payload;
+  if (!(s.task === 'doorDraft' ? isDoorDraftPayload(p) : s.task === 'prefill' && isPrefillPayload(p))) return null;
+  const payload = p as PrefillPayload;
   const status = statusOf(s);
   return {
     id: s.id,
     jobId: s.jobId,
     task: s.task,
-    questionId: s.payload.questionId,
-    proposedValue: s.payload.value,
-    quote: s.payload.quote,
+    questionId: payload.questionId,
+    ...(s.task === 'doorDraft' ? { requirementId: (p as DoorDraftPayload).requirementId } : {}),
+    proposedValue: payload.value,
+    quote: payload.quote,
     status,
     ...(s.decision !== undefined ? { decidedAt: s.decision.at } : {}),
     ...(status === 'edited' && s.decision?.editedValue !== undefined ? { editedValue: s.decision.editedValue as AnswerValue } : {}),

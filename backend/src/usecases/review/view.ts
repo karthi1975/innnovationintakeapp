@@ -1,9 +1,12 @@
 // The review as a reviewer reads it: status, why the domain was asked, who else still has to sign, what they may do.
 import type { DomainReviewDetail, ReviewActionState, ReviewDisplayStatus, ReviewPeerView } from '@intake/shared/api/review';
+import type { DoorsInput } from '@intake/shared/engine/doors/index';
 import type { Definition, DomainId } from '@intake/shared/definitions/types';
-import { currentAnswersHash, evaluateSignOff, evaluateWithdrawSignOff, type DomainReviewState, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import { evaluateSignOff, signOffHash, evaluateWithdrawSignOff, type DomainReviewState, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { can } from '@intake/shared/policy/index';
 import type { AuthContext } from '@intake/shared/ports/models';
+import type { DoorScope } from '../doors/scope.ts';
+import { requirementView } from '../doors/view.ts';
 import { flagView } from '../workspace/preview.ts';
 import { currentRouting } from '../workspace/routingState.ts';
 import { isRemovedReview } from './removed.ts';
@@ -11,8 +14,8 @@ import { isRemovedReview } from './removed.ts';
 export const domainLabelOf = (def: Pick<Definition, 'domains'>, domain: DomainId): string => def.domains.find((d) => d.id === domain)?.label ?? domain;
 
 /** `stale` when it was signed against other answers; the engine reaches the same verdict. */
-export function displayStatus(def: Pick<Definition, 'workflow' | 'views' | 'questions'>, ws: Pick<WorkflowSubmission, 'answers'>, review: Pick<DomainReviewState, 'status' | 'answersHash'>): ReviewDisplayStatus {
-  if (review.status === 'signedOff' && review.answersHash !== currentAnswersHash(def, ws)) return 'stale';
+export function displayStatus(def: Definition, ws: WorkflowSubmission, review: Pick<DomainReviewState, 'status' | 'answersHash' | 'domain'>, doors?: DoorsInput): ReviewDisplayStatus {
+  if (review.status === 'signedOff' && review.answersHash !== signOffHash(def, ws, review.domain, doors)) return 'stale';
   return review.status;
 }
 
@@ -25,7 +28,7 @@ export function routedReason(def: Definition, ws: WorkflowSubmission, domain: Do
 
 const reasonsOf = (d: { allowed: true } | { allowed: false; reasons: string[] }): ReviewActionState => (d.allowed ? { allowed: true, reasons: [] } : { allowed: false, reasons: d.reasons });
 
-export function reviewActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, domain: DomainId, review: DomainReviewState): DetailActions {
+export function reviewActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, domain: DomainId, review: DomainReviewState, doors?: DoorScope): DetailActions {
   const open = review.closedAt === undefined;
   const stage = def.workflow.stages.find((s) => s.id === ws.stage);
   const owns = can('assignOwnDomainReview', actor, { def, submission: ws, domain });
@@ -40,7 +43,7 @@ export function reviewActions(def: Definition, ws: WorkflowSubmission, actor: Au
         ? { allowed: false, reasons: ['You already flagged this request and the analyst has not answered yet.'] }
         : { allowed: true, reasons: [] };
   return {
-    signOff: reasonsOf(evaluateSignOff(def, ws, actor, domain)),
+    signOff: reasonsOf(evaluateSignOff(def, ws, actor, domain, doors?.input, doors?.options)),
     withdrawSignOff: reasonsOf(evaluateWithdrawSignOff(def, ws, actor, domain, { reason: 'placeholder' })),
     flagMisrouted,
     assignToMe: !owns.allowed ? { allowed: false, reasons: ['Only a reviewer of this domain can take this review.'] } : signOpen,
@@ -48,12 +51,12 @@ export function reviewActions(def: Definition, ws: WorkflowSubmission, actor: Au
 }
 type DetailActions = DomainReviewDetail['actions'];
 
-export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor: AuthContext, domain: DomainId, review: DomainReviewState): DomainReviewDetail {
+export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor: AuthContext, domain: DomainId, review: DomainReviewState, doors?: DoorScope): DomainReviewDetail {
   const routed = currentRouting(def, ws).routedDomains;
   const peers = ws.domainReviews
     .filter((r) => routed.includes(r.domain) && !isRemovedReview(ws, r))
     .map((r): ReviewPeerView => {
-      const status = displayStatus(def, ws, r);
+      const status = displayStatus(def, ws, r, doors?.input);
       return {
         domain: r.domain,
         label: domainLabelOf(def, r.domain),
@@ -73,7 +76,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
     stage: { id: ws.stage, label: stage?.label ?? ws.stage },
     version: review.version ?? 0,
     requestVersion: ws.version,
-    status: displayStatus(def, ws, review),
+    status: displayStatus(def, ws, review, doors?.input),
     closed: review.closedAt !== undefined,
     routedReason: routedReason(def, ws, domain),
     openedAt: review.openedAt,
@@ -85,6 +88,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
     assignedToMe: review.assignee?.oid === actor.oid,
     peers,
     flags: ws.misrouteFlags.filter((f) => f.domain === domain).map((f) => flagView(def, { ...f, version: 0 })),
-    actions: reviewActions(def, ws, actor, domain, review),
+    actions: reviewActions(def, ws, actor, domain, review, doors),
+    ...(doors !== undefined ? { requirements: (def.doorRequirements ?? []).filter((r) => r.domain === domain && doors.statuses.some((s) => s.requirementId === r.id && s.state !== 'inactive')).map((r) => requirementView(doors, actor, r)) } : {}),
   };
 }

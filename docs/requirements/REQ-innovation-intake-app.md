@@ -66,12 +66,18 @@ A University of Utah Health employee with an innovation idea signs in, describes
 - Workflow and permissions enforced on the server, with concurrent-edit protection.
 - Full history on every submission: who, what, when, why, including AI involvement.
 
+### Added 2026-12-11: what each door needs (D-56 to D-59)
+- Each routed domain ("door") can have its own questions, required documents and outside forms, defined as data and edited by an admin, in addition to sign-off and comments.
+- Supplied so far: EDW intake questions, the Lean Business Case, the IRQ (questions transcribed in `docs/reference/IRQ-questions.md`) and HECVAT 4.1.6. Not supplied: PCI, policy review, contract, quote/RFP, DGQ, SAFe PP, AIQ.
+- AI scoring may read documents attached to a request.
+- Anything in O-20 to O-27 that is still open is built as a setting in the definition, not fixed in code, so the answer can be set later without a rebuild.
+
 ## Out of scope (v1)
 
 - Question content for NPP, AI and EDW request types (not supplied; the types, and the ability for an Admin to create more, are in scope).
 - Unauthenticated public submission; the vendor form stays in `../InnovationIntake`.
 - Email and Teams notifications; ServiceNow hand-off.
-- The per-domain questionnaires (IRQ, HECVAT, DGQ, IQ, AIQ and so on): not provided; v1 has sign-off and comments only. (PM proposal, not individually confirmed.)
+- The per-domain questionnaires that have still not been supplied (PCI, DGQ, AIQ and so on). Superseded for the supplied ones by D-56 on 2026-12-11.
 - Lifecycle tracking after the governance decision, Prototyping to End of Life. (PM proposal, not individually confirmed.)
 - RAG / embeddings retrieval.
 
@@ -195,6 +201,15 @@ Rules:
 | D-54 | Dynamic UI | Shown in three places: the submitter intake, the analyst's assessment, and the admin editor (live preview). In the submitter intake, "Yes" to AI shows "What would the AI do in this idea?" and "Yes" to PHI shows "What patient information would it use, and who would see it?"; each is required when shown and is carried forward to the analyst's matching question. Supersedes the fixed list of round-1 questions in D-1 for these two additions. Director, 2026-12-10. |
 | D-55 | Compact, concise, clear | The whole application is to be compact, concise and clear, with HCI and ease of use first. Director, 2026-12-10. |
 
+## Director decisions (2026-12-11)
+
+| # | Question | Decision |
+|---|---|---|
+| D-56 | Incorporating the documents in `../Docs` | "go do", said after the PM's analysis and recommended order. PM's reading, correct if wrong: go ahead with the recommendation that each door gets its own questions and required documents (O-19), starting with the design. The detailed questions O-20 to O-27 were not answered one by one and stay open. |
+| D-57 | HECVAT copyright | "this is ok". The workbook may be kept in `docs/reference/` and its questions used. |
+| D-58 | Names and emails in the IRQ printout | First recorded wrongly by the PM as "keep personal details out". Corrected by the Director the same day: "no name and email they are place holder. from the app it can be configured." The names and emails in the supplied printout are placeholders, so the printout may be kept in `docs/reference/`. In the app, contact names and emails (for example a door's contact or an outside form's owner) are settings an admin configures, not fixed values. |
+| D-59 | AI scoring | "OK to have AI scoring". PM's reading: AI scoring may read documents attached to a request (for example a returned HECVAT or a quote). This amends D-42's "never sent to the AI" for scoring only; the University HIPAA endpoint and a person confirming every result still apply. |
+
 ## Open questions (no value assumed)
 
 | # | Question | Who can answer | Effect while open |
@@ -217,6 +232,16 @@ Rules:
 | O-16 | `Innovation Workflow.pdf`: should each idea record its source (Epic Ventures, UHealth, Phys, External), and do people outside the University need a way in? | Director | Not recorded; University sign-in only |
 | O-17 | `Innovation Workflow.pdf`: are CMIO and CDIO separate roles with their own parallel assessments? | Director, CMIO/CDIO offices | One analyst does both, in sequence |
 | O-18 | `Innovation Workflow.pdf`: does "Analysis BOTS" mean an automated analysis per area, and which list of areas is right: the diagram's six (Architecture, Platform, Security, Compliance, Experience, ROI) or the app's nine domains? | Director | People review in the nine domains; AI only drafts intake answers |
+| O-19 | Documents received 2026-12-11 (`../Docs`: EDW Intake, IRQ, HECVAT 4.1.6, Lean Business Case; workbook sheets "Graphic" and "Inovation Intake Flow"). Should each routed domain have its own questions and required documents in the app, now that some are supplied, instead of sign-off and comments only? Who answers them: submitter, analyst or reviewer? | Director | Answered in part by D-56 (yes, each door). Who answers them is still open |
+| O-20 | Are EDW, AI and NPP ways in of their own (request types), domains reached only through routing, or both? Is the domain named "Data" (sheet, app) or "EDW" (Graphic)? | Director | Both exist: three empty request types, and a "Data" and an "AI" domain |
+| O-21 | `EDW Intake.pdf`: is it the EDW request type's question set, the Data domain's questionnaire (the sheet's "DGQ"), or both? Answer types, order, which questions depend on which, and what each answer leads to are not in the document. | Director, EDW owner | EDW type has no content |
+| O-22 | IRQ: it is a ServiceNow form owned by the Information Security Office, and the sheet's comment says "post acquisition". Track it only (link, reference, status), or ask its questions in the app? Does it fall after the governance decision (see O-15)? | Director, Information Security Office | Not in the app |
+| O-23 | HECVAT: filled in by the vendor (331 questions, own scoring). Attach the returned file and record the result, or more? It applies only when there is a vendor. | Director, Security, Compliance | Not in the app; attachments are not built |
+| O-24 | Lean Business Case: is it the content of round 2 (sheet, "Next Step 1"), a document the app produces for the governance body, or both? Who writes it: the project owner with an IT helper, or the analyst? What do the yellow highlights mean? | Director, Portfolio | Round 2 is the source's group 2 questions, answered by the analyst |
+| O-25 | Sheet rows marked "(*)": what the mark means; "AI Data Gathering Chat Bot" is marked for Innovation and AI, "AI Scoring Bot" for Compliance and Architecture only. Is a conversation wanted, or is AI mode enough? May AI read attached documents (D-42 says never)? | Director | AI mode drafts answers in one step; scoring is designed for every domain and not built |
+| O-26 | Sheet "Next Step 2" and "Next Step 3": one front page for every kind of request before a type is chosen, and its decision criteria. | Director | The person picks a request type first |
+| O-27 | What NPP stands for, and whether round 1 should be its "basic NPP type questions". | Director, sheet author | Round 1 is the sponsor question plus the additions in D-1 and D-54 |
+| O-28 | May the supplied files be copied into `docs/reference/`? The IRQ printout shows named employees' uNID and email; the HECVAT workbook is EDUCAUSE copyright. | Director | Answered by D-57 and D-58 |
 
 Not individually confirmed: two items in the "Out of scope" list (per-domain questionnaires; post-decision lifecycle tracking) were proposed by the PM and are marked there.
 

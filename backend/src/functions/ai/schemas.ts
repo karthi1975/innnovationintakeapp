@@ -31,3 +31,14 @@ export const decideBatchBody = z.object({
     .min(1, 'Choose at least one suggestion.')
     .max(MAX_BATCH_DECISIONS, `Decide at most ${MAX_BATCH_DECISIONS} suggestions at once.`),
 });
+
+export const doorDraftParams = idParams.extend({ rid: z.string().min(1).max(120) });
+export const doorSuggestionParams = doorDraftParams.extend({ sid: z.string().min(1).max(64) });
+
+/** The value is validated by the shared engine in the use-case; here only presence and size. */
+export const decideDoorBody = z.object({
+  decision: z.enum(['accept', 'edit', 'reject']),
+  editedValue: z.custom<AnswerValue>((v) => v !== undefined).optional(),
+  baseRev: z.number().int().min(0).optional(),
+  replaceExisting: z.boolean().optional(),
+});

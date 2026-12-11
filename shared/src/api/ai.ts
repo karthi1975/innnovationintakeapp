@@ -77,8 +77,10 @@ export interface AiSuggestionResponse {
   id: string;
   jobId: string;
   task: AiTaskKind;
-  /** The question this proposes an answer for (prefill). */
+  /** The question this proposes an answer for (prefill; a door question for doorDraft). */
   questionId: QuestionId;
+  /** doorDraft only: the door requirement whose question this is. */
+  requirementId?: string;
   /** Already in the shape of an answer to that question. */
   proposedValue: AnswerValue;
   /** A short passage copied from the person's own text that supports the value. */
@@ -109,6 +111,31 @@ export interface DecideSuggestionRequest {
 export interface DecideSuggestionResponse {
   /** Send this back as `expectedVersion` on the next save. Unchanged by `reject`. */
   version: number;
+  suggestion: AiSuggestionResponse;
+}
+
+// ── door drafts (task doorDraft, ARCH-door-requirements D12) ──
+//
+// Routes (the job and the suggestions are read with the generic routes above; only asking and deciding are door routes):
+//   POST /api/submissions/{id}/doors/requirements/{rid}/ai-draft                       -> 202 RequestAiJobResponse
+//   POST /api/submissions/{id}/doors/requirements/{rid}/ai-suggestions/{sid}/decision  DecideDoorSuggestionRequest -> 200 DecideDoorSuggestionResponse
+// Extra errors: 409 NOT_CONFIGURED (no doorDraft set up for this door), 409 WRONG_STAGE, 409 WOULD_OVERWRITE (send
+// `replaceExisting: true` after asking), 409 CONFLICT (stale `baseRev`, or the suggestion was already decided).
+
+export interface DecideDoorSuggestionRequest {
+  decision: 'accept' | 'edit' | 'reject';
+  /** Required for `edit`. */
+  editedValue?: AnswerValue | undefined;
+  /** The revision of that question the person saw (absent = the current one). A later save of the same question is 409 CONFLICT. */
+  baseRev?: number | undefined;
+  /** Confirms that a typed answer to the same question may be replaced (AI-2). */
+  replaceExisting?: boolean | undefined;
+}
+
+export interface DecideDoorSuggestionResponse {
+  /** Send back as the revision of the question on the next save. */
+  answerRevs: Record<QuestionId, number>;
+  answersVersion: number;
   suggestion: AiSuggestionResponse;
 }
 

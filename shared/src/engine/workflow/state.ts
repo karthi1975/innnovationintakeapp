@@ -17,12 +17,15 @@ export function decisionViewIds(def: Pick<WorkflowEngineDef, 'workflow'>): strin
   return [...ids];
 }
 
-/** Question ids a sign-off covers: everything except the governance decision, which is written after sign-off. */
+/**
+ * Question ids a sign-off covers: everything except the governance decision, which is written after sign-off, and
+ * door-scoped questions, which belong to one door's own hash (ADR-D12) so door work never makes another door stale.
+ */
 export function signOffQuestionIds(def: Pick<WorkflowEngineDef, 'workflow' | 'views' | 'questions'>): string[] {
   const skip = new Set<string>();
   const decisionViews = new Set(decisionViewIds(def));
   for (const v of def.views) if (decisionViews.has(v.id)) for (const id of v.questionIds) skip.add(id);
-  return def.questions.map((q) => q.id).filter((id) => !skip.has(id));
+  return def.questions.filter((q) => q.scope !== 'door').map((q) => q.id).filter((id) => !skip.has(id));
 }
 
 export function effectiveOf(def: Pick<WorkflowEngineDef, 'questions'>, sub: Pick<WorkflowSubmission, 'answers'>): Record<string, AnswerValue> {

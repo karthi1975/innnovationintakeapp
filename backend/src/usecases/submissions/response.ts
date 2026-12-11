@@ -11,7 +11,22 @@ import { forbidden } from '../../http/domainError.ts';
 import { audienceFor, type LoadedSubmission } from './access.ts';
 import type { SubmissionDeps } from './deps.ts';
 import { extraBlockReasons } from '../workspace/guards.ts';
+import type { DoorStore } from '@intake/shared/ports/doors';
+import { buildScope, type DoorScope } from '../doors/scope.ts';
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
+
+/** The submission ports, plus the door store when the caller has it (the HTTP deps always do). */
+export type DoorAwareDeps = SubmissionDeps & { doors?: DoorStore };
+
+/**
+ * The request together with its door state, for the engine; `undefined` when the definition has no door requirements,
+ * in which case nothing is read and every engine call behaves exactly as before doors existed.
+ */
+export async function loadDoorScopeFor(deps: DoorAwareDeps, loaded: LoadedSubmission): Promise<DoorScope | undefined> {
+  if ((loaded.def.doorRequirements ?? []).length === 0) return undefined;
+  if (deps.doors === undefined) throw new Error('This request type has door requirements but the door store is not available.');
+  return buildScope({ ...deps, doors: deps.doors }, loaded, await deps.doors.load(loaded.ws.id));
+}
 
 const HISTORY_PAGE = 200;
 const HISTORY_MAX_PAGES = 25;
@@ -34,12 +49,12 @@ export function editableViewIds(def: Definition, ws: WorkflowSubmission, actor: 
   return (stage?.editable ?? []).filter((e) => e.roles.some((r) => actorHoldsRole(actor, r, ws))).map((e) => e.viewId);
 }
 
-export function transitionActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext): TransitionAction[] {
+export function transitionActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, doors?: DoorScope): TransitionAction[] {
   return def.workflow.transitions
     .filter((t) => SUPPORTED_TRANSITIONS.includes(t.id) && actorMayRun(actor, t, ws))
     .map((t): TransitionAction => {
       // A required reason is the caller's to supply, so it is not what blocks the step here.
-      const d = evaluateTransition(def, ws, actor, t.id, { reason: 'placeholder' });
+      const d = evaluateTransition(def, ws, actor, t.id, { reason: 'placeholder' }, doors?.input, doors?.options);
       const extra = d.allowed ? extraBlockReasons(def, ws, t) : [];
       const allowed = d.allowed && extra.length === 0;
       return {
@@ -65,9 +80,10 @@ function staffProvenance(def: Definition, ws: WorkflowSubmission): Record<string
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-export async function buildResponse(deps: SubmissionDeps, actor: AuthContext, loaded: LoadedSubmission): Promise<SubmissionResponse> {
+export async function buildResponse(deps: DoorAwareDeps, actor: AuthContext, loaded: LoadedSubmission): Promise<SubmissionResponse> {
   const { ws, def } = loaded;
-  const base = { version: ws.version, definitionVersion: ws.definitionVersion, editableViewIds: editableViewIds(def, ws, actor), actions: transitionActions(def, ws, actor) };
+  const doors = await loadDoorScopeFor(deps, loaded);
+  const base = { version: ws.version, definitionVersion: ws.definitionVersion, editableViewIds: editableViewIds(def, ws, actor), actions: transitionActions(def, ws, actor, doors) };
   if (audienceFor(actor, ws) === 'staff') {
     const provenance = staffProvenance(def, ws);
     return { audience: 'staff', ...base, submission: ws, ...(provenance ? { provenance } : {}) };

@@ -13,6 +13,7 @@
 // domains never conflict with each other, while two writes to one review yield one success and one 409 with
 // `error.currentVersion`. Moving the request to governance, going back and recording the decision use the
 // request's version (`POST /api/submissions/{id}/transitions`, `TransitionRequest` in submissions.ts).
+import type { DoorRequirementView } from './doors.ts';
 import type { DomainId, StageId, TypeId } from '../definitions/types.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
 import type { CountedPagedResponse } from './common.ts';
@@ -132,6 +133,8 @@ export interface DomainReviewDetail {
     flagMisrouted: ReviewActionState;
     assignToMe: ReviewActionState;
   };
+  /** This door's requirements with their states in words. Present only when the request type has door requirements. */
+  requirements?: DoorRequirementView[];
 }
 
 // ── writes ──

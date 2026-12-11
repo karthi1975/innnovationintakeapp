@@ -11,6 +11,13 @@ export function isAnswered(v: unknown): boolean {
   if (!isObj(v)) return false;
   if (v['cannotAnswer'] === true) return true;
   if ('amount' in v) return typeof v['amount'] === 'number' && Number.isFinite(v['amount']);
+  if ('low' in v && 'high' in v) return typeof v['low'] === 'number' && Number.isFinite(v['low']) && typeof v['high'] === 'number' && Number.isFinite(v['high']);
+  if ('rows' in v) {
+    return (
+      Array.isArray(v['rows']) &&
+      v['rows'].some((r) => isObj(r) && Object.values(r).some((c) => (typeof c === 'string' ? c.trim() !== '' : typeof c === 'number')))
+    );
+  }
   if ('selected' in v) {
     return (Array.isArray(v['selected']) && v['selected'].length > 0) || (typeof v['other'] === 'string' && v['other'].trim() !== '');
   }

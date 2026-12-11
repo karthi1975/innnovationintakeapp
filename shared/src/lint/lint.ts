@@ -1,6 +1,7 @@
 import type { Definition } from '../definitions/types.ts';
 import { lintCompatibility } from './compat.ts';
 import { createContext } from './context.ts';
+import { lintDoors } from './doors.ts';
 import { lintRouting, lintRoutingExamples } from './routing.ts';
 import { lintRubricsAndAiTasks } from './rubrics.ts';
 import { lintStructure } from './structure.ts';
@@ -15,6 +16,7 @@ export function lintDefinition(definition: Definition, options: LintOptions = {}
   lintRouting(ctx);
   lintWorkflow(ctx);
   lintRubricsAndAiTasks(ctx);
+  lintDoors(ctx);
   lintCompatibility(ctx);
   lintWording(ctx);
   lintRoutingExamples(ctx);

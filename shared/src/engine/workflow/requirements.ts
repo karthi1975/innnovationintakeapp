@@ -5,9 +5,10 @@ import { isAnswered } from '../answers/value.ts';
 import { evaluate } from '../condition/evaluate.ts';
 import { allRoutedSignedOff } from './signoff.ts';
 import { domainLabel, effectiveOf, routingOf } from './state.ts';
+import type { DoorsInput } from '../doors/types.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from './types.ts';
 
-export function unmetReasons(def: WorkflowEngineDef, sub: WorkflowSubmission, req: Requirement): string[] {
+export function unmetReasons(def: WorkflowEngineDef, sub: WorkflowSubmission, req: Requirement, doors?: DoorsInput): string[] {
   if ('viewComplete' in req) {
     if (!def.views.some((v) => v.id === req.viewComplete)) return [`The form "${req.viewComplete}" is missing from this definition.`];
     return viewComplete(def, req.viewComplete, sub.answers).missing.map((m) => m.message);
@@ -22,7 +23,7 @@ export function unmetReasons(def: WorkflowEngineDef, sub: WorkflowSubmission, re
     const n = routingOf(def, sub).routedDomains.length;
     return n >= req.minRoutedDomains ? [] : [`Route at least ${req.minRoutedDomains} ${req.minRoutedDomains === 1 ? 'domain' : 'domains'} before sending the request for review (now ${n}).`];
   }
-  if ('allRoutedSignedOff' in req) return allRoutedSignedOff(def, sub).reasons;
+  if ('allRoutedSignedOff' in req) return allRoutedSignedOff(def, sub, doors).reasons;
   if ('noOpenMisrouteFlags' in req) {
     return sub.misrouteFlags
       .filter((f) => f.status === 'open')

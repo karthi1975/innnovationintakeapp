@@ -12,7 +12,9 @@ export interface ValidatableQuestion {
   label: string;
   type: string;
   options?: readonly { id: OptionId; label: string; allowsOtherText?: boolean }[] | undefined;
-  constraints?: { min?: number | undefined; max?: number | undefined; maxLength?: number | undefined; unit?: string | undefined } | undefined;
+  constraints?: { min?: number | undefined; max?: number | undefined; maxLength?: number | undefined; unit?: string | undefined; maxRows?: number | undefined } | undefined;
+  /** table only. */
+  columns?: readonly { id: string; label: string; type: string; maxLength?: number | undefined }[] | undefined;
 }
 
 /** Follow-up answer meaning "I can't answer this" (counts as answered). */

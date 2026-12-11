@@ -26,6 +26,32 @@ function valueSchema(q: Question): Schema {
       return { type: 'number' };
     case 'money':
       return { type: 'object', additionalProperties: false, required: ['amount'], properties: { amount: { type: 'number' } } };
+    case 'moneyRange':
+      return {
+        type: 'object',
+        additionalProperties: false,
+        required: ['low', 'high'],
+        properties: { low: { type: 'number' }, high: { type: 'number' } },
+      };
+    case 'table': {
+      const columns = q.columns ?? [];
+      return {
+        type: 'object',
+        additionalProperties: false,
+        required: ['rows'],
+        properties: {
+          rows: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: columns.map((c) => c.id),
+              properties: Object.fromEntries(columns.map((c) => [c.id, { type: c.type === 'number' ? 'number' : 'string' }])),
+            },
+          },
+        },
+      };
+    }
     case 'date':
       return { type: 'string', description: 'YYYY-MM-DD' };
     case 'singleChoice':
@@ -87,6 +113,16 @@ export function fromModelValue(q: Question, raw: unknown): ModelValue {
     case 'money': {
       if (!isObj(raw) || typeof raw['amount'] !== 'number') return { ok: false };
       value = { amount: raw['amount'], currency: 'USD' };
+      break;
+    }
+    case 'moneyRange': {
+      if (!isObj(raw) || typeof raw['low'] !== 'number' || typeof raw['high'] !== 'number') return { ok: false };
+      value = { low: raw['low'], high: raw['high'], currency: 'USD' };
+      break;
+    }
+    case 'table': {
+      if (!isObj(raw) || !Array.isArray(raw['rows'])) return { ok: false };
+      value = { rows: raw['rows'] };
       break;
     }
     case 'yesNoDescribe': {

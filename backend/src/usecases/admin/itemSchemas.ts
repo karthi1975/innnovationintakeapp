@@ -115,7 +115,75 @@ const aiTask = z.strictObject({
   maxItems: z.number().int().min(1).max(100).optional(),
 });
 
-export const ITEM_SCHEMAS: Readonly<Record<EditCollection, z.ZodType>> = { section, question, view, domain, routingRule, routingExample, derivedFact, stage, transition, rubric, aiTask };
+const nullable = <T extends z.ZodType>(t: T) => t.nullable();
+const contact = z.strictObject({ name: z.string().trim().min(1).max(120), email: z.email().max(254), role: short.optional() });
+const requirementSettings = z.strictObject({
+  responsible: nullable(z.array(z.enum(['submitter', 'ba', 'reviewer'])).max(3)),
+  openIn: nullable(z.array(id).max(50)),
+  blocks: nullable(z.strictObject({ signOff: z.boolean(), transitionIds: z.array(id).max(50) })),
+  appliesWhen: nullable(z.union([z.literal('always'), condition])),
+  submitterSees: nullable(z.enum(['nothing', 'status', 'statusAndContent'])),
+});
+const requirementBase = {
+  id,
+  domain: id,
+  label: short.min(1),
+  purpose: z.string().min(1).max(400),
+  status: z.enum(['inactive', 'active']),
+  settings: requirementSettings,
+  contact: nullable(contact),
+  source: short,
+  openQuestions: z.array(id).max(50).optional(),
+};
+const templateSource = z.union([
+  z.strictObject({ answer: id, showLabel: z.boolean().optional() }),
+  z.strictObject({ system: z.enum(['reference', 'title', 'typeLabel', 'submittedAt', 'attachments', 'routedDomains']) }),
+  z.strictObject({ committeeSummary: z.literal(true) }),
+  z.strictObject({ governance: z.literal(true) }),
+]);
+const documentTemplate = z.strictObject({
+  titlePattern: short.min(1),
+  sections: z
+    .array(z.strictObject({ id, heading: short.min(1), group: short.optional(), guidance: text.optional(), sources: z.array(templateSource).max(50) }))
+    .max(100),
+});
+const doorRequirement = z.discriminatedUnion('kind', [
+  z.strictObject({ ...requirementBase, kind: z.literal('questions'), viewId: id }),
+  z.strictObject({ ...requirementBase, kind: z.literal('producedDocument'), template: documentTemplate }),
+  z.strictObject({
+    ...requirementBase,
+    kind: z.literal('requiredDocument'),
+    documentKindId: id,
+    minFiles: z.number().int().min(0).max(100),
+    resultViewId: id.optional(),
+    allowRecordedElsewhere: nullable(z.boolean()),
+  }),
+  z.strictObject({
+    ...requirementBase,
+    kind: z.literal('externalForm'),
+    system: short.min(1),
+    formOwner: short.min(1),
+    ownerContact: nullable(contact),
+    helpContact: nullable(contact),
+    formUrl: nullable(z.string().max(2000)),
+    referenceLabel: short.min(1),
+    statusOptions: z.array(option).max(50),
+    completeStatusIds: z.array(id).max(50),
+    carryOver: z.array(z.strictObject({ externalLabel: short.min(1), from: z.array(id).max(50), note: short.optional() })).max(100),
+  }),
+]);
+const documentKind = z.strictObject({
+  id,
+  label: short.min(1),
+  description: text,
+  acceptedExtensions: z.array(z.enum(['pdf', 'docx', 'xlsx', 'pptx', 'png', 'jpeg', 'txt', 'csv'])).max(8),
+  templateUrl: nullable(z.string().max(2000)),
+  extractor: z.enum(['none', 'generic', 'hecvat4']),
+  contact: nullable(contact),
+});
+const doorProfile = z.strictObject({ domain: id, guidance: text, contacts: z.array(contact).max(50) });
+
+export const ITEM_SCHEMAS: Readonly<Record<EditCollection, z.ZodType>> = { section, question, view, domain, routingRule, routingExample, derivedFact, stage, transition, rubric, aiTask, doorRequirement, documentKind, doorProfile };
 
 /** One plain line per problem, e.g. `label: Too small: expected string to have >=1 characters`. */
 export function schemaMessages(error: z.ZodError): string[] {

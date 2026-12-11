@@ -1,6 +1,8 @@
 // Sign-offs: staleness, the allRoutedSignedOff requirement, sign off and withdraw (D-27).
 import type { DomainId } from '../../definitions/types.ts';
 import type { AuthContext, HistoryEvent } from '../../ports/models.ts';
+import { doorSignOffHash, gatingReasons } from '../doors/doors.ts';
+import type { DoorsInput, StateOptions } from '../doors/types.ts';
 import { omit } from './omit.ts';
 import { actorHoldsRole } from './roles.ts';
 import { currentAnswersHash, domainLabel, routingOf } from './state.ts';
@@ -13,10 +15,18 @@ export interface ReviewStatus {
   state: ReviewState;
 }
 
+/**
+ * The hash a domain's sign-off is made against. Without `doors` it is `currentAnswersHash`; with them it is the
+ * door's own hash (ADR-D12), which equals `currentAnswersHash` while the door has no applicable requirement.
+ */
+export function signOffHash(def: WorkflowEngineDef, sub: WorkflowSubmission, domain: DomainId, doors?: DoorsInput): string {
+  return doors === undefined ? currentAnswersHash(def, sub) : doorSignOffHash(def, sub, doors, domain);
+}
+
 /** Routed domains and where each review stands. A sign-off made against other answers is `stale`. */
-export function reviewStatuses(def: WorkflowEngineDef, sub: WorkflowSubmission): ReviewStatus[] {
-  const hash = currentAnswersHash(def, sub);
+export function reviewStatuses(def: WorkflowEngineDef, sub: WorkflowSubmission, doors?: DoorsInput): ReviewStatus[] {
   return routingOf(def, sub).routedDomains.map((domain) => {
+    const hash = signOffHash(def, sub, domain, doors);
     const r = sub.domainReviews.find((x) => x.domain === domain);
     let state: ReviewState;
     if (!r) state = 'notOpened';
@@ -27,9 +37,9 @@ export function reviewStatuses(def: WorkflowEngineDef, sub: WorkflowSubmission):
   });
 }
 
-export function allRoutedSignedOff(def: WorkflowEngineDef, sub: WorkflowSubmission): { ok: boolean; reasons: string[] } {
+export function allRoutedSignedOff(def: WorkflowEngineDef, sub: WorkflowSubmission, doors?: DoorsInput): { ok: boolean; reasons: string[] } {
   const reasons: string[] = [];
-  for (const { domain, state } of reviewStatuses(def, sub)) {
+  for (const { domain, state } of reviewStatuses(def, sub, doors)) {
     const label = domainLabel(def, domain);
     if (state === 'notOpened') reasons.push(`${label} has not been asked to review this request yet.`);
     else if (state === 'awaiting') reasons.push(`${label} has not signed off yet.`);
@@ -51,13 +61,17 @@ function commonChecks(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: Au
   return { review: sub.domainReviews.find((r) => r.domain === domain && r.closedAt === undefined) };
 }
 
-export function evaluateSignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId): SignOffDecision {
+export function evaluateSignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId, doors?: DoorsInput, opts?: StateOptions): SignOffDecision {
   const c = commonChecks(def, sub, actor, domain);
   if ('allowed' in c) return c;
   const label = domainLabel(def, domain);
   if (!c.review) return refuse('REQUIREMENT_UNMET', `${label} has not been asked to review this request.`);
-  if (c.review.status === 'signedOff' && c.review.answersHash === currentAnswersHash(def, sub)) {
+  if (c.review.status === 'signedOff' && c.review.answersHash === signOffHash(def, sub, domain, doors)) {
     return refuse('REQUIREMENT_UNMET', `${label} has already signed off and the answers have not changed since.`);
+  }
+  if (doors !== undefined) {
+    const reasons = gatingReasons(def, sub, doors, { signOff: domain }, opts);
+    if (reasons.length > 0) return refuse('REQUIREMENT_UNMET', ...reasons);
   }
   return { allowed: true };
 }
@@ -76,10 +90,10 @@ export type ApplyResult = { ok: true; submission: WorkflowSubmission; event: His
 
 const fail = (d: Refusal): { ok: false } & Refusal => ({ ok: false, ...d });
 
-export function applySignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId, input: { comment?: string | undefined }, ctx: ApplyContext): ApplyResult {
-  const d = evaluateSignOff(def, sub, actor, domain);
+export function applySignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId, input: { comment?: string | undefined }, ctx: ApplyContext, doors?: DoorsInput, opts?: StateOptions): ApplyResult {
+  const d = evaluateSignOff(def, sub, actor, domain, doors, opts);
   if (!d.allowed) return fail(d);
-  const hash = currentAnswersHash(def, sub);
+  const hash = signOffHash(def, sub, domain, doors);
   const reviews = sub.domainReviews.map((r): DomainReviewState => {
     if (r.domain !== domain) return r;
     const rest = omit(r, 'withdrawal');

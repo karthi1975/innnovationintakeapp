@@ -32,9 +32,17 @@ Shared-file rule inside a wave: only the task that owns a workspace `package.jso
 
 In ARCH order: 1 submitter intake (T11, T12) · 2 BA workspace · 3 admin definition editor · 4 AI on the real endpoint (starts with V0, the endpoint check) · 5 domain review, governance, misroute · 6 scoring, summary, follow-up questions · 7 attachments · 8 attention list, palette, export, dashboard · 9 evaluation · 10 cloud adapters and deployment. Each slice's table is added here when the slice starts.
 
+### Door requirements (ARCH-door-requirements.md, tasks D01 to D19)
+
+Source of truth for each task's goal, owned files and acceptance criterion: `docs/architecture/ARCH-door-requirements.md` section 13.
+
+Waves: (1) D01 and D10. (2) D02. (3) D03, D04, D05. (4) D06. (5) D07. (6) D08 and D12, then D13. (7) D14 and D15. Then QA, then Checkpoint D.
+D09, D16, D11, D17 and D18 are built with T25, T26, T23, T27/T29 and T17. D19 goes before GATE 2.
+
 ## Gates
 - GATE 0 (requirements) approved: yes, 2026-12-10
 - GATE 1 (architecture) approved: yes, 2026-12-10
+- GATE 1 for the door-requirements addition approved: yes, 2026-12-11 ("ok proceed")
 - GATE 2 (pre-merge) approved: pending
 
 ## Status log
@@ -42,3 +50,4 @@ In ARCH order: 1 submitter intake (T11, T12) · 2 BA workspace · 3 admin defini
 - 2026-12-10: Built and committed (`01c5934`, local `main`): slices 0 to 5 on the server (submissions, AI prefill, analyst workspace, admin definitions, domain review and governance API) and the screens for submitter intake (Form mode and AI mode), analyst queue and workspace, and the admin definition editor. QA report `docs/qa/QA-backend-slices-0-5.md` was FAIL on two findings; both were fixed, QA has not re-run.
 - 2026-12-10: Director asked for a first-round demo of the two submitter intake paths. Both were driven end to end in Chrome on the real AI endpoint; runbook in `docs/demo/DEMO-first-round.md`. Rough edges found in rehearsal were sent to two builders (frontend; backend and shared).
 - Not built: reviewer and governance screens (T22), extensibility proof (T17), scoring, summary and AI follow-ups (T23, T24), attachments (T25, T26), attention list, dashboard, palette, export (T27 to T29), evaluation (T30), cloud (T31 to T34).
+- 2026-12-11: Director supplied door documents (EDW intake, IRQ, HECVAT, Lean Business Case). Decisions D-56 to D-59 recorded; open questions O-19 to O-28. Architect wrote `ARCH-door-requirements.md`; Director approved it. Wave 1 (D01, D10) dispatched.

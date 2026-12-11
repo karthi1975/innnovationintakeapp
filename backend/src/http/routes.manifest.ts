@@ -83,6 +83,20 @@ export const ROUTE_MANIFEST: readonly ManifestEntry[] = [
   { id: 'admin.versions.get', method: 'GET', path: '/api/admin/types/{typeId}/versions/{version}', entry: 'functions/admin/getVersion.lambda.ts', access: 'read', auth: ['admin'], action: 'editDefinition', authorize: 'pipeline' },
   // D-28 exception path: the admin moves one request to another published version, with a reason. The reason is part of the policy check, so the use-case runs it.
   { id: 'admin.submissions.upgrade', method: 'POST', path: '/api/admin/submissions/{id}/definition-upgrade', entry: 'functions/admin/upgradeSubmission.lambda.ts', access: 'write', auth: ['admin'], action: 'moveDefinitionVersion', authorize: 'usecase' },
+  // D07: door work on a request (ARCH-door-requirements section 4 and 7). `auth` is 'any' except waive, which only a BA or an admin may do;
+  // who may act on a given requirement is decided in the use-case (responsible role and workable, shared policy).
+  { id: 'doors.get', method: 'GET', path: '/api/submissions/{id}/doors', entry: 'functions/doors/get.lambda.ts', access: 'read', auth: 'any', action: 'readDoors', authorize: 'usecase' },
+  { id: 'doors.saveAnswers', method: 'PATCH', path: '/api/submissions/{id}/doors/answers', entry: 'functions/doors/saveAnswers.lambda.ts', access: 'write', auth: 'any', action: 'saveDoorAnswers', authorize: 'usecase' },
+  { id: 'doors.externalForm', method: 'PUT', path: '/api/submissions/{id}/doors/requirements/{rid}/external-form', entry: 'functions/doors/externalForm.lambda.ts', access: 'write', auth: 'any', action: 'updateExternalForm', authorize: 'usecase' },
+  { id: 'doors.waive', method: 'POST', path: '/api/submissions/{id}/doors/requirements/{rid}/waive', entry: 'functions/doors/waive.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'waiveRequirement', authorize: 'usecase' },
+  { id: 'doors.unwaive', method: 'DELETE', path: '/api/submissions/{id}/doors/requirements/{rid}/waive', entry: 'functions/doors/unwaive.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'waiveRequirement', authorize: 'usecase' },
+  { id: 'doors.recordedElsewhere', method: 'POST', path: '/api/submissions/{id}/doors/requirements/{rid}/recorded-elsewhere', entry: 'functions/doors/recordedElsewhere.lambda.ts', access: 'write', auth: 'any', action: 'recordElsewhere', authorize: 'usecase' },
+  { id: 'doors.issue', method: 'POST', path: '/api/submissions/{id}/doors/requirements/{rid}/issue', entry: 'functions/doors/issue.lambda.ts', access: 'write', auth: 'any', action: 'issueDocument', authorize: 'usecase' },
+  { id: 'doors.snapshots', method: 'GET', path: '/api/submissions/{id}/doors/requirements/{rid}/snapshots', entry: 'functions/doors/snapshots.lambda.ts', access: 'read', auth: 'any', action: 'readDoorSnapshots', authorize: 'usecase' },
+  { id: 'doors.snapshot', method: 'GET', path: '/api/submissions/{id}/doors/requirements/{rid}/snapshots/{n}', entry: 'functions/doors/snapshot.lambda.ts', access: 'read', auth: 'any', action: 'readDoorSnapshots', authorize: 'usecase' },
+  // D12: AI draft of a door's answers. Asking and deciding are checked in the use-case with the responsible-and-workable rule.
+  { id: 'doors.aiDraft', method: 'POST', path: '/api/submissions/{id}/doors/requirements/{rid}/ai-draft', entry: 'functions/ai/doorDraft.lambda.ts', access: 'write', auth: 'any', action: 'aiDoorDraft', authorize: 'usecase' },
+  { id: 'doors.aiDecide', method: 'POST', path: '/api/submissions/{id}/doors/requirements/{rid}/ai-suggestions/{sid}/decision', entry: 'functions/ai/decideDoorSuggestion.lambda.ts', access: 'write', auth: 'any', action: 'aiDoorDraft', authorize: 'usecase' },
 ];
 
 export function findManifestEntry(id: string, manifest: readonly ManifestEntry[] = ROUTE_MANIFEST): ManifestEntry {

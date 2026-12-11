@@ -36,6 +36,9 @@ function listOf(def: Definition, collection: EditCollection): Rec[] {
     transition: def.workflow.transitions,
     rubric: def.rubrics,
     aiTask: def.aiTasks,
+    doorRequirement: def.doorRequirements ?? [],
+    documentKind: def.documentKinds ?? [],
+    doorProfile: def.doorProfiles ?? [],
   };
   return lists[collection] as Rec[];
 }

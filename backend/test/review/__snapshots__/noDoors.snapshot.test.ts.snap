@@ -1,0 +1,4368 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Innovation requests, with no door requirements > answer exactly as before and read no door state 1`] = `
+"{
+ "staff request": {
+  "status": 200,
+  "body": {
+   "audience": "staff",
+   "version": 11,
+   "definitionVersion": 1,
+   "editableViewIds": [],
+   "actions": [
+    {
+     "transitionId": "requestInfo",
+     "label": "Request more information",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Request more information\\" is not available while the request is in \\"In domain review\\". It applies to: With a business analyst, Being assessed."
+     ],
+     "reason": "required"
+    },
+    {
+     "transitionId": "startAssessment",
+     "label": "Start assessment",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Start assessment\\" is not available while the request is in \\"In domain review\\". It applies to: With a business analyst."
+     ],
+     "reason": "none"
+    },
+    {
+     "transitionId": "backToTriage",
+     "label": "Back to triage",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Back to triage\\" is not available while the request is in \\"In domain review\\". It applies to: Being assessed."
+     ],
+     "reason": "required"
+    },
+    {
+     "transitionId": "disqualify",
+     "label": "Disqualify",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Disqualify\\" is not available while the request is in \\"In domain review\\". It applies to: With a business analyst, Being assessed."
+     ],
+     "reason": "required"
+    },
+    {
+     "transitionId": "sendToDomains",
+     "label": "Send to domain review",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Send to domain review\\" is not available while the request is in \\"In domain review\\". It applies to: Being assessed."
+     ],
+     "reason": "none"
+    },
+    {
+     "transitionId": "backToAssessment",
+     "label": "Back to assessment",
+     "allowed": true,
+     "reasons": [],
+     "reason": "required"
+    },
+    {
+     "transitionId": "toGovernance",
+     "label": "Send to governance",
+     "allowed": false,
+     "code": "REQUIREMENT_UNMET",
+     "reasons": [
+      "Security has not signed off yet.",
+      "AI has not signed off yet.",
+      "Project Management has not signed off yet."
+     ],
+     "reason": "none"
+    },
+    {
+     "transitionId": "recordDecision",
+     "label": "Record decision",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Record decision\\" is not available while the request is in \\"In domain review\\". It applies to: With governance."
+     ],
+     "reason": "none"
+    }
+   ],
+   "submission": {
+    "id": "H0000000000000000000000002",
+    "typeId": "innovation",
+    "definitionVersion": 1,
+    "reference": "INN-2026-0001",
+    "stage": "domainReview",
+    "previousStage": "assessment",
+    "stageEnteredAt": "2026-01-05T09:00:36.000Z",
+    "submitter": {
+     "oid": "oid-sam",
+     "name": "Sam Ortiz",
+     "email": "sam@example.test"
+    },
+    "title": "Automated discharge reminders",
+    "answers": {
+     "basics.title": "Automated discharge reminders",
+     "strat.problem": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "basics.description": "Send a text message to patients the day before their post-discharge appointment.",
+     "basics.beneficiaries": "Discharged patients and the clinic staff who call them.",
+     "strat.sponsor": {
+      "displayName": "Pat Example",
+      "manual": true
+     },
+     "basics.usesAI": false,
+     "basics.involvesPHI": false,
+     "sec.phi": {
+      "value": false
+     },
+     "strat.priorities": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "strat.category": "incremental",
+     "clin.quality": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.safety": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.patientExperience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.providerExperience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.capex": {
+      "amount": 5000,
+      "currency": "USD"
+     },
+     "fin.opex": {
+      "amount": 5000,
+      "currency": "USD"
+     },
+     "fin.savings": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.revenue": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.commercialization": "external",
+     "fin.costOfDelay": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.alternatives": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.integrations": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.archAlignment": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.scalability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.techDebt": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.dataRequirements": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.workflowImpact": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.experience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.behaviorChange": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.reliability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.vendorLockIn": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fact.existingServiceScope": false,
+     "fact.selfHosted": false,
+     "fact.hasAgreement": false,
+     "fact.existingSolution": false,
+     "fact.requiresDesign": false,
+     "fact.newNonPublicDataAccess": false,
+     "fact.isApplication": false,
+     "fact.hasIntegration": false,
+     "fact.featureWorkOnUniversityApps": false,
+     "fact.newProductInvention": false,
+     "fact.healthSystemValue": false,
+     "fact.externalAndInternal": false,
+     "fact.marketPotential": false,
+     "fact.usesAI": true,
+     "fact.estimatedHours": 10,
+     "risk.aiReliance": {
+      "value": false
+     },
+     "strat.regulatoryTrends": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "strat.areas": {
+      "selected": [
+       "it"
+      ]
+     },
+     "strat.relativePriority": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.evidence": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.populationHealth": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.equity": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.roi": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.unitEconomics": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.effort": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.maturity": "prototype",
+     "tech.infrastructure": {
+      "selected": [
+       "cloud"
+      ]
+     },
+     "risk.delivery": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.unprovenTech": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.performance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.adverseOutcomes": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.misuse": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.adoptionResistance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.changeMgmt": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.financial": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.riskClass": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.regulatory": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.dataClassification": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.legalComplexity": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.auditability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.aiExplainability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.training": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.adoptionLikelihood": "high",
+     "ux.pilotData": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.support": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.ownership": "it",
+     "ops.maintenance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.dr": "A made-up answer written for sample data. It describes no real person, system or patient."
+    },
+    "version": 11,
+    "createdAt": "2026-01-05T09:00:02.000Z",
+    "updatedAt": "2026-01-05T09:00:36.000Z",
+    "extra": {
+     "routingConfirmation": {
+      "answersHash": "8fce9564f86e8377c277611c2119828b18748ff7a989dd7c95195ba124cb69dd",
+      "finals": {
+       "security": true,
+       "compliance": false,
+       "legal": false,
+       "architecture": false,
+       "data": false,
+       "applications": false,
+       "innovation": false,
+       "ai": true,
+       "projectManagement": true
+      },
+      "by": {
+       "oid": "oid-bea",
+       "name": "Bea Lin"
+      },
+      "at": "2026-01-05T09:00:33.000Z"
+     }
+    },
+    "followUps": [],
+    "visibleAnswers": {
+     "sec.phi": {
+      "value": {
+       "value": false
+      },
+      "publishedAt": "2026-01-05T09:00:13.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.priorities": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.problem": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.category": {
+      "value": "incremental",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.quality": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.safety": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.patientExperience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.providerExperience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.capex": {
+      "value": {
+       "amount": 5000,
+       "currency": "USD"
+      },
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.opex": {
+      "value": {
+       "amount": 5000,
+       "currency": "USD"
+      },
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.savings": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.revenue": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.commercialization": {
+      "value": "external",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.costOfDelay": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.alternatives": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.integrations": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.archAlignment": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.scalability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.techDebt": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.dataRequirements": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.workflowImpact": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.experience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.behaviorChange": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.reliability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.vendorLockIn": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.existingServiceScope": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.selfHosted": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.hasAgreement": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.existingSolution": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.requiresDesign": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.newNonPublicDataAccess": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.isApplication": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.hasIntegration": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.featureWorkOnUniversityApps": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.newProductInvention": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.healthSystemValue": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.externalAndInternal": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.marketPotential": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.usesAI": {
+      "value": true,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.estimatedHours": {
+      "value": 10,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.aiReliance": {
+      "value": {
+       "value": false
+      },
+      "publishedAt": "2026-01-05T09:00:24.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.regulatoryTrends": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.areas": {
+      "value": {
+       "selected": [
+        "it"
+       ]
+      },
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.relativePriority": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.evidence": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.populationHealth": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.equity": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.roi": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.unitEconomics": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.effort": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.maturity": {
+      "value": "prototype",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.infrastructure": {
+      "value": {
+       "selected": [
+        "cloud"
+       ]
+      },
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.delivery": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.unprovenTech": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.performance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.adverseOutcomes": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.misuse": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.adoptionResistance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.changeMgmt": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.financial": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.riskClass": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.regulatory": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.dataClassification": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.legalComplexity": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.auditability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.aiExplainability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.training": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.adoptionLikelihood": {
+      "value": "high",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.pilotData": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.support": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.ownership": {
+      "value": "it",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.maintenance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.dr": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     }
+    },
+    "answerMeta": {
+     "sec.phi": {
+      "source": "carriedConfirmed",
+      "carriedFrom": false,
+      "carriedFromQuestionId": "basics.involvesPHI",
+      "confirmedBy": "Bea Lin",
+      "confirmedAt": "2026-01-05T09:00:13.000Z"
+     },
+     "risk.aiReliance": {
+      "source": "carriedConfirmed",
+      "carriedFrom": false,
+      "carriedFromQuestionId": "basics.usesAI",
+      "confirmedBy": "Bea Lin",
+      "confirmedAt": "2026-01-05T09:00:24.000Z"
+     }
+    },
+    "routing": {
+     "results": [
+      {
+       "domain": "security",
+       "domainLabel": "Security",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "routed",
+       "reason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.existingServiceScope"
+         },
+         "actual": false,
+         "result": false,
+         "label": "The work is within the scope of an existing service",
+         "path": [
+          "Not: The work is within the scope of an existing service"
+         ]
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": true,
+       "finalReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)"
+      },
+      {
+       "domain": "compliance",
+       "domainLabel": "Compliance",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "The work is within the scope of an existing service, or the solution is not self hosted. (\\"Will the solution be self hosted?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.selfHosted"
+         },
+         "actual": false,
+         "result": false,
+         "label": "The solution is self hosted",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "The work is within the scope of an existing service, or the solution is not self hosted. (\\"Will the solution be self hosted?\\" is No)"
+      },
+      {
+       "domain": "legal",
+       "domainLabel": "Legal",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "The work is within the scope of an existing service, or there is no agreement. (\\"Is there an agreement (contract) involved?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.hasAgreement"
+         },
+         "actual": false,
+         "result": false,
+         "label": "There is an agreement",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "The work is within the scope of an existing service, or there is no agreement. (\\"Is there an agreement (contract) involved?\\" is No)"
+      },
+      {
+       "domain": "architecture",
+       "domainLabel": "Architecture",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "There is an existing solution, or the work does not require design. (\\"Does this work require design?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.requiresDesign"
+         },
+         "actual": false,
+         "result": false,
+         "label": "The work requires design",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "There is an existing solution, or the work does not require design. (\\"Does this work require design?\\" is No)"
+      },
+      {
+       "domain": "data",
+       "domainLabel": "Data",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "The work does not read or write non-public data beyond existing access. (\\"Will this read or write non-public data beyond any access that already exists?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.newNonPublicDataAccess"
+         },
+         "actual": false,
+         "result": false,
+         "label": "New read or write access to non-public data",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "The work does not read or write non-public data beyond existing access. (\\"Will this read or write non-public data beyond any access that already exists?\\" is No)"
+      },
+      {
+       "domain": "applications",
+       "domainLabel": "Applications / Portfolio",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "It is not an application, has no integration, and has no feature work on university applications. (\\"Is this an application?\\" is No; \\"Does this have an integration?\\" is No; \\"Is there feature work on university applications?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.isApplication"
+         },
+         "actual": false,
+         "result": false,
+         "label": "It is an application",
+         "path": []
+        },
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.hasIntegration"
+         },
+         "actual": false,
+         "result": false,
+         "label": "It has an integration",
+         "path": []
+        },
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.featureWorkOnUniversityApps"
+         },
+         "actual": false,
+         "result": false,
+         "label": "It has feature work on university applications",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "It is not an application, has no integration, and has no feature work on university applications. (\\"Is this an application?\\" is No; \\"Does this have an integration?\\" is No; \\"Is there feature work on university applications?\\" is No)"
+      },
+      {
+       "domain": "innovation",
+       "domainLabel": "Innovation",
+       "mode": "manual",
+       "pass": 1,
+       "computed": "awaitingDecision",
+       "reason": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason. Facts to consider: Is this a new product invention?; Does it have health system value?; Is it external and internal?; Does it have market introduction potential?.",
+       "trace": [],
+       "missingFacts": [],
+       "factLabels": [
+        "Is this a new product invention?",
+        "Does it have health system value?",
+        "Is it external and internal?",
+        "Does it have market introduction potential?"
+       ],
+       "final": false,
+       "finalReason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement.",
+       "notice": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason.",
+       "manualDecision": {
+        "routed": false,
+        "reason": "Not a new product; a service improvement.",
+        "by": "Bea Lin",
+        "at": "2026-01-05T09:00:30.000Z"
+       }
+      },
+      {
+       "domain": "ai",
+       "domainLabel": "AI",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "routed",
+       "reason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.usesAI"
+         },
+         "actual": true,
+         "result": true,
+         "label": "The solution is anticipated to use artificial intelligence",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": true,
+       "finalReason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)"
+      },
+      {
+       "domain": "projectManagement",
+       "domainLabel": "Project Management",
+       "mode": "computed",
+       "pass": 2,
+       "computed": "routed",
+       "reason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))",
+       "trace": [
+        {
+         "op": "gte",
+         "ref": {
+          "fact": "routing.otherDomainsRouted"
+         },
+         "operand": 2,
+         "actual": 2,
+         "result": true,
+         "label": "Two or more other domains are routed",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": true,
+       "finalReason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))"
+      }
+     ],
+     "computedAt": "2026-01-05T09:00:36.000Z"
+    },
+    "manualDecisions": {
+     "innovation": {
+      "routed": false,
+      "reason": "Not a new product; a service improvement.",
+      "by": "Bea Lin",
+      "at": "2026-01-05T09:00:30.000Z"
+     }
+    },
+    "misrouteFlags": [],
+    "domainReviews": [
+     {
+      "domain": "ai",
+      "status": "awaiting",
+      "openedAt": "2026-01-05T09:00:36.000Z",
+      "version": 0
+     },
+     {
+      "domain": "projectManagement",
+      "status": "awaiting",
+      "openedAt": "2026-01-05T09:00:36.000Z",
+      "version": 0
+     },
+     {
+      "domain": "security",
+      "status": "awaiting",
+      "openedAt": "2026-01-05T09:00:36.000Z",
+      "version": 0
+     }
+    ]
+   }
+  }
+ },
+ "owner request": {
+  "status": 200,
+  "body": {
+   "audience": "submitter",
+   "version": 11,
+   "definitionVersion": 1,
+   "editableViewIds": [],
+   "actions": [
+    {
+     "transitionId": "submit",
+     "label": "Send",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Send\\" is not available while the request is in \\"In domain review\\". It applies to: Draft."
+     ],
+     "reason": "none"
+    },
+    {
+     "transitionId": "withdraw",
+     "label": "Withdraw",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Withdraw\\" is not available while the request is in \\"In domain review\\". It applies to: Draft."
+     ],
+     "reason": "optional"
+    },
+    {
+     "transitionId": "respondInfo",
+     "label": "Send my answers",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Send my answers\\" is not available while the request is in \\"In domain review\\". It applies to: Waiting for you."
+     ],
+     "reason": "none"
+    }
+   ],
+   "view": {
+    "id": "H0000000000000000000000002",
+    "reference": "INN-2026-0001",
+    "title": "Automated discharge reminders",
+    "typeId": "innovation",
+    "stage": {
+     "id": "domainReview",
+     "label": "In domain review"
+    },
+    "whatHappensNext": "Each IT domain that applies reviews your idea and signs off.",
+    "stageStrip": [
+     {
+      "id": "draft",
+      "label": "Draft",
+      "state": "done"
+     },
+     {
+      "id": "triage",
+      "label": "With a business analyst",
+      "state": "done"
+     },
+     {
+      "id": "moreInfo",
+      "label": "Waiting for you",
+      "state": "done"
+     },
+     {
+      "id": "assessment",
+      "label": "Being assessed",
+      "state": "done"
+     },
+     {
+      "id": "domainReview",
+      "label": "In domain review",
+      "state": "current"
+     },
+     {
+      "id": "governance",
+      "label": "With governance",
+      "state": "upcoming"
+     }
+    ],
+    "owner": {
+     "name": "Sam Ortiz"
+    },
+    "answers": {
+     "basics.title": {
+      "value": "Automated discharge reminders"
+     },
+     "basics.description": {
+      "value": "Send a text message to patients the day before their post-discharge appointment."
+     },
+     "basics.beneficiaries": {
+      "value": "Discharged patients and the clinic staff who call them."
+     },
+     "basics.usesAI": {
+      "value": false
+     },
+     "basics.involvesPHI": {
+      "value": false
+     },
+     "strat.priorities": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "strat.problem": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "strat.sponsor": {
+      "value": {
+       "displayName": "Pat Example",
+       "manual": true
+      }
+     },
+     "strat.regulatoryTrends": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "strat.areas": {
+      "value": {
+       "selected": [
+        "it"
+       ]
+      }
+     },
+     "strat.category": {
+      "value": "incremental"
+     },
+     "strat.relativePriority": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.evidence": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.quality": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.safety": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.patientExperience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.providerExperience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.populationHealth": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.equity": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.capex": {
+      "value": {
+       "amount": 5000,
+       "currency": "USD"
+      }
+     },
+     "fin.opex": {
+      "value": {
+       "amount": 5000,
+       "currency": "USD"
+      }
+     },
+     "fin.savings": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.revenue": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.roi": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.unitEconomics": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.commercialization": {
+      "value": "external"
+     },
+     "fin.costOfDelay": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.alternatives": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.effort": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.maturity": {
+      "value": "prototype"
+     },
+     "tech.integrations": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.archAlignment": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.scalability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.techDebt": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.infrastructure": {
+      "value": {
+       "selected": [
+        "cloud"
+       ]
+      }
+     },
+     "tech.dataRequirements": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.delivery": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.unprovenTech": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.performance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.adverseOutcomes": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.misuse": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.aiReliance": {
+      "value": {
+       "value": false
+      }
+     },
+     "risk.adoptionResistance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.changeMgmt": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.financial": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.phi": {
+      "value": {
+       "value": false
+      }
+     },
+     "sec.riskClass": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.regulatory": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.dataClassification": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.legalComplexity": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.auditability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.workflowImpact": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.experience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.training": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.behaviorChange": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.adoptionLikelihood": {
+      "value": "high"
+     },
+     "ux.pilotData": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.support": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.ownership": {
+      "value": "it"
+     },
+     "ops.maintenance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.reliability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.dr": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.vendorLockIn": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fact.existingServiceScope": {
+      "value": false
+     },
+     "fact.selfHosted": {
+      "value": false
+     },
+     "fact.hasAgreement": {
+      "value": false
+     },
+     "fact.existingSolution": {
+      "value": false
+     },
+     "fact.requiresDesign": {
+      "value": false
+     },
+     "fact.newNonPublicDataAccess": {
+      "value": false
+     },
+     "fact.isApplication": {
+      "value": false
+     },
+     "fact.hasIntegration": {
+      "value": false
+     },
+     "fact.featureWorkOnUniversityApps": {
+      "value": false
+     },
+     "fact.newProductInvention": {
+      "value": false
+     },
+     "fact.healthSystemValue": {
+      "value": false
+     },
+     "fact.externalAndInternal": {
+      "value": false
+     },
+     "fact.marketPotential": {
+      "value": false
+     },
+     "fact.usesAI": {
+      "value": true
+     },
+     "fact.estimatedHours": {
+      "value": 10
+     }
+    },
+    "routing": [
+     {
+      "domain": "security",
+      "label": "Security",
+      "routed": true,
+      "reason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)"
+     },
+     {
+      "domain": "compliance",
+      "label": "Compliance",
+      "routed": false,
+      "reason": "The work is within the scope of an existing service, or the solution is not self hosted. (\\"Will the solution be self hosted?\\" is No)"
+     },
+     {
+      "domain": "legal",
+      "label": "Legal",
+      "routed": false,
+      "reason": "The work is within the scope of an existing service, or there is no agreement. (\\"Is there an agreement (contract) involved?\\" is No)"
+     },
+     {
+      "domain": "architecture",
+      "label": "Architecture",
+      "routed": false,
+      "reason": "There is an existing solution, or the work does not require design. (\\"Does this work require design?\\" is No)"
+     },
+     {
+      "domain": "data",
+      "label": "Data",
+      "routed": false,
+      "reason": "The work does not read or write non-public data beyond existing access. (\\"Will this read or write non-public data beyond any access that already exists?\\" is No)"
+     },
+     {
+      "domain": "applications",
+      "label": "Applications / Portfolio",
+      "routed": false,
+      "reason": "It is not an application, has no integration, and has no feature work on university applications. (\\"Is this an application?\\" is No; \\"Does this have an integration?\\" is No; \\"Is there feature work on university applications?\\" is No)"
+     },
+     {
+      "domain": "innovation",
+      "label": "Innovation",
+      "routed": false,
+      "reason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement."
+     },
+     {
+      "domain": "ai",
+      "label": "AI",
+      "routed": true,
+      "reason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)"
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "routed": true,
+      "reason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))"
+     }
+    ],
+    "resolvedMisrouteFlags": [],
+    "domainReviews": [
+     {
+      "domain": "ai",
+      "label": "AI",
+      "status": "awaiting"
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "status": "awaiting"
+     },
+     {
+      "domain": "security",
+      "label": "Security",
+      "status": "awaiting"
+     }
+    ],
+    "scores": [],
+    "attachments": [],
+    "history": [
+     {
+      "id": "H0000000000000000000000003",
+      "at": "2026-01-05T09:00:02.000Z",
+      "actor": "Sam Ortiz",
+      "action": "created",
+      "label": "created",
+      "toStage": "draft"
+     },
+     {
+      "id": "H0000000000000000000000005",
+      "at": "2026-01-05T09:00:08.000Z",
+      "actor": "Sam Ortiz",
+      "action": "submit",
+      "label": "Send",
+      "fromStage": "draft",
+      "toStage": "triage"
+     },
+     {
+      "id": "H0000000000000000000000008",
+      "at": "2026-01-05T09:00:19.000Z",
+      "actor": "Bea Lin",
+      "action": "startAssessment",
+      "label": "Start assessment",
+      "fromStage": "triage",
+      "toStage": "assessment"
+     },
+     {
+      "id": "H000000000000000000000000D",
+      "at": "2026-01-05T09:00:36.000Z",
+      "actor": "Bea Lin",
+      "action": "sendToDomains",
+      "label": "Send to domain review",
+      "fromStage": "assessment",
+      "toStage": "domainReview"
+     }
+    ]
+   },
+   "decisionSeen": false
+  }
+ },
+ "security review": {
+  "status": 200,
+  "body": {
+   "submissionId": "H0000000000000000000000002",
+   "reference": "INN-2026-0001",
+   "title": "Automated discharge reminders",
+   "domain": "security",
+   "domainLabel": "Security",
+   "stage": {
+    "id": "domainReview",
+    "label": "In domain review"
+   },
+   "version": 0,
+   "requestVersion": 11,
+   "status": "awaiting",
+   "closed": false,
+   "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+   "openedAt": "2026-01-05T09:00:36.000Z",
+   "assignedToMe": false,
+   "peers": [
+    {
+     "domain": "ai",
+     "label": "AI",
+     "status": "awaiting"
+    },
+    {
+     "domain": "projectManagement",
+     "label": "Project Management",
+     "status": "awaiting"
+    },
+    {
+     "domain": "security",
+     "label": "Security",
+     "status": "awaiting"
+    }
+   ],
+   "flags": [],
+   "actions": {
+    "signOff": {
+     "allowed": true,
+     "reasons": []
+    },
+    "withdrawSignOff": {
+     "allowed": false,
+     "reasons": [
+      "Security has no sign-off to withdraw."
+     ]
+    },
+    "flagMisrouted": {
+     "allowed": true,
+     "reasons": []
+    },
+    "assignToMe": {
+     "allowed": true,
+     "reasons": []
+    }
+   }
+  }
+ },
+ "ai review": {
+  "status": 200,
+  "body": {
+   "submissionId": "H0000000000000000000000002",
+   "reference": "INN-2026-0001",
+   "title": "Automated discharge reminders",
+   "domain": "ai",
+   "domainLabel": "AI",
+   "stage": {
+    "id": "domainReview",
+    "label": "In domain review"
+   },
+   "version": 0,
+   "requestVersion": 11,
+   "status": "awaiting",
+   "closed": false,
+   "routedReason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)",
+   "openedAt": "2026-01-05T09:00:36.000Z",
+   "assignedToMe": false,
+   "peers": [
+    {
+     "domain": "ai",
+     "label": "AI",
+     "status": "awaiting"
+    },
+    {
+     "domain": "projectManagement",
+     "label": "Project Management",
+     "status": "awaiting"
+    },
+    {
+     "domain": "security",
+     "label": "Security",
+     "status": "awaiting"
+    }
+   ],
+   "flags": [],
+   "actions": {
+    "signOff": {
+     "allowed": false,
+     "reasons": [
+      "Only a AI reviewer can do this."
+     ]
+    },
+    "withdrawSignOff": {
+     "allowed": false,
+     "reasons": [
+      "Only a AI reviewer can do this."
+     ]
+    },
+    "flagMisrouted": {
+     "allowed": false,
+     "reasons": [
+      "Only a reviewer of this domain can flag the request."
+     ]
+    },
+    "assignToMe": {
+     "allowed": false,
+     "reasons": [
+      "Only a reviewer of this domain can take this review."
+     ]
+    }
+   }
+  }
+ },
+ "security queue": {
+  "status": 200,
+  "body": {
+   "items": [
+    {
+     "id": "H0000000000000000000000002",
+     "typeId": "innovation",
+     "reference": "INN-2026-0001",
+     "title": "Automated discharge reminders",
+     "submitterName": "Sam Ortiz",
+     "stage": {
+      "id": "domainReview",
+      "label": "In domain review"
+     },
+     "domain": "security",
+     "reviewStatus": "awaiting",
+     "assignedToMe": false,
+     "openedAt": "2026-01-05T09:00:36.000Z",
+     "ageDays": 0,
+     "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+     "updatedAt": "2026-01-05T09:00:36.000Z"
+    }
+   ],
+   "total": 1,
+   "typeId": "innovation",
+   "domain": {
+    "id": "security",
+    "label": "Security"
+   },
+   "status": "awaiting",
+   "counts": {
+    "awaiting": 1,
+    "needsReReview": 0,
+    "signedOff": 0
+   }
+  }
+ },
+ "early governance": {
+  "status": 409,
+  "body": {
+   "error": {
+    "code": "REQUIREMENT_UNMET",
+    "message": "Security has not signed off yet.",
+    "blockedBy": [
+     "Security has not signed off yet.",
+     "AI has not signed off yet.",
+     "Project Management has not signed off yet."
+    ]
+   }
+  }
+ },
+ "security assign": {
+  "status": 200,
+  "body": {
+   "review": {
+    "submissionId": "H0000000000000000000000002",
+    "reference": "INN-2026-0001",
+    "title": "Automated discharge reminders",
+    "domain": "security",
+    "domainLabel": "Security",
+    "stage": {
+     "id": "domainReview",
+     "label": "In domain review"
+    },
+    "version": 1,
+    "requestVersion": 11,
+    "status": "awaiting",
+    "closed": false,
+    "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+    "openedAt": "2026-01-05T09:00:36.000Z",
+    "assignee": {
+     "oid": "oid-dana",
+     "name": "Dana Cho"
+    },
+    "assignedToMe": true,
+    "peers": [
+     {
+      "domain": "ai",
+      "label": "AI",
+      "status": "awaiting"
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "status": "awaiting"
+     },
+     {
+      "domain": "security",
+      "label": "Security",
+      "status": "awaiting"
+     }
+    ],
+    "flags": [],
+    "actions": {
+     "signOff": {
+      "allowed": true,
+      "reasons": []
+     },
+     "withdrawSignOff": {
+      "allowed": false,
+      "reasons": [
+       "Security has no sign-off to withdraw."
+      ]
+     },
+     "flagMisrouted": {
+      "allowed": true,
+      "reasons": []
+     },
+     "assignToMe": {
+      "allowed": true,
+      "reasons": []
+     }
+    }
+   }
+  }
+ },
+ "ai sign-off": {
+  "status": 200,
+  "body": {
+   "review": {
+    "submissionId": "H0000000000000000000000002",
+    "reference": "INN-2026-0001",
+    "title": "Automated discharge reminders",
+    "domain": "ai",
+    "domainLabel": "AI",
+    "stage": {
+     "id": "domainReview",
+     "label": "In domain review"
+    },
+    "version": 1,
+    "requestVersion": 11,
+    "status": "signedOff",
+    "closed": false,
+    "routedReason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)",
+    "openedAt": "2026-01-05T09:00:36.000Z",
+    "signedOff": {
+     "by": "Rae Kim",
+     "at": "2026-01-05T09:00:55.000Z",
+     "comment": "Fine."
+    },
+    "assignedToMe": false,
+    "peers": [
+     {
+      "domain": "ai",
+      "label": "AI",
+      "status": "signedOff",
+      "reviewer": "Rae Kim",
+      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "status": "awaiting"
+     },
+     {
+      "domain": "security",
+      "label": "Security",
+      "status": "awaiting"
+     }
+    ],
+    "flags": [],
+    "actions": {
+     "signOff": {
+      "allowed": false,
+      "reasons": [
+       "AI has already signed off and the answers have not changed since."
+      ]
+     },
+     "withdrawSignOff": {
+      "allowed": true,
+      "reasons": []
+     },
+     "flagMisrouted": {
+      "allowed": true,
+      "reasons": []
+     },
+     "assignToMe": {
+      "allowed": true,
+      "reasons": []
+     }
+    }
+   }
+  }
+ },
+ "projectManagement sign-off": {
+  "status": 200,
+  "body": {
+   "review": {
+    "submissionId": "H0000000000000000000000002",
+    "reference": "INN-2026-0001",
+    "title": "Automated discharge reminders",
+    "domain": "projectManagement",
+    "domainLabel": "Project Management",
+    "stage": {
+     "id": "domainReview",
+     "label": "In domain review"
+    },
+    "version": 1,
+    "requestVersion": 11,
+    "status": "signedOff",
+    "closed": false,
+    "routedReason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))",
+    "openedAt": "2026-01-05T09:00:36.000Z",
+    "signedOff": {
+     "by": "Lee Ortiz",
+     "at": "2026-01-05T09:00:58.000Z",
+     "comment": "Fine."
+    },
+    "assignedToMe": false,
+    "peers": [
+     {
+      "domain": "ai",
+      "label": "AI",
+      "status": "signedOff",
+      "reviewer": "Rae Kim",
+      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "status": "signedOff",
+      "reviewer": "Lee Ortiz",
+      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "security",
+      "label": "Security",
+      "status": "awaiting"
+     }
+    ],
+    "flags": [],
+    "actions": {
+     "signOff": {
+      "allowed": false,
+      "reasons": [
+       "Project Management has already signed off and the answers have not changed since."
+      ]
+     },
+     "withdrawSignOff": {
+      "allowed": true,
+      "reasons": []
+     },
+     "flagMisrouted": {
+      "allowed": true,
+      "reasons": []
+     },
+     "assignToMe": {
+      "allowed": true,
+      "reasons": []
+     }
+    }
+   }
+  }
+ },
+ "security sign-off": {
+  "status": 200,
+  "body": {
+   "review": {
+    "submissionId": "H0000000000000000000000002",
+    "reference": "INN-2026-0001",
+    "title": "Automated discharge reminders",
+    "domain": "security",
+    "domainLabel": "Security",
+    "stage": {
+     "id": "domainReview",
+     "label": "In domain review"
+    },
+    "version": 2,
+    "requestVersion": 11,
+    "status": "signedOff",
+    "closed": false,
+    "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+    "openedAt": "2026-01-05T09:00:36.000Z",
+    "signedOff": {
+     "by": "Dana Cho",
+     "at": "2026-01-05T09:01:01.000Z",
+     "comment": "Fine."
+    },
+    "assignee": {
+     "oid": "oid-dana",
+     "name": "Dana Cho"
+    },
+    "assignedToMe": true,
+    "peers": [
+     {
+      "domain": "ai",
+      "label": "AI",
+      "status": "signedOff",
+      "reviewer": "Rae Kim",
+      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "status": "signedOff",
+      "reviewer": "Lee Ortiz",
+      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "security",
+      "label": "Security",
+      "status": "signedOff",
+      "reviewer": "Dana Cho",
+      "signedOffAt": "2026-01-05T09:01:01.000Z",
+      "comment": "Fine."
+     }
+    ],
+    "flags": [],
+    "actions": {
+     "signOff": {
+      "allowed": false,
+      "reasons": [
+       "Security has already signed off and the answers have not changed since."
+      ]
+     },
+     "withdrawSignOff": {
+      "allowed": true,
+      "reasons": []
+     },
+     "flagMisrouted": {
+      "allowed": true,
+      "reasons": []
+     },
+     "assignToMe": {
+      "allowed": true,
+      "reasons": []
+     }
+    }
+   }
+  }
+ },
+ "security withdraw": {
+  "status": 200,
+  "body": {
+   "review": {
+    "submissionId": "H0000000000000000000000002",
+    "reference": "INN-2026-0001",
+    "title": "Automated discharge reminders",
+    "domain": "security",
+    "domainLabel": "Security",
+    "stage": {
+     "id": "domainReview",
+     "label": "In domain review"
+    },
+    "version": 3,
+    "requestVersion": 11,
+    "status": "awaiting",
+    "closed": false,
+    "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+    "openedAt": "2026-01-05T09:00:36.000Z",
+    "withdrawal": {
+     "reason": "Look again.",
+     "by": "Dana Cho",
+     "at": "2026-01-05T09:01:04.000Z"
+    },
+    "assignee": {
+     "oid": "oid-dana",
+     "name": "Dana Cho"
+    },
+    "assignedToMe": true,
+    "peers": [
+     {
+      "domain": "ai",
+      "label": "AI",
+      "status": "signedOff",
+      "reviewer": "Rae Kim",
+      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "status": "signedOff",
+      "reviewer": "Lee Ortiz",
+      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "security",
+      "label": "Security",
+      "status": "awaiting"
+     }
+    ],
+    "flags": [],
+    "actions": {
+     "signOff": {
+      "allowed": true,
+      "reasons": []
+     },
+     "withdrawSignOff": {
+      "allowed": false,
+      "reasons": [
+       "Security has no sign-off to withdraw."
+      ]
+     },
+     "flagMisrouted": {
+      "allowed": true,
+      "reasons": []
+     },
+     "assignToMe": {
+      "allowed": true,
+      "reasons": []
+     }
+    }
+   }
+  }
+ },
+ "re-sign": {
+  "status": 200,
+  "body": {
+   "review": {
+    "submissionId": "H0000000000000000000000002",
+    "reference": "INN-2026-0001",
+    "title": "Automated discharge reminders",
+    "domain": "security",
+    "domainLabel": "Security",
+    "stage": {
+     "id": "domainReview",
+     "label": "In domain review"
+    },
+    "version": 4,
+    "requestVersion": 11,
+    "status": "signedOff",
+    "closed": false,
+    "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+    "openedAt": "2026-01-05T09:00:36.000Z",
+    "signedOff": {
+     "by": "Dana Cho",
+     "at": "2026-01-05T09:01:07.000Z"
+    },
+    "assignee": {
+     "oid": "oid-dana",
+     "name": "Dana Cho"
+    },
+    "assignedToMe": true,
+    "peers": [
+     {
+      "domain": "ai",
+      "label": "AI",
+      "status": "signedOff",
+      "reviewer": "Rae Kim",
+      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "status": "signedOff",
+      "reviewer": "Lee Ortiz",
+      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "security",
+      "label": "Security",
+      "status": "signedOff",
+      "reviewer": "Dana Cho",
+      "signedOffAt": "2026-01-05T09:01:07.000Z"
+     }
+    ],
+    "flags": [],
+    "actions": {
+     "signOff": {
+      "allowed": false,
+      "reasons": [
+       "Security has already signed off and the answers have not changed since."
+      ]
+     },
+     "withdrawSignOff": {
+      "allowed": true,
+      "reasons": []
+     },
+     "flagMisrouted": {
+      "allowed": true,
+      "reasons": []
+     },
+     "assignToMe": {
+      "allowed": true,
+      "reasons": []
+     }
+    }
+   }
+  }
+ },
+ "to governance": {
+  "status": 200,
+  "body": {
+   "transitionId": "toGovernance",
+   "fromStage": "domainReview",
+   "toStage": "governance",
+   "reference": "INN-2026-0001",
+   "submission": {
+    "audience": "staff",
+    "version": 12,
+    "definitionVersion": 1,
+    "editableViewIds": [
+     "governanceDecision"
+    ],
+    "actions": [
+     {
+      "transitionId": "requestInfo",
+      "label": "Request more information",
+      "allowed": false,
+      "code": "WRONG_STAGE",
+      "reasons": [
+       "\\"Request more information\\" is not available while the request is in \\"With governance\\". It applies to: With a business analyst, Being assessed."
+      ],
+      "reason": "required"
+     },
+     {
+      "transitionId": "startAssessment",
+      "label": "Start assessment",
+      "allowed": false,
+      "code": "WRONG_STAGE",
+      "reasons": [
+       "\\"Start assessment\\" is not available while the request is in \\"With governance\\". It applies to: With a business analyst."
+      ],
+      "reason": "none"
+     },
+     {
+      "transitionId": "backToTriage",
+      "label": "Back to triage",
+      "allowed": false,
+      "code": "WRONG_STAGE",
+      "reasons": [
+       "\\"Back to triage\\" is not available while the request is in \\"With governance\\". It applies to: Being assessed."
+      ],
+      "reason": "required"
+     },
+     {
+      "transitionId": "disqualify",
+      "label": "Disqualify",
+      "allowed": false,
+      "code": "WRONG_STAGE",
+      "reasons": [
+       "\\"Disqualify\\" is not available while the request is in \\"With governance\\". It applies to: With a business analyst, Being assessed."
+      ],
+      "reason": "required"
+     },
+     {
+      "transitionId": "sendToDomains",
+      "label": "Send to domain review",
+      "allowed": false,
+      "code": "WRONG_STAGE",
+      "reasons": [
+       "\\"Send to domain review\\" is not available while the request is in \\"With governance\\". It applies to: Being assessed."
+      ],
+      "reason": "none"
+     },
+     {
+      "transitionId": "backToAssessment",
+      "label": "Back to assessment",
+      "allowed": false,
+      "code": "WRONG_STAGE",
+      "reasons": [
+       "\\"Back to assessment\\" is not available while the request is in \\"With governance\\". It applies to: In domain review."
+      ],
+      "reason": "required"
+     },
+     {
+      "transitionId": "toGovernance",
+      "label": "Send to governance",
+      "allowed": false,
+      "code": "WRONG_STAGE",
+      "reasons": [
+       "\\"Send to governance\\" is not available while the request is in \\"With governance\\". It applies to: In domain review."
+      ],
+      "reason": "none"
+     },
+     {
+      "transitionId": "recordDecision",
+      "label": "Record decision",
+      "allowed": false,
+      "code": "REQUIREMENT_UNMET",
+      "reasons": [
+       "Answer \\"What was the decision?\\" to continue.",
+       "Answer \\"When was the decision made?\\" to continue."
+      ],
+      "reason": "none"
+     }
+    ],
+    "submission": {
+     "id": "H0000000000000000000000002",
+     "typeId": "innovation",
+     "definitionVersion": 1,
+     "reference": "INN-2026-0001",
+     "stage": "governance",
+     "previousStage": "domainReview",
+     "stageEnteredAt": "2026-01-05T09:01:10.000Z",
+     "submitter": {
+      "oid": "oid-sam",
+      "name": "Sam Ortiz",
+      "email": "sam@example.test"
+     },
+     "title": "Automated discharge reminders",
+     "answers": {
+      "basics.title": "Automated discharge reminders",
+      "strat.problem": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "basics.description": "Send a text message to patients the day before their post-discharge appointment.",
+      "basics.beneficiaries": "Discharged patients and the clinic staff who call them.",
+      "strat.sponsor": {
+       "displayName": "Pat Example",
+       "manual": true
+      },
+      "basics.usesAI": false,
+      "basics.involvesPHI": false,
+      "sec.phi": {
+       "value": false
+      },
+      "strat.priorities": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "strat.category": "incremental",
+      "clin.quality": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "clin.safety": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "clin.patientExperience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "clin.providerExperience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "fin.capex": {
+       "amount": 5000,
+       "currency": "USD"
+      },
+      "fin.opex": {
+       "amount": 5000,
+       "currency": "USD"
+      },
+      "fin.savings": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "fin.revenue": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "fin.commercialization": "external",
+      "fin.costOfDelay": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "fin.alternatives": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "tech.integrations": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "tech.archAlignment": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "tech.scalability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "tech.techDebt": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "tech.dataRequirements": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ux.workflowImpact": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ux.experience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ux.behaviorChange": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ops.reliability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ops.vendorLockIn": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "fact.existingServiceScope": false,
+      "fact.selfHosted": false,
+      "fact.hasAgreement": false,
+      "fact.existingSolution": false,
+      "fact.requiresDesign": false,
+      "fact.newNonPublicDataAccess": false,
+      "fact.isApplication": false,
+      "fact.hasIntegration": false,
+      "fact.featureWorkOnUniversityApps": false,
+      "fact.newProductInvention": false,
+      "fact.healthSystemValue": false,
+      "fact.externalAndInternal": false,
+      "fact.marketPotential": false,
+      "fact.usesAI": true,
+      "fact.estimatedHours": 10,
+      "risk.aiReliance": {
+       "value": false
+      },
+      "strat.regulatoryTrends": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "strat.areas": {
+       "selected": [
+        "it"
+       ]
+      },
+      "strat.relativePriority": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "clin.evidence": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "clin.populationHealth": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "clin.equity": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "fin.roi": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "fin.unitEconomics": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "tech.effort": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "tech.maturity": "prototype",
+      "tech.infrastructure": {
+       "selected": [
+        "cloud"
+       ]
+      },
+      "risk.delivery": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "risk.unprovenTech": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "risk.performance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "risk.adverseOutcomes": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "risk.misuse": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "risk.adoptionResistance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "risk.changeMgmt": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "risk.financial": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "sec.riskClass": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "sec.regulatory": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "sec.dataClassification": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "sec.legalComplexity": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "sec.auditability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "sec.aiExplainability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ux.training": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ux.adoptionLikelihood": "high",
+      "ux.pilotData": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ops.support": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ops.ownership": "it",
+      "ops.maintenance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "ops.dr": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "gov.body": "dec"
+     },
+     "version": 12,
+     "createdAt": "2026-01-05T09:00:02.000Z",
+     "updatedAt": "2026-01-05T09:01:10.000Z",
+     "extra": {
+      "routingConfirmation": {
+       "answersHash": "8fce9564f86e8377c277611c2119828b18748ff7a989dd7c95195ba124cb69dd",
+       "finals": {
+        "security": true,
+        "compliance": false,
+        "legal": false,
+        "architecture": false,
+        "data": false,
+        "applications": false,
+        "innovation": false,
+        "ai": true,
+        "projectManagement": true
+       },
+       "by": {
+        "oid": "oid-bea",
+        "name": "Bea Lin"
+       },
+       "at": "2026-01-05T09:00:33.000Z"
+      }
+     },
+     "followUps": [],
+     "visibleAnswers": {
+      "sec.phi": {
+       "value": {
+        "value": false
+       },
+       "publishedAt": "2026-01-05T09:00:13.000Z",
+       "by": "Bea Lin"
+      },
+      "strat.priorities": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "strat.problem": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "strat.category": {
+       "value": "incremental",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "clin.quality": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "clin.safety": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "clin.patientExperience": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "clin.providerExperience": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.capex": {
+       "value": {
+        "amount": 5000,
+        "currency": "USD"
+       },
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.opex": {
+       "value": {
+        "amount": 5000,
+        "currency": "USD"
+       },
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.savings": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.revenue": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.commercialization": {
+       "value": "external",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.costOfDelay": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.alternatives": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "tech.integrations": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "tech.archAlignment": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "tech.scalability": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "tech.techDebt": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "tech.dataRequirements": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "ux.workflowImpact": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "ux.experience": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "ux.behaviorChange": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "ops.reliability": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "ops.vendorLockIn": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.existingServiceScope": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.selfHosted": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.hasAgreement": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.existingSolution": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.requiresDesign": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.newNonPublicDataAccess": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.isApplication": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.hasIntegration": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.featureWorkOnUniversityApps": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.newProductInvention": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.healthSystemValue": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.externalAndInternal": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.marketPotential": {
+       "value": false,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.usesAI": {
+       "value": true,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "fact.estimatedHours": {
+       "value": 10,
+       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.aiReliance": {
+       "value": {
+        "value": false
+       },
+       "publishedAt": "2026-01-05T09:00:24.000Z",
+       "by": "Bea Lin"
+      },
+      "strat.regulatoryTrends": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "strat.areas": {
+       "value": {
+        "selected": [
+         "it"
+        ]
+       },
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "strat.relativePriority": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "clin.evidence": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "clin.populationHealth": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "clin.equity": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.roi": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "fin.unitEconomics": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "tech.effort": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "tech.maturity": {
+       "value": "prototype",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "tech.infrastructure": {
+       "value": {
+        "selected": [
+         "cloud"
+        ]
+       },
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.delivery": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.unprovenTech": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.performance": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.adverseOutcomes": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.misuse": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.adoptionResistance": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.changeMgmt": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "risk.financial": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "sec.riskClass": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "sec.regulatory": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "sec.dataClassification": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "sec.legalComplexity": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "sec.auditability": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "sec.aiExplainability": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "ux.training": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "ux.adoptionLikelihood": {
+       "value": "high",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "ux.pilotData": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "ops.support": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "ops.ownership": {
+       "value": "it",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "ops.maintenance": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      },
+      "ops.dr": {
+       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "by": "Bea Lin"
+      }
+     },
+     "answerMeta": {
+      "sec.phi": {
+       "source": "carriedConfirmed",
+       "carriedFrom": false,
+       "carriedFromQuestionId": "basics.involvesPHI",
+       "confirmedBy": "Bea Lin",
+       "confirmedAt": "2026-01-05T09:00:13.000Z"
+      },
+      "risk.aiReliance": {
+       "source": "carriedConfirmed",
+       "carriedFrom": false,
+       "carriedFromQuestionId": "basics.usesAI",
+       "confirmedBy": "Bea Lin",
+       "confirmedAt": "2026-01-05T09:00:24.000Z"
+      }
+     },
+     "routing": {
+      "results": [
+       {
+        "domain": "security",
+        "domainLabel": "Security",
+        "mode": "computed",
+        "pass": 1,
+        "computed": "routed",
+        "reason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+        "trace": [
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.existingServiceScope"
+          },
+          "actual": false,
+          "result": false,
+          "label": "The work is within the scope of an existing service",
+          "path": [
+           "Not: The work is within the scope of an existing service"
+          ]
+         }
+        ],
+        "missingFacts": [],
+        "factLabels": [],
+        "final": true,
+        "finalReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)"
+       },
+       {
+        "domain": "compliance",
+        "domainLabel": "Compliance",
+        "mode": "computed",
+        "pass": 1,
+        "computed": "notRouted",
+        "reason": "The work is within the scope of an existing service, or the solution is not self hosted. (\\"Will the solution be self hosted?\\" is No)",
+        "trace": [
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.selfHosted"
+          },
+          "actual": false,
+          "result": false,
+          "label": "The solution is self hosted",
+          "path": []
+         }
+        ],
+        "missingFacts": [],
+        "factLabels": [],
+        "final": false,
+        "finalReason": "The work is within the scope of an existing service, or the solution is not self hosted. (\\"Will the solution be self hosted?\\" is No)"
+       },
+       {
+        "domain": "legal",
+        "domainLabel": "Legal",
+        "mode": "computed",
+        "pass": 1,
+        "computed": "notRouted",
+        "reason": "The work is within the scope of an existing service, or there is no agreement. (\\"Is there an agreement (contract) involved?\\" is No)",
+        "trace": [
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.hasAgreement"
+          },
+          "actual": false,
+          "result": false,
+          "label": "There is an agreement",
+          "path": []
+         }
+        ],
+        "missingFacts": [],
+        "factLabels": [],
+        "final": false,
+        "finalReason": "The work is within the scope of an existing service, or there is no agreement. (\\"Is there an agreement (contract) involved?\\" is No)"
+       },
+       {
+        "domain": "architecture",
+        "domainLabel": "Architecture",
+        "mode": "computed",
+        "pass": 1,
+        "computed": "notRouted",
+        "reason": "There is an existing solution, or the work does not require design. (\\"Does this work require design?\\" is No)",
+        "trace": [
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.requiresDesign"
+          },
+          "actual": false,
+          "result": false,
+          "label": "The work requires design",
+          "path": []
+         }
+        ],
+        "missingFacts": [],
+        "factLabels": [],
+        "final": false,
+        "finalReason": "There is an existing solution, or the work does not require design. (\\"Does this work require design?\\" is No)"
+       },
+       {
+        "domain": "data",
+        "domainLabel": "Data",
+        "mode": "computed",
+        "pass": 1,
+        "computed": "notRouted",
+        "reason": "The work does not read or write non-public data beyond existing access. (\\"Will this read or write non-public data beyond any access that already exists?\\" is No)",
+        "trace": [
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.newNonPublicDataAccess"
+          },
+          "actual": false,
+          "result": false,
+          "label": "New read or write access to non-public data",
+          "path": []
+         }
+        ],
+        "missingFacts": [],
+        "factLabels": [],
+        "final": false,
+        "finalReason": "The work does not read or write non-public data beyond existing access. (\\"Will this read or write non-public data beyond any access that already exists?\\" is No)"
+       },
+       {
+        "domain": "applications",
+        "domainLabel": "Applications / Portfolio",
+        "mode": "computed",
+        "pass": 1,
+        "computed": "notRouted",
+        "reason": "It is not an application, has no integration, and has no feature work on university applications. (\\"Is this an application?\\" is No; \\"Does this have an integration?\\" is No; \\"Is there feature work on university applications?\\" is No)",
+        "trace": [
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.isApplication"
+          },
+          "actual": false,
+          "result": false,
+          "label": "It is an application",
+          "path": []
+         },
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.hasIntegration"
+          },
+          "actual": false,
+          "result": false,
+          "label": "It has an integration",
+          "path": []
+         },
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.featureWorkOnUniversityApps"
+          },
+          "actual": false,
+          "result": false,
+          "label": "It has feature work on university applications",
+          "path": []
+         }
+        ],
+        "missingFacts": [],
+        "factLabels": [],
+        "final": false,
+        "finalReason": "It is not an application, has no integration, and has no feature work on university applications. (\\"Is this an application?\\" is No; \\"Does this have an integration?\\" is No; \\"Is there feature work on university applications?\\" is No)"
+       },
+       {
+        "domain": "innovation",
+        "domainLabel": "Innovation",
+        "mode": "manual",
+        "pass": 1,
+        "computed": "awaitingDecision",
+        "reason": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason. Facts to consider: Is this a new product invention?; Does it have health system value?; Is it external and internal?; Does it have market introduction potential?.",
+        "trace": [],
+        "missingFacts": [],
+        "factLabels": [
+         "Is this a new product invention?",
+         "Does it have health system value?",
+         "Is it external and internal?",
+         "Does it have market introduction potential?"
+        ],
+        "final": false,
+        "finalReason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement.",
+        "notice": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason.",
+        "manualDecision": {
+         "routed": false,
+         "reason": "Not a new product; a service improvement.",
+         "by": "Bea Lin",
+         "at": "2026-01-05T09:00:30.000Z"
+        }
+       },
+       {
+        "domain": "ai",
+        "domainLabel": "AI",
+        "mode": "computed",
+        "pass": 1,
+        "computed": "routed",
+        "reason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)",
+        "trace": [
+         {
+          "op": "isTrue",
+          "ref": {
+           "answer": "fact.usesAI"
+          },
+          "actual": true,
+          "result": true,
+          "label": "The solution is anticipated to use artificial intelligence",
+          "path": []
+         }
+        ],
+        "missingFacts": [],
+        "factLabels": [],
+        "final": true,
+        "finalReason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)"
+       },
+       {
+        "domain": "projectManagement",
+        "domainLabel": "Project Management",
+        "mode": "computed",
+        "pass": 2,
+        "computed": "routed",
+        "reason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))",
+        "trace": [
+         {
+          "op": "gte",
+          "ref": {
+           "fact": "routing.otherDomainsRouted"
+          },
+          "operand": 2,
+          "actual": 2,
+          "result": true,
+          "label": "Two or more other domains are routed",
+          "path": []
+         }
+        ],
+        "missingFacts": [],
+        "factLabels": [],
+        "final": true,
+        "finalReason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))"
+       }
+      ],
+      "computedAt": "2026-01-05T09:00:36.000Z"
+     },
+     "manualDecisions": {
+      "innovation": {
+       "routed": false,
+       "reason": "Not a new product; a service improvement.",
+       "by": "Bea Lin",
+       "at": "2026-01-05T09:00:30.000Z"
+      }
+     },
+     "misrouteFlags": [],
+     "domainReviews": [
+      {
+       "domain": "ai",
+       "status": "signedOff",
+       "openedAt": "2026-01-05T09:00:36.000Z",
+       "signedOffBy": "Rae Kim",
+       "signedOffByOid": "oid-rae",
+       "signedOffAt": "2026-01-05T09:00:55.000Z",
+       "answersHash": "523d434b2e88283b22bf82d21a34fef13847471a7aebdf5ae23625d5e848180d",
+       "comment": "Fine.",
+       "version": 1
+      },
+      {
+       "domain": "projectManagement",
+       "status": "signedOff",
+       "openedAt": "2026-01-05T09:00:36.000Z",
+       "signedOffBy": "Lee Ortiz",
+       "signedOffByOid": "oid-lee",
+       "signedOffAt": "2026-01-05T09:00:58.000Z",
+       "answersHash": "523d434b2e88283b22bf82d21a34fef13847471a7aebdf5ae23625d5e848180d",
+       "comment": "Fine.",
+       "version": 1
+      },
+      {
+       "domain": "security",
+       "status": "signedOff",
+       "openedAt": "2026-01-05T09:00:36.000Z",
+       "assignee": {
+        "oid": "oid-dana",
+        "name": "Dana Cho",
+        "at": "2026-01-05T09:00:52.000Z"
+       },
+       "signedOffBy": "Dana Cho",
+       "signedOffByOid": "oid-dana",
+       "signedOffAt": "2026-01-05T09:01:07.000Z",
+       "answersHash": "523d434b2e88283b22bf82d21a34fef13847471a7aebdf5ae23625d5e848180d",
+       "version": 4
+      }
+     ]
+    }
+   }
+  }
+ },
+ "after, staff": {
+  "status": 200,
+  "body": {
+   "audience": "staff",
+   "version": 12,
+   "definitionVersion": 1,
+   "editableViewIds": [
+    "governanceDecision"
+   ],
+   "actions": [
+    {
+     "transitionId": "requestInfo",
+     "label": "Request more information",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Request more information\\" is not available while the request is in \\"With governance\\". It applies to: With a business analyst, Being assessed."
+     ],
+     "reason": "required"
+    },
+    {
+     "transitionId": "startAssessment",
+     "label": "Start assessment",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Start assessment\\" is not available while the request is in \\"With governance\\". It applies to: With a business analyst."
+     ],
+     "reason": "none"
+    },
+    {
+     "transitionId": "backToTriage",
+     "label": "Back to triage",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Back to triage\\" is not available while the request is in \\"With governance\\". It applies to: Being assessed."
+     ],
+     "reason": "required"
+    },
+    {
+     "transitionId": "disqualify",
+     "label": "Disqualify",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Disqualify\\" is not available while the request is in \\"With governance\\". It applies to: With a business analyst, Being assessed."
+     ],
+     "reason": "required"
+    },
+    {
+     "transitionId": "sendToDomains",
+     "label": "Send to domain review",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Send to domain review\\" is not available while the request is in \\"With governance\\". It applies to: Being assessed."
+     ],
+     "reason": "none"
+    },
+    {
+     "transitionId": "backToAssessment",
+     "label": "Back to assessment",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Back to assessment\\" is not available while the request is in \\"With governance\\". It applies to: In domain review."
+     ],
+     "reason": "required"
+    },
+    {
+     "transitionId": "toGovernance",
+     "label": "Send to governance",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Send to governance\\" is not available while the request is in \\"With governance\\". It applies to: In domain review."
+     ],
+     "reason": "none"
+    },
+    {
+     "transitionId": "recordDecision",
+     "label": "Record decision",
+     "allowed": false,
+     "code": "REQUIREMENT_UNMET",
+     "reasons": [
+      "Answer \\"What was the decision?\\" to continue.",
+      "Answer \\"When was the decision made?\\" to continue."
+     ],
+     "reason": "none"
+    }
+   ],
+   "submission": {
+    "id": "H0000000000000000000000002",
+    "typeId": "innovation",
+    "definitionVersion": 1,
+    "reference": "INN-2026-0001",
+    "stage": "governance",
+    "previousStage": "domainReview",
+    "stageEnteredAt": "2026-01-05T09:01:10.000Z",
+    "submitter": {
+     "oid": "oid-sam",
+     "name": "Sam Ortiz",
+     "email": "sam@example.test"
+    },
+    "title": "Automated discharge reminders",
+    "answers": {
+     "basics.title": "Automated discharge reminders",
+     "strat.problem": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "basics.description": "Send a text message to patients the day before their post-discharge appointment.",
+     "basics.beneficiaries": "Discharged patients and the clinic staff who call them.",
+     "strat.sponsor": {
+      "displayName": "Pat Example",
+      "manual": true
+     },
+     "basics.usesAI": false,
+     "basics.involvesPHI": false,
+     "sec.phi": {
+      "value": false
+     },
+     "strat.priorities": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "strat.category": "incremental",
+     "clin.quality": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.safety": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.patientExperience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.providerExperience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.capex": {
+      "amount": 5000,
+      "currency": "USD"
+     },
+     "fin.opex": {
+      "amount": 5000,
+      "currency": "USD"
+     },
+     "fin.savings": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.revenue": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.commercialization": "external",
+     "fin.costOfDelay": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.alternatives": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.integrations": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.archAlignment": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.scalability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.techDebt": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.dataRequirements": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.workflowImpact": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.experience": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.behaviorChange": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.reliability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.vendorLockIn": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fact.existingServiceScope": false,
+     "fact.selfHosted": false,
+     "fact.hasAgreement": false,
+     "fact.existingSolution": false,
+     "fact.requiresDesign": false,
+     "fact.newNonPublicDataAccess": false,
+     "fact.isApplication": false,
+     "fact.hasIntegration": false,
+     "fact.featureWorkOnUniversityApps": false,
+     "fact.newProductInvention": false,
+     "fact.healthSystemValue": false,
+     "fact.externalAndInternal": false,
+     "fact.marketPotential": false,
+     "fact.usesAI": true,
+     "fact.estimatedHours": 10,
+     "risk.aiReliance": {
+      "value": false
+     },
+     "strat.regulatoryTrends": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "strat.areas": {
+      "selected": [
+       "it"
+      ]
+     },
+     "strat.relativePriority": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.evidence": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.populationHealth": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "clin.equity": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.roi": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "fin.unitEconomics": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.effort": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "tech.maturity": "prototype",
+     "tech.infrastructure": {
+      "selected": [
+       "cloud"
+      ]
+     },
+     "risk.delivery": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.unprovenTech": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.performance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.adverseOutcomes": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.misuse": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.adoptionResistance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.changeMgmt": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "risk.financial": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.riskClass": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.regulatory": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.dataClassification": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.legalComplexity": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.auditability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "sec.aiExplainability": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.training": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ux.adoptionLikelihood": "high",
+     "ux.pilotData": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.support": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.ownership": "it",
+     "ops.maintenance": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "ops.dr": "A made-up answer written for sample data. It describes no real person, system or patient.",
+     "gov.body": "dec"
+    },
+    "version": 12,
+    "createdAt": "2026-01-05T09:00:02.000Z",
+    "updatedAt": "2026-01-05T09:01:10.000Z",
+    "extra": {
+     "routingConfirmation": {
+      "answersHash": "8fce9564f86e8377c277611c2119828b18748ff7a989dd7c95195ba124cb69dd",
+      "finals": {
+       "security": true,
+       "compliance": false,
+       "legal": false,
+       "architecture": false,
+       "data": false,
+       "applications": false,
+       "innovation": false,
+       "ai": true,
+       "projectManagement": true
+      },
+      "by": {
+       "oid": "oid-bea",
+       "name": "Bea Lin"
+      },
+      "at": "2026-01-05T09:00:33.000Z"
+     }
+    },
+    "followUps": [],
+    "visibleAnswers": {
+     "sec.phi": {
+      "value": {
+       "value": false
+      },
+      "publishedAt": "2026-01-05T09:00:13.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.priorities": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.problem": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.category": {
+      "value": "incremental",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.quality": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.safety": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.patientExperience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.providerExperience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.capex": {
+      "value": {
+       "amount": 5000,
+       "currency": "USD"
+      },
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.opex": {
+      "value": {
+       "amount": 5000,
+       "currency": "USD"
+      },
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.savings": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.revenue": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.commercialization": {
+      "value": "external",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.costOfDelay": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.alternatives": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.integrations": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.archAlignment": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.scalability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.techDebt": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.dataRequirements": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.workflowImpact": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.experience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.behaviorChange": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.reliability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.vendorLockIn": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.existingServiceScope": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.selfHosted": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.hasAgreement": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.existingSolution": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.requiresDesign": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.newNonPublicDataAccess": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.isApplication": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.hasIntegration": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.featureWorkOnUniversityApps": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.newProductInvention": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.healthSystemValue": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.externalAndInternal": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.marketPotential": {
+      "value": false,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.usesAI": {
+      "value": true,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "fact.estimatedHours": {
+      "value": 10,
+      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.aiReliance": {
+      "value": {
+       "value": false
+      },
+      "publishedAt": "2026-01-05T09:00:24.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.regulatoryTrends": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.areas": {
+      "value": {
+       "selected": [
+        "it"
+       ]
+      },
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "strat.relativePriority": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.evidence": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.populationHealth": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "clin.equity": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.roi": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "fin.unitEconomics": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.effort": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.maturity": {
+      "value": "prototype",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "tech.infrastructure": {
+      "value": {
+       "selected": [
+        "cloud"
+       ]
+      },
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.delivery": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.unprovenTech": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.performance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.adverseOutcomes": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.misuse": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.adoptionResistance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.changeMgmt": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "risk.financial": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.riskClass": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.regulatory": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.dataClassification": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.legalComplexity": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.auditability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "sec.aiExplainability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.training": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.adoptionLikelihood": {
+      "value": "high",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ux.pilotData": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.support": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.ownership": {
+      "value": "it",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.maintenance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     },
+     "ops.dr": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
+      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "by": "Bea Lin"
+     }
+    },
+    "answerMeta": {
+     "sec.phi": {
+      "source": "carriedConfirmed",
+      "carriedFrom": false,
+      "carriedFromQuestionId": "basics.involvesPHI",
+      "confirmedBy": "Bea Lin",
+      "confirmedAt": "2026-01-05T09:00:13.000Z"
+     },
+     "risk.aiReliance": {
+      "source": "carriedConfirmed",
+      "carriedFrom": false,
+      "carriedFromQuestionId": "basics.usesAI",
+      "confirmedBy": "Bea Lin",
+      "confirmedAt": "2026-01-05T09:00:24.000Z"
+     }
+    },
+    "routing": {
+     "results": [
+      {
+       "domain": "security",
+       "domainLabel": "Security",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "routed",
+       "reason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.existingServiceScope"
+         },
+         "actual": false,
+         "result": false,
+         "label": "The work is within the scope of an existing service",
+         "path": [
+          "Not: The work is within the scope of an existing service"
+         ]
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": true,
+       "finalReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)"
+      },
+      {
+       "domain": "compliance",
+       "domainLabel": "Compliance",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "The work is within the scope of an existing service, or the solution is not self hosted. (\\"Will the solution be self hosted?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.selfHosted"
+         },
+         "actual": false,
+         "result": false,
+         "label": "The solution is self hosted",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "The work is within the scope of an existing service, or the solution is not self hosted. (\\"Will the solution be self hosted?\\" is No)"
+      },
+      {
+       "domain": "legal",
+       "domainLabel": "Legal",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "The work is within the scope of an existing service, or there is no agreement. (\\"Is there an agreement (contract) involved?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.hasAgreement"
+         },
+         "actual": false,
+         "result": false,
+         "label": "There is an agreement",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "The work is within the scope of an existing service, or there is no agreement. (\\"Is there an agreement (contract) involved?\\" is No)"
+      },
+      {
+       "domain": "architecture",
+       "domainLabel": "Architecture",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "There is an existing solution, or the work does not require design. (\\"Does this work require design?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.requiresDesign"
+         },
+         "actual": false,
+         "result": false,
+         "label": "The work requires design",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "There is an existing solution, or the work does not require design. (\\"Does this work require design?\\" is No)"
+      },
+      {
+       "domain": "data",
+       "domainLabel": "Data",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "The work does not read or write non-public data beyond existing access. (\\"Will this read or write non-public data beyond any access that already exists?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.newNonPublicDataAccess"
+         },
+         "actual": false,
+         "result": false,
+         "label": "New read or write access to non-public data",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "The work does not read or write non-public data beyond existing access. (\\"Will this read or write non-public data beyond any access that already exists?\\" is No)"
+      },
+      {
+       "domain": "applications",
+       "domainLabel": "Applications / Portfolio",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "notRouted",
+       "reason": "It is not an application, has no integration, and has no feature work on university applications. (\\"Is this an application?\\" is No; \\"Does this have an integration?\\" is No; \\"Is there feature work on university applications?\\" is No)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.isApplication"
+         },
+         "actual": false,
+         "result": false,
+         "label": "It is an application",
+         "path": []
+        },
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.hasIntegration"
+         },
+         "actual": false,
+         "result": false,
+         "label": "It has an integration",
+         "path": []
+        },
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.featureWorkOnUniversityApps"
+         },
+         "actual": false,
+         "result": false,
+         "label": "It has feature work on university applications",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": false,
+       "finalReason": "It is not an application, has no integration, and has no feature work on university applications. (\\"Is this an application?\\" is No; \\"Does this have an integration?\\" is No; \\"Is there feature work on university applications?\\" is No)"
+      },
+      {
+       "domain": "innovation",
+       "domainLabel": "Innovation",
+       "mode": "manual",
+       "pass": 1,
+       "computed": "awaitingDecision",
+       "reason": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason. Facts to consider: Is this a new product invention?; Does it have health system value?; Is it external and internal?; Does it have market introduction potential?.",
+       "trace": [],
+       "missingFacts": [],
+       "factLabels": [
+        "Is this a new product invention?",
+        "Does it have health system value?",
+        "Is it external and internal?",
+        "Does it have market introduction potential?"
+       ],
+       "final": false,
+       "finalReason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement.",
+       "notice": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason.",
+       "manualDecision": {
+        "routed": false,
+        "reason": "Not a new product; a service improvement.",
+        "by": "Bea Lin",
+        "at": "2026-01-05T09:00:30.000Z"
+       }
+      },
+      {
+       "domain": "ai",
+       "domainLabel": "AI",
+       "mode": "computed",
+       "pass": 1,
+       "computed": "routed",
+       "reason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)",
+       "trace": [
+        {
+         "op": "isTrue",
+         "ref": {
+          "answer": "fact.usesAI"
+         },
+         "actual": true,
+         "result": true,
+         "label": "The solution is anticipated to use artificial intelligence",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": true,
+       "finalReason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)"
+      },
+      {
+       "domain": "projectManagement",
+       "domainLabel": "Project Management",
+       "mode": "computed",
+       "pass": 2,
+       "computed": "routed",
+       "reason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))",
+       "trace": [
+        {
+         "op": "gte",
+         "ref": {
+          "fact": "routing.otherDomainsRouted"
+         },
+         "operand": 2,
+         "actual": 2,
+         "result": true,
+         "label": "Two or more other domains are routed",
+         "path": []
+        }
+       ],
+       "missingFacts": [],
+       "factLabels": [],
+       "final": true,
+       "finalReason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))"
+      }
+     ],
+     "computedAt": "2026-01-05T09:00:36.000Z"
+    },
+    "manualDecisions": {
+     "innovation": {
+      "routed": false,
+      "reason": "Not a new product; a service improvement.",
+      "by": "Bea Lin",
+      "at": "2026-01-05T09:00:30.000Z"
+     }
+    },
+    "misrouteFlags": [],
+    "domainReviews": [
+     {
+      "domain": "ai",
+      "status": "signedOff",
+      "openedAt": "2026-01-05T09:00:36.000Z",
+      "signedOffBy": "Rae Kim",
+      "signedOffByOid": "oid-rae",
+      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "answersHash": "523d434b2e88283b22bf82d21a34fef13847471a7aebdf5ae23625d5e848180d",
+      "comment": "Fine.",
+      "version": 1
+     },
+     {
+      "domain": "projectManagement",
+      "status": "signedOff",
+      "openedAt": "2026-01-05T09:00:36.000Z",
+      "signedOffBy": "Lee Ortiz",
+      "signedOffByOid": "oid-lee",
+      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "answersHash": "523d434b2e88283b22bf82d21a34fef13847471a7aebdf5ae23625d5e848180d",
+      "comment": "Fine.",
+      "version": 1
+     },
+     {
+      "domain": "security",
+      "status": "signedOff",
+      "openedAt": "2026-01-05T09:00:36.000Z",
+      "assignee": {
+       "oid": "oid-dana",
+       "name": "Dana Cho",
+       "at": "2026-01-05T09:00:52.000Z"
+      },
+      "signedOffBy": "Dana Cho",
+      "signedOffByOid": "oid-dana",
+      "signedOffAt": "2026-01-05T09:01:07.000Z",
+      "answersHash": "523d434b2e88283b22bf82d21a34fef13847471a7aebdf5ae23625d5e848180d",
+      "version": 4
+     }
+    ]
+   }
+  }
+ },
+ "after, owner": {
+  "status": 200,
+  "body": {
+   "audience": "submitter",
+   "version": 12,
+   "definitionVersion": 1,
+   "editableViewIds": [],
+   "actions": [
+    {
+     "transitionId": "submit",
+     "label": "Send",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Send\\" is not available while the request is in \\"With governance\\". It applies to: Draft."
+     ],
+     "reason": "none"
+    },
+    {
+     "transitionId": "withdraw",
+     "label": "Withdraw",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Withdraw\\" is not available while the request is in \\"With governance\\". It applies to: Draft."
+     ],
+     "reason": "optional"
+    },
+    {
+     "transitionId": "respondInfo",
+     "label": "Send my answers",
+     "allowed": false,
+     "code": "WRONG_STAGE",
+     "reasons": [
+      "\\"Send my answers\\" is not available while the request is in \\"With governance\\". It applies to: Waiting for you."
+     ],
+     "reason": "none"
+    }
+   ],
+   "view": {
+    "id": "H0000000000000000000000002",
+    "reference": "INN-2026-0001",
+    "title": "Automated discharge reminders",
+    "typeId": "innovation",
+    "stage": {
+     "id": "governance",
+     "label": "With governance"
+    },
+    "whatHappensNext": "A governance body decides. The business analyst records the decision.",
+    "stageStrip": [
+     {
+      "id": "draft",
+      "label": "Draft",
+      "state": "done"
+     },
+     {
+      "id": "triage",
+      "label": "With a business analyst",
+      "state": "done"
+     },
+     {
+      "id": "moreInfo",
+      "label": "Waiting for you",
+      "state": "done"
+     },
+     {
+      "id": "assessment",
+      "label": "Being assessed",
+      "state": "done"
+     },
+     {
+      "id": "domainReview",
+      "label": "In domain review",
+      "state": "done"
+     },
+     {
+      "id": "governance",
+      "label": "With governance",
+      "state": "current"
+     }
+    ],
+    "owner": {
+     "name": "Sam Ortiz"
+    },
+    "answers": {
+     "basics.title": {
+      "value": "Automated discharge reminders"
+     },
+     "basics.description": {
+      "value": "Send a text message to patients the day before their post-discharge appointment."
+     },
+     "basics.beneficiaries": {
+      "value": "Discharged patients and the clinic staff who call them."
+     },
+     "basics.usesAI": {
+      "value": false
+     },
+     "basics.involvesPHI": {
+      "value": false
+     },
+     "strat.priorities": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "strat.problem": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "strat.sponsor": {
+      "value": {
+       "displayName": "Pat Example",
+       "manual": true
+      }
+     },
+     "strat.regulatoryTrends": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "strat.areas": {
+      "value": {
+       "selected": [
+        "it"
+       ]
+      }
+     },
+     "strat.category": {
+      "value": "incremental"
+     },
+     "strat.relativePriority": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.evidence": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.quality": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.safety": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.patientExperience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.providerExperience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.populationHealth": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "clin.equity": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.capex": {
+      "value": {
+       "amount": 5000,
+       "currency": "USD"
+      }
+     },
+     "fin.opex": {
+      "value": {
+       "amount": 5000,
+       "currency": "USD"
+      }
+     },
+     "fin.savings": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.revenue": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.roi": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.unitEconomics": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.commercialization": {
+      "value": "external"
+     },
+     "fin.costOfDelay": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fin.alternatives": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.effort": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.maturity": {
+      "value": "prototype"
+     },
+     "tech.integrations": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.archAlignment": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.scalability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.techDebt": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "tech.infrastructure": {
+      "value": {
+       "selected": [
+        "cloud"
+       ]
+      }
+     },
+     "tech.dataRequirements": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.delivery": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.unprovenTech": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.performance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.adverseOutcomes": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.misuse": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.aiReliance": {
+      "value": {
+       "value": false
+      }
+     },
+     "risk.adoptionResistance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.changeMgmt": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "risk.financial": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.phi": {
+      "value": {
+       "value": false
+      }
+     },
+     "sec.riskClass": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.regulatory": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.dataClassification": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.legalComplexity": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "sec.auditability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.workflowImpact": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.experience": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.training": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.behaviorChange": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ux.adoptionLikelihood": {
+      "value": "high"
+     },
+     "ux.pilotData": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.support": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.ownership": {
+      "value": "it"
+     },
+     "ops.maintenance": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.reliability": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.dr": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "ops.vendorLockIn": {
+      "value": "A made-up answer written for sample data. It describes no real person, system or patient."
+     },
+     "fact.existingServiceScope": {
+      "value": false
+     },
+     "fact.selfHosted": {
+      "value": false
+     },
+     "fact.hasAgreement": {
+      "value": false
+     },
+     "fact.existingSolution": {
+      "value": false
+     },
+     "fact.requiresDesign": {
+      "value": false
+     },
+     "fact.newNonPublicDataAccess": {
+      "value": false
+     },
+     "fact.isApplication": {
+      "value": false
+     },
+     "fact.hasIntegration": {
+      "value": false
+     },
+     "fact.featureWorkOnUniversityApps": {
+      "value": false
+     },
+     "fact.newProductInvention": {
+      "value": false
+     },
+     "fact.healthSystemValue": {
+      "value": false
+     },
+     "fact.externalAndInternal": {
+      "value": false
+     },
+     "fact.marketPotential": {
+      "value": false
+     },
+     "fact.usesAI": {
+      "value": true
+     },
+     "fact.estimatedHours": {
+      "value": 10
+     }
+    },
+    "routing": [
+     {
+      "domain": "security",
+      "label": "Security",
+      "routed": true,
+      "reason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)"
+     },
+     {
+      "domain": "compliance",
+      "label": "Compliance",
+      "routed": false,
+      "reason": "The work is within the scope of an existing service, or the solution is not self hosted. (\\"Will the solution be self hosted?\\" is No)"
+     },
+     {
+      "domain": "legal",
+      "label": "Legal",
+      "routed": false,
+      "reason": "The work is within the scope of an existing service, or there is no agreement. (\\"Is there an agreement (contract) involved?\\" is No)"
+     },
+     {
+      "domain": "architecture",
+      "label": "Architecture",
+      "routed": false,
+      "reason": "There is an existing solution, or the work does not require design. (\\"Does this work require design?\\" is No)"
+     },
+     {
+      "domain": "data",
+      "label": "Data",
+      "routed": false,
+      "reason": "The work does not read or write non-public data beyond existing access. (\\"Will this read or write non-public data beyond any access that already exists?\\" is No)"
+     },
+     {
+      "domain": "applications",
+      "label": "Applications / Portfolio",
+      "routed": false,
+      "reason": "It is not an application, has no integration, and has no feature work on university applications. (\\"Is this an application?\\" is No; \\"Does this have an integration?\\" is No; \\"Is there feature work on university applications?\\" is No)"
+     },
+     {
+      "domain": "innovation",
+      "label": "Innovation",
+      "routed": false,
+      "reason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement."
+     },
+     {
+      "domain": "ai",
+      "label": "AI",
+      "routed": true,
+      "reason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)"
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "routed": true,
+      "reason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))"
+     }
+    ],
+    "resolvedMisrouteFlags": [],
+    "domainReviews": [
+     {
+      "domain": "ai",
+      "label": "AI",
+      "status": "signedOff",
+      "reviewer": "Rae Kim",
+      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "projectManagement",
+      "label": "Project Management",
+      "status": "signedOff",
+      "reviewer": "Lee Ortiz",
+      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "comment": "Fine."
+     },
+     {
+      "domain": "security",
+      "label": "Security",
+      "status": "signedOff",
+      "reviewer": "Dana Cho",
+      "signedOffAt": "2026-01-05T09:01:07.000Z"
+     }
+    ],
+    "scores": [],
+    "attachments": [],
+    "history": [
+     {
+      "id": "H0000000000000000000000003",
+      "at": "2026-01-05T09:00:02.000Z",
+      "actor": "Sam Ortiz",
+      "action": "created",
+      "label": "created",
+      "toStage": "draft"
+     },
+     {
+      "id": "H0000000000000000000000005",
+      "at": "2026-01-05T09:00:08.000Z",
+      "actor": "Sam Ortiz",
+      "action": "submit",
+      "label": "Send",
+      "fromStage": "draft",
+      "toStage": "triage"
+     },
+     {
+      "id": "H0000000000000000000000008",
+      "at": "2026-01-05T09:00:19.000Z",
+      "actor": "Bea Lin",
+      "action": "startAssessment",
+      "label": "Start assessment",
+      "fromStage": "triage",
+      "toStage": "assessment"
+     },
+     {
+      "id": "H000000000000000000000000D",
+      "at": "2026-01-05T09:00:36.000Z",
+      "actor": "Bea Lin",
+      "action": "sendToDomains",
+      "label": "Send to domain review",
+      "fromStage": "assessment",
+      "toStage": "domainReview"
+     },
+     {
+      "id": "H000000000000000000000000F",
+      "at": "2026-01-05T09:00:55.000Z",
+      "actor": "Rae Kim",
+      "action": "signOff",
+      "label": "signOff",
+      "domain": "ai"
+     },
+     {
+      "id": "H000000000000000000000000G",
+      "at": "2026-01-05T09:00:58.000Z",
+      "actor": "Lee Ortiz",
+      "action": "signOff",
+      "label": "signOff",
+      "domain": "projectManagement"
+     },
+     {
+      "id": "H000000000000000000000000H",
+      "at": "2026-01-05T09:01:01.000Z",
+      "actor": "Dana Cho",
+      "action": "signOff",
+      "label": "signOff",
+      "domain": "security"
+     },
+     {
+      "id": "H000000000000000000000000J",
+      "at": "2026-01-05T09:01:04.000Z",
+      "actor": "Dana Cho",
+      "action": "withdrawSignOff",
+      "label": "withdrawSignOff",
+      "domain": "security",
+      "reason": "Look again."
+     },
+     {
+      "id": "H000000000000000000000000K",
+      "at": "2026-01-05T09:01:07.000Z",
+      "actor": "Dana Cho",
+      "action": "signOff",
+      "label": "signOff",
+      "domain": "security"
+     },
+     {
+      "id": "H000000000000000000000000M",
+      "at": "2026-01-05T09:01:10.000Z",
+      "actor": "Bea Lin",
+      "action": "toGovernance",
+      "label": "Send to governance",
+      "fromStage": "domainReview",
+      "toStage": "governance"
+     }
+    ]
+   },
+   "decisionSeen": false
+  }
+ }
+}"
+`;

@@ -12,7 +12,7 @@ export const PERSONAS = [
 ] as const;
 export type Persona = (typeof PERSONAS)[number];
 
-export const POLICY_ACTIONS = [
+const BASE_POLICY_ACTIONS = [
   'me',
   'createDraft',
   'listMine',
@@ -43,7 +43,23 @@ export const POLICY_ACTIONS = [
   'editDefinition',
   'moveDefinitionVersion',
 ] as const;
-export type PolicyAction = (typeof POLICY_ACTIONS)[number];
+
+/** Door requirements (ARCH-door-requirements section 7). */
+export const DOOR_POLICY_ACTIONS = [
+  'readDoors',
+  'saveDoorAnswers',
+  'aiDoorDraft',
+  'updateExternalForm',
+  'issueDocument',
+  'recordElsewhere',
+  'uploadTaggedDocument',
+  'retagAttachment',
+  'waiveRequirement',
+  'readDoorSnapshots',
+  'editDoorDefinition',
+] as const;
+export const POLICY_ACTIONS: readonly PolicyAction[] = [...BASE_POLICY_ACTIONS, ...DOOR_POLICY_ACTIONS];
+export type PolicyAction = (typeof BASE_POLICY_ACTIONS)[number] | (typeof DOOR_POLICY_ACTIONS)[number];
 
 /**
  * `unauthenticated` = 401, `forbidden` = 403, `allow` = yes (with `when` if conditional: a wrong stage or
@@ -103,4 +119,16 @@ export const MATRIX: readonly MatrixRow[] = [
   row('dashboard', 'Dashboard (D-36)', [U, F, F, Y, Y, Y, Y]),
   row('editDefinition', 'Definition editor and request-type creation (D-30)', [U, F, F, F, F, F, Y]),
   row('moveDefinitionVersion', 'Move a request to another definition version (D-28)', [U, F, F, F, F, F, W('with reason')]),
+  // Door requirements. "Responsible and Workable" is the ARCH section 7 definition; the owner's read follows `submitterSees`.
+  row('readDoors', 'Read doors overview', [U, W('per submitterSees'), F, Y, W('review opened'), W('own review opened'), Y]),
+  row('saveDoorAnswers', 'Save door answers / confirm a carried value in a door view', [U, W('responsible and workable'), F, W('responsible and workable'), W('responsible and workable'), F, W('responsible and workable')]),
+  row('aiDoorDraft', 'Run AI doorDraft', [U, W('responsible and workable'), F, W('responsible and workable'), W('responsible and workable'), F, W('responsible and workable')]),
+  row('updateExternalForm', 'Update external form tracking', [U, W('responsible and workable'), F, W('responsible and workable'), W('responsible and workable'), F, W('responsible and workable')]),
+  row('issueDocument', 'Issue produced document', [U, W('responsible and workable'), F, W('responsible and workable'), W('responsible and workable'), F, W('responsible and workable')]),
+  row('recordElsewhere', 'Record "kept outside the app"', [U, W('responsible, workable and allowed'), F, W('responsible, workable and allowed'), W('responsible, workable and allowed'), F, W('responsible, workable and allowed')]),
+  row('uploadTaggedDocument', 'Upload a tagged document', [U, W('base rule, or responsible and workable'), F, W('base rule, or responsible and workable'), W('base rule, or responsible and workable'), F, W('base rule, or responsible and workable')]),
+  row('retagAttachment', "Re-tag an attachment's kind", [U, W('own upload'), F, Y, W('own upload'), F, Y]),
+  row('waiveRequirement', 'Waive or unwaive (reason required)', [U, F, F, W('reason required'), F, F, W('reason required')]),
+  row('readDoorSnapshots', 'Read snapshots / download issued PDF', [U, W('submitterSees is statusAndContent'), F, Y, W('review opened'), W('review opened'), Y]),
+  row('editDoorDefinition', 'Edit door requirements, document kinds, door profiles, contacts; import library', [U, F, F, F, F, F, Y]),
 ];

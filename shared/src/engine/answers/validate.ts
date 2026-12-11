@@ -5,6 +5,8 @@ import type { CannotAnswer, FollowUpQuestion, ValidatableQuestion, ValidationRes
 
 export const DEFAULT_SHORT_TEXT_MAX = 300;
 export const DEFAULT_LONG_TEXT_MAX = 20000;
+export const DEFAULT_TABLE_MAX_ROWS = 10;
+export const TABLE_MAX_ROWS_LIMIT = 20;
 
 const OK: ValidationResult = { ok: true };
 const bad = (message: string): ValidationResult => ({ ok: false, message });
@@ -33,6 +35,47 @@ function isRealDate(s: string): boolean {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
 }
 
+function validateMoneyRange(q: ValidatableQuestion, value: unknown): ValidationResult {
+  const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+  if (!isObj(value) || !finite(value['low']) || !finite(value['high'])) {
+    return bad('Enter a low and a high amount in dollars, for example 2500 and 4000.');
+  }
+  if (value['currency'] !== 'USD') return bad('Amounts are in US dollars (USD). Enter the amounts in dollars.');
+  if (value['low'] < 0 || value['high'] < 0) return bad('Amounts cannot be negative. Enter 0 or more.');
+  if (value['low'] > value['high']) return bad('The low amount is higher than the high amount. Swap them or lower the low amount.');
+  const low = checkRange(q, value['low'], 'The low amount');
+  return low.ok ? checkRange(q, value['high'], 'The high amount') : low;
+}
+
+function validateTable(q: ValidatableQuestion, value: unknown): ValidationResult {
+  const columns = q.columns ?? [];
+  if (!isObj(value) || !Array.isArray(value['rows'])) return bad('Enter the table as a list of rows.');
+  const rows: unknown[] = value['rows'];
+  const maxRows = Math.min(q.constraints?.maxRows ?? DEFAULT_TABLE_MAX_ROWS, TABLE_MAX_ROWS_LIMIT);
+  if (rows.length > maxRows) {
+    return bad(`This table has ${rows.length} rows but allows ${maxRows}. Remove ${rows.length - maxRows} row${rows.length - maxRows === 1 ? '' : 's'}.`);
+  }
+  for (const [i, row] of rows.entries()) {
+    if (!isObj(row)) return bad(`Row ${i + 1} is not valid. Re-enter it.`);
+    for (const key of Object.keys(row)) {
+      if (!columns.some((c) => c.id === key)) return bad(`Row ${i + 1} has a column this table does not have. Remove it.`);
+    }
+    for (const col of columns) {
+      const cell = row[col.id];
+      if (cell === undefined) continue;
+      const where = `Row ${i + 1}, ${col.label}`;
+      if (col.type === 'number') {
+        if (typeof cell !== 'number' || !Number.isFinite(cell)) return bad(`${where}: enter a number, for example 12 or 3.5.`);
+      } else {
+        if (typeof cell !== 'string') return bad(`${where}: enter text.`);
+        const max = col.maxLength ?? (col.type === 'longText' ? DEFAULT_LONG_TEXT_MAX : DEFAULT_SHORT_TEXT_MAX);
+        if (cell.length > max) return bad(`${where}: this is ${cell.length - max} characters too long (limit ${max}). Shorten it.`);
+      }
+    }
+  }
+  return OK;
+}
+
 /** Validate one value against a question's field type and constraints. */
 export function validateAnswer(q: ValidatableQuestion, value: unknown): ValidationResult {
   if (value === undefined || value === null) return OK;
@@ -53,6 +96,10 @@ export function validateAnswer(q: ValidatableQuestion, value: unknown): Validati
       if (value['amount'] < 0) return bad('The amount cannot be negative. Enter 0 or more.');
       return checkRange(q, value['amount'], 'The amount');
     }
+    case 'moneyRange':
+      return validateMoneyRange(q, value);
+    case 'table':
+      return validateTable(q, value);
     case 'date':
       if (typeof value !== 'string' || !isRealDate(value)) return bad('Enter a real date as year-month-day, for example 2026-03-31.');
       return OK;

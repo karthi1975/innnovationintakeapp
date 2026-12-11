@@ -29,6 +29,10 @@ export function syntheticAnswer(q: Question): AnswerValue {
       return { value: false };
     case 'person':
       return { displayName: 'Pat Example', manual: true };
+    case 'moneyRange':
+      return { low: clamp(1000, q), high: clamp(5000, q), currency: 'USD' };
+    case 'table':
+      return { rows: [] };
   }
 }
 

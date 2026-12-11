@@ -9,6 +9,7 @@ export {
   evaluateSignOff,
   evaluateWithdrawSignOff,
   reviewStatuses,
+  signOffHash,
   type ApplyResult,
   type ReviewState,
   type ReviewStatus,

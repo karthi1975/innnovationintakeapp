@@ -25,11 +25,13 @@ const COMPARE_VALUE: Readonly<Record<FieldType, ValueKind>> = {
   yesNo: 'none',
   yesNoDescribe: 'none',
   person: 'none',
+  moneyRange: 'none',
+  table: 'none',
 };
 
 /** Types answered with Yes or No: they get "is Yes" and "is No" instead of a value box. */
 const YES_NO: Readonly<Record<FieldType, boolean>> = {
-  shortText: false, longText: false, number: false, money: false, date: false, singleChoice: false, multiChoice: false, yesNo: true, yesNoDescribe: true, person: false,
+  shortText: false, longText: false, number: false, money: false, date: false, singleChoice: false, multiChoice: false, yesNo: true, yesNoDescribe: true, person: false, moneyRange: false, table: false,
 };
 
 /** Types a rule may NOT use as a plain-language operand in routing (open text): the server refuses them too. */

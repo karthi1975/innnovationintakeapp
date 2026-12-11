@@ -10,6 +10,7 @@ import type {
   Clock,
   DefinitionProvider,
   DefinitionStore,
+  DoorStore,
   IdGenerator,
   JobQueue,
   LlmClient,
@@ -45,6 +46,8 @@ export interface HandlerDeps {
   submissionReader: SubmissionReader;
   submissionWriter: SubmissionWriter;
   attention: AttentionReader;
+  /** Door answers, requirement progress and document snapshots (ARCH-door-requirements section 3.6). */
+  doors: DoorStore;
   capabilities: Capabilities;
   /** AI (ARCH "AI job design"). The model is the real endpoint, or a client that fails `not_configured`. */
   aiJobs: AiJobStore;

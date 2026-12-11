@@ -5,6 +5,7 @@ import { LlmError } from '@intake/shared/ports/errors';
 import { TableAttentionReader } from '../../src/adapters/table/repositories/TableAttentionReader.ts';
 import { TableAiJobRepository } from '../../src/adapters/table/repositories/TableAiJobRepository.ts';
 import { TableSuggestionRepository } from '../../src/adapters/table/repositories/TableSuggestionRepository.ts';
+import { TableDoorRepository } from '../../src/adapters/table/repositories/TableDoorRepository.ts';
 import { TableDefinitionRepository } from '../../src/adapters/table/repositories/TableDefinitionRepository.ts';
 import { TableSubmissionRepository } from '../../src/adapters/table/repositories/TableSubmissionRepository.ts';
 import type { ItemTable } from '../../src/adapters/table/ItemTable.ts';
@@ -49,6 +50,7 @@ export async function buildTestDeps(opts: { people?: Record<string, AuthContext>
     submissionReader: submissions,
     submissionWriter: submissions,
     attention: new TableAttentionReader(table),
+    doors: new TableDoorRepository(table),
     capabilities: { scoringAvailable: true, attachmentsAvailable: true, phiWarning: true },
     aiJobs: new TableAiJobRepository(table),
     aiSuggestions: new TableSuggestionRepository(table),

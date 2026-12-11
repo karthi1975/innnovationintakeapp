@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workflow: intake to decision, with what each door needs</title>
+<style>
+  @page { size: 17in 11in; margin: 0.4in; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #1b1b1b; margin: 0; font-size: 12.5px; line-height: 1.35; }
+  h1 { font-size: 22px; margin: 0 0 2px; color: #890000; }
+  .sub { color: #555; margin: 0 0 10px; font-size: 13px; }
+  .legend { display: flex; gap: 18px; margin-bottom: 10px; font-size: 12px; align-items: center; }
+  .key { display: inline-block; width: 26px; height: 14px; vertical-align: -2px; margin-right: 6px; border-radius: 3px; }
+  .lane { display: grid; grid-template-columns: 120px 1fr; margin-bottom: 4px; }
+  .who { background: #2d2d2d; color: #fff; font-weight: 600; padding: 8px 10px; border-radius: 6px 0 0 6px; display: flex; align-items: center; font-size: 13px; }
+  .steps { background: #f5f5f5; border-radius: 0 6px 6px 0; padding: 8px 10px; display: flex; align-items: stretch; gap: 6px; }
+  .box { flex: 1; border-radius: 6px; padding: 7px 9px; border: 2px solid; background: #fff; }
+  .box b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .box small { color: #444; font-size: 11.5px; display: block; }
+  .tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 1px 6px; border-radius: 8px; margin-bottom: 3px; text-transform: uppercase; }
+  .built { border-color: #2e7d32; } .built .tag, .key.built { background: #2e7d32; color: #fff; }
+  .planned { border-color: #8a8a8a; border-style: dashed; } .planned .tag, .key.planned { background: #8a8a8a; color: #fff; }
+  .new { border-color: #be0000; background: #fff6f6; } .new .tag, .key.new { background: #be0000; color: #fff; }
+  .arrow { align-self: center; font-size: 20px; color: #666; flex: 0 0 auto; }
+  .down { text-align: center; font-size: 18px; color: #666; line-height: 1; margin: 0 0 4px 120px; }
+  .side { flex: 0 0 190px; border: 1.5px dotted #666; border-radius: 6px; padding: 6px 8px; font-size: 11.5px; background: #fff; }
+  .side b { font-size: 12px; }
+  .doorwrap { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .doorhead { font-weight: 600; font-size: 12.5px; }
+  .kinds { display: flex; gap: 6px; }
+  .doors { width: 100%; border-collapse: collapse; font-size: 11.5px; background: #fff; }
+  .doors th, .doors td { border: 1px solid #c9c9c9; padding: 3px 6px; text-align: left; vertical-align: top; }
+  .doors th { background: #ececec; font-size: 11px; }
+  .foot { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; font-size: 11.5px; }
+  .foot div { border: 1px solid #c9c9c9; border-radius: 6px; padding: 7px 10px; }
+  .foot b { color: #890000; }
+  ul { margin: 3px 0 0; padding-left: 16px; }
+</style>
+</head>
+<body>
+<h1>Workflow: from idea to decision, with what each door needs</h1>
+<p class="sub">Drawn from <code>ARCH-door-requirements.md</code> (draft for the Director, 2026-12-11) and the approved base architecture. A "door" is a routed IT domain.</p>
+
+<div class="legend">
+  <span><span class="key built"></span>BUILT: in the app today</span>
+  <span><span class="key planned"></span>PLANNED: in the approved design, not built yet</span>
+  <span><span class="key new"></span>NEW: added by the door design, not built, awaiting approval</span>
+</div>
+
+<div class="lane">
+  <div class="who">Submitter</div>
+  <div class="steps">
+    <div class="box built"><span class="tag">Built</span><b>1. Start a request</b><small>Pick a type (Innovation). Form mode or AI mode. Stage: Draft.</small></div>
+    <span class="arrow">&#9654;</span>
+    <div class="box built"><span class="tag">Built</span><b>2. Round 1 answers</b><small>Title, problem, description, who benefits, sponsor, AI and PHI with follow-ups. AI drafts; the person confirms.</small></div>
+    <span class="arrow">&#9654;</span>
+    <div class="box built"><span class="tag">Built</span><b>3. Check and send</b><small>Reference number, for example INN-2026-0047. Stage: With a business analyst.</small></div>
+    <div class="side"><b>Can loop back:</b> the analyst asks for more information (stage: Waiting for you), and the submitter answers.</div>
+  </div>
+</div>
+<div class="down">&#9660;</div>
+
+<div class="lane">
+  <div class="who">Business analyst</div>
+  <div class="steps">
+    <div class="box built"><span class="tag">Built</span><b>4. Round 2 and routing questions</b><small>Qualifying questions plus 15 closed routing questions. Earlier answers carry forward to confirm. Stage: Being assessed.</small></div>
+    <span class="arrow">&#9654;</span>
+    <div class="box built"><span class="tag">Built</span><b>5. Routing result</b><small>Eight doors computed from rules, each with its reason. Innovation decided by hand. The analyst can override with a reason.</small></div>
+    <span class="arrow">&#9654;</span>
+    <div class="box built"><span class="tag">Built</span><b>6. Round 3, then open reviews</b><small>Deeper questions. Stage: In domain review.</small></div>
+    <div class="side"><b>Can end here:</b> Not taken forward (with a reason), or Withdrawn by the submitter.</div>
+  </div>
+</div>
+<div class="down">&#9660;</div>
+
+<div class="lane">
+  <div class="who">Each routed door<br>(in parallel)</div>
+  <div class="steps">
+    <div class="doorwrap">
+      <div class="doorhead">7. The door's requirements. Each one is defined as data by an admin and applies only when switched on, the door is routed, and its condition holds.</div>
+      <div class="kinds">
+        <div class="box new"><span class="tag">New</span><b>a. Questions in the app</b><small>Only what was not already asked; earlier answers are shown, not asked again. AI can draft in one step.</small></div>
+        <div class="box new"><span class="tag">New</span><b>b. Document the app produces</b><small>Lean Business Case built from the answers. Issued as a fixed version; flagged when answers change.</small></div>
+        <div class="box new"><span class="tag">New</span><b>c. Document to attach</b><small>HECVAT, contract, quote. One upload serves every door that needs it. The result is recorded.</small></div>
+        <div class="box new"><span class="tag">New</span><b>d. Form in another system</b><small>IRQ in ServiceNow: status, reference and link are tracked. A panel shows answers to copy across.</small></div>
+      </div>
+      <table class="doors">
+        <tr><th>Door</th><th>Security</th><th>Compliance</th><th>Legal</th><th>Architecture</th><th>Data</th><th>Applications / Portfolio</th><th>Innovation</th><th>AI</th><th>Project Mgmt</th></tr>
+        <tr><td><b>Supplied so far</b></td><td>HECVAT (c), IRQ (d)</td><td>HECVAT (c)</td><td>Contract (c)</td><td>Quote / RFP (c)</td><td>EDW questions (a)</td><td>HECVAT (c), business case fields (a), business case (b)</td><td>None yet</td><td>None yet</td><td>None yet</td></tr>
+      </table>
+    </div>
+    <span class="arrow">&#9654;</span>
+    <div class="box planned" style="flex:0 0 170px"><span class="tag">Planned</span><b>8. AI draft score</b><small>Against the rubric.</small><span class="tag" style="background:#be0000;margin-top:5px">New</span><small>May read attached documents and quotes them. A reviewer confirms every score.</small></div>
+    <span class="arrow">&#9654;</span>
+    <div class="box planned" style="flex:0 0 170px"><span class="tag">Planned</span><b>9. Door sign-off</b><small>Checkmark and comment. Server built, screen not.</small><span class="tag" style="background:#be0000;margin-top:5px">New</span><small>Held back while a blocking requirement is incomplete, unless the analyst waives it with a reason.</small></div>
+  </div>
+</div>
+<div class="down">&#9660; when every routed door has signed off</div>
+
+<div class="lane">
+  <div class="who">Governance</div>
+  <div class="steps">
+    <div class="box planned"><span class="tag">Planned</span><b>10. Package for the committee</b><small>One-page summary confirmed by the analyst, scores, door comments.</small><span class="tag" style="background:#be0000;margin-top:5px">New</span><small>Plus the issued Lean Business Case. Stage: With governance.</small></div>
+    <span class="arrow">&#9654;</span>
+    <div class="box planned"><span class="tag">Planned</span><b>11. Decision recorded</b><small>Body: DEC, EAC, TISG, AAC or DG. Approved, Approved with conditions, Deferred or Declined. Server built, screen not. Stage: Decided.</small></div>
+    <span class="arrow">&#9654;</span>
+    <div class="box built"><span class="tag">Built</span><b>12. Submitter sees the outcome</b><small>Status, routing reasons, door comments and the decision on the request page.</small></div>
+    <div class="side"><b>After the decision (not decided):</b> the IRQ is "post acquisition". The design lets tracking continue on a decided request if you choose that.</div>
+  </div>
+</div>
+
+<div class="foot">
+  <div><b>Nothing changes until you decide.</b> Every door requirement ships switched off with its settings "not decided", so the app behaves as it does today. An admin switches one on only after its settings are set: who answers, when it opens, whether it blocks sign-off, and what the submitter sees.</div>
+  <div><b>Still open, held as settings:</b> who answers a door's questions; whether EDW, AI and NPP are request types, doors or both; which answer means "there is a vendor"; IRQ before or after the decision; which doors get AI scoring; one front page for every kind of request.</div>
+</div>
+</body>
+</html>

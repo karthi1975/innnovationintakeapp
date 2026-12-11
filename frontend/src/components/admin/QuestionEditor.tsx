@@ -35,11 +35,13 @@ export const TYPE_NAMES: Readonly<Record<FieldType, string>> = {
   yesNo: 'Yes or No',
   yesNoDescribe: 'Yes or No, then describe',
   person: 'A person',
+  moneyRange: 'Money range (US dollars)',
+  table: 'Table',
 };
 
 /** Types whose answers come from a list the admin writes. */
 const HAS_OPTIONS: Readonly<Record<FieldType, boolean>> = {
-  shortText: false, longText: false, number: false, money: false, date: false, singleChoice: true, multiChoice: true, yesNo: false, yesNoDescribe: false, person: false,
+  shortText: false, longText: false, number: false, money: false, date: false, singleChoice: true, multiChoice: true, yesNo: false, yesNoDescribe: false, person: false, moneyRange: false, table: false,
 };
 
 const SHORT_LABEL_MAX = 24;

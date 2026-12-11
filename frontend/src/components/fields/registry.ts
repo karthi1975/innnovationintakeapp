@@ -8,9 +8,11 @@ import type { FieldType, Question } from '@intake/shared/definitions/types';
 import { AppChoiceField, formatChoice } from './AppChoiceField.tsx';
 import { AppDateField, formatDate } from './AppDateField.tsx';
 import { AppMoneyField, formatMoney } from './AppMoneyField.tsx';
+import { AppMoneyRangeField, formatMoneyRange } from './AppMoneyRangeField.tsx';
 import { AppMultiChoiceField, formatMulti } from './AppMultiChoiceField.tsx';
 import { AppNumberField, formatNumber } from './AppNumberField.tsx';
 import { AppPersonField, formatPerson } from './AppPersonField.tsx';
+import { AppTableField, formatTable } from './AppTableField.tsx';
 import { AppTextAreaField } from './AppTextAreaField.tsx';
 import { AppTextField, formatText } from './AppTextField.tsx';
 import { AppYesNoDescribeField, formatYesNoDescribe } from './AppYesNoDescribeField.tsx';
@@ -28,6 +30,8 @@ export const FIELD_REGISTRY: Readonly<Record<FieldType, FieldRegistryEntry>> = {
   yesNo: { Control: AppYesNoField, format: formatYesNo },
   yesNoDescribe: { Control: AppYesNoDescribeField, format: formatYesNoDescribe },
   person: { Control: AppPersonField, format: formatPerson },
+  moneyRange: { Control: AppMoneyRangeField, format: formatMoneyRange },
+  table: { Control: AppTableField, format: formatTable },
 };
 
 export const fieldEntry = (type: FieldType): FieldRegistryEntry => FIELD_REGISTRY[type];

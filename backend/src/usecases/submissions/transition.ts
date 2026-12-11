@@ -8,15 +8,16 @@ import { applyTransition, decisionViewIds, evaluateTransition, type InfoRequest,
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
 import { authorize, fromAggregate, loadSubmission, refusal, toAggregate } from './access.ts';
-import type { SubmissionDeps } from './deps.ts';
-import { buildResponse } from './response.ts';
+import { buildResponse, loadDoorScopeFor, type DoorAwareDeps } from './response.ts';
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
 import { extraBlockReasons } from '../workspace/guards.ts';
 
 export const formatReference = (prefix: string, year: number, sequence: number): string => `${prefix}-${year}-${String(sequence).padStart(4, '0')}`;
 
-export async function runTransition(deps: SubmissionDeps, actor: AuthContext, id: string, input: TransitionRequest): Promise<TransitionResponse> {
-  const { ws, def, flags } = await loadSubmission(deps, id);
+export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id: string, input: TransitionRequest): Promise<TransitionResponse> {
+  const loadedSub = await loadSubmission(deps, id);
+  const { ws, def, flags } = loadedSub;
+  const doors = await loadDoorScopeFor(deps, loadedSub);
 
   // Who: a person with no step on this request at all is refused first; then this particular step.
   authorize('transition', actor, { def, submission: ws });
@@ -31,7 +32,7 @@ export async function runTransition(deps: SubmissionDeps, actor: AuthContext, id
     throw new DomainError('CONFLICT', 'This request changed since you loaded it. Reload and try again.', { currentVersion: ws.version, entity: 'submission' });
   }
 
-  const decision = evaluateTransition(def, ws, actor, input.transitionId, { reason: input.reason });
+  const decision = evaluateTransition(def, ws, actor, input.transitionId, { reason: input.reason }, doors?.input, doors?.options);
   if (!decision.allowed) throw refusal(decision);
   // Opening domain review also needs the routing the BA confirmed to still match the answers (ARCH, T13).
   const extra = extraBlockReasons(def, ws, decision.transition);
@@ -60,7 +61,7 @@ export async function runTransition(deps: SubmissionDeps, actor: AuthContext, id
   const leavesDraft = def.workflow.stages.find((s) => s.id === ws.stage)?.kind === 'draft' && decision.transition.to !== ws.stage;
   if (decision.transition.effects?.includes('assignReference') || leavesDraft) await deps.definitionStore.markFirstRequest(ws.typeId, now);
 
-  const applied = applyTransition(def, ws, actor, input.transitionId, { reason: input.reason }, { now, eventId: deps.ids.ulid(), ...(reference !== undefined ? { reference } : {}) });
+  const applied = applyTransition(def, ws, actor, input.transitionId, { reason: input.reason }, { now, eventId: deps.ids.ulid(), ...(reference !== undefined ? { reference } : {}) }, doors?.input, doors?.options);
   if (!applied.ok) throw refusal(applied);
 
   let next: WorkflowSubmission = applied.submission;

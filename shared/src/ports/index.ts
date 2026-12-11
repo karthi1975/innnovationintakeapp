@@ -8,3 +8,4 @@ export * from './attachments.ts';
 export * from './ai.ts';
 export * from './platform.ts';
 export * from './logger.ts';
+export * from './doors.ts';

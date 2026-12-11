@@ -55,3 +55,52 @@ describe('fromModelValue', () => {
     expect(fromModelValue(QUESTIONS[4]!, '').ok).toBe(false);
   });
 });
+
+describe('moneyRange and table', () => {
+  const range = q({ id: 'r', type: 'moneyRange' });
+  const table = q({
+    id: 't',
+    type: 'table',
+    columns: [
+      { id: 'name', label: 'Name', type: 'shortText' },
+      { id: 'n', label: 'N', type: 'number' },
+    ],
+    constraints: { maxRows: 3 },
+  });
+
+  type Node = { type?: unknown; required?: string[]; additionalProperties?: boolean; properties?: Record<string, Node>; items?: Node };
+  // The strict subset: every object lists all its properties as required and forbids extras.
+  function strict(n: Node): void {
+    if (n.type === 'object' || (Array.isArray(n.type) && n.type.includes('object'))) {
+      expect(n.additionalProperties).toBe(false);
+      expect([...(n.required ?? [])].sort()).toEqual(Object.keys(n.properties ?? {}).sort());
+      for (const c of Object.values(n.properties ?? {})) strict(c);
+    }
+    if (n.items) strict(n.items);
+  }
+
+  it('produces strict-subset schemas', () => {
+    const { schema } = toQuestionSchema([range, table]);
+    strict(schema as Node);
+    const props = (schema as Node).properties!;
+    expect(props['q1']!.properties!['value']).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      required: ['low', 'high'],
+      properties: { low: { type: 'number' }, high: { type: 'number' } },
+    });
+    const rows = props['q2']!.properties!['value']!.properties!['rows']!;
+    expect(rows.type).toBe('array');
+    expect(rows.items!.required).toEqual(['name', 'n']);
+    expect(rows.items!.properties).toEqual({ name: { type: 'string' }, n: { type: 'number' } });
+  });
+
+  it('turns proposals into answers and drops invalid ones', () => {
+    expect(fromModelValue(range, { low: 1, high: 2 })).toEqual({ ok: true, value: { low: 1, high: 2, currency: 'USD' } });
+    expect(fromModelValue(range, { low: 5, high: 2 }).ok).toBe(false);
+    expect(fromModelValue(range, { low: -5, high: 2 }).ok).toBe(false);
+    expect(fromModelValue(table, { rows: [{ name: 'A', n: 1 }] })).toEqual({ ok: true, value: { rows: [{ name: 'A', n: 1 }] } });
+    expect(fromModelValue(table, { rows: [{ name: 'A', n: 1 }, { name: 'B', n: 2 }, { name: 'C', n: 3 }, { name: 'D', n: 4 }] }).ok).toBe(false);
+    expect(fromModelValue(table, { rows: [{ zzz: 'A' }] }).ok).toBe(false);
+  });
+});

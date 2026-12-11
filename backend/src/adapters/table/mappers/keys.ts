@@ -9,6 +9,9 @@
 //   domain review         SUB#<id>            AGG#DOMAIN#<domainId>                                                           DOMAIN#<t>#<d>#<status>/<opened>#<id>                  ATTN#<target> / <openedAt>#<id>  (awaiting, needsReReview)
 //   misroute flag         SUB#<id>            FLAG#<ulid>                                                                                                                                      ATTN#<target> / <at>#<id>  (while open)
 //   history event         SUB#<id>            EVT#<at>#<ulid>                                                                                                  ACT#<t>#<yyyy-mm>/<at>#<id>
+//   door answers          SUB#<id>            DOOR#ANSWERS
+//   door requirement      SUB#<id>            DOOR#REQ#<requirementId>
+//   document snapshot     SUB#<id>            DOCSNAP#<requirementId>#<seq6>   (immutable)
 //   reference pointer     REF#<reference>     REF
 //   reference counter     COUNTER             REF#<typeId>#<yyyy>
 import type { DomainId, StageId, TypeId } from '@intake/shared/definitions/types';
@@ -34,6 +37,13 @@ export const keys = {
   flag: (id: string, flagId: string): ItemKey => ({ pk: `SUB#${id}`, sk: `FLAG#${flagId}` }),
   /** Counts the flags ever raised on a request (never decremented), so a write can prove no flag appeared since it read them. */
   flagSeq: (id: string): ItemKey => ({ pk: `SUB#${id}`, sk: 'FLAGSEQ' }),
+  doorPrefix: 'DOOR#',
+  doorAnswers: (id: string): ItemKey => ({ pk: `SUB#${id}`, sk: 'DOOR#ANSWERS' }),
+  doorRequirementPrefix: 'DOOR#REQ#',
+  doorRequirement: (id: string, requirementId: string): ItemKey => ({ pk: `SUB#${id}`, sk: `DOOR#REQ#${requirementId}` }),
+  snapshotPrefix: 'DOCSNAP#',
+  snapshotRequirementPrefix: (requirementId: string): string => `DOCSNAP#${requirementId}#`,
+  snapshot: (id: string, requirementId: string, seq: number): ItemKey => ({ pk: `SUB#${id}`, sk: `DOCSNAP#${requirementId}#${pad(seq)}` }),
   eventPrefix: 'EVT#',
   event: (id: string, at: string, eventId: string): ItemKey => ({ pk: `SUB#${id}`, sk: `EVT#${at}#${eventId}` }),
   referencePointer: (reference: string): ItemKey => ({ pk: `REF#${reference}`, sk: 'REF' }),

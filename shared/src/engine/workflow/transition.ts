@@ -1,11 +1,14 @@
 // The one authority for transitions (ARCH "One authority for transitions"). Pure: the server calls it before
 // every write and the browser calls it to explain why a button is disabled.
 import type { StageId, Transition } from '../../definitions/types.ts';
+import { gatingReasons } from '../doors/doors.ts';
+import type { DoorsInput, StateOptions } from '../doors/types.ts';
 import type { AuthContext, HistoryEvent } from '../../ports/models.ts';
 import { omit } from './omit.ts';
 import { unmetReasons } from './requirements.ts';
 import { actorMayRun } from './roles.ts';
-import { currentAnswersHash, routingOf } from './state.ts';
+import { signOffHash } from './signoff.ts';
+import { routingOf } from './state.ts';
 import type {
   ApplyContext,
   DomainReviewState,
@@ -30,6 +33,8 @@ export function evaluateTransition(
   actor: AuthContext,
   transitionId: string,
   input: TransitionInput = {},
+  doors?: DoorsInput,
+  opts?: StateOptions,
 ): TransitionDecision {
   const t = def.workflow.transitions.find((x) => x.id === transitionId);
   if (!t) return refuse('WRONG_STAGE', `"${transitionId}" is not a step this request type has.`);
@@ -42,7 +47,7 @@ export function evaluateTransition(
   else if (sub.previousStage !== undefined) toStage = sub.previousStage;
   else return refuse('REQUIREMENT_UNMET', 'There is no earlier stage to go back to.');
 
-  const reasons = t.requires.flatMap((r) => unmetReasons(def, sub, r));
+  const reasons = [...t.requires.flatMap((r) => unmetReasons(def, sub, r, doors)), ...(doors === undefined ? [] : gatingReasons(def, sub, doors, { transitionId: t.id }, opts))];
   if (reasons.length > 0) return refuse('REQUIREMENT_UNMET', ...reasons);
   if (t.reason === 'required' && (input.reason === undefined || input.reason.trim() === '')) {
     return refuse('REASON_REQUIRED', `Give a reason for "${t.label}".`);
@@ -73,8 +78,10 @@ export function applyTransition(
   transitionId: string,
   input: TransitionInput,
   ctx: ApplyContext,
+  doors?: DoorsInput,
+  opts?: StateOptions,
 ): ApplyTransitionResult {
-  const d = evaluateTransition(def, sub, actor, transitionId, input);
+  const d = evaluateTransition(def, sub, actor, transitionId, input, doors, opts);
   if (!d.allowed) return { ok: false, ...d };
   const { transition: t, toStage } = d;
   let next: WorkflowSubmission = {
@@ -92,7 +99,7 @@ export function applyTransition(
   };
   for (const effect of t.effects ?? []) {
     if (effect === 'computeRouting') next = { ...next, routing: { results: routingOf(def, sub).results, computedAt: ctx.now } };
-    else if (effect === 'openDomainReviews') next = { ...next, domainReviews: openReviews(def, sub, ctx.now) };
+    else if (effect === 'openDomainReviews') next = { ...next, domainReviews: openReviews(def, sub, ctx.now, doors) };
     else if (effect === 'closeDomainReviews') next = { ...next, domainReviews: sub.domainReviews.map((r) => ({ ...r, closedAt: ctx.now })) };
     else if (effect === 'assignReference') {
       if (next.reference === undefined) {
@@ -119,9 +126,9 @@ export function applyTransition(
 }
 
 /** One review per routed domain. A current sign-off is kept; a stale one is flagged for re-review. */
-function openReviews(def: WorkflowEngineDef, sub: WorkflowSubmission, now: string): DomainReviewState[] {
-  const hash = currentAnswersHash(def, sub);
+function openReviews(def: WorkflowEngineDef, sub: WorkflowSubmission, now: string, doors?: DoorsInput): DomainReviewState[] {
   return routingOf(def, sub).routedDomains.map((domain): DomainReviewState => {
+    const hash = signOffHash(def, sub, domain, doors);
     const old = sub.domainReviews.find((r) => r.domain === domain);
     if (!old) return { domain, status: 'awaiting', openedAt: now };
     const rest = omit(old, 'closedAt');

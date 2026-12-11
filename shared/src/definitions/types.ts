@@ -1,3 +1,5 @@
+import type { DocumentKind, DocumentKindId, DoorProfile, DoorRequirement } from './doors.ts';
+
 // Definition type model (ARCH "Definition type model"). Everything here is plain JSON data:
 // no functions, no classes, no Dates. Definitions are stored in a database and edited by admins.
 
@@ -38,6 +40,10 @@ export interface Definition {
   workflow: WorkflowDefinition;
   rubrics: Rubric[];
   aiTasks: AiTaskConfig[];
+  /** Door instruments (ARCH-door-requirements §3.2); absent = []. */
+  doorRequirements?: DoorRequirement[];
+  documentKinds?: DocumentKind[];
+  doorProfiles?: DoorProfile[];
 }
 
 // Closed registries: the string unions are derived from the arrays in registries.ts.
@@ -51,7 +57,9 @@ export type FieldType =
   | 'multiChoice'
   | 'yesNo'
   | 'yesNoDescribe'
-  | 'person';
+  | 'person'
+  | 'moneyRange'
+  | 'table';
 
 export interface Section {
   id: SectionId;
@@ -71,6 +79,15 @@ export interface QuestionConstraints {
   max?: number;
   maxLength?: number;
   unit?: string;
+  /** table only; default 10, max 20. */
+  maxRows?: number;
+}
+
+export interface TableColumn {
+  id: string;
+  label: string;
+  type: 'shortText' | 'longText' | 'number';
+  maxLength?: number;
 }
 
 export interface Question {
@@ -97,6 +114,12 @@ export interface Question {
   /** D-13, D-32. */
   carryForward?: CarryForward;
   source?: string;
+  /** 'door' questions are stored in the door-answers item and may appear only in door views (lint). Absent = 'request'. */
+  scope?: 'request' | 'door';
+  /** Never placed in any AI prompt (D-58: names of people). */
+  aiExcluded?: true;
+  /** Present iff type === 'table'. 1-6 columns. */
+  columns?: TableColumn[];
 }
 
 export type CarryForwardMap = 'identity' | 'toYesNoDescribe' | { when: Literal; value: AnswerValue }[];
@@ -115,6 +138,16 @@ export interface CarryForward {
 export interface MoneyAnswer {
   amount: number;
   currency: 'USD';
+}
+/** 0 <= low <= high. */
+export interface MoneyRangeAnswer {
+  low: number;
+  high: number;
+  currency: 'USD';
+}
+/** Rows keyed by column id. */
+export interface TableAnswer {
+  rows: Record<string, string | number>[];
 }
 export interface MultiChoiceAnswer {
   selected: OptionId[];
@@ -137,6 +170,8 @@ export type AnswerValue =
   | number // number
   | boolean // yesNo
   | MoneyAnswer
+  | MoneyRangeAnswer
+  | TableAnswer
   | MultiChoiceAnswer
   | YesNoDescribeAnswer
   | PersonAnswer;
@@ -167,6 +202,8 @@ export interface View {
   questionIds: QuestionId[];
   /** Earlier answers shown read-only (memory and load). */
   contextViewIds?: ViewId[];
+  /** Earlier answers with the same meaning, shown read-only with provenance instead of asked again. */
+  contextQuestionIds?: QuestionId[];
   layout: LayoutSpec;
 }
 
@@ -313,7 +350,7 @@ export interface Rubric {
   criteria: RubricCriterion[];
 }
 
-export type AiTaskKind = 'prefill' | 'routingFacts' | 'domainScore' | 'committeeSummary' | 'followUps';
+export type AiTaskKind = 'prefill' | 'routingFacts' | 'domainScore' | 'committeeSummary' | 'followUps' | 'doorDraft';
 
 /** Configures an existing task kind; kinds and prompts are code. */
 export interface AiTaskConfig {
@@ -324,4 +361,8 @@ export interface AiTaskConfig {
   sourceViewIds: ViewId[];
   rubricId?: string;
   maxItems?: number;
+  /** doorDraft: exactly one door. domainScore: which doors may run it (absent = every domain). */
+  domains?: DomainId[];
+  /** domainScore only (D-59): document kinds the score may read. Absent = none. */
+  documentKindIds?: DocumentKindId[];
 }

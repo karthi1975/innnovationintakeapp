@@ -72,6 +72,12 @@ function typeNote(q: Question): string {
       return '{"value": true or false, "describe": short text, empty if none}';
     case 'person':
       return "a person's name as text";
+    case 'moneyRange':
+      return 'a range in US dollars: {"low": number, "high": number}';
+    case 'table': {
+      const cols = (q.columns ?? []).map((c) => c.id).join(', ');
+      return `a table: {"rows": [one object per row with these keys: ${cols}]}`;
+    }
   }
 }
 

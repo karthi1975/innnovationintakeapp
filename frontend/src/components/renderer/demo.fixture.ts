@@ -1,5 +1,5 @@
 /**
- * A small definition that exercises all 10 field types, a conditional question, a carried-forward
+ * A small definition that exercises all 12 field types, a conditional question, a carried-forward
  * question and both layouts. For tests and the Gallery fallback; the real question bank is the seed
  * in shared/definitions/seed.
  */
@@ -22,6 +22,16 @@ export const DEMO_QUESTIONS: Question[] = [
   q('q.story', 'longText', 'Tell us the story.', { pageGroup: 'basics' }),
   q('q.hours', 'number', 'How many hours would a pilot take?', { sectionId: 's2', constraints: { min: 0, max: 1000, unit: 'hours' } }),
   q('q.cost', 'money', 'What is the expected cost?', { sectionId: 's2', constraints: { min: 0 } }),
+  q('q.budget', 'moneyRange', 'What range do you expect the cost to fall in?', { sectionId: 's2' }),
+  q('q.indicators', 'table', 'Which indicators will show it worked?', {
+    sectionId: 's2',
+    columns: [
+      { id: 'indicator', label: 'Indicator', type: 'shortText', maxLength: 120 },
+      { id: 'target', label: 'Target', type: 'number' },
+      { id: 'how', label: 'How it is measured', type: 'longText' },
+    ],
+    constraints: { maxRows: 4 },
+  }),
   q('q.start', 'date', 'When would you like to start?', { sectionId: 's2' }),
   q('q.kind', 'singleChoice', 'What kind of idea is it?', {
     sectionId: 's2',
@@ -55,7 +65,7 @@ export const DEMO_QUESTIONS: Question[] = [
 const ids = (...list: string[]): string[] => list;
 
 /** Questions with no required marker: safe to walk through a `paged` view without answering. */
-export const OPTIONAL_IDS = ids('q.nick', 'q.story', 'q.hours', 'q.cost', 'q.start', 'q.kind', 'q.tags', 'q.hasPilot', 'q.phi', 'q.owner');
+export const OPTIONAL_IDS = ids('q.nick', 'q.story', 'q.hours', 'q.cost', 'q.start', 'q.kind', 'q.tags', 'q.hasPilot', 'q.phi', 'q.owner', 'q.budget', 'q.indicators');
 
 export const DEMO_VIEWS: View[] = [
   {
@@ -74,7 +84,7 @@ export const DEMO_VIEWS: View[] = [
   {
     id: 'sectioned',
     title: 'Qualify the idea',
-    questionIds: ids('q.title', 'q.nick', 'q.story', 'q.hours', 'q.cost', 'q.start', 'q.kind', 'q.tags', 'q.usesAI', 'q.aiDetail', 'q.hasPilot', 'q.phi', 'q.sponsor', 'q.owner'),
+    questionIds: ids('q.title', 'q.nick', 'q.story', 'q.hours', 'q.cost', 'q.start', 'q.kind', 'q.tags', 'q.usesAI', 'q.aiDetail', 'q.hasPilot', 'q.phi', 'q.sponsor', 'q.owner', 'q.budget', 'q.indicators'),
     contextViewIds: ['earlier'],
     layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: ['earlierAnswers'], density: 'compact', aiEntry: 'none' },
   },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { minimalDefinition } from '../lint/minimalDefinition.ts';
 import { lintDefinition } from '../lint/lint.ts';
 import { applyEdit, describeEntityKey, entityKeyOf, type DefinitionEdit } from './edits.ts';
+import type { DocumentKind, DoorProfile, DoorRequirement } from './doors.ts';
 import type { Condition, Definition, Question } from './types.ts';
 
 const base = (): Definition => minimalDefinition();
@@ -102,5 +103,87 @@ describe('applyEdit', () => {
     expect(entityKeyOf({ op: 'viewRemoveQuestion', viewId: 'v1', questionId: 'q.cost' })).toBe('view:v1');
     expect(entityKeyOf({ op: 'setInitialStage', stageId: 'draft' })).toBe('workflow');
     expect(describeEntityKey('routingRule:d1')).toBe('routing rule "d1"');
+  });
+
+  describe('door collections', () => {
+    const req: DoorRequirement = {
+      kind: 'questions',
+      id: 'd1.questions',
+      domain: 'd1',
+      label: 'Example questions',
+      purpose: 'Example purpose.',
+      status: 'inactive',
+      settings: { responsible: null, openIn: null, blocks: null, appliesWhen: null, submitterSees: null },
+      contact: null,
+      source: 'test',
+      viewId: 'v1',
+    };
+    const kind: DocumentKind = { id: 'k1', label: 'Example kind', description: 'Example.', acceptedExtensions: ['pdf'], templateUrl: null, extractor: 'none', contact: null };
+    const profile: DoorProfile = { domain: 'd1', guidance: 'Example guidance.', contacts: [] };
+
+    it('adds to a definition that has no door lists, without changing its input', () => {
+      const def = base();
+      const before = JSON.stringify(def);
+      const r = applyEdit(def, { op: 'add', collection: 'doorRequirement', item: req });
+      expect(JSON.stringify(def)).toBe(before);
+      expect(r).toMatchObject({ ok: true, entity: 'doorRequirement:d1.questions' });
+      if (r.ok) expect(r.definition.doorRequirements).toEqual([req]);
+      expect(must(def, { op: 'add', collection: 'documentKind', item: kind }).documentKinds).toEqual([kind]);
+      expect(must(def, { op: 'add', collection: 'doorProfile', item: profile }).doorProfiles).toEqual([profile]);
+    });
+
+    it('keys a door profile by its domain, and the others by id', () => {
+      expect(entityKeyOf({ op: 'add', collection: 'doorProfile', item: profile })).toBe('doorProfile:d1');
+      expect(entityKeyOf({ op: 'update', collection: 'documentKind', id: 'k1' })).toBe('documentKind:k1');
+      expect(entityKeyOf({ op: 'remove', collection: 'doorRequirement', id: 'd1.questions' })).toBe('doorRequirement:d1.questions');
+      expect(describeEntityKey('doorRequirement:d1.questions')).toBe('door requirement "d1.questions"');
+      expect(describeEntityKey('documentKind:k1')).toBe('document kind "k1"');
+      expect(describeEntityKey('doorProfile:d1')).toBe('door profile "d1"');
+    });
+
+    it('refuses a duplicate and a missing id', () => {
+      const def = must(must(must(base(), { op: 'add', collection: 'doorRequirement', item: req }), { op: 'add', collection: 'documentKind', item: kind }), { op: 'add', collection: 'doorProfile', item: profile });
+      expect(applyEdit(def, { op: 'add', collection: 'doorRequirement', item: req })).toMatchObject({ ok: false, code: 'DUPLICATE' });
+      expect(applyEdit(def, { op: 'add', collection: 'documentKind', item: kind })).toMatchObject({ ok: false, code: 'DUPLICATE' });
+      expect(applyEdit(def, { op: 'add', collection: 'doorProfile', item: profile })).toMatchObject({ ok: false, code: 'DUPLICATE' });
+      expect(applyEdit(base(), { op: 'add', collection: 'doorProfile', item: { ...profile, domain: ' ' } })).toMatchObject({ ok: false, code: 'INVALID' });
+    });
+
+    it('updates, clears an optional field, and refuses to change the id or the kind', () => {
+      let def = must(base(), { op: 'add', collection: 'doorRequirement', item: { ...req, openQuestions: ['O-1'] } });
+      def = must(def, { op: 'update', collection: 'doorRequirement', id: 'd1.questions', set: { status: 'active', label: 'Changed' }, clear: ['openQuestions'] });
+      expect(def.doorRequirements?.[0]).toMatchObject({ status: 'active', label: 'Changed' });
+      expect(def.doorRequirements?.[0]).not.toHaveProperty('openQuestions');
+      expect(applyEdit(def, { op: 'update', collection: 'doorRequirement', id: 'd1.questions', clear: ['label'] })).toMatchObject({ ok: false, code: 'INVALID' });
+      expect(applyEdit(def, { op: 'update', collection: 'doorRequirement', id: 'd1.questions', set: { id: 'x' } as never })).toMatchObject({ ok: false, code: 'INVALID' });
+      expect(applyEdit(def, { op: 'update', collection: 'doorRequirement', id: 'd1.questions', set: { kind: 'externalForm' } as never })).toMatchObject({ ok: false, code: 'INVALID' });
+      expect(applyEdit(def, { op: 'update', collection: 'doorRequirement', id: 'nope', set: { label: 'x' } })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+
+      let kinds = must(base(), { op: 'add', collection: 'documentKind', item: kind });
+      kinds = must(kinds, { op: 'update', collection: 'documentKind', id: 'k1', set: { acceptedExtensions: ['pdf', 'docx'], templateUrl: 'https://example.org/blank' } });
+      expect(kinds.documentKinds?.[0]).toMatchObject({ acceptedExtensions: ['pdf', 'docx'], templateUrl: 'https://example.org/blank' });
+
+      let profiles = must(base(), { op: 'add', collection: 'doorProfile', item: profile });
+      profiles = must(profiles, { op: 'update', collection: 'doorProfile', id: 'd1', set: { guidance: 'New guidance.' } });
+      expect(profiles.doorProfiles?.[0]?.guidance).toBe('New guidance.');
+      expect(applyEdit(profiles, { op: 'update', collection: 'doorProfile', id: 'd1', set: { domain: 'd2' } as never })).toMatchObject({ ok: false, code: 'INVALID' });
+    });
+
+    it('removes, and says NOT_FOUND when the list or the entry is missing', () => {
+      const def = must(must(must(base(), { op: 'add', collection: 'doorRequirement', item: req }), { op: 'add', collection: 'documentKind', item: kind }), { op: 'add', collection: 'doorProfile', item: profile });
+      const removed = must(must(must(def, { op: 'remove', collection: 'doorRequirement', id: 'd1.questions' }), { op: 'remove', collection: 'documentKind', id: 'k1' }), { op: 'remove', collection: 'doorProfile', id: 'd1' });
+      expect(removed.doorRequirements).toEqual([]);
+      expect(removed.documentKinds).toEqual([]);
+      expect(removed.doorProfiles).toEqual([]);
+      expect(applyEdit(base(), { op: 'remove', collection: 'doorRequirement', id: 'd1.questions' })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+      expect(applyEdit(base(), { op: 'update', collection: 'documentKind', id: 'k1', set: { label: 'x' } })).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    });
+
+    it('reorders a door list', () => {
+      let def = must(base(), { op: 'add', collection: 'doorRequirement', item: req });
+      def = must(def, { op: 'add', collection: 'doorRequirement', item: { ...req, id: 'd1.second' } });
+      def = must(def, { op: 'move', collection: 'doorRequirement', id: 'd1.second', toIndex: 0 });
+      expect(def.doorRequirements?.map((r) => r.id)).toEqual(['d1.second', 'd1.questions']);
+    });
   });
 });

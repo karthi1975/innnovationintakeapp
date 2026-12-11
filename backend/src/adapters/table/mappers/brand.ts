@@ -27,6 +27,9 @@ export interface IndexSpecs {
   aiJob: Record<never, never>;
   aiLock: Record<never, never>;
   aiSuggestion: Record<never, never>;
+  doorAnswers: Record<never, never>;
+  doorRequirement: Record<never, never>;
+  documentSnapshot: Record<never, never>;
 }
 
 export type ItemKind = keyof IndexSpecs;

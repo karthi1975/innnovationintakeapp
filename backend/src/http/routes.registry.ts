@@ -46,6 +46,17 @@ import { route as reviewGet } from '../functions/review/get.ts';
 import { route as reviewQueue } from '../functions/review/queue.ts';
 import { route as reviewSignOff } from '../functions/review/signOff.ts';
 import { route as reviewWithdraw } from '../functions/review/withdraw.ts';
+import { route as doorsGet } from '../functions/doors/get.ts';
+import { route as doorsSaveAnswers } from '../functions/doors/saveAnswers.ts';
+import { route as doorsExternalForm } from '../functions/doors/externalForm.ts';
+import { route as doorsWaive } from '../functions/doors/waive.ts';
+import { route as doorsUnwaive } from '../functions/doors/unwaive.ts';
+import { route as doorsRecordedElsewhere } from '../functions/doors/recordedElsewhere.ts';
+import { route as doorsIssue } from '../functions/doors/issue.ts';
+import { route as doorsSnapshots } from '../functions/doors/snapshots.ts';
+import { route as doorsSnapshot } from '../functions/doors/snapshot.ts';
+import { route as doorsAiDraft } from '../functions/ai/doorDraft.ts';
+import { route as doorsAiDecide } from '../functions/ai/decideDoorSuggestion.ts';
 import type { Route } from './types.ts';
 
 export const ROUTES: readonly Route[] = [
@@ -95,4 +106,15 @@ export const ROUTES: readonly Route[] = [
   adminListVersions,
   adminGetVersion,
   adminUpgradeSubmission,
+  doorsGet,
+  doorsSaveAnswers,
+  doorsExternalForm,
+  doorsWaive,
+  doorsUnwaive,
+  doorsRecordedElsewhere,
+  doorsIssue,
+  doorsSnapshots,
+  doorsSnapshot,
+  doorsAiDraft,
+  doorsAiDecide,
 ];

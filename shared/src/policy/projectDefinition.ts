@@ -11,12 +11,18 @@ export function readsWholeDefinition(actor: Pick<AuthContext, 'roles'>): boolean
 }
 
 /**
- * The forms a submitter can ever answer (the views some stage lets the `submitter` role edit), their questions and
+ * The forms a submitter can ever answer (the views some stage lets the `submitter` role edit, and the door views of requirements they are responsible for), their questions and
  * sections, and the stage labels. Routing rules, rubrics, AI task settings, domains, workflow transitions, staff-only
  * views and questions, and each question's traceability note are left out.
  */
 export function projectDefinitionForSubmitter(def: Definition): SubmitterDefinition {
   const editable = new Set(def.workflow.stages.flatMap((s) => s.editable.filter((e) => e.roles.includes('submitter')).map((e) => e.viewId)));
+  // Door views the person is responsible for answering (ARCH-door-requirements section 8): active requirements that name `submitter`.
+  for (const r of def.doorRequirements ?? []) {
+    if (r.status !== 'active' || r.settings.responsible?.includes('submitter') !== true) continue;
+    if (r.kind === 'questions') editable.add(r.viewId);
+    else if (r.kind === 'requiredDocument' && r.resultViewId !== undefined) editable.add(r.resultViewId);
+  }
   const views = def.views.filter((v) => editable.has(v.id));
   const kept = new Set(views.map((v) => v.id));
   const questionIds = new Set(views.flatMap((v) => v.questionIds));

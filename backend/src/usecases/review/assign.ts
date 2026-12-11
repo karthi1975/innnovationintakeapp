@@ -6,13 +6,13 @@ import type { DomainReviewState } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
 import { authorize } from '../submissions/access.ts';
-import type { ReviewDeps } from './deps.ts';
+import type { DoorAwareDeps } from '../submissions/response.ts';
 import { loadReviewForWrite } from './gate.ts';
 import { buildReviewDetail } from './view.ts';
 
-export async function assignReview(deps: ReviewDeps, actor: AuthContext, id: string, domain: DomainId, input: AssignReviewRequest): Promise<ReviewChangeResponse> {
+export async function assignReview(deps: DoorAwareDeps, actor: AuthContext, id: string, domain: DomainId, input: AssignReviewRequest): Promise<ReviewChangeResponse> {
   const scope = await loadReviewForWrite(deps, actor, id, domain);
-  const { ws, def, review } = scope;
+  const { ws, def, review, doors } = scope;
   authorize('assignOwnDomainReview', actor, { def, submission: ws, domain });
   if (input.oid !== null && input.oid !== actor.oid) throw invalid('You can only take a review for yourself.', { oid: ['Send your own id to take this review, or null to let it go.'] });
   const stage = def.workflow.stages.find((s) => s.id === ws.stage);
@@ -24,7 +24,7 @@ export async function assignReview(deps: ReviewDeps, actor: AuthContext, id: str
     throw new DomainError('CONFLICT', 'This review changed since you loaded it. Reload and try again.', { currentVersion: review.version ?? 0, entity: 'submission' });
   }
   if ((input.oid === null && review.assignee === undefined) || (input.oid !== null && review.assignee?.oid === input.oid)) {
-    return { review: buildReviewDetail(def, ws, actor, domain, review) };
+    return { review: buildReviewDetail(def, ws, actor, domain, review, doors) };
   }
 
   const now = deps.clock.now();
@@ -44,5 +44,5 @@ export async function assignReview(deps: ReviewDeps, actor: AuthContext, id: str
   };
   const saved = await deps.submissionWriter.putDomainReview(scope.agg, { review: next, expectedVersion: review.version ?? 0 }, [event]);
   const reviews = ws.domainReviews.map((r) => (r.domain === domain ? ({ ...next, version: saved.version } as DomainReviewState) : r));
-  return { review: buildReviewDetail(def, { ...ws, domainReviews: reviews }, actor, domain, reviews.find((r) => r.domain === domain) as DomainReviewState) };
+  return { review: buildReviewDetail(def, { ...ws, domainReviews: reviews }, actor, domain, reviews.find((r) => r.domain === domain) as DomainReviewState, doors) };
 }
