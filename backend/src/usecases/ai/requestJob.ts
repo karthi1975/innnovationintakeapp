@@ -2,11 +2,12 @@
 import { MAX_NARRATIVE_LENGTH, type RequestAiJobRequest, type RequestAiJobResponse } from '@intake/shared/api/ai';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
-import { isImplemented } from '../../ai/registry.ts';
+import { isImplemented, isStaffTask } from '../../ai/registry.ts';
 import { NARRATIVE_QUESTION_ID } from '../../ai/tasks/prefill.ts';
 import { authorize, loadSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
 import { actionFor } from './shared.ts';
+import { requestStaffTask } from './staffTask.ts';
 import { startAiJob } from './startJob.ts';
 
 export async function requestAiJob(deps: AiDeps, actor: AuthContext, id: string, input: RequestAiJobRequest): Promise<RequestAiJobResponse> {
@@ -19,7 +20,10 @@ export async function requestAiJob(deps: AiDeps, actor: AuthContext, id: string,
   if (task === 'domainScore' && input.domain === undefined) throw invalid('Say which domain to score.', { domain: ['Choose a domain.'] });
   authorize(actionFor(task), actor, { def, submission: ws, ...(input.domain !== undefined ? { domain: input.domain } : {}) });
 
-  // 2. Whether this build and this request type offer that help.
+  // 2. A staff task (T23) works from the request's own answers, not from text sent with the call.
+  if (isStaffTask(task)) return requestStaffTask(deps, actor, { ws, def }, input);
+
+  // 3. Whether this build and this request type offer that help.
   const config = def.aiTasks.find((c) => c.kind === task);
   if (!isImplemented(task) || !config) {
     throw new DomainError('REQUIREMENT_UNMET', 'This kind of AI help is not available yet.', { blockedBy: ['This kind of AI help is not available yet.'] });
@@ -28,7 +32,7 @@ export async function requestAiJob(deps: AiDeps, actor: AuthContext, id: string,
     throw new DomainError('WRONG_STAGE', 'AI help is not available at this stage of the request.', { blockedBy: ['AI help is not available at this stage of the request.'] });
   }
 
-  // 3. The text to work on (prefill).
+  // 4. The text to work on (prefill).
   const sent = input.narrative?.trim();
   const saved = ws.answers[NARRATIVE_QUESTION_ID];
   const narrative = sent !== undefined && sent !== '' ? sent : typeof saved === 'string' ? saved.trim() : '';
@@ -37,6 +41,6 @@ export async function requestAiJob(deps: AiDeps, actor: AuthContext, id: string,
     throw invalid('Your text is too long for suggestions.', { narrative: [`Shorten it to ${MAX_NARRATIVE_LENGTH} characters or fewer.`] });
   }
 
-  // 4. One job per (request, task) at a time.
+  // 5. One job per (request, task) at a time.
   return startAiJob(deps, actor, ws.id, task, input.domain, narrative);
 }

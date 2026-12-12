@@ -11,6 +11,10 @@ import { errorResponse, notFound, payloadTooLarge } from '../http/responses.ts';
 import { ROUTES } from '../http/routes.registry.ts';
 import { ROUTE_MANIFEST, type ManifestEntry } from '../http/routes.manifest.ts';
 import type { HandlerDeps, HttpEvent, HttpResult, Route } from '../http/types.ts';
+import { handleBlobRequest } from './blob/blobRoutes.ts';
+import type { DiskBlobStore } from './blob/DiskBlobStore.ts';
+import { handleControlsRequest, handlePathsRequest, handleStatusRequest } from './controls/routes.ts';
+import { createLocalControls, type LocalControls } from './controls/state.ts';
 import { loadLocalConfig } from './config.ts';
 import { buildLocalRuntime } from './deps.ts';
 import { installNetworkGuard, OPENAI_LOCAL_ENDPOINT } from './networkGuard.ts';
@@ -25,6 +29,12 @@ export interface LocalServerOptions {
   port: number;
   manifest?: readonly ManifestEntry[];
   routes?: readonly Route[];
+  /** Serves the signed upload and download URLs of attachments (`/local-blobs/*`); local only. */
+  blobs?: DiskBlobStore;
+  /** The in-memory test switches behind `/api/local/controls`; a fresh all-off set when omitted. */
+  controls?: LocalControls;
+  /** Whether the AI key was found, as a yes or no for `/api/local/status`. Default: no. The key itself never reaches the server object. */
+  aiKeyFound?: boolean;
 }
 
 function readBody(req: IncomingMessage): Promise<string | 'too-large'> {
@@ -53,6 +63,7 @@ function send(res: ServerResponse, result: HttpResult): void {
 export function createLocalServer(options: LocalServerOptions): Server {
   const manifest = options.manifest ?? ROUTE_MANIFEST;
   const routes = options.routes ?? ROUTES;
+  const controls = options.controls ?? createLocalControls();
   const handlers = new Map(
     manifest.map((entry) => {
       const route = routes.find((r) => r.id === entry.id);
@@ -74,6 +85,29 @@ export function createLocalServer(options: LocalServerOptions): Server {
         if (method === 'GET' && url.pathname === '/api/local/personas') {
           return send(res, { statusCode: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify({ items: personaListing() }) });
         }
+
+        if (url.pathname.startsWith('/api/local/controls')) {
+          const requestHeaders: Record<string, string | undefined> = {};
+          for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
+          const result = await handleControlsRequest(controls, options.deps.authenticator, method, url.pathname, requestHeaders, () => readBody(req));
+          if (result) return send(res, result);
+        }
+
+        if (url.pathname === '/api/local/status') {
+          const requestHeaders: Record<string, string | undefined> = {};
+          for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
+          const result = await handleStatusRequest(options.deps, options.aiKeyFound ?? false, method, url.pathname, requestHeaders);
+          if (result) return send(res, result);
+        }
+
+        if (url.pathname === '/api/local/paths') {
+          const requestHeaders: Record<string, string | undefined> = {};
+          for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
+          const result = await handlePathsRequest(options.deps, method, url.pathname, requestHeaders);
+          if (result) return send(res, result);
+        }
+
+        if (options.blobs && (await handleBlobRequest(options.blobs, req, res, url))) return;
 
         const match = matchRoute(manifest, method, url.pathname);
         if (!match) {
@@ -114,12 +148,12 @@ async function main(): Promise<void> {
   const config = loadLocalConfig();
   // Only the local DynamoDB endpoint and the pinned AI endpoint may be reached (ARCH "Network boundary").
   installNetworkGuard([config.dynamoAllowed, OPENAI_LOCAL_ENDPOINT]);
-  const { deps } = buildLocalRuntime(config);
-  const server = createLocalServer({ deps, port: config.port });
+  const { deps, blobs, controls, scanner, aiKeyFound } = buildLocalRuntime(config);
+  const server = createLocalServer({ deps, port: config.port, blobs, controls, aiKeyFound });
   await listen(server, config.port, config.host);
   console.log(`Local API listening on http://${config.host}:${config.port} (table ${config.table} at ${config.dynamoEndpoint})`);
   const stop = (): void => {
-    server.close(() => process.exit(0));
+    void scanner.idle().finally(() => server.close(() => process.exit(0)));
     setTimeout(() => process.exit(0), 1000).unref();
   };
   process.on('SIGINT', stop);

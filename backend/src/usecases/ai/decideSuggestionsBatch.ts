@@ -13,7 +13,7 @@ import type { AnswerMetaEntry } from '@intake/shared/engine/workflow/index';
 import { ConflictError } from '@intake/shared/ports/errors';
 import type { AiSuggestion } from '@intake/shared/ports/ai';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
-import { isImplemented } from '../../ai/registry.ts';
+import { isImplemented, isStaffTask } from '../../ai/registry.ts';
 import type { PrefillPayload } from '../../ai/tasks/prefill.ts';
 import { DomainError } from '../../http/domainError.ts';
 import { authorize, authorizeRead, loadSubmission, toAggregate } from '../submissions/access.ts';
@@ -66,7 +66,7 @@ export async function decideSuggestionsBatch(deps: AiDeps, actor: AuthContext, i
     input.decisions.forEach((item, index) => {
       const s = byId.get(item.suggestionId);
       // Unknown, or a kind of AI help this person never sees: the same answer, so nothing is revealed.
-      if (!s || s.task === 'doorDraft' || !mayAudienceSee(audience, s.task) || !isImplemented(s.task) || !isPrefillPayload(s.payload)) return skip(index, item.suggestionId, 'invalid');
+      if (!s || s.task === 'doorDraft' || isStaffTask(s.task) || !mayAudienceSee(audience, s.task) || !isImplemented(s.task) || !isPrefillPayload(s.payload)) return skip(index, item.suggestionId, 'invalid');
       if (seen.has(s.id) || s.decision !== undefined || s.supersededByJobId !== undefined) return skip(index, s.id, 'alreadyDecided');
       seen.add(s.id);
       if (item.decision === 'reject') return void rejects.push({ index, s });

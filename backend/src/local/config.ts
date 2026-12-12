@@ -11,6 +11,8 @@ export interface LocalConfig {
   table: string;
   host: '127.0.0.1';
   port: number;
+  /** Where uploaded files are kept; unset means the repository's `.local/blobs`. Lets a second run keep its own files. */
+  blobRoot?: string;
 }
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -23,5 +25,6 @@ export function loadLocalConfig(env: NodeJS.ProcessEnv = process.env): LocalConf
   const stage = env['LOCAL_STAGE'] ?? 'local';
   const port = Number(env['LOCAL_API_PORT'] ?? 3001);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('LOCAL_API_PORT must be a port number.');
-  return { dynamoEndpoint, dynamoAllowed: allowed, stage, table: tableName(stage), host: '127.0.0.1', port };
+  const blobRoot = env['LOCAL_BLOB_ROOT'];
+  return { dynamoEndpoint, dynamoAllowed: allowed, stage, table: tableName(stage), host: '127.0.0.1', port, ...(blobRoot !== undefined && blobRoot !== '' ? { blobRoot } : {}) };
 }

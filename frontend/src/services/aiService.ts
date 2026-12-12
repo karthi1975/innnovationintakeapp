@@ -79,18 +79,21 @@ const STATUS: Record<AiSuggestionResponse['status'], AiSuggestion['status']> = {
   rejected: 'rejected',
 };
 
+/** Where any AI job is up to (prefill, or a staff task). A `failed` job carries the cause in words. */
+export async function readJobStatus(submissionId: string, jobId: string): Promise<AiJobStatus> {
+  const job = await get<AiJobResponse>(endpoints.aiJob(submissionId, jobId));
+  if (job.status === 'succeeded') return { state: 'done' };
+  if (job.status === 'failed') return { state: 'failed', cause: job.cause ?? (job.errorCode ? aiErrorMessage(job.errorCode) : AI_ERROR_MESSAGES.unavailable) };
+  return { state: 'working' };
+}
+
 export const httpAiPrefillClient: AiPrefillClient = {
   async requestPrefill({ submissionId, narrative }) {
     const body: RequestAiJobRequest = { task: 'prefill', narrative };
     const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body);
     return { jobId: res.jobId };
   },
-  async getJobStatus({ submissionId, jobId }) {
-    const job = await get<AiJobResponse>(endpoints.aiJob(submissionId, jobId));
-    if (job.status === 'succeeded') return { state: 'done' };
-    if (job.status === 'failed') return { state: 'failed', cause: job.cause ?? (job.errorCode ? aiErrorMessage(job.errorCode) : AI_ERROR_MESSAGES.unavailable) };
-    return { state: 'working' };
-  },
+  getJobStatus: ({ submissionId, jobId }) => readJobStatus(submissionId, jobId),
   async listSuggestions({ submissionId }) {
     const res = await get<AiSuggestionsResponse>(endpoints.aiSuggestions(submissionId));
     return res.items.map((s) => ({ id: s.id, questionId: s.questionId, value: s.editedValue ?? s.proposedValue, quote: s.quote, status: STATUS[s.status] }));

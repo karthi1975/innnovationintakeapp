@@ -1,0 +1,278 @@
+/**
+ * Governance (`/submissions/:id/governance`, intake team only): the step after IT domain review. The analyst sends
+ * the request to a governance body once every routed IT domain has signed off and no misroute flag is open, then
+ * records what the body decided: body, decision, conditions (required for "Approved with conditions") and date
+ * (D-4, D-34, D-49). While anything is missing the screen says exactly who or what it waits for.
+ *
+ * HCI: Constraints and Learned helplessness ("Waiting for Security and Legal", never a silent dead button),
+ * Tolerance (nothing is sent until the form is whole; a failed save says nothing was recorded), Gulf of
+ * evaluation (after recording, the decision is shown back in words).
+ */
+import { Spinner, Text, makeStyles } from '@fluentui/react-components';
+import type { ReviewPeerView } from '@intake/shared/api/review';
+import type { TransitionAction } from '@intake/shared/api/submissions';
+import { GOVERNANCE_BODY_QUESTION_ID, GOVERNANCE_CONDITIONS_QUESTION_ID, GOVERNANCE_DECISION_QUESTION_ID } from '@intake/shared/api/review';
+import type { AnswerValue, Question } from '@intake/shared/definitions/types';
+import { isAnswered } from '@intake/shared/engine/answers/index';
+import { useId, useState } from 'react';
+import { useParams } from 'react-router';
+import { AppConfirmedScores } from '../../components/ai/scoring/AppConfirmedScores.tsx';
+import { AppConfirmedSummary } from '../../components/ai/summary/AppConfirmedSummary.tsx';
+import { AppBadge, AppButton, AppLink, AppMessageBar, AppRadioGroup } from '../../components/common/index.ts';
+import { fieldEntry } from '../../components/fields/registry.ts';
+import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
+import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
+import { AppReasons } from '../../components/reviewer/AppReasons.tsx';
+import { NotAvailable } from '../../components/reviewer/NotAvailable.tsx';
+import { AppPeerSignOffs, joinNames, ReviewFailed } from '../../components/signoff/index.ts';
+import { useGovernanceActions, useReview } from '../../hooks/queries/useDomains.ts';
+import { useStaffDefinition } from '../../hooks/queries/useQueues.ts';
+import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/useWorkspace.ts';
+import { toApiFailure } from '../../services/submissionService.ts';
+import { density, textStyle } from '../../theme/density.ts';
+
+const useStyles = makeStyles({
+  page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
+  titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
+  title: { ...textStyle.pageTitle },
+  text: { margin: 0, overflowWrap: 'anywhere' },
+  form: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, alignItems: 'flex-start' },
+  field: { alignSelf: 'stretch' },
+  action: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignItems: 'flex-start' },
+});
+
+export function Governance() {
+  const { id = '' } = useParams();
+  const submission = useWorkspaceSubmission(id);
+  const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
+  const definition = useStaffDefinition(staffData?.submission.typeId, staffData?.definitionVersion);
+  const firstOpen = staffData?.submission.domainReviews.find((r) => r.closedAt === undefined)?.domain;
+  const review = useReview(id, firstOpen);
+  const back = `/submissions/${id}/workspace`;
+  if (submission.isError && toApiFailure(submission.error).status === 403) return <NotAvailable />;
+  if (submission.isError) return <ReviewFailed what="this request" error={submission.error} onRetry={() => void submission.refetch()} backTo="/" backLabel="Back to the work queue" />;
+  if (definition.isError) return <ReviewFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} backTo={back} backLabel="Back to the request" />;
+  if (review.isError) return <ReviewFailed what="the sign-offs" error={review.error} onRetry={() => void review.refetch()} backTo={back} backLabel="Back to the request" />;
+  if (submission.isPending || (staffData !== undefined && definition.isPending) || (firstOpen !== undefined && review.isPending)) return <Spinner label="Loading governance…" labelPosition="after" />;
+  if (!staffData || !definition.data) return <NotAvailable />;
+  return <Loaded id={id} data={staffData} definition={definition.data} peers={review.data?.peers ?? []} />;
+}
+
+type Loaded = {
+  id: string;
+  data: NonNullable<ReturnType<typeof useWorkspaceSubmission>['data']> & { audience: 'staff' };
+  definition: NonNullable<ReturnType<typeof useStaffDefinition>['data']>;
+  peers: readonly ReviewPeerView[];
+};
+
+function Loaded({ id, data, definition, peers }: Loaded) {
+  const styles = useStyles();
+  const uid = useId();
+  const sub = data.submission;
+  const act = useGovernanceActions(id);
+  const requestName = sub.reference ?? (sub.title || 'this request');
+  usePageTitle(`Governance: ${requestName}`);
+  const stage = definition.workflow.stages.find((s) => s.id === sub.stage);
+  const questions = new Map(definition.questions.map((q) => [q.id, q] as const));
+  const view = definition.views.find((v) => v.questionIds.includes(GOVERNANCE_DECISION_QUESTION_ID));
+  const q = (qid: string): Question | undefined => questions.get(qid);
+  const bodyQ = q(GOVERNANCE_BODY_QUESTION_ID);
+  const decisionQ = q(GOVERNANCE_DECISION_QUESTION_ID);
+  const conditionsQ = q(GOVERNANCE_CONDITIONS_QUESTION_ID);
+  const dateQ = q('gov.date');
+  const action = (tid: string): TransitionAction | undefined => data.actions.find((a) => a.transitionId === tid);
+
+  // What the definition scores and summarises in this stage; only confirmed results are shown here.
+  const scoring = definition.aiTasks.filter((t) => t.kind === 'domainScore');
+  const scored = peers.filter((p) => scoring.some((t) => t.domains === undefined || t.domains.includes(p.domain))).map((p) => ({ id: p.domain, label: p.label }));
+  const withSummary = definition.aiTasks.some((t) => t.kind === 'committeeSummary');
+  const waiting = peers.filter((p) => p.status !== 'signedOff');
+  const openFlags = sub.misrouteFlags.filter((f) => f.status === 'open');
+  const holds: string[] = [
+    ...(waiting.length > 0 ? [`Waiting for ${joinNames(waiting.map((p) => p.label))}.`] : []),
+    ...(openFlags.length > 0 ? [`${joinNames(openFlags.map((f) => f.domain).map((d) => peers.find((p) => p.domain === d)?.label ?? d))} ${openFlags.length === 1 ? 'was' : 'were'} flagged as misrouted. The analyst resolves the flag first.`] : []),
+  ];
+
+  const [problem, setProblem] = useState<string | null>(null);
+  const [body, setBody] = useState<string | undefined>(typeof sub.answers[GOVERNANCE_BODY_QUESTION_ID] === 'string' ? (sub.answers[GOVERNANCE_BODY_QUESTION_ID] as string) : undefined);
+  const [bodyError, setBodyError] = useState<string | undefined>();
+  const [form, setForm] = useState<Record<string, AnswerValue | undefined>>(() => Object.fromEntries(['gov.body', 'gov.decision', 'gov.conditions', 'gov.date'].map((k) => [k, sub.answers[k]])));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [done, setDone] = useState<string | null>(null);
+
+  const describe = (error: unknown): string => {
+    const f = toApiFailure(error);
+    if (f.code === 'CONFLICT') return 'This request changed since you opened it. Reload the page and try again. Nothing was recorded.';
+    const fields = f.error?.fieldErrors ? Object.values(f.error.fieldErrors).flat().join(' ') : '';
+    return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : fields || f.message;
+  };
+
+  const sendTo = action('toGovernance');
+  const send = async (): Promise<void> => {
+    setProblem(null);
+    setDone(null);
+    if (body === undefined) {
+      setBodyError('Choose which governance body decides.');
+      return;
+    }
+    setBodyError(undefined);
+    try {
+      await act.send.mutateAsync({ transitionId: 'toGovernance', expectedVersion: data.version, governanceBodyId: body });
+      setDone(`${requestName} was sent to governance.`);
+    } catch (error) {
+      setProblem(describe(error));
+    }
+  };
+
+  const decisionId = typeof form['gov.decision'] === 'string' ? form['gov.decision'] : undefined;
+  const withConditions = decisionId === 'approvedWithConditions';
+  const record = action('recordDecision');
+  const recordIt = async (): Promise<void> => {
+    setProblem(null);
+    setDone(null);
+    const next: Record<string, string> = {};
+    if (!isAnswered(form['gov.body'])) next['gov.body'] = 'Choose which governance body decided.';
+    if (!isAnswered(form['gov.decision'])) next['gov.decision'] = 'Choose what was decided.';
+    if (withConditions && !isAnswered(form['gov.conditions'])) next['gov.conditions'] = 'Write the conditions. They are required when the decision is “Approved with conditions”.';
+    if (!isAnswered(form['gov.date'])) next['gov.date'] = 'Enter the date of the decision.';
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    try {
+      const answers: Record<string, AnswerValue | null> = {
+        'gov.body': form['gov.body'] as AnswerValue,
+        'gov.decision': form['gov.decision'] as AnswerValue,
+        'gov.conditions': withConditions ? (form['gov.conditions'] as AnswerValue) : null,
+        'gov.date': form['gov.date'] as AnswerValue,
+      };
+      const saved = await act.save.mutateAsync({ viewId: view?.id ?? 'governanceDecision', answers, commit: true, expectedVersion: data.version });
+      await act.record.mutateAsync({ transitionId: 'recordDecision', expectedVersion: saved.version });
+      setDone(`The decision for ${requestName} was recorded. The submitter can now read it.`);
+    } catch (error) {
+      setProblem(`${describe(error)} Nothing was recorded.`);
+    }
+  };
+
+  const setField = (qid: string, v: AnswerValue | undefined): void => {
+    setForm((f) => ({ ...f, [qid]: v }));
+    setErrors((e) => {
+      const { [qid]: _gone, ...rest } = e;
+      void _gone;
+      return rest;
+    });
+  };
+  const field = (question: Question | undefined, required: boolean) => {
+    if (!question) return null;
+    const { Control } = fieldEntry(question.type);
+    return (
+      <div key={question.id} className={styles.field}>
+        <Control question={question} value={form[question.id]} onChange={(v) => setField(question.id, v)} required={required} error={errors[question.id]} phiWarning={false} />
+      </div>
+    );
+  };
+
+  const recorded = sub.stage === 'decided' || stage?.kind === 'terminal';
+  const govQuestions = [bodyQ, decisionQ, conditionsQ, dateQ].filter((x): x is Question => x !== undefined);
+  const stageWord = stage?.label ?? sub.stage;
+
+  return (
+    <div className={styles.page}>
+      <AppLink to={`/submissions/${id}/workspace`}>‹ Back to the request</AppLink>
+      <div className={styles.titleRow}>
+        <Text as="h1" className={styles.title}>{`Governance: ${requestName}`}</Text>
+        <AppBadge variant={recorded ? 'success' : 'info'}>{stageWord}</AppBadge>
+      </div>
+      <Text>{sub.title || 'Untitled idea'}</Text>
+
+      <div role="status" aria-live="polite">
+        {done ? (
+          <AppMessageBar intent="success" title={done} />
+        ) : null}
+      </div>
+      {problem ? (
+        <div role="alert">
+          <AppMessageBar intent="error" title="That was not done.">
+            {problem}
+          </AppMessageBar>
+        </div>
+      ) : null}
+
+      <AppPanel title="Where each IT domain stands">
+        <AppPeerSignOffs peers={peers} empty="No IT domain is reviewing this request." />
+        {sub.stage === 'domainReview' || sub.stage === 'governance' ? (
+          holds.length > 0 ? (
+            <AppMessageBar intent="warning" title="Governance is blocked.">
+              <ul className={styles.text}>
+                {holds.map((h) => (
+                  <li key={h}>{h}</li>
+                ))}
+              </ul>
+              {openFlags.length > 0 ? <AppLink to={`/submissions/${id}/workspace`}>Resolve the flag in the routing panel</AppLink> : null}
+            </AppMessageBar>
+          ) : (
+            <Text>Every IT domain has signed off.</Text>
+          )
+        ) : null}
+      </AppPanel>
+
+      {scored.length > 0 ? <AppConfirmedScores submissionId={id} domains={scored} /> : null}
+      {withSummary ? <AppConfirmedSummary submissionId={id} /> : null}
+
+      {sub.stage === 'domainReview' ? (
+        <AppPanel title="Send to governance" prominent>
+          {bodyQ ? (
+            <>
+              <AppRadioGroup label="Which governance body decides?" options={(bodyQ.options ?? []).map((o) => ({ value: o.id, label: o.label }))} value={body} onChange={(v) => { setBody(v); setBodyError(undefined); }} />
+              {bodyError ? (
+                <p role="alert" className={styles.text}>
+                  {bodyError}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+          <div className={styles.action}>
+            <AppButton
+              variant="primary"
+              disabledFocusable={act.send.isPending || holds.length > 0 || sendTo?.allowed === false}
+              aria-describedby={holds.length > 0 || sendTo?.allowed === false ? `${uid}-send` : undefined}
+              onClick={act.send.isPending || holds.length > 0 || sendTo?.allowed === false ? undefined : () => void send()}
+            >
+              Send to governance
+            </AppButton>
+            {holds.length > 0 || sendTo?.allowed === false ? <AppReasons id={`${uid}-send`} reasons={holds.length > 0 ? holds : (sendTo?.reasons ?? [])} fold={5} lead="Not yet:" /> : null}
+          </div>
+        </AppPanel>
+      ) : null}
+
+      {sub.stage === 'governance' ? (
+        <AppPanel title="Record the decision" prominent>
+          <div className={styles.form}>
+            {field(bodyQ, true)}
+            {field(decisionQ, true)}
+            {withConditions ? field(conditionsQ, true) : null}
+            {field(dateQ, true)}
+            <div className={styles.action}>
+              <AppButton
+                variant="primary"
+                disabledFocusable={act.save.isPending || act.record.isPending || holds.length > 0 || record?.allowed === false}
+                aria-describedby={holds.length > 0 || record?.allowed === false ? `${uid}-record` : undefined}
+                onClick={act.save.isPending || act.record.isPending || holds.length > 0 || record?.allowed === false ? undefined : () => void recordIt()}
+              >
+                {`Record decision for ${requestName}`}
+              </AppButton>
+              {holds.length > 0 || record?.allowed === false ? <AppReasons id={`${uid}-record`} reasons={holds.length > 0 ? holds : (record?.reasons ?? [])} fold={5} lead="Not yet:" /> : <Text>The submitter reads the decision and its conditions as soon as you record it.</Text>}
+            </div>
+          </div>
+        </AppPanel>
+      ) : null}
+
+      {recorded ? (
+        <AppPanel title="The decision">
+          <AppAnswerList questions={govQuestions} answers={sub.answers} empty="No decision was recorded." />
+        </AppPanel>
+      ) : null}
+
+      {sub.stage !== 'domainReview' && sub.stage !== 'governance' && !recorded ? <Text>{`This request is in “${stageWord}”. Governance opens after IT domain review.`}</Text> : null}
+    </div>
+  );
+}

@@ -74,6 +74,8 @@ interface RequirementBase {
   source: string;
   /** Open-question ids shown beside undecided settings in the editor, e.g. ['O-21']. Display only. */
   openQuestions?: string[];
+  /** Local sample set-up only (ARCH-local-mock ADR-L4): this item holds made-up values, not a decision. Never set on the shipped definition or library. */
+  sampleSetup?: true;
 }
 
 export interface QuestionsRequirement extends RequirementBase {
@@ -155,6 +157,10 @@ export interface DoorProfile {
   guidance: string;
   /** The door's contacts (D-58 corrected). Seed: []. Each entry is Admin-entered. */
   contacts: Contact[];
+  /** Local sample set-up only: see `RequirementBase.sampleSetup`. */
+  sampleSetup?: true;
+  /** Open-question ids this profile and its contacts stand in for when they are sample data, e.g. ['O-19']. Display only. */
+  openQuestions?: string[];
 }
 
 // ── produced documents (kind b) ──

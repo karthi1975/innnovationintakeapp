@@ -87,6 +87,8 @@ export interface StaffSubmissionResponse extends SubmissionResponseBase {
    * accepted by the submitter" or "Suggested by AI, edited by the submitter". Absent when there is none.
    */
   provenance?: Record<QuestionId, string>;
+  /** Which confirmed scores (by IT domain) and whether the confirmed summary were made from inputs that have since changed. */
+  confirmedOutdated?: { summary: boolean; domains: Record<string, boolean> };
 }
 
 /** GET /api/submissions/{id}. 403 for an existing request the person may not see; 404 only when missing. */
@@ -161,6 +163,11 @@ export interface TransitionRequest {
   reason?: string | undefined;
   /** `requestInfo` only: the round 1 questions the analyst wants revisited. */
   askedQuestionIds?: QuestionId[] | undefined;
+  /**
+   * `requestInfo` only (T23, D-44): the approved AI follow-ups to send with the request (`fu.<id>`, see followUps.ts). Each must be
+   * approved and not yet sent (400 otherwise). Sent follow-ups are shown to the submitter, and `respondInfo` waits until they are answered.
+   */
+  followUpIds?: string[] | undefined;
   /**
    * `toGovernance` only: which governance body decides, one of the options of the governance body question (D-4,
    * "DEC", "EAC", ...). Required then (400 otherwise). It is stored as that question's answer.

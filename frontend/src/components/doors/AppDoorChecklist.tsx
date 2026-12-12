@@ -3,7 +3,8 @@
  * Every state is in words plus an icon, never colour alone. A requirement that is not open yet, not needed or
  * waived is listed with its reason, so nothing is hidden. What the person may not do says why, in the server's
  * words. The work itself (questions, the outside form, the document) is supplied by the page through `renderWork`,
- * so a review page can reuse this list with its own work area.
+ * so a review page can reuse this list with its own work area. A required document's slot is shown in the item itself,
+ * not behind a disclosure: adding the file is the whole task.
  * HCI: Perceptibility, Discoverability, Constraints, Learned helplessness, Equity.
  */
 import { makeStyles, tokens } from '@fluentui/react-components';
@@ -16,6 +17,7 @@ import { density, textStyle } from '../../theme/density.ts';
 import { AppBadge, AppButton, AppDisclosure, AppMessageBar } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { formatWhen } from '../submission/format.ts';
+import { AppSampleSetup } from './AppSampleSetup.tsx';
 import { KIND_WORDS, STATE_WORDS, whyNot } from './doorWords.ts';
 
 export interface AppDoorChecklistProps {
@@ -131,11 +133,11 @@ export function AppDoorChecklist({ requirements, requestName, renderWork, onWaiv
                 </AppBadge>
                 <span className={styles.kind}>{KIND_WORDS[r.kind]}</span>
               </div>
+              {r.sampleSetup === true ? <AppSampleSetup openQuestions={r.openQuestions} /> : null}
               {r.reason ? <p className={styles.line}>{r.reason}</p> : null}
               <p className={styles.purpose}>{r.purpose}</p>
               {r.waiver ? <p className={styles.line}>{`Waived by ${r.waiver.by}, ${formatWhen(r.waiver.at)}: “${r.waiver.reason}”`}</p> : null}
               {r.recordedElsewhere ? <p className={styles.line}>{`Kept outside the app: ${r.recordedElsewhere.location}. Reason: “${r.recordedElsewhere.reason}”`}</p> : null}
-              {r.kind === 'requiredDocument' ? <p className={styles.line}>Uploading files is not available yet</p> : null}
               {blocked.length > 0 ? (
                 <p className={styles.muted}>{`You cannot ${blocked.map((b) => BLOCKING_VERBS[b.name]).join(' or ')} now. ${[...new Set(blocked.map((b) => b.why))].join(' ')}`}</p>
               ) : null}
@@ -146,6 +148,7 @@ export function AppDoorChecklist({ requirements, requestName, renderWork, onWaiv
                   </AppButton>
                 </div>
               ) : null}
+              {workable && r.kind === 'requiredDocument' ? <div className={styles.work}>{renderWork(r)}</div> : null}
               {workable && r.kind !== 'requiredDocument' ? (
                 <AppDisclosure title={`Work on ${r.label}`} defaultOpen={r.state !== 'complete'}>
                   <div className={styles.work}>{renderWork(r)}</div>

@@ -116,6 +116,8 @@ const aiTask = z.strictObject({
   sourceViewIds: z.array(id).max(50),
   rubricId: id.optional(),
   maxItems: z.number().int().min(1).max(100).optional(),
+  domains: z.array(id).max(50).optional(),
+  documentKindIds: z.array(id).max(50).optional(),
 });
 
 const nullable = <T extends z.ZodType>(t: T) => t.nullable();
@@ -137,6 +139,7 @@ const requirementBase = {
   contact: nullable(contact),
   source: short,
   openQuestions: z.array(id).max(50).optional(),
+  sampleSetup: z.literal(true).optional(),
 };
 const templateSource = z.union([
   z.strictObject({ answer: id, showLabel: z.boolean().optional() }),
@@ -184,7 +187,7 @@ const documentKind = z.strictObject({
   extractor: z.enum(['none', 'generic', 'hecvat4']),
   contact: nullable(contact),
 });
-const doorProfile = z.strictObject({ domain: id, guidance: text, contacts: z.array(contact).max(50) });
+const doorProfile = z.strictObject({ domain: id, guidance: text, contacts: z.array(contact).max(50), sampleSetup: z.literal(true).optional(), openQuestions: z.array(id).max(50).optional() });
 
 export const ITEM_SCHEMAS: Readonly<Record<EditCollection, z.ZodType>> = { section, question, view, domain, routingRule, routingExample, derivedFact, stage, transition, rubric, aiTask, doorRequirement, documentKind, doorProfile };
 

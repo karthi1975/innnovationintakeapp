@@ -19,5 +19,7 @@ export const directoryClient: PlatformContract['directoryClient'] = {
   me: () => Promise.reject(new Error('The directory is not available yet.')),
 };
 export const directoryLabel: PlatformContract['directoryLabel'] = null;
+/** No local test controls in a deployed build: the route is not added. */
+export const PlatformTestControls: PlatformContract['PlatformTestControls'] = null;
 const NO_SIMULATION = { available: false, down: false, setDown: (): void => {} };
 export const useDirectorySimulation: PlatformContract['useDirectorySimulation'] = () => NO_SIMULATION;

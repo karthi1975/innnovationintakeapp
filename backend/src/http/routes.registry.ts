@@ -58,6 +58,21 @@ import { route as doorsSnapshots } from '../functions/doors/snapshots.ts';
 import { route as doorsSnapshot } from '../functions/doors/snapshot.ts';
 import { route as doorsAiDraft } from '../functions/ai/doorDraft.ts';
 import { route as doorsAiDecide } from '../functions/ai/decideDoorSuggestion.ts';
+import { route as attachmentsList } from '../functions/attachments/list.ts';
+import { route as attachmentsStart } from '../functions/attachments/start.ts';
+import { route as attachmentsComplete } from '../functions/attachments/complete.ts';
+import { route as attachmentsDownload } from '../functions/attachments/download.ts';
+import { route as attachmentsRemove } from '../functions/attachments/remove.ts';
+import { route as attachmentsRetag } from '../functions/attachments/retag.ts';
+import { route as scoresGet } from '../functions/review/scoreGet.ts';
+import { route as scoresDecide } from '../functions/review/scoreDecide.ts';
+import { route as summaryGet } from '../functions/review/summaryGet.ts';
+import { route as summaryDecide } from '../functions/review/summaryDecide.ts';
+import { route as followUpsList } from '../functions/followUps/list.ts';
+import { route as followUpsDecide } from '../functions/followUps/decide.ts';
+import { route as followUpsEdit } from '../functions/followUps/edit.ts';
+import { route as followUpsWithdraw } from '../functions/followUps/withdraw.ts';
+import { route as auditExports } from '../functions/audit/exports.ts';
 import type { Route } from './types.ts';
 
 export const ROUTES: readonly Route[] = [
@@ -119,4 +134,19 @@ export const ROUTES: readonly Route[] = [
   doorsSnapshot,
   doorsAiDraft,
   doorsAiDecide,
+  attachmentsList,
+  attachmentsStart,
+  attachmentsComplete,
+  attachmentsDownload,
+  attachmentsRemove,
+  attachmentsRetag,
+  scoresGet,
+  scoresDecide,
+  summaryGet,
+  summaryDecide,
+  followUpsList,
+  followUpsDecide,
+  followUpsEdit,
+  followUpsWithdraw,
+  auditExports,
 ];

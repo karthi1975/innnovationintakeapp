@@ -48,6 +48,9 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
     if (bad.length > 0) throw invalid('Some of the questions you picked do not exist.', { askedQuestionIds: bad.map((q) => `"${q}" is not a question in this request type.`) });
   }
 
+  // The follow-up questions the analyst sends with "ask for more information" (T23). Only approved ones can be sent (D-44).
+  const followUpIds = input.transitionId === 'requestInfo' ? sendableFollowUps(ws, input.followUpIds) : rejectFollowUps(input.followUpIds);
+
   const governanceBodyId = input.transitionId === 'toGovernance' ? governanceBodyFor(def, input.governanceBodyId) : rejectBody(input.governanceBodyId);
 
   const now = deps.clock.now();
@@ -71,8 +74,9 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
 
       let next: WorkflowSubmission = applied.submission;
       if (input.transitionId === 'requestInfo') {
-        const info: InfoRequest = { message: (input.reason ?? '').trim(), askedQuestionIds: input.askedQuestionIds ?? [], followUpIds: [], by: { oid: actor.oid, name: actor.name }, at: now };
-        next = { ...next, infoRequest: info };
+        const info: InfoRequest = { message: (input.reason ?? '').trim(), askedQuestionIds: input.askedQuestionIds ?? [], followUpIds, by: { oid: actor.oid, name: actor.name }, at: now };
+        // The sent follow-ups are now the submitter's to answer; the answer is stored under `fu.<id>` and the definition's version is untouched.
+        next = { ...next, infoRequest: info, followUps: next.followUps.map((f) => (followUpIds.includes(f.id) ? { ...f, status: 'sent' as const, sentAt: now } : f)) };
       } else if (input.transitionId === 'disqualify') {
         next = { ...next, disqualification: { reason: (input.reason ?? '').trim(), by: { oid: actor.oid, name: actor.name }, at: now } };
       } else if (input.transitionId === 'toGovernance' && governanceBodyId !== undefined) {
@@ -127,6 +131,19 @@ function governanceBodyFor(def: Definition, picked: string | undefined): string 
     throw invalid('That governance body does not exist.', { governanceBodyId: [`Choose one of: ${options.map((o) => o.label).join(', ')}.`] });
   }
   return picked;
+}
+
+/** The ids of approved follow-ups to send: each must exist and still be approved (not sent, answered or withdrawn); repeats count once. */
+function sendableFollowUps(ws: Pick<WorkflowSubmission, 'followUps'>, ids: readonly string[] | undefined): string[] {
+  const unique = [...new Set(ids ?? [])];
+  const bad = unique.filter((id) => ws.followUps.find((f) => f.id === id)?.status !== 'approved');
+  if (bad.length > 0) throw invalid('Some of the follow-up questions cannot be sent.', { followUpIds: bad.map((id) => `"${id}" is not an approved follow-up question waiting to be sent.`) });
+  return unique;
+}
+
+function rejectFollowUps(ids: readonly string[] | undefined): string[] {
+  if (ids !== undefined && ids.length > 0) throw invalid('Follow-up questions only go with "Ask for more information".', { followUpIds: ['Leave this out for any other step.'] });
+  return [];
 }
 
 function rejectBody(picked: string | undefined): undefined {

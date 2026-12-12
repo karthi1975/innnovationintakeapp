@@ -77,6 +77,7 @@ export const LINT_RULES = {
   'ai-documents-not-scoring': { severity: 'error', summary: 'Documents are offered to an AI task that is not domain scoring.' },
   'ai-door-draft-domain': { severity: 'error', summary: 'An AI drafting task does not name exactly one IT domain, or its target is not that IT domain\'s view.' },
   'template-empty': { severity: 'error', summary: 'A produced-document template has no sections, or a section has no content.' },
+  'door-sample-setup': { severity: 'warning', summary: 'An IT domain item holds local sample values, not a decision.' },
 } as const satisfies Record<string, { severity: LintSeverity; summary: string }>;
 
 export type LintRuleId = keyof typeof LINT_RULES;

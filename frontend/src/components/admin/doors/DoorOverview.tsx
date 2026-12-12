@@ -15,10 +15,11 @@ import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppBadge, AppButton } from '../../common/index.ts';
 import { border, pad, radius } from '../../common/styles.ts';
+import { AppSampleSetup } from '../../doors/AppSampleSetup.tsx';
 import { CommitTextarea, SelectField } from '../controls.tsx';
 import type { Selection } from '../editorModel.ts';
 import { ContactList } from './ContactFields.tsx';
-import { issuesOf, type Checks } from './EntityChecks.tsx';
+import { EntityChecks, issuesOf, type Checks } from './EntityChecks.tsx';
 import { doorViewChoices, KIND_NAMES, newRequirement, undecidedOf, type RequirementKind } from './doorModel.ts';
 
 const useStyles = makeStyles({
@@ -55,6 +56,8 @@ export function DoorOverview({ domain, definition, send, checks, onSelect }: Doo
         </Text>
         {profile ? (
           <>
+            {profile.sampleSetup === true ? <AppSampleSetup openQuestions={profile.openQuestions} /> : null}
+            {profile.sampleSetup === true ? <EntityChecks checks={checks} kind="doorProfile" id={domain} label={`guidance and contacts of ${label}`} /> : null}
             <CommitTextarea label={`Guidance for ${label}`} hint="One short paragraph at the top of this IT domain's checklist." value={profile.guidance} onCommit={(t) => updateProfile({ guidance: t })} />
             <ContactList label={`Contact for ${label}`} contacts={profile.contacts} onChange={(contacts) => updateProfile({ contacts })} />
           </>
@@ -90,6 +93,7 @@ export function DoorOverview({ domain, definition, send, checks, onSelect }: Doo
                   <span className={styles.note}>
                     {KIND_NAMES[r.kind]} · {open === 0 ? 'Every setting decided' : `${open} not decided`}
                   </span>
+                  {r.sampleSetup === true ? <AppSampleSetup compact /> : null}
                   <AppButton variant="secondary" aria-label={`Edit ${r.label}`} onClick={() => onSelect({ area: 'doorRequirement', id: r.id })}>
                     Edit
                   </AppButton>

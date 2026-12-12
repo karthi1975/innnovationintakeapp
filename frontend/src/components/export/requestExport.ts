@@ -1,0 +1,225 @@
+// A request as a PDF: the sections of the person's own screen, built from the same API responses the screen used.
+// Two adapters (the owner's projection, and the staff record) turn them into one small neutral model; `requestPdfDefinition`
+// writes that model. Nothing here reads a field that is not on the response it is given.
+import type { DocumentSnapshotView, DoorsOverview } from '@intake/shared/api/doors';
+import type { RoutingPreview } from '@intake/shared/api/workspace';
+import type { AnswerValue, Definition, Question, QuestionId } from '@intake/shared/definitions/types';
+import { CONFIRMED_BEFORE_CHANGE } from '@intake/shared/api/ai';
+import { isAnswered, isQuestionVisible } from '@intake/shared/engine/answers/index';
+import type { DocumentModel } from '@intake/shared/engine/doors/index';
+import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/project';
+import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
+import type { PinnedDefinition } from '../../services/typesService.ts';
+import { formatAnswer } from '../fields/registry.ts';
+import { baseDefinition, blockContent, longDate, NOT_ANSWERED, SAMPLE_NOTICE, type ExportMeta } from './pdfCommon.ts';
+
+export type ExportLine =
+  | { kind: 'field'; label: string; text: string; note?: string | undefined }
+  | { kind: 'text'; text: string }
+  | { kind: 'document'; seq: number; issuedAt: string; model: DocumentModel };
+
+export interface ExportSection {
+  heading: string;
+  lines: ExportLine[];
+}
+
+export interface RequestExport {
+  reference?: string | undefined;
+  title: string;
+  /** One line under the title, e.g. "Innovation". */
+  subtitle: string;
+  sections: ExportSection[];
+  /** True when something shown comes from sample data (a sample rubric). */
+  sample: boolean;
+}
+
+type Questions = readonly Pick<Question, 'id' | 'label'>[];
+const labelOf = (questions: Questions, id: QuestionId): string => questions.find((q) => q.id === id)?.label ?? id;
+const field = (label: string, text: string, note?: string): ExportLine => ({ kind: 'field', label, text, note });
+const text = (t: string): ExportLine => ({ kind: 'text', text: t });
+const asText = (q: Question | undefined, v: AnswerValue): string => (q ? formatAnswer(q, v) : typeof v === 'string' ? v : JSON.stringify(v));
+
+function answerLines(questions: readonly Question[], ids: readonly QuestionId[], answers: Readonly<Record<QuestionId, AnswerValue | undefined>>): ExportLine[] {
+  const out: ExportLine[] = [];
+  for (const id of ids) {
+    const q = questions.find((x) => x.id === id);
+    const v = answers[id];
+    if (q && v !== undefined && isAnswered(v)) out.push(field(q.label, asText(q, v)));
+  }
+  return out;
+}
+
+function doorLines(items: readonly SubmitterDoorItem[], questions: readonly Question[]): ExportLine[] {
+  return items.flatMap((d): ExportLine[] => {
+    const lines: ExportLine[] = [field(d.label, d.reason || d.state)];
+    const c = d.content;
+    if (c?.answers) for (const [id, v] of Object.entries(c.answers)) lines.push(field(labelOf(questions, id), asText(questions.find((q) => q.id === id), v)));
+    if (c?.externalForm) lines.push(field('Form status', [c.externalForm.status, c.externalForm.reference].filter(Boolean).join(', ')));
+    if (c?.document) lines.push({ kind: 'document', ...c.document });
+    return lines;
+  });
+}
+
+/** What the owner's request page shows, in its order. `definition` may be missing while it loads; labels then fall back to ids. */
+export function submitterRequestExport(v: SubmitterView, definition: PinnedDefinition | undefined, typeLabel: string): RequestExport {
+  const questions = (definition?.questions ?? []) as readonly Question[];
+  const round1 = definition?.views.find((x) => x.id === 'round1')?.questionIds ?? [];
+  const decisionIds = Object.keys(v.decision?.answers ?? {});
+  const plain = Object.fromEntries(Object.entries(v.answers).map(([k, a]) => [k, a.value]));
+  const mine = answerLines(questions, round1, plain);
+  const recorded = answerLines(
+    questions,
+    Object.keys(v.answers).filter((k) => !round1.includes(k) && !decisionIds.includes(k)),
+    plain,
+  );
+  const where: ExportLine[] = v.disqualification
+    ? [field('Where it is', `Not going forward, ${longDate(v.disqualification.at)}`), field('Reason given', v.disqualification.reason)]
+    : [field('Where it is', v.stage.label), field('Who has it now', v.assignee?.name ?? v.owner.name)];
+  where.push(field('What is next', v.whatHappensNext));
+  const sections: ExportSection[] = [{ heading: 'Where your request is', lines: where }];
+  if (v.decision && v.decision.fields.length > 0) {
+    sections.push({
+      heading: 'The decision',
+      lines: v.decision.fields.flatMap((f) => {
+        const value = v.decision?.answers[f.id];
+        const choice = typeof value === 'string' ? f.options?.find((o) => o.id === value)?.label : undefined;
+        return value === undefined ? [] : [field(f.label, choice ?? (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : ''))];
+      }),
+    });
+  }
+  sections.push({ heading: 'Your answers', lines: mine.length > 0 ? mine : [text('You have not answered any questions yet.')] });
+  sections.push({ heading: 'What the intake team recorded', lines: recorded.length > 0 ? recorded : [text('Nothing yet.')] });
+  sections.push({
+    heading: 'Which IT domains are involved, and why',
+    lines: v.routing.length > 0 ? v.routing.map((r) => field(`${r.label}: ${r.routed ? 'Involved' : 'Not involved'}`, r.reason)) : [text('Not decided yet.')],
+  });
+  sections.push({
+    heading: 'Domain sign-offs',
+    lines:
+      v.domainReviews.length > 0
+        ? v.domainReviews.map((r) =>
+            field(
+              `${r.label}: ${r.status === 'signedOff' ? 'Signed' : r.status === 'needsReReview' ? 'Needs another look' : 'Waiting'}`,
+              [r.reviewer ? `${r.reviewer}${r.signedOffAt ? `, ${longDate(r.signedOffAt)}` : ''}` : '', r.comment ? `“${r.comment}”` : '', r.withdrawalReason ? `Withdrawn: ${r.withdrawalReason}` : ''].filter(Boolean).join('. '),
+            ),
+          )
+        : [text('No domain is reviewing this request yet.')],
+  });
+  sections.push({
+    heading: 'Scores',
+    lines:
+      v.scores.length > 0
+        ? v.scores.map((s) =>
+            field(`${s.label}: ${s.score}${s.scaleMax !== undefined ? ` of ${s.scaleMax}` : ''}${s.rubricLabel ? ` (${s.rubricLabel})` : ''}`, s.rationale, [`Confirmed by ${s.confirmedBy}`, s.outdatedLabel].filter(Boolean).join('. ')),
+          )
+        : [text('No confirmed score yet.')],
+  });
+  sections.push({ heading: 'Summary for the committee', lines: v.committeeSummary !== undefined ? [text(v.committeeSummary), ...(v.committeeSummaryOutdatedLabel ? [text(v.committeeSummaryOutdatedLabel)] : [])] : [text('It has not been written yet.')] });
+  if (v.doors && v.doors.length > 0) sections.push({ heading: 'IT domain work', lines: doorLines(v.doors, questions) });
+  sections.push({
+    heading: 'Files',
+    lines:
+      v.attachments.length > 0
+        ? v.attachments.map((a) => field(a.displayName, a.status === 'removed' ? (a.removedAt ? longDate(a.removedAt) : '') : [a.statusLabel, a.documentKind].filter(Boolean).join('. ')))
+        : [text('No files.')],
+  });
+  sections.push({ heading: 'History', lines: v.history.length > 0 ? v.history.map((h) => field(`${longDate(h.at)}, ${h.actor}`, `${h.label}${h.reason ? ` (“${h.reason}”)` : ''}`)) : [text('Nothing yet.')] });
+  return {
+    reference: v.reference,
+    title: `${v.reference ? `${v.reference} ` : ''}${v.title || 'Untitled idea'}`,
+    subtitle: typeLabel,
+    sections,
+    sample: v.scores.some((s) => s.rubricLabel !== undefined),
+  };
+}
+
+export interface StaffExportInput {
+  record: WorkflowSubmission;
+  definition: Definition;
+  typeLabel: string;
+  stageLabel: string;
+  assignee?: string | undefined;
+  routing: Pick<RoutingPreview, 'rows'>;
+  doors?: DoorsOverview | undefined;
+  /** The latest issued snapshot of each produced document, as the screen can show them. */
+  snapshots: readonly DocumentSnapshotView[];
+  sample?: boolean | undefined;
+  /** From the server: which confirmations were made from inputs that have since changed. */
+  confirmedOutdated?: { summary: boolean; domains: Record<string, boolean> } | undefined;
+}
+
+/** What the analyst's workspace holds for the request: the submitter's answers, the team's, routing, sign-offs and IT domain work. */
+export function staffRequestExport(i: StaffExportInput): RequestExport {
+  const { record, definition } = i;
+  const submitterViewId = definition.workflow.stages.find((s) => s.kind === 'draft')?.editable[0]?.viewId;
+  const submitterIds = definition.views.find((v) => v.id === submitterViewId)?.questionIds ?? [];
+  const visible = (id: QuestionId): boolean => isQuestionVisible(definition, record.answers, id);
+  const said = answerLines(definition.questions, submitterIds.filter(visible), record.answers);
+  const recorded = answerLines(definition.questions, Object.keys(record.answers).filter((k) => !submitterIds.includes(k) && visible(k)), record.answers);
+  const sections: ExportSection[] = [
+    { heading: 'Where it is', lines: [field('Stage', i.stageLabel), field('Assigned to', i.assignee ?? 'Not assigned'), field('Submitted by', record.submitter.name)] },
+    { heading: 'What the submitter said', lines: said.length > 0 ? said : [text('The submitter has not answered anything.')] },
+    { heading: 'What the intake team recorded', lines: recorded.length > 0 ? recorded : [text('Nothing yet.')] },
+    {
+      heading: 'Routing',
+      lines: i.routing.rows.length > 0 ? i.routing.rows.map((r) => field(`${r.label}: ${r.routed === true ? 'Involved' : r.routed === false ? 'Not involved' : 'Not decided yet'}`, r.reason)) : [text('Not decided yet.')],
+    },
+  ];
+  const domainLabel = (id: string): string => definition.domains.find((d) => d.id === id)?.label ?? id;
+  const reviews = record.domainReviews.flatMap((r): ExportLine[] => {
+    const words = r.status === 'signedOff' ? 'Signed' : r.status === 'needsReReview' ? 'Needs another look' : 'Waiting';
+    return [field(`${domainLabel(r.domain)}: ${words}`, [r.signedOffBy ?? '', r.comment ? `“${r.comment}”` : ''].filter(Boolean).join('. '))];
+  });
+  sections.push({ heading: 'Domain sign-offs', lines: reviews.length > 0 ? reviews : [text('No domain is reviewing this request yet.')] });
+  // Only what a reviewer or an analyst confirmed is ever written; a draft is not part of the record. The same as the governance page.
+  const scores = record.domainReviews.flatMap((r): ExportLine[] => {
+    const a = r.assessment;
+    if (a?.confirmedBy === undefined) return [];
+    const max = definition.rubrics?.find((x) => x.id === a.rubricId)?.scale.max;
+    const outdated = i.confirmedOutdated?.domains[r.domain] === true;
+    return [field(`${domainLabel(r.domain)}: ${a.score}${max !== undefined ? ` of ${max}` : ''}`, a.rationale, [`Confirmed by ${a.confirmedBy}`, outdated ? CONFIRMED_BEFORE_CHANGE : ''].filter(Boolean).join('. '))];
+  });
+  sections.push({ heading: 'Scores', lines: scores.length > 0 ? scores : [text('No confirmed score yet.')] });
+  const cs = record.committeeSummary;
+  sections.push({
+    heading: 'Summary for the committee',
+    lines:
+      cs?.confirmedBy !== undefined
+        ? [field('Confirmed summary', cs.text, [`Confirmed by ${cs.confirmedBy}`, i.confirmedOutdated?.summary === true ? CONFIRMED_BEFORE_CHANGE : ''].filter(Boolean).join('. '))]
+        : [text('It has not been written yet.')],
+  });
+  if (i.doors && i.doors.requirements.length > 0) {
+    const lines: ExportLine[] = [];
+    for (const r of i.doors.requirements) {
+      lines.push(field(r.label, r.reason || r.state));
+      const snap = i.snapshots.find((s) => s.requirementId === r.requirementId);
+      if (snap) lines.push({ kind: 'document', seq: snap.seq, issuedAt: snap.issuedAt, model: snap.model });
+    }
+    lines.push(...answerLines(definition.questions, Object.keys(i.doors.answers), i.doors.answers));
+    sections.push({ heading: 'IT domain work', lines });
+  }
+  return { reference: record.reference, title: `${record.reference ? `${record.reference} ` : ''}${record.title || 'Untitled idea'}`, subtitle: i.typeLabel, sections, sample: i.sample === true };
+}
+
+function lineContent(l: ExportLine): Content[] {
+  if (l.kind === 'text') return [{ text: l.text }];
+  if (l.kind === 'field') return [{ text: l.label, style: 'label' }, { text: l.text === '' ? NOT_ANSWERED : l.text }, ...(l.note ? [{ text: l.note, style: 'meta' }] : [])];
+  const body: Content[] = [{ text: `${l.model.title}. Version ${l.seq}, issued ${longDate(l.issuedAt)}`, style: 'h3', headlineLevel: 3 }];
+  for (const s of l.model.sections) {
+    body.push({ text: s.heading, style: 'label' });
+    if (s.empty) body.push({ text: NOT_ANSWERED });
+    else for (const b of s.blocks) body.push(...blockContent(b));
+  }
+  return body;
+}
+
+export function requestPdfDefinition(ex: RequestExport, meta: ExportMeta): TDocumentDefinitions {
+  const content: Content[] = [{ text: ex.title, style: 'h1', headlineLevel: 1 }, { text: ex.subtitle, style: 'meta' }];
+  if (ex.sample || meta.sample) content.push({ text: SAMPLE_NOTICE, style: 'banner' });
+  for (const s of ex.sections) {
+    content.push({ text: s.heading, style: 'h2', headlineLevel: 2 });
+    for (const l of s.lines) content.push(...lineContent(l));
+  }
+  return baseDefinition(`Request ${ex.reference ?? ''}${ex.reference ? ': ' : ''}${ex.title.replace(`${ex.reference ?? ''} `, '')}`.trim(), content, meta);
+}

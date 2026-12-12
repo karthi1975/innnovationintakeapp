@@ -4,6 +4,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 import type { CurrentUser, PlatformContract } from '../types.ts';
 import { MockAuthGate } from './MockAuthGate.tsx';
 import { mockDirectory, useDirectorySimulation as useMockDirectorySimulation } from './directory.ts';
+import { TestControls } from './controls/TestControls.tsx';
 import { MockBanner } from './MockBanner.tsx';
 import { findPersona, usePersonaStore } from './personaStore.ts';
 
@@ -27,3 +28,4 @@ export const platformDocumentTitle: PlatformContract['platformDocumentTitle'] = 
 export const directoryClient: PlatformContract['directoryClient'] = mockDirectory;
 export const directoryLabel: PlatformContract['directoryLabel'] = 'Sample directory (mock)';
 export const useDirectorySimulation: PlatformContract['useDirectorySimulation'] = useMockDirectorySimulation;
+export const PlatformTestControls: PlatformContract['PlatformTestControls'] = TestControls;

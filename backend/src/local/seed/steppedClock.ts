@@ -16,10 +16,16 @@ export class SteppedClock implements Clock {
     this.ms += this.stepMs;
     return out;
   }
+
+  /** Moves the clock forward by whole days (a spread of dates for ageing views). Never backward. */
+  jump(days: number): void {
+    if (!(days >= 0)) throw new Error('The clock moves forward only.');
+    this.ms += days * 86_400_000;
+  }
 }
 
 /** How many days before "now" the local CLI starts dating the sample data, so it reads as recent. */
-export const SEED_AGE_DAYS = 21;
+export const SEED_AGE_DAYS = 60;
 
 /** The start for the stepped clock when the CLI loads sample data: `days` before `nowIso`. */
 export function seedClockStart(nowIso: string, days = SEED_AGE_DAYS): string {

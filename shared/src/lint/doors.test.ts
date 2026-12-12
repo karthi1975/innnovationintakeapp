@@ -26,6 +26,18 @@ describe('door lint rules', () => {
     expect([...new Set(ids(d).filter((r) => !c.also?.includes(r)))]).toEqual([c.rule]);
   });
 
+  it('warns once per marked sample item, as a warning and never an error, naming the item', () => {
+    const d = doorBase();
+    d.doorRequirements![0]!.sampleSetup = true;
+    d.doorProfiles![0]!.sampleSetup = true;
+    const r = lintDefinition(d);
+    expect(r.errors).toEqual([]);
+    expect(r.warnings.map((w) => w.rule)).toEqual(['door-sample-setup', 'door-sample-setup']);
+    expect(r.warnings[0]!.entity).toEqual({ kind: 'door requirement', id: 'r.q' });
+    expect(r.warnings[1]!.entity).toEqual({ kind: 'door profile', id: d.doorProfiles![0]!.domain });
+    expect(r.warnings[0]!.message).toContain('SAMPLE');
+  });
+
   it('names the undecided setting in plain words', () => {
     const d = doorBase();
     d.doorRequirements![0]!.settings.appliesWhen = null;

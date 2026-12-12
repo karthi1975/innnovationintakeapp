@@ -12,7 +12,7 @@
  *  - Values the form would reject are held back (the form already shows that error inline) and kept.
  */
 import type { AnswerValue, Definition, QuestionId } from '@intake/shared/definitions/types';
-import { sameValue, validateAnswer } from '@intake/shared/engine/answers/index';
+import { isCannotAnswer, isFollowUpId, sameValue, validateAnswer } from '@intake/shared/engine/answers/index';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormConflict } from '../components/renderer/types.ts';
@@ -84,7 +84,8 @@ export function useAutosave(opts: AutosaveOptions) {
     const out: Record<QuestionId, AnswerValue | null> = {};
     for (const [id, value] of dirty.current) {
       const q = questions.get(id);
-      if (value === null || (q && validateAnswer(q, value).ok)) out[id] = value;
+      // "I can't answer this" is a valid answer to a follow-up, whatever its type.
+      if (value === null || (isFollowUpId(id) && isCannotAnswer(value)) || (q && validateAnswer(q, value).ok)) out[id] = value;
     }
     return out;
   }, [questions]);

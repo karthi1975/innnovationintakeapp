@@ -23,7 +23,8 @@ export async function aiSweepSetup(rt: TestRuntime, recordId: string): Promise<A
   const sug = (job: AiJob, task: AiSuggestion['task'], payload: unknown): AiSuggestion => ({ id: suggestionId(job.id, 1), submissionId: recordId, jobId: job.id, task, payload, verified: true });
   const prefill = sug(base, 'prefill', { questionId: 'basics.title', value: 'T', quote: 'quote text' });
   const facts = sug(staffJob, 'routingFacts', { note: 'not presented in this build' });
-  const score = sug(scoreJob, 'domainScore', { note: 'not presented in this build' });
+  // A score is decided on its own route; the generic route answers 409 to whoever the policy lets in (a reviewer of the domain).
+  const score = sug(scoreJob, 'domainScore', { domain: 'security', rubricId: 'sample-overall', sample: true, score: 3, rationale: 'x', criteria: [], unratedCriterionIds: [] });
   await rt.deps.aiSuggestions.putMany([prefill, facts, score]);
   return {
     jobId: JOB,

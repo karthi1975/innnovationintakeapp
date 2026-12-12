@@ -35,10 +35,22 @@ async function historyFor(deps: DoorDeps, def: Definition, id: string) {
   return out;
 }
 
+/**
+ * The files tagged with a document kind (D09), read only when a requirement asks for a document. A scope rebuilt from an
+ * earlier one (after a door write) keeps what that one read, so a write does not read the attachments twice.
+ */
+async function taggedFilesFor(deps: DoorDeps, loaded: LoadedSubmission): Promise<DoorsInput['taggedAttachments']> {
+  const prior = (loaded as Partial<DoorScope>).input?.taggedAttachments;
+  if (prior !== undefined) return prior;
+  if (deps.attachments === undefined || !(loaded.def.doorRequirements ?? []).some((r) => r.kind === 'requiredDocument')) return [];
+  const records = await deps.attachments.listBySubmission(loaded.ws.id);
+  return records.flatMap((a) => (a.documentKindId === undefined || a.status === 'removed' ? [] : [{ id: a.id, documentKindId: a.documentKindId, status: a.status }]));
+}
+
 /** Everything the engine needs for one request, from an already loaded request and the stored door state. */
 export async function buildScope(deps: DoorDeps, loaded: LoadedSubmission, state: DoorState): Promise<DoorScope> {
   const { def, ws } = loaded;
-  const input: DoorsInput = { doorAnswers: state.answers, progress: state.progress, snapshots: state.snapshots, taggedAttachments: [] };
+  const input: DoorsInput = { doorAnswers: state.answers, progress: state.progress, snapshots: state.snapshots, taggedAttachments: await taggedFilesFor(deps, loaded) };
   const hasProduced = (def.doorRequirements ?? []).some((r) => r.kind === 'producedDocument');
   const committed = committedAnswers(def, ws, state.answers);
   const entry = hasProduced ? await deps.definitions.getCatalogEntry(ws.typeId) : null;

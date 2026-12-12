@@ -7,12 +7,13 @@
  */
 import { makeStyles, tokens } from '@fluentui/react-components';
 import type { AnswerValue, Question } from '@intake/shared/definitions/types';
-import { isAnswered } from '@intake/shared/engine/answers/index';
+import { isAnswered, isCannotAnswer, isFollowUpId } from '@intake/shared/engine/answers/index';
 import type { ReactNode } from 'react';
 import { AppBadge, AppButton } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { FieldAsideContext } from '../fields/AppFieldFrame.tsx';
-import { formatAnswer, FIELD_REGISTRY } from '../fields/registry.ts';
+import { CANNOT_ANSWER_TEXT, formatAnswer, FIELD_REGISTRY } from '../fields/registry.ts';
+import { CANNOT_ANSWER } from '../submission/followUps.ts';
 import { AI_ACCEPTED_NOTE, AI_EDITED_NOTE } from './aiNotes.ts';
 import type { QuestionMeta } from './types.ts';
 
@@ -87,6 +88,24 @@ export function AppQuestion({
     );
   }
 
+  // A question the analyst sent (a follow-up) may be answered with "I can't answer this" instead of an answer.
+  const followUp = isFollowUpId(question.id);
+  if (followUp && isCannotAnswer(value)) {
+    return (
+      <div className={styles.readOnly} id={anchorId} data-question-id={question.id}>
+        <span className={styles.strong}>{question.label}</span>
+        {question.caption ? <span className={styles.small}>{question.caption}</span> : null}
+        <div data-field-control="">
+          <div className={styles.readOnlyValue} tabIndex={0}>{`You said: ${CANNOT_ANSWER_TEXT}.`}</div>
+        </div>
+        <div>
+          <AppButton variant="secondary" onClick={() => onChange(undefined)}>
+            Answer it instead
+          </AppButton>
+        </div>
+      </div>
+    );
+  }
   const answered = isAnswered(value);
   const carried = meta?.carried;
   const markers: ReactNode[] = [];
@@ -149,6 +168,13 @@ export function AppQuestion({
           onBlur={onBlur}
         />
       </FieldAsideContext.Provider>
+      {followUp ? (
+        <div>
+          <AppButton variant="secondary" onClick={() => onChange(CANNOT_ANSWER)}>
+            {CANNOT_ANSWER_TEXT}
+          </AppButton>
+        </div>
+      ) : null}
       {footer}
     </>
   );

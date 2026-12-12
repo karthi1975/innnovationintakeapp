@@ -1,12 +1,16 @@
 // Shapes shared by the pipeline, the local server and (later) the Lambda entry points. `HttpEvent`
 // is a structural subset of the API Gateway proxy event, so a real event can be passed unchanged.
 import type { ZodType } from 'zod';
+import type { AttachmentConfig } from '@intake/shared/api/attachments';
 import type { Capabilities } from '@intake/shared/api/me';
+import type { DocumentTextExtractor } from '@intake/shared/ports/documents';
 import type {
   AiJobStore,
+  AttachmentStore,
   AttentionReader,
   Authenticator,
   AuthContext,
+  BlobStore,
   Clock,
   DefinitionProvider,
   DefinitionStore,
@@ -14,6 +18,7 @@ import type {
   IdGenerator,
   JobQueue,
   LlmClient,
+  MalwareScanner,
   MetadataLogger,
   SubmissionReader,
   SubmissionWriter,
@@ -49,6 +54,14 @@ export interface HandlerDeps {
   /** Door answers, requirement progress and document snapshots (ARCH-door-requirements section 3.6). */
   doors: DoorStore;
   capabilities: Capabilities;
+  /** Attachment metadata and bytes (ARCH ADR-13), with the limits and whether files are virus-scanned. */
+  attachments: AttachmentStore;
+  blobs: BlobStore;
+  /** Checks files for malware when `attachmentConfig.scanning` is `'external'` (a local sample check; in the cloud the scanner reports back by itself). */
+  scanner?: MalwareScanner;
+  attachmentConfig: AttachmentConfig;
+  /** Turns a file into bounded text for scoring (D-59). Optional: without it no file is read. */
+  documentExtractor?: DocumentTextExtractor;
   /** AI (ARCH "AI job design"). The model is the real endpoint, or a client that fails `not_configured`. */
   aiJobs: AiJobStore;
   aiSuggestions: SuggestionStore;

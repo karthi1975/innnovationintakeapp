@@ -30,6 +30,7 @@ export interface IndexSpecs {
   doorAnswers: Record<never, never>;
   doorRequirement: Record<never, never>;
   documentSnapshot: Record<never, never>;
+  attachment: Record<never, never>;
 }
 
 export type ItemKind = keyof IndexSpecs;

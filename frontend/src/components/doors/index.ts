@@ -1,4 +1,6 @@
 export { AppContacts } from './AppContacts.tsx';
+export { AppDocumentSlot } from './AppDocumentSlot.tsx';
+export type { AppDocumentSlotProps, DocumentKindView } from './AppDocumentSlot.tsx';
 export { AppDoorChecklist } from './AppDoorChecklist.tsx';
 export type { AppDoorChecklistProps } from './AppDoorChecklist.tsx';
 export { AppDoorQuestions } from './AppDoorQuestions.tsx';
@@ -6,6 +8,7 @@ export type { AppDoorQuestionsProps, DoorAiProps } from './AppDoorQuestions.tsx'
 export { AppDocumentView } from './AppDocumentView.tsx';
 export { AppExternalFormTracker } from './AppExternalFormTracker.tsx';
 export type { AppExternalFormTrackerProps } from './AppExternalFormTracker.tsx';
+export { AppRecordKeptDialog } from './AppRecordKeptDialog.tsx';
 export { AppProducedDocument } from './AppProducedDocument.tsx';
 export type { AppProducedDocumentProps } from './AppProducedDocument.tsx';
 export { AppWaiveDialog } from './AppWaiveDialog.tsx';

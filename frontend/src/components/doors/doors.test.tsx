@@ -50,9 +50,19 @@ describe('AppDoorChecklist: every state in words', () => {
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 
-  it('says what a required document needs and what is not built yet', () => {
-    renderWithProviders(<AppDoorChecklist requirements={[hecvat]} requestName="INN-2026-0007" />);
-    expect(screen.getByText('Uploading files is not available yet')).toBeInTheDocument();
+  it('names a required document as a document to attach, and draws its slot (the page supplies it) in the item, not behind a disclosure', () => {
+    const open = { ...hecvat, state: 'notStarted' as const, reason: '' };
+    const { container } = renderWithProviders(<AppDoorChecklist requirements={[open]} requestName="INN-2026-0007" renderWork={(r) => <p>{`Slot for ${r.label}`}</p>} />);
+    expect(screen.getByText('Document to attach')).toBeInTheDocument();
+    expect(screen.getByText('Slot for HECVAT')).toBeInTheDocument();
+    expect(container.querySelector('details')).toBeNull();
+    expect(screen.queryByText('Uploading files is not available yet')).toBeNull();
+  });
+
+  it('draws no slot for a required document that is not open yet, and says why in words', () => {
+    renderWithProviders(<AppDoorChecklist requirements={[hecvat]} requestName="INN-2026-0007" renderWork={(r) => <p>{`Slot for ${r.label}`}</p>} />);
+    expect(screen.getByText('Opens at In domain review')).toBeInTheDocument();
+    expect(screen.queryByText('Slot for HECVAT')).toBeNull();
   });
 
   it('explains a blocked action with the reason the server gave', () => {

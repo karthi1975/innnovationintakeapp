@@ -98,6 +98,27 @@ export const ROUTE_MANIFEST: readonly ManifestEntry[] = [
   // D12: AI draft of a door's answers. Asking and deciding are checked in the use-case with the responsible-and-workable rule.
   { id: 'doors.aiDraft', method: 'POST', path: '/api/submissions/{id}/doors/requirements/{rid}/ai-draft', entry: 'functions/ai/doorDraft.lambda.ts', access: 'write', auth: 'any', action: 'aiDoorDraft', authorize: 'usecase' },
   { id: 'doors.aiDecide', method: 'POST', path: '/api/submissions/{id}/doors/requirements/{rid}/ai-suggestions/{sid}/decision', entry: 'functions/ai/decideDoorSuggestion.lambda.ts', access: 'write', auth: 'any', action: 'aiDoorDraft', authorize: 'usecase' },
+  // T25 / D09: file attachments on a request. `auth` is 'any' (a reviewer's role is per domain); the use-case checks the matrix row with the loaded
+  // request. `complete` and `retag` use the rule of the action they continue (attach, re-tag); a tagged upload is judged with `uploadTaggedDocument` inside `start`.
+  { id: 'attachments.list', method: 'GET', path: '/api/submissions/{id}/attachments', entry: 'functions/attachments/list.lambda.ts', access: 'read', auth: 'any', action: 'downloadAttachment', authorize: 'usecase' },
+  { id: 'attachments.start', method: 'POST', path: '/api/submissions/{id}/attachments', entry: 'functions/attachments/start.lambda.ts', access: 'write', auth: 'any', action: 'attachFile', authorize: 'usecase' },
+  { id: 'attachments.complete', method: 'POST', path: '/api/submissions/{id}/attachments/{aid}/complete', entry: 'functions/attachments/complete.lambda.ts', access: 'write', auth: 'any', action: 'attachFile', authorize: 'usecase' },
+  { id: 'attachments.download', method: 'GET', path: '/api/submissions/{id}/attachments/{aid}/download', entry: 'functions/attachments/download.lambda.ts', access: 'read', auth: 'any', action: 'downloadAttachment', authorize: 'usecase' },
+  { id: 'attachments.remove', method: 'DELETE', path: '/api/submissions/{id}/attachments/{aid}', entry: 'functions/attachments/remove.lambda.ts', access: 'write', auth: 'any', action: 'removeAttachment', authorize: 'usecase' },
+  { id: 'attachments.retag', method: 'PUT', path: '/api/submissions/{id}/attachments/{aid}/kind', entry: 'functions/attachments/retag.lambda.ts', access: 'write', auth: 'any', action: 'retagAttachment', authorize: 'usecase' },
+  // T23: AI score, committee summary and follow-up questions. Asking for a draft is `ai.requestJob`; reading and deciding are here.
+  // A score is read by staff or a reviewer of the domain and confirmed by a reviewer of THAT domain only (the use-case checks the domain).
+  // The summary and the follow-ups are staff work; nobody creates a follow-up except by deciding an AI proposal (D-44).
+  { id: 'scores.get', method: 'GET', path: '/api/submissions/{id}/domains/{domain}/score', entry: 'functions/review/scoreGet.lambda.ts', access: 'read', auth: 'any', action: 'domainQueue', authorize: 'usecase' },
+  { id: 'scores.decide', method: 'POST', path: '/api/submissions/{id}/domains/{domain}/score/decision', entry: 'functions/review/scoreDecide.lambda.ts', access: 'write', auth: 'any', action: 'decideSuggestion', authorize: 'usecase' },
+  { id: 'summary.get', method: 'GET', path: '/api/submissions/{id}/committee-summary', entry: 'functions/review/summaryGet.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'aiStaffTask', authorize: 'usecase' },
+  { id: 'summary.decide', method: 'POST', path: '/api/submissions/{id}/committee-summary/decision', entry: 'functions/review/summaryDecide.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'decideSuggestion', authorize: 'usecase' },
+  { id: 'followUps.list', method: 'GET', path: '/api/submissions/{id}/follow-ups', entry: 'functions/followUps/list.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'aiStaffTask', authorize: 'usecase' },
+  { id: 'followUps.decide', method: 'POST', path: '/api/submissions/{id}/follow-ups/proposals/{sid}/decision', entry: 'functions/followUps/decide.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'decideSuggestion', authorize: 'usecase' },
+  { id: 'followUps.edit', method: 'PATCH', path: '/api/submissions/{id}/follow-ups/{fid}', entry: 'functions/followUps/edit.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'editFollowUp', authorize: 'usecase' },
+  { id: 'followUps.withdraw', method: 'POST', path: '/api/submissions/{id}/follow-ups/{fid}/withdraw', entry: 'functions/followUps/withdraw.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'withdrawFollowUp', authorize: 'usecase' },
+  // T27 (export audit): the browser makes the file; this records who exported which request, scope and format, before the file exists (D-40, D-47).
+  { id: 'audit.exports', method: 'POST', path: '/api/audit/exports', entry: 'functions/audit/exports.lambda.ts', access: 'write', auth: 'any', action: 'exportRequest', authorize: 'usecase' },
 ];
 
 export function findManifestEntry(id: string, manifest: readonly ManifestEntry[] = ROUTE_MANIFEST): ManifestEntry {

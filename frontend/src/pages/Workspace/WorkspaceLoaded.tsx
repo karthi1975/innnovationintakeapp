@@ -18,8 +18,12 @@ import type { AnswerValue, Definition, Question } from '@intake/shared/definitio
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar, AppTabs } from '../../components/common/index.ts';
+import { AppFollowUps } from '../../components/ai/followUps/AppFollowUps.tsx';
+import { AppCommitteeSummary } from '../../components/ai/summary/AppCommitteeSummary.tsx';
+import { AppFilesDisclosure } from '../../components/attachments/index.ts';
+import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar, AppTabs, type AppTab } from '../../components/common/index.ts';
 import { DoorWork } from '../../components/doors/index.ts';
+import { AppStaffRequestExport } from '../../components/export/index.ts';
 import { AppSaveStatus } from '../../components/layout/AppSaveStatus.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
@@ -30,6 +34,7 @@ import { SaveProblems } from '../../components/submission/SaveProblems.tsx';
 import { MoveVersionDialog } from '../../components/admin/MoveVersionDialog.tsx';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { isAdmin, useMe } from '../../hooks/queries/useMe.ts';
+import { useTypes } from '../../hooks/queries/useTypes.ts';
 import { WORKSPACE_VIEW_KEY, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -88,6 +93,9 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const [notPublished, setNotPublished] = useState<string | null>(null);
   const [tab, setTab] = useState('work');
   const doors = useDoorsOverview(id);
+  const types = useTypes();
+  // Sample data: a request run under a sample rubric. Its PDFs say "Sample" in words.
+  const sampleData = definition.rubrics.some((r) => r.status === 'sample');
   const doorCount = doors.data?.requirements.length ?? 0;
 
   const editable = submission.editableViewIds;
@@ -202,37 +210,58 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const openFlags = view.misrouteFlags.filter((f) => f.status === 'open');
   const assignedName = view.assignee?.name;
 
-  /** With IT domain requirements on the request, the work is one tab and "IT domain needs" another; without them, nothing changes. */
-  const withDoorTabs = (work: ReactNode): ReactNode =>
-    doors.data && doorCount > 0 ? (
-      <AppTabs
-        label="Request work"
-        selected={tab}
-        onSelect={setTab}
-        tabs={[
-          { id: 'work', label: 'Answers', panel: work },
-          {
-            id: 'doors',
-            label: 'IT domain needs',
-            note: String(doorCount),
-            panel: (
-              <DoorWork
-                submissionId={id}
-                requestName={requestName}
-                overview={doors.data}
-                definition={definition}
-                requestAnswers={record.answers}
-                extras={{ title: record.title, ...(record.reference ? { reference: record.reference } : {}) }}
-                facts={routing.facts}
-                phiWarning={me.data?.capabilities.phiWarning ?? true}
-              />
-            ),
-          },
-        ]}
-      />
-    ) : (
-      work
-    );
+  /**
+   * The tab registry. The work (the answers) is always there; the other tabs appear only when they have something to do:
+   * "IT domain needs" when the request has door requirements, "Summary" and "Follow-ups" when the definition turns that
+   * AI help on in this stage. With only the work, there are no tabs at all.
+   */
+  const aiOn = (kind: 'committeeSummary' | 'followUps'): boolean => definition.aiTasks.some((t) => t.kind === kind && t.stages.includes(view.stage.id));
+  const withTabs = (work: ReactNode): ReactNode => {
+    const extra: AppTab[] = [];
+    if (doors.data && doorCount > 0) {
+      extra.push({
+        id: 'doors',
+        label: 'IT domain needs',
+        note: String(doorCount),
+        panel: (
+          <DoorWork
+            submissionId={id}
+            requestName={requestName}
+            overview={doors.data}
+            definition={definition}
+            requestAnswers={record.answers}
+            extras={{ title: record.title, ...(record.reference ? { reference: record.reference } : {}) }}
+            reference={record.reference}
+            requestTitle={record.title}
+            sample={sampleData}
+            facts={routing.facts}
+            phiWarning={me.data?.capabilities.phiWarning ?? true}
+          />
+        ),
+      });
+    }
+    if (aiOn('committeeSummary')) extra.push({ id: 'summary', label: 'Summary', panel: <AppCommitteeSummary submissionId={id} requestName={requestName} /> });
+    if (aiOn('followUps')) {
+      extra.push({
+        id: 'followUps',
+        label: 'Follow-ups',
+        panel: (
+          <AppFollowUps
+            submissionId={id}
+            requestName={requestName}
+            onSend={async (followUpIds, reason) => {
+              const expectedVersion = await settled();
+              const res = await actions.step.mutateAsync({ transitionId: 'requestInfo', expectedVersion, reason, followUpIds });
+              auto.setVersion(res.submission.version);
+              onStep('Request more information');
+            }}
+          />
+        ),
+      });
+    }
+    if (extra.length === 0) return work;
+    return <AppTabs label="Request work" selected={tab} onSelect={setTab} tabs={[{ id: 'work', label: 'Answers', panel: work }, ...extra]} />;
+  };
 
   const readOnlyViews = definition.views.filter((v) => v.id !== submitterViewId && !editable.includes(v.id));
 
@@ -240,6 +269,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
     <div className={styles.page}>
       <div className={styles.header}>
         <AppLink to="/">Work queue</AppLink>
+        {['domainReview', 'governance', 'decided'].includes(view.stage.id) ? <AppLink to={`/submissions/${id}/governance`}>Sign-offs and governance</AppLink> : null}
         <div className={styles.titleRow}>
           <Text as="h1" className={styles.title}>
             {`${record.reference ? `${record.reference} ` : ''}${record.title || 'Untitled idea'}`}
@@ -278,6 +308,16 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           ) : null}
           {auto.status.kind === 'idle' ? null : <AppSaveStatus status={auto.status} onRetry={auto.retry} />}
         </div>
+        <AppStaffRequestExport
+          submission={submission}
+          definition={definition}
+          stageLabel={view.stage.label}
+          assignee={assignedName}
+          routing={routing}
+          doors={doors.data}
+          typeLabel={types.data?.find((t) => t.id === definition.typeId)?.label ?? definition.typeId}
+          sample={sampleData}
+        />
         <span className={styles.muted}>Your answers are saved as you go and stay private to the team until you mark them answered. The submitter sees only the answers you mark.</span>
       </div>
 
@@ -338,7 +378,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
 
       <div className={styles.columns}>
         <div className={styles.main}>
-          {withDoorTabs(
+          {withTabs(
             <>
           {editable.length > 1 ? (
             <nav aria-label="Forms for this stage">
@@ -408,7 +448,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           )}
         </div>
 
-        <aside className={styles.rail} aria-label="Next steps, routing and the submitter's answers">
+        <aside className={styles.rail} aria-label="Next steps, routing, the submitter's answers and files">
           <AppWorkspaceSteps
             requestName={requestName}
             actions={submission.actions}
@@ -441,6 +481,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           <AppPanel title="What the submitter said">
             <AppAnswerList questions={submitterQuestions} answers={record.answers} empty="The submitter has not answered anything." />
           </AppPanel>
+          <AppFilesDisclosure submissionId={id} requestName={requestName} audienceNote="The submitter will see this file." />
         </aside>
       </div>
 

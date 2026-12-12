@@ -361,14 +361,66 @@ export function runDoorsSuite(name: string, env: Env): void {
         expect(back.body.requirement).not.toHaveProperty('waiver');
         const events = await doorEvents(w);
         expect(events.map((e) => e.action)).toEqual(['door.waived', 'door.unwaived']);
-        // `security.q` tells the owner its status, so the waiver is part of what the owner may read.
-        expect(events[0]).toMatchObject({ visibility: 'all', reason: SECRET_REASON, detail: { requirementId: 'security.q', reasonVisibleToSubmitter: true } });
+        // `security.q` tells the owner its status only: the event is shown to the owner, but not its reason and not who did it.
+        expect(events[0]).toMatchObject({ visibility: 'all', reason: SECRET_REASON, detail: { requirementId: 'security.q', reasonVisibleToSubmitter: false, identityVisibleToSubmitter: false } });
       });
 
       it('a waiver on a requirement the owner may not see stays staff-only', async () => {
         const w = await world();
         ok(await waive(w, 'bea', 'security.later', { reason: 'Staff decision.', expectedVersion: 0 }));
         expect(await doorEvents(w)).toEqual([expect.objectContaining({ action: 'door.waived', visibility: 'staff', detail: { requirementId: 'security.later', reasonVisibleToSubmitter: false } })]);
+      });
+    });
+
+    describe('what the owner reads in the history of door work (a history event never carries more than the view allows)', () => {
+      const sam = async (w: DoorWorld) => {
+        const view = ok(await w.call('submissions.get', 'sam', { params: { id: w.id } })).body;
+        const history = ok(await w.call('submissions.history', 'sam', { params: { id: w.id } })).body;
+        return { view, history, text: JSON.stringify({ view, history }), events: (history.items as { action: string; actor?: string; label: string; reason?: string }[]).filter((e) => e.action.startsWith('door.')) };
+      };
+
+      it('nothing: a waiver and its restoring leave no trace for the owner, in the response or in the history', async () => {
+        const w = await world();
+        ok(await waive(w, 'bea', 'security.later', { reason: SECRET_REASON, expectedVersion: 0 }));
+        ok(await unwaive(w, 'bea', 'security.later', { reason: `${SECRET_REASON}-back`, expectedVersion: 1 }));
+        const r = await sam(w);
+        expect(r.events).toEqual([]);
+        expect(r.text).not.toContain(SECRET_REASON);
+      });
+
+      it('status: the owner reads that a requirement was waived and restored, with no reason and no staff name', async () => {
+        const w = await world();
+        ok(await waive(w, 'bea', 'security.q', { reason: SECRET_REASON, expectedVersion: 0 }));
+        ok(await unwaive(w, 'bea', 'security.q', { reason: `${SECRET_REASON}-back`, expectedVersion: 1 }));
+        const r = await sam(w);
+        expect(r.events.map((e) => e.action)).toEqual(['door.waived', 'door.unwaived']);
+        expect(r.events[0]!.label).toMatch(/waived/i);
+        expect(r.events[1]!.label).toMatch(/restored/i);
+        for (const e of r.events) {
+          expect(e).not.toHaveProperty('reason');
+          expect(e.actor).toBe('Staff');
+        }
+        expect(r.text).not.toContain(SECRET_REASON);
+        expect(r.text).not.toContain('Bea Lin');
+      });
+
+      it('statusAndContent: the owner reads the reason too', async () => {
+        const w = await world();
+        ok(await waive(w, 'bea', 'security.doc', { reason: SECRET_REASON, expectedVersion: 0 }));
+        const r = await sam(w);
+        expect(r.events).toEqual([expect.objectContaining({ action: 'door.waived', reason: SECRET_REASON })]);
+      });
+
+      it('every other door event stays with staff: an external-form note, a place kept elsewhere, its reason and an issued document are never in the owner\u2019s response', async () => {
+        const w = await world();
+        ok(await form(w, 'dana', 'security.irq', { statusId: 'completed', link: SECRET_LINK, notes: SECRET_ANSWER, expectedVersion: 0 }));
+        ok(await elsewhere(w, 'lena', 'legal.doc', { location: SECRET_PLACE, reason: SECRET_REASON, expectedVersion: 0 }));
+        ok(await issue(w, 'dana', 'security.doc', { expectedSeq: 0 }), 201);
+        ok(await saveSec(w, 'dana', { 'door.sec': SECRET_ANSWER }));
+        expect((await doorEvents(w)).map((e) => e.visibility)).toEqual(['staff', 'staff', 'staff', 'staff']);
+        const r = await sam(w);
+        expect(r.events).toEqual([]);
+        for (const secret of [SECRET_LINK, SECRET_ANSWER, SECRET_PLACE, SECRET_REASON]) expect(r.text).not.toContain(secret);
       });
     });
 

@@ -6,8 +6,10 @@
  * HCI: Ease/Comfort, Memory and load (one chunk per page), Tolerance ("Send to the intake team"), Constraints,
  * Perceptibility (save status in words), Learned helplessness (every failure has a next step).
  */
+import { makeStyles } from '@fluentui/react-components';
 import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { AppFilesDisclosure } from '../../components/attachments/index.ts';
 import { AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { SubmissionForm, answersOf, pageOfQuestion, resumePoint } from '../../components/submission/index.ts';
@@ -17,8 +19,14 @@ import { useDefinition } from '../../hooks/queries/useTypes.ts';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
 import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
 import type { PinnedDefinition } from '../../services/typesService.ts';
+import { density } from '../../theme/density.ts';
 
 const ROUND1 = 'round1';
+
+const useStyles = makeStyles({
+  // Files sit under the form, in the form's own column.
+  files: { maxWidth: density.width.form },
+});
 
 export function IntakeForm({ atCheck = false }: { atCheck?: boolean }) {
   const { id = '' } = useParams();
@@ -35,6 +43,7 @@ export function IntakeForm({ atCheck = false }: { atCheck?: boolean }) {
 }
 
 function IntakeFormLoaded({ submission, definition, atCheck }: { submission: SubmitterSubmissionResponse; definition: PinnedDefinition; atCheck: boolean }) {
+  const styles = useStyles();
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const id = submission.view.id;
@@ -77,24 +86,35 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   const aiEntry = view?.layout.kind === 'paged' && view.layout.aiEntry === 'freeText';
 
   return (
-    <SubmissionForm
-      submission={submission}
-      definition={definition}
-      viewId={ROUND1}
-      heading={submission.view.title || 'Your new request'}
-      titleQuestionId="basics.title"
-      initialPage={page}
-      page={page}
-      onPageChange={(i) => setSearch({ step: String(i + 1) })}
-      badge={drafting ? { text: 'Draft, not sent', variant: 'neutral' } : { text: 'Asked to look again', variant: 'warning' }}
-      modeSwitch={drafting && aiEntry ? { label: 'Describe it and let AI draft the answers instead', to: `/submissions/${id}/describe` } : undefined}
-      finish={
-        drafting
-          ? { kind: 'transition', transitionId: 'submit', label: 'Send to the intake team', onDone: (res) => void navigate(`/submissions/${res.submission.audience === 'submitter' ? res.submission.view.id : id}/sent`) }
-          : { kind: 'return', label: 'Done, back to the questions', onDone: () => void navigate(`/submissions/${id}/respond`) }
-      }
-      suggestions={suggestions.data ?? []}
-      onDecide={(input) => decide.mutateAsync(input)}
-    />
+    <>
+      <SubmissionForm
+        submission={submission}
+        definition={definition}
+        viewId={ROUND1}
+        heading={submission.view.title || 'Your new request'}
+        titleQuestionId="basics.title"
+        initialPage={page}
+        page={page}
+        onPageChange={(i) => setSearch({ step: String(i + 1) })}
+        badge={drafting ? { text: 'Draft, not sent', variant: 'neutral' } : { text: 'Asked to look again', variant: 'warning' }}
+        modeSwitch={drafting && aiEntry ? { label: 'Describe it and let AI draft the answers instead', to: `/submissions/${id}/describe` } : undefined}
+        finish={
+          drafting
+            ? { kind: 'transition', transitionId: 'submit', label: 'Send to the intake team', onDone: (res) => void navigate(`/submissions/${res.submission.audience === 'submitter' ? res.submission.view.id : id}/sent`) }
+            : { kind: 'return', label: 'Done, back to the questions', onDone: () => void navigate(`/submissions/${id}/respond`) }
+        }
+        suggestions={suggestions.data ?? []}
+        onDecide={(input) => decide.mutateAsync(input)}
+      />
+      <div className={styles.files}>
+        <AppFilesDisclosure
+          submissionId={id}
+          requestName={submission.view.reference ?? (submission.view.title || 'your request')}
+          title="Files"
+          note="optional"
+          initialCount={submission.view.attachments.length}
+        />
+      </div>
+    </>
   );
 }

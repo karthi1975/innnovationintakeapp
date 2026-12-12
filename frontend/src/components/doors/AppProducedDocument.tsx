@@ -6,7 +6,7 @@
  *  - an out-of-date banner when the answers changed after the latest version was issued;
  *  - Issue (a confirm that lists the empty sections) and the list of issued versions. Issuing adds a version and
  *    never replaces one (Tolerance).
- * PDF export is not part of this screen.
+ * A shown issued version can be downloaded as PDF when the page gives an `exportContext` (made from that version, not the live answers).
  */
 import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, makeStyles } from '@fluentui/react-components';
 import type { DocumentSnapshotView, DoorRequirementView, SnapshotSummary } from '@intake/shared/api/doors';
@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppIssuedDocumentExport, type IssuedDocumentExportContext } from '../export/AppIssuedDocumentExport.tsx';
 import { formatWhen } from '../submission/format.ts';
 import { AppDocumentView } from './AppDocumentView.tsx';
 import { whyNot } from './doorWords.ts';
@@ -37,6 +38,8 @@ export interface AppProducedDocumentProps {
   /** Move the person to the question that fills an empty section. */
   onGoToQuestion?: ((id: QuestionId) => void) | undefined;
   describeError?: ((error: unknown) => string) | undefined;
+  /** Where the download belongs (which request, who is exporting). Without it no download is offered. */
+  exportContext?: IssuedDocumentExportContext | undefined;
 }
 
 const useStyles = makeStyles({
@@ -88,6 +91,7 @@ export function AppProducedDocument({
   onIssue,
   onGoToQuestion,
   describeError,
+  exportContext,
 }: AppProducedDocumentProps) {
   const styles = useStyles();
   const [confirm, setConfirm] = useState(false);
@@ -177,6 +181,7 @@ export function AppProducedDocument({
             ))}
           </ul>
         )}
+        {shown && exportContext ? <AppIssuedDocumentExport snapshot={shown} context={exportContext} /> : null}
         {shown ? <AppDocumentView model={shown.model} label={`Issued version ${shown.seq}`} /> : null}
       </div>
 

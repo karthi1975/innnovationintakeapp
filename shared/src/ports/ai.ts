@@ -87,9 +87,10 @@ export interface SuggestionStore {
   decide(submissionId: string, suggestionId: string, decision: AiDecision): Promise<AiSuggestion>;
   /**
    * Marks the pending suggestions of `task` (not of `exceptJobId`) as replaced. Decided ones are left alone.
-   * With `requirementId`, only suggestions whose payload names that door requirement (a door draft belongs to one requirement).
+   * With `scope`, only suggestions whose payload names that scope: a door requirement (`payload.requirementId`, a door draft
+   * belongs to one requirement) or a review domain (`payload.domain`, a domain score belongs to one domain).
    */
-  supersedePending(submissionId: string, task: AiTaskKind, exceptJobId: string, requirementId?: string): Promise<number>;
+  supersedePending(submissionId: string, task: AiTaskKind, exceptJobId: string, scope?: string): Promise<number>;
 }
 
 /**

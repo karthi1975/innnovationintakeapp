@@ -6,7 +6,7 @@ import { checkPersonas } from './seed/index.ts';
 // The ids the frontend persona picker sends (frontend/src/platform/mock/personas.ts), listed here because
 // the backend may not import the frontend.
 const FRONTEND_IDS = [
-  'sam-ortiz', 'jamie-doe', 'bea-lin', 'ana-shah',
+  'sam-ortiz', 'jamie-doe', 'noor-haddad', 'bea-lin', 'ana-shah',
   'reviewer-security', 'reviewer-compliance', 'reviewer-legal', 'reviewer-architecture', 'reviewer-data',
   'reviewer-applications-portfolio', 'reviewer-innovation', 'reviewer-ai', 'reviewer-project-management',
   'reviewer-two-domains', 'ada-park',

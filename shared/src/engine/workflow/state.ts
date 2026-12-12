@@ -1,6 +1,7 @@
 // Derived state the requirements and the sign-off rules share: effective answers, routing, answers hash.
 import type { AnswerValue, DomainId } from '../../definitions/types.ts';
-import { answersHash } from '../answers/hash.ts';
+import { answersHash, sha256Hex } from '../answers/hash.ts';
+import { canonical } from '../answers/value.ts';
 import { effectiveAnswers } from '../answers/effective.ts';
 import { computeRouting } from '../routing/route.ts';
 import type { RoutingResult } from '../routing/types.ts';
@@ -35,6 +36,33 @@ export function effectiveOf(def: Pick<WorkflowEngineDef, 'questions'>, sub: Pick
 /** Hash of the effective answers a sign-off is made against. */
 export function currentAnswersHash(def: Pick<WorkflowEngineDef, 'workflow' | 'views' | 'questions'>, sub: Pick<WorkflowSubmission, 'answers'>): string {
   return answersHash(effectiveOf(def, sub), signOffQuestionIds(def));
+}
+
+/**
+ * What a confirmed score or summary was made from besides the request's own answers: the committed answers of the IT
+ * domains (a score: its own domain's; a summary: all of them) and, for a score, the documents it could read (kind, id and
+ * status, never the file name). Left out (or empty) it adds nothing, so a request with no IT-domain work hashes as before.
+ */
+export interface ConfirmationInputs {
+  doorAnswers?: Record<string, AnswerValue> | undefined;
+  files?: readonly { id: string; kindId: string; status: string }[] | undefined;
+}
+
+/**
+ * The hash a confirmed score or summary is stored with, and judged against. Separate from the sign-off hash (which it
+ * never changes): the request's answers hash, widened with the inputs above only when there are any.
+ */
+export function confirmationHash(def: Pick<WorkflowEngineDef, 'workflow' | 'views' | 'questions'>, sub: Pick<WorkflowSubmission, 'answers'>, inputs?: ConfirmationInputs): string {
+  const base = currentAnswersHash(def, sub);
+  const doorAnswers = Object.fromEntries(Object.entries(inputs?.doorAnswers ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const files = [...(inputs?.files ?? [])].map((f) => ({ id: f.id, kindId: f.kindId, status: f.status })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (Object.keys(doorAnswers).length === 0 && files.length === 0) return base;
+  return sha256Hex(canonical({ base, doorAnswers, files }));
+}
+
+/** True when something was confirmed against inputs that are no longer the request's. A confirmation with no hash (older record) is not judged. */
+export function confirmedBeforeChange(def: Pick<WorkflowEngineDef, 'workflow' | 'views' | 'questions'>, sub: Pick<WorkflowSubmission, 'answers'>, hash: string | undefined, inputs?: ConfirmationInputs): boolean {
+  return hash !== undefined && hash !== confirmationHash(def, sub, inputs);
 }
 
 export function routingOf(def: WorkflowEngineDef, sub: WorkflowSubmission): RoutingResult {

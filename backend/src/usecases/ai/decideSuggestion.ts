@@ -8,7 +8,7 @@ import { ConflictError } from '@intake/shared/ports/errors';
 import type { AiDecision, AiSuggestion } from '@intake/shared/ports/ai';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
-import { isImplemented } from '../../ai/registry.ts';
+import { isImplemented, isStaffTask } from '../../ai/registry.ts';
 import { authorize, authorizeRead, loadSubmission } from '../submissions/access.ts';
 import { saveAnswers } from '../submissions/saveAnswers.ts';
 import type { AiDeps } from './deps.ts';
@@ -28,7 +28,8 @@ export async function decideSuggestion(deps: AiDeps, actor: AuthContext, id: str
   const job = await deps.aiJobs.getJob(ws.id, suggestion.jobId);
 
   authorize('decideSuggestion', actor, { def, submission: ws, suggestion: suggestion.task, ...(job?.domain !== undefined ? { domain: job.domain } : {}) });
-  if (!isImplemented(suggestion.task) || !isPrefillPayload(suggestion.payload)) {
+  // A score, a summary and a follow-up proposal are decided from their own routes (T23): the answer is the same for each, after the policy has said who may.
+  if (isStaffTask(suggestion.task) || !isImplemented(suggestion.task) || !isPrefillPayload(suggestion.payload)) {
     throw new DomainError('REQUIREMENT_UNMET', 'This kind of AI help is not available yet.', { blockedBy: ['This kind of AI help is not available yet.'] });
   }
   if (suggestion.decision !== undefined || suggestion.supersededByJobId !== undefined) throw alreadyDecided();

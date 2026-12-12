@@ -4,10 +4,16 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 // mock authenticator, and the system clock and ids. This is the local composition root.
 import type { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { fileURLToPath } from 'node:url';
+import { SAMPLE_CHECK_ATTACHMENT_CONFIG } from '@intake/shared/api/attachments';
+import type { LlmClient } from '@intake/shared/ports/index';
+import { DiskBlobStore } from './blob/DiskBlobStore.ts';
+import { createDocumentTextExtractor } from '../adapters/documents/index.ts';
 import { createDocumentClient, createDynamoClient } from '../adapters/dynamodb/client.ts';
 import { DynamoItemTable } from '../adapters/dynamodb/DynamoItemTable.ts';
-import { OpenAiHipaaClient, openAiSettingsFromEnv } from '../adapters/openai/OpenAiHipaaClient.ts';
+import type { ItemTable } from '../adapters/table/ItemTable.ts';
+import { KEY_SECRET_NAME, OpenAiHipaaClient, openAiSettingsFromEnv } from '../adapters/openai/OpenAiHipaaClient.ts';
 import { EnvFileProvider } from '../adapters/secrets/envFile.ts';
+import { TableAttachmentRepository } from '../adapters/table/repositories/TableAttachmentRepository.ts';
 import { TableAiJobRepository } from '../adapters/table/repositories/TableAiJobRepository.ts';
 import { TableSuggestionRepository } from '../adapters/table/repositories/TableSuggestionRepository.ts';
 import { TableAttentionReader } from '../adapters/table/repositories/TableAttentionReader.ts';
@@ -18,10 +24,18 @@ import { ConsoleJsonLogger, SystemClock, UlidGenerator } from '../http/system.ts
 import type { HandlerDeps } from '../http/types.ts';
 import { MockAuthenticator } from './auth.ts';
 import type { LocalConfig } from './config.ts';
+import { createLocalControls, type LocalControls } from './controls/state.ts';
+import { AiFailureSwitch } from './faults/AiFailureSwitch.ts';
+import { switchedCapabilities } from './faults/capabilities.ts';
+import { switchedVirusCheck } from './faults/virusCheckSwitches.ts';
 import { InlineJobQueue } from './inlineJobQueue.ts';
+import { SampleVirusCheck } from './scan/SampleVirusCheck.ts';
 import { runAiJob } from '../usecases/ai/index.ts';
 
 /** The gitignored file `npm run local:secrets` writes. Read once, into memory. */
+/** Where the local run keeps uploaded files: the gitignored `.local/blobs` (never inside the source tree). */
+export const BLOB_ROOT = fileURLToPath(new URL('../../../.local/blobs', import.meta.url));
+
 const ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
 
 export interface LocalRuntime {
@@ -30,19 +44,51 @@ export interface LocalRuntime {
   admin: DynamoDBClient;
   config: LocalConfig;
   definitions: TableDefinitionRepository;
+  /** The disk store, for the server's `/local-blobs/*` routes. */
+  blobs: DiskBlobStore;
+  /** The test switches; the server shares this one object so a data reset can turn them all off (`controls.reset()`). */
+  controls: LocalControls;
+  /** The sample virus check behind `deps.scanner` (`idle()` for a clean stop). */
+  scanner: SampleVirusCheck;
+  /** The local job queue (`idle()` waits for every job). */
+  queue: InlineJobQueue;
+  /** Whether the AI key is set, as a yes or no. The value is never kept here, logged or shown. */
+  aiKeyFound: boolean;
 }
 
-export function buildLocalRuntime(config: LocalConfig): LocalRuntime {
+/** Test seams; the running app passes none of them. */
+export interface LocalRuntimeOptions {
+  controls?: LocalControls;
+  /** Default: the DynamoDB Local table named by `config`. */
+  table?: ItemTable;
+  /** Default: the gitignored `.local/blobs`. */
+  blobRoot?: string;
+  /** Default: the gitignored `.env`. */
+  envFile?: string;
+  /** The real client the AI switch wraps. Default: the University endpoint client. */
+  inner?: LlmClient;
+}
+
+export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOptions = {}): LocalRuntime {
   const settings = { endpoint: config.dynamoEndpoint };
-  const table = new DynamoItemTable(createDocumentClient(settings), config.table);
+  const table = options.table ?? new DynamoItemTable(createDocumentClient(settings), config.table);
+  const controls = options.controls ?? createLocalControls();
   // The endpoint is pinned: an OPENAI_BASE_URL anywhere else stops the server from starting.
   const openai = openAiSettingsFromEnv(process.env);
-  const secrets = new EnvFileProvider(ENV_FILE);
+  const secrets = new EnvFileProvider(options.envFile ?? ENV_FILE);
   const queue = new InlineJobQueue();
   const clock = new SystemClock();
   const ids = new UlidGenerator();
   const definitions = new TableDefinitionRepository(table, clock, ids);
   const submissions = new TableSubmissionRepository(table, definitions);
+  const blobs = new DiskBlobStore({ root: options.blobRoot ?? config.blobRoot ?? BLOB_ROOT });
+  const attachments = new TableAttachmentRepository(table);
+  // The sample virus check reads the Virus check switch through plain fields and a delay (ARCH-local-mock 2.2).
+  const virus = switchedVirusCheck(controls);
+  const scanner = new SampleVirusCheck({ blobs, attachments, delayMs: virus.delayMs, switches: virus.switches });
+  // Always the real endpoint. With no key it fails with `not_configured`; the AI switch only makes it fail or wait, and
+  // there is no mock in the running app (D-23).
+  const inner = options.inner ?? new OpenAiHipaaClient({ secrets, baseUrl: openai.baseUrl, model: openai.model });
   const deps: HandlerDeps = {
     authenticator: new MockAuthenticator(),
     logger: new ConsoleJsonLogger(),
@@ -54,15 +100,22 @@ export function buildLocalRuntime(config: LocalConfig): LocalRuntime {
     submissionWriter: submissions,
     attention: new TableAttentionReader(table),
     doors: new TableDoorRepository(table),
-    // Local: the SAMPLE rubric may run, uploads are allowed, and the PHI warning is on (O-3, O-5).
-    capabilities: { scoringAvailable: true, attachmentsAvailable: true, phiWarning: true },
+    // Local: the SAMPLE rubric may run, uploads are allowed and the PHI warning is on (O-3, O-5), unless the Uploads and
+    // Scoring switches say otherwise; they are read each time.
+    capabilities: switchedCapabilities(controls),
+    attachments,
+    blobs,
+    // Local: the sample virus check, so a finished upload is "Checking" and then clean or blocked (ARCH-local-mock 2.2).
+    // It is not a malware scanner and never counts as one (D-43).
+    attachmentConfig: SAMPLE_CHECK_ATTACHMENT_CONFIG,
+    scanner,
+    documentExtractor: createDocumentTextExtractor(),
     aiJobs: new TableAiJobRepository(table),
     aiSuggestions: new TableSuggestionRepository(table),
     jobQueue: queue,
-    // Always the real endpoint. With no key it fails with `not_configured`; there is no mock in the running app (D-23).
-    llm: new OpenAiHipaaClient({ secrets, baseUrl: openai.baseUrl, model: openai.model }),
+    llm: new AiFailureSwitch({ inner, controls }),
     aiResponseFormat: openai.responseFormat,
   };
   queue.attach((message) => runAiJob(deps, message));
-  return { deps, admin: createDynamoClient(settings), config, definitions };
+  return { deps, admin: createDynamoClient(settings), config, definitions, blobs, controls, scanner, queue, aiKeyFound: secrets.names().includes(KEY_SECRET_NAME) };
 }

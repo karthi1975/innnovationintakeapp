@@ -6,7 +6,7 @@
  * HCI: Gulf of evaluation, Perceptibility (stage, owner, next step always visible), Synthesizability
  * (history), Value-sensitive design (decision and reasons shown), Simplicity (details are one click away).
  */
-import { Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { HistoryList } from './HistoryList.tsx';
@@ -14,6 +14,8 @@ import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { useNavigate, useParams } from 'react-router';
+import { AppFilesDisclosure } from '../../components/attachments/index.ts';
+import { AppSubmitterRequestExport } from '../../components/export/index.ts';
 import { AppBadge, AppButton, AppDisclosure, AppLink } from '../../components/common/index.ts';
 import { formatAnswer } from '../../components/fields/registry.ts';
 import { AppStageStrip } from '../../components/layout/AppStageStrip.tsx';
@@ -34,6 +36,7 @@ const useStyles = makeStyles({
   list: { margin: 0, paddingLeft: 0, listStyleType: 'none', display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
   row: { display: 'flex', flexDirection: 'column', rowGap: tokens.spacingVerticalXXS },
   label: { fontWeight: tokens.fontWeightSemibold },
+  dd: { margin: 0 },
   value: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
   small: { ...textStyle.small, color: tokens.colorNeutralForeground2 },
   inline: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
@@ -60,6 +63,18 @@ interface AnswerLine {
   note?: string | undefined;
 }
 
+/** A decision answer in words: a choice by its label, a date as "March 31, 2026", anything else as it is. */
+function decisionText(value: AnswerValue, options: readonly { id: string; label: string }[] | undefined): string {
+  if (typeof value === 'string') {
+    const choice = options?.find((o) => o.id === value);
+    if (choice) return choice.label;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+    return value;
+  }
+  return typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+}
+
 function lines(def: PinnedDefinition, ids: readonly QuestionId[], answers: Readonly<Record<QuestionId, { value: AnswerValue; provenance?: string | undefined }>>): AnswerLine[] {
   const out: AnswerLine[] = [];
   for (const id of ids) {
@@ -77,7 +92,7 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
   const drafting = v.stage.id === 'draft';
   const round1 = definition?.views.find((x) => x.id === 'round1')?.questionIds ?? [];
   const mine = definition ? lines(definition, round1, v.answers) : [];
-  const decisionIds = definition ? Object.keys(v.decision?.answers ?? {}) : [];
+  const decisionIds = Object.keys(v.decision?.answers ?? {});
   const recorded = definition
     ? lines(
         definition,
@@ -85,7 +100,11 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
         v.answers,
       )
     : [];
-  const decision = definition && v.decision ? lines(definition, decisionIds, Object.fromEntries(Object.entries(v.decision.answers).map(([k, value]) => [k, { value }]))) : [];
+  // The server names each decision question and its choices, in the order to read them.
+  const decision: AnswerLine[] = (v.decision?.fields ?? []).flatMap((f) => {
+    const value = v.decision?.answers[f.id];
+    return value === undefined ? [] : [{ id: f.id, label: f.label, text: decisionText(value, f.options) }];
+  });
   const info = v.infoRequest;
   const last = v.history.at(-1);
   const [historyOpened, setHistoryOpened] = useState(false);
@@ -101,7 +120,6 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
     rows.push({ term: 'Who has it now', detail: drafting || info ? 'You' : (v.assignee?.name ?? 'The intake team') });
     rows.push({ term: 'What is next', detail: v.whatHappensNext });
   }
-  if (decision.length > 0) for (const d of decision) rows.push({ term: d.label, detail: d.text });
   if (last) rows.push({ term: 'Last change', detail: `${formatWhen(last.at)} · ${last.actor}: ${historyLabel(last.action, last.label)}${last.reason ? ` (“${last.reason}”)` : ''}` });
 
   const askedLines = (info?.askedQuestionIds ?? []).map((qid) => ({
@@ -121,6 +139,7 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
           <AppBadge variant={drafting ? 'neutral' : v.stage.id === 'moreInfo' ? 'warning' : 'info'}>{drafting ? 'Draft, not sent' : v.stage.label}</AppBadge>
         </div>
         {v.reference ? <Text className={styles.sub}>{`${v.reference} · ${typeLabel}`}</Text> : null}
+        {drafting ? null : <AppSubmitterRequestExport view={v} definition={definition} typeLabel={typeLabel} />}
       </div>
 
       {info ? (
@@ -155,6 +174,23 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
       ) : null}
 
       <AppStatusBlock label="Where your request is" rows={rows} />
+      {decision.length > 0 ? (
+        <section aria-labelledby="decision-heading" className={styles.stack}>
+          <Text as="h2" id="decision-heading" className={styles.label}>
+            The decision
+          </Text>
+          <dl className={styles.list}>
+            {decision.map((d) => (
+              <div key={d.id} className={styles.row}>
+                <dt className={styles.small}>{d.label}</dt>
+                <dd className={mergeClasses(styles.value, styles.dd)}>
+                  {d.text}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
       <Text>
         {!drafting && !info && !v.disqualification ? 'Nothing is needed from you right now. ' : ''}
         We do not send email. Anything we need from you appears under “Waiting for you” on the start page.
@@ -211,7 +247,7 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
           )}
         </AppDisclosure>
 
-        <AppDisclosure title="Domain sign-offs" count={v.domainReviews.filter((r) => r.status === 'signedOff').length}>
+        <AppDisclosure title="Domain sign-offs" count={v.domainReviews.filter((r) => r.status === 'signedOff').length} defaultOpen={v.domainReviews.some((r) => r.comment !== undefined || r.withdrawalReason !== undefined)}>
           {v.domainReviews.length === 0 ? (
             <Text>No domain is reviewing this request yet.</Text>
           ) : (
@@ -240,8 +276,10 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
             <ul className={styles.list}>
               {v.scores.map((s) => (
                 <li key={s.domain} className={styles.row}>
-                  <span className={styles.label}>{`${s.label}: ${s.score} of 5${s.rubricLabel ? ` (${s.rubricLabel})` : ''}`}</span>
+                  <span className={styles.label}>{`${s.label}: ${s.score}${s.scaleMax !== undefined ? ` of ${s.scaleMax}` : ''}${s.rubricLabel ? ` (${s.rubricLabel})` : ''}`}</span>
                   <span className={styles.value}>{s.rationale}</span>
+                  <span className={styles.value}>{`Confirmed by ${s.confirmedBy}`}</span>
+                  {s.outdatedLabel ? <AppBadge variant="warning">{s.outdatedLabel}</AppBadge> : null}
                 </li>
               ))}
             </ul>
@@ -250,19 +288,10 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
 
         <AppDisclosure title="Summary for the committee" note={v.committeeSummary ? undefined : 'not written yet'}>
           <Text className={styles.value}>{v.committeeSummary ?? 'It has not been written yet.'}</Text>
+          {v.committeeSummaryOutdatedLabel ? <AppBadge variant="warning">{v.committeeSummaryOutdatedLabel}</AppBadge> : null}
         </AppDisclosure>
 
-        <AppDisclosure title="Files" count={v.attachments.length}>
-          {v.attachments.length === 0 ? (
-            <Text>No files are attached.</Text>
-          ) : (
-            <ul className={styles.list}>
-              {v.attachments.map((a) => (
-                <li key={a.id}>{a.displayName}</li>
-              ))}
-            </ul>
-          )}
-        </AppDisclosure>
+        <AppFilesDisclosure submissionId={v.id} requestName={v.reference ?? (v.title || 'your request')} initialCount={v.attachments.length} />
 
         <AppDisclosure title="History" count={v.history.length} onToggle={(open) => open && setHistoryOpened(true)}>
           {historyOpened ? <HistoryList id={v.id} /> : null}

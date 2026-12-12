@@ -8,12 +8,17 @@ import { ROUTES } from '../../src/http/routes.registry.ts';
 import { ROUTE_MANIFEST, type ManifestEntry } from '../../src/http/routes.manifest.ts';
 import { defineRoute } from '../../src/http/types.ts';
 import { sweepRoutes } from './routeSweep.ts';
+import { attachmentsExpected } from './attachmentsFixtures.ts';
 import { doorsExpected } from './doorsFixtures.ts';
+import { staffExpected } from '../ai/staffSweepFixtures.ts';
 import { fixtures, setup } from './submissionFixtures.ts';
+
+/** The exact status of the conditional cells of the routes that name them. */
+const expected = { ...doorsExpected, ...attachmentsExpected, ...staffExpected, 'audit.exports': { reviewerOwnDomain: 201 } };
 
 describe('route sweep', () => {
   it('every manifest route behaves as the matrix says for every persona', async () => {
-    expect(await sweepRoutes({ manifest: ROUTE_MANIFEST, routes: ROUTES, setup, fixtures, expected: doorsExpected })).toEqual([]);
+    expect(await sweepRoutes({ manifest: ROUTE_MANIFEST, routes: ROUTES, setup, fixtures, expected })).toEqual([]);
   });
 
   it('every manifest route has a matrix row, a route object and a Lambda entry beside its route file', () => {
@@ -41,7 +46,7 @@ describe('route sweep', () => {
   it('FAILS on a seeded route whose action has no matrix row', async () => {
     const bad: ManifestEntry = { id: 'seeded.bad', method: 'GET', path: '/api/seeded', entry: 'functions/seeded/bad.lambda.ts', access: 'read', auth: 'any', action: 'noSuchAction' as PolicyAction, authorize: 'usecase' };
     const route = defineRoute({ id: 'seeded.bad', run: async () => ok({}) });
-    const failures = await sweepRoutes({ manifest: [...ROUTE_MANIFEST, bad], routes: [...ROUTES, route], setup, fixtures });
+    const failures = await sweepRoutes({ manifest: [...ROUTE_MANIFEST, bad], routes: [...ROUTES, route], setup, fixtures, expected });
     expect(failures).toEqual(['seeded.bad: no matrix row for action "noSuchAction"']);
   });
 

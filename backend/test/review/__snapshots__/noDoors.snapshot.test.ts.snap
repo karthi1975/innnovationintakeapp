@@ -1508,6 +1508,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "domain": "security",
      "reviewStatus": "awaiting",
      "assignedToMe": false,
+     "version": 0,
      "openedAt": "2026-01-05T09:00:36.000Z",
      "ageDays": 0,
      "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",

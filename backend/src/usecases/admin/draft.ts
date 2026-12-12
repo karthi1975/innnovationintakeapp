@@ -3,7 +3,7 @@
 // refuses it only when someone else changed THAT entity since (entity revisions). Two admins editing different
 // questions both succeed, because the loser of a storage race re-reads and re-checks instead of failing.
 import type { DiscardResponse, DraftDiffResponse, DraftResponse, EditRequest, EditResponse, OpenDraftResponse, AdminLintResponse } from '@intake/shared/api/admin';
-import { applyEdit, describeEntityKey, editedItem, entityKeyOf, type DefinitionEdit, type EditCollection } from '@intake/shared/definitions/edits';
+import { applyEdit, describeEntityKey, editedItem, entityKeyOf, ID_FIELD, type DefinitionEdit, type EditCollection } from '@intake/shared/definitions/edits';
 import type { Definition, Question, Transition } from '@intake/shared/definitions/types';
 import { diffDefinitions } from '@intake/shared/engine/diff/diff';
 import { checkCondition, type ConditionScope } from '@intake/shared/lint/conditions';
@@ -79,7 +79,7 @@ function conditionsOf(collection: EditCollection, item: unknown): Scoped[] {
 function collectionOf(edit: DefinitionEdit): { collection: EditCollection; id: string } | null {
   switch (edit.op) {
     case 'add':
-      return { collection: edit.collection, id: String((edit.item as unknown as Record<string, unknown>)[edit.collection === 'routingRule' ? 'domain' : edit.collection === 'aiTask' ? 'kind' : 'id'] ?? '') };
+      return { collection: edit.collection, id: String((edit.item as unknown as Record<string, unknown>)[ID_FIELD[edit.collection]] ?? '') };
     case 'update':
     case 'move':
       return { collection: edit.collection, id: edit.id };

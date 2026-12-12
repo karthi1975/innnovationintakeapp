@@ -6,6 +6,7 @@ import { AppButton } from '../../components/common/index.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { ROLE_LABEL } from '../types.ts';
+import { useOnCount } from './controls/useLocalControls.ts';
 import { findPersona, usePersonaStore } from './personaStore.ts';
 
 /**
@@ -72,6 +73,22 @@ function GalleryLink({ className }: { className: string }) {
   );
 }
 
+/** The way to the local test controls, with how many switches are on. Plain link outside the router. */
+function ControlsLink({ className }: { className: string }) {
+  const inRouter = useInRouterContext();
+  const count = useOnCount();
+  const text = count ? `Test controls (${count} on)` : 'Test controls';
+  return inRouter ? (
+    <Link to="/local/controls" className={className}>
+      {text}
+    </Link>
+  ) : (
+    <a href="/local/controls" className={className}>
+      {text}
+    </a>
+  );
+}
+
 export function MockBanner() {
   const styles = useStyles();
   const personaId = usePersonaStore((s) => s.personaId);
@@ -82,6 +99,7 @@ export function MockBanner() {
       <Text className={styles.label}>MOCK MODE</Text>
       <Text className={mergeClasses(styles.text, styles.grow)}>Simulated sign-in, directory and data. This computer only.</Text>
       <GalleryLink className={styles.link} />
+      <ControlsLink className={styles.link} />
       {persona ? (
         <div className={styles.who}>
           <Text className={styles.text}>{`Acting as ${persona.displayName} (${ROLE_LABEL[persona.role]})`}</Text>

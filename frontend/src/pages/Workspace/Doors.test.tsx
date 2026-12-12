@@ -90,7 +90,9 @@ describe('Workspace: IT domain needs', () => {
     expect(within(list).getByText('Not started')).toBeInTheDocument();
     expect(within(list).getByText('Not open yet')).toBeInTheDocument();
     expect(within(list).getByText('Opens at In domain review')).toBeInTheDocument();
-    expect(within(list).getByText('Uploading files is not available yet')).toBeInTheDocument();
+    // A document that is not open yet shows no upload, only the reason; the old "not available yet" line is gone.
+    expect(within(list).queryByText('Uploading files is not available yet')).toBeNull();
+    expect(within(list).queryByRole('button', { name: /Choose a file/ })).toBeNull();
     expect(await axe(document.body, noContrast)).toHaveNoViolations();
   });
 

@@ -1,0 +1,154 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type http from 'node:http';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SAMPLE_CHECK_ATTACHMENT_CONFIG } from '@intake/shared/api/attachments';
+import type { LlmClient } from '@intake/shared/ports/index';
+import { KEY_SECRET_NAME } from '../adapters/openai/OpenAiHipaaClient.ts';
+import { MemoryItemTable } from '../../test/fakes/memoryItemTable.ts';
+import { bootstrapDefinitions } from '../usecases/admin/bootstrap.ts';
+import { assertRubricMayScore } from '../usecases/ai/staffTask.ts';
+import { loadLocalConfig } from './config.ts';
+import { createLocalControls, type LocalControls } from './controls/state.ts';
+import { buildLocalRuntime } from './deps.ts';
+import { createLocalServer, listen } from './server.ts';
+
+const cleanup: (() => Promise<void> | void)[] = [];
+afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  while (cleanup.length > 0) await cleanup.pop()!();
+});
+
+const guard = () => {
+  const generate = vi.fn(async () => {
+    throw new Error('the inner client must not be reached');
+  });
+  return { inner: { generate } satisfies LlmClient, calls: () => generate.mock.calls.length };
+};
+
+interface Body {
+  jobId: string;
+  status: string;
+  view: { id: string };
+  capabilities: Record<string, boolean>;
+}
+
+async function start(opts: { controls?: LocalControls; inner?: LlmClient; envFile?: string } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'local-deps-'));
+  cleanup.push(() => rm(dir, { recursive: true, force: true }));
+  const table = new MemoryItemTable();
+  const controls = opts.controls ?? createLocalControls();
+  const rt = buildLocalRuntime(loadLocalConfig({ LOCAL_DYNAMODB_ENDPOINT: 'http://127.0.0.1:8125' }), {
+    controls,
+    table,
+    blobRoot: dir,
+    envFile: opts.envFile ?? join(dir, 'no-such.env'),
+    ...(opts.inner ? { inner: opts.inner } : {}),
+  });
+  await bootstrapDefinitions({ definitions: rt.definitions, store: rt.definitions });
+  const server: http.Server = createLocalServer({ deps: rt.deps, port: 0, blobs: rt.blobs, controls });
+  await listen(server, 0);
+  cleanup.push(() => new Promise<void>((r) => server.close(() => r())));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(`${base}${path}`, { method, headers: { 'X-Local-Persona': 'sam-ortiz', 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+    return { status: res.status, body: (await res.json()) as Body };
+  };
+  const draft = async () => (await call('POST', '/api/submissions', { typeId: 'innovation' })).body.view.id;
+  return { rt, controls, call, draft };
+}
+
+const NARRATIVE = 'We want a tool that helps clinic staff book rooms faster, replacing the shared spreadsheet they use today.';
+
+describe('local wiring: AI failure switch', () => {
+  it.each([
+    ['unavailable', 'unavailable'],
+    ['rateLimited', 'rate_limited'],
+    ['unusableOutput', 'invalid_output'],
+    ['notConfigured', 'not_configured'],
+  ] as const)('%s ends a prefill job with errorCode %s and makes no call to the real client', async (value, code) => {
+    const g = guard();
+    const w = await start({ inner: g.inner });
+    w.controls.set('ai', value);
+    const id = await w.draft();
+    const job = await w.call('POST', `/api/submissions/${id}/ai-jobs`, { task: 'prefill', narrative: NARRATIVE });
+    expect(job.status).toBe(202);
+    await w.rt.queue.idle();
+    const done = await w.call('GET', `/api/submissions/${id}/ai-jobs/${job.body.jobId}`);
+    expect(done.body).toMatchObject({ status: 'failed', errorCode: code });
+    expect(g.calls()).toBe(0);
+  });
+
+  it('times out ends the job with `timeout` at 95 s', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const g = guard();
+    const w = await start({ inner: g.inner });
+    w.controls.set('ai', 'timesOut');
+    const id = await w.draft();
+    const job = await w.call('POST', `/api/submissions/${id}/ai-jobs`, { task: 'prefill', narrative: NARRATIVE });
+    const idle = w.rt.queue.idle();
+    await vi.advanceTimersByTimeAsync(94_999);
+    expect((await w.call('GET', `/api/submissions/${id}/ai-jobs/${job.body.jobId}`)).body.status).not.toBe('failed');
+    await vi.advanceTimersByTimeAsync(1);
+    await idle;
+    expect((await w.call('GET', `/api/submissions/${id}/ai-jobs/${job.body.jobId}`)).body).toMatchObject({ status: 'failed', errorCode: 'timeout' });
+    expect(g.calls()).toBe(0);
+  });
+});
+
+describe('local wiring: capabilities', () => {
+  it('Uploads off turns the /api/me capability false and refuses an upload start with the "not available" message', async () => {
+    const w = await start();
+    expect((await w.call('GET', '/api/me')).body.capabilities).toMatchObject({ attachmentsAvailable: true, scoringAvailable: true, phiWarning: true });
+    w.controls.set('uploads', 'off');
+    expect((await w.call('GET', '/api/me')).body.capabilities).toMatchObject({ attachmentsAvailable: false });
+    const id = await w.draft();
+    const r = await w.call('POST', `/api/submissions/${id}/attachments`, { filename: 'a.txt', contentType: 'text/plain', size: 5 });
+    expect(r.status).toBe(503);
+    expect(JSON.stringify(r.body)).toContain('switched off here');
+    w.controls.reset();
+    expect((await w.call('GET', '/api/me')).body.capabilities).toMatchObject({ attachmentsAvailable: true });
+  });
+
+  it('Scoring off makes a sample rubric fail with 409 RUBRIC_NOT_APPROVED; allowed lets it pass', async () => {
+    const w = await start();
+    expect(() => assertRubricMayScore(w.rt.deps, { status: 'sample' })).not.toThrow();
+    w.controls.set('scoring', 'off');
+    expect(() => assertRubricMayScore(w.rt.deps, { status: 'sample' })).toThrowError(expect.objectContaining({ code: 'RUBRIC_NOT_APPROVED' }));
+  });
+});
+
+describe('local wiring: sample virus check', () => {
+  it('uses scanning "external" with the sample check, and the virusCheck switch reaches it', async () => {
+    const w = await start();
+    expect(w.rt.deps.attachmentConfig).toBe(SAMPLE_CHECK_ATTACHMENT_CONFIG);
+    expect(w.rt.deps.scanner).toBe(w.rt.scanner);
+    w.controls.set('virusCheck', 'blockNext');
+    expect(w.rt.scanner.switches.blockNext).toBe(true);
+    w.controls.set('virusCheck', 'notAnswering');
+    expect(w.rt.scanner.switches.notAnswering).toBe(true);
+  });
+});
+
+describe('local wiring: the AI key', () => {
+  it('is known as a yes or no only and is never logged or serialised', async () => {
+    const secret = 'sk-test-' + 'not-a-real-key-123456';
+    const logs = [vi.spyOn(console, 'log'), vi.spyOn(console, 'info'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error'), vi.spyOn(console, 'debug')];
+    const dir = await mkdtemp(join(tmpdir(), 'local-env-'));
+    cleanup.push(() => rm(dir, { recursive: true, force: true }));
+    const envFile = join(dir, '.env');
+    await writeFile(envFile, `${KEY_SECRET_NAME}=${secret}\n`);
+    const withKey = await start({ envFile });
+    expect(withKey.rt.aiKeyFound).toBe(true);
+    expect(typeof withKey.rt.aiKeyFound).toBe('boolean');
+    expect((await start()).rt.aiKeyFound).toBe(false);
+    // The ordinary request path logs metadata; none of it holds the key.
+    await withKey.call('GET', '/api/me');
+    const all = JSON.stringify(logs.flatMap((s) => s.mock.calls));
+    expect(all).not.toContain(secret);
+    expect(JSON.stringify(withKey.rt.deps, (_k, v) => (typeof v === 'function' ? undefined : v))).not.toContain(secret);
+  });
+});

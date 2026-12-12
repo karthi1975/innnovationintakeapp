@@ -4,7 +4,7 @@
  * copy of the definition here and then rendered by the same renderer and field registry as everything else.
  */
 import type { SubmitterView } from '@intake/shared/policy/project';
-import type { Question, View } from '@intake/shared/definitions/types';
+import type { AnswerValue, Question, View } from '@intake/shared/definitions/types';
 import type { FormDefinition } from '../renderer/types.ts';
 
 type FollowUp = NonNullable<SubmitterView['infoRequest']>['followUps'][number];
@@ -23,7 +23,8 @@ export function withFollowUps(def: FormDefinition, viewId: string, followUps: re
         id: f.id,
         sectionId,
         label: f.label,
-        help: f.note,
+        ...(f.help ? { help: f.help } : {}),
+        caption: f.note,
         type,
         ...(f.options ? { options: f.options.map((o) => ({ id: o.id, label: o.label })) } : {}),
         groups: [],
@@ -34,3 +35,6 @@ export function withFollowUps(def: FormDefinition, viewId: string, followUps: re
   const next: View = { ...view, questionIds: [...view.questionIds, ...added.map((q) => q.id)] };
   return { ...def, questions: [...def.questions, ...added], views: def.views.map((v) => (v.id === viewId ? next : v)) };
 }
+
+/** The value of a follow-up answered with "I can't answer this". The server takes it for follow-up ids only. */
+export const CANNOT_ANSWER = { cannotAnswer: true } as unknown as AnswerValue;

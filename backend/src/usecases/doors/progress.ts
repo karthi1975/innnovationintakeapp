@@ -77,12 +77,14 @@ async function waiveOrRestore(deps: DoorDeps, actor: AuthContext, id: string, re
     void _w;
     const next: RequirementProgress = restore ? rest : { ...rest, waiver: { reason, by: stamp(actor), at: now } };
     const sees = r.settings.submitterSees;
+    // `nothing`: staff only. `status`: the owner reads that it happened, not why and not by whom. `statusAndContent`: the reason too.
     const shown = sees === 'status' || sees === 'statusAndContent';
+    const content = sees === 'statusAndContent';
     const event = baseEvent(deps, actor, scope, restore ? 'door.unwaived' : 'door.waived', r, {
       at: now,
       reason,
       visibility: shown ? 'all' : 'staff',
-      detail: { requirementId: r.id, reasonVisibleToSubmitter: shown },
+      detail: { requirementId: r.id, reasonVisibleToSubmitter: content, ...(shown && !content ? { identityVisibleToSubmitter: false } : {}) },
     });
     return write(deps, actor, scope, r, next, event);
   });

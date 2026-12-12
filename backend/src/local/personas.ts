@@ -41,6 +41,7 @@ const reviewerId = (domainId: string, label: string): string =>
 export const PERSONAS: readonly PersonaRecord[] = [
   person('sam-ortiz', 'Sam Ortiz', ['submitter'], 'Nursing; has requests at several stages', 'Nursing'),
   person('jamie-doe', 'Jamie Doe', ['submitter'], 'has 1 draft', 'Pharmacy'),
+  person('noor-haddad', 'Noor Haddad', ['submitter'], 'has no requests, to try the empty screens and a first request', 'Radiology'),
   person('bea-lin', 'Bea Lin', ['ba'], 'business analyst', 'Innovation Office'),
   person('ana-shah', 'Ana Shah', ['ba'], 'second analyst, to try assignment', 'Innovation Office'),
   ...DOMAINS.map((d) => person(reviewerId(d.id, d.label), REVIEWER_NAMES[d.id] ?? d.label, [`domain:${d.id}`], `${d.label} reviewer`, 'IT Services')),

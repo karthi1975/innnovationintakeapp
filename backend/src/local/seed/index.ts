@@ -6,8 +6,9 @@ import { bootstrapDefinitions, type BootstrapResult } from '../../usecases/admin
 import type { HandlerDeps } from '../../http/types.ts';
 import { PERSONAS, type PersonaRecord } from '../personas.ts';
 import type { SeedScenario } from './scenario.ts';
+import { ensureSampleDoors } from './sampleDoors.ts';
 import { ensureSampleDraft } from './sampleDraft.ts';
-import { SCENARIOS } from './scenarios/index.ts';
+import { PATH_SCENARIOS, SCENARIOS } from './scenarios/index.ts';
 import { SteppedClock } from './steppedClock.ts';
 
 export interface SeedReport {
@@ -18,6 +19,8 @@ export interface SeedReport {
   scenarios: string[];
   /** True when this run opened the sample Innovation draft (T15). */
   sampleDraftCreated: boolean;
+  /** True when this run published the sample IT-domain set-up as a new Innovation version (L05). */
+  sampleSetup: boolean;
 }
 
 /** Persona ids and oids must be unique, or two people would share a record. */
@@ -34,6 +37,8 @@ export function checkPersonas(personas: readonly PersonaRecord[]): void {
 export interface SeedOptions {
   /** When the first seeded record is dated. Without it the stepped clock keeps its fixed start (tests stay deterministic). */
   clockStart?: string;
+  /** Publish the labelled SAMPLE set-up of IT-domain requirements (local run only, into an empty store). Off by default, so existing callers are unchanged. */
+  sampleSetup?: boolean;
 }
 
 export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenario[] = SCENARIOS, options: SeedOptions = {}): Promise<SeedReport> {
@@ -41,13 +46,25 @@ export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenari
   const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore });
   checkPersonas(PERSONAS);
   const ran: string[] = [];
+  let sampleSetup = false;
   if (freshStore) {
     const ctx = { deps, clock: new SteppedClock(options.clockStart), personas: PERSONAS };
     for (const scenario of scenarios) {
       await scenario.run(ctx);
       ran.push(scenario.name);
     }
+    // After today's scenarios, whose requests stay on version 1, so the sample draft below opens from the new version.
+    if (options.sampleSetup === true) {
+      sampleSetup = await ensureSampleDoors(deps);
+      // The path requests need the switched-on door requirements, so they come after the set-up (ARCH-local-mock 2.5).
+      if (sampleSetup) {
+        for (const scenario of PATH_SCENARIOS) {
+          await scenario.run(ctx);
+          ran.push(scenario.name);
+        }
+      }
+    }
   }
-  const sampleDraftCreated = await ensureSampleDraft(deps);
-  return { freshStore, bootstrap, personas: PERSONAS.length, scenarios: ran, sampleDraftCreated };
+  const sampleDraftCreated = await ensureSampleDraft(deps, { onCleanDraft: sampleSetup });
+  return { freshStore, bootstrap, personas: PERSONAS.length, scenarios: ran, sampleDraftCreated, sampleSetup };
 }

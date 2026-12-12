@@ -19,8 +19,8 @@ import { INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
 import type { AiJobErrorCode, AiSuggestionResponse, DecideSuggestionsBatchRequest, DecideSuggestionsBatchResponse, SkippedSuggestion } from '@intake/shared/api/ai';
 import { aiErrorMessage } from '@intake/shared/api/ai';
 import type { AnswerValue } from '@intake/shared/definitions/types';
-import { isQuestionVisible, sameValue, validateAnswer, viewComplete } from '@intake/shared/engine/answers/index';
-import { AI_PROVENANCE_EDITED_LABEL, AI_PROVENANCE_LABEL, type SubmitterView } from '@intake/shared/policy/project';
+import { isAnswered, isQuestionVisible, sameValue, validateAnswer, validateFollowUpAnswer, viewComplete } from '@intake/shared/engine/answers/index';
+import { AI_PROVENANCE_EDITED_LABEL, AI_PROVENANCE_LABEL, FOLLOW_UP_LABEL, type SubmitterView } from '@intake/shared/policy/project';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { api } from '../services/api.ts';
 
@@ -43,6 +43,18 @@ export interface FakeSubmission {
   /** History events, oldest first (the request page's history is paged from here). */
   history?: SubmitterView['history'];
   infoRequest?: { message: string; askedQuestionIds: string[]; askedBy: string; at: string };
+  /** Follow-up questions the analyst sent with the request for information (only sent ones are ever here). */
+  followUps?: { id: string; label: string; type: 'longText' | 'yesNo' | 'singleChoice'; help?: string; options?: { id: string; label: string }[] }[];
+  /** Follow-ups answered for an earlier request for information (read-only on the answering page). */
+  answeredEarlier?: { id: string; label: string; type: 'longText' | 'yesNo' | 'singleChoice'; help?: string; options?: { id: string; label: string }[] }[];
+  /** Confirmed scores and the confirmed summary, as the submitter reads them. */
+  scores?: SubmitterView['scores'];
+  committeeSummary?: string;
+  committeeSummaryOutdated?: boolean;
+  /** What each routed IT domain did, as the submitter reads it. */
+  domainReviews?: SubmitterView['domainReviews'];
+  /** The recorded governance decision (the answers of the decision form). */
+  decision?: NonNullable<SubmitterView['decision']>['answers'];
 }
 
 /** Every required round 1 answer (a draft with these can be sent). */
@@ -188,14 +200,34 @@ export class FakeSubmissionApi {
       ...(s.assigneeName ? { assignee: { name: s.assigneeName } } : {}),
       answers: Object.fromEntries(Object.entries(s.answers).map(([k, value]) => [k, { value, ...(s.provenance?.[k] ? { provenance: s.provenance[k] } : {}) }])),
       routing: [], resolvedMisrouteFlags: [],
-      ...(s.infoRequest ? { infoRequest: { ...s.infoRequest, followUps: [] } } : {}),
-      domainReviews: [], scores: [], attachments: [], history: s.history ?? [],
+      ...(s.infoRequest
+        ? {
+            infoRequest: {
+              ...s.infoRequest,
+              followUps: (s.followUps ?? []).map((f) => ({ ...f, note: FOLLOW_UP_LABEL, ...(s.answers[f.id] !== undefined ? { answer: s.answers[f.id] as never } : {}) })),
+              answeredEarlier: (s.answeredEarlier ?? []).map((f) => ({ ...f, note: FOLLOW_UP_LABEL, ...(s.answers[f.id] !== undefined ? { answer: s.answers[f.id] as never } : {}) })),
+            },
+          }
+        : {}),
+      ...(s.committeeSummary ? { committeeSummary: s.committeeSummary } : {}),
+      ...(s.committeeSummary && s.committeeSummaryOutdated ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: 'Confirmed before the answers changed' } : {}),
+      domainReviews: s.domainReviews ?? [], scores: s.scores ?? [], attachments: [], history: s.history ?? [],
+      ...(s.decision
+        ? {
+            decision: {
+              answers: s.decision,
+              fields: INNOVATION_DEFINITION.questions
+                .filter((q) => q.id in s.decision!)
+                .map((q) => ({ id: q.id, label: q.label, ...(q.options ? { options: q.options.map((o) => ({ id: o.id, label: o.label })) } : {}) })),
+            },
+          }
+        : {}),
     };
     const actions: SubmitterSubmissionResponse['actions'] =
       s.stage === 'draft'
         ? [{ transitionId: 'submit', label: 'Send', allowed: complete.complete, reasons: complete.missing.map((m) => m.message), reason: 'none' }]
         : s.stage === 'moreInfo'
-          ? [{ transitionId: 'respondInfo', label: 'Send my answers', allowed: typeof s.answers['info.response'] === 'string', reasons: [], reason: 'none' }]
+          ? [{ transitionId: 'respondInfo', label: 'Send my answers', allowed: typeof s.answers['info.response'] === 'string' && (s.followUps ?? []).every((f) => isAnswered(s.answers[f.id])), reasons: [], reason: 'none' }]
           : [];
     return {
       audience: 'submitter', version: s.version, definitionVersion: s.definitionVersion ?? INNOVATION_DEFINITION.version,
@@ -280,6 +312,14 @@ export class FakeSubmissionApi {
       const view = INNOVATION_DEFINITION.views.find((v) => v.id === req.viewId);
       const fieldErrors: Record<string, string[]> = {};
       for (const [qid, value] of Object.entries(req.answers)) {
+        const fu = sub.followUps?.find((f) => f.id === qid);
+        if (fu && req.viewId === 'infoResponse') {
+          if (value !== null) {
+            const r = validateFollowUpAnswer({ id: fu.id, label: fu.label, type: fu.type, options: fu.options }, value);
+            if (!r.ok) fieldErrors[qid] = [r.message];
+          }
+          continue;
+        }
         const q = INNOVATION_DEFINITION.questions.find((x) => x.id === qid);
         if (!q || !view?.questionIds.includes(qid)) fieldErrors[qid] = ['This question is not part of this form.'];
         else if (value !== null) {
@@ -321,7 +361,7 @@ export class FakeSubmissionApi {
         sub.assigneeName = 'Bea Lin';
       } else if (req.transitionId === 'respondInfo') {
         if (from !== 'moreInfo') this.fail(config, 'WRONG_STAGE', 'There is nothing to answer.');
-        if (typeof sub.answers['info.response'] !== 'string') this.fail(config, 'REQUIREMENT_UNMET', 'Answer the question first.', { blockedBy: ['Answer "Your response" to continue.'] });
+        if (typeof sub.answers['info.response'] !== 'string' || !(sub.followUps ?? []).every((f) => isAnswered(sub.answers[f.id]))) this.fail(config, 'REQUIREMENT_UNMET', 'Answer the question first.', { blockedBy: ['Answer "Your response" to continue.'] });
         sub.stage = 'triage';
         delete sub.infoRequest;
       } else this.fail(config, 'UNPROCESSABLE', 'This step is not available yet.');

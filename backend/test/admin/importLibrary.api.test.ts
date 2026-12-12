@@ -95,3 +95,16 @@ describe('who may import', () => {
     expect((await importItem('innovation', 'ada', { itemId: 'door-profiles', target: { kind: 'moon' } })).status).toBe(400);
   });
 });
+
+describe('import of the door profiles (profiles are keyed by domain)', () => {
+  it('an admin imports door-profiles into the Innovation draft; each profile is added, empty of contacts, and an edit can change it', async () => {
+    const r = ok(await importItem('innovation', 'ada', { itemId: 'door-profiles', target: { kind: 'door' } }));
+    expect(r.body.importedItemIds).toEqual(['door-profiles']);
+    const profiles = r.body.draft.definition.doorProfiles as { domain: string; contacts: unknown[] }[];
+    expect(profiles.map((p) => p.domain)).toContain('data');
+    expect(profiles.every((p) => p.contacts.length === 0)).toBe(true);
+    expect(r.body.entities).toContain('doorProfile:data');
+    const edited = ok(await w.call('admin.draft.edit', 'ada', { params: { typeId: 'innovation' }, body: { baseRevision: r.body.draft.revision, edit: { op: 'update', collection: 'doorProfile', id: 'data', set: { guidance: 'Sample words.' } } } }));
+    expect(edited.body.draft.definition.doorProfiles.find((p: { domain: string }) => p.domain === 'data').guidance).toBe('Sample words.');
+  });
+});

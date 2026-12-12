@@ -1,0 +1,58 @@
+import { screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { axe } from 'vitest-axe';
+import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
+import { renderApp } from '../../test/renderApp.tsx';
+
+let fake: FakeSubmissionApi;
+beforeEach(() => {
+  fake = new FakeSubmissionApi();
+  fake.install();
+});
+afterEach(() => fake.uninstall());
+
+const noContrast = { rules: { 'color-contrast': { enabled: false } } };
+const reviews = [
+  { domain: 'security', label: 'Security', status: 'signedOff' as const, reviewer: 'Dana Cho', signedOffAt: '2026-12-02T09:00:00.000Z', comment: 'The vendor review is attached and complete.' },
+  { domain: 'legal', label: 'Legal', status: 'awaiting' as const, withdrawalReason: 'The contract changed.' },
+];
+
+describe('the submitter reads what the IT domains said and what was decided', () => {
+  it('shows each domain\'s comment and withdrawal reason without opening anything', async () => {
+    fake.add({ id: 'a1', stage: 'domainReview', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews });
+    renderApp('/submissions/a1');
+    const box = (await screen.findByText('Domain sign-offs (1)')).closest('details') as HTMLDetailsElement;
+    expect(box.open).toBe(true);
+    expect(within(box).getByText('“The vendor review is attached and complete.”')).toBeInTheDocument();
+    expect(within(box).getByText('Signed')).toBeInTheDocument();
+    expect(within(box).getByText('Withdrawn: The contract changed.')).toBeInTheDocument();
+  });
+
+  it('shows the decision with its conditions once it is recorded', async () => {
+    fake.add({
+      id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews,
+      decision: { 'gov.body': 'eac', 'gov.decision': 'approvedWithConditions', 'gov.conditions': 'Start with one clinic and report back after three months.', 'gov.date': '2026-03-31' },
+    });
+    renderApp('/submissions/a1');
+    const section = (await screen.findByRole('heading', { name: 'The decision' })).closest('section')!;
+    expect(within(section).getByText('Approved with conditions')).toBeInTheDocument();
+    expect(within(section).getByText('What are the conditions?')).toBeInTheDocument();
+    expect(within(section).getByText('Start with one clinic and report back after three months.')).toBeInTheDocument();
+    expect(within(section).getByText('EAC')).toBeInTheDocument();
+    expect(within(section).getByText('March 31, 2026')).toBeInTheDocument();
+  });
+
+  it('shows no decision section before a decision is recorded', async () => {
+    fake.add({ id: 'a1', stage: 'governance', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews });
+    renderApp('/submissions/a1');
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('heading', { name: 'The decision' })).toBeNull();
+  });
+
+  it('passes axe with comments and a decision', async () => {
+    fake.add({ id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews, decision: { 'gov.decision': 'declined', 'gov.date': '2026-03-31' } });
+    const { container } = renderApp('/submissions/a1');
+    await screen.findByRole('heading', { name: 'The decision' });
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});

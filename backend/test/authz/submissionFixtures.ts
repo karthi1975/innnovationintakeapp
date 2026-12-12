@@ -4,8 +4,10 @@ import type { SubmissionAggregate } from '@intake/shared/ports/models';
 import { makeAggregate } from '../helpers/aggregates.ts';
 import type { TestRuntime } from '../helpers/deps.ts';
 import { aiFixtures, aiSweepSetup, type AiSweepWorld } from '../ai/sweepFixtures.ts';
+import { staffFixtures, staffSweepSetup, type StaffSweepWorld } from '../ai/staffSweepFixtures.ts';
 import { SWEEP_PEOPLE, type Fixtures } from './routeSweep.ts';
 import { adminFixtures, type AdminSweepWorld } from './adminFixtures.ts';
+import { attachmentsFixtures, attachmentsSweepSetup, type AttachmentSweepWorld } from './attachmentsFixtures.ts';
 import { doorsFixtures, doorsSweepSetup, type DoorSweepWorld } from './doorsFixtures.ts';
 import { reviewFixtures, reviewSweepSetup, type ReviewSweepWorld } from './reviewFixtures.ts';
 import { workspaceFixtures, workspaceSweepSetup, type WorkspaceSweepWorld } from './workspaceFixtures.ts';
@@ -26,6 +28,10 @@ export interface World {
   review: ReviewSweepWorld;
   /** One request of the door test type, with door requirements of every kind (D07). */
   doors: DoorSweepWorld;
+  /** Files on `record`, per persona (T25). */
+  attachments: AttachmentSweepWorld;
+  /** A draft score, summary and follow-up proposals, with a record per persona who may decide them (T23). */
+  staff: StaffSweepWorld;
 }
 
 export async function setup(rt: TestRuntime): Promise<World> {
@@ -49,7 +55,7 @@ export async function setup(rt: TestRuntime): Promise<World> {
     await rt.deps.submissionWriter.create(agg, []);
     closedOf[persona] = agg.id;
   }
-  return { record: record.id, reference: 'INN-2026-0001', closedOf, ai: await aiSweepSetup(rt, record.id), workspace: await workspaceSweepSetup(rt), admin: { revision: 1 }, review: await reviewSweepSetup(rt), doors: await doorsSweepSetup(rt) };
+  return { record: record.id, reference: 'INN-2026-0001', closedOf, ai: await aiSweepSetup(rt, record.id), workspace: await workspaceSweepSetup(rt), admin: { revision: 1 }, review: await reviewSweepSetup(rt), doors: await doorsSweepSetup(rt), attachments: await attachmentsSweepSetup(rt, record.id), staff: await staffSweepSetup(rt) };
 }
 
 export const fixtures: Fixtures<World> = {
@@ -57,6 +63,8 @@ export const fixtures: Fixtures<World> = {
   ...Object.fromEntries(Object.entries(adminFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.admin)])),
   ...Object.fromEntries(Object.entries(reviewFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.review)])),
   ...Object.fromEntries(Object.entries(doorsFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.doors)])),
+  ...Object.fromEntries(Object.entries(attachmentsFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, w.attachments)])),
+  ...Object.fromEntries(Object.entries(staffFixtures).map(([id, f]) => [id, (p: Persona, w: World) => f(p, { ...w.staff, record: w.record })])),
   ...aiFixtures((w) => w.record),
   // The record is on version 1, so the admin's call is refused with 409 (already there): the sweep accepts the matrix's "with reason" 409.
   'admin.submissions.upgrade': (_p, w) => ({ pathParameters: { id: w.record }, body: JSON.stringify({ toVersion: 1, reason: 'sweep', expectedVersion: 1 }) }),
@@ -65,6 +73,7 @@ export const fixtures: Fixtures<World> = {
   'submissions.listMine': () => ({ queryStringParameters: { scope: 'mine' } }),
   'submissions.byReference': (_p, w) => ({ pathParameters: { ref: w.reference } }),
   'submissions.get': (_p, w) => ({ pathParameters: { id: w.record } }),
+  'audit.exports': (_p, w) => ({ body: JSON.stringify({ scope: 'request', format: 'pdf', submissionId: w.record }) }),
   'submissions.history': (_p, w) => ({ pathParameters: { id: w.record } }),
   'submissions.seen': (p, w) => ({ pathParameters: { id: w.closedOf[p] ?? w.record }, body: '{}' }),
   'submissions.saveAnswers': (_p, w) => ({

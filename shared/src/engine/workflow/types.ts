@@ -24,6 +24,28 @@ export interface PersonStamp {
 /** Request-scoped follow-up as stored on the submission (D-40). */
 export interface StoredFollowUp extends FollowUpQuestion {
   status: 'approved' | 'sent' | 'answered' | 'withdrawn';
+  /** The analyst's help text under the question (T23). */
+  help?: string;
+  /** Why the AI proposed it: staff only. */
+  rationale?: string;
+  /** The AI proposal this came from and whether the analyst changed its wording (D-44: there is no other way to make one). */
+  origin?: { suggestionId: string; jobId: string; model: string; promptVersion: string; editedByBa: boolean };
+  approvedBy?: PersonStamp;
+  approvedAt?: IsoTimestamp;
+  /** Set when `requestInfo` sent it to the submitter. */
+  sentAt?: IsoTimestamp;
+}
+
+/** One criterion of a score, as the AI rated it and as the reviewer confirmed it (T23). */
+export interface ScoreCriterion {
+  id: string;
+  label: string;
+  score: number;
+  note: string;
+  /** Copied word for word from the request text or from an attached document. */
+  quote: string;
+  /** Where the quote was found: an answer (its question's label) or a document (its name such as "HECVAT file 1", never the file name, and where in the file). */
+  source?: { kind: 'answer'; label: string } | { kind: 'document'; ref: string; name: string; locator: string };
 }
 
 export interface MisrouteFlag {
@@ -40,8 +62,24 @@ export interface MisrouteFlag {
 export interface DomainReviewState extends DomainReview {
   signedOffByOid?: string;
   withdrawal?: { reason: string; by: PersonStamp; at: IsoTimestamp };
-  /** Score draft until `confirmedBy` is set (D-49). */
-  assessment?: { score: number; rationale: string; rubricId: string; confirmedBy?: string };
+  /**
+   * The score a reviewer confirmed (D-49). A draft is only an AI suggestion until then, so `confirmedBy` is present on every stored one.
+   * `confirmedBy` is the reviewer's name, as `signedOffBy` is; the oid is kept beside it.
+   */
+  assessment?: {
+    score: number;
+    rationale: string;
+    rubricId: string;
+    confirmedBy?: string;
+    confirmedByOid?: string;
+    confirmedAt?: IsoTimestamp;
+    /** True when the reviewer changed the AI's score or wording before confirming. */
+    edited?: boolean;
+    suggestionId?: string;
+    criteria?: ScoreCriterion[];
+    /** Hash of the answers when it was confirmed (the sign-off rule): a different hash now means it was confirmed before the answers changed. */
+    answersHash?: string;
+  };
   /** Set by the `closeDomainReviews` effect. */
   closedAt?: IsoTimestamp;
 }
@@ -93,7 +131,8 @@ export interface WorkflowExtras {
   misrouteFlags: MisrouteFlag[];
   infoRequest?: InfoRequest;
   disqualification?: { reason: string; by: PersonStamp; at: IsoTimestamp };
-  committeeSummary?: { text: string; confirmedBy?: string; confirmedAt?: IsoTimestamp };
+  /** The confirmed summary (D-49): stored only when an analyst confirms a draft, so `confirmedBy` is present on every stored one. */
+  committeeSummary?: { text: string; confirmedBy?: string; confirmedAt?: IsoTimestamp; confirmedByOid?: string; edited?: boolean; suggestionId?: string; answersHash?: string };
   decisionSeenAt?: IsoTimestamp;
   domainReviews: DomainReviewState[];
 }

@@ -133,5 +133,6 @@ export const doorCases: DoorCase[] = [
     mutate: (d) => d.aiTasks.push({ kind: 'doorDraft', roles: ['ba'], stages: ['review'], sourceViewIds: ['v1'], targetViewId: 'v1', domains: ['d1'] }),
   },
   { rule: 'template-empty', mutate: (d) => void (req<ProducedDocumentRequirement>(d, 'r.pd').template.sections = []) },
-  { rule: 'template-empty', mutate: (d) => void (req<ProducedDocumentRequirement>(d, 'r.pd').template.sections[0]!.sources = []) },
+  { rule: 'template-empty', mutate: (d) => void (req<ProducedDocumentRequirement>(d, 'r.pd').template.sections[0]!.sources = []) },  { rule: 'door-sample-setup', mutate: (d) => void (req(d, 'r.q').sampleSetup = true) },
+  { rule: 'door-sample-setup', mutate: (d) => void (d.doorProfiles![0]!.sampleSetup = true) },
 ];

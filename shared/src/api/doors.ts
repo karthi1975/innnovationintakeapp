@@ -50,6 +50,10 @@ export interface DoorRequirementView {
   kind: DoorRequirement['kind'];
   label: string;
   purpose: string;
+  /** Local sample set-up only: the requirement holds made-up values, not a decision. Absent otherwise. */
+  sampleSetup?: true;
+  /** With `sampleSetup`: the open questions this item stands in for, e.g. ['O-22'], so a screen can name them. Absent when none. */
+  openQuestions?: string[];
   state: RequirementState;
   /** Plain words for the state, e.g. "Opens at In domain review". Empty when none is needed. */
   reason: string;

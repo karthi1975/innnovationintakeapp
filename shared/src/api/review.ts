@@ -63,6 +63,8 @@ export interface DomainQueueItem {
   /** Who took this review ("Assign to me", D-45). Not a lock. */
   assignee?: PersonStampView;
   assignedToMe: boolean;
+  /** The review's own version: send it as `expectedVersion` to "Assign to me" without reading the review first. */
+  version: number;
   /** When this domain was asked to review. */
   openedAt: IsoTimestamp;
   /** Whole days since then. */

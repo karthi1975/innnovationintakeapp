@@ -282,3 +282,20 @@ describe('a new draft replaces only the same requirement\'s pending drafts (foll
     expect(after.map((s) => s.id).filter((id) => before.some((b) => b.id === id))).toEqual([]);
   });
 });
+
+describe('a door draft reads no attachment (D-59: only a score does)', () => {
+  it('no file is opened (the blob store is never touched; the door state may list tags, never bytes) and its text is not sent', async () => {
+    const w = await doorDraftWorld();
+    const rec = { id: 'ATT00000000000000000000001', submissionId: w.id, blobKey: `attachments/${w.id}/ATT00000000000000000000001`, displayName: 'notes.txt', contentType: 'text/plain', size: 10, status: 'clean' as const, uploadedBy: 'oid-sam', uploadedAt: '2026-01-05T09:30:00.000Z', version: 1, documentKindId: 'hecvat' };
+    await w.rt.deps.attachments.put(rec);
+    await w.rt.blobs.writeObject(rec.blobKey, new TextEncoder().encode('FILETEXT-93ab'), 'text/plain');
+    const touched: string[] = [];
+    const spy = <T extends object>(name: string, t: T): T => new Proxy(t, { get: (o, p, r) => { const v = Reflect.get(o, p, r); return typeof v === 'function' ? (...a: unknown[]) => (touched.push(`${name}.${String(p)}`), (v as (...x: unknown[]) => unknown).apply(o, a)) : v; } });
+    w.rt.deps.attachments = spy('attachments', w.rt.deps.attachments);
+    w.rt.deps.blobs = spy('blobs', w.rt.deps.blobs);
+    ok(await w.run(), 202);
+    expect(touched.filter((t) => t.startsWith('blobs.'))).toEqual([]);
+    expect(touched.filter((t) => t.startsWith('attachments.') && t !== 'attachments.listBySubmission')).toEqual([]);
+    expect(promptOf(w)).not.toContain('FILETEXT-93ab');
+  });
+});

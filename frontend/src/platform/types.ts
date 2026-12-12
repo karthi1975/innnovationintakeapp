@@ -55,6 +55,8 @@ export interface PlatformContract {
   directoryLabel: string | null;
   /** Local runs can pretend the directory is down; a deployed build reports `available: false`. */
   useDirectorySimulation: () => DirectorySimulation;
+  /** The local test-controls page (mock only). null in a deployed build, so the route does not exist there. */
+  PlatformTestControls: ComponentType | null;
 }
 
 export interface DirectorySimulation {

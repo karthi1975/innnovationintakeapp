@@ -1,0 +1,205 @@
+import { configure, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { axe } from 'vitest-axe';
+import { draftScore, FakeAiStaffApi } from '../../../test/fakeAiStaffApi.ts';
+import { renderAi } from '../../../test/renderAi.tsx';
+import { AppDraftAnalysis } from './AppDraftAnalysis.tsx';
+
+configure({ asyncUtilTimeout: 4000 });
+
+let fake: FakeAiStaffApi;
+beforeEach(() => {
+  fake = new FakeAiStaffApi();
+  fake.install();
+});
+afterEach(() => fake.uninstall());
+
+const noContrast = { rules: { 'color-contrast': { enabled: false } } };
+const open = () => renderAi(<AppDraftAnalysis submissionId="r1" domain="security" requestName="INN-2026-0007" />);
+const draftNow = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole('button', { name: 'Draft a score for Security with AI' }));
+  await screen.findByText('Draft, not confirmed');
+};
+
+describe('a draft score is not a score until a reviewer confirms it (AI-3)', () => {
+  it('asks the AI for a draft, waits in words, then shows "Draft, not confirmed" with the number and the words', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Draft a score for Security with AI' }));
+    expect(await screen.findByText(/Preparing a draft/)).toBeInTheDocument();
+    expect(await screen.findByText('Draft, not confirmed')).toBeInTheDocument();
+    expect(fake.writes()[0]).toMatchObject({ method: 'POST', path: '/submissions/r1/ai-jobs', body: { task: 'domainScore', domain: 'security' } });
+    // number and text, never colour alone
+    expect(screen.getByText('3 of 5')).toBeInTheDocument();
+    expect(screen.getByText('Partly meets the need')).toBeInTheDocument();
+    expect(screen.getByText('The idea fits the security need but does not describe where data goes.')).toBeInTheDocument();
+    expect(screen.queryByText(/Confirmed by/)).toBeNull();
+  });
+
+  it('shows each criterion with its note and the words of the request it rests on, and says what the AI did not rate', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    expect(screen.getByText('Data protection')).toBeInTheDocument();
+    expect(screen.getByText('No patient data is stored.')).toBeInTheDocument();
+    expect(screen.getByText('We store nothing about patients.')).toBeInTheDocument();
+    expect(screen.getByText(/Not rated by the AI: Vendor risk/)).toBeInTheDocument();
+  });
+
+  it('says which attached documents were read, where each quote came from, and what could not be read, in the server\'s words', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    expect(screen.getByText('Documents read: HECVAT file 1.')).toBeInTheDocument();
+    expect(screen.getByText('Security plan file 1 was not read: it is a scanned image.')).toBeInTheDocument();
+    expect(screen.getByText('Only named staff can sign in.')).toBeInTheDocument();
+    expect(screen.getByText(/From HECVAT file 1, page 2/)).toBeInTheDocument();
+    expect(screen.getByText(/From the request: The problem/)).toBeInTheDocument();
+  });
+
+  it('confirming by the reviewer sends the draft and the review version, then names who confirmed it and drops the draft label', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    await user.click(screen.getByRole('button', { name: 'Confirm the score for Security' }));
+    await waitFor(() => expect(fake.writes().some((c) => c.path.endsWith('/score/decision'))).toBe(true));
+    expect(fake.writes().find((c) => c.path.endsWith('/score/decision'))).toMatchObject({ method: 'POST', body: { suggestionId: 'sg-score-1', decision: 'accept', expectedVersion: 3 } });
+    expect(await screen.findByText(/Confirmed by Rae Security/)).toBeInTheDocument();
+    expect(screen.queryByText('Draft, not confirmed')).toBeNull();
+    expect(screen.getByText('3 of 5')).toBeInTheDocument();
+  });
+
+  it('the confirm button is never the first thing in focus', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    expect(screen.getByRole('button', { name: 'Confirm the score for Security' })).not.toHaveFocus();
+  });
+
+  it('lets the reviewer change the score and the words, and sends what they wrote', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    await user.click(screen.getByRole('button', { name: 'Edit the score for Security' }));
+    const score = await screen.findByRole('spinbutton', { name: /Your score/ });
+    await user.clear(score);
+    await user.type(score, '4');
+    const why = screen.getByRole('textbox', { name: /Your reasons/ });
+    await user.clear(why);
+    await user.type(why, 'Better than the draft says.');
+    await user.click(screen.getByRole('button', { name: 'Confirm my edited score for Security' }));
+    await waitFor(() => expect(fake.writes().some((c) => c.path.endsWith('/score/decision'))).toBe(true));
+    expect(fake.writes().find((c) => c.path.endsWith('/score/decision'))?.body).toMatchObject({ decision: 'edit', editedScore: 4, editedRationale: 'Better than the draft says.', expectedVersion: 3 });
+    expect(await screen.findByText(/Edited by the reviewer/)).toBeInTheDocument();
+    expect(screen.getByText('4 of 5')).toBeInTheDocument();
+  });
+
+  it('rejecting drops the draft and offers a new one; nothing is confirmed', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    await user.click(screen.getByRole('button', { name: 'Reject the draft score for Security' }));
+    await screen.findByRole('button', { name: 'Draft a score for Security with AI' });
+    expect(screen.queryByText('Draft, not confirmed')).toBeNull();
+    expect(screen.queryByText(/Confirmed by/)).toBeNull();
+  });
+
+  it('a person who may not confirm (the analyst) sees the draft, the reason in words, and no confirm control', async () => {
+    fake.score.draft = draftScore();
+    fake.score.confirm = { allowed: false, reasons: ['Only a reviewer of Security confirms this score.'] };
+    open();
+    expect(await screen.findByText('Draft, not confirmed')).toBeInTheDocument();
+    expect(screen.getByText('Only a reviewer of Security confirms this score.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Confirm the score/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reject the draft/ })).toBeNull();
+  });
+
+  it('says the draft changed when someone else decided first, and reads it again', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    fake.score.version = 9;
+    await user.click(screen.getByRole('button', { name: 'Confirm the score for Security' }));
+    expect(await screen.findByText(/changed since you opened it/)).toBeInTheDocument();
+  });
+});
+
+describe('a sample rubric is labelled SAMPLE to staff (D-5, D-49)', () => {
+  it('shows the SAMPLE banner above the draft and on the confirmed score', async () => {
+    const user = userEvent.setup();
+    open();
+    expect(await screen.findByText('SAMPLE RUBRIC — not for decisions')).toBeInTheDocument();
+    await draftNow(user);
+    expect(screen.getByText('SAMPLE RUBRIC — not for decisions')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirm the score for Security' }));
+    await screen.findByText(/Confirmed by Rae Security/);
+    expect(screen.getByText('SAMPLE RUBRIC — not for decisions')).toBeInTheDocument();
+  });
+
+  it('shows no banner when the rubric is approved', async () => {
+    fake.score.rubric = { ...fake.score.rubric!, status: 'approved' };
+    delete fake.score.rubric.sampleLabel;
+    open();
+    await screen.findByRole('button', { name: 'Draft a score for Security with AI' });
+    expect(screen.queryByText(/SAMPLE/)).toBeNull();
+  });
+});
+
+describe('when the AI is not available nothing is lost (AI-5)', () => {
+  it('says in words that the service could not be reached, keeps the page, and offers Try again', async () => {
+    fake.outcome = 'unreachable';
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Draft a score for Security with AI' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The AI service could not be reached.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByText('SAMPLE RUBRIC — not for decisions')).toBeInTheDocument();
+  });
+
+  it('says in words when the answers changed after the score was confirmed, and still offers a new draft', async () => {
+    fake.score.confirmed = { score: 4, rationale: 'Agreed.', rubricId: 'sample-rubric', sampleLabel: 'SAMPLE RUBRIC — not for decisions', confirmedBy: 'Rae Security', confirmedAt: '2026-12-05T09:00:00.000Z', edited: false, outdated: true, outdatedLabel: 'Confirmed before the answers changed' };
+    open();
+    expect(await screen.findByText('Confirmed before the answers changed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Draft a new score for Security with AI' })).toBeInTheDocument();
+  });
+
+  it('says why a job failed, and a confirmed score stays where it was', async () => {
+    const user = userEvent.setup();
+    fake.score.confirmed = { score: 4, rationale: 'Agreed.', rubricId: 'sample-rubric', sampleLabel: 'SAMPLE RUBRIC — not for decisions', confirmedBy: 'Rae Security', confirmedAt: '2026-12-05T09:00:00.000Z', edited: false };
+    fake.outcome = { failed: 'timeout' };
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Draft a new score for Security with AI' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The AI service took too long to answer.');
+    expect(screen.getByText(/Confirmed by Rae Security/)).toBeInTheDocument();
+    expect(screen.getByText('4 of 5')).toBeInTheDocument();
+  });
+
+  it('says in words when the server refuses to start a draft', async () => {
+    fake.requestError = { code: 'WRONG_STAGE', message: 'AI help is not available at this stage of the request.' };
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Draft a score for Security with AI' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('AI help is not available at this stage of the request.');
+  });
+
+  it('a button the server says is not allowed explains why instead of doing nothing', async () => {
+    fake.score.request = { allowed: false, reasons: ['Scoring is switched off here until an approved rubric is published.'] };
+    open();
+    expect(await screen.findByText('Scoring is switched off here until an approved rubric is published.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Draft a score for Security with AI' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('accessibility', () => {
+  it('has no axe violations as a draft, and as a confirmed score', async () => {
+    const user = userEvent.setup();
+    const { container } = open();
+    await draftNow(user);
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Confirm the score for Security' }));
+    await screen.findByText(/Confirmed by Rae Security/);
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});

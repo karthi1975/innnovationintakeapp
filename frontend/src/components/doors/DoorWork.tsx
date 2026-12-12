@@ -1,19 +1,22 @@
 /**
  * DoorWork: the IT domain work on one request, composed from the parts: the checklist, and inside each requirement
  * its own work area (questions, the outside form, the produced document) and the waive dialog. The analyst
- * workspace and the submitter's request page both use it; what each may do comes from the server's `actions`.
- * Required documents (an upload slot) are not part of this yet: they show their state and say so.
+ * workspace, the reviewer's page and the submitter's request page all use it; what each may do comes from the server's
+ * `actions`. A required document is a slot where the file is added and tagged with its kind (D16).
  */
 import type { DoorRequirementView, DoorsOverview } from '@intake/shared/api/doors';
 import type { SubmitterDoorRequirement } from '@intake/shared/api/types';
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
+import type { DocumentKind } from '@intake/shared/definitions/doors';
 import type { DocumentExtras } from '@intake/shared/engine/doors/index';
 import { useState } from 'react';
 import { DOOR_DRAFTS_QUERY_KEY, useDoorActions, useDoorDrafts, useDoorJob, useDoorSnapshot, useDoorSnapshots } from '../../hooks/queries/useDoors.ts';
+import { useMe } from '../../hooks/queries/useMe.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import type { FormDefinition } from '../renderer/types.ts';
 import type { AppAiTaskState } from '../submission/AppAiTaskStatus.tsx';
 import { AppDoorChecklist } from './AppDoorChecklist.tsx';
+import { AppDocumentSlot } from './AppDocumentSlot.tsx';
 import { AppDoorQuestions } from './AppDoorQuestions.tsx';
 import { AppExternalFormTracker } from './AppExternalFormTracker.tsx';
 import { AppProducedDocument } from './AppProducedDocument.tsx';
@@ -27,6 +30,8 @@ export interface DoorWorkProps {
   /** Staff pass the whole definition; a submitter the part they are sent (only the requirements they work on or may read). */
   definition: FormDefinition & {
     doorRequirements?: SubmitterDoorRequirement[] | undefined;
+    /** The kinds of document the requirements use (a required document names its kind). */
+    documentKinds?: DocumentKind[] | undefined;
   };
   /** The request's own answers (shown as earlier answers, read by the copy panel and the document). */
   requestAnswers: Readonly<Record<QuestionId, AnswerValue>>;
@@ -35,6 +40,10 @@ export interface DoorWorkProps {
   phiWarning?: boolean | undefined;
   blockedReasons?: readonly string[] | undefined;
   headingLevel?: 2 | 3 | 4 | undefined;
+  /** For "Download as PDF" on an issued document: the request's reference number and title, and whether its data is sample data. */
+  reference?: string | undefined;
+  requestTitle?: string | undefined;
+  sample?: boolean | undefined;
 }
 
 /** What went wrong, in words, for a write on one requirement. */
@@ -74,6 +83,7 @@ export function DoorWork(props: DoorWorkProps) {
       );
     }
     if (r.kind === 'producedDocument' && def?.kind === 'producedDocument') return <DocumentWork {...props} r={r} template={def.template} />;
+    if (r.kind === 'requiredDocument' && def?.kind === 'requiredDocument') return <SlotWork {...props} r={r} kindId={def.documentKindId} minFiles={def.minFiles} />;
     return <p style={{ margin: 0 }}>Your analyst works on this with you.</p>;
   };
 
@@ -187,6 +197,9 @@ function DocumentWork({
   definition,
   requestAnswers,
   extras,
+  reference,
+  requestTitle,
+  sample,
   r,
   template,
 }: DoorWorkProps & {
@@ -197,6 +210,7 @@ function DocumentWork({
   const versions = useDoorSnapshots(submissionId, r.requirementId, true);
   const [seq, setSeq] = useState<number | undefined>();
   const shown = useDoorSnapshot(submissionId, r.requirementId, seq);
+  const me = useMe();
   return (
     <AppProducedDocument
       requirement={r}
@@ -208,12 +222,46 @@ function DocumentWork({
       shown={shown.data?.snapshot}
       onShowVersion={setSeq}
       describeError={describeDoorError}
+      exportContext={me.data ? { submissionId, reference, requestTitle, sample: sample === true, exportedBy: me.data.name } : undefined}
       onIssue={async (expectedSeq) => {
         const res = await actions.issue.mutateAsync({
           rid: r.requirementId,
           body: { expectedSeq },
         });
         setSeq(res.snapshot.seq);
+      }}
+    />
+  );
+}
+
+/** A required document's slot: the files of its kind, adding one, and the fallback of recording where it is kept. */
+function SlotWork({
+  submissionId,
+  requestName,
+  definition,
+  r,
+  kindId,
+  minFiles,
+}: DoorWorkProps & {
+  r: DoorRequirementView;
+  kindId: string;
+  minFiles: number;
+}) {
+  const actions = useDoorActions(submissionId);
+  const kind = definition.documentKinds?.find((k) => k.id === kindId);
+  const sharedWith = (definition.doorRequirements ?? []).flatMap((x) => (x.kind === 'requiredDocument' && x.status === 'active' && x.documentKindId === kindId && x.id !== r.requirementId ? [x.label] : []));
+  return (
+    <AppDocumentSlot
+      submissionId={submissionId}
+      requestName={requestName}
+      requirement={r}
+      kindId={kindId}
+      kind={kind ? { id: kind.id, label: kind.label, description: kind.description, acceptedExtensions: kind.acceptedExtensions } : undefined}
+      minFiles={minFiles}
+      sharedWith={sharedWith}
+      describeError={describeDoorError}
+      onRecordKept={async (location, reason) => {
+        await actions.recordElsewhere.mutateAsync({ rid: r.requirementId, body: { location, reason, expectedVersion: r.version } });
       }}
     />
   );

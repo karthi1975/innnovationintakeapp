@@ -12,6 +12,7 @@
 //   door answers          SUB#<id>            DOOR#ANSWERS
 //   door requirement      SUB#<id>            DOOR#REQ#<requirementId>
 //   document snapshot     SUB#<id>            DOCSNAP#<requirementId>#<seq6>   (immutable)
+//   attachment            SUB#<id>            ATT#<ulid>   (+ ttl while uploading)
 //   reference pointer     REF#<reference>     REF
 //   reference counter     COUNTER             REF#<typeId>#<yyyy>
 import type { DomainId, StageId, TypeId } from '@intake/shared/definitions/types';
@@ -44,6 +45,8 @@ export const keys = {
   snapshotPrefix: 'DOCSNAP#',
   snapshotRequirementPrefix: (requirementId: string): string => `DOCSNAP#${requirementId}#`,
   snapshot: (id: string, requirementId: string, seq: number): ItemKey => ({ pk: `SUB#${id}`, sk: `DOCSNAP#${requirementId}#${pad(seq)}` }),
+  attachmentPrefix: 'ATT#',
+  attachment: (id: string, attachmentId: string): ItemKey => ({ pk: `SUB#${id}`, sk: `ATT#${attachmentId}` }),
   eventPrefix: 'EVT#',
   event: (id: string, at: string, eventId: string): ItemKey => ({ pk: `SUB#${id}`, sk: `EVT#${at}#${eventId}` }),
   referencePointer: (reference: string): ItemKey => ({ pk: `REF#${reference}`, sk: 'REF' }),

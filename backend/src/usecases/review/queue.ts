@@ -66,6 +66,7 @@ async function rowFor(deps: DoorAwareDeps, actor: AuthContext, s: SubmissionSumm
     reviewStatus: displayStatus(def, ws, review, doorInput),
     ...(review.assignee ? { assignee: { oid: review.assignee.oid, name: review.assignee.name } } : {}),
     assignedToMe: review.assignee?.oid === actor.oid,
+    version: review.version ?? 0,
     openedAt: review.openedAt,
     ageDays: Math.max(0, Math.floor((now - Date.parse(review.openedAt)) / DAY_MS)),
     routedReason: routedReason(def, ws, domain),

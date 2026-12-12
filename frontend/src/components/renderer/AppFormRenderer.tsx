@@ -10,7 +10,7 @@
  */
 import { makeStyles } from '@fluentui/react-components';
 import type { AnswerValue, Question, QuestionId } from '@intake/shared/definitions/types';
-import { isAnswered, isRequired, resolveVisibility, viewComplete } from '@intake/shared/engine/answers/index';
+import { isAnswered, isCannotAnswer, isFollowUpId, isRequired, resolveVisibility, viewComplete } from '@intake/shared/engine/answers/index';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { formatAnswer } from '../fields/registry.ts';
@@ -139,6 +139,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
   if (view) {
     for (const m of viewComplete(definition, viewId, answers, opts).missing) {
       if (meta[m.questionId]?.readOnly) continue;
+      if (isFollowUpId(m.questionId) && isCannotAnswer(effective[m.questionId])) continue;
       missingItems.set(m.questionId, { questionId: m.questionId, label: m.label, message: m.message, reason: m.reason });
     }
   }

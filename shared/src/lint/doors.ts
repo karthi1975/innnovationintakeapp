@@ -60,6 +60,11 @@ export function lintDoors(ctx: LintContext): void {
   reqs.forEach((r, i) => lintRequirement(ctx, r, `doorRequirements[${i}]`, { shared, stageIndex, transitions, kindIds, profiles }));
   lintViewsAndQuestions(ctx, doorViewIds);
   lintContacts(ctx, reqs, kinds, profiles);
+  profiles.forEach((p, i) => {
+    if (p.sampleSetup === true) {
+      ctx.report('door-sample-setup', `The profile of IT domain "${p.domain}" is SAMPLE SET-UP, not a decision. Its contacts and guidance are made up for local testing.`, `doorProfiles[${i}].sampleSetup`, { kind: 'door profile', id: p.domain });
+    }
+  });
   lintDocumentKinds(ctx, reqs, kinds);
   lintTableQuestions(ctx);
   lintTemplates(ctx);
@@ -190,6 +195,11 @@ function lintRequirement(ctx: LintContext, r: DoorRequirement, path: string, lk:
         ctx.report('external-form-status', `${name} counts the status "${id}" as complete, but that status is not in its status list. Pick a status from the list.`, `${path}.completeStatusIds`, entity);
       }
     }
+  }
+
+  // door-sample-setup (ARCH-local-mock §2.3): a marked item is made-up local data, never a decision.
+  if (r.sampleSetup === true) {
+    ctx.report('door-sample-setup', `${name} is SAMPLE SET-UP, not a decision. Its values are made up for local testing. The open questions (${(r.openQuestions ?? []).join(', ') || 'O-19 to O-32'}) are still unanswered.`, `${path}.sampleSetup`, entity);
   }
 
   // door-contact-missing

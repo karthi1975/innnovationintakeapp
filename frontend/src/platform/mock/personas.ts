@@ -35,6 +35,7 @@ const DOMAIN_REVIEWER_NAMES: Record<Domain, string> = {
 export const PERSONAS: readonly Persona[] = [
   { id: 'sam-ortiz', displayName: 'Sam Ortiz', role: 'submitter', domains: [], hint: 'Nursing; has requests at several stages' },
   { id: 'jamie-doe', displayName: 'Jamie Doe', role: 'submitter', domains: [], hint: 'has 1 draft' },
+  { id: 'noor-haddad', displayName: 'Noor Haddad', role: 'submitter', domains: [], hint: 'has no requests, to try the empty screens and a first request' },
   { id: 'bea-lin', displayName: 'Bea Lin', role: 'ba', domains: [], hint: 'business analyst' },
   { id: 'ana-shah', displayName: 'Ana Shah', role: 'ba', domains: [], hint: 'second analyst, to try assignment' },
   ...DOMAINS.map((d) => reviewer(`reviewer-${d.toLowerCase().replace(/[^a-z]+/g, '-')}`, DOMAIN_REVIEWER_NAMES[d], [d])),

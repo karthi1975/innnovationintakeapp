@@ -8,11 +8,14 @@ import { requirementStates } from '../engine/doors/doors.ts';
 import type { DocumentModel, DoorsInput, RequirementState, StateOptions } from '../engine/doors/types.ts';
 import { decisionViewIds } from '../engine/workflow/state.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
+import { CONFIRMED_BEFORE_CHANGE } from '../api/ai.ts';
+import { REMOVED_FOR_OWNER, STATUS_LABEL } from '../api/attachments.ts';
+import { reviewerLabel } from './roleLabel.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
 
 export type ProjectionDef = WorkflowEngineDef & Pick<Definition, 'rubrics' | 'doorRequirements' | 'documentKinds'>;
 
-export type ScanStatus = 'uploading' | 'scanning' | 'clean' | 'infected' | 'notScanned';
+export type ScanStatus = 'uploading' | 'scanning' | 'clean' | 'infected' | 'notScanned' | 'removed';
 
 /** An attachment as stored; `blobKey` and the rest of the storage detail never reach the projection. */
 export interface ProjectableAttachment {
@@ -22,8 +25,13 @@ export interface ProjectableAttachment {
   contentType: string;
   size: number;
   status: ScanStatus;
-  uploadedBy: Pick<PersonRef, 'oid' | 'name'>;
+  /** What the owner reads for who added it: "You", or a role. Never a person's id. */
+  uploadedBy: Pick<PersonRef, 'name'> & { oid?: string };
   uploadedAt: IsoTimestamp;
+  /** The label of the document kind, when the file is tagged. */
+  documentKind?: string;
+  /** Set on a removed file: the date only. */
+  removedAt?: IsoTimestamp;
 }
 
 export interface ProjectionInput {
@@ -33,6 +41,11 @@ export interface ProjectionInput {
   attachments: readonly ProjectableAttachment[];
   /** Door state as stored. Optional: without it, or with no door requirements, the view has no `doors`. */
   doors?: DoorsInput | undefined;
+  /**
+   * Which confirmations were made from inputs that have since changed (the request's answers, the committed answers of the IT
+   * domains, the documents a score reads). The server works it out where those are known; absent means none.
+   */
+  confirmedOutdated?: { summary: boolean; domains: Record<string, boolean> } | undefined;
   /** Committed values and extras a produced document reads, passed on to the door engine. */
   doorOptions?: StateOptions | undefined;
 }
@@ -79,6 +92,16 @@ export function aiProvenanceLabel(
   return edited ? AI_PROVENANCE_STAFF_EDITED_LABEL : AI_PROVENANCE_STAFF_LABEL;
 }
 
+export interface SubmitterFollowUp {
+  id: string;
+  label: string;
+  type: string;
+  options?: { id: string; label: string }[];
+  help?: string;
+  note: string;
+  answer?: AnswerValue | { cannotAnswer: true };
+}
+
 export interface SubmitterView {
   id: string;
   reference?: string;
@@ -97,7 +120,10 @@ export interface SubmitterView {
     askedQuestionIds: QuestionId[];
     askedBy: string;
     at: IsoTimestamp;
-    followUps: { id: string; label: string; type: string; options?: { id: string; label: string }[]; note: string; answer?: AnswerValue | { cannotAnswer: true } }[];
+    /** The questions of THIS request for information: the ones the person answers now. */
+    followUps: SubmitterFollowUp[];
+    /** Questions answered for an earlier request for information: shown read-only, never asked again. */
+    answeredEarlier: SubmitterFollowUp[];
   };
   disqualification?: { reason: string; at: IsoTimestamp };
   domainReviews: {
@@ -109,13 +135,40 @@ export interface SubmitterView {
     comment?: string;
     withdrawalReason?: string;
   }[];
-  scores: { domain: DomainId; label: string; score: number; rationale: string; rubricLabel?: string }[];
+  /**
+   * `confirmedBy` is a role with the IT domain ("Security reviewer"), never a person. `scaleMax` is the top of the rubric's scale.
+   * `outdated` is set, with its words, when the answers changed after the score was confirmed.
+   */
+  scores: { domain: DomainId; label: string; score: number; scaleMax?: number; confirmedBy: string; rationale: string; rubricLabel?: string; outdated?: true; outdatedLabel?: string }[];
   committeeSummary?: string;
+  /** Set, with its words, when the answers changed after the summary was confirmed. */
+  committeeSummaryOutdated?: true;
+  committeeSummaryOutdatedLabel?: string;
   /** Present only when the request has door requirements the owner may see (`submitterSees` is not `nothing`). */
   doors?: SubmitterDoorItem[];
-  decision?: { answers: Record<QuestionId, AnswerValue> };
-  attachments: { id: string; displayName: string; contentType: string; size: number; status: ScanStatus; uploadedBy: string; uploadedAt: IsoTimestamp; blocked: boolean; downloadable: boolean }[];
+  /** `fields` names each answered decision question (and the labels of its choices), so the browser needs no word table of its own. */
+  decision?: { answers: Record<QuestionId, AnswerValue>; fields: { id: QuestionId; label: string; options?: { id: string; label: string }[] }[] };
+  attachments: SubmitterFile[];
   history: { id: string; at: IsoTimestamp; actor: string; action: string; label: string; fromStage?: string; toStage?: string; domain?: DomainId; reason?: string }[];
+}
+
+/** A file as the owner reads it, and as the export lists it. `uploadedBy` is a label ("You", "Business analyst"), never an id. */
+export interface SubmitterFile {
+  id: string;
+  displayName: string;
+  contentType: string;
+  size: number;
+  status: ScanStatus;
+  /** The status in words. */
+  statusLabel: string;
+  /** The label of the kind of document, when tagged. */
+  documentKind?: string;
+  uploadedBy: string;
+  uploadedAt: IsoTimestamp;
+  blocked: boolean;
+  downloadable: boolean;
+  /** A removed file: the date. There is no reason and no name. */
+  removedAt?: IsoTimestamp;
 }
 
 export type ProjectionResult = { ok: true; view: SubmitterView } | { ok: false; code: 'FORBIDDEN'; reasons: string[] };
@@ -174,24 +227,26 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
 
   let infoRequest: SubmitterView['infoRequest'];
   if (sub.infoRequest) {
+    const currentIds = new Set(sub.infoRequest.followUpIds);
+    const asSubmitter = (f: WorkflowSubmission['followUps'][number]): SubmitterFollowUp => {
+      const a = sub.answers[f.id] as AnswerValue | { cannotAnswer: true } | undefined;
+      return {
+        id: f.id,
+        label: f.label,
+        type: f.type,
+        ...(f.options ? { options: f.options.map((o) => ({ id: o.id, label: o.label })) } : {}),
+        ...(f.help !== undefined ? { help: f.help } : {}),
+        note: FOLLOW_UP_LABEL,
+        ...(a !== undefined ? { answer: a } : {}),
+      };
+    };
     infoRequest = {
       message: sub.infoRequest.message,
       askedQuestionIds: [...sub.infoRequest.askedQuestionIds],
       askedBy: sub.infoRequest.by.name,
       at: sub.infoRequest.at,
-      followUps: sub.followUps
-        .filter((f) => f.status === 'sent' || f.status === 'answered')
-        .map((f) => {
-          const a = sub.answers[f.id] as AnswerValue | { cannotAnswer: true } | undefined;
-          return {
-            id: f.id,
-            label: f.label,
-            type: f.type,
-            ...(f.options ? { options: f.options.map((o) => ({ id: o.id, label: o.label })) } : {}),
-            note: FOLLOW_UP_LABEL,
-            ...(a !== undefined ? { answer: a } : {}),
-          };
-        }),
+      followUps: sub.followUps.filter((f) => (f.status === 'sent' || f.status === 'answered') && currentIds.has(f.id)).map(asSubmitter),
+      answeredEarlier: sub.followUps.filter((f) => f.status === 'answered' && !currentIds.has(f.id)).map(asSubmitter),
     };
   }
 
@@ -209,7 +264,19 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     const a = r.assessment;
     if (!a || !a.confirmedBy) return [];
     const rubric = def.rubrics.find((x) => x.id === a.rubricId);
-    return [{ domain: r.domain, label: label(r.domain), score: a.score, rationale: a.rationale, ...(rubric?.status === 'sample' ? { rubricLabel: SAMPLE_RUBRIC_LABEL } : {}) }];
+    const outdated = input.confirmedOutdated?.domains[r.domain] === true;
+    return [
+      {
+        domain: r.domain,
+        label: label(r.domain),
+        score: a.score,
+        ...(rubric !== undefined ? { scaleMax: rubric.scale.max } : {}),
+        confirmedBy: reviewerLabel(label(r.domain)),
+        rationale: a.rationale,
+        ...(rubric?.status === 'sample' ? { rubricLabel: SAMPLE_RUBRIC_LABEL } : {}),
+        ...(outdated ? { outdated: true as const, outdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
+      },
+    ];
   });
 
   const transitionById = new Map(def.workflow.transitions.map((t) => [t.id, t] as const));
@@ -218,12 +285,14 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     .map((e) => {
       const snap = (e.detail as { reasonVisibleToSubmitter?: unknown } | undefined)?.reasonVisibleToSubmitter;
       const visible = typeof snap === 'boolean' ? snap : transitionById.get(e.action)?.reasonVisibleToSubmitter ?? REASON_VISIBLE_ACTIONS.includes(e.action);
+      // An event that says only that something happened (not who did it) names no one.
+      const hidesWho = (e.detail as { identityVisibleToSubmitter?: unknown } | undefined)?.identityVisibleToSubmitter === false;
       return {
         id: e.id,
         at: e.at,
-        actor: e.actor.name,
+        actor: hidesWho ? 'Staff' : e.actor.name,
         action: e.action,
-        label: transitionById.get(e.action)?.label ?? e.action,
+        label: transitionById.get(e.action)?.label ?? DOOR_EVENT_LABELS[e.action] ?? e.action,
         ...(e.fromStage !== undefined ? { fromStage: e.fromStage } : {}),
         ...(e.toStage !== undefined ? { toStage: e.toStage } : {}),
         ...(e.domain !== undefined ? { domain: e.domain } : {}),
@@ -251,21 +320,37 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     domainReviews,
     scores,
     ...(sub.committeeSummary?.confirmedBy ? { committeeSummary: sub.committeeSummary.text } : {}),
+    ...(sub.committeeSummary?.confirmedBy && input.confirmedOutdated?.summary === true ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
     ...(doors.length > 0 ? { doors } : {}),
-    ...(decisionRecorded ? { decision: { answers: decisionAnswers } } : {}),
+    ...(decisionRecorded
+      ? {
+          decision: {
+            answers: decisionAnswers,
+            fields: def.questions
+              .filter((q) => q.id in decisionAnswers)
+              .map((q) => ({ id: q.id, label: q.label, ...(q.options ? { options: q.options.map((o) => ({ id: o.id, label: o.label })) } : {}) })),
+          },
+        }
+      : {}),
     attachments: input.attachments
       .filter((a) => a.status !== 'uploading')
-      .map((a) => ({
-        id: a.id,
-        displayName: a.displayName,
-        contentType: a.contentType,
-        size: a.size,
-        status: a.status,
-        uploadedBy: a.uploadedBy.name,
-        uploadedAt: a.uploadedAt,
-        blocked: a.status === 'infected',
-        downloadable: a.status === 'clean' || a.status === 'notScanned',
-      })),
+      .map((a): SubmitterFile => {
+        const removed = a.status === 'removed';
+        return {
+          id: a.id,
+          displayName: removed ? REMOVED_FOR_OWNER : a.displayName,
+          contentType: a.contentType,
+          size: a.size,
+          status: a.status,
+          statusLabel: removed ? REMOVED_FOR_OWNER : STATUS_LABEL[a.status],
+          ...(a.documentKind !== undefined && !removed ? { documentKind: a.documentKind } : {}),
+          uploadedBy: a.uploadedBy.name,
+          uploadedAt: a.uploadedAt,
+          blocked: a.status === 'infected',
+          downloadable: a.status === 'clean' || a.status === 'notScanned',
+          ...(removed && a.removedAt !== undefined ? { removedAt: a.removedAt } : {}),
+        };
+      }),
     history,
   };
   return { ok: true, view };
@@ -275,6 +360,12 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
 function requirementViewIds(r: DoorRequirement): string[] {
   return r.kind === 'questions' ? [r.viewId] : r.kind === 'requiredDocument' && r.resultViewId !== undefined ? [r.resultViewId] : [];
 }
+
+/** How history reads door events the owner may see at all (only a waiver and its restoring are shown). */
+const DOOR_EVENT_LABELS: Record<string, string> = {
+  'door.waived': 'An IT domain requirement was waived',
+  'door.unwaived': 'An IT domain requirement was restored',
+};
 
 export type SubmitterSees = 'nothing' | 'status' | 'statusAndContent';
 

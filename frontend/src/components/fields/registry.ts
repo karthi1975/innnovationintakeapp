@@ -5,6 +5,7 @@
  * `FIELD_TYPES` for the same guarantee at runtime.
  */
 import type { FieldType, Question } from '@intake/shared/definitions/types';
+import { isCannotAnswer } from '@intake/shared/engine/answers/index';
 import { AppChoiceField, formatChoice } from './AppChoiceField.tsx';
 import { AppDateField, formatDate } from './AppDateField.tsx';
 import { AppMoneyField, formatMoney } from './AppMoneyField.tsx';
@@ -37,5 +38,8 @@ export const FIELD_REGISTRY: Readonly<Record<FieldType, FieldRegistryEntry>> = {
 export const fieldEntry = (type: FieldType): FieldRegistryEntry => FIELD_REGISTRY[type];
 
 /** An answer as plain text ("" when unanswered). */
+/** How a follow-up answered with "I can't answer this" reads. */
+export const CANNOT_ANSWER_TEXT = "I can't answer this";
+
 export const formatAnswer = (question: Question, value: Parameters<FieldRegistryEntry['format']>[1] | undefined): string =>
-  value === undefined ? '' : FIELD_REGISTRY[question.type].format(question, value);
+  value === undefined ? '' : isCannotAnswer(value) ? CANNOT_ANSWER_TEXT : FIELD_REGISTRY[question.type].format(question, value);

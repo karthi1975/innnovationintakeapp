@@ -4,14 +4,17 @@
 import { LlmError, type AiErrorCode } from '@intake/shared/ports/errors';
 import { safeId, type MetadataEvent, type SafeId } from '@intake/shared/ports/logger';
 import type { AiJob, AiJobStatus, AiSuggestion } from '@intake/shared/ports/ai';
+import type { LlmRequest, LlmResponse } from '@intake/shared/ports/index';
 import { ConflictError } from '@intake/shared/ports/errors';
 import type { HistoryEvent } from '@intake/shared/ports/models';
+import { isStaffTask } from '../../ai/registry.ts';
 import { buildPrefillRequest, dropAlreadyAnswered, dropUnsupportedFollowUps, interpretPrefill, prefillTargets, summariseDrops } from '../../ai/tasks/prefill.ts';
 import { buildDoorDraftRequest, doorDraftConfigFor, doorDraftTargets } from '../../ai/tasks/doorDraft.ts';
 import { suggestionId } from '../../ai/suggestionIds.ts';
 import { loadSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
 import { draftRequirementOf } from './doorDraftScope.ts';
+import { prepareStaffTask } from './staffTask.ts';
 
 const trySafe = (value: string): SafeId | undefined => {
   try {
@@ -64,42 +67,62 @@ export async function runAiJob(deps: AiDeps, message: { submissionId: string; jo
   if (!(await moveJob(deps, { ...job, status: 'running' }, 'queued'))) return;
   try {
     const { ws, def } = await loadSubmission(deps, job.submissionId);
-    const door = job.task === 'doorDraft';
-    const config = door ? (job.domain !== undefined ? doorDraftConfigFor(def, job.domain) : undefined) : job.task === 'prefill' ? def.aiTasks.find((c) => c.kind === 'prefill') : undefined;
-    if (!config) throw new Error('task not available');
-    const requirementId = door ? draftRequirementOf(def, config)?.id : undefined;
-    if (door && requirementId === undefined) throw new Error('door no longer asks the target view');
-    // Queued while the request was in a stage that offers this help, landing after it moved on: no model call, no suggestions.
-    if (!config.stages.includes(ws.stage)) throw new Error('stage no longer offers this task');
-    const narrative = job.inputText ?? '';
-    const { request, keys } = door
-      ? buildDoorDraftRequest({ targets: doorDraftTargets(def, config), source: narrative, mode: deps.aiResponseFormat })
-      : buildPrefillRequest({ targets: prefillTargets(def, config), narrative, mode: deps.aiResponseFormat });
+    let request: LlmRequest;
+    let result: LlmResponse;
+    let payloads: unknown[];
+    let drops: DropSummary;
+    // What a later job of the same task replaces: a door draft belongs to one requirement, a domain score to one domain.
+    let scope: string | undefined;
+    if (isStaffTask(job.task)) {
+      // T23: the score, the summary and the follow-up questions are made from the request's own answers, read now.
+      const staff = await prepareStaffTask(deps, job, ws, def);
+      request = staff.request;
+      result = await deps.llm.generate(request);
+      const out = staff.interpret(result.json);
+      payloads = out.payloads;
+      drops = summariseDrops(out.drops);
+      scope = staff.scope;
+    } else {
+      const door = job.task === 'doorDraft';
+      const config = door ? (job.domain !== undefined ? doorDraftConfigFor(def, job.domain) : undefined) : job.task === 'prefill' ? def.aiTasks.find((c) => c.kind === 'prefill') : undefined;
+      if (!config) throw new Error('task not available');
+      const requirementId = door ? draftRequirementOf(def, config)?.id : undefined;
+      if (door && requirementId === undefined) throw new Error('door no longer asks the target view');
+      // Queued while the request was in a stage that offers this help, landing after it moved on: no model call, no suggestions.
+      if (!config.stages.includes(ws.stage)) throw new Error('stage no longer offers this task');
+      const narrative = job.inputText ?? '';
+      const built = door
+        ? buildDoorDraftRequest({ targets: doorDraftTargets(def, config), source: narrative, mode: deps.aiResponseFormat })
+        : buildPrefillRequest({ targets: prefillTargets(def, config), narrative, mode: deps.aiResponseFormat });
+      request = built.request;
 
-    const result = await deps.llm.generate(request);
-    const interpreted = interpretPrefill(result.json, keys, narrative);
-    // The person may have typed while the model worked, so "already answered" is judged on what is saved now.
-    const current = (await deps.submissionReader.load(job.submissionId))?.answers ?? ws.answers;
-    // A door draft is judged on the door's own answers (door questions are stored apart from the request's).
-    const saved = door ? { ...current, ...(await deps.doors.load(job.submissionId)).answers.answers } : current;
-    // HCI rule 2: nothing is suggested for a question that already has an answer.
-    const fresh = dropAlreadyAnswered({ kept: interpreted.kept, saved });
-    // A follow-up is suggested only where the person would see it (D-54), judged on the same saved answers.
-    const supported = dropUnsupportedFollowUps({ kept: fresh.kept, def, saved });
-    const kept = supported.kept;
-    const drops = summariseDrops([...interpreted.drops, ...fresh.drops, ...supported.drops]);
+      result = await deps.llm.generate(request);
+      const interpreted = interpretPrefill(result.json, built.keys, narrative);
+      // The person may have typed while the model worked, so "already answered" is judged on what is saved now.
+      const current = (await deps.submissionReader.load(job.submissionId))?.answers ?? ws.answers;
+      // A door draft is judged on the door's own answers (door questions are stored apart from the request's).
+      const saved = door ? { ...current, ...(await deps.doors.load(job.submissionId)).answers.answers } : current;
+      // HCI rule 2: nothing is suggested for a question that already has an answer.
+      const fresh = dropAlreadyAnswered({ kept: interpreted.kept, saved });
+      // A follow-up is suggested only where the person would see it (D-54), judged on the same saved answers.
+      const supported = dropUnsupportedFollowUps({ kept: fresh.kept, def, saved });
+      payloads = supported.kept.map((payload) => (requirementId !== undefined ? { ...payload, requirementId } : payload));
+      drops = summariseDrops([...interpreted.drops, ...fresh.drops, ...supported.drops]);
+      scope = requirementId;
+    }
     const dropped = drops.total;
 
-    const suggestions: AiSuggestion[] = kept.map((payload, i) => ({
+    const suggestions: AiSuggestion[] = payloads.map((payload, i) => ({
       id: suggestionId(job.id, i + 1),
       submissionId: job.submissionId,
       jobId: job.id,
       task: job.task,
-      payload: requirementId !== undefined ? { ...payload, requirementId } : payload,
+      payload,
       verified: true, // an unverified quote is dropped above, never stored
     }));
     await deps.aiSuggestions.putMany(suggestions);
-    await deps.aiSuggestions.supersedePending(ws.id, job.task, job.id, requirementId);
+    // A staff draft is replaced only by a newer draft: a run that kept nothing leaves the earlier one for the person to deal with.
+    if (suggestions.length > 0 || !isStaffTask(job.task)) await deps.aiSuggestions.supersedePending(ws.id, job.task, job.id, scope);
 
     const meta = {
       model: result.model,

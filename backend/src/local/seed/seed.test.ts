@@ -44,8 +44,8 @@ describe('when the sample data is dated (local CLI: prepare and reset)', () => {
   const NOW = '2026-12-10T12:00:00.000Z';
 
   it('the CLI start is a fixed number of days before the time it is given', () => {
-    expect(SEED_AGE_DAYS).toBe(21);
-    expect(seedClockStart(NOW)).toBe('2026-11-19T12:00:00.000Z');
+    expect(SEED_AGE_DAYS).toBe(60);
+    expect(seedClockStart(NOW)).toBe('2026-10-11T12:00:00.000Z');
   });
 
   it('runSeed starts the stepped clock at the start it is given, and at the fixed default when none is given', async () => {
@@ -53,10 +53,10 @@ describe('when the sample data is dated (local CLI: prepare and reset)', () => {
     const probe: SeedScenario = { name: 'probe', run: async (ctx) => void reads.push(ctx.clock.now()) };
     await runSeed((await buildTestDeps({ bootstrap: false })).deps, [probe], { clockStart: seedClockStart(NOW) });
     await runSeed((await buildTestDeps({ bootstrap: false })).deps, [probe]);
-    expect(reads).toEqual(['2026-11-19T12:00:00.000Z', '2026-01-05T09:00:00.000Z']);
+    expect(reads).toEqual(['2026-10-11T12:00:00.000Z', '2026-01-05T09:00:00.000Z']);
   });
 
-  it('with every scenario, the oldest seeded request is about three weeks old and nothing is dated after "now"', async () => {
+  it('with every scenario, the oldest seeded request is about two months old and nothing is dated after "now"', async () => {
     const { deps } = await buildTestDeps({ bootstrap: false });
     let last = '';
     const tail: SeedScenario = { name: 'tail', run: async (ctx) => void (last = ctx.clock.now()) };

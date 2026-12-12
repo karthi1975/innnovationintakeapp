@@ -17,6 +17,13 @@ export interface AskedQuestion {
   to: string;
 }
 
+export interface EarlierAnswer {
+  id: string;
+  label: string;
+  /** The answer in words ("You said: I can't answer this." is made here). */
+  answer: string;
+}
+
 export interface AppInfoRequestBannerProps {
   askedBy: string;
   at: string;
@@ -25,6 +32,8 @@ export interface AppInfoRequestBannerProps {
   asked: readonly AskedQuestion[];
   /** How many follow-up questions were also sent. */
   followUps: number;
+  /** Questions answered for an earlier request for information: shown read-only, never asked again. */
+  answeredEarlier?: readonly EarlierAnswer[] | undefined;
   /** The button that opens the reply; omit on the reply page itself. */
   onAnswer?: (() => void) | undefined;
 }
@@ -45,9 +54,12 @@ const useStyles = makeStyles({
   title: { ...textStyle.heading },
   quote: { margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
   list: { margin: 0, paddingLeft: density.gap.page },
+  earlier: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  earlierHead: { ...textStyle.heading, margin: 0 },
+  earlierLabel: { fontWeight: tokens.fontWeightSemibold },
 });
 
-export function AppInfoRequestBanner({ askedBy, at, message, asked, followUps, onAnswer }: AppInfoRequestBannerProps) {
+export function AppInfoRequestBanner({ askedBy, at, message, asked, followUps, answeredEarlier, onAnswer }: AppInfoRequestBannerProps) {
   const styles = useStyles();
   const count = Math.max(asked.length + followUps, 1);
   return (
@@ -70,6 +82,23 @@ export function AppInfoRequestBanner({ askedBy, at, message, asked, followUps, o
             ))}
           </ul>
         </>
+      ) : null}
+      {answeredEarlier && answeredEarlier.length > 0 ? (
+        <section className={styles.earlier} aria-labelledby="answered-earlier-title">
+          <h3 id="answered-earlier-title" className={styles.earlierHead}>
+            Answered earlier
+          </h3>
+          <Text>You answered these before. They are not asked again.</Text>
+          <ul className={styles.list}>
+            {answeredEarlier.map((q) => (
+              <li key={q.id}>
+                <span className={styles.earlierLabel}>{q.label}</span>
+                <br />
+                <span>{q.answer}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {onAnswer ? (
         <div>

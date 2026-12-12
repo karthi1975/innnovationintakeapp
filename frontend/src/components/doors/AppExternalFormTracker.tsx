@@ -18,6 +18,7 @@ import { AppButton, AppMessageBar, AppRadioGroup } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { formatWhen } from '../submission/format.ts';
 import { AppContacts } from './AppContacts.tsx';
+import { AppSampleSetup } from './AppSampleSetup.tsx';
 import { whyNot } from './doorWords.ts';
 
 export interface AppExternalFormTrackerProps {
@@ -87,6 +88,7 @@ const useStyles = makeStyles({
 
 export function AppExternalFormTracker({ requirement, form, questions, answers, onSave, describeError }: AppExternalFormTrackerProps) {
   const styles = useStyles();
+  const sample = requirement.sampleSetup === true;
   const byId = new Map(questions.map((q) => [q.id, q] as const));
   const current = requirement.externalForm;
   const [statusId, setStatusId] = useState<string | undefined>(current?.statusId);
@@ -144,6 +146,7 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
     <div className={styles.root}>
       <div className={styles.block}>
         <p className={styles.h}>{`${form.system}, owned by ${form.formOwner}`}</p>
+        {sample ? <AppSampleSetup openQuestions={requirement.openQuestions} /> : null}
         {formLink ? (
           <a className={styles.link} href={formLink} target="_blank" rel="noopener noreferrer">
             {`Open the ${form.system} form (opens in a new tab)`}
@@ -151,10 +154,10 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
         ) : (
           <>
             <span>Form link not set yet</span>
-            <AppContacts label="Form owner" contacts={[form.ownerContact]} />
+            <AppContacts label="Form owner" contacts={[form.ownerContact]} sample={sample} />
           </>
         )}
-        {form.helpContact ? <AppContacts label="Help" contacts={[form.helpContact]} /> : null}
+        {form.helpContact ? <AppContacts label="Help" contacts={[form.helpContact]} sample={sample} /> : null}
       </div>
 
       {rows.length > 0 ? (

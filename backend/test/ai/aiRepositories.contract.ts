@@ -136,5 +136,17 @@ export function runAiRepositoryContract(name: string, make: () => Promise<Env>):
       expect(byId.get('D2')?.supersededByJobId).toBeUndefined();
       expect(byId.get('D3')?.supersededByJobId).toBeUndefined();
     });
+
+    it('with a domain, supersedes only the pending suggestions of that domain (a score belongs to one domain)', async () => {
+      const score = (jobId: string, domain: string) => sug(jobId, 1, { task: 'domainScore', payload: { domain, rubricId: 'r', sample: true, score: 3, rationale: 'x', criteria: [], unratedCriterionIds: [] } });
+      await suggestions.putMany([score('S1', 'security'), score('S2', 'ai'), score('S3', 'security')]);
+      expect(await suggestions.supersedePending(SUB, 'domainScore', 'S3', 'security')).toBe(1);
+      const byId = new Map((await suggestions.list(SUB)).map((s) => [s.jobId, s]));
+      expect(byId.get('S1')?.supersededByJobId).toBe('S3');
+      expect(byId.get('S2')?.supersededByJobId).toBeUndefined();
+      expect(byId.get('S3')?.supersededByJobId).toBeUndefined();
+      // Without a scope every pending suggestion of the task from an older job goes.
+      expect(await suggestions.supersedePending(SUB, 'domainScore', 'S4')).toBe(2);
+    });
   });
 }

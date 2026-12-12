@@ -69,6 +69,8 @@ function staffRequirementView(scope: DoorScope, actor: AuthContext, r: DoorRequi
     kind: r.kind,
     label: r.label,
     purpose: r.purpose,
+    ...(r.sampleSetup === true ? { sampleSetup: true as const } : {}),
+    ...(r.sampleSetup === true && (r.openQuestions ?? []).length > 0 ? { openQuestions: [...(r.openQuestions ?? [])] } : {}),
     state: st.state,
     reason: st.reason,
     applicable: st.applicable,

@@ -7,6 +7,8 @@
 //   GET  /api/submissions/{id}/ai-suggestions                   -> 200 AiSuggestionsResponse
 //   POST /api/submissions/{id}/ai-suggestions/{sid}/decision    DecideSuggestionRequest -> 200 DecideSuggestionResponse
 //   POST /api/submissions/{id}/ai-suggestions/decisions         DecideSuggestionsBatchRequest -> 200 DecideSuggestionsBatchResponse
+// T23 adds three staff tasks to the job route (`task: 'domainScore' | 'committeeSummary' | 'followUps'`); each is read and decided
+// on its own route (see "domain score", "committee summary" below and `followUps.ts`), never through the suggestion routes above.
 //
 // Errors (see ErrorCode): 400 VALIDATION, 403 FORBIDDEN, 404 NOT_FOUND, 409 WRONG_STAGE (not with you any
 // more), 409 JOB_ALREADY_RUNNING, 409 CONFLICT (stale `expectedVersion`, carries currentVersion; or the
@@ -14,6 +16,7 @@
 // `replaceExisting: true` after asking), 409 REQUIREMENT_UNMET (that kind of AI help is not available yet).
 import type { AnswerValue, AiTaskKind, DomainId, QuestionId } from '../definitions/types.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
+import type { ReviewActionState } from './review.ts';
 
 export type AiJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
@@ -38,7 +41,7 @@ export const MAX_NARRATIVE_LENGTH = 20000;
 
 export interface RequestAiJobRequest {
   task: AiTaskKind;
-  /** Reviewer scoring only. */
+  /** `domainScore` only (required then): the domain to draft a score for. */
   domain?: DomainId | undefined;
   /**
    * prefill: the idea in the person's own words. When omitted, the saved answer to the narrative question
@@ -179,4 +182,173 @@ export interface DecideSuggestionsBatchResponse {
   /** The decisions that took effect, in the order sent, with their new status (`accepted` or `rejected`). */
   applied: AiSuggestionResponse[];
   skipped: SkippedSuggestion[];
+}
+
+// ── domain score (task domainScore, T23; D-5, D-49, AI-3) ──
+//
+// A reviewer (or the analyst) asks for a DRAFT score of one domain's review against the domain's rubric. The draft is an AI
+// suggestion: only a reviewer of THAT domain confirms it (accept, edit or reject), and only a confirmed score is stored and shown
+// to the submitter (labelled with `rubric.sampleLabel` while the rubric is a sample).
+//
+// Routes:
+//   POST /api/submissions/{id}/ai-jobs                               {task:'domainScore', domain}  -> 202 RequestAiJobResponse (poll the generic job route)
+//   GET  /api/submissions/{id}/domains/{domain}/score                -> 200 DomainScoreResponse   (a BA, an admin, or a reviewer of that domain)
+//   POST /api/submissions/{id}/domains/{domain}/score/decision       DecideScoreRequest -> 200 DomainScoreResponse   (a reviewer of that domain only)
+// Errors: 403 FORBIDDEN (not your domain; the analyst and admin may ask for a draft but never confirm it), 409 RUBRIC_NOT_APPROVED
+// (outside a local run a SAMPLE rubric never scores), 409 NOT_CONFIGURED (this request type scores no such domain), 409 WRONG_STAGE,
+// 409 JOB_ALREADY_RUNNING, 409 CONFLICT (stale review `expectedVersion` with `error.currentVersion`, or the draft was already dealt
+// with or replaced), 400 VALIDATION (an edited score outside the rubric's scale, or an empty rationale).
+
+/** The words that label every result of a sample rubric. */
+export const SAMPLE_RUBRIC_BANNER = 'SAMPLE RUBRIC \u2014 not for decisions';
+
+export interface ScoreRubricView {
+  id: string;
+  status: 'sample' | 'approved';
+  /** Present exactly when `status` is `sample`: show it next to every score from this rubric. */
+  sampleLabel?: string;
+  scale: { min: number; max: number; anchors: Record<number, string> };
+  criteria: { id: string; label: string; guidance: string; weight: number }[];
+}
+
+export interface ScoreCriterionView {
+  id: string;
+  label: string;
+  /** On the rubric's scale. */
+  score: number;
+  note: string;
+  /** Copied word for word from the request; the server drops a rating whose quote is not found there. */
+  quote: string;
+  /** Where the quote is from: an answer, or a document with where in it ("HECVAT, DOCU-01"). */
+  source?: { kind: 'answer'; label: string } | { kind: 'document'; ref: string; name: string; locator: string };
+}
+
+/** A file the draft looked at. The name is the kind and an ordinal ("HECVAT file 1"), never the file name. */
+export interface ScoreDocumentView {
+  ref: string;
+  name: string;
+  read: boolean;
+  /** When not read: why, in plain words. When read: where reading stopped, if it did. */
+  note?: string;
+}
+
+/** The AI's draft, waiting for a reviewer of the domain. */
+export interface ScoreDraftView {
+  suggestionId: string;
+  jobId: string;
+  /** The criteria scores averaged by their weights (the server computes it), on the rubric's scale. */
+  score: number;
+  rationale: string;
+  criteria: ScoreCriterionView[];
+  /** Criteria the AI gave no usable rating for (left out, so the draft says what it did not cover). */
+  unratedCriterionIds: string[];
+  /** Attached documents the draft looked at, and the ones it could not read with the reason. Empty when the rubric reads none. */
+  documents: ScoreDocumentView[];
+  /** One plain sentence per file not read, for the screen to show as it is. */
+  notReadNotes: string[];
+  /** Always `pending` here: a decided draft is not offered again. */
+  status: 'pending';
+}
+
+/** What staff and the owner read beside a score or summary whose answers have changed since it was confirmed. */
+export const CONFIRMED_BEFORE_CHANGE = 'Confirmed before the answers changed';
+
+export interface ConfirmedScoreView {
+  score: number;
+  rationale: string;
+  rubricId: string;
+  /** Present exactly when the rubric is a sample. */
+  sampleLabel?: string;
+  confirmedBy: string;
+  confirmedAt: IsoTimestamp;
+  /** True when the reviewer changed the AI's score or wording. */
+  edited: boolean;
+  criteria?: ScoreCriterionView[];
+  /** True when the answers changed after this was confirmed (the sign-off hash rule). The confirmation is kept; it can be confirmed again. */
+  outdated?: boolean;
+  /** Present exactly when `outdated`: "Confirmed before the answers changed". */
+  outdatedLabel?: string;
+}
+
+export interface DomainScoreResponse {
+  submissionId: string;
+  domain: DomainId;
+  domainLabel: string;
+  /** The review's own version: send it as `expectedVersion` on the decision, as for a sign-off. */
+  version: number;
+  /** The rubric this domain would be scored against; absent when this request type has no scoring for the domain. */
+  rubric?: ScoreRubricView;
+  /** Whether a draft can be asked for now (a BA, an admin or a reviewer of the domain), and why not in words. */
+  request: ReviewActionState;
+  /** Whether the caller may confirm the pending draft (a reviewer of the domain only), and why not in words. */
+  confirm: ReviewActionState;
+  /** The newest draft that nobody has dealt with. */
+  draft?: ScoreDraftView;
+  /** The score a reviewer confirmed; the submitter sees only this. */
+  confirmed?: ConfirmedScoreView;
+}
+
+export interface DecideScoreRequest {
+  suggestionId: string;
+  decision: 'accept' | 'edit' | 'reject';
+  /** `edit` only: the reviewer's own score, within the rubric's scale (one decimal at most). */
+  editedScore?: number | undefined;
+  /** `edit` only: the reviewer's own rationale (1 to 2000 characters). Absent keeps the AI's. */
+  editedRationale?: string | undefined;
+  /** The review's version (`DomainScoreResponse.version`). */
+  expectedVersion: number;
+}
+
+// ── committee summary (task committeeSummary, T23; D-49) ──
+//
+// The analyst asks for a one-page DRAFT summary of the request for the committee, and confirms it (accept, edit or reject). The
+// submitter sees the summary only once it is confirmed, never a draft.
+//
+// Routes:
+//   POST /api/submissions/{id}/ai-jobs                        {task:'committeeSummary'}  -> 202 RequestAiJobResponse
+//   GET  /api/submissions/{id}/committee-summary              -> 200 CommitteeSummaryResponse  (a BA or an admin)
+//   POST /api/submissions/{id}/committee-summary/decision     DecideSummaryRequest -> 200 CommitteeSummaryResponse  (a BA or an admin)
+// Errors: 403 FORBIDDEN, 409 WRONG_STAGE (the summary is for the governance stage), 409 JOB_ALREADY_RUNNING, 409 CONFLICT (stale
+// `expectedVersion` with `error.currentVersion`, or the draft was already dealt with or replaced), 400 VALIDATION (empty or too long).
+
+/** Longest summary kept (characters): about one page. */
+export const MAX_SUMMARY_LENGTH = 4000;
+
+export interface SummaryDraftView {
+  suggestionId: string;
+  jobId: string;
+  text: string;
+  /** Passages copied word for word from the request that the summary rests on. */
+  quotes: string[];
+  status: 'pending';
+}
+
+export interface ConfirmedSummaryView {
+  text: string;
+  confirmedBy: string;
+  confirmedAt: IsoTimestamp;
+  edited: boolean;
+  /** As on `ConfirmedScoreView`. */
+  outdated?: boolean;
+  outdatedLabel?: string;
+}
+
+export interface CommitteeSummaryResponse {
+  submissionId: string;
+  /** The request's version: send it as `expectedVersion` on the decision. */
+  version: number;
+  /** Whether a draft can be asked for now, and why not in words. */
+  request: ReviewActionState;
+  /** Whether the pending draft can be confirmed now, and why not in words. */
+  confirm: ReviewActionState;
+  draft?: SummaryDraftView;
+  confirmed?: ConfirmedSummaryView;
+}
+
+export interface DecideSummaryRequest {
+  suggestionId: string;
+  decision: 'accept' | 'edit' | 'reject';
+  /** `edit` only: the analyst's own text (1 to 4000 characters). */
+  editedText?: string | undefined;
+  expectedVersion: number;
 }

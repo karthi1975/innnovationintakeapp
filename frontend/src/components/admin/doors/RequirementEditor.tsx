@@ -21,6 +21,7 @@ import { border, pad, radius } from '../../common/styles.ts';
 import { freshId } from '../conditionModel.ts';
 import { CommitInput, CommitTextarea, SelectField } from '../controls.tsx';
 import { ContactSlot } from './ContactFields.tsx';
+import { AppSampleSetup } from '../../doors/AppSampleSetup.tsx';
 import { EntityChecks, type Checks } from './EntityChecks.tsx';
 import { SettingsEditor } from './SettingsEditor.tsx';
 import { TemplateEditor } from './TemplateEditor.tsx';
@@ -59,6 +60,7 @@ export function RequirementEditor({ requirement: r, definition, send, checks, an
   return (
     <div className={styles.root}>
       <div className={styles.group}>
+        {r.sampleSetup === true ? <AppSampleSetup openQuestions={r.openQuestions} /> : null}
         <p className={styles.note}>
           {KIND_NAMES[r.kind]} · IT domain: {domainLabel} · Source: {r.source}
         </p>

@@ -1,0 +1,79 @@
+/**
+ * AppFlagMisrouted: "this request does not belong with my IT domain" (D-46). It is a message to the business
+ * analyst, not a dead end: it asks for a reason, says what happens next, and afterwards shows the flag as open
+ * ("waiting for the analyst") or resolved (kept or removed, with the analyst's reason). Signing off stays possible.
+ */
+import { makeStyles } from '@fluentui/react-components';
+import type { ReviewActionState } from '@intake/shared/api/review';
+import type { MisrouteFlagView } from '@intake/shared/api/workspace';
+import { useId, useState } from 'react';
+import { density, textStyle } from '../../theme/density.ts';
+import { AppBadge, AppButton } from '../common/index.ts';
+import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
+import { AppReasons } from '../reviewer/AppReasons.tsx';
+import { whenText } from '../signoff/signoffWords.ts';
+
+export interface AppFlagMisroutedProps {
+  domainLabel: string;
+  requestName: string;
+  flags: readonly MisrouteFlagView[];
+  action: ReviewActionState;
+  onFlag: (reason: string) => Promise<void>;
+  describeError: (error: unknown) => string;
+}
+
+const useStyles = makeStyles({
+  root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, alignItems: 'flex-start', ...textStyle.body },
+  list: { margin: 0, padding: 0, listStyleType: 'none', display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, alignSelf: 'stretch' },
+  row: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  text: { margin: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
+  small: { margin: 0, ...textStyle.small },
+});
+
+export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFlag, describeError }: AppFlagMisroutedProps) {
+  const styles = useStyles();
+  const uid = useId();
+  const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
+  return (
+    <div className={styles.root}>
+      <p className={styles.text}>{`If ${domainLabel} should not review this request, tell the business analyst. You can still sign off.`}</p>
+      <AppButton variant="secondary" disabledFocusable={!action.allowed} aria-describedby={!action.allowed ? `${uid}-why` : undefined} onClick={action.allowed ? () => setOpen(true) : undefined}>
+        Flag as misrouted…
+      </AppButton>
+      {!action.allowed ? <AppReasons id={`${uid}-why`} reasons={action.reasons} fold={5} /> : null}
+      <div role="status" aria-live="polite">
+        {sent ? <p className={styles.text}>{`Sent to the business analyst. They decide whether ${domainLabel} stays on this request, and their answer will show here.`}</p> : null}
+      </div>
+      {flags.length > 0 ? (
+        <ul className={styles.list} aria-label="Flags you raised">
+          {flags.map((f) => (
+            <li key={f.id} className={styles.row}>
+              <span>
+                <AppBadge variant={f.status === 'open' ? 'warning' : 'neutral'}>{f.status === 'open' ? 'Open: waiting for the analyst' : f.resolution?.kind === 'remove' ? 'Resolved: domain removed' : 'Resolved: domain kept'}</AppBadge>
+              </span>
+              <p className={styles.text}>{`You wrote: “${f.reason}”`}</p>
+              <p className={styles.small}>{`Raised by ${f.by.name}${whenText(f.at) ? ` on ${whenText(f.at)}` : ''}.`}</p>
+              {f.resolution ? <p className={styles.text}>{`Analyst ${f.resolution.by.name}: “${f.resolution.reason}”`}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {open ? (
+        <AppReasonDialog
+          title={`Flag as misrouted: ${requestName}`}
+          intro={<p className={styles.text}>{`This sends a message to the business analyst. ${domainLabel} stays on the request until the analyst decides, and governance waits for that answer. The submitter does not see your flag until it is answered.`}</p>}
+          reasonLabel="Why does this not belong with your IT domain?"
+          confirmLabel={`Send flag on ${requestName}`}
+          describeError={describeError}
+          onCancel={() => setOpen(false)}
+          onConfirm={async (reason) => {
+            await onFlag(reason);
+            setSent(true);
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

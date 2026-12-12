@@ -1,22 +1,26 @@
 // Builds the response a person receives for a request: the submitter projection for the owner, the full
 // record for staff, plus what they may edit and do next (from the workflow engine).
+import { confirmedOutdated } from '../review/confirmInputs.ts';
 import type { HistoryEvent } from '@intake/shared/ports/models';
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { SubmissionResponse, TransitionAction } from '@intake/shared/api/submissions';
 import { actorHoldsRole, actorMayRun, evaluateTransition, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { effectiveAnswers } from '@intake/shared/engine/answers/index';
-import { aiProvenanceLabel, projectForSubmitter } from '@intake/shared/policy/index';
+import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment } from '@intake/shared/policy/index';
 import type { Definition } from '@intake/shared/definitions/types';
 import { forbidden } from '../../http/domainError.ts';
 import { audienceFor, type LoadedSubmission } from './access.ts';
 import type { SubmissionDeps } from './deps.ts';
 import { extraBlockReasons } from '../workspace/guards.ts';
+import type { AttachmentConfig } from '@intake/shared/api/attachments';
+import type { AttachmentStore } from '@intake/shared/ports/attachments';
 import type { DoorStore } from '@intake/shared/ports/doors';
 import { buildScope, type DoorScope } from '../doors/scope.ts';
+import { visibleFiles } from '../attachments/list.ts';
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
 
 /** The submission ports, plus the door store when the caller has it (the HTTP deps always do). */
-export type DoorAwareDeps = SubmissionDeps & { doors?: DoorStore };
+export type DoorAwareDeps = SubmissionDeps & { doors?: DoorStore; attachments?: AttachmentStore; attachmentConfig?: AttachmentConfig };
 
 /**
  * The request together with its door state, for the engine; `undefined` when the definition has no door requirements,
@@ -80,16 +84,35 @@ function staffProvenance(def: Definition, ws: WorkflowSubmission): Record<string
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/** The owner's files: the same list the Files screen reads, as the projection takes them. */
+async function filesForOwner(deps: DoorAwareDeps, actor: AuthContext, loaded: LoadedSubmission): Promise<ProjectableAttachment[]> {
+  if (deps.attachments === undefined || deps.attachmentConfig === undefined) return [];
+  const files = await visibleFiles({ attachments: deps.attachments, clock: deps.clock, attachmentConfig: deps.attachmentConfig }, actor, loaded);
+  return files.map((f) => ({
+    id: f.id,
+    blobKey: '',
+    displayName: f.displayName,
+    contentType: f.contentType,
+    size: f.size,
+    status: f.status,
+    uploadedBy: { name: f.uploadedBy.name },
+    uploadedAt: f.uploadedAt,
+    ...(f.documentKindId !== null ? { documentKind: loaded.def.documentKinds?.find((k) => k.id === f.documentKindId)?.label ?? f.documentKindId } : {}),
+    ...(f.removal !== undefined ? { removedAt: f.removal.at } : {}),
+  }));
+}
+
 export async function buildResponse(deps: DoorAwareDeps, actor: AuthContext, loaded: LoadedSubmission): Promise<SubmissionResponse> {
   const { ws, def } = loaded;
   const doors = await loadDoorScopeFor(deps, loaded);
   const base = { version: ws.version, definitionVersion: ws.definitionVersion, editableViewIds: editableViewIds(def, ws, actor), actions: transitionActions(def, ws, actor, doors) };
   if (audienceFor(actor, ws) === 'staff') {
     const provenance = staffProvenance(def, ws);
-    return { audience: 'staff', ...base, submission: ws, ...(provenance ? { provenance } : {}) };
+    const outdated = await confirmedOutdated(deps, def, ws);
+    return { audience: 'staff', ...base, submission: ws, ...(provenance ? { provenance } : {}), ...(outdated ? { confirmedOutdated: outdated } : {}) };
   }
   const history = await loadAllHistory(deps, ws.id, false);
-  const projected = projectForSubmitter(def, actor, { submission: ws, history, attachments: [] });
+  const projected = projectForSubmitter(def, actor, { submission: ws, history, attachments: await filesForOwner(deps, actor, loaded), confirmedOutdated: await confirmedOutdated(deps, def, ws) });
   if (!projected.ok) throw forbidden(projected.reasons[0] ?? "You can only see requests you submitted.");
   return { audience: 'submitter', ...base, view: projected.view, decisionSeen: ws.decisionSeenAt !== undefined };
 }

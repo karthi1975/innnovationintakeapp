@@ -36,6 +36,11 @@ export async function undoLastStep(deps: WorkspaceDeps, actor: AuthContext, id: 
     void _gone;
     next = rest as WorkflowSubmission;
   }
+  // Taking back "ask for more information" takes back the follow-up questions it sent: they are the analyst's again, unsent (T23).
+  if (undone === 'requestInfo') {
+    const sent = new Set(ws.infoRequest?.followUpIds ?? []);
+    next = { ...next, followUps: next.followUps.map((f) => (sent.has(f.id) && f.status === 'sent' ? { ...f, status: 'approved' as const } : f)) };
+  }
   const committed = await deps.submissionWriter.commit(toAggregate(next), ws.version, [applied.event as HistoryEvent]);
   const after = await fromAggregate(deps, committed, loaded.flags);
   return {

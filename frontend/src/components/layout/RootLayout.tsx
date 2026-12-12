@@ -15,12 +15,18 @@ const STAFF_NAV: readonly AppShellNavItem[] = [
 /** An administrator also has the request-type catalog and the definition editor. */
 const ADMIN_NAV: readonly AppShellNavItem[] = [...STAFF_NAV, { to: '/admin', label: 'Request types' }];
 
+/** A reviewer of an IT domain gets that domain's review queue. */
+const REVIEWER_NAV: AppShellNavItem = { to: '/domains', label: 'Domain queue' };
+
 /** Route layout: the shared frame, with the platform's banner (mock-mode banner locally). */
 export function RootLayout() {
   const user = useCurrentUser();
   const me = useMe();
+  const base = me.data && isAdmin(me.data.roles) ? ADMIN_NAV : me.data && isStaff(me.data.roles) ? STAFF_NAV : NAV;
+  // A reviewer of an IT domain also has that domain's queue.
+  const nav = me.data && me.data.domains.length > 0 ? [...base, REVIEWER_NAV] : base;
   return (
-    <AppShell banner={<PlatformBanner />} nav={me.data && isAdmin(me.data.roles) ? ADMIN_NAV : me.data && isStaff(me.data.roles) ? STAFF_NAV : NAV} user={user ? { name: user.displayName, roleLabel: ROLE_LABEL[user.role] } : undefined}>
+    <AppShell banner={<PlatformBanner />} nav={nav} user={user ? { name: user.displayName, roleLabel: ROLE_LABEL[user.role] } : undefined}>
       <Outlet />
     </AppShell>
   );

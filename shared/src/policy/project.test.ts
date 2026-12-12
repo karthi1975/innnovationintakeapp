@@ -220,6 +220,18 @@ describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', (
     expect(v.infoRequest?.followUps.map((f) => f.id)).toEqual(['fu.1', 'fu.4']);
   });
 
+  it('finding 4: only the current information request\u2019s follow-ups are for answering; answered earlier ones are listed apart, read-only, and not asked again', () => {
+    const earlier = { id: 'fu.0', label: 'SHOW-FU-EARLIER', type: 'longText' as const, status: 'answered' as const };
+    const base = rich();
+    const v = project(rich({ followUps: [earlier, ...base.followUps], answers: { ...base.answers, 'fu.0': 'SHOW-EARLIER-ANSWER' } }));
+    expect(v.infoRequest?.followUps.map((f) => f.id)).toEqual(['fu.1', 'fu.4']);
+    expect(v.infoRequest?.answeredEarlier).toEqual([expect.objectContaining({ id: 'fu.0', label: 'SHOW-FU-EARLIER', answer: 'SHOW-EARLIER-ANSWER' })]);
+    // Nothing else leaks into it: an approved or withdrawn follow-up is never listed.
+    expect(JSON.stringify(v.infoRequest?.answeredEarlier)).not.toContain('HIDE-');
+    // No earlier round: the list is empty (and the key present, so the screen need not guess).
+    expect(project(rich()).infoRequest?.answeredEarlier).toEqual([]);
+  });
+
   it('a transition reason is shown only when reasonVisibleToSubmitter, and an unknown action never shows one', () => {
     const v = project(rich());
     const byId = Object.fromEntries(v.history.map((h) => [h.id, h]));

@@ -17,6 +17,18 @@ import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from '../Intak
 
 const INFO_VIEW = 'infoResponse';
 
+type EarlierFollowUp = NonNullable<SubmitterSubmissionResponse['view']['infoRequest']>['answeredEarlier'][number];
+
+/** What was answered, in words, for the read-only "Answered earlier" list. */
+function earlierAnswerText(f: EarlierFollowUp): string {
+  const a = f.answer;
+  if (a === undefined || a === null) return 'No answer was given.';
+  if (typeof a === 'object' && 'cannotAnswer' in a) return "You said: I can't answer this.";
+  if (typeof a === 'boolean') return a ? 'Yes' : 'No';
+  if (typeof a === 'string') return f.options?.find((o) => o.id === a)?.label ?? a;
+  return String(a);
+}
+
 export function RespondToInfo() {
   const { id = '' } = useParams();
   const submission = useSubmission(id);
@@ -55,6 +67,7 @@ function RespondLoaded({ submission, base }: { submission: SubmitterSubmissionRe
     label: base.questions.find((q) => q.id === qid)?.label ?? qid,
     to: `/submissions/${v.id}/edit?question=${encodeURIComponent(qid)}`,
   }));
+  const earlier = info.answeredEarlier.map((f) => ({ id: f.id, label: f.label, answer: earlierAnswerText(f) }));
   return (
     <SubmissionForm
       submission={submission}
@@ -63,7 +76,7 @@ function RespondLoaded({ submission, base }: { submission: SubmitterSubmissionRe
       heading={`Questions from ${info.askedBy}`}
       initialPage={initialPage}
       note={`About “${v.title || 'your request'}”${v.reference ? `, ${v.reference}` : ''}.`}
-      intro={<AppInfoRequestBanner askedBy={info.askedBy} at={info.at} message={info.message} asked={asked} followUps={info.followUps.length} />}
+      intro={<AppInfoRequestBanner askedBy={info.askedBy} at={info.at} message={info.message} asked={asked} followUps={info.followUps.length} answeredEarlier={earlier} />}
       finish={{
         kind: 'transition',
         transitionId: 'respondInfo',

@@ -116,6 +116,7 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
     case 'stageQueue':
     case 'aiStaffTask':
     case 'editFollowUp':
+    case 'withdrawFollowUp':
     case 'undo':
       return [staff ? ok : undefined];
     case 'transition': {

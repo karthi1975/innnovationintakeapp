@@ -1,0 +1,217 @@
+/**
+ * DomainReview (`/submissions/:id/domains/:domain`, for the reviewer of that IT domain): one request, read by
+ * one domain. Top to bottom: why this domain was asked (D-48), the request's answers read-only, what this domain
+ * needs (its requirements), then the sign-off with the other domains' progress and "Flag as misrouted".
+ * Other domains' sign-offs are text, never controls. A sign-off that is blocked says why in the server's words.
+ *
+ * HCI: Gulf of evaluation (the state of each review in words), Constraints (blocked actions explain themselves),
+ * Affordances (only this domain's own control is a control), Tolerance (withdraw with a reason; a flag is a
+ * message, not a dead end), Synthesizability (a stale sign-off says the answers changed).
+ */
+import { Spinner, Text, makeStyles } from '@fluentui/react-components';
+import type { DomainReviewDetail } from '@intake/shared/api/review';
+import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
+import { isAnswered } from '@intake/shared/engine/answers/index';
+import { useParams } from 'react-router';
+import { AppFilesDisclosure } from '../../components/attachments/index.ts';
+import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar } from '../../components/common/index.ts';
+import { AppDraftAnalysis } from '../../components/ai/scoring/AppDraftAnalysis.tsx';
+import { AppDoorChecklist, DoorWork } from '../../components/doors/index.ts';
+import { AppFlagMisrouted } from '../../components/flags/index.ts';
+import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
+import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
+import { NotAvailable } from '../../components/reviewer/NotAvailable.tsx';
+import { AppPeerSignOffs, AppSignOffField, REVIEW_STATUS, ReviewFailed, whenText } from '../../components/signoff/index.ts';
+import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
+import { useReview, useReviewActions } from '../../hooks/queries/useDomains.ts';
+import { useMe } from '../../hooks/queries/useMe.ts';
+import { useStaffDefinition } from '../../hooks/queries/useQueues.ts';
+import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/useWorkspace.ts';
+import { toApiFailure } from '../../services/submissionService.ts';
+import { density, textStyle } from '../../theme/density.ts';
+
+const useStyles = makeStyles({
+  page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
+  titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
+  title: { ...textStyle.pageTitle },
+  text: { margin: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
+  stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
+});
+
+export function DomainReview() {
+  const { id = '', domain = '' } = useParams();
+  const review = useReview(id, domain);
+  const submission = useWorkspaceSubmission(id);
+  const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
+  const definition = useStaffDefinition(staffData?.submission.typeId, staffData?.definitionVersion);
+  const back = '/domains';
+  const forbidden = (e: unknown): boolean => toApiFailure(e).status === 403;
+  if ((review.isError && forbidden(review.error)) || (submission.isError && forbidden(submission.error))) return <NotAvailable />;
+  if (review.isError) return <ReviewFailed what="this review" error={review.error} onRetry={() => void review.refetch()} backTo={back} backLabel="Back to the domain queue" />;
+  if (submission.isError) return <ReviewFailed what="this request" error={submission.error} onRetry={() => void submission.refetch()} backTo={back} backLabel="Back to the domain queue" />;
+  if (definition.isError) return <ReviewFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} backTo={back} backLabel="Back to the domain queue" />;
+  if (review.isPending || submission.isPending || (staffData !== undefined && definition.isPending)) return <Spinner label="Loading the review…" labelPosition="after" />;
+  if (!staffData || !definition.data) return <NotAvailable />;
+  return <Loaded id={id} domain={domain} detail={review.data} answers={staffData.submission.answers} definition={definition.data} />;
+}
+
+function Loaded({ id, domain, detail, answers, definition }: { id: string; domain: string; detail: DomainReviewDetail; answers: Record<string, AnswerValue>; definition: Definition }) {
+  const styles = useStyles();
+  const me = useMe();
+  const act = useReviewActions(id, domain);
+  const doors = useDoorsOverview(id);
+  const requestName = detail.reference ?? (detail.title || 'this request');
+  usePageTitle(`${detail.domainLabel} review: ${requestName}`);
+  const state = REVIEW_STATUS[detail.status];
+  const peers = detail.peers.filter((p) => p.domain !== detail.domain);
+  const requirements = detail.requirements ?? [];
+  const answered = (q: Question): boolean => q.scope !== 'door' && isAnswered(answers[q.id]);
+  // A question that several views show (the earlier answers repeat in later views) is read once, where it first appears.
+  const seen = new Set<string>();
+  const views = definition.views
+    .map((v) => ({
+      view: v,
+      questions: v.questionIds.flatMap((qid) => {
+        const q = definition.questions.find((x) => x.id === qid);
+        if (!q || !answered(q) || seen.has(qid)) return [];
+        seen.add(qid);
+        return [q];
+      }),
+    }))
+    .filter((v) => v.questions.length > 0);
+
+  const describeError = (error: unknown): string => {
+    const f = toApiFailure(error);
+    if (f.code === 'CONFLICT') {
+      void act.reread();
+      return 'This review changed since you opened it. It was read again; look at it and try again.';
+    }
+    if (f.error?.blockedBy?.length) {
+      void act.reread();
+      return f.error.blockedBy.join(' ');
+    }
+    return f.message;
+  };
+
+  const mine = doors.data ? { ...doors.data, requirements: doors.data.requirements.filter((r) => r.domain === detail.domain) } : undefined;
+  // The definition says whether this domain is scored at this stage.
+  const scores = definition.aiTasks.some((t) => t.kind === 'domainScore' && t.stages.includes(detail.stage.id) && (t.domains === undefined || t.domains.includes(detail.domain)));
+  const blocked = detail.actions.signOff.allowed ? [] : detail.actions.signOff.reasons;
+
+  return (
+    <div className={styles.page}>
+      <AppLink to="/domains">‹ Domain queue</AppLink>
+      <div className={styles.stack}>
+        <div className={styles.titleRow}>
+          <Text as="h1" className={styles.title}>
+            {`${detail.reference ? `${detail.reference} ` : ''}${detail.title || 'Untitled idea'}`}
+          </Text>
+          <AppBadge variant={state.variant}>{state.word}</AppBadge>
+        </div>
+        <Text>{`${detail.domainLabel} review · ${detail.stage.label}${whenText(detail.openedAt) ? ` · asked on ${whenText(detail.openedAt)}` : ''}`}</Text>
+      </div>
+
+      <AppPanel title={`Why ${detail.domainLabel} was asked`}>
+        <p className={styles.text}>{detail.routedReason || 'No reason was recorded for this routing.'}</p>
+        <div className={styles.titleRow}>
+          <Text>{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Nobody has taken this review yet.'}</Text>
+          {detail.assignedToMe ? null : (
+            <AppButton
+              variant="secondary"
+              aria-label={`Assign ${requestName} to me`}
+              disabledFocusable={!detail.actions.assignToMe.allowed || act.assign.isPending}
+              onClick={
+                detail.actions.assignToMe.allowed && me.data
+                  ? () => act.assign.mutate({ oid: me.data.oid, expectedVersion: detail.version }, { onError: (e) => void describeError(e) })
+                  : undefined
+              }
+            >
+              Assign to me
+            </AppButton>
+          )}
+        </div>
+        {act.assign.isError ? (
+          <div role="alert">
+            <AppMessageBar intent="error" title="It was not assigned to you.">
+              Nothing changed. The review was read again.
+            </AppMessageBar>
+          </div>
+        ) : null}
+      </AppPanel>
+
+      <AppPanel title="The request">
+        {views.length === 0 ? <span>Nothing has been answered yet.</span> : null}
+        {views.map(({ view, questions }) => (
+          <AppDisclosure key={view.id} title={view.title} count={questions.length}>
+            <AppAnswerList questions={questions} answers={answers} />
+          </AppDisclosure>
+        ))}
+      </AppPanel>
+
+      <AppFilesDisclosure submissionId={id} requestName={requestName} audienceNote="The submitter will see this file." />
+
+      {requirements.length > 0 ? (
+        <AppPanel title={`What ${detail.domainLabel} needs`}>
+          {mine && mine.requirements.length > 0 ? (
+            <DoorWork
+              submissionId={id}
+              requestName={requestName}
+              overview={mine}
+              definition={definition}
+              requestAnswers={answers}
+              extras={{ title: detail.title, ...(detail.reference ? { reference: detail.reference } : {}) }}
+              reference={detail.reference}
+              requestTitle={detail.title}
+              sample={definition.rubrics.some((r) => r.status === 'sample')}
+              phiWarning={me.data?.capabilities.phiWarning ?? true}
+              blockedReasons={blocked}
+              headingLevel={3}
+            />
+          ) : (
+            <AppDoorChecklist requirements={requirements} requestName={requestName} blockedReasons={blocked} headingLevel={3} />
+          )}
+        </AppPanel>
+      ) : null}
+
+      {scores ? <AppDraftAnalysis submissionId={id} domain={detail.domain} requestName={requestName} /> : null}
+
+      <AppPanel title="Your sign-off" prominent>
+        <AppSignOffField
+          domainLabel={detail.domainLabel}
+          requestName={requestName}
+          status={detail.status}
+          closed={detail.closed}
+          signedOff={detail.signedOff}
+          withdrawal={detail.withdrawal}
+          signOff={detail.actions.signOff}
+          withdraw={detail.actions.withdrawSignOff}
+          describeError={describeError}
+          onSignOff={async (comment) => {
+            await act.signOff.mutateAsync({ comment, expectedVersion: detail.version });
+          }}
+          onWithdraw={async (reason) => {
+            await act.withdraw.mutateAsync({ reason, expectedVersion: detail.version });
+          }}
+        />
+      </AppPanel>
+
+      <AppPanel title="Other IT domains" aside={<span>Read only</span>}>
+        <AppPeerSignOffs peers={peers} />
+      </AppPanel>
+
+      <AppPanel title="Not the right IT domain?">
+        <AppFlagMisrouted
+          domainLabel={detail.domainLabel}
+          requestName={requestName}
+          flags={detail.flags}
+          action={detail.actions.flagMisrouted}
+          describeError={describeError}
+          onFlag={async (reason) => {
+            await act.flag.mutateAsync({ reason });
+          }}
+        />
+      </AppPanel>
+    </div>
+  );
+}
