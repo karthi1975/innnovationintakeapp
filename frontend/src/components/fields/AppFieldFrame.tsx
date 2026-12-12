@@ -41,6 +41,19 @@ export const FieldEmphasisContext = createContext<'normal' | 'prominent'>('norma
  */
 export const RequirementTagContext = createContext(true);
 
+/**
+ * Whether each question's "Why we ask, and an example" help starts open. Off everywhere except where a layout
+ * puts the person on one question and wants its example in view (the guided list's Next question). The person
+ * can still close it; it only sets the starting state, so nothing opens or closes while they type.
+ */
+export const HelpOpenContext = createContext(false);
+
+/**
+ * What a question's help is called when "Why we ask, and an example" would not be true of it, by question id: a page
+ * that knows a question's help is only an example (the idea box) names it so. Anything not listed keeps the default.
+ */
+export const HelpSummaryContext = createContext<Readonly<Record<string, string>>>({});
+
 export interface AppFieldFrameProps {
   question: Question;
   required: boolean;
@@ -106,6 +119,8 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
   const aside = useContext(FieldAsideContext);
   const prominent = useContext(FieldEmphasisContext) === 'prominent';
   const showTag = useContext(RequirementTagContext);
+  const helpOpen = useContext(HelpOpenContext);
+  const helpSummary = useContext(HelpSummaryContext);
   const uid = useId();
   const ids = {
     id: `${uid}-control`,
@@ -147,8 +162,8 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
       </div>
       {/* No help text is written for this question (the source did not have any): show nothing, not an empty box or a dead "Why we ask" link. */}
       {question.help ? (
-        <details className={styles.help}>
-          <summary className={styles.summary}>Why we ask, and an example</summary>
+        <details className={styles.help} open={helpOpen || undefined}>
+          <summary className={styles.summary}>{helpSummary[question.id] ?? 'Why we ask, and an example'}</summary>
           <div className={styles.helpBody}>{question.help}</div>
         </details>
       ) : null}

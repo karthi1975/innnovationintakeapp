@@ -12,3 +12,6 @@ export { answersOf, pageOfQuestion, resumePoint } from './resume.ts';
 export { withFollowUps } from './followUps.ts';
 export { formatWhen, plural, stripItems } from './format.ts';
 export { AppModeOption } from './AppModeOption.tsx';
+export { AppDraftHint } from './AppDraftHint.tsx';
+export { AppSendBar } from './AppSendBar.tsx';
+export type { SendBarMissing } from './AppSendBar.tsx';

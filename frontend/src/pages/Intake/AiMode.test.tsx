@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { acceptAllMessage } from '../../components/submission/useSuggestionDecisions.ts';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
-import { has } from '../../test/cssOf.ts';
+import { has, rulesFor } from '../../test/cssOf.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 import type { AiPrefillClient } from '../../services/aiService.ts';
 
@@ -72,7 +72,7 @@ describe('AI intake: when the AI cannot be used (D-23, AI-5)', () => {
     fake.ai.job = ['succeeded'];
     fake.ai.suggestions = suggestions();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('2 suggestions are ready to check.')).toBeInTheDocument();
+    expect(await screen.findByText(/^2 suggestions are ready to check\./)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/submissions/d1/describe');
   });
 
@@ -163,7 +163,7 @@ describe('AI intake: one screen with a live form (D-53)', () => {
     const user = userEvent.setup();
     fake.ai.suggestions = suggestions();
     await describeAndDraft(user);
-    expect(await screen.findByText('2 suggestions are ready to check.')).toBeInTheDocument();
+    expect(await screen.findByText(/^2 suggestions are ready to check\./)).toBeInTheDocument();
     const c = await card(/AI suggestion for: What problem or unmet need/);
     expect(within(c).getByText(PROBLEM)).toBeInTheDocument();
     expect(within(c).getByText(/we type the same discharge steps into three places/)).toBeInTheDocument();
@@ -257,7 +257,7 @@ describe('AI intake: one screen with a live form (D-53)', () => {
     const user = userEvent.setup();
     fake.ai.suggestions = suggestions();
     await describeAndDraft(user);
-    await screen.findByText('2 suggestions are ready to check.');
+    await screen.findByText(/^2 suggestions are ready to check\./);
     const again = screen.getByRole('button', { name: 'Draft again with AI' });
     expect(again).toHaveAccessibleDescription(/Drafting again replaces the 2 suggestions you have not checked yet/);
     await user.click(within(await card(/AI suggestion for: What problem/)).getByRole('button', { name: /^Use suggestion/ }));
@@ -266,15 +266,34 @@ describe('AI intake: one screen with a live form (D-53)', () => {
 });
 
 describe('AI intake: layout (P1)', () => {
-  it('keeps the idea column in view while the long form scrolls, on wide screens, scrolling inside if it is taller than the window', async () => {
+  const TWO = /min-width:\s*1024px\) and \(min-height:\s*600px/;
+
+  it('under two panes the page is as tall as the window and the answers list scrolls on its own, between a fixed header and footer; the idea pane scrolls on its own too', async () => {
     fake.addDraft({}, 'd1');
     renderApp('/submissions/d1/describe');
     await ideaBox();
-    const column = screen.getByRole('heading', { name: 'Your idea' }).closest('section')!;
-    const wide = /min-width:\s*1024px/;
-    expect(has(column, 'position', 'sticky', wide)).toBe(true);
-    expect(has(column, 'overflow-y', 'auto', wide)).toBe(true);
-    expect(has(column, 'max-height', '.*', wide)).toBe(true);
+    const idea = screen.getByRole('region', { name: 'Your idea' });
+    const answers = screen.getByRole('region', { name: 'Your answers' });
+    const page = idea.parentElement!.parentElement!;
+    expect(has(page, 'height', '.+', TWO)).toBe(true);
+    for (const pane of [idea, answers]) {
+      const body = pane.querySelector('[data-pane-body]') as HTMLElement;
+      expect(has(body, 'overflow-y', 'auto', TWO)).toBe(true);
+    }
+    // the summary and Check and send are outside the scrolling list
+    const list = answers.querySelector('[data-pane-body]') as HTMLElement;
+    expect(list).not.toContainElement(screen.getByRole('button', { name: 'Check and send' }));
+    expect(list).not.toContainElement(screen.getByText('0 of 7 answered'));
+    // nothing sticks or scrolls outside the two-pane rules (one column below it)
+    expect(rulesFor(idea).some((r) => /sticky|overflow/.test(r.css))).toBe(false);
+  });
+
+  it('the questions are in the view\'s own order, the same as one question at a time', async () => {
+    fake.addDraft({}, 'd1');
+    renderApp('/submissions/d1/describe');
+    await ideaBox();
+    const ids = Array.from(screen.getByRole('region', { name: 'Your answers' }).querySelectorAll<HTMLElement>('[data-question-id]')).map((e) => e.dataset['questionId']);
+    expect(ids).toEqual(['basics.title', 'strat.problem', 'basics.description', 'basics.beneficiaries', 'strat.sponsor', 'basics.usesAI', 'basics.involvesPHI']);
   });
 });
 
@@ -288,13 +307,15 @@ describe('AI intake: Accept all (D-53)', () => {
     const batch = fake.calls.find((c) => c.path === '/submissions/d1/ai-suggestions/decisions');
     expect(batch?.body).toEqual({ expectedVersion: expect.any(Number), decisions: [{ suggestionId: 'sg1', decision: 'accept' }, { suggestionId: 'sg2', decision: 'accept' }] });
     expect(fake.submissions.get('d1')?.answers).toMatchObject({ 'strat.problem': PROBLEM, 'basics.beneficiaries': 'Inpatient nurses.' });
-    expect(problemBox()).toHaveValue(PROBLEM);
+    // Accept all is a settle point: the filled answers fold to one line, with where they came from; Change opens one
     expect(screen.getAllByText('Suggested by AI, accepted by you')).toHaveLength(2);
+    await user.click(await screen.findByRole('button', { name: 'Change Problem' }));
+    expect(problemBox()).toHaveValue(PROBLEM);
     // nothing left to check, so the button is gone; the filled answers stay editable
     expect(screen.queryByRole('button', { name: /Accept all/ })).toBeNull();
     // P3: with nothing left to check the page does not claim there was nothing to suggest.
     expect(screen.queryByText('There was nothing to suggest.')).toBeNull();
-    expect(screen.getByText('All suggestions checked.')).toBeInTheDocument();
+    expect(screen.getByText(/^All suggestions checked\./)).toBeInTheDocument();
     await user.type(problemBox(), ' Edited.');
     expect(problemBox()).toHaveValue(`${PROBLEM} Edited.`);
     await waitFor(() => expect(screen.getByText('Suggested by AI, edited by you')).toBeInTheDocument());
@@ -407,7 +428,8 @@ describe('AI intake: switching mode, checking and sending', () => {
     const user = userEvent.setup();
     fake.addDraft({ 'basics.title': 'Kept title', 'basics.ideaNarrative': NARRATIVE }, 'd1');
     const { router } = renderApp('/submissions/d1/describe');
-    await screen.findByRole('textbox', { name: /short title/i });
+    // the page opens with the answered title folded to one line
+    expect(await screen.findByText('Kept title')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: /problem or unmet need/i }), 'Typed here');
     await user.click(screen.getByRole('button', { name: 'Answer one question at a time' }));
     expect(await screen.findByRole('textbox', { name: /Describe your idea in a few sentences/ })).toBeInTheDocument();
@@ -417,6 +439,8 @@ describe('AI intake: switching mode, checking and sending', () => {
     expect(await screen.findByRole('textbox', { name: /short title/i })).toHaveValue('Kept title');
     await user.click(screen.getByRole('button', { name: 'Describe it and let AI draft the answers instead' }));
     expect(await ideaBox()).toHaveValue(NARRATIVE);
+    // the typed answer is folded on return; Change brings it back into its editable field with what was typed
+    await user.click(await screen.findByRole('button', { name: 'Change Problem' }));
     expect(screen.getByRole('textbox', { name: /problem or unmet need/i })).toHaveValue('Typed here');
   });
 
@@ -427,8 +451,12 @@ describe('AI intake: switching mode, checking and sending', () => {
     await ideaBox();
     const check = screen.getByRole('button', { name: 'Check and send' });
     expect(check).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText(/Check and send is unavailable until 6 questions are answered correctly/)).toBeInTheDocument();
-    expect(screen.getByText(/Answer "What problem or unmet need/)).toBeInTheDocument();
+    expect(screen.getByText(/Check and send is unavailable until 6 questions are answered:/)).toBeInTheDocument();
+    // the reason names the missing question, as a button that takes the person to it, and it describes Check and send
+    expect(check).toHaveAccessibleDescription(/until 6 questions are answered: .*Problem/);
+    expect(screen.getByRole('button', { name: 'Problem' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Problem' }));
+    expect(screen.getByRole('textbox', { name: /problem or unmet need/i })).toBeInTheDocument();
     await user.click(check);
     expect(router.state.location.pathname).toBe('/submissions/d1/describe');
   });

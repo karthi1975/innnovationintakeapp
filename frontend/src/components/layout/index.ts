@@ -8,3 +8,5 @@ export { AppRequestTypePicker } from './AppRequestTypePicker.tsx';
 export type { AppRequestTypePickerProps, RequestTypeOption } from './AppRequestTypePicker.tsx';
 export { AppStepBar } from './AppStepBar.tsx';
 export type { AppStepBarProps, StepBarStep } from './AppStepBar.tsx';
+export { AppTwoPane } from './AppTwoPane.tsx';
+export type { AppTwoPaneProps } from './AppTwoPane.tsx';

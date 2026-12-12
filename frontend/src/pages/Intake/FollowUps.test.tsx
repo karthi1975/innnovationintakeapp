@@ -209,8 +209,11 @@ describe('follow-ups on the one-screen AI page share the screen with their paren
   });
 
   it('keeps hidden follow-up answers out of the count and out of what blocks Check and send', async () => {
+    const user = userEvent.setup();
     fake.addDraft({ ...COMPLETE_ROUND1, 'basics.aiPurpose': 'Left over from before.' } as never, 'd1');
     renderApp('/submissions/d1/describe');
+    // the page opens with answered questions folded to one line; Change opens the one asked about
+    await user.click(await screen.findByRole('button', { name: 'Change AI' }));
     await screen.findByRole('radiogroup', { name: /artificial intelligence/i });
     expect(screen.getByText('7 of 7 answered')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check and send' })).not.toHaveAttribute('aria-disabled', 'true');

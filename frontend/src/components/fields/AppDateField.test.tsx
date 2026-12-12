@@ -1,0 +1,59 @@
+import { FluentProvider, webLightTheme } from '@fluentui/react-components';
+import type { Question } from '@intake/shared/definitions/types';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { AppDateField } from './AppDateField.tsx';
+
+const question: Question = { id: 'q.when', sectionId: 's1', label: 'When was the decision made?', type: 'date', groups: [] };
+
+function setup(onChange = vi.fn()) {
+  render(
+    <FluentProvider theme={webLightTheme}>
+      <AppDateField question={question} value={undefined} onChange={onChange} required={false} phiWarning={false} />
+    </FluentProvider>,
+  );
+  return { onChange, box: screen.getByRole('combobox') };
+}
+
+describe('AppDateField Enter', () => {
+  it('keeps a typed date on Enter and does not open the calendar (it would hide the rest of the page from a screen reader)', async () => {
+    const user = userEvent.setup();
+    const { onChange, box } = setup();
+    act(() => box.focus());
+    await user.keyboard('2026-03-31{Enter}');
+    expect(onChange).toHaveBeenCalledWith('2026-03-31');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(box).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('still opens the calendar on Enter when nothing usable is typed, and with the arrow key and the icon', async () => {
+    const user = userEvent.setup();
+    const { box } = setup();
+    act(() => box.focus());
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
+  });
+
+  it('opens the calendar with the down arrow even when a date is typed', async () => {
+    const user = userEvent.setup();
+    const { box } = setup();
+    act(() => box.focus());
+    await user.keyboard('2026-03-31{ArrowDown}');
+    expect(await screen.findByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
+  });
+
+  it('after Enter on a typed date, the arrow key and the icon each open the calendar the first time', async () => {
+    const user = userEvent.setup();
+    const { box } = setup();
+    act(() => box.focus());
+    await user.keyboard('2026-03-31{Enter}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.keyboard('{ArrowDown}');
+    expect(await screen.findByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(within(box.parentElement!).getByRole('button'));
+    expect(await screen.findByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
+  });
+});

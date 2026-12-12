@@ -12,7 +12,7 @@ import { makeStyles } from '@fluentui/react-components';
 import type { AnswerValue, Question, QuestionId } from '@intake/shared/definitions/types';
 import { isAnswered, isCannotAnswer, isFollowUpId, isRequired, resolveVisibility, viewComplete } from '@intake/shared/engine/answers/index';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { formatAnswer } from '../fields/registry.ts';
 import { LAYOUT_REGISTRY } from '../layouts/registry.ts';
 import { AI_ACCEPTED_NOTE, AI_EDITED_NOTE } from './aiNotes.ts';
@@ -60,6 +60,8 @@ export interface AppFormRendererProps {
   suggestionSlot?: (question: Question) => ReactNode;
   /** Under each field: something that belongs to that one question (for staff, who can see the answer). */
   questionFooter?: (question: Question) => ReactNode;
+  /** A layout supplied by the caller, used instead of the one the view's `layout.kind` names. It gets the same `LayoutContext`. */
+  layout?: ComponentType<{ ctx: LayoutContext }>;
 }
 
 const useStyles = makeStyles({ root: { minWidth: 0 } });
@@ -98,6 +100,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     beforeContinue,
     suggestionSlot,
     questionFooter,
+    layout,
   } = props;
   const styles = useStyles();
   const uid = useId();
@@ -199,7 +202,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
         : answered && (m?.origin === 'ai' || m?.origin === 'aiEdited')
           ? (m.originLabel ?? (m.origin === 'ai' ? AI_ACCEPTED_NOTE : AI_EDITED_NOTE))
           : undefined;
-    return { questionId: q.id, label: q.label, display: answered ? formatAnswer(q, value) : 'Not answered', answered, note, suggestionPending: !answered && m?.suggestion !== undefined };
+    return { questionId: q.id, label: q.label, display: answered ? formatAnswer(q, value) : 'Not answered', answered, note, suggestionPending: !answered && m?.suggestion !== undefined, hasSuggestion: m?.suggestion !== undefined };
   };
   const contextIds = new Set<string>();
   const contextRows: CheckRow[] = [];
@@ -277,7 +280,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     embedded,
     beforeContinue,
   };
-  const Layout = LAYOUT_REGISTRY[view.layout.kind];
+  const Layout = layout ?? LAYOUT_REGISTRY[view.layout.kind];
   const firstConflict = conflicts ? Object.keys(conflicts)[0] : undefined;
   const conflict = firstConflict ? conflicts?.[firstConflict] : undefined;
   const conflictQuestion = firstConflict ? byId.get(firstConflict) : undefined;

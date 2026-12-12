@@ -115,12 +115,18 @@ describe('Keyboard only: describe it, let AI draft, accept all, answer the rest,
       sg('s3', 'basics.description', 'One checklist at the bedside.', 'three places'),
       sg('s4', 'basics.beneficiaries', 'Inpatient nurses.', 'Nurses'),
     ];
-    expect(await screen.findByText('4 suggestions are ready to check.')).toBeInTheDocument();
+    expect(await screen.findByText(/^4 suggestions are ready to check\./)).toBeInTheDocument();
 
     // accept all, by keyboard; the result is said in words
     await tabTo(user, button('Accept all 4 suggestions'));
     await user.keyboard('{Enter}');
     expect(await screen.findByText(/Filled in 4 answers from the suggestions\./)).toBeInTheDocument();
+    // Accept all is a settle point: the filled answers fold to one line each
+    expect(screen.getByText('Discharge checklist')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /short title/i })).toBeNull();
+    // Change opens it again with the accepted value in its editable field
+    await tabTo(user, button(/^Change .*title/i), 60);
+    await user.keyboard('{Enter}');
     expect(screen.getByRole('textbox', { name: /short title/i })).toHaveValue('Discharge checklist');
 
     // the sponsor: the directory combobox, by keyboard

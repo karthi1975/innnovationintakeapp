@@ -31,6 +31,15 @@ describe('IntakeForm: Form mode, one question per page', () => {
     expect(screen.queryByRole('textbox', { name: /problem or unmet need/i })).toBeNull();
   });
 
+  it('the idea-box question is labelled "See an example", not "Why we ask, and an example" (its text is only an example)', async () => {
+    fake.addDraft({}, 'd1');
+    renderApp('/submissions/d1/edit?question=basics.ideaNarrative');
+    const box = await screen.findByRole('textbox', { name: /in your own words/ });
+    const holder = box.closest('[data-question-id]') as HTMLElement;
+    expect(within(holder).getByText('See an example')).toBeInTheDocument();
+    expect(within(holder).queryByText('Why we ask, and an example')).toBeNull();
+  });
+
   it('resumes at the first unanswered required question (Ease)', async () => {
     fake.addDraft({ 'basics.title': 'T', 'strat.problem': 'P', 'basics.description': 'D' }, 'd1');
     renderApp('/submissions/d1/edit');

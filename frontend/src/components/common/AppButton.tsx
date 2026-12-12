@@ -10,6 +10,7 @@ import {
   mergeClasses,
   tokens,
   type ButtonProps,
+  type GriffelStyle,
 } from '@fluentui/react-components';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
@@ -23,6 +24,26 @@ export interface AppButtonProps extends Omit<ButtonProps, 'appearance' | 'as'> {
   block?: boolean;
 }
 
+/**
+ * Unavailable (`disabled` or `aria-disabled`, which `disabledFocusable` sets): the same look for every variant, so a
+ * blocked action never reads as available (HCI Constraints). It does not rely on colour: a dashed border and a
+ * not-allowed cursor go with the quiet grey fill. Slate grey on the page grey is 5.3:1 (WCAG 2.1 AA 1.4.3).
+ * Hover and press are restated so the variant's own red or grey does not come back.
+ */
+const unavailableLook: GriffelStyle = {
+  ...border(brand.slateGray, tokens.strokeWidthThin, 'dashed'),
+  color: brand.slateGray,
+  backgroundColor: brand.background,
+  cursor: 'not-allowed',
+  boxShadow: 'none',
+};
+const unavailable = (selector: string): GriffelStyle => ({
+  [`&${selector}`]: unavailableLook,
+  [`&${selector}:hover`]: unavailableLook,
+  [`&${selector}:active`]: unavailableLook,
+  [`&${selector}:hover:active`]: unavailableLook,
+});
+
 const useStyles = makeStyles({
   // Medium, never large (D-55): 32 high, 12 at the sides, 14 semibold. A pointer target is at least 24 x 24.
   base: {
@@ -34,6 +55,7 @@ const useStyles = makeStyles({
     ...pad(tokens.spacingVerticalXS, density.pad.controlH),
   },
   block: { width: '100%' },
+  unavailable: { ...unavailable('[aria-disabled="true"]'), ...unavailable(':disabled') },
   primary: {
     ...border(brand.red),
     color: brand.white,
@@ -74,7 +96,7 @@ export function AppButton({ variant = 'secondary', block, className, children, .
     ...rest,
     appearance: APPEARANCE[variant],
     'data-variant': variant,
-    className: mergeClasses(styles.base, styles[variant], block && styles.block, className),
+    className: mergeClasses(styles.base, styles[variant], block && styles.block, styles.unavailable, className),
   } as ButtonProps;
   return <FluentButton {...props}>{children}</FluentButton>;
 }

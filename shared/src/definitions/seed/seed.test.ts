@@ -117,6 +117,18 @@ describe('round 1 and layouts (D-1, D-22, D-31)', () => {
     expect(byId.get('basics.aiPurpose')!.caption).toBeUndefined();
   });
 
+  it('carries the approved help text on the idea box, Problem and Sponsor (Q4, Q5)', () => {
+    expect(byId.get('basics.ideaNarrative')!.help).toBe(
+      "I want a small robot in each inpatient room that hands out the day's medications. It reads the active medication orders from Epic, reminds the patient when a dose is due, confirms it was taken and tells the nurse if a dose is missed. Today nurses spend much of each shift on medication rounds and doses run late. It would help patients, nurses and pharmacy. It needs AI to recognise pills and doses. It would use kinds of patient information such as the medication list, seen only by the care team. Maria Gomez would be the sponsor.",
+    );
+    expect(byId.get('strat.problem')!.help).toBe(
+      'Why we ask: reviewers start from the problem, not the solution. Example: \u201cNurses spend much of each shift on routine medication rounds, and doses run late when the unit is busy.\u201d',
+    );
+    expect(byId.get('strat.sponsor')!.help).toBe(
+      'Why we ask: the intake team needs a named person who is responsible for the idea and can speak for it. Example: the director of your unit. Choose them from the directory, or type their name and work email.',
+    );
+  });
+
   it('round 2 is group 2 plus the 15 facts; round 3 is group 3', () => {
     const g2 = SOURCE_QUESTIONS.filter((q) => q.groups.includes(2)).map((q) => q.id);
     const g3 = SOURCE_QUESTIONS.filter((q) => q.groups.includes(3)).map((q) => q.id);

@@ -15,3 +15,5 @@ export { AppPagination, rangeText } from './AppPagination.tsx';
 export type { AppPaginationProps } from './AppPagination.tsx';
 export { AppTabs } from './AppTabs.tsx';
 export type { AppTab, AppTabsProps } from './AppTabs.tsx';
+export { AppInlineButton } from './AppInlineButton.tsx';
+export type { AppInlineButtonProps } from './AppInlineButton.tsx';

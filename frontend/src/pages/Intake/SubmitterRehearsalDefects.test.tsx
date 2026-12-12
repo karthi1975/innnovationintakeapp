@@ -166,6 +166,8 @@ describe('R3: "One more question was added" is for screen readers, not visible t
     fake.addDraft({ 'basics.usesAI': true, 'basics.aiPurpose': 'Sort letters.' }, 'd1');
     renderApp('/submissions/d1/describe');
     await ideaBox();
+    // the page opens with answered questions folded to one line; Change opens the one asked about
+    await user.click(await screen.findByRole('button', { name: 'Change AI' }));
     await user.click(within(usesAi()).getByRole('radio', { name: 'No' }));
     const line = await screen.findByText(/Your answer to "What would the AI do in this idea\?" is kept but will not be sent\./);
     const region = line.closest('[role="status"]') as HTMLElement;

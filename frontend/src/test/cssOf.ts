@@ -7,6 +7,8 @@ export interface AppliedRule {
   /** The media condition text, or '' for an unconditional rule. */
   media: string;
   css: string;
+  /** The selector text of the rule, for example `.f1abc[aria-disabled="true"]:hover`. */
+  selector: string;
 }
 
 export function rulesFor(el: Element): AppliedRule[] {
@@ -17,7 +19,7 @@ export function rulesFor(el: Element): AppliedRule[] {
       if (rule instanceof CSSMediaRule) visit(rule.cssRules, rule.conditionText);
       else if (rule instanceof CSSStyleRule) {
         const hit = Array.from(classes).some((c) => new RegExp(`\\.${c}(?![\\w-])`).test(rule.selectorText));
-        if (hit) out.push({ media, css: rule.style.cssText });
+        if (hit) out.push({ media, css: rule.style.cssText, selector: rule.selectorText });
       }
     }
   };

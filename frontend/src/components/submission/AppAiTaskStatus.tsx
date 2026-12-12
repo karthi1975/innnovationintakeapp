@@ -16,6 +16,8 @@ export type AppAiTaskState =
 
 export interface AppAiTaskStatusProps {
   task: AppAiTaskState;
+  /** Questions still needing the person's own answer; when given, the finished message adds how many. */
+  needed?: number | undefined;
   onTryAgain?: (() => void) | undefined;
   onManual?: (() => void) | undefined;
   manualLabel?: string | undefined;
@@ -26,7 +28,13 @@ const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
 });
 
-export function AppAiTaskStatus({ task, onTryAgain, onManual, manualLabel = 'Answer the questions myself' }: AppAiTaskStatusProps) {
+/** "5 other questions need your answer." / "1 question needs your answer." */
+function neededSentence(needed: number, other: boolean): string {
+  const noun = other ? 'other question' : 'question';
+  return needed === 1 ? `1 ${noun} needs your answer.` : `${needed} ${noun.replace('question', 'questions')} need your answer.`;
+}
+
+export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabel = 'Answer the questions myself' }: AppAiTaskStatusProps) {
   const styles = useStyles();
   if (task.state === 'notStarted') return null;
   if (task.state === 'working') {
@@ -37,18 +45,16 @@ export function AppAiTaskStatus({ task, onTryAgain, onManual, manualLabel = 'Ans
     );
   }
   if (task.state === 'done') {
+    const lead =
+      task.count > 0
+        ? `${task.count} ${task.count === 1 ? 'suggestion is' : 'suggestions are'} ready to check.`
+        : (task.found ?? 0) > 0
+          ? 'All suggestions checked.'
+          : 'There was nothing to suggest.';
+    const title = needed !== undefined && needed > 0 ? `${lead} ${neededSentence(needed, task.count > 0)}` : lead;
     return (
       <div role="status" aria-live="polite">
-        <AppMessageBar
-          intent="success"
-          title={
-            task.count > 0
-              ? `${task.count} ${task.count === 1 ? 'suggestion is' : 'suggestions are'} ready to check.`
-              : (task.found ?? 0) > 0
-                ? 'All suggestions checked.'
-                : 'There was nothing to suggest.'
-          }
-        />
+        <AppMessageBar intent="success" title={title} />
       </div>
     );
   }

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WIREFRAME: Guided AI intake (recommended design, low fidelity)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #ffffff; color: #1a1a1a; font: 14px/20px -apple-system, "Segoe UI", system-ui, sans-serif; }
+  .wrap { width: 1440px; margin: 0 auto; padding: 24px 40px 96px; }
+  h1.doc { font-size: 24px; line-height: 32px; margin: 0 0 8px; }
+  .lead { max-width: 1360px; margin: 0 0 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; max-width: 1360px; padding: 8px 12px; border: 1px solid #c9cfcf; border-radius: 6px; background: #fafbfb; font-size: 13px; }
+  .cap { font-size: 18px; line-height: 24px; margin: 44px 0 4px; }
+  .what { margin: 0 0 10px; max-width: 1360px; }
+  .notes { margin: 8px 0 0; padding-left: 20px; max-width: 1360px; font-size: 13px; color: #333; }
+
+  /* one screen */
+  .frame { width: 1360px; height: 760px; border: 2px solid #444; background: #f5f7f7; overflow: hidden; position: relative; }
+  .banner { height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 12px; line-height: 16px; background: repeating-linear-gradient(135deg, #eceeee 0 10px, #e0e4e4 10px 20px); border-bottom: 1px solid #c9cfcf; }
+  .chip { background: #333; color: #fff; padding: 0 6px; border-radius: 3px; font-weight: 700; font-size: 11px; }
+  .hdr { height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 24px; background: #fff; border-top: 2px solid #9a9a9a; border-bottom: 1px solid #d6dbdb; }
+  .vr { width: 1px; height: 24px; background: #c9cfcf; }
+  .prod { letter-spacing: 0.08em; font-size: 13px; font-weight: 600; }
+  .r { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .page { padding: 12px 24px; }
+  .titlerow { display: flex; align-items: center; justify-content: space-between; height: 32px; }
+  .h1 { font-size: 20px; line-height: 28px; font-weight: 600; }
+  .badge { display: inline-block; font-size: 12px; line-height: 18px; padding: 0 6px; border: 1px solid #9a9a9a; border-radius: 4px; background: #eeeeee; font-weight: 400; vertical-align: middle; }
+  .badge.info { background: #e6edf5; border-color: #8ea4bb; }
+  .muted { color: #5a6872; }
+  .intro { margin: 6px 0; }
+  .phi { display: inline-block; margin: 0 0 10px; padding: 1px 8px; border: 1px solid #c9cfcf; border-radius: 4px; background: #fff; }
+  .btn { display: inline-block; height: 32px; line-height: 30px; padding: 0 12px; border: 1px solid #6b6b6b; border-radius: 4px; background: #fff; white-space: nowrap; font-size: 14px; color: #1a1a1a; vertical-align: middle; }
+  .btn.sm { height: 28px; line-height: 26px; padding: 0 10px; }
+  .btn.ghost { border-color: transparent; background: transparent; }
+  .btn.dim { border-color: #c3c3c3; color: #7a7a7a; background: #f3f3f3; }
+  .btn.primary { background: #BE0000; border-color: #BE0000; color: #fff; font-weight: 600; }
+  .btn.primary.off { background: #e3e3e3; border-color: #c3c3c3; color: #6e6e6e; font-weight: 600; }
+  .lnk { text-decoration: underline; }
+
+  /* two panes */
+  .ws { display: grid; grid-template-columns: 2fr 3fr; gap: 24px; height: 562px; }
+  .pane { background: #fff; border: 1px solid #b7bfbf; border-radius: 6px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .ph { padding: 8px 16px; border-bottom: 1px solid #d6dbdb; flex: none; }
+  .pb { flex: 1; min-height: 0; overflow: hidden; position: relative; padding: 10px 26px 10px 16px; }
+  .pf { padding: 8px 16px; border-top: 1px solid #d6dbdb; background: #fafbfb; flex: none; }
+  .h2 { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0 0 4px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 32px; }
+  .strip { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 6px 4px 10px; margin: 0 0 6px; background: #eef0f0; border: 1px solid #cfd5d5; border-radius: 4px; min-height: 38px; }
+  .q { padding: 8px 10px; border-bottom: 1px solid #e6e9e9; }
+  .q.next { border-left: 4px solid #4a4a4a; background: #f4f5f5; }
+  .lbl { font-weight: 600; }
+  .req { font-weight: 400; color: #5a6872; }
+  .disc { font-size: 12px; line-height: 16px; margin: 2px 0; }
+  .helpbody { font-size: 12px; line-height: 16px; margin: 2px 0 4px 12px; color: #333; }
+  .mk { font-size: 12px; line-height: 16px; margin: 2px 0; }
+  .in { height: 32px; border: 1px solid #8a8a8a; border-radius: 4px; background: #fff; margin-top: 4px; padding: 5px 8px; }
+  .ta { border: 1px solid #8a8a8a; border-radius: 4px; background: #fff; margin-top: 4px; padding: 6px 8px; min-height: 52px; }
+  .ta.big { height: 228px; }
+  .ai { margin-top: 6px; padding: 6px 10px; border: 1px solid #9fb3c8; background: #eef3f8; border-radius: 4px; }
+  .ai .v { font-weight: 600; }
+  .small { font-size: 12px; line-height: 16px; }
+  .radio { display: inline-block; margin: 4px 18px 0 0; }
+  .radio i { display: inline-block; width: 14px; height: 14px; border: 1px solid #555; border-radius: 50%; vertical-align: -2px; margin-right: 6px; background: #fff; }
+  .radio i.on { background: radial-gradient(circle, #333 0 4px, #fff 5px); }
+  .fold { display: grid; grid-template-columns: 120px 1fr auto; gap: 12px; align-items: center; padding: 4px 10px; border-bottom: 1px solid #e6e9e9; }
+  .fold .k { font-weight: 600; }
+  .fold .n { display: block; font-size: 12px; line-height: 16px; color: #5a6872; }
+  .mb { margin-top: 8px; padding: 6px 10px; border-radius: 4px; border: 1px solid #9bbf8a; background: #eef6ea; }
+  .mb.warn { border-color: #d9b25a; background: #fff6df; }
+  .hint { margin-top: 10px; padding-top: 8px; border-top: 1px solid #e6e9e9; }
+  .caret { display: inline-block; width: 1px; height: 16px; background: #000; vertical-align: middle; }
+  .reason { margin-top: 6px; font-size: 12px; line-height: 16px; }
+  /* a list drawn part-way scrolled: the guide line stays, the rows slide under it */
+  .pb.scrolled { padding-top: 0; }
+  .pb.scrolled .strip { position: relative; z-index: 1; margin: 0 0 6px; border-top-left-radius: 0; border-top-right-radius: 0; box-shadow: 0 -10px 0 0 #fff, 0 6px 0 0 #fff; }
+
+  /* drawn scrollbars */
+  .sb { position: absolute; top: 4px; bottom: 4px; right: 4px; width: 10px; background: #e2e5e5; border-radius: 5px; }
+  .sb i { position: absolute; left: 1px; right: 1px; background: #7d7d7d; border-radius: 4px; }
+
+  /* annotations: not part of the screen */
+  .anno { display: inline-block; border: 1px dashed #3d6db0; background: #f1f6fd; color: #20457a; font-size: 11px; line-height: 14px; padding: 1px 5px; border-radius: 3px; font-style: italic; font-weight: 400; }
+  .pin { position: absolute; z-index: 2; }
+
+  /* narrow width */
+  .vpl { position: absolute; top: 10px; font-weight: 600; }
+  .vp { position: absolute; top: 36px; width: 600px; height: 700px; border: 1px solid #333; background: #f5f7f7; overflow: hidden; }
+  .vp .page { padding: 10px 16px 10px 16px; }
+  .vp .banner { height: auto; flex-wrap: wrap; padding: 2px 12px; }
+  .vp .hdr { padding: 0 16px; }
+  .vp .pane { margin-bottom: 16px; }
+  .vp .pb { padding: 10px 16px; }
+  .vsb { position: absolute; top: 2px; bottom: 2px; right: 2px; width: 10px; background: #e2e5e5; border-radius: 5px; z-index: 3; }
+  .vsb i { position: absolute; left: 1px; right: 1px; background: #7d7d7d; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1 class="doc">Wireframe: guided AI intake (the recommended design in ARCH-guided-ai-intake.md)</h1>
+<p class="lead">Low fidelity. The made-up idea is "A robot that hands out medications in inpatient rooms". Each frame is one moment, 1360 by 760, drawn as a 1440-wide browser window with the local mock banner. Existing controls use the app's real words; new pieces of text are marked <span class="anno">new</span>. Wording of every question, its help and its example comes from the published definition.</p>
+<div class="legend">
+  <span>Grey boxes: controls and surfaces</span>
+  <span><span class="btn sm primary">Red</span> the one primary action, only when it can be used</span>
+  <span>Drawn scrollbar (grey track, dark thumb): the region that scrolls on its own</span>
+  <span><span class="anno">dashed blue</span> notes for the reader, not on screen</span>
+  <span>States: (a) before any draft · (b) one line typed · (c) after a thin draft · (d) midway, revealed question · (e) ready to check and send · (f) AI unavailable · (g) narrow width</span>
+</div>
+
+<!-- ===================== (a) ===================== -->
+<h2 class="cap">(a) Before any draft: the idea box is empty</h2>
+<p class="what"><b>What just happened:</b> Sam chose "Describe my idea" on the start page. Nothing is typed and nothing has gone to AI. The guide already names the first question, so Sam can answer here or describe the idea first.</p>
+<div class="frame">
+  <div class="banner"><span class="chip">MOCK MODE</span><span>Simulated sign-in, directory and data. This computer only.</span><span class="r">Design gallery · Test controls · Acting as Sam Ortiz (Submitter) · Switch person</span></div>
+  <div class="hdr"><b>U of U Health</b><span class="vr"></span><span class="prod">INNOVATION INTAKE</span><span>Home</span><span class="r">Sam Ortiz <span class="badge">Submitter</span></span></div>
+  <div class="page">
+    <div class="titlerow"><div><span class="h1">Describe your idea</span> <span class="badge">Draft, not sent</span></div><div class="r"><span class="muted">Your answers are saved as you go.</span><span class="btn ghost">Answer one question at a time</span></div></div>
+    <div class="intro">Write your idea in your own words, then let AI draft answers. Check each suggestion before you use it.</div>
+    <div class="phi"><b>Do not enter patient details.</b> <span class="small">&#9656; Why</span></div>
+    <div class="ws">
+      <div class="pane">
+        <div class="pb">
+          <div class="h2">Your idea</div>
+          <div class="lbl">Describe your idea in your own words</div>
+          <div class="ta big"></div>
+          <div style="margin-top:8px"><span class="btn dim">Draft answers with AI</span></div>
+          <div class="small muted" style="margin-top:4px">Write something about your idea first, then AI can draft answers.</div>
+          <div class="hint"><span class="anno">new</span> AI drafts an answer only when your description covers it. The questions it tries to answer are under “Your answers”; the more your description covers, the fewer you answer yourself.
+            <div class="disc" style="margin-top:4px">&#9656; See an example of a description that drafts well <span class="anno">only if the Director approves Q4</span></div></div>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="ph"><div class="h2">Your answers</div><div class="bar"><b>0 of 7 answered</b></div></div>
+        <div class="pb">
+          <div class="strip"><span><span class="anno">new</span> <b>Next:</b> What is a short title for your idea?</span><span class="btn sm">Go to next question</span></div>
+          <div class="q next"><div class="lbl">What is a short title for your idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="in"></div></div>
+          <div class="q"><div class="lbl">What problem or unmet need does this idea address? <span class="req">(required)</span></div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Describe your idea in a few sentences. <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Who would benefit from this idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Who is the executive sponsor or primary stakeholder responsible for this initiative? <span class="req">(required)</span></div><div class="in muted">Type at least two letters of a name</div></div>
+          <div class="sb"><i style="top:2px;height:52%"></i></div>
+          <span class="anno pin" style="right:18px;top:150px">scrolls on its own</span>
+        </div>
+        <div class="pf"><span class="btn primary off">Check and send</span> <span class="btn ghost">Save and finish later</span>
+          <div class="reason"><span class="anno">new wording</span> Check and send is unavailable until 7 questions are answered: <span class="lnk">Title</span>, <span class="lnk">Problem</span>, <span class="lnk">Description</span>, <span class="lnk">Who benefits</span>, <span class="lnk">Sponsor</span>, <span class="lnk">AI</span>, <span class="lnk">Patient information</span>.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li>Right pane: the header ("Your answers", counts) and the footer (Check and send and why it is unavailable) stay put; only the list between them scrolls. The guide line sticks to the top of that list.</li>
+  <li>"Next" is marked by a dark left bar and a tint (no change in height) and named in the guide line. Its help stays closed until Sam presses "Go to next question".</li>
+  <li>Each name in the reason is a link that puts the cursor in that question. The names are the definition's short labels.</li>
+</ul>
+
+<!-- ===================== (b) ===================== -->
+<h2 class="cap">(b) One line typed, before drafting</h2>
+<p class="what"><b>What just happened:</b> Sam typed one line. Nothing has gone to AI: it is called only by the button. The hint has already said that AI drafts only what the description covers.</p>
+<div class="frame">
+  <div class="banner"><span class="chip">MOCK MODE</span><span>Simulated sign-in, directory and data. This computer only.</span><span class="r">Design gallery · Test controls · Acting as Sam Ortiz (Submitter) · Switch person</span></div>
+  <div class="hdr"><b>U of U Health</b><span class="vr"></span><span class="prod">INNOVATION INTAKE</span><span>Home</span><span class="r">Sam Ortiz <span class="badge">Submitter</span></span></div>
+  <div class="page">
+    <div class="titlerow"><div><span class="h1">Describe your idea</span> <span class="badge">Draft, not sent</span></div><div class="r"><span class="muted">Saved 10:41</span><span class="btn ghost">Answer one question at a time</span></div></div>
+    <div class="intro">Write your idea in your own words, then let AI draft answers. Check each suggestion before you use it.</div>
+    <div class="phi"><b>Do not enter patient details.</b> <span class="small">&#9656; Why</span></div>
+    <div class="ws">
+      <div class="pane">
+        <div class="pb">
+          <div class="h2">Your idea</div>
+          <div class="lbl">Describe your idea in your own words</div>
+          <div class="ta big">A robot that hands out medications in inpatient rooms<span class="caret"></span></div>
+          <div style="margin-top:8px"><span class="btn">Draft answers with AI</span></div>
+          <div class="hint"><span class="anno">new</span> AI drafts an answer only when your description covers it. The questions it tries to answer are under “Your answers”; the more your description covers, the fewer you answer yourself.</div>
+          <span class="anno pin" style="left:16px;bottom:12px">no word count: a short text is allowed; what it leaves out shows after the draft</span>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="ph"><div class="h2">Your answers</div><div class="bar"><b>0 of 7 answered</b></div></div>
+        <div class="pb">
+          <div class="strip"><span><b>Next:</b> What is a short title for your idea?</span><span class="btn sm">Go to next question</span></div>
+          <div class="q next"><div class="lbl">What is a short title for your idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="in"></div></div>
+          <div class="q"><div class="lbl">What problem or unmet need does this idea address? <span class="req">(required)</span></div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Describe your idea in a few sentences. <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Who would benefit from this idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Who is the executive sponsor or primary stakeholder responsible for this initiative? <span class="req">(required)</span></div><div class="in muted">Type at least two letters of a name</div></div>
+          <div class="sb"><i style="top:2px;height:52%"></i></div>
+        </div>
+        <div class="pf"><span class="btn primary off">Check and send</span> <span class="btn ghost">Save and finish later</span>
+          <div class="reason">Check and send is unavailable until 7 questions are answered: <span class="lnk">Title</span>, <span class="lnk">Problem</span>, <span class="lnk">Description</span>, <span class="lnk">Who benefits</span>, <span class="lnk">Sponsor</span>, <span class="lnk">AI</span>, <span class="lnk">Patient information</span>.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li>The right pane is unchanged by typing on the left. Nothing is judged before a draft.</li>
+</ul>
+
+<!-- ===================== (c) ===================== -->
+<h2 class="cap">(c) After a thin draft: two suggestions, five questions still need Sam</h2>
+<p class="what"><b>What just happened:</b> Sam pressed "Draft answers with AI". From one line AI suggested a title and a description (each quoted from Sam's words) and found nothing for the other five. The result says so and was announced; the guide line leads; focus stayed on the button; nothing in the list moved except the two cards appearing.</p>
+<div class="frame">
+  <div class="banner"><span class="chip">MOCK MODE</span><span>Simulated sign-in, directory and data. This computer only.</span><span class="r">Design gallery · Test controls · Acting as Sam Ortiz (Submitter) · Switch person</span></div>
+  <div class="hdr"><b>U of U Health</b><span class="vr"></span><span class="prod">INNOVATION INTAKE</span><span>Home</span><span class="r">Sam Ortiz <span class="badge">Submitter</span></span></div>
+  <div class="page">
+    <div class="titlerow"><div><span class="h1">Describe your idea</span> <span class="badge">Draft, not sent</span></div><div class="r"><span class="muted">Saved 10:42</span><span class="btn ghost">Answer one question at a time</span></div></div>
+    <div class="intro">Write your idea in your own words, then let AI draft answers. Check each suggestion before you use it.</div>
+    <div class="phi"><b>Do not enter patient details.</b> <span class="small">&#9656; Why</span></div>
+    <div class="ws">
+      <div class="pane">
+        <div class="pb">
+          <div class="h2">Your idea</div>
+          <div class="lbl">Describe your idea in your own words</div>
+          <div class="ta big">A robot that hands out medications in inpatient rooms</div>
+          <div style="margin-top:8px"><span class="btn">Draft again with AI</span></div>
+          <div class="small muted" style="margin-top:4px">Drafting again replaces the 2 suggestions you have not checked yet. Answers already filled in stay.</div>
+          <div class="mb"><b>2 suggestions are ready to check.</b> <span class="anno">new</span> <b>5 other questions need your answer.</b></div>
+          <div class="hint"><span class="anno">new</span> To have AI draft more, add to your description and draft again, or answer the rest under “Your answers”.</div>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="ph"><div class="h2">Your answers</div><div class="bar"><b>0 of 7 answered</b><span>2 suggestions to check</span><span><span class="anno">new</span> 5 need your answer</span><span class="btn">Accept all 2 suggestions</span></div></div>
+        <div class="pb">
+          <div class="strip"><span><b>Next:</b> What is a short title for your idea? (AI suggestion to check)</span><span class="btn sm">Go to next question</span></div>
+          <div class="q next"><div class="lbl">What is a short title for your idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="mk">Suggested by AI, not saved.</div><div class="in"></div>
+            <div class="ai"><div class="small"><b>&#10022; Suggested by AI</b></div><div class="v">Medication robot for inpatient rooms</div><div class="small"><b>From your idea:</b> “A robot that hands out medications in inpatient rooms”</div><div style="margin-top:4px"><span class="btn sm">Use</span> <span class="btn sm">Edit</span> <span class="btn sm ghost">Dismiss</span></div></div></div>
+          <div class="q"><div class="lbl">What problem or unmet need does this idea address? <span class="req">(required)</span></div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Describe your idea in a few sentences. <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="mk">Suggested by AI, not saved.</div><div class="ta"></div>
+            <div class="ai"><div class="small"><b>&#10022; Suggested by AI</b></div><div class="v">A robot that hands out medications in inpatient rooms.</div><div class="small"><b>From your idea:</b> “A robot that hands out medications in inpatient rooms”</div></div></div>
+          <div class="sb"><i style="top:2px;height:34%"></i></div>
+          <span class="anno pin" style="right:18px;top:96px">scrolls on its own</span>
+        </div>
+        <div class="pf"><span class="btn primary off">Check and send</span> <span class="btn ghost">Save and finish later</span>
+          <div class="reason">Check and send is unavailable until 7 questions are answered: <span class="lnk">Title</span>, <span class="lnk">Problem</span>, <span class="lnk">Description</span>, <span class="lnk">Who benefits</span>, <span class="lnk">Sponsor</span>, <span class="lnk">AI</span>, <span class="lnk">Patient information</span>.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li>A suggestion is not an answer, so Title and Description are still in the reason until Sam uses, edits or dismisses them. "5 need your answer" counts the questions with neither an answer nor a suggestion; it shows only while suggestions are waiting.</li>
+  <li>The order is the form's own (Title, Problem, Description, Who benefits, Sponsor, AI, Patient information), the same as "Answer one question at a time". Today's page orders by section instead.</li>
+  <li>The draft finishing is a settle point, but nothing is answered yet, so nothing folds. Use is never the focused button on arrival.</li>
+</ul>
+
+<!-- ===================== (d) ===================== -->
+<h2 class="cap">(d) Midway: a revealed question, after "Go to next question"</h2>
+<p class="what"><b>What just happened:</b> Sam used the Title suggestion, typed the problem, edited the Description suggestion, typed who benefits and chose Maria Gomez from the directory, pressing "Go to next question" between them. Sam then chose Yes for AI: "What would the AI do in this idea?" appeared right under it with "New question" and was announced, focus staying on Yes. Sam pressed "Go to next question" again: the answered questions folded to one line, the new question's help opened and the cursor is in its box.</p>
+<div class="frame">
+  <div class="banner"><span class="chip">MOCK MODE</span><span>Simulated sign-in, directory and data. This computer only.</span><span class="r">Design gallery · Test controls · Acting as Sam Ortiz (Submitter) · Switch person</span></div>
+  <div class="hdr"><b>U of U Health</b><span class="vr"></span><span class="prod">INNOVATION INTAKE</span><span>Home</span><span class="r">Sam Ortiz <span class="badge">Submitter</span></span></div>
+  <div class="page">
+    <div class="titlerow"><div><span class="h1">Describe your idea</span> <span class="badge">Draft, not sent</span></div><div class="r"><span class="muted">Saved 10:46</span><span class="btn ghost">Answer one question at a time</span></div></div>
+    <div class="intro">Write your idea in your own words, then let AI draft answers. Check each suggestion before you use it.</div>
+    <div class="phi"><b>Do not enter patient details.</b> <span class="small">&#9656; Why</span></div>
+    <div class="ws">
+      <div class="pane">
+        <div class="pb">
+          <div class="h2">Your idea</div>
+          <div class="lbl">Describe your idea in your own words</div>
+          <div class="ta big">A robot that hands out medications in inpatient rooms</div>
+          <div style="margin-top:8px"><span class="btn">Draft again with AI</span></div>
+          <div class="mb"><b>All suggestions checked.</b> <span class="anno">new</span> <b>2 questions need your answer.</b></div>
+          <div class="hint">To have AI draft more, add to your description and draft again, or answer the rest under “Your answers”.</div>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="ph"><div class="h2">Your answers</div><div class="bar"><b>6 of 8 answered</b></div></div>
+        <div class="pb scrolled">
+          <div class="strip"><span><b>Next:</b> What would the AI do in this idea?</span><span class="btn sm">Go to next question</span></div>
+          <div style="margin-top:-156px">
+          <div class="fold"><span class="k">Title</span><span>Medication robot for inpatient rooms<span class="n">Suggested by AI, accepted by you</span></span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">Problem</span><span>Nurses spend much of each shift on routine medication rounds, and doses run late when the unit is busy.</span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">Description</span><span>A robot in each inpatient room that reminds patients and hands out their due medications.<span class="n">Suggested by AI, edited by you</span></span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">Who benefits</span><span>Inpatients, nurses, pharmacy and physicians.</span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">Sponsor</span><span>Maria Gomez · m.gomez@example.org</span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">AI</span><span>Yes</span><span class="btn sm ghost">Change</span></div>
+          <div class="q next"><div class="mk"><span class="badge info">New question</span> Shown because: AI is expected.</div>
+            <div class="lbl">What would the AI do in this idea? <span class="req">(required)</span></div>
+            <div class="disc">&#9662; Why we ask, and an example</div>
+            <div class="helpbody">Why we ask: it tells the AI reviewers what the AI would be used for. Example: "It would read incoming referral letters and suggest which clinic each one belongs to."</div>
+            <div class="ta"><span class="caret"></span></div></div>
+          <div class="q"><div class="lbl">Will this idea involve Protected Health Information (PHI)? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><span class="radio"><i></i>Yes</span><span class="radio"><i></i>No</span></div>
+          </div>
+          <div class="sb"><i style="top:26%;height:72%"></i></div>
+        </div>
+        <div class="pf"><span class="btn primary off">Check and send</span> <span class="btn ghost">Save and finish later</span>
+          <div class="reason">Check and send is unavailable until 2 questions are answered: <span class="lnk">AI use</span>, <span class="lnk">Patient information</span>.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li>The list has scrolled so the next question is in view: Title, Problem and most of Description are folded above it, out of sight under the guide line. The scrollbar thumb shows where Sam is.</li>
+  <li>The revealed question sits directly under its parent ("AI: Yes"), with "New question" and the reason, as in every other screen (D-54). The count went from 7 to 8 honestly.</li>
+  <li>Folding happened only because Sam pressed "Go to next question". Typing, Use, Edit, Dismiss and choosing Yes never fold, reorder or open help, so nothing moves under the pointer or the cursor.</li>
+  <li><span class="anno">new</span> Folded line: short name, answer, where it came from (the server's words, as today) and Change, which opens that one question in place until the next settle point.</li>
+</ul>
+
+<!-- ===================== (e) ===================== -->
+<h2 class="cap">(e) Everything answered: ready to check and send</h2>
+<p class="what"><b>What just happened:</b> Sam answered "What would the AI do", pressed "Go to next question", chose Yes for PHI (which revealed "What patient information would it use, and who would see it?") and answered that too. "Every question is answered. Check and send when you are ready." was announced once. Check and send can now be used.</p>
+<div class="frame">
+  <div class="banner"><span class="chip">MOCK MODE</span><span>Simulated sign-in, directory and data. This computer only.</span><span class="r">Design gallery · Test controls · Acting as Sam Ortiz (Submitter) · Switch person</span></div>
+  <div class="hdr"><b>U of U Health</b><span class="vr"></span><span class="prod">INNOVATION INTAKE</span><span>Home</span><span class="r">Sam Ortiz <span class="badge">Submitter</span></span></div>
+  <div class="page">
+    <div class="titlerow"><div><span class="h1">Describe your idea</span> <span class="badge">Draft, not sent</span></div><div class="r"><span class="muted">Saved 10:49</span><span class="btn ghost">Answer one question at a time</span></div></div>
+    <div class="intro">Write your idea in your own words, then let AI draft answers. Check each suggestion before you use it.</div>
+    <div class="phi"><b>Do not enter patient details.</b> <span class="small">&#9656; Why</span></div>
+    <div class="ws">
+      <div class="pane">
+        <div class="pb">
+          <div class="h2">Your idea</div>
+          <div class="lbl">Describe your idea in your own words</div>
+          <div class="ta big">A robot that hands out medications in inpatient rooms</div>
+          <div style="margin-top:8px"><span class="btn">Draft again with AI</span></div>
+          <div class="mb"><b>All suggestions checked.</b></div>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="ph"><div class="h2">Your answers</div><div class="bar"><b>9 of 9 answered</b></div></div>
+        <div class="pb scrolled">
+          <div class="strip"><span><span class="anno">new</span> Every question is answered. Check and send when you are ready.</span></div>
+          <div style="margin-top:-118px">
+          <div class="fold"><span class="k">Title</span><span>Medication robot for inpatient rooms<span class="n">Suggested by AI, accepted by you</span></span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">Problem</span><span>Nurses spend much of each shift on routine medication rounds, and doses run late when the unit is busy.</span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">Description</span><span>A robot in each inpatient room that reminds patients and hands out their due medications.<span class="n">Suggested by AI, edited by you</span></span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">Who benefits</span><span>Inpatients, nurses, pharmacy and physicians.</span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">Sponsor</span><span>Maria Gomez · m.gomez@example.org</span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">AI</span><span>Yes</span><span class="btn sm ghost">Change</span></div>
+          <div class="fold"><span class="k">AI use</span><span>Recognise the pills and doses, and learn to hand them over safely.</span><span class="btn sm ghost">Change</span></div>
+          <div class="q"><div class="lbl">Will this idea involve Protected Health Information (PHI)? <span class="req">(required)</span></div><span class="radio"><i class="on"></i>Yes</span><span class="radio"><i></i>No</span></div>
+          <div class="q"><div class="lbl">What patient information would it use, and who would see it? <span class="req">(required)</span></div><div class="small">Describe the kinds of information only. Do not enter actual patient details.</div><div class="ta">MRN, date of birth and the medication list. Only the care team would see them.</div></div>
+          </div>
+          <div class="sb"><i style="top:25%;height:73%"></i></div>
+        </div>
+        <div class="pf"><span class="btn primary">Check and send</span> <span class="btn ghost">Save and finish later</span>
+          <div class="reason">&nbsp;</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li>The list is scrolled to its end, where Sam was typing; Title and Problem are above, out of view.</li>
+  <li>The last two answers stay open: Sam answered them without pressing "Go to next question", so no settle point has come. They fold the next time the page opens.</li>
+  <li>Check and send opens the existing "Check your answers before sending" page; Send happens there, unchanged.</li>
+  <li>The hint is gone: nothing is left for AI to draft.</li>
+</ul>
+
+<!-- ===================== (f) ===================== -->
+<h2 class="cap">(f) AI unavailable: the guide works without AI</h2>
+<p class="what"><b>What just happened:</b> On Test controls, AI was set to "Unavailable". Sam pressed "Draft answers with AI". The left pane shows the cause, Try again and "Answer one question at a time", and says nothing typed has changed. The right pane is exactly as before a draft and leads through every question.</p>
+<div class="frame">
+  <div class="banner"><span class="chip">MOCK MODE</span><span>Simulated sign-in, directory and data. This computer only.</span><span class="r">Design gallery · Test controls (1 on) · Acting as Sam Ortiz (Submitter) · Switch person</span></div>
+  <div class="hdr"><b>U of U Health</b><span class="vr"></span><span class="prod">INNOVATION INTAKE</span><span>Home</span><span class="r">Sam Ortiz <span class="badge">Submitter</span></span></div>
+  <div class="page">
+    <div class="titlerow"><div><span class="h1">Describe your idea</span> <span class="badge">Draft, not sent</span></div><div class="r"><span class="muted">Saved 10:42</span><span class="btn ghost">Answer one question at a time</span></div></div>
+    <div class="intro">Write your idea in your own words, then let AI draft answers. Check each suggestion before you use it.</div>
+    <div class="phi"><b>Do not enter patient details.</b> <span class="small">&#9656; Why</span></div>
+    <div class="ws">
+      <div class="pane">
+        <div class="pb">
+          <div class="h2">Your idea</div>
+          <div class="lbl">Describe your idea in your own words</div>
+          <div class="ta big">A robot that hands out medications in inpatient rooms</div>
+          <div style="margin-top:8px"><span class="btn">Draft answers with AI</span></div>
+          <div class="mb warn"><b>Suggestions could not be produced.</b>
+            <div>The AI service could not be reached. Try again later, or answer the questions yourself.</div>
+            <div>Nothing you typed has changed. You can try again, or answer the questions yourself.</div>
+            <div style="margin-top:6px"><span class="btn sm">Try again</span> <span class="btn sm">Answer one question at a time</span></div></div>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="ph"><div class="h2">Your answers</div><div class="bar"><b>0 of 7 answered</b></div></div>
+        <div class="pb">
+          <div class="strip"><span><b>Next:</b> What is a short title for your idea?</span><span class="btn sm">Go to next question</span></div>
+          <div class="q next"><div class="lbl">What is a short title for your idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="in"></div></div>
+          <div class="q"><div class="lbl">What problem or unmet need does this idea address? <span class="req">(required)</span></div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Describe your idea in a few sentences. <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Who would benefit from this idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Who is the executive sponsor or primary stakeholder responsible for this initiative? <span class="req">(required)</span></div><div class="in muted">Type at least two letters of a name</div></div>
+          <div class="sb"><i style="top:2px;height:52%"></i></div>
+        </div>
+        <div class="pf"><span class="btn primary off">Check and send</span> <span class="btn ghost">Save and finish later</span>
+          <div class="reason">Check and send is unavailable until 7 questions are answered: <span class="lnk">Title</span>, <span class="lnk">Problem</span>, <span class="lnk">Description</span>, <span class="lnk">Who benefits</span>, <span class="lnk">Sponsor</span>, <span class="lnk">AI</span>, <span class="lnk">Patient information</span>.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<ul class="notes">
+  <li>The same frame for Times out, Rate limited, Unusable output and Not configured: only the cause sentence changes (the app's existing messages). No suggestion is ever made up.</li>
+  <li>The hint is hidden while the failure shows, so the left pane says one thing.</li>
+  <li>The left pane has no scrollbar here because everything fits. A long description plus this message would make it scroll on its own, the same way as the right pane.</li>
+</ul>
+
+<!-- ===================== (g) ===================== -->
+<h2 class="cap">(g) Narrow window (600 px wide; also 200% and 400% zoom): the same moment as (c)</h2>
+<p class="what"><b>What just happened:</b> The same draft as (c), on a narrow window. There is no room for two panes, so the page is one column with the idea first. Nothing scrolls inside anything: the page scrolls (drawn on the right of each window). Only the app header sticks. The guide line opens "Your answers"; the footer ends the page.</p>
+<div class="frame">
+  <span class="vpl" style="left:40px">Top of the page</span>
+  <div class="vp" style="left:40px">
+    <div class="banner"><span class="chip">MOCK MODE</span><span>Simulated sign-in, directory and data. This computer only.</span><span>Acting as Sam Ortiz (Submitter) · Switch person</span></div>
+    <div class="hdr"><b>U of U Health</b><span class="vr"></span><span class="prod">INNOVATION INTAKE</span><span class="r">Sam Ortiz</span></div>
+    <div class="page">
+      <div><span class="h1">Describe your idea</span> <span class="badge">Draft, not sent</span></div>
+      <div><span class="muted">Saved 10:42</span> <span class="btn ghost">Answer one question at a time</span></div>
+      <div class="intro">Write your idea in your own words, then let AI draft answers. Check each suggestion before you use it.</div>
+      <div class="phi"><b>Do not enter patient details.</b> <span class="small">&#9656; Why</span></div>
+      <div class="pane"><div class="pb">
+        <div class="h2">Your idea</div>
+        <div class="lbl">Describe your idea in your own words</div>
+        <div class="ta" style="height:120px">A robot that hands out medications in inpatient rooms</div>
+        <div style="margin-top:8px"><span class="btn">Draft again with AI</span></div>
+        <div class="small muted" style="margin-top:4px">Drafting again replaces the 2 suggestions you have not checked yet. Answers already filled in stay.</div>
+        <div class="mb"><b>2 suggestions are ready to check. 5 other questions need your answer.</b></div>
+        <div class="hint">To have AI draft more, add to your description and draft again, or answer the rest under “Your answers”.</div>
+      </div></div>
+      <div class="pane">
+        <div class="ph"><div class="h2">Your answers</div><div class="bar"><b>0 of 7 answered</b><span>2 suggestions to check</span><span>5 need your answer</span><span class="btn">Accept all 2 suggestions</span></div></div>
+        <div class="pb">
+          <div class="strip"><span><b>Next:</b> What is a short title for your idea? (AI suggestion to check)</span><span class="btn sm">Go to next question</span></div>
+          <div class="q next"><div class="lbl">What is a short title for your idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="mk">Suggested by AI, not saved.</div><div class="in"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="vsb"><i style="top:2px;height:22%"></i></div>
+  </div>
+
+  <span class="vpl" style="left:720px">Further down: the whole page has scrolled; only the app header stays</span>
+  <div class="vp" style="left:720px">
+    <div class="hdr"><b>U of U Health</b><span class="vr"></span><span class="prod">INNOVATION INTAKE</span><span class="r">Sam Ortiz</span></div>
+    <div class="page" style="padding-top:0">
+      <div class="pane" style="border-top:0;border-top-left-radius:0;border-top-right-radius:0">
+        <div class="pb" style="padding-top:0">
+          <div class="q" style="padding-top:0"><div class="ta" style="margin-top:0"></div>
+            <div class="ai"><div class="small"><b>&#10022; Suggested by AI</b></div><div class="v">A robot that hands out medications in inpatient rooms.</div><div class="small"><b>From your idea:</b> “A robot that hands out medications in inpatient rooms”</div><div style="margin-top:4px"><span class="btn sm">Use</span> <span class="btn sm">Edit</span> <span class="btn sm ghost">Dismiss</span></div></div></div>
+          <div class="q"><div class="lbl">Who would benefit from this idea? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><div class="ta"></div></div>
+          <div class="q"><div class="lbl">Who is the executive sponsor or primary stakeholder responsible for this initiative? <span class="req">(required)</span></div><div class="in muted">Type at least two letters of a name</div></div>
+          <div class="q"><div class="lbl">Do you expect this idea to use artificial intelligence? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><span class="radio"><i></i>Yes</span><span class="radio"><i></i>No</span></div>
+          <div class="q"><div class="lbl">Will this idea involve Protected Health Information (PHI)? <span class="req">(required)</span></div><div class="disc">&#9656; Why we ask, and an example</div><span class="radio"><i></i>Yes</span><span class="radio"><i></i>No</span></div>
+        </div>
+        <div class="pf"><span class="btn primary off">Check and send</span> <span class="btn ghost">Save and finish later</span>
+          <div class="reason">Check and send is unavailable until 7 questions are answered: <span class="lnk">Title</span>, <span class="lnk">Problem</span>, <span class="lnk">Description</span>, <span class="lnk">Who benefits</span>, <span class="lnk">Sponsor</span>, <span class="lnk">AI</span>, <span class="lnk">Patient information</span>.</div></div>
+      </div>
+      <div class="small muted">End of the page.</div>
+    </div>
+    <div class="vsb"><i style="top:76%;height:22%"></i></div>
+  </div>
+</div>
+<ul class="notes">
+  <li>Used whenever the window is narrower than 1024 px or shorter than 600 px. At 400% zoom a 1280-wide window is 320 px wide: one column, no sideways scrolling, and no sticky bars covering the little height there is.</li>
+  <li>The list is not a tab stop here (it does not scroll by itself). The two-pane focus ring and "scrolls on its own" behaviour apply only to the wide layout.</li>
+</ul>
+
+</div>
+</body>
+</html>

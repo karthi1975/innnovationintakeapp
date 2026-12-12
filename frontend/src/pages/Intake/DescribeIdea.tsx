@@ -8,10 +8,13 @@
  * A follow-up question (D-54) shows under its parent when the parent is Yes, and its suggestion appears with it.
  * When the AI cannot be used the page says why, offers Try again and "Answer one question at a time", and keeps
  * what was typed (D-23, AI-5). There is no simulated AI here.
- * The bottom has the one primary action, "Check and send", then "Save and finish later".
+ * Under `media.twoPane` the page is a column as tall as the window: "Your idea" and "Your answers" each scroll on
+ * their own, and the answers pane has a fixed summary above the list and a fixed "Check and send" below it
+ * (`AppTwoPane`). The list is `GuidedLayout`: a guide line names the next question, answered ones fold at settle
+ * points. Narrower or shorter, it is one column and nothing scrolls inside anything (ARCH-guided-ai-intake 5).
  * HCI: Gulf of execution, Learned helplessness, Tolerance, Feedback, Memory and load (the quote is beside the answer).
  */
-import { Text, makeStyles, mergeClasses } from '@fluentui/react-components';
+import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
 import { isAnswered, resolveVisibility, viewComplete } from '@intake/shared/engine/answers/index';
 import type { Question } from '@intake/shared/definitions/types';
@@ -23,12 +26,15 @@ import { PhiStatement, PhiStatementContext } from '../../components/fields/PhiCa
 import { formatAnswer } from '../../components/fields/registry.ts';
 import { TextAreaRowsContext, TextHighlightContext } from '../../components/fields/AppTextAreaField.tsx';
 import { AppSaveStatus } from '../../components/layout/AppSaveStatus.tsx';
+import { AppTwoPane } from '../../components/layout/AppTwoPane.tsx';
+import { GuidedLayout, GuidedLayoutContext } from '../../components/layouts/GuidedLayout.tsx';
+import { buildGuide, type Facts } from '../../components/layouts/guide.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
 import type { FormDefinition } from '../../components/renderer/types.ts';
 import { AppAiFormBar } from '../../components/submission/AppAiFormBar.tsx';
 import { AppAiSuggestionCard } from '../../components/submission/AppAiSuggestionCard.tsx';
-import { AppAiTaskStatus, type AppAiTaskState, answersOf, plural } from '../../components/submission/index.ts';
+import { AppAiTaskStatus, AppDraftHint, AppSendBar, type AppAiTaskState, answersOf, plural } from '../../components/submission/index.ts';
 import { LeaveGuard } from '../../components/submission/LeaveGuard.tsx';
 import { SaveProblems } from '../../components/submission/SaveProblems.tsx';
 import { useSuggestionDecisions } from '../../components/submission/useSuggestionDecisions.ts';
@@ -54,28 +60,14 @@ const useStyles = makeStyles({
   statusLine: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.section, rowGap: density.gap.tight },
   muted: { color: brand.slateGray },
   intro: { color: brand.slateGray, margin: 0 },
-  // Two columns on a wide screen: the idea, then the form. Stacked below that, the idea first.
-  columns: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: density.gap.page,
-    alignItems: 'start',
-    [media.wide]: { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)' },
-  },
+  // Two panes: the page is a column as tall as the window, and AppTwoPane fills what the title and notices leave.
+  // One column below that: the page grows with its content.
+  fillPage: { [media.twoPane]: { height: density.fill } },
   panel: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0 },
-  // The idea stays in view under the header while the long form scrolls (quote highlighting stays visible);
-  // taller than the window, it scrolls inside itself.
-  idea: {
-    [media.wide]: {
-      position: 'sticky',
-      top: density.stickyTop,
-      maxHeight: `calc(100vh - ${density.stickyTop} - ${density.gap.section})`,
-      overflowY: 'auto',
-    },
-  },
-  heading: { ...textStyle.heading },
+  example: { ...textStyle.small },
+  exampleSummary: { cursor: 'pointer', color: tokens.colorBrandForegroundLink, width: 'fit-content' },
+  exampleBody: { marginTop: tokens.spacingVerticalXS, color: tokens.colorNeutralForeground2, whiteSpace: 'pre-line' },
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.field, rowGap: density.gap.inline },
-  reasons: { margin: 0, paddingLeft: density.gap.page },
 });
 
 export function DescribeIdea() {
@@ -109,13 +101,13 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
     initialVersion: submission.version,
   });
 
-  // The form beside the idea is the same round-1 questions, all on one screen, without the idea box (it is on the left).
+  // The form beside the idea is the same round-1 questions in the view's own order, without the idea box (it is on the left).
   const formDefinition = useMemo<FormDefinition>(
     () => ({
       ...definition,
       views: definition.views.map((v) =>
         v.id === ROUND1
-          ? { ...v, questionIds: v.questionIds.filter((q) => q !== NARRATIVE_QUESTION_ID), layout: { kind: 'sectioned', chunkSize: 6, outline: 'side', context: [], density: 'compact', aiEntry: 'inline' } }
+          ? { ...v, questionIds: v.questionIds.filter((q) => q !== NARRATIVE_QUESTION_ID) }
           : v,
       ),
     }),
@@ -125,6 +117,11 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
   const suggestions = useAiSuggestions(id);
   const decide = useDecideSuggestion(id);
   const decideMany = useDecideSuggestions(id);
+  /** Puts the cursor in a question's field (after a press only: a reason link, Use, Edit). */
+  function focusQuestion(qid: string): void {
+    const holder = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[data-question-id]') ?? []).find((el) => el.dataset['questionId'] === qid);
+    requestAnimationFrame(() => holder?.querySelector<HTMLElement>('[data-field-control] :is(textarea, input, button, [tabindex="0"])')?.focus());
+  }
   const decisions = useSuggestionDecisions({
     auto,
     definition,
@@ -132,10 +129,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
     provenance: Object.fromEntries(Object.entries(submission.view.answers).map(([qid, a]) => [qid, a.provenance])),
     onDecide: (input) => decide.mutateAsync(input),
     onDecideMany: (input) => decideMany.mutateAsync(input),
-    focusQuestion: (qid) => {
-      const holder = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[data-question-id]') ?? []).find((el) => el.dataset['questionId'] === qid);
-      requestAnimationFrame(() => holder?.querySelector<HTMLElement>('[data-field-control] :is(textarea, input, button, [tabindex="0"])')?.focus());
-    },
+    focusQuestion,
     showWhenAnswered: true,
   });
 
@@ -156,6 +150,27 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
   const answered = formIds.filter((q) => isAnswered(effective[q])).length;
   const completeness = viewComplete(definition, ROUND1, auto.answers);
   const missing = completeness.missing.filter((m) => m.questionId !== NARRATIVE_QUESTION_ID);
+
+  // The same facts the list uses (guide.ts), so the counts in the header, the hint and the status always agree with it.
+  const missingIds = new Set(missing.map((m) => m.questionId));
+  const formQuestions = formIds.flatMap((q) => definition.questions.filter((x) => x.id === q));
+  const facts: Record<string, Facts> = {};
+  for (const q of formQuestions) {
+    const isAnsweredNow = isAnswered(effective[q.id]);
+    facts[q.id] = {
+      answered: isAnsweredNow,
+      suggestion: decisions.meta[q.id]?.suggestion !== undefined,
+      required: missingIds.has(q.id) && !isAnsweredNow,
+      invalid: missingIds.has(q.id) && isAnsweredNow,
+    };
+  }
+  const guide = buildGuide(formQuestions, facts);
+  const needed = guide.counts.needed;
+  const toCheckIds = new Set(guide.items.filter((i) => i.status === 'toCheck').map((i) => i.id));
+  // The footer names each missing question in the view's order, by its short name.
+  const sendMissing = formQuestions
+    .filter((q) => missingIds.has(q.id))
+    .map((q) => ({ id: q.id, name: q.shortLabel ?? q.label, needsFix: isAnswered(effective[q.id]), toCheck: toCheckIds.has(q.id) }));
 
   const draft = async (): Promise<void> => {
     setSaveProblem(false);
@@ -180,6 +195,21 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
             ? { state: 'done', count: pending, found: suggestions.data?.length ?? 0 }
             : { state: 'working' };
   const busy = task.state === 'working';
+
+  // Settle points (R5): a draft finished, Accept all finished. Raised during render so the list sees the new
+  // suggestions in the same pass; it never moves focus.
+  const [settleKey, setSettleKey] = useState(0);
+  const [wasDone, setWasDone] = useState(false);
+  const [lastResult, setLastResult] = useState<string | null>(null);
+  const draftDone = task.state === 'done';
+  if (draftDone !== wasDone) {
+    setWasDone(draftDone);
+    if (draftDone) setSettleKey((k) => k + 1);
+  }
+  if (decisions.acceptAllResult !== lastResult) {
+    setLastResult(decisions.acceptAllResult);
+    if (decisions.acceptAllResult) setSettleKey((k) => k + 1);
+  }
 
   /** Saves what is typed and records edits to suggestions before the person leaves this screen. */
   const settle = async (): Promise<boolean> => {
@@ -231,8 +261,47 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
   const draftNote =
     pending > 0 ? `Drafting again replaces the ${plural(pending, 'suggestion')} you have not checked yet. Answers already filled in stay.` : null;
 
+
+  const ideaPane = (
+    <TextHighlightContext.Provider value={highlight}>
+      <TextAreaRowsContext.Provider value={12}>
+        <FieldEmphasisContext.Provider value="normal">
+          {/* No "(optional)" here: "Draft answers with AI" waits for this text, so the tag would contradict the button. */}
+          <RequirementTagContext.Provider value={false}>
+            <div className={styles.panel}>
+              <AppQuestion
+                question={{ ...narrativeQuestion, label: 'Describe your idea in your own words', help: '' }}
+                value={auto.answers[NARRATIVE_QUESTION_ID]}
+                required={false}
+                phiWarning
+                onChange={(v) => auto.change(NARRATIVE_QUESTION_ID, v)}
+                onBlur={() => void auto.flush()}
+              />
+              {narrativeQuestion.help ? (
+                <details className={styles.example}>
+                  <summary className={styles.exampleSummary}>See an example</summary>
+                  <div className={styles.exampleBody}>{narrativeQuestion.help}</div>
+                </details>
+              ) : null}
+              <div className={styles.actions}>
+                <AppButton variant="secondary" disabledFocusable={!hasText || busy} aria-describedby={`${uid}-draft-note`} onClick={() => void draft()}>
+                  {drafted ? 'Draft again with AI' : 'Draft answers with AI'}
+                </AppButton>
+              </div>
+              <div id={`${uid}-draft-note`} className={styles.muted}>
+                {!hasText ? 'Write something about your idea first, then AI can draft answers.' : draftNote}
+              </div>
+              {task.state === 'failed' ? null : <AppDraftHint drafted={drafted} needed={needed} />}
+              <AppAiTaskStatus task={task} needed={needed} onTryAgain={() => void draft()} onManual={() => goTo(`/submissions/${id}/edit`)} manualLabel="Answer one question at a time" />
+            </div>
+          </RequirementTagContext.Provider>
+        </FieldEmphasisContext.Provider>
+      </TextAreaRowsContext.Provider>
+    </TextHighlightContext.Provider>
+  );
+
   return (
-    <div ref={rootRef} className={styles.page}>
+    <div ref={rootRef} className={mergeClasses(styles.page, styles.fillPage)}>
       <div className={styles.top}>
         <div className={styles.titleRow}>
           <Text as="h1" className={styles.title}>
@@ -274,80 +343,49 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
 
       <PhiStatementContext.Provider value={statementId}>
         <PhiStatement id={statementId} />
-        <div className={styles.columns}>
-          <section aria-labelledby={`${uid}-idea`} className={mergeClasses(styles.panel, styles.idea)}>
-            <Text as="h2" id={`${uid}-idea`} className={styles.heading}>
-              Your idea
-            </Text>
-            <TextHighlightContext.Provider value={highlight}>
-              <TextAreaRowsContext.Provider value={12}>
-                <FieldEmphasisContext.Provider value="normal">
-                  {/* No "(optional)" here: "Draft answers with AI" waits for this text, so the tag would contradict the button. */}
-                  <RequirementTagContext.Provider value={false}>
-                    <AppQuestion
-                      question={{ ...narrativeQuestion, label: 'Describe your idea in your own words', help: '' }}
-                      value={auto.answers[NARRATIVE_QUESTION_ID]}
-                      required={false}
-                      phiWarning
-                      onChange={(v) => auto.change(NARRATIVE_QUESTION_ID, v)}
-                      onBlur={() => void auto.flush()}
-                    />
-                  </RequirementTagContext.Provider>
-                </FieldEmphasisContext.Provider>
-              </TextAreaRowsContext.Provider>
-            </TextHighlightContext.Provider>
-
-            <div className={styles.actions}>
-              <AppButton variant="secondary" disabledFocusable={!hasText || busy} aria-describedby={`${uid}-draft-note`} onClick={() => void draft()}>
-                {drafted ? 'Draft again with AI' : 'Draft answers with AI'}
-              </AppButton>
-            </div>
-            <div id={`${uid}-draft-note`} className={styles.muted}>
-              {!hasText ? 'Write something about your idea first, then AI can draft answers.' : draftNote}
-            </div>
-            <AppAiTaskStatus task={task} onTryAgain={() => void draft()} onManual={() => goTo(`/submissions/${id}/edit`)} manualLabel="Answer one question at a time" />
-          </section>
-
-          <section aria-labelledby={`${uid}-form`} className={styles.panel}>
-            <Text as="h2" id={`${uid}-form`} className={styles.heading}>
-              Your answers
-            </Text>
-            <AppAiFormBar answered={answered} total={formIds.length} pending={pending} busy={decisions.busy} onAcceptAll={() => void decisions.acceptAll()} result={decisions.acceptAllResult} />
-            <AppFormRenderer
-              definition={formDefinition}
-              viewId={ROUND1}
-              answers={auto.answers}
-              fieldErrors={auto.fieldErrors}
-              meta={decisions.meta}
-              conflicts={auto.conflicts}
-              onResolveConflict={auto.resolveConflict}
-              onChange={auto.change}
-              onBlur={() => void auto.flush()}
-              embedded
-              suggestionSlot={suggestionSlot}
-            />
-          </section>
-        </div>
+        <GuidedLayoutContext.Provider value={{ settleKey }}>
+          <AppTwoPane
+            startHeading="Your idea"
+            startBody={ideaPane}
+            endHeading="Your answers"
+            endHeader={
+              <AppAiFormBar
+                answered={answered}
+                total={formIds.length}
+                pending={pending}
+                needed={needed}
+                busy={decisions.busy}
+                onAcceptAll={() => void decisions.acceptAll()}
+                result={decisions.acceptAllResult}
+              />
+            }
+            endBody={
+              <AppFormRenderer
+                definition={formDefinition}
+                viewId={ROUND1}
+                answers={auto.answers}
+                fieldErrors={auto.fieldErrors}
+                meta={decisions.meta}
+                conflicts={auto.conflicts}
+                onResolveConflict={auto.resolveConflict}
+                onChange={auto.change}
+                onBlur={() => void auto.flush()}
+                embedded
+                layout={GuidedLayout}
+                suggestionSlot={suggestionSlot}
+              />
+            }
+            endFooter={
+              <AppSendBar
+                missing={sendMissing}
+                onCheckAndSend={checkAndSend}
+                onSaveLater={() => void settle().then((ok) => ok && navigate('/'))}
+                onGoTo={focusQuestion}
+              />
+            }
+          />
+        </GuidedLayoutContext.Provider>
       </PhiStatementContext.Provider>
-
-      <div className={styles.actions}>
-        <AppButton variant="primary" disabledFocusable={missing.length > 0} onClick={checkAndSend}>
-          Check and send
-        </AppButton>
-        <AppButton variant="ghost" onClick={() => void settle().then((ok) => ok && navigate('/'))}>
-          Save and finish later
-        </AppButton>
-      </div>
-      {missing.length > 0 ? (
-        <div role="status">
-          <Text>{`Check and send is unavailable until ${missing.length === 1 ? 'one question is' : `${missing.length} questions are`} answered correctly:`}</Text>
-          <ul className={styles.reasons}>
-            {missing.map((m) => (
-              <li key={m.questionId}>{m.message}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
 
       <LeaveGuard auto={auto} />
     </div>

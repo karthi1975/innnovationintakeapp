@@ -34,6 +34,8 @@ export interface CheckRow {
   note?: string | undefined;
   /** An AI suggestion for this question is waiting for the person's decision. */
   suggestionPending?: boolean | undefined;
+  /** A suggestion exists for this question, whether or not it is answered. */
+  hasSuggestion?: boolean | undefined;
 }
 
 /** An earlier answer shown instead of being asked again, with where it came from. */

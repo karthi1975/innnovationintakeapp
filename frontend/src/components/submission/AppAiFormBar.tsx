@@ -18,6 +18,8 @@ export interface AppAiFormBarProps {
   total: number;
   /** Suggestions still to check that belong on the form now (a hidden follow-up's is not counted). */
   pending: number;
+  /** Questions still needing the person's own answer; shown ("5 need your answer") only while suggestions wait. */
+  needed?: number | undefined;
   busy: boolean;
   onAcceptAll: () => void;
   /** What the last "Accept all" did, in words. */
@@ -33,7 +35,7 @@ const useStyles = makeStyles({
   result: { outlineStyle: 'none' },
 });
 
-export function AppAiFormBar({ answered, total, pending, busy, onAcceptAll, result }: AppAiFormBarProps) {
+export function AppAiFormBar({ answered, total, pending, needed, busy, onAcceptAll, result }: AppAiFormBarProps) {
   const styles = useStyles();
   const resultRef = useRef<HTMLDivElement>(null);
   // When "Accept all" has said what it did, that sentence is where focus goes. `preventScroll`: the page stays put.
@@ -45,6 +47,7 @@ export function AppAiFormBar({ answered, total, pending, busy, onAcceptAll, resu
       <div className={styles.bar}>
         <span className={styles.count}>{`${answered} of ${total} answered`}</span>
         {pending > 0 ? <span>{`${plural(pending, 'suggestion')} to check`}</span> : null}
+        {pending > 0 && needed !== undefined && needed > 0 ? <span>{`${needed} need your answer`}</span> : null}
         {pending > 0 ? (
           <AppButton variant="secondary" disabledFocusable={busy} onClick={onAcceptAll}>
             {busy ? 'Filling in…' : pending === 1 ? 'Accept the suggestion' : `Accept all ${plural(pending, 'suggestion')}`}

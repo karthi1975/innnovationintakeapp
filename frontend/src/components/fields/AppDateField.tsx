@@ -1,6 +1,7 @@
 /** date: Field frame + DatePicker. Typed entry is always allowed; the answer is an ISO date (year-month-day). */
 import { makeStyles, tokens } from '@fluentui/react-components';
 import { DatePicker } from '@fluentui/react-datepicker-compat';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import type { Question } from '@intake/shared/definitions/types';
 import { AppFieldFrame, inputA11y } from './AppFieldFrame.tsx';
 import type { FieldControlProps } from './types.ts';
@@ -36,6 +37,15 @@ const useStyles = makeStyles({
 export function AppDateField({ question, value, onChange, onBlur, required, error, status, anchorId }: FieldControlProps) {
   const styles = useStyles();
   const text = asText(value);
+  // Enter on a typed date keeps the date and leaves the calendar closed: the calendar is a modal dialog that moves
+  // focus into itself and hides the rest of the page from a screen reader, which a person who only meant "done" does not expect.
+  const [open, setOpen] = useState(false);
+  const skipOpen = useRef(false);
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    skipOpen.current = e.key === 'Enter' && !open && parseTyped(e.currentTarget.value) !== null;
+    // The flag belongs to this one key press: if the picker does not ask to open during it, it is dropped on the next tick.
+    if (skipOpen.current) setTimeout(() => { skipOpen.current = false; }, 0);
+  };
   return (
     <AppFieldFrame question={question} required={required} error={error} status={status} anchorId={anchorId}>
       {(a) => (
@@ -46,6 +56,15 @@ export function AppDateField({ question, value, onChange, onBlur, required, erro
               describedBy: `${a.describedBy} ${a.extraId}`,
             })}
             allowTextInput
+            open={open}
+            onOpenChange={(next: boolean) => {
+              if (next && skipOpen.current) {
+                skipOpen.current = false;
+                return;
+              }
+              setOpen(next);
+            }}
+            onKeyDown={onKeyDown}
             placeholder="2026-03-31"
             value={text ? fromIso(text) : null}
             formatDate={(d) => (d ? toIso(d) : '')}

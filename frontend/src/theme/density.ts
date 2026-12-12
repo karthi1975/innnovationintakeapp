@@ -20,7 +20,7 @@ export const GRID = 4;
 const u = (units: number): string => `${units * GRID}px`;
 
 /** The breakpoints, in CSS pixels. Narrow is a phone or a very small window; wide fits two columns. */
-export const BREAKPOINT = { narrow: 720, wide: 1024 } as const;
+export const BREAKPOINT = { narrow: 720, wide: 1024, paneHeight: 600 } as const;
 
 /** Media-query keys for Griffel's `makeStyles`. Written here so no screen has its own pixel number. */
 export const media = {
@@ -28,12 +28,19 @@ export const media = {
   notNarrow: `@media (min-width: ${BREAKPOINT.narrow}px)`,
   wide: `@media (min-width: ${BREAKPOINT.wide}px)`,
   belowWide: `@media (max-width: ${BREAKPOINT.wide - 1}px)`,
+  /** Two panes that scroll on their own need room: wide and tall enough (400% zoom is neither). */
+  twoPane: `@media (min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
 } as const;
 
 /** `matchMedia` queries for behaviour that cannot be done in CSS (the step bar collapsing to a menu). */
 export const mediaQuery = {
   narrow: `(max-width: ${BREAKPOINT.narrow - 1}px)`,
+  twoPane: `(min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
 } as const;
+
+/** The window height minus the header, the mock banner and the page's top and bottom padding. */
+const fillBy = (unit: 'vh' | 'dvh'): string =>
+  `calc(100${unit} - ${u(12)} - ${u(6)} - ${tokens.spacingVerticalL} - ${tokens.spacingVerticalL})`;
 
 export const density = {
   /** Gaps between things. Tokens already on the grid: 4, 8, 12, 16, 24. */
@@ -97,6 +104,8 @@ export const density = {
   },
   /** How far under the top of the window a section heading counts as "the current one" while scrolling. */
   scrollTop: u(20),
+  /** Height that fills the window under the app chrome. A Griffel fallback list: `vh` first, `dvh` where supported. */
+  fill: [fillBy('vh'), fillBy('dvh')] as string[],
   /** Sticky offset under the product header and the mock banner. */
   stickyTop: `calc(${u(12)} + ${u(6)} + ${tokens.spacingVerticalL})`,
 } as const;

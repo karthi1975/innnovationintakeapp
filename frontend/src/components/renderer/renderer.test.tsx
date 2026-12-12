@@ -9,6 +9,7 @@ import { mockDirectory } from '../../platform/mock/directory.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { DEMO_DEFINITION, DEMO_QUESTIONS, OPTIONAL_IDS } from './demo.fixture.ts';
 import { AppFormRenderer } from './AppFormRenderer.tsx';
+import type { LayoutContext } from './types.ts';
 import { FormPreview } from './FormPreview.tsx';
 
 const NO_COLOUR = { rules: { 'color-contrast': { enabled: false } } };
@@ -757,5 +758,44 @@ describe('Enter in a single-line answer box does what Continue does (paged)', ()
       await user.type(sponsor.getByRole('textbox', { name: 'Name' }), 'Zed Zimmer{Enter}');
       expect(await screen.findByRole('heading', { name: 'Check your answers before sending' })).toBeInTheDocument();
     });
+  });
+});
+
+describe('an injected layout (guided intake)', () => {
+  it('renders the given layout instead of the registry entry, with the same context', () => {
+    let seen: LayoutContext | undefined;
+    const Custom = ({ ctx }: { ctx: LayoutContext }) => {
+      seen = ctx;
+      return <div data-testid="custom-layout">{ctx.questions.map((q) => ctx.renderQuestion(q))}</div>;
+    };
+    renderWithProviders(<AppFormRenderer definition={DEMO_DEFINITION} viewId="sectioned" answers={{}} onChange={() => {}} layout={Custom} />);
+    expect(screen.getByTestId('custom-layout')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /short title/ })).toBeInTheDocument();
+    expect(seen?.view.id).toBe('sectioned');
+    expect(seen?.questions.map((q) => q.id)).toContain('q.title');
+    // the registry layout (with its section outline) is not used
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('flags a suggestion on its check row whether or not the question is answered', () => {
+    let rows: LayoutContext['checkRows'] = [];
+    const Custom = ({ ctx }: { ctx: LayoutContext }) => {
+      rows = ctx.checkRows;
+      return null;
+    };
+    renderWithProviders(
+      <AppFormRenderer
+        definition={DEMO_DEFINITION}
+        viewId="sectioned"
+        answers={{ 'q.title': 'Given' }}
+        meta={{ 'q.title': { suggestion: { text: 'A title' } }, 'q.usesAI': { suggestion: { text: 'Yes' } } }}
+        onChange={() => {}}
+        layout={Custom}
+      />,
+    );
+    const by = (id: string) => rows.find((r) => r.questionId === id);
+    expect(by('q.title')?.hasSuggestion).toBe(true); // answered, with a suggestion
+    expect(by('q.usesAI')?.hasSuggestion).toBe(true); // not answered, with a suggestion
+    expect(by('q.sponsor')?.hasSuggestion).toBe(false);
   });
 });
