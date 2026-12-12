@@ -185,3 +185,14 @@ describe('when the AI is not available nothing is lost', () => {
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 });
+
+describe('a follow-up job that ends with nothing usable says so', () => {
+  it('tells the person the AI could not make questions, and offers to try again', async () => {
+    fake.outcome = 'empty';
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Propose follow-up questions with AI' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not produce follow-up questions from this request');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});

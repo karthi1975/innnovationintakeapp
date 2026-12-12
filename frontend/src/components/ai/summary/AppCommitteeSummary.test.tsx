@@ -119,3 +119,15 @@ describe('the read-only summary on the governance page never shows a draft', () 
     await waitFor(() => expect(fake.writes()).toHaveLength(0));
   });
 });
+
+describe('a summary job that ends with nothing usable says so', () => {
+  it('tells the person the AI could not make a summary, and offers to try again', async () => {
+    fake.outcome = 'empty';
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Draft the committee summary with AI' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not produce a summary from this request');
+    expect(screen.queryByText('Draft, not confirmed')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+});

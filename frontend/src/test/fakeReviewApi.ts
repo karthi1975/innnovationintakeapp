@@ -122,9 +122,16 @@ export class FakeReviewApi {
 
   private staffResponse() {
     const waiting = this.reviews.filter((r) => r.status !== 'signedOff');
-    const reasons = [...waiting.map((r) => `${LABELS[r.domain]} has not signed off yet.`), ...(this.flags.some((f) => f.status === 'open') ? ['A domain flagged this request as misrouted. Resolve the flag first.'] : [])];
-    const act = (transitionId: string, label: string, stages: string[]) =>
-      stages.includes(this.stage) ? { transitionId, label, allowed: reasons.length === 0, reasons, reason: 'none' as const, ...(reasons.length > 0 ? { code: 'REQUIREMENT_UNMET' as const } : {}) } : { transitionId, label, allowed: false, code: 'WRONG_STAGE' as const, reasons: ['This step is not available in the current stage.'], reason: 'none' as const };
+    const baseReasons = [...waiting.map((r) => `${LABELS[r.domain]} has not signed off yet.`), ...(this.flags.some((f) => f.status === 'open') ? ['A domain flagged this request as misrouted. Resolve the flag first.'] : [])];
+    // Like the real server, "record the decision" also needs the decision and its date to be SAVED, not just typed.
+    const unsaved = [
+      ...(this.answers['gov.decision'] === undefined ? ['Answer "What was the decision?" to continue.'] : []),
+      ...(this.answers['gov.date'] === undefined ? ['Answer "When was the decision made?" to continue.'] : []),
+    ];
+    const act = (transitionId: string, label: string, stages: string[]) => {
+      const reasons = [...baseReasons, ...(transitionId === 'recordDecision' ? unsaved : [])];
+      return stages.includes(this.stage) ? { transitionId, label, allowed: reasons.length === 0, reasons, reason: 'none' as const, ...(reasons.length > 0 ? { code: 'REQUIREMENT_UNMET' as const } : {}) } : { transitionId, label, allowed: false, code: 'WRONG_STAGE' as const, reasons: ['This step is not available in the current stage.'], reason: 'none' as const };
+    };
     return {
       audience: 'staff', version: this.version, definitionVersion: 1, editableViewIds: this.stage === 'governance' ? ['governanceDecision'] : [],
       actions: [act('toGovernance', 'Send to governance', ['domainReview']), act('recordDecision', 'Record decision', ['governance'])],

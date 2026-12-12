@@ -1,0 +1,34 @@
+import type { TransitionAction } from '@intake/shared/api/submissions';
+import type { Transition } from '@intake/shared/definitions/types';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { AppWorkspaceSteps } from './AppWorkspaceSteps.tsx';
+
+const wrong = (transitionId: string, label: string): TransitionAction => ({ transitionId, label, allowed: false, code: 'WRONG_STAGE', reasons: ['This step is not available in the current stage.'], reason: 'none' });
+const reopen: TransitionAction = { transitionId: 'reopen', label: 'Reopen', allowed: true, reasons: [], reason: 'required' };
+const spec = { id: 'reopen', label: 'Reopen', reason: 'required', reasonVisibleToSubmitter: true, undoable: false } as unknown as Transition;
+
+const show = (actions: TransitionAction[], onRun = vi.fn().mockResolvedValue(undefined)) =>
+  render(<AppWorkspaceSteps requestName="INN-1" actions={actions} transitions={[spec]} onRun={onRun} describeError={String} onDirectError={vi.fn()} />);
+
+describe('every step the server allows is offered', () => {
+  it('offers Reopen on a decided request, asks for a reason and tells the submitter will see it', async () => {
+    const user = userEvent.setup();
+    const onRun = vi.fn().mockResolvedValue(undefined);
+    show([wrong('startAssessment', 'Start assessment'), reopen], onRun);
+    expect(screen.queryByText('There is no step to take from here.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Reopen/ }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('The submitter will see this.')).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('textbox'), 'New facts came in.');
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen INN-1' }));
+    await waitFor(() => expect(onRun).toHaveBeenCalledWith(reopen, 'New facts came in.'));
+  });
+
+  it('shows a future allowed step it has never heard of, but not steps that need another screen', () => {
+    show([{ transitionId: 'brandNew', label: 'Brand new step', allowed: true, reasons: [], reason: 'none' }, { transitionId: 'toGovernance', label: 'Send to governance', allowed: true, reasons: [], reason: 'none' }]);
+    expect(screen.getByRole('button', { name: 'Brand new step' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /governance/ })).toBeNull();
+  });
+});

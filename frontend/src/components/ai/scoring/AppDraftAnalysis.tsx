@@ -241,7 +241,7 @@ function Loaded({ submissionId, domain, data, requestName }: { submissionId: str
             {askBlocked ? <AppReasons id={`${uid}-ask`} reasons={data.request.reasons} fold={3} lead="Not yet:" /> : null}
           </div>
         ) : null}
-        <AppDraftJobStatus state={job.state} what={`the score for ${label}`} onRetry={job.start} />
+        <AppDraftJobStatus state={job.state} what={`the score for ${label}`} onRetry={job.start} none="The AI could not produce a score from this request." />
       </div>
     </AppPanel>
   );

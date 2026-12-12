@@ -22,7 +22,7 @@ import { endpoints } from '../config/api.ts';
 import { get, post } from './api.ts';
 import { toApiFailure } from './submissionService.ts';
 
-export type AiJobStatus = { state: 'working' } | { state: 'done' } | { state: 'failed'; cause: string };
+export type AiJobStatus = { state: 'working' } | { state: 'done'; kept?: number } | { state: 'failed'; cause: string };
 
 export interface AiSuggestion {
   id: string;
@@ -82,7 +82,7 @@ const STATUS: Record<AiSuggestionResponse['status'], AiSuggestion['status']> = {
 /** Where any AI job is up to (prefill, or a staff task). A `failed` job carries the cause in words. */
 export async function readJobStatus(submissionId: string, jobId: string): Promise<AiJobStatus> {
   const job = await get<AiJobResponse>(endpoints.aiJob(submissionId, jobId));
-  if (job.status === 'succeeded') return { state: 'done' };
+  if (job.status === 'succeeded') return job.suggestionCount === undefined ? { state: 'done' } : { state: 'done', kept: job.suggestionCount };
   if (job.status === 'failed') return { state: 'failed', cause: job.cause ?? (job.errorCode ? aiErrorMessage(job.errorCode) : AI_ERROR_MESSAGES.unavailable) };
   return { state: 'working' };
 }

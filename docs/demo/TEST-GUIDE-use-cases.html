@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Innovation Intake: use-case test guide</title>
+<style>
+  @page { size: Letter; margin: 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.42 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1b1b1b; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 4pt; color: #890000; }
+  h2 { font-size: 14pt; margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 2px solid #be0000; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+  p { margin: 4pt 0; }
+  ul, ol { margin: 3pt 0 3pt 16pt; padding: 0; }
+  li { margin: 1.5pt 0; }
+  code { font: 9.5pt Menlo, Consolas, monospace; background: #f3f3f3; padding: 0 3px; border-radius: 3px; }
+  pre { font: 9.5pt/1.35 Menlo, Consolas, monospace; background: #f3f3f3; padding: 6pt 8pt; border-radius: 4px; margin: 4pt 0; }
+  table { border-collapse: collapse; width: 100%; margin: 5pt 0; font-size: 9.6pt; }
+  th, td { border: 1px solid #cfcfcf; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+  th { background: #f1e9e9; }
+  .uc { border: 1px solid #cfcfcf; border-left: 4px solid #be0000; border-radius: 4px; padding: 5pt 8pt; margin: 7pt 0; break-inside: avoid; }
+  .uc h4 { margin: 0 0 2pt; font-size: 10.8pt; }
+  .meta { color: #555; font-size: 9.3pt; margin: 0 0 3pt; }
+  .exp { background: #f0f7f0; border-radius: 3px; padding: 3pt 6pt; margin-top: 3pt; }
+  .exp b { color: #1e5e1e; }
+  .note { background: #fff7e0; border: 1px solid #e6c65c; border-radius: 4px; padding: 5pt 8pt; margin: 6pt 0; break-inside: avoid; }
+  .tag { display: inline-block; font-size: 8.3pt; border: 1px solid #999; border-radius: 8px; padding: 0 5px; margin-left: 4px; color: #444; }
+  .ai { border-color: #7a4fb5; color: #5b2f99; }
+  .small { font-size: 9.2pt; color: #444; }
+  .flow { font: 9.6pt Menlo, monospace; background: #f7f7f7; border: 1px solid #ddd; border-radius: 4px; padding: 6pt 8pt; white-space: pre; }
+</style>
+</head>
+<body>
+
+<h1>Innovation Intake: use-case test guide</h1>
+<p class="small">Local mock build. Every person, request, file and IT-domain set-up in it is made up. Written 2026-12-12.</p>
+
+<p>This guide lets you test every path of the workflow and see how the system fits together. Each use case says who to act as, what to do, and what you should see. Use-case numbers map to the sample paths (P01 to P38) listed on the <b>Test controls</b> page of the app.</p>
+
+<h2>1. Start it</h2>
+<p>Docker Desktop must be running.</p>
+<pre>cd <project folder>
+npm run local:reset     # fresh sample data: wipes anything typed while testing
+npm run local           # app: http://127.0.0.1:5173   Ctrl-C stops it</pre>
+<ul>
+  <li><b>Reset before a test round.</b> Many use cases change a sample request (sign it off, decide it). The reset puts every path back to its start.</li>
+  <li>If a port is in use, an earlier copy is still running. Stop it first.</li>
+  <li>If AI says it is not set up, run <code>npm run local:secrets</code> once, then start again.</li>
+  <li>Use Chrome, window at least 1400 px wide.</li>
+</ul>
+
+<h2>2. How the system works</h2>
+<div class="flow">Draft ─▶ With a business analyst ─▶ Being assessed ─▶ In domain review ─▶ With governance ─▶ Decided
+            │        ▲                │                      │
+            ▼        │                ▼                      ▼
+      Waiting for you (more info)   Back to triage      Back to assessment
+            │
+   Disqualify ─▶ Not taken forward          Withdraw (submitter) ─▶ Withdrawn
+   Reopen (administrator): Decided or Not taken forward ─▶ Being assessed</div>
+<table>
+  <tr><th style="width:21%">Stage</th><th style="width:17%">Who acts</th><th>What happens</th></tr>
+  <tr><td>Draft</td><td>Submitter</td><td>Answers 8 short questions, by form or by describing the idea and letting AI draft the answers. Can attach files.</td></tr>
+  <tr><td>With a business analyst (triage, round 2)</td><td>Analyst</td><td>Takes the request, confirms answers carried over from the submitter, answers the qualifying questions. May ask the submitter for more information, or disqualify with a reason.</td></tr>
+  <tr><td>Being assessed (round 3)</td><td>Analyst</td><td>Answers the assessment questions and the routing facts. The routing facts decide which IT domains review the request. Innovation is decided by hand. The analyst confirms the routing, then sends to domain review.</td></tr>
+  <tr><td>In domain review</td><td>One reviewer per routed IT domain</td><td>Each reviewer reads the request, completes what their IT domain needs, may confirm an AI-drafted score, and signs off. A reviewer may flag the routing as a mistake.</td></tr>
+  <tr><td>With governance</td><td>Analyst</td><td>Sent once every routed IT domain has signed off and nothing blocks. The analyst records the governance body's decision.</td></tr>
+  <tr><td>Decided</td><td>Nobody</td><td>Approved, approved with conditions, deferred or declined. The submitter reads the decision. An administrator can reopen.</td></tr>
+</table>
+
+<h3>What an IT domain needs</h3>
+<p>Each IT domain can have requirements that must be met before it signs off, or before the request goes to governance. There are four kinds:</p>
+<table>
+  <tr><th style="width:22%">Kind</th><th style="width:26%">Sample in this build</th><th>How it is completed</th></tr>
+  <tr><td>Questions</td><td>EDW intake questions (Data); Lean Business Case questions (Applications / Portfolio)</td><td>The responsible people answer them. Questions answered by both the submitter and staff save for everyone at once.</td></tr>
+  <tr><td>Document we produce</td><td>Lean Business Case document</td><td>Built from answers already given. Each issue is a numbered version. If an answer changes afterwards it shows "Out of date" and can be issued again.</td></tr>
+  <tr><td>Document to attach</td><td>HECVAT (vendor security workbook)</td><td>Upload the file and record its result; or record that it is kept outside the app; or waive it with a reason.</td></tr>
+  <tr><td>Form in another system</td><td>Inherent Risk Questionnaire (IRQ)</td><td>The app does not ask the form. It shows the answers to copy across and tracks the status until Completed.</td></tr>
+</table>
+<div class="note"><b>Sample set-up, not decisions.</b> Every IT-domain requirement carries a yellow "SAMPLE SET-UP — not a decision" label. Who answers, when it opens, what it blocks and what the submitter sees are made-up values so the paths can be tested. The real values are still open questions (O-19 to O-32). The scoring rubric is also a sample ("SAMPLE RUBRIC — not for decisions").</div>
+
+<h3>Rules that hold everywhere</h3>
+<ul>
+  <li>AI only suggests. Nothing AI writes counts until a person accepts or confirms it. The sample data holds no ready-made AI answers except where labelled as a sample draft.</li>
+  <li>Staff answers are private to the team until the analyst marks them answered.</li>
+  <li>Every refusal says why, in words, next to the button ("Not yet: …", "Sign-off is blocked: …").</li>
+  <li>The app sends no email. What a person must do appears under "Waiting for you".</li>
+  <li>"Do not enter patient details" is shown wherever text is typed.</li>
+</ul>
+
+<h2>3. People you can act as</h2>
+<p>Open the app and pick a person, or press <b>Switch person</b> in the yellow banner. No password is asked.</p>
+<table>
+  <tr><th style="width:20%">Person</th><th style="width:22%">Role</th><th>Use for</th></tr>
+  <tr><td>Sam Ortiz</td><td>Submitter</td><td>Requests at every stage</td></tr>
+  <tr><td>Jamie Doe</td><td>Submitter</td><td>A draft to finish; decided requests</td></tr>
+  <tr><td>Noor Haddad</td><td>Submitter</td><td>No requests: empty screens and a first request</td></tr>
+  <tr><td>Bea Lin</td><td>Business analyst</td><td>Most analyst paths; requests are assigned to Bea</td></tr>
+  <tr><td>Ana Shah</td><td>Business analyst</td><td>Second analyst: assignment and refused actions</td></tr>
+  <tr><td>Dana Cho, Cal Reyes, Lena Fox, Art Nakamura, Dev Patel, Pia Olsen, Ira Quinn, Rae Kim, Lee Ortiz</td><td>Reviewer</td><td>Security, Compliance, Legal, Architecture, Data, Applications / Portfolio, Innovation, AI, Project Management (in that order)</td></tr>
+  <tr><td>Mo Tanaka</td><td>Reviewer</td><td>Holds two IT domains: Security and Compliance</td></tr>
+  <tr><td>Ada Park</td><td>Administrator</td><td>Request types and questions; reopen</td></tr>
+</table>
+
+<h2>4. How to run a use case</h2>
+<ol>
+  <li>Press <b>Test controls</b> in the yellow banner.</li>
+  <li>Under "Jump to a sample path", find the path number given in the use case and press its <b>Open as …</b> link. It switches to the right person and opens the right screen.</li>
+  <li>Follow the steps. Compare with "You should see".</li>
+</ol>
+<p>The same page holds the failure switches (section 12) and shows whether the AI key was found.</p>
+<p><span class="tag ai">AI</span> marks a use case that makes a real AI call to the University's HIPAA endpoint. It needs the key and sends only the made-up sample text.</p>
+
+<h2>5. Submitter</h2>
+
+<div class="uc"><h4>UC-01 First request, by form</h4>
+<p class="meta">Path P01 · Noor Haddad</p>
+<ol><li>Press <b>Start the questions</b>.</li><li>Answer each step and press <b>Continue</b>. Choose "Yes" for AI to see the extra question appear.</li><li>On <b>Check</b>, read the answers and send.</li></ol>
+<div class="exp"><b>You should see:</b> 8 steps (Title, Problem, Description, Who benefits, Sponsor, AI, In your words, Check). Answers save as you go. After sending, the request shows on Home as "With a business analyst" with a reference INN-2026-….</div></div>
+
+<div class="uc"><h4>UC-02 First request, AI drafts the answers <span class="tag ai">AI</span></h4>
+<p class="meta">Path P02 · Noor Haddad</p>
+<ol><li>Press <b>Describe my idea</b>.</li><li>Write a few sentences about a made-up idea. Ask AI to draft.</li><li>Accept, change or reject each suggestion. Send.</li></ol>
+<div class="exp"><b>You should see:</b> suggestions beside each question, each marked as from AI. Nothing is filled in until you accept it. Questions AI could not answer stay empty.</div></div>
+
+<div class="uc"><h4>UC-03 Empty screens</h4>
+<p class="meta">Path P03 · Noor Haddad</p>
+<div class="exp"><b>You should see:</b> "Nothing is waiting for you." and "You have not sent in any requests yet." NPP, AI and EDW request types show "Not available yet."</div></div>
+
+<div class="uc"><h4>UC-04 Resume a draft</h4>
+<p class="meta">Path P04 · Sam Ortiz · "Voice notes for nursing shift handoff"</p>
+<ol><li>Answer "Who would benefit from this idea?" and press <b>Continue</b>.</li><li>Press <b>Save and finish later</b>, then open it again from Home.</li></ol>
+<div class="exp"><b>You should see:</b> it opens at step 4 of 8 with steps 1 to 3 ticked. Home lists the draft under "Waiting for you" with the question it stopped at.</div></div>
+
+<div class="uc"><h4>UC-05 A conditional question</h4>
+<p class="meta">Path P05 · Jamie Doe · "Sorting patient portal messages by topic"</p>
+<ol><li>The AI step shows "Yes" chosen and "What would the AI do in this idea?" empty. Try <b>Continue</b>.</li><li>Change the answer to "No".</li></ol>
+<div class="exp"><b>You should see:</b> it will not continue while the required answer is empty. With "No", the follow-up question disappears.</div></div>
+
+<div class="uc"><h4>UC-06 Answer the analyst's questions</h4>
+<p class="meta">Path P06 · Sam Ortiz · "Linen cart tracking tags"</p>
+<ol><li>Read the question from Bea Lin and the answer she asked you to look at again.</li><li>Type a response, <b>Continue</b>, check, send.</li></ol>
+<div class="exp"><b>You should see:</b> two steps (Your response, Check). After sending, the request leaves "Waiting for you" and goes back to the analyst.</div></div>
+
+<div class="uc"><h4>UC-07 Attach a file</h4>
+<p class="meta">Path P07 · Sam Ortiz · "Voice notes for nursing shift handoff"</p>
+<ol><li>Open <b>Files (1)</b> under the question.</li><li>Press <b>Choose a file</b> and pick a small PDF, Word, Excel, PowerPoint, image, text or CSV file with no real information in it.</li><li>Wait about 3 seconds, then press <b>Download</b>.</li></ol>
+<div class="exp"><b>You should see:</b> the file shows "being checked", then "No virus found by the sample check (local only, not a real scanner)". Download works only after the check. The one sample file already there is clean.</div></div>
+
+<div class="uc"><h4>UC-08 A withdrawn request</h4>
+<p class="meta">Path P08 · Sam Ortiz · "Lobby music playlist scheduler"</p>
+<div class="exp"><b>You should see:</b> status "Withdrawn", the reason Sam gave, and "Nothing more happens." Nothing can be edited.</div></div>
+
+<div class="uc"><h4>UC-09 Read a decision (four outcomes)</h4>
+<p class="meta">Paths P21, P23 (Sam Ortiz) · P22, P24 (Jamie Doe)</p>
+<table><tr><th>Path</th><th>Request</th><th>Decision shown</th></tr>
+<tr><td>P21</td><td>Staff recognition nomination page</td><td>Approved with conditions, and the conditions text</td></tr>
+<tr><td>P22</td><td>Overnight printing service for forms</td><td>Declined</td></tr>
+<tr><td>P23</td><td>Badge reader for the supply room</td><td>Approved</td></tr>
+<tr><td>P24</td><td>Meeting room booking screens</td><td>Deferred</td></tr></table>
+<div class="exp"><b>You should see:</b> the governance body, the decision and its date; every stage ticked; each IT domain's sign-off with the reviewer's comment; a History list. Press <b>Export to PDF</b> for a copy (section 11).</div></div>
+
+<div class="uc"><h4>UC-10 Questions the submitter and analyst share</h4>
+<p class="meta">Path P33 · Sam Ortiz · "Gift shop online orders"</p>
+<ol><li>Under "Needed from you", open <b>Work on Lean Business Case questions</b>.</li><li>Type an answer and click outside the box.</li><li>Switch to Bea Lin, open the same request (Work queue), tab <b>IT domain needs</b>, open the same card.</li></ol>
+<div class="exp"><b>You should see:</b> Sam's answer already there for Bea, with no "mark answered" step. An answer Bea saves shows for Sam the same way. Earlier answers appear read-only under "From your request".</div></div>
+
+<h2>6. Business analyst: triage and assessment</h2>
+
+<div class="uc"><h4>UC-11 Take a request and assign it</h4>
+<p class="meta">Path P10 · Bea Lin · "Wayfinding kiosk for the east tower"</p>
+<ol><li>Press <b>Assign to me</b>.</li><li>Under "Carried forward from the submitter", press <b>Confirm</b> on each, or <b>Confirm all 2</b>.</li><li>Switch to Ana Shah and open the same request.</li></ol>
+<div class="exp"><b>You should see:</b> "Assigned to you" for Bea. Carried answers are proposals until confirmed. "Start assessment" says how many things are left to finish. Ana sees it assigned to Bea.</div></div>
+
+<div class="uc"><h4>UC-12 Round 2, mark answers, ask for more information</h4>
+<p class="meta">Path P11 · Bea Lin · "Prior-authorization status board"</p>
+<ol><li>Confirm the three carried answers.</li><li>Press <b>Mark all answered</b> ("4 answers are not yet visible to the submitter").</li><li>Press <b>Request more information…</b>, write a question, send.</li></ol>
+<div class="exp"><b>You should see:</b> answers show "Visible to the submitter" once marked. After the request for information, Sam Ortiz finds it under "Waiting for you" (then run it as UC-06).</div></div>
+
+<div class="uc"><h4>UC-13 Assess and route <span class="tag ai">AI</span> optional</h4>
+<p class="meta">Path P12 · Bea Lin · "Sepsis alert tuning assistant"</p>
+<ol><li>Confirm the last carried answer.</li><li>In <b>Routing</b>, read why each IT domain is routed or not. Each reason quotes the routing fact behind it.</li><li>Innovation "Needs your decision": press <b>Route to Innovation…</b> or <b>Do not route to Innovation…</b> and give a reason.</li><li>Try <b>Add …</b> or <b>Remove …</b> on one IT domain, with a reason.</li><li>Press <b>Confirm routing</b>, then <b>Send to domain review</b>.</li></ol>
+<div class="exp"><b>You should see:</b> "Send to domain review" is unavailable until everything listed is finished. Project Management is decided last, from how many other IT domains are routed and the hours. After sending, each routed reviewer finds the request in their queue.</div></div>
+
+<div class="uc"><h4>UC-14 Undo a disqualification</h4>
+<p class="meta">Path P09 · Bea Lin · "Personal parking space reservations"</p>
+<ol><li>Press <b>Undo Disqualify…</b>, give a reason, confirm.</li><li>Reset, then open the same request as Ana Shah and try.</li></ol>
+<div class="exp"><b>You should see:</b> for Bea, the request returns to the stage it was in. For Ana the undo is refused: only the analyst who disqualified can undo, and only until something else happens.</div></div>
+
+<div class="uc"><h4>UC-15 Other analyst steps to try</h4>
+<p class="meta">Any request in "With a business analyst" or "Being assessed" · Bea Lin</p>
+<ul><li><b>Disqualify…</b> needs a reason; the submitter sees "Not taken forward" and the reason.</li><li><b>Back to triage…</b> (from assessment) needs a reason.</li><li>The Work queue lists every request, its stage and who has it.</li></ul></div>
+
+<h2>7. Domain reviewer</h2>
+
+<div class="uc"><h4>UC-16 Sign off, or take the review first</h4>
+<p class="meta">Path P13 · Dana Cho (Security) · "Visitor badge printing for the east lobby"</p>
+<ol><li>Read "Why Security was asked" and open the request sections.</li><li>Press <b>Assign to me</b>.</li><li>Tick "I have reviewed this request and sign off for Security", add a comment, press <b>Sign off for Security</b>.</li><li>Press <b>Withdraw sign-off…</b> and give a reason.</li></ol>
+<div class="exp"><b>You should see:</b> "Signed off by Dana Cho" with the date. The comment is visible to the submitter. Other IT domains are listed read-only. The sign-off can be withdrawn, with a reason, until the decision is recorded.</div></div>
+
+<div class="uc"><h4>UC-17 Confirm, edit or reject an AI draft score</h4>
+<p class="meta">Path P13 · Dana Cho · same request</p>
+<ol><li>In "Draft score", read each criterion, its score, its reason and the quote from the request.</li><li>Press <b>Confirm score</b>; or <b>Edit…</b>, change a value and confirm; or <b>Reject</b>.</li></ol>
+<div class="exp"><b>You should see:</b> "Draft, not confirmed" until a Security reviewer confirms. An edited score says "Edited by the reviewer from the AI draft". Only confirmed scores appear on the governance screen. This sample draft is stored sample data, labelled as such.</div></div>
+
+<div class="uc"><h4>UC-18 Ask AI for a draft score <span class="tag ai">AI</span></h4>
+<p class="meta">Path P27 or P28 · the reviewer · "Supply reorder dashboard"</p>
+<ol><li>Press <b>Draft a score for … with AI</b> and wait.</li></ol>
+<div class="exp"><b>You should see:</b> a working state, then either a draft score to check, or a plain message that AI could not produce a score from this request. AI drops any criterion whose quote it cannot find in the request, so "no score" is a correct outcome on thin sample text.</div></div>
+
+<div class="uc"><h4>UC-19 A reviewer with two IT domains</h4>
+<p class="meta">Path P14 · Mo Tanaka · same request as UC-16</p>
+<div class="exp"><b>You should see:</b> Mo can open the Security review and the Compliance review of the same request and sign each separately. The Domain queue shows both.</div></div>
+
+<div class="uc"><h4>UC-20 Review again after answers changed</h4>
+<p class="meta">Path P20 · Dana Cho · "Lost-and-found log"</p>
+<div class="exp"><b>You should see:</b> status "Needs another look": answers changed after Security signed, so the earlier sign-off no longer counts. Sign off again to clear it.</div></div>
+
+<div class="uc"><h4>UC-21 Flag a routing mistake, and resolve it</h4>
+<p class="meta">Flag: any reviewer, button <b>Flag as misrouted…</b> · Resolve: path P16 · Bea Lin · "Shift swap request board"</p>
+<ol><li>As Bea, read the red notice: Compliance was flagged by Cal Reyes, with his reason.</li><li>Press <b>Keep Compliance…</b> or <b>Remove Compliance…</b> and give a reason.</li><li>Before resolving, open the request as Sam Ortiz.</li></ol>
+<div class="exp"><b>You should see:</b> governance waits while a flag is open. The submitter cannot see an open flag. After "Remove", Compliance no longer needs to sign.</div></div>
+
+<h2>8. What an IT domain needs</h2>
+
+<div class="uc"><h4>UC-22 Sign-off blocked by a form in another system (IRQ)</h4>
+<p class="meta">Path P27 · Dana Cho · "Supply reorder dashboard"</p>
+<ol><li>Read "Sign-off is blocked: Security sign-off needs: Inherent Risk Questionnaire (IRQ) completed".</li><li>Open <b>Work on Inherent Risk Questionnaire (IRQ)</b>. Use <b>Copy</b> beside an answer, or <b>Copy all</b>.</li><li>Under "Where it stands" choose <b>Completed</b> and press <b>Save status</b>.</li><li>Tick the sign-off box and sign off.</li></ol>
+<div class="exp"><b>You should see:</b> answers already given, ready to paste into the other system; some say "Pick the matching option yourself". After Completed, the card shows "Complete" and the sign-off opens. The HECVAT shows "Not needed" because this request has no agreement.</div></div>
+
+<div class="uc"><h4>UC-23 Track the IRQ after the decision</h4>
+<p class="meta">Path P26 · Dana Cho · "Badge reader for the supply room"</p>
+<div class="exp"><b>You should see:</b> the request is Decided and the review is closed, but the IRQ status ("In review") can still be updated with a request number, a link and notes.</div></div>
+
+<div class="uc"><h4>UC-24 Sign-off blocked by unanswered questions (EDW intake)</h4>
+<p class="meta">Paths P37 then P28 · Dev Patel (Data) · "Supply reorder dashboard"</p>
+<ol><li>Read "Data sign-off needs: EDW intake questions answered".</li><li>Open <b>Work on EDW intake questions</b>. Answer the three required questions. Answering "Yes" to "Do you need data?" reveals more questions; answer the required ones.</li><li>Press <b>Mark answered</b>.</li><li>Sign off for Data.</li></ol>
+<div class="exp"><b>You should see:</b> the card moves from "Not started" to "In progress" to "Complete". The sign-off opens only at "Complete". A note says which answers the submitter sees as soon as they are saved.</div></div>
+
+<div class="uc"><h4>UC-25 Governance refused until a HECVAT is attached</h4>
+<p class="meta">Paths P30 then P29 · Bea Lin · "Vendor invoice portal", then "Vendor scheduling app"</p>
+<ol><li>P30: open <b>Files</b> and download the clean sample HECVAT.</li><li>P29: tab <b>IT domain needs</b>, card "HECVAT for Security", <b>Choose a file</b>, pick the downloaded workbook (Excel only).</li><li>After the virus check, record the result. The outcome is required.</li><li>Open <b>Sign-offs and governance</b> and send to governance.</li></ol>
+<div class="exp"><b>You should see:</b> before the upload, "Send to governance needs: HECVAT for Security attached and its result recorded". One upload serves every IT domain that needs the HECVAT. Recording a result after Security signed makes Security "Needs another look".</div></div>
+
+<div class="uc"><h4>UC-26 HECVAT attached but result missing</h4>
+<p class="meta">Path P38 · Bea Lin · "Vendor appointment kiosk"</p>
+<ol><li>Try <b>Send to governance</b>.</li><li>Go back to the request, tab <b>IT domain needs</b>, record the HECVAT result.</li><li>Send to governance again.</li></ol>
+<div class="exp"><b>You should see:</b> every IT domain has signed, yet governance is refused until the result is recorded.</div></div>
+
+<div class="uc"><h4>UC-27 Waive a HECVAT</h4>
+<p class="meta">Path P31 · Bea Lin · "Vendor survey tool"</p>
+<ol><li>Tab <b>IT domain needs</b>, card "HECVAT for Security": it is already waived in the sample. Read who waived it, when and why.</li><li>Press <b>Undo the waiver…</b>, then <b>Waive…</b> again with your own reason.</li><li>Open the request as Sam Ortiz.</li></ol>
+<div class="exp"><b>You should see:</b> the card shows "Waived" with the person, the date and the reason. A waived requirement no longer blocks. The submitter sees the status only, never the reason.</div></div>
+
+<div class="uc"><h4>UC-28 A HECVAT kept outside the app</h4>
+<p class="meta">Path P32 · Bea Lin · "Courier tracking service"</p>
+<ol><li>Tab <b>IT domain needs</b>, card "HECVAT for Security": read the line "Kept outside the app: …" with the made-up location.</li><li>On Test controls set <b>Uploads</b> to Off and reopen the card.</li></ol>
+<div class="exp"><b>You should see:</b> a recorded location stands in for the file, so no upload is needed for this requirement. With uploads off, "Choose a file" is not offered and the card says why. Turn the switch back on afterwards.</div></div>
+
+<div class="uc"><h4>UC-29 Issue the Lean Business Case again</h4>
+<p class="meta">Path P34 · Bea Lin · "Volunteer roster app"</p>
+<ol><li>Tab <b>IT domain needs</b>, card "Lean Business Case document": status "Out of date".</li><li>Open the card, press <b>Show version 1</b>, then <b>Issue again as version 2</b>.</li></ol>
+<div class="exp"><b>You should see:</b> a notice that answers changed since version 1. After issuing, version 2 is current and version 1 is kept.</div></div>
+
+<div class="uc"><h4>UC-30 A blocked file, and files from staff</h4>
+<p class="meta">Path P15 · Bea Lin · "Visitor badge printing for the east lobby"</p>
+<ol><li>Scroll the right-hand column to <b>Files (3)</b> and open it.</li><li>To make another blocked file: Test controls, <b>Virus check</b>, "Block the next upload", then upload any file.</li></ol>
+<div class="exp"><b>You should see:</b> two clean files (one from the analyst, one from the Security reviewer) with Download, and one "Blocked by the sample virus check. The file was deleted." with no Download. The upload note says whether the submitter will see the file.</div></div>
+
+<h2>9. Governance and decision</h2>
+
+<div class="uc"><h4>UC-31 Governance refused while a sign-off is missing</h4>
+<p class="meta">Path P17 · Bea Lin · "Visitor badge printing for the east lobby"</p>
+<div class="exp"><b>You should see:</b> "Governance is blocked. Waiting for AI, Compliance, Project Management and Security." Confirmed scores from AI and Compliance are listed; unconfirmed ones say "no confirmed score yet". The send button is unavailable and says why.</div></div>
+
+<div class="uc"><h4>UC-32 Send an all-signed request to governance</h4>
+<p class="meta">Path P18 · Bea Lin · "Equipment loan tracking tool"</p>
+<ol><li>Open <b>Sign-offs and governance</b>.</li><li>Choose the governance body (DEC, EAC, TISG, AAC or DG) and press <b>Send to governance</b>.</li><li>Variation, before sending: act as a reviewer and withdraw a sign-off with a reason; governance is then refused again.</li></ol>
+<div class="exp"><b>You should see:</b> "Every IT domain has signed off." After sending, the stage is "With governance" and the screen offers "Record the decision".</div></div>
+
+<div class="uc"><h4>UC-33 Committee summary and follow-up questions <span class="tag ai">AI</span></h4>
+<p class="meta">Path P12 · Bea Lin · "Sepsis alert tuning assistant" · tabs <b>Follow-ups</b> and <b>Summary</b> on the analyst's request screen</p>
+<ol><li>Tab <b>Follow-ups</b>: press <b>Propose follow-up questions with AI</b> (up to 5 at a time). Approve, edit or withdraw each; send the approved ones with <b>Request more information…</b>.</li><li>Tab <b>Summary</b>, where offered: ask AI to draft the summary for the committee; read it; confirm, edit or reject.</li></ol>
+<div class="exp"><b>You should see:</b> only a confirmed summary appears on the governance screen ("A draft is not shown here"). The submitter can answer each follow-up or say they cannot answer. A confirmed score or summary is flagged as outdated when answers change afterwards.</div></div>
+
+<div class="uc"><h4>UC-34 Record the decision</h4>
+<p class="meta">Path P19 · Bea Lin · "Parking permit renewal form"</p>
+<ol><li>Under "Record the decision", choose the decision. "Approved with conditions" asks for the conditions.</li><li>Type the date as year-month-day, for example 2026-12-11, or pick it from the calendar.</li><li>Press <b>Record decision</b>.</li><li>Open the request as Jamie Doe.</li></ol>
+<div class="exp"><b>You should see:</b> the stage becomes "Decided", every domain review closes, and the submitter sees the body, the decision, any conditions and the date.</div></div>
+
+<div class="uc"><h4>UC-35 Reopen a decided request</h4>
+<p class="meta">Path P25 · Ada Park · "Staff recognition nomination page"</p>
+<ol><li>In "Next steps" press <b>Reopen…</b> and give a reason.</li></ol>
+<div class="exp"><b>You should see:</b> the request returns to "Being assessed". The submitter can read the reason. Only an administrator can reopen. The administrator also sees <b>Move to another version…</b> for a request.</div></div>
+
+<h2>10. Administrator</h2>
+
+<div class="uc"><h4>UC-36 Edit the request type and publish</h4>
+<p class="meta">Path P35 · Ada Park · Request types, Innovation</p>
+<ol><li>Search for a question on the left and open it. Change its wording.</li><li>Use <b>Preview</b> on the right to walk the form with sample answers.</li><li>Open <b>Checks</b> (errors and warnings) and <b>Changes</b>.</li><li>Open an IT domain and one of its requirements: settings that nobody has decided show a "Not decided" badge.</li><li>Press <b>Publish…</b>. Or <b>Discard draft…</b>.</li></ol>
+<div class="exp"><b>You should see:</b> a draft made from version 2 with 2 changes already in it. Publishing is refused while Checks has errors. Sample set-up shows as warnings, never errors. A published change applies only to requests started afterwards. <b>Version history</b> lists every version.</div></div>
+
+<h2>11. Export to PDF</h2>
+<div class="uc"><h4>UC-37 Export a request</h4>
+<p class="meta">Any request · submitter, analyst or administrator · button <b>Export to PDF</b></p>
+<div class="exp"><b>You should see:</b> a PDF of the request as that person is allowed to see it: a submitter's copy holds no private staff answers or waiver reasons. Each export is written to the audit record before the file is made.</div></div>
+
+<h2>12. Failure switches</h2>
+<p>Path P36, any person. The switches only pretend, on this computer. <b>Turn all off</b> clears them; so does restarting the app.</p>
+<table>
+  <tr><th style="width:15%">Switch</th><th style="width:27%">Setting</th><th>Then try, and you should see</th></tr>
+  <tr><td rowspan="6">AI</td><td>Slow (20 s)</td><td>Any AI button: a waiting state, then the real answer.</td></tr>
+  <tr><td>Times out (95 s)</td><td>The job stops and the screen says AI took too long. Nothing is filled in.</td></tr>
+  <tr><td>Unavailable</td><td>The screen says AI is unavailable and offers to carry on by hand.</td></tr>
+  <tr><td>Rate limited</td><td>The screen says to try again shortly.</td></tr>
+  <tr><td>Unusable output</td><td>The screen says AI gave nothing usable. No made-up content appears.</td></tr>
+  <tr><td>Not configured</td><td>AI buttons explain that AI is not set up, as on a machine without the key.</td></tr>
+  <tr><td rowspan="3">Virus check</td><td>Slow (60 s)</td><td>An uploaded file stays "being checked"; Download is not offered meanwhile.</td></tr>
+  <tr><td>Not answering</td><td>The file stays unchecked. After two minutes the list stops refreshing and says so.</td></tr>
+  <tr><td>Block the next upload</td><td>The next file is blocked and deleted (as in UC-30). The one after is normal.</td></tr>
+  <tr><td>Uploads</td><td>Off</td><td>No upload is offered anywhere; cards say why (UC-28).</td></tr>
+  <tr><td>Scoring</td><td>Off</td><td>"Draft a score" is refused: the rubric is not approved, as in a deployed stage.</td></tr>
+  <tr><td>Directory</td><td>Down (this browser only)</td><td>The sponsor question still accepts a typed name, marked "Not checked against the directory".</td></tr>
+</table>
+
+<h2>13. One full journey, start to finish</h2>
+<p>About 20 minutes after a reset. It touches every stage with one new request.</p>
+<ol>
+  <li><b>Noor Haddad</b>: send a new request by form (UC-01). Say "No" to AI and PHI.</li>
+  <li><b>Bea Lin</b>: Work queue, open it, <b>Assign to me</b>, confirm carried answers, answer round 2, <b>Mark all answered</b>, <b>Start assessment</b>.</li>
+  <li><b>Bea Lin</b>: answer round 3 and the routing facts. Say the work is not within an existing service (routes Security) and reads non-public data (routes Data). Decide Innovation by hand. <b>Confirm routing</b>, <b>Send to domain review</b>.</li>
+  <li><b>Dana Cho</b>: Domain queue, open it, complete the IRQ status (UC-22), sign off.</li>
+  <li><b>Dev Patel</b>: answer the EDW intake questions (UC-24), sign off.</li>
+  <li><b>Lee Ortiz</b> (Project Management, routed when two other IT domains are): sign off.</li>
+  <li><b>Bea Lin</b>: <b>Sign-offs and governance</b>, choose a body, send; then record the decision (UC-34).</li>
+  <li><b>Noor Haddad</b>: read the decision and export the PDF.</li>
+</ol>
+
+<h2>14. Not in this build</h2>
+<ul>
+  <li>Sign-in, the people directory and email are simulated. Nothing is deployed to AWS; that work is parked until the instance is ready.</li>
+  <li>The virus check is a stand-in. It is not a real scanner.</li>
+  <li>Not built yet: the queue export to Excel, the attention list and dashboard, the command palette.</li>
+  <li>NPP, AI and EDW as request types of their own: their questions have not been added.</li>
+  <li>Legal's contract requirement and Architecture's quote requirement are left "Not decided" on purpose, to show that state.</li>
+</ul>
+
+</body>
+</html>

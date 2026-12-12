@@ -128,6 +128,15 @@ function Loaded({ id, data, definition, peers }: Loaded) {
   const decisionId = typeof form['gov.decision'] === 'string' ? form['gov.decision'] : undefined;
   const withConditions = decisionId === 'approvedWithConditions';
   const record = action('recordDecision');
+  // The server only sees SAVED answers, so before the click it asks to "Answer X" for the questions typed on this screen.
+  // Those are this form's own checks (it names what is missing when pressed, then saves and records), not blockers.
+  const formLabels = new Set([bodyQ, decisionQ, conditionsQ, dateQ].flatMap((x) => (x ? [x.label] : [])));
+  const isFormAnswerReason = (reason: string): boolean => {
+    const m = /^Answer\s+["'\u201c](.+?)["'\u201d]\s+to continue\.?$/.exec(reason.trim());
+    return m?.[1] !== undefined && formLabels.has(m[1]);
+  };
+  const recordReasons = (record?.reasons ?? []).filter((r) => !isFormAnswerReason(r));
+  const recordBlocked = holds.length > 0 || (record?.allowed === false && (record.reasons.length === 0 || recordReasons.length > 0));
   const recordIt = async (): Promise<void> => {
     setProblem(null);
     setDone(null);
@@ -254,13 +263,13 @@ function Loaded({ id, data, definition, peers }: Loaded) {
             <div className={styles.action}>
               <AppButton
                 variant="primary"
-                disabledFocusable={act.save.isPending || act.record.isPending || holds.length > 0 || record?.allowed === false}
-                aria-describedby={holds.length > 0 || record?.allowed === false ? `${uid}-record` : undefined}
-                onClick={act.save.isPending || act.record.isPending || holds.length > 0 || record?.allowed === false ? undefined : () => void recordIt()}
+                disabledFocusable={act.save.isPending || act.record.isPending || recordBlocked}
+                aria-describedby={recordBlocked ? `${uid}-record` : undefined}
+                onClick={act.save.isPending || act.record.isPending || recordBlocked ? undefined : () => void recordIt()}
               >
                 {`Record decision for ${requestName}`}
               </AppButton>
-              {holds.length > 0 || record?.allowed === false ? <AppReasons id={`${uid}-record`} reasons={holds.length > 0 ? holds : (record?.reasons ?? [])} fold={5} lead="Not yet:" /> : <Text>The submitter reads the decision and its conditions as soon as you record it.</Text>}
+              {recordBlocked ? <AppReasons id={`${uid}-record`} reasons={holds.length > 0 ? holds : recordReasons} fold={5} lead="Not yet:" /> : <Text>The submitter reads the decision and its conditions as soon as you record it.</Text>}
             </div>
           </div>
         </AppPanel>

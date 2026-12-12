@@ -74,11 +74,11 @@ export function useFollowUpActions(id: string) {
   return { decide, edit, withdraw, reread: failed };
 }
 
-export type DraftJobState = { kind: 'idle' } | { kind: 'working' } | { kind: 'failed'; cause: string };
+export type DraftJobState = { kind: 'idle' } | { kind: 'working' } | { kind: 'empty' } | { kind: 'failed'; cause: string };
 
 /**
  * Asks for a draft and waits for it. While it runs the state is `working`; when it ends the `refresh` queries are read
- * again, so the draft appears where the page already shows the thing. A job that fails, or a server that cannot be
+ * again, so the draft appears where the page already shows the thing. A job that succeeds but keeps nothing (every suggestion dropped by the quote check) ends as `empty`. A job that fails, or a server that cannot be
  * reached, ends as `failed` with the cause in words; `start` again is the retry. Nothing on the page is cleared.
  */
 export function useDraftJob(submissionId: string, task: DraftTask, refresh: QueryKey) {
@@ -118,6 +118,8 @@ export function useDraftJob(submissionId: string, task: DraftTask, refresh: Quer
         ? { kind: 'failed', cause }
         : jobId !== undefined && status?.state !== 'done'
           ? { kind: 'working' }
-          : { kind: 'idle' };
+          : status?.state === 'done' && status.kept === 0
+            ? { kind: 'empty' }
+            : { kind: 'idle' };
   return { state, start: () => start.mutate() };
 }

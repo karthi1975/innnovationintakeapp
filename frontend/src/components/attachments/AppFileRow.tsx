@@ -52,6 +52,8 @@ const useStyles = makeStyles({
     ...textStyle.body,
   },
   head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
+  // A long status wraps inside the card (the badge is otherwise one line and spills past a narrow column).
+  badge: { whiteSpace: 'normal', maxWidth: '100%', height: 'auto', textAlign: 'left', overflowWrap: 'anywhere', paddingBlock: tokens.spacingVerticalXXS },
   name: { fontWeight: tokens.fontWeightSemibold, overflowWrap: 'anywhere' },
   small: { ...textStyle.small, color: brand.slateGray, margin: 0, overflowWrap: 'anywhere' },
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
@@ -70,7 +72,7 @@ export function AppFileRow({ file, onDownload, onRemove, opening, problem, kinds
       <li className={styles.row}>
         <div className={styles.head}>
           <span className={styles.name}>{file.displayName}</span>
-          <AppBadge variant={word.variant} icon={ICONS.removed}>
+          <AppBadge variant={word.variant} icon={ICONS.removed} className={styles.badge}>
             {statusText}
           </AppBadge>
         </div>
@@ -85,7 +87,7 @@ export function AppFileRow({ file, onDownload, onRemove, opening, problem, kinds
     <li className={styles.row}>
       <div className={styles.head}>
         <span className={styles.name}>{file.displayName}</span>
-        <AppBadge variant={word.variant} icon={ICONS[file.status]}>
+        <AppBadge variant={word.variant} icon={ICONS[file.status]} className={styles.badge}>
           {statusText}
         </AppBadge>
       </div>

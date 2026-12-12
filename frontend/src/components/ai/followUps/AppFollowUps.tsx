@@ -218,7 +218,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
           </AppButton>
           {askBlocked ? <AppReasons id={`${uid}-ask`} reasons={data.request.reasons} fold={3} lead="Not yet:" /> : <span className={styles.small}>{`Up to ${data.maxItems} questions at a time.`}</span>}
         </div>
-        <AppDraftJobStatus state={job.state} what="follow-up questions" onRetry={job.start} />
+        <AppDraftJobStatus state={job.state} what="follow-up questions" onRetry={job.start} none="The AI could not produce follow-up questions from this request." />
 
         {approved.length > 0 ? (
           <div className={styles.block}>

@@ -10,6 +10,7 @@ import type {
 } from '@intake/shared/api/doors';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { doorService } from '../../services/doorService.ts';
+import { WORKSPACE_SUBMISSION_KEY, WORKSPACE_VIEW_KEY } from './useWorkspace.ts';
 
 export const DOORS_QUERY_KEY = (id: string) => ['doors', id] as const;
 export const DOOR_SNAPSHOTS_QUERY_KEY = (id: string, rid: string) => ['doors', id, 'snapshots', rid] as const;
@@ -31,8 +32,17 @@ export function useDoorsOverview(id: string | undefined) {
 
 export function useDoorActions(id: string) {
   const qc = useQueryClient();
+  /**
+   * After any door write: the door list, every domain's review of this request (its sign-off blockers and requirement
+   * states) and the request's workspace (the analyst's and governance's "not yet" lists) are read again.
+   */
   const refresh = async (): Promise<void> => {
-    await qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) });
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) }),
+      qc.invalidateQueries({ queryKey: ['review', id] }),
+      qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }),
+      qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }),
+    ]);
   };
   return {
     refresh,
@@ -43,9 +53,10 @@ export function useDoorActions(id: string) {
         queryFn: () => doorService.overview(id),
         staleTime: 0,
       }),
-    /** Saves answers; the caller keeps what it typed, so the overview is not refetched on every save. */
+    /** Saves answers. What the caller typed and has not saved stays; the rest is read again, so a requirement marked answered shows its new state. */
     saveAnswers: useMutation({
       mutationFn: (body: SaveDoorAnswersRequest) => doorService.saveAnswers(id, body),
+      onSuccess: refresh,
     }),
     updateExternalForm: useMutation({
       mutationFn: (v: { rid: string; body: UpdateExternalFormRequest }) => doorService.updateExternalForm(id, v.rid, v.body),

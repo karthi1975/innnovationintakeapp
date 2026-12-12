@@ -192,6 +192,34 @@ describe('when the AI is not available nothing is lost (AI-5)', () => {
   });
 });
 
+describe('a job that ends without a usable score says so', () => {
+  it('shows a visible working state while the job runs', async () => {
+    fake.pollsBeforeDone = 3;
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Draft a score for Security with AI' }));
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    expect(screen.getByText(/Preparing a draft/)).toBeInTheDocument();
+    await screen.findByText('Draft, not confirmed');
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('says the AI could not make a score when every criterion was dropped, and never invents one', async () => {
+    fake.outcome = 'empty';
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Draft a score for Security with AI' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('could not produce a score from this request');
+    expect(alert).toHaveTextContent('try again');
+    expect(alert).toHaveTextContent('without it');
+    expect(screen.queryByText('Draft, not confirmed')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Draft a score for Security with AI' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(fake.writes().filter((c) => c.path.endsWith('/ai-jobs'))).toHaveLength(2);
+  });
+});
+
 describe('accessibility', () => {
   it('has no axe violations as a draft, and as a confirmed score', async () => {
     const user = userEvent.setup();

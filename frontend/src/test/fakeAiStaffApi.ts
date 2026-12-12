@@ -20,7 +20,8 @@ export interface AiCall {
   body?: unknown;
 }
 
-export type JobOutcome = 'succeeded' | { failed: AiJobErrorCode } | 'unreachable';
+/** `empty`: the job succeeds but every suggestion was dropped, so no draft exists (suggestionCount 0). */
+export type JobOutcome = 'succeeded' | 'empty' | { failed: AiJobErrorCode } | 'unreachable';
 
 const WHEN = '2026-12-05T09:00:00.000Z';
 
@@ -171,6 +172,7 @@ export class FakeAiStaffApi {
       if (typeof this.outcome === 'object') return this.ok(config, { ...base, status: 'failed', errorCode: this.outcome.failed, cause: AI_ERROR_MESSAGES[this.outcome.failed] });
       this.polls += 1;
       if (this.polls <= this.pollsBeforeDone) return this.ok(config, { ...base, status: 'running' });
+      if (this.outcome === 'empty') return this.ok(config, { ...base, status: 'succeeded', suggestionCount: 0, dropped: 2 });
       this.finishJob();
       return this.ok(config, { ...base, status: 'succeeded', suggestionCount: 1, dropped: 0 });
     }

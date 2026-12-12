@@ -171,7 +171,7 @@ function Loaded({ submissionId, data, requestName }: { submissionId: string; dat
             {!data.confirmed ? <span className={styles.small}>The submitter reads the summary only after you confirm it.</span> : null}
           </div>
         ) : null}
-        <AppDraftJobStatus state={job.state} what="the committee summary" onRetry={job.start} />
+        <AppDraftJobStatus state={job.state} what="the committee summary" onRetry={job.start} none="The AI could not produce a summary from this request." />
       </div>
     </AppPanel>
   );

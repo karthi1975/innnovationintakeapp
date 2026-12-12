@@ -124,6 +124,22 @@ describe('recording the decision', () => {
     expect(screen.getByText('Approved with conditions')).toBeInTheDocument();
   });
 
+  it('lets a plain approval be recorded once the decision and date are on screen, with no stale "Answer ..." list', async () => {
+    const user = userEvent.setup();
+    await open();
+    const button = await screen.findByRole('button', { name: 'Record decision for INN-2026-0007' });
+    expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('radio', { name: 'Approved' }));
+    const box = screen.getByRole('combobox', { name: /When was the decision made/ });
+    act(() => box.focus());
+    await user.keyboard('2026-03-31{Enter}');
+    expect(screen.queryByText(/to continue\./)).toBeNull();
+    expect(screen.queryByText('Not yet:')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(2));
+    expect(fake.writes()[1]).toMatchObject({ body: { transitionId: 'recordDecision' } });
+  });
+
   it('does not ask for conditions on a plain approval', async () => {
     const user = userEvent.setup();
     await open();
