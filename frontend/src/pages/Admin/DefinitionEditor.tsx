@@ -17,6 +17,7 @@ import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ChangesPane } from '../../components/admin/ChangesPane.tsx';
 import { ChecksPane } from '../../components/admin/ChecksPane.tsx';
+import { DoorsArea } from '../../components/admin/doors/DoorsArea.tsx';
 import { ConflictBar } from '../../components/admin/ConflictBar.tsx';
 import { DiscardDialog } from '../../components/admin/DiscardDialog.tsx';
 import { EditorNavigator } from '../../components/admin/EditorNavigator.tsx';
@@ -234,6 +235,25 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
         </AppPanel>
       ) : (
         <p className={styles.empty}>That routing rule is no longer in the draft.</p>
+      );
+    }
+    if (selection.area === 'door' || selection.area === 'doorRequirement' || selection.area === 'documentKinds' || selection.area === 'documentKind' || selection.area === 'library') {
+      return (
+        <DoorsArea
+          selection={selection}
+          typeId={typeId}
+          definition={def}
+          send={editor.send}
+          checks={merged}
+          answers={answers}
+          onAnswerChange={setAnswer}
+          explainOnServer={explainOnServer}
+          onSelect={go}
+          onImported={(res) => {
+            editor.adopt(res.draft);
+            editor.setLintFromServer(res.lint);
+          }}
+        />
       );
     }
     if (selection.area === 'workflow') {

@@ -39,5 +39,10 @@ export const endpoints = {
   adminDraftDiscard: (typeId: string) => `/admin/types/${encodeURIComponent(typeId)}/draft/discard`,
   adminVersions: (typeId: string) => `/admin/types/${encodeURIComponent(typeId)}/versions`,
   adminVersion: (typeId: string, version: number) => `/admin/types/${encodeURIComponent(typeId)}/versions/${version}`,
+  doors: (id: string) => `/submissions/${encodeURIComponent(id)}/doors`,
+  doorAnswers: (id: string) => `/submissions/${encodeURIComponent(id)}/doors/answers`,
+  doorRequirement: (id: string, rid: string, action: string) => `/submissions/${encodeURIComponent(id)}/doors/requirements/${encodeURIComponent(rid)}/${action}`,
+  doorSnapshot: (id: string, rid: string, seq: number) => `/submissions/${encodeURIComponent(id)}/doors/requirements/${encodeURIComponent(rid)}/snapshots/${seq}`,
+  doorAiDecision: (id: string, rid: string, sid: string) => `/submissions/${encodeURIComponent(id)}/doors/requirements/${encodeURIComponent(rid)}/ai-suggestions/${encodeURIComponent(sid)}/decision`,
   submissionSeen: (id: string) => `/submissions/${encodeURIComponent(id)}/seen`,
 } as const;

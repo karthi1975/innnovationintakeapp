@@ -53,6 +53,13 @@ export interface DomainReviewWrite {
  */
 export interface CommitGuards {
   flagCount?: number;
+  /**
+   * The commit hands out reference number `sequence` of this type and year (the number the caller read with
+   * `currentReferenceSequence` plus one and put on the aggregate). The counter moves to `sequence` in the SAME transaction,
+   * and only if it still stands at `sequence - 1`: if another request took a number first, the commit fails with
+   * `ConflictError` (no `currentVersion` when the root is unchanged) and nothing is written, so no number is ever burned.
+   */
+  reference?: { typeId: TypeId; year: number; sequence: number };
 }
 
 /**
@@ -102,4 +109,6 @@ export interface SubmissionWriter {
    */
   appendEvent(submissionId: string, event: HistoryEvent): Promise<void>;
   nextReferenceSequence(typeId: TypeId, year: number): Promise<number>;
+  /** The last number handed out for this type and year (0 if none). Read-only; see `CommitGuards.reference`. */
+  currentReferenceSequence(typeId: TypeId, year: number): Promise<number>;
 }

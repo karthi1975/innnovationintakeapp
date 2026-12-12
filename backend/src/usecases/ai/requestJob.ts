@@ -13,7 +13,7 @@ export async function requestAiJob(deps: AiDeps, actor: AuthContext, id: string,
   const { ws, def } = await loadSubmission(deps, id);
   const { task } = input;
   // A door draft is asked for from its own door route, which knows the requirement.
-  if (task === 'doorDraft') throw invalid('Ask for a draft from the door itself.', { task: ['Ask for a draft from the door itself.'] });
+  if (task === 'doorDraft') throw invalid('Ask for a draft from the IT domain requirement itself.', { task: ['Ask for a draft from the IT domain requirement itself.'] });
 
   // 1. Who, and in which stage (the policy). A stranger learns nothing else.
   if (task === 'domainScore' && input.domain === undefined) throw invalid('Say which domain to score.', { domain: ['Choose a domain.'] });

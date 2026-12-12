@@ -19,6 +19,8 @@ import { formatAnswer } from '../../components/fields/registry.ts';
 import { AppStageStrip } from '../../components/layout/AppStageStrip.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppInfoRequestBanner, AppStatusBlock, formatWhen, stripItems, type StatusRow } from '../../components/submission/index.ts';
+import { AppNeededFromYou, historyLabel } from '../../components/doors/index.ts';
+import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from '../Intake/pageState.tsx';
@@ -87,6 +89,7 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
   const info = v.infoRequest;
   const last = v.history.at(-1);
   const [historyOpened, setHistoryOpened] = useState(false);
+  const doors = useDoorsOverview(v.id);
 
   const rows: StatusRow[] = [];
   if (v.disqualification) {
@@ -99,7 +102,7 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
     rows.push({ term: 'What is next', detail: v.whatHappensNext });
   }
   if (decision.length > 0) for (const d of decision) rows.push({ term: d.label, detail: d.text });
-  if (last) rows.push({ term: 'Last change', detail: `${formatWhen(last.at)} · ${last.actor}: ${last.label}${last.reason ? ` (“${last.reason}”)` : ''}` });
+  if (last) rows.push({ term: 'Last change', detail: `${formatWhen(last.at)} · ${last.actor}: ${historyLabel(last.action, last.label)}${last.reason ? ` (“${last.reason}”)` : ''}` });
 
   const askedLines = (info?.askedQuestionIds ?? []).map((qid) => ({
     id: qid,
@@ -128,6 +131,16 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
           asked={askedLines}
           followUps={info.followUps.length}
           onAnswer={() => void navigate(`/submissions/${v.id}/respond`)}
+        />
+      ) : null}
+
+      {doors.data ? (
+        <AppNeededFromYou
+          submissionId={v.id}
+          requestName={v.reference ?? (v.title || 'your request')}
+          overview={doors.data}
+          definition={definition}
+          requestAnswers={Object.fromEntries(Object.entries(v.answers).map(([k, a]) => [k, a.value]))}
         />
       ) : null}
 

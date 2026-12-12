@@ -1,5 +1,5 @@
 // Door requirements definition model (ARCH-door-requirements §3.1). Plain JSON data; every setting may be null (not decided).
-import type { Condition, DomainId, Option, OptionId, QuestionId, StageId, TransitionId, ViewId } from './types.ts';
+import type { Condition, Definition, DomainId, Option, OptionId, QuestionId, StageId, TransitionId, ViewId } from './types.ts';
 
 export type RequirementId = string;      // e.g. 'data.edwIntake'
 export type DocumentKindId = string;     // e.g. 'hecvat'
@@ -10,6 +10,29 @@ export type Setting<T> = T | null;
 /** Who does the work on a requirement. 'ba' includes admin (Admin implies BA, base ADR-7);
  *  'reviewer' means `domain:<requirement.domain>`. The FIRST entry is the one whose attention list shows the item. */
 export type ResponsibleRole = 'submitter' | 'ba' | 'reviewer';
+
+/**
+ * A door question is shared when, over all active requirements whose view lists it, the people who do their work include
+ * the request owner and at least one staff role (BA or reviewer) (D-60). Nothing on a shared question is layered: every
+ * save by anyone, through whichever requirement, is committed at once. Returns each shared question with the active
+ * requirements that ask it.
+ */
+export function sharedDoorQuestions(def: Pick<Definition, 'views' | 'questions' | 'doorRequirements'>): Map<QuestionId, DoorRequirement[]> {
+  const door = new Set(def.questions.filter((q) => q.scope === 'door').map((q) => q.id));
+  const asking = new Map<QuestionId, DoorRequirement[]>();
+  for (const r of def.doorRequirements ?? []) {
+    if (r.status !== 'active') continue;
+    const viewIds = r.kind === 'questions' ? [r.viewId] : r.kind === 'requiredDocument' && r.resultViewId !== undefined ? [r.resultViewId] : [];
+    const ids = new Set(viewIds.flatMap((vid) => def.views.find((v) => v.id === vid)?.questionIds ?? []).filter((id) => door.has(id)));
+    for (const id of ids) asking.set(id, [...(asking.get(id) ?? []), r]);
+  }
+  const out = new Map<QuestionId, DoorRequirement[]>();
+  for (const [id, reqs] of asking) {
+    const who = new Set(reqs.flatMap((r) => r.settings.responsible ?? []));
+    if (who.has('submitter') && (who.has('ba') || who.has('reviewer'))) out.set(id, reqs);
+  }
+  return out;
+}
 
 /** A person or mailbox to contact (D-58 as corrected: always an Admin-edited setting, never a code or seed value). */
 export interface Contact {

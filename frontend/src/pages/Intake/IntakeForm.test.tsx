@@ -123,10 +123,16 @@ describe('IntakeForm: Form mode, one question per page', () => {
     fake.addDraft({}, 'd1');
     renderApp('/submissions/d1/edit');
     await user.type(await titleBox(), 'Saved');
-    await waitFor(() => expect(screen.getByText(/^Saved \d/)).toBeInTheDocument());
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(false);
+    // "Saved hh:mm" can be left over from an earlier autosave while the last keystrokes are still going to the server, so
+    // the line alone does not mean everything is saved. Wait for what does: the server holds the whole answer, and the page
+    // has stopped warning (the warning is removed in the render after the last save returns).
+    await waitFor(() => expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('Saved'));
+    await waitFor(() => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    });
+    expect(screen.getByText(/^Saved \d/)).toBeInTheDocument();
   });
 
   it('"Save and finish later" saves, returns home, and home lists the draft with Continue and where it stopped', async () => {

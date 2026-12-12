@@ -47,10 +47,11 @@ export class TableSuggestionRepository implements SuggestionStore {
     return next;
   }
 
-  async supersedePending(submissionId: string, task: AiTaskKind, exceptJobId: string): Promise<number> {
+  async supersedePending(submissionId: string, task: AiTaskKind, exceptJobId: string, requirementId?: string): Promise<number> {
     let changed = 0;
     for (const s of await this.list(submissionId)) {
       if (s.task !== task || s.jobId === exceptJobId || s.decision !== undefined || s.supersededByJobId !== undefined) continue;
+      if (requirementId !== undefined && (s.payload as { requirementId?: unknown }).requirementId !== requirementId) continue;
       try {
         await this.table.transact([{ kind: 'put', item: aiSuggestionItem({ ...s, supersededByJobId: exceptJobId }), condition: { kind: 'attrEquals', attribute: 'status', value: 'pending' } }]);
         changed += 1;

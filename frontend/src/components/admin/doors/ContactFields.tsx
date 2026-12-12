@@ -1,0 +1,169 @@
+/**
+ * Contacts (D-58 as corrected): a person or mailbox an Admin types in. Each field is checked beside itself as soon
+ * as it loses focus, and a contact is saved only when its name and email are valid. A missing contact says
+ * "Contact not set yet" in words; nothing is invented.
+ *
+ * HCI: Feedback (the problem is beside the box that has it), Tolerance (nothing invalid is saved; removing a
+ * contact names it), Equity (every box has a label that includes which contact it belongs to).
+ */
+import { Field, Input, makeStyles, tokens } from '@fluentui/react-components';
+import type { Contact } from '@intake/shared/definitions/doors';
+import { useState } from 'react';
+import { brand } from '../../../theme/colors.ts';
+import { density, textStyle } from '../../../theme/density.ts';
+import { AppButton } from '../../common/index.ts';
+import { border, pad, radius } from '../../common/styles.ts';
+import { contactProblems, toContact, type ContactProblems } from './doorModel.ts';
+
+const useStyles = makeStyles({
+  box: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), ...pad(density.pad.rowV, density.pad.rowH), backgroundColor: brand.white },
+  fields: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(0, 1fr))', columnGap: density.gap.inline, rowGap: density.gap.tight },
+  stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
+  actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline },
+  note: { ...textStyle.small, color: brand.slateGray, margin: 0 },
+  none: { ...textStyle.body, margin: 0 },
+});
+
+type Touched = Partial<Record<keyof ContactProblems, boolean>>;
+
+export interface ContactFieldsProps {
+  /** Names the contact in every box label, for example "Form owner". */
+  label: string;
+  value: Contact | null;
+  /** Called with a valid contact, only when it changed. */
+  onCommit: (c: Contact) => void;
+  onRemove?: (() => void) | undefined;
+  removeLabel?: string | undefined;
+}
+
+export function ContactFields({ label, value, onCommit, onRemove, removeLabel }: ContactFieldsProps) {
+  const styles = useStyles();
+  const [text, setText] = useState({ name: value?.name ?? '', email: value?.email ?? '', role: value?.role ?? '' });
+  const [seen, setSeen] = useState(value);
+  const [touched, setTouched] = useState<Touched>({});
+  if (value !== seen) {
+    setSeen(value);
+    if (value) setText({ name: value.name, email: value.email, role: value.role ?? '' });
+  }
+  const problems = contactProblems(text);
+  const shown = (k: keyof ContactProblems): string | undefined => (touched[k] ? problems[k] : undefined);
+
+  const leave = (k: keyof ContactProblems): void => {
+    setTouched((t) => ({ ...t, [k]: true }));
+    if (Object.keys(problems).length > 0) return;
+    const next = toContact(text);
+    if (value === null || value.name !== next.name || value.email !== next.email || (value.role ?? '') !== (next.role ?? '')) onCommit(next);
+  };
+  const box = (k: keyof ContactProblems, caption: string, optional = false) => {
+    const msg = shown(k);
+    return (
+      <Field label={`${label}: ${caption}`} {...(optional ? { hint: 'Optional' } : {})} validationState={msg ? 'error' : 'none'} {...(msg ? { validationMessage: msg } : {})}>
+        <Input value={text[k]} {...(k === 'email' ? { type: 'email' as const } : {})} onChange={(_, d) => setText((t) => ({ ...t, [k]: d.value }))} onBlur={() => leave(k)} />
+      </Field>
+    );
+  };
+  return (
+    <div className={styles.box} role="group" aria-label={label}>
+      <div className={styles.fields}>
+        {box('name', 'name')}
+        {box('email', 'email')}
+        {box('role', 'role', true)}
+      </div>
+      {onRemove ? (
+        <div className={styles.actions}>
+          <AppButton variant="ghost" aria-label={removeLabel ?? `Remove ${label}`} onClick={onRemove}>
+            Remove
+          </AppButton>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export interface ContactSlotProps {
+  label: string;
+  value: Contact | null;
+  onChange: (c: Contact | null) => void;
+  /** Said when nothing is set. */
+  hint?: string | undefined;
+}
+
+/** One contact that may be missing: "Contact not set yet" until an Admin adds it. */
+export function ContactSlot({ label, value, onChange, hint }: ContactSlotProps) {
+  const styles = useStyles();
+  const [adding, setAdding] = useState(false);
+  if (value === null && !adding) {
+    return (
+      <div className={styles.box} role="group" aria-label={label}>
+        <p className={styles.none}>
+          <strong>{label}:</strong> Contact not set yet.
+        </p>
+        {hint ? <p className={styles.note}>{hint}</p> : null}
+        <div className={styles.actions}>
+          <AppButton variant="secondary" aria-label={`Set ${label}`} onClick={() => setAdding(true)}>
+            Set a contact
+          </AppButton>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <ContactFields
+      label={label}
+      value={value}
+      onCommit={(c) => {
+        setAdding(false);
+        onChange(c);
+      }}
+      onRemove={() => {
+        setAdding(false);
+        onChange(null);
+      }}
+      removeLabel={value ? `Remove ${label}: ${value.name}` : `Cancel ${label}`}
+    />
+  );
+}
+
+export interface ContactListProps {
+  label: string;
+  contacts: readonly Contact[];
+  onChange: (next: Contact[]) => void;
+}
+
+/** The contacts of an IT domain: any number, each added and checked one at a time. */
+export function ContactList({ label, contacts, onChange }: ContactListProps) {
+  const styles = useStyles();
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className={styles.stack}>
+      {contacts.length === 0 && !adding ? <p className={styles.none}>Contact not set yet.</p> : null}
+      {contacts.map((c, i) => (
+        <ContactFields
+          key={`${i}-${c.email}`}
+          label={`${label} ${i + 1}`}
+          value={c}
+          onCommit={(next) => onChange(contacts.map((x, j) => (j === i ? next : x)))}
+          onRemove={() => onChange(contacts.filter((_, j) => j !== i))}
+          removeLabel={`Remove ${label} ${i + 1}: ${c.name}`}
+        />
+      ))}
+      {adding ? (
+        <ContactFields
+          label={`New ${label.toLowerCase()}`}
+          value={null}
+          onCommit={(c) => {
+            setAdding(false);
+            onChange([...contacts, c]);
+          }}
+          onRemove={() => setAdding(false)}
+          removeLabel={`Cancel the new ${label.toLowerCase()}`}
+        />
+      ) : null}
+      <div className={styles.actions}>
+        <AppButton variant="secondary" disabledFocusable={adding} onClick={adding ? undefined : () => setAdding(true)}>
+          Add a contact
+        </AppButton>
+      </div>
+    </div>
+  );
+}

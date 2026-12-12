@@ -170,6 +170,7 @@ export function runDoorsSuite(name: string, env: Env): void {
         const state = (await w.rt.deps.doors.load(w.id)).answers;
         expect(state.answers['door.own']).toBe('Our team will run it.');
         expect(state.visibleAnswers).toEqual({});
+        // Nothing is layered or pending: no note is kept beside the value.
         expect(state.answerMeta).toEqual({});
       });
 

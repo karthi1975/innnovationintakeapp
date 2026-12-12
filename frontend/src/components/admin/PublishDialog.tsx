@@ -17,7 +17,7 @@ import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
-import { entrySentence } from './editorModel.ts';
+import { entrySentence, issueSentence } from './editorModel.ts';
 
 export interface PublishDialogProps {
   typeLabel: string;
@@ -41,7 +41,7 @@ const useStyles = makeStyles({
   note: { ...textStyle.small, color: brand.slateGray, margin: 0 },
 });
 
-const sentence = (i: LintIssue): string => (i.entity ? `${i.entity.kind.charAt(0).toUpperCase()}${i.entity.kind.slice(1)} “${i.entity.id}”: ${i.message}` : i.message);
+const sentence = issueSentence;
 
 export function PublishDialog({ typeLabel, nextVersion, revision, diff, errors, warnings, publish, onPublished, onCancel, onReload }: PublishDialogProps) {
   const styles = useStyles();

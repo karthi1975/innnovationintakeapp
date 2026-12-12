@@ -5,7 +5,8 @@ import type { DocumentSnapshotView, IssueDocumentRequest, IssueDocumentResponse,
 import { buildDocumentModel, documentSourceHash, type DocumentSnapshot } from '@intake/shared/engine/doors/index';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, notFound } from '../../http/domainError.ts';
-import { authorize } from '../submissions/access.ts';
+import { submitterSeesOf } from '@intake/shared/policy/index';
+import { audienceFor, authorize } from '../submissions/access.ts';
 import type { DoorDeps } from './deps.ts';
 import { baseEvent, guardRequirement, withRetry, wrongKind } from './gate.ts';
 import { buildScope, findRequirement, loadDoorScope, policyRequirementFor } from './scope.ts';
@@ -37,7 +38,9 @@ export async function issueDocument(deps: DoorDeps, actor: AuthContext, id: stri
     const event = baseEvent(deps, actor, scope, 'door.documentIssued', r, { at: snapshot.issuedAt, detail: { requirementId: r.id, seq: snapshot.seq, missingSectionIds: model.missingSectionIds } });
     await deps.doors.putSnapshot(scope.agg, snapshot, [event]);
     const fresh = await buildScope(deps, scope, { ...scope.state, snapshots: [...scope.state.snapshots.filter((s) => s.requirementId !== r.id), snapshot] });
-    return { requirement: requirementView(fresh, actor, r), snapshot: toView(snapshot) };
+    // The owner may issue a document they are responsible for, but reads its content only under `statusAndContent`.
+    const reads = audienceFor(actor, scope.ws) !== 'submitter' || submitterSeesOf(r) === 'statusAndContent';
+    return { requirement: requirementView(fresh, actor, r), snapshot: reads ? toView(snapshot) : { seq: snapshot.seq, issuedAt: snapshot.issuedAt } };
   });
 }
 

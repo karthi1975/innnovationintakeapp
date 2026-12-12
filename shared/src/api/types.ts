@@ -1,4 +1,5 @@
 // GET /api/types (ARCH "API surface"): the request-type catalog as the type picker needs it.
+import type { DocumentKind, DoorRequirement, RequirementSettings } from '../definitions/doors.ts';
 import type { Definition, Section, Stage, TypeId, Question, View } from '../definitions/types.ts';
 
 export interface TypeSummary {
@@ -32,7 +33,15 @@ export interface SubmitterDefinition {
   questions: Omit<Question, 'source'>[];
   views: View[];
   stages: Pick<Stage, 'id' | 'label' | 'kind'>[];
+  /** Only the active IT-domain requirements the submitter is responsible for or may read the content of (contacts included). */
+  doorRequirements?: SubmitterDoorRequirement[];
+  /** Only the kinds of document those requirements use. */
+  documentKinds?: DocumentKind[];
 }
+
+type StripRequirement<R> = R extends unknown ? Omit<R, 'source' | 'openQuestions' | 'settings'> & { settings: Pick<RequirementSettings, 'responsible' | 'submitterSees'> } : never;
+/** A door requirement as the submitter gets it: no traceability note, no open-question numbers, and only the two settings that concern them. */
+export type SubmitterDoorRequirement = StripRequirement<DoorRequirement>;
 
 /**
  * A published version of a request type's definition, so the browser renders the version a request is pinned to

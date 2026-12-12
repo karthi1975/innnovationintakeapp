@@ -22,13 +22,17 @@ import type { DocumentModel, RequirementState } from '../engine/doors/types.ts';
 import type { SubmitterDoorItem } from '../policy/project.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
 
-/** What a person may do with one requirement now, and if not, why in plain words. */
+/**
+ * What a person may do with one requirement now, and if not, why in plain words. `aiDraft` (present on a requirement that
+ * asks door questions): whether this person may ask for an AI draft of its answers now; the reasons say not responsible, not
+ * open yet, or AI drafting not set up for this door. It is decided by the same check as the ai-draft route.
+ */
 export interface DoorActionState {
   allowed: boolean;
   reasons: string[];
 }
 
-export type DoorActionName = 'saveAnswers' | 'updateExternalForm' | 'issue' | 'recordElsewhere' | 'waive' | 'unwaive';
+export type DoorActionName = 'saveAnswers' | 'updateExternalForm' | 'issue' | 'recordElsewhere' | 'waive' | 'unwaive' | 'aiDraft';
 
 export interface SnapshotSummary {
   requirementId: RequirementId;
@@ -54,12 +58,15 @@ export interface DoorRequirementView {
   satisfied: boolean;
   /** The requirement's progress item version (0 = nothing stored). Send it as `expectedVersion`. */
   version: number;
+  /** The questions of this requirement that the owner and staff both answer (D-60): saved for both at once, never a private draft. Absent when none. */
+  sharedQuestionIds?: string[];
   /** The view of door questions this requirement asks (`questions`), and the result view of a required document. */
   viewId?: string;
   resultViewId?: string;
   waiver?: { reason: string; by: string; at: IsoTimestamp };
-  recordedElsewhere?: { location: string; reason: string; by: string; at: IsoTimestamp };
-  externalForm?: { statusId: OptionId; reference?: string; link?: string; notes?: string; by: string; at: IsoTimestamp };
+  /** `by` is left out when the owner reads a record staff wrote (no staff identity reaches the owner). */
+  recordedElsewhere?: { location: string; reason: string; by?: string; at: IsoTimestamp };
+  externalForm?: { statusId: OptionId; reference?: string; link?: string; notes?: string; by?: string; at: IsoTimestamp };
   latestSnapshot?: SnapshotSummary;
   /** Only the actions that exist for this kind of requirement. */
   actions: Partial<Record<DoorActionName, DoorActionState>>;
@@ -137,8 +144,15 @@ export interface DocumentSnapshotView extends SnapshotSummary {
   model: DocumentModel;
 }
 
+/** What an owner who may not read the issued content is told: which version, and when. */
+export interface IssuedStamp {
+  seq: number;
+  issuedAt: IsoTimestamp;
+}
+
 export interface IssueDocumentResponse extends DoorChangeResponse {
-  snapshot: DocumentSnapshotView;
+  /** The whole snapshot for staff, and for an owner who may read the content (`statusAndContent`); otherwise the stamp. */
+  snapshot: DocumentSnapshotView | IssuedStamp;
 }
 
 export interface SnapshotListResponse {

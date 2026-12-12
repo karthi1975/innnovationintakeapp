@@ -13,6 +13,7 @@ import { requirementQuestionIds } from '../doors/committed.ts';
 import { saveDoorAnswers } from '../doors/answers.ts';
 import { guardRequirement } from '../doors/gate.ts';
 import { loadDoorScope } from '../doors/scope.ts';
+import { ownerAnswerView, ownerValueOf } from '../doors/shared.ts';
 import { audienceFor } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
 import { isDoorDraftPayload, toSuggestionResponse } from './shared.ts';
@@ -42,11 +43,15 @@ export async function decideDoorSuggestion(deps: AiDeps, actor: AuthContext, id:
       throw error;
     }
   };
+  const owner = audienceFor(actor, ws) === 'submitter';
   const respond = (decided: AiSuggestion, answerRevs: Record<string, number>, answersVersion: number): DecideDoorSuggestionResponse => ({ answerRevs, answersVersion, suggestion: toSuggestionResponse(decided)! });
 
   if (input.decision === 'reject') {
     const decided = await record({ by: actor.oid, at: now, accepted: false, outcome: 'rejected' });
-    return respond(decided, state.answers.answerRevs, state.answers.version);
+    // The same revisions and version a save and GET /doors give this caller.
+    if (!owner) return respond(decided, state.answers.answerRevs, state.answers.version);
+    const mine = ownerAnswerView(scope);
+    return respond(decided, mine.answerRevs, mine.answersVersion);
   }
 
   const { questionId } = payload;
@@ -65,7 +70,8 @@ export async function decideDoorSuggestion(deps: AiDeps, actor: AuthContext, id:
   }
 
   // AI-2: typed text is never replaced without the person's say-so.
-  const existing = state.answers.answers[questionId];
+  // What the person can see: the owner does not see staff typing that is not committed, nor is refused because of it.
+  const existing = owner ? ownerValueOf(state.answers, questionId) : state.answers.answers[questionId];
   if (isAnswered(existing) && !sameValue(existing, value) && input.replaceExisting !== true) {
     throw new DomainError('WOULD_OVERWRITE', 'You already answered this question. Confirm to replace your answer.', { blockedBy: ['You already answered this question.'] });
   }
@@ -74,7 +80,7 @@ export async function decideDoorSuggestion(deps: AiDeps, actor: AuthContext, id:
   const saved = await saveDoorAnswers(deps, actor, id, {
     requirementId: r.id,
     answers: { [questionId]: value },
-    baseRevs: { [questionId]: input.baseRev ?? state.answers.answerRevs[questionId] ?? 0 },
+    baseRevs: { [questionId]: input.baseRev ?? (state.answers.answerRevs[questionId] ?? 0) },
     ai: { suggestionId: suggestion.id, jobId: suggestion.jobId, task: 'doorDraft', decision: outcome },
   });
   const decided = await record({ by: actor.oid, at: now, accepted: true, outcome, ...(outcome === 'edited' ? { editedValue: value } : {}) });

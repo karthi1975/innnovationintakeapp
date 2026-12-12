@@ -15,7 +15,10 @@ export type DiffEntityKind =
   | 'stage'
   | 'transition'
   | 'rubric'
-  | 'aiTask';
+  | 'aiTask'
+  | 'doorRequirement'
+  | 'documentKind'
+  | 'doorProfile';
 
 export type DiffChange = 'added' | 'removed' | 'changed';
 
@@ -59,6 +62,9 @@ const NAMES: Record<DiffEntityKind, string> = {
   transition: 'transition',
   rubric: 'rubric',
   aiTask: 'AI task',
+  doorRequirement: 'requirement',
+  documentKind: 'kind of document',
+  doorProfile: 'IT domain guidance and contacts',
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -89,6 +95,7 @@ function keyed(items: readonly unknown[], keyOf: (item: Record<string, unknown>)
 }
 
 function nameOf(v: Record<string, unknown>, fallback: string): string {
+  // A door profile has no name of its own; its key is the domain id.
   for (const f of ['label', 'title']) if (typeof v[f] === 'string' && v[f] !== '') return v[f] as string;
   return fallback;
 }
@@ -145,6 +152,7 @@ function optionEntries(questionId: string, a: Record<string, unknown>, b: Record
   return diffKind('option', list(a), list(b));
 }
 
+/** Routing rules and door profiles are keyed by their domain. */
 function ruleKey(r: Record<string, unknown>): string {
   return String(r['domain'] ?? '');
 }
@@ -165,6 +173,10 @@ export function diffDefinitions(prev: Definition, next: Definition): DefinitionD
     ...diffKind('transition', keyed(arr(prev.workflow?.transitions), idOf), keyed(arr(next.workflow?.transitions), idOf)),
     ...diffKind('rubric', keyed(arr(prev.rubrics), idOf), keyed(arr(next.rubrics), idOf)),
     ...diffKind('aiTask', keyed(arr(prev.aiTasks), (t) => String(t['kind'] ?? '')), keyed(arr(next.aiTasks), (t) => String(t['kind'] ?? ''))),
+    // IT-domain items (absent on a definition without door requirements, so nothing is added to such a diff).
+    ...diffKind('doorRequirement', keyed(arr(prev.doorRequirements), idOf), keyed(arr(next.doorRequirements), idOf)),
+    ...diffKind('documentKind', keyed(arr(prev.documentKinds), idOf), keyed(arr(next.documentKinds), idOf)),
+    ...diffKind('doorProfile', keyed(arr(prev.doorProfiles), ruleKey), keyed(arr(next.doorProfiles), ruleKey)),
   ];
   const counts: Record<DiffChange, number> = { added: 0, removed: 0, changed: 0 };
   for (const e of entries) counts[e.change] += 1;

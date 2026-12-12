@@ -23,7 +23,7 @@ const view = (id: string, questionIds: string[]): View => ({ id, title: id, ques
 
 export const Q = { summary: 'dd.summary', urgent: 'dd.urgent', hidden: 'dd.hidden', who: 'dd.who' } as const;
 
-export function draftDefinition(withConfig = true): Definition {
+export function draftDefinition(withConfig = true, withLegal = false): Definition {
   const base = doorDefinition();
   const later = { ...secQuestions({ responsible: ['reviewer', 'ba'], openIn: ['governance'] }), id: 'security.draftLater', label: 'Draft later', viewId: 'door.draft' };
   const def: Definition = {
@@ -43,7 +43,11 @@ export function draftDefinition(withConfig = true): Definition {
     views: [...base.views.map((v) => (v.id === 'round1' ? { ...v, questionIds: [...v.questionIds, 'req.plain', 'req.secret', 'req.person', 'req.urgent'] } : v)), view('door.draft', [Q.summary, Q.urgent, Q.hidden, Q.who])],
     doorRequirements: [...(base.doorRequirements ?? []), { ...secQuestions({ responsible: ['reviewer', 'ba'], submitterSees: 'status' }), id: REQUIREMENT, label: 'Security draft', viewId: 'door.draft' }, later],
     aiTasks: withConfig
-      ? [...base.aiTasks, { kind: 'doorDraft', roles: ['ba'], stages: ['domainReview'], sourceViewIds: [], targetViewId: 'door.draft', domains: ['security'] } satisfies AiTaskConfig]
+      ? [
+          ...base.aiTasks,
+          { kind: 'doorDraft', roles: ['ba'], stages: ['domainReview'], sourceViewIds: [], targetViewId: 'door.draft', domains: ['security'] } satisfies AiTaskConfig,
+          ...(withLegal ? [{ kind: 'doorDraft', roles: ['ba'], stages: ['domainReview'], sourceViewIds: [], targetViewId: 'door.legal', domains: ['legal'] } satisfies AiTaskConfig] : []),
+        ]
       : base.aiTasks,
   };
   return def;
@@ -66,10 +70,12 @@ export const goodDraft = (request: LlmRequest): unknown =>
     'Does it need a fast review?': { value: true, quote: 'Is it urgent?: Yes' },
   });
 
-export async function doorDraftWorld(opts: { llm?: LlmClient; withConfig?: boolean; respond?: (r: LlmRequest, n: number) => unknown; answers?: Record<string, unknown> } = {}) {
+export async function doorDraftWorld(opts: { llm?: LlmClient; withConfig?: boolean; withLegal?: boolean; respond?: (r: LlmRequest, n: number) => unknown; answers?: Record<string, unknown>; mutate?: (d: Definition) => void; visibleAnswers?: Record<string, { value: unknown; publishedAt: string; by: string }> } = {}) {
   const fake = new FakeLlmClient(opts.respond ?? goodDraft);
   const rt = await buildTestDeps({ people: PEOPLE_DOORS, llm: opts.llm ?? fake });
-  await publishDoorType(rt, draftDefinition(opts.withConfig ?? true));
+  const def = draftDefinition(opts.withConfig ?? true, opts.withLegal ?? false);
+  opts.mutate?.(def);
+  await publishDoorType(rt, def);
   const agg = await makeDoorRequest(rt, undefined, {
     answers: {
       'basics.title': 'A door request',
@@ -81,6 +87,7 @@ export async function doorDraftWorld(opts: { llm?: LlmClient; withConfig?: boole
       'req.urgent': true,
       ...(opts.answers ?? {}),
     } as never,
+    ...(opts.visibleAnswers ? { extra: { visibleAnswers: opts.visibleAnswers } } : {}),
   });
   const call = apiFor(rt.deps);
   const draft = (who: string | undefined, rid = REQUIREMENT) => call('doors.aiDraft', who, { params: { id: agg.id, rid } });

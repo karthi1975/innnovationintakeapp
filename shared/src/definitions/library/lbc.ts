@@ -96,7 +96,7 @@ const fieldEdits: DefinitionEdit[] = [
 export const LBC_FIELDS: LibraryItem = {
   id: 'lbc-fields',
   label: 'Lean Business Case questions',
-  description: 'The Lean Business Case fields that are not already asked. Import as a door (door questions) or as round 2 content (request questions).',
+  description: 'The Lean Business Case fields that are not already asked. Import as an IT domain requirement (IT domain questions) or as round 2 content (request questions).',
   requires: ['door-shared'],
   edits: fieldEdits,
 };

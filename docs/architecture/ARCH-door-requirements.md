@@ -938,3 +938,13 @@ D09, D16, D11, D17 and D18 run with T25, T26, T23, T27/T29 and T17 respectively.
 | O-19 to O-27 | §6 |
 | Authorization in handlers | §7; D06, D07 matrix and sweep |
 | Field types | ADR-D5; D02 |
+
+## 15. Amendment 2026-12-11 (Director decision D-60)
+
+Recorded by the PM after QA runs 1 to 4 (`docs/qa/QA-door-requirements.md`). It changes section 4.1 item 3 ("Staff writes are layered (`commit`)") for one case only.
+
+- A requirement is **shared** when `settings.responsible` contains `submitter` and at least one staff role (`ba` or `reviewer`).
+- On a shared requirement, door answers are not layered: every save by anyone is committed at once. Per-question revisions and the 409 conflict stay. There is no private staff draft, no `staffDraft` meta and no owner-specific revision numbering for these questions.
+- Lint error `door-shared-visibility`: an active shared requirement must have `submitterSees: 'statusAndContent'`.
+- On a requirement answered only by staff, layering is unchanged (D-41). On one answered only by the submitter, nothing is layered, as before.
+- A door question listed in the views of two requirements takes the shared rule if either requirement is shared.

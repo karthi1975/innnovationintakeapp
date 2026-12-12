@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { decisionViewIds } from '@intake/shared/engine/workflow/index';
+import type { Definition } from '@intake/shared/definitions/types';
 import { FailingLlmClient } from '../fakes/llm/FakeLlmClient.ts';
 import { ok } from '../workspace/world.ts';
 import { PERSON_MARKER, PLAIN_LABEL, Q, REQUIREMENT, SECRET_MARKER, SOURCE_PLAIN, answerFor, doorDraftWorld } from './doorDraftWorld.ts';
@@ -46,6 +48,44 @@ describe('who may ask for a door draft', () => {
     const [s] = await w.suggestions();
     const viaGeneric = await w.call('ai.decideSuggestion', 'dana', { params: { id: w.id, sid: s!.id }, body: { decision: 'reject' } });
     expect(viaGeneric.status).toBe(404);
+  });
+});
+
+describe('what the model is sent when the request owner asks (N7)', () => {
+  // The owner may read only what the submitter view shows them: a governance answer staff committed before the decision
+  // is recorded is not theirs to read, so it must not reach the model on their behalf (the draft would quote it back).
+  const GOV = 'GOVMARK-42aa';
+  const NOTE = 'NOTEMARK-77bb';
+  const staffWrote = (value: string) => ({ value, publishedAt: '2026-01-05T09:00:00.000Z', by: 'Lena Fox' });
+  const mutate = (d: Definition): void => {
+    const r = d.doorRequirements!.find((x) => x.id === REQUIREMENT)!;
+    r.settings = { ...r.settings, responsible: ['submitter', 'reviewer', 'ba'], submitterSees: 'statusAndContent' };
+    const decision = d.views.find((v) => decisionViewIds(d).includes(v.id))!;
+    d.questions.push({ id: 'req.committeeNote', sectionId: 's1', label: 'Committee conditions text', type: 'longText', groups: [1], required: false });
+    decision.questionIds.push('req.committeeNote');
+    d.questions.push({ id: 'req.staffNote', sectionId: 's1', label: 'Staff assessment text', type: 'longText', groups: [1], required: false });
+  };
+  const options = { mutate, visibleAnswers: { 'req.committeeNote': staffWrote(GOV), 'req.staffNote': staffWrote(NOTE) } };
+
+  it('an owner-requested draft carries only what that owner may read: not a governance answer staff committed before the decision; the staff note they may read stays', async () => {
+    const w = await doorDraftWorld(options);
+    const asked = await w.draft('sam');
+    expect(asked.status).toBe(202);
+    await w.rt.queue.idle();
+    const prompt = promptOf(w);
+    expect(prompt).toContain(SOURCE_PLAIN);
+    expect(prompt).not.toContain(GOV);
+    expect(prompt).toContain(NOTE); // what staff committed and the owner may read stays
+  });
+
+  it('a staff-requested draft is unchanged: it carries what staff committed as well', async () => {
+    const w = await doorDraftWorld(options);
+    await w.draft('dana');
+    await w.rt.queue.idle();
+    const prompt = promptOf(w);
+    expect(prompt).toContain(SOURCE_PLAIN);
+    expect(prompt).toContain(GOV);
+    expect(prompt).toContain(NOTE);
   });
 });
 
@@ -195,5 +235,50 @@ describe('when the AI fails', () => {
     const w = await doorDraftWorld({ respond: () => 'not an object' });
     const asked = await w.run();
     expect((await w.call('ai.getJob', 'dana', { params: { id: w.id, jobId: asked.body.jobId } })).body).toMatchObject({ status: 'failed', errorCode: 'invalid_output' });
+  });
+});
+
+describe('what the overview says about asking for a draft (follow-up A)', () => {
+  const actionOf = async (w: Awaited<ReturnType<typeof doorDraftWorld>>, who: string, rid: string) => {
+    const r = ok(await w.call('doors.get', who, { params: { id: w.id } }));
+    return (r.body.requirements as { requirementId: string; actions: Record<string, { allowed: boolean; reasons: string[] }> }[]).find((x) => x.requirementId === rid)?.actions['aiDraft'];
+  };
+
+  it('allowed for the responsible person when the door is set up; the same check as the route', async () => {
+    const w = await doorDraftWorld();
+    expect(await actionOf(w, 'dana', REQUIREMENT)).toEqual({ allowed: true, reasons: [] });
+    expect((await w.draft('dana')).status).toBe(202);
+  });
+
+  it('not allowed, in words: not open yet, not responsible, not set up for this door', async () => {
+    const w = await doorDraftWorld();
+    const later = await actionOf(w, 'dana', 'security.draftLater');
+    expect(later?.allowed).toBe(false);
+    expect(later?.reasons[0]).toBeTruthy();
+    expect((await w.draft('dana', 'security.draftLater')).status).toBe(409);
+    const legal = await actionOf(w, 'lena', 'legal.q');
+    expect(legal).toEqual({ allowed: false, reasons: ['AI drafting is not set up for this IT domain requirement.'] });
+    const none = await doorDraftWorld({ withConfig: false });
+    expect(await actionOf(none, 'dana', REQUIREMENT)).toEqual({ allowed: false, reasons: ['AI drafting is not set up for this IT domain requirement.'] });
+    const bystander = await actionOf(w, 'dana', 'legal.q');
+    expect(bystander?.allowed).toBe(false);
+    expect(bystander?.reasons.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a new draft replaces only the same requirement\'s pending drafts (follow-up B)', () => {
+  it('asking for another door\'s draft leaves this door\'s pending suggestions alone; asking again for the same door replaces them', async () => {
+    const w = await doorDraftWorld({ withLegal: true });
+    await w.run('dana');
+    const before = (await w.suggestions()).filter((s) => s.status === 'pending');
+    expect(before.length).toBeGreaterThan(0);
+    const asked = await w.call('doors.aiDraft', 'lena', { params: { id: w.id, rid: 'legal.q' } });
+    expect(asked.status).toBe(202);
+    await w.rt.queue.idle();
+    expect((await w.suggestions()).filter((s) => s.requirementId === REQUIREMENT && s.status === 'pending')).toHaveLength(before.length);
+    await w.run('dana');
+    const after = (await w.suggestions()).filter((s) => s.requirementId === REQUIREMENT);
+    expect(after.filter((s) => s.status === 'pending')).toHaveLength(before.length);
+    expect(after.map((s) => s.id).filter((id) => before.some((b) => b.id === id))).toEqual([]);
   });
 });

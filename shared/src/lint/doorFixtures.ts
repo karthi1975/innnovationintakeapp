@@ -96,6 +96,17 @@ export const doorCases: DoorCase[] = [
   { rule: 'door-open-in-terminal', mutate: (d) => void (req(d, 'r.q').settings.openIn = ['review', 'done']) },
   { rule: 'door-gate-unsatisfiable', mutate: (d) => void (req(d, 'r.q').settings.blocks = { signOff: false, transitionIds: ['submit'] }) },
   { rule: 'door-reviewer-before-review', mutate: (d) => void (req(d, 'r.q').settings.openIn = ['draft', 'review']) },
+  { rule: 'door-produced-document-submitter', also: ['door-shared-visibility'], mutate: (d) => void (req(d, 'r.pd').settings.responsible = ['submitter', 'reviewer']) },
+  { rule: 'door-produced-document-submitter', mutate: (d) => { const r = req(d, 'r.pd'); r.settings.responsible = ['submitter']; r.settings.submitterSees = 'nothing'; } },
+  { rule: 'door-shared-visibility', mutate: (d) => { const r = req(d, 'r.q'); r.settings.responsible = ['submitter', 'ba']; r.settings.submitterSees = 'nothing'; } },
+  { rule: 'door-shared-visibility', mutate: (d) => { const r = req(d, 'r.q'); r.settings.responsible = ['reviewer', 'submitter']; r.settings.submitterSees = 'status'; } },
+  {
+    // One question in the views of a requirement only the owner answers and one only staff answer: shared, so both must show content.
+    rule: 'door-shared-visibility',
+    mutate: (d) => {
+      d.doorRequirements!.push({ ...req<QuestionsRequirement>(d, 'r.q'), id: 'r.q2', label: 'Owner copy', settings: { ...req(d, 'r.q').settings, responsible: ['submitter'], submitterSees: 'statusAndContent' } });
+    },
+  },
   { rule: 'external-form-url', mutate: (d) => void (req<ExternalFormRequirement>(d, 'r.ext').formUrl = 'http://example.org/form') },
   { rule: 'external-form-url', mutate: (d) => void (d.documentKinds![0]!.templateUrl = 'ftp://example.org/blank') },
   { rule: 'external-form-status', mutate: (d) => void (req<ExternalFormRequirement>(d, 'r.ext').completeStatusIds = []) },

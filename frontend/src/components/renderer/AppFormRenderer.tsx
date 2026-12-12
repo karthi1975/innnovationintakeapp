@@ -19,7 +19,8 @@ import { AI_ACCEPTED_NOTE, AI_EDITED_NOTE } from './aiNotes.ts';
 import { AppConflictDialog } from './AppConflictDialog.tsx';
 import { AppQuestion } from './AppQuestion.tsx';
 import { AppRevealNotice } from './AppRevealNotice.tsx';
-import type { CheckRow, ErrorItem, FormConflict, FormDefinition, LayoutContext, QuestionMeta, SectionStatus } from './types.ts';
+import { ContextAnswers } from './ContextAnswers.tsx';
+import type { CheckRow, ContextRow, ErrorItem, FormConflict, FormDefinition, LayoutContext, QuestionMeta, SectionStatus } from './types.ts';
 
 export interface AppFormRendererProps {
   definition: FormDefinition;
@@ -211,6 +212,17 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     }
   }
 
+  // Answers with the same meaning as a question of this view: shown read only, with where they came from.
+  const sectionTitle = new Map(definition.sections.map((s) => [s.id, s.title] as const));
+  const contextAnswers: ContextRow[] = [];
+  for (const id of view?.contextQuestionIds ?? []) {
+    const q = byId.get(id);
+    if (!q || (view?.questionIds ?? []).includes(id) || contextAnswers.some((r) => r.questionId === id)) continue;
+    if (!isAnswered(effective[id])) continue;
+    const where = sectionTitle.get(q.sectionId);
+    contextAnswers.push({ questionId: id, label: q.label, display: formatAnswer(q, effective[id]), source: where ? `Answered earlier, in "${where}"` : 'Answered earlier in this request' });
+  }
+
   const reasonFor = (q: Question): string => (q.visibleWhen?.label ? `Shown because: ${q.visibleWhen.label}.` : 'Shown because of an earlier answer.');
   const revealed = new Set(snap.revealed.filter((id) => !isAnswered(effective[id])));
 
@@ -271,6 +283,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
 
   return (
     <div ref={rootRef} className={styles.root}>
+      <ContextAnswers rows={contextAnswers} />
       <Layout ctx={ctx} />
       {firstConflict && conflict && conflictQuestion ? (
         <AppConflictDialog

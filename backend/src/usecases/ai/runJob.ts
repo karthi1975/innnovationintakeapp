@@ -99,7 +99,7 @@ export async function runAiJob(deps: AiDeps, message: { submissionId: string; jo
       verified: true, // an unverified quote is dropped above, never stored
     }));
     await deps.aiSuggestions.putMany(suggestions);
-    await deps.aiSuggestions.supersedePending(ws.id, job.task, job.id);
+    await deps.aiSuggestions.supersedePending(ws.id, job.task, job.id, requirementId);
 
     const meta = {
       model: result.model,

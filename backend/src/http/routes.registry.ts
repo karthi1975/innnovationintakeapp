@@ -11,6 +11,7 @@ import { route as adminDiff } from '../functions/admin/diff.ts';
 import { route as adminExplain } from '../functions/admin/explain.ts';
 import { route as adminPublish } from '../functions/admin/publish.ts';
 import { route as adminDiscard } from '../functions/admin/discard.ts';
+import { route as adminImportLibrary } from '../functions/admin/importLibrary.ts';
 import { route as adminListVersions } from '../functions/admin/listVersions.ts';
 import { route as adminGetVersion } from '../functions/admin/getVersion.ts';
 import { route as adminUpgradeSubmission } from '../functions/admin/upgradeSubmission.ts';
@@ -103,6 +104,7 @@ export const ROUTES: readonly Route[] = [
   adminExplain,
   adminPublish,
   adminDiscard,
+  adminImportLibrary,
   adminListVersions,
   adminGetVersion,
   adminUpgradeSubmission,

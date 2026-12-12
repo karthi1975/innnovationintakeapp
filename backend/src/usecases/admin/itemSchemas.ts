@@ -28,7 +28,7 @@ const question = z.strictObject({
   groups: z.array(z.number().int()).max(10),
   required: z.union([z.boolean(), condition]).optional(),
   visibleWhen: condition.optional(),
-  constraints: z.strictObject({ min: z.number().optional(), max: z.number().optional(), maxLength: z.number().int().optional(), unit: short.optional() }).optional(),
+  constraints: z.strictObject({ min: z.number().optional(), max: z.number().optional(), maxLength: z.number().int().optional(), unit: short.optional(), maxRows: z.number().int().min(1).max(20).optional() }).optional(),
   pageGroup: short.optional(),
   carryForward: z
     .strictObject({
@@ -38,6 +38,9 @@ const question = z.strictObject({
     })
     .optional(),
   source: text.optional(),
+  scope: z.enum(['request', 'door']).optional(),
+  aiExcluded: z.literal(true).optional(),
+  columns: z.array(z.strictObject({ id, label: short.min(1), type: z.enum(['shortText', 'longText', 'number']), maxLength: z.number().int().optional() })).min(1).max(6).optional(),
 });
 const layout = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('paged'), chunkBy: z.enum(['question', 'pageGroup']), outline: z.literal('stepLabel'), aiEntry: z.enum(['none', 'freeText']) }),
@@ -50,7 +53,7 @@ const layout = z.discriminatedUnion('kind', [
     aiEntry: z.enum(['none', 'inline']),
   }),
 ]);
-const view = z.strictObject({ id, title: short.min(1), questionIds: z.array(id).max(500), contextViewIds: z.array(id).max(50).optional(), layout });
+const view = z.strictObject({ id, title: short.min(1), questionIds: z.array(id).max(500), contextViewIds: z.array(id).max(50).optional(), contextQuestionIds: z.array(id).max(100).optional(), layout });
 const domain = z.strictObject({ id, label: short.min(1) });
 const routingRule = z.union([
   z.strictObject({ domain: id, mode: z.literal('computed'), pass: z.union([z.literal(1), z.literal(2)]), when: condition, reason: text, reasonNotRouted: text, source: text }),

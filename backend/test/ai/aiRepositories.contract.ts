@@ -126,5 +126,15 @@ export function runAiRepositoryContract(name: string, make: () => Promise<Env>):
       expect(byId.get(suggestionId('J3', 1))?.supersededByJobId).toBeUndefined();
       await expect(suggestions.decide(SUB, suggestionId('J1', 1), { by: 'x', at: 'y', accepted: true })).rejects.toBeInstanceOf(ConflictError);
     });
+
+    it('with a requirement id, supersedes only the pending suggestions of that requirement', async () => {
+      const door = (jobId: string, requirementId: string) => sug(jobId, 1, { task: 'doorDraft', payload: { questionId: 'door.a', value: 'T', quote: 'quote', requirementId } });
+      await suggestions.putMany([door('D1', 'security.irq'), door('D2', 'data.edwIntake'), door('D3', 'security.irq')]);
+      expect(await suggestions.supersedePending(SUB, 'doorDraft', 'D3', 'security.irq')).toBe(1);
+      const byId = new Map((await suggestions.list(SUB)).map((s) => [s.jobId, s]));
+      expect(byId.get('D1')?.supersededByJobId).toBe('D3');
+      expect(byId.get('D2')?.supersededByJobId).toBeUndefined();
+      expect(byId.get('D3')?.supersededByJobId).toBeUndefined();
+    });
   });
 }

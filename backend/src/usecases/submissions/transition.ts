@@ -6,11 +6,15 @@ import { GOVERNANCE_BODY_QUESTION_ID } from '@intake/shared/api/review';
 import type { Definition } from '@intake/shared/definitions/types';
 import { applyTransition, decisionViewIds, evaluateTransition, type InfoRequest, type VisibleAnswer, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import type { AuthContext } from '@intake/shared/ports/models';
+import { ConflictError } from '@intake/shared/ports/errors';
 import { DomainError, invalid } from '../../http/domainError.ts';
 import { authorize, fromAggregate, loadSubmission, refusal, toAggregate } from './access.ts';
 import { buildResponse, loadDoorScopeFor, type DoorAwareDeps } from './response.ts';
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
 import { extraBlockReasons } from '../workspace/guards.ts';
+
+/** A submit proposes a reference number again when another request took it first; this bounds the retries. */
+const MAX_NUMBER_ATTEMPTS = 25;
 
 export const formatReference = (prefix: string, year: number, sequence: number): string => `${prefix}-${year}-${String(sequence).padStart(4, '0')}`;
 
@@ -47,47 +51,60 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
   const governanceBodyId = input.transitionId === 'toGovernance' ? governanceBodyFor(def, input.governanceBodyId) : rejectBody(input.governanceBodyId);
 
   const now = deps.clock.now();
-  // The number is taken only once the step is certain to be allowed, so refused steps burn none.
-  let reference: string | undefined;
-  if (decision.transition.effects?.includes('assignReference') && ws.reference === undefined) {
-    const entry = await deps.definitions.getCatalogEntry(ws.typeId);
-    if (!entry) throw new Error(`catalog entry ${ws.typeId} is missing`);
-    const year = new Date(now).getUTCFullYear();
-    reference = formatReference(entry.referencePrefix, year, await deps.submissionWriter.nextReferenceSequence(ws.typeId, year));
-  }
+  // The number is only proposed here (the one after the last handed out). The commit hands it out in the SAME transaction
+  // that stores it, and only if no other request took it first, so a step that is refused or loses a race burns none.
+  // If another request took the number first, the next one is proposed and the step is applied again.
+  const numbering = decision.transition.effects?.includes('assignReference') === true && ws.reference === undefined;
+  const entry = numbering ? await deps.definitions.getCatalogEntry(ws.typeId) : null;
+  if (numbering && !entry) throw new Error(`catalog entry ${ws.typeId} is missing`);
+  const year = new Date(now).getUTCFullYear();
 
   // The first request that leaves the draft stage fixes the type's code (D-50). Marked before the commit: a refused commit
   // leaves a harmless mark, whereas marking after could let an admin change the code in between.
   const leavesDraft = def.workflow.stages.find((s) => s.id === ws.stage)?.kind === 'draft' && decision.transition.to !== ws.stage;
   if (decision.transition.effects?.includes('assignReference') || leavesDraft) await deps.definitionStore.markFirstRequest(ws.typeId, now);
 
-  const applied = applyTransition(def, ws, actor, input.transitionId, { reason: input.reason }, { now, eventId: deps.ids.ulid(), ...(reference !== undefined ? { reference } : {}) }, doors?.input, doors?.options);
-  if (!applied.ok) throw refusal(applied);
+  const tryOnce = async (reference: string | undefined, guard: { typeId: string; year: number; sequence: number } | undefined): Promise<Awaited<ReturnType<typeof deps.submissionWriter.commit>> | 'numberTaken'> => {
+    try {
+      const applied = applyTransition(def, ws, actor, input.transitionId, { reason: input.reason }, { now, eventId: deps.ids.ulid(), ...(reference !== undefined ? { reference } : {}) }, doors?.input, doors?.options);
+      if (!applied.ok) throw refusal(applied);
 
-  let next: WorkflowSubmission = applied.submission;
-  if (input.transitionId === 'requestInfo') {
-    const info: InfoRequest = { message: (input.reason ?? '').trim(), askedQuestionIds: input.askedQuestionIds ?? [], followUpIds: [], by: { oid: actor.oid, name: actor.name }, at: now };
-    next = { ...next, infoRequest: info };
-  } else if (input.transitionId === 'disqualify') {
-    next = { ...next, disqualification: { reason: (input.reason ?? '').trim(), by: { oid: actor.oid, name: actor.name }, at: now } };
-  } else if (input.transitionId === 'toGovernance' && governanceBodyId !== undefined) {
-    // The body is the first answer of the governance form; the BA's other answers are saved there (D-4).
-    next = { ...next, answers: { ...next.answers, [GOVERNANCE_BODY_QUESTION_ID]: governanceBodyId } };
-  } else if (input.transitionId === 'recordDecision') {
-    next = publishDecision(def, next, actor.name, now);
-  } else if (input.transitionId === 'reopen') {
-    // A request taken out of "not taken forward" no longer carries that reason; the history keeps it.
-    const { disqualification: _gone, ...rest } = next;
-    void _gone;
-    next = rest as WorkflowSubmission;
-  } else if (input.transitionId === 'respondInfo') {
-    next = { ...next, followUps: next.followUps.map((f) => (f.status === 'sent' ? { ...f, status: 'answered' as const } : f)) };
+      let next: WorkflowSubmission = applied.submission;
+      if (input.transitionId === 'requestInfo') {
+        const info: InfoRequest = { message: (input.reason ?? '').trim(), askedQuestionIds: input.askedQuestionIds ?? [], followUpIds: [], by: { oid: actor.oid, name: actor.name }, at: now };
+        next = { ...next, infoRequest: info };
+      } else if (input.transitionId === 'disqualify') {
+        next = { ...next, disqualification: { reason: (input.reason ?? '').trim(), by: { oid: actor.oid, name: actor.name }, at: now } };
+      } else if (input.transitionId === 'toGovernance' && governanceBodyId !== undefined) {
+        // The body is the first answer of the governance form; the BA's other answers are saved there (D-4).
+        next = { ...next, answers: { ...next.answers, [GOVERNANCE_BODY_QUESTION_ID]: governanceBodyId } };
+      } else if (input.transitionId === 'recordDecision') {
+        next = publishDecision(def, next, actor.name, now);
+      } else if (input.transitionId === 'reopen') {
+        // A request taken out of "not taken forward" no longer carries that reason; the history keeps it.
+        const { disqualification: _gone, ...rest } = next;
+        void _gone;
+        next = rest as WorkflowSubmission;
+      } else if (input.transitionId === 'respondInfo') {
+        next = { ...next, followUps: next.followUps.map((f) => (f.status === 'sent' ? { ...f, status: 'answered' as const } : f)) };
+      }
+
+      // A stale write throws ConflictError; the pipeline answers it with 409 and the current version.
+      const event = governanceBodyId !== undefined ? { ...applied.event, detail: { ...applied.event.detail, governanceBodyId } } : applied.event;
+      // `flagCount`: a misroute flag raised after this request was loaded (the engine checked for open flags on that state) fails the commit.
+      return await deps.submissionWriter.commit(toAggregate(next), ws.version, [event], [], [], { flagCount: flags.length, ...(guard ? { reference: guard } : {}) });
+    } catch (error) {
+      // The root is unchanged (no `currentVersion`) but the counter moved: another request took this number first.
+      if (guard !== undefined && error instanceof ConflictError && error.currentVersion === undefined && (await deps.submissionWriter.currentReferenceSequence(ws.typeId, guard.year)) >= guard.sequence) return 'numberTaken';
+      throw error;
+    }
+  };
+  let committedAgg: Awaited<ReturnType<typeof tryOnce>> = 'numberTaken';
+  for (let attempt = 0; committedAgg === 'numberTaken'; attempt += 1) {
+    if (attempt > MAX_NUMBER_ATTEMPTS) throw new DomainError('CONFLICT', 'Many requests are being submitted at once. Try again.', { entity: 'submission' });
+    const last = numbering ? await deps.submissionWriter.currentReferenceSequence(ws.typeId, year) : 0;
+    committedAgg = numbering ? await tryOnce(formatReference(entry!.referencePrefix, year, last + 1), { typeId: ws.typeId, year, sequence: last + 1 }) : await tryOnce(undefined, undefined);
   }
-
-  // A stale write throws ConflictError; the pipeline answers it with 409 and the current version.
-  const event = governanceBodyId !== undefined ? { ...applied.event, detail: { ...applied.event.detail, governanceBodyId } } : applied.event;
-  // `flagCount`: a misroute flag raised after this request was loaded (the engine checked for open flags on that state) fails the commit.
-  const committedAgg = await deps.submissionWriter.commit(toAggregate(next), ws.version, [event], [], [], { flagCount: flags.length });
   const loaded = await fromAggregate(deps, committedAgg, flags);
   return {
     transitionId: input.transitionId,

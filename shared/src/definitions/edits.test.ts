@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { minimalDefinition } from '../lint/minimalDefinition.ts';
 import { lintDefinition } from '../lint/lint.ts';
-import { applyEdit, describeEntityKey, entityKeyOf, type DefinitionEdit } from './edits.ts';
+import { applyEdit, CLEARABLE_FIELDS, describeEntityKey, entityKeyOf, type DefinitionEdit } from './edits.ts';
 import type { DocumentKind, DoorProfile, DoorRequirement } from './doors.ts';
 import type { Condition, Definition, Question } from './types.ts';
 
@@ -28,6 +28,15 @@ describe('applyEdit', () => {
     expect(at.questions.map((q) => q.id).slice(0, 3)).toEqual(['q.name', 'q.new', 'q.cost']);
     expect(applyEdit(base(), { op: 'add', collection: 'question', item: { ...newQ, id: 'q.name' } })).toMatchObject({ ok: false, code: 'DUPLICATE' });
     expect(applyEdit(base(), { op: 'add', collection: 'question', item: { ...newQ, id: ' ' } })).toMatchObject({ ok: false, code: 'INVALID' });
+  });
+
+  it('clears columns, aiExcluded and scope of a question, so a table can change type and AI can be allowed again', () => {
+    let def = must(base(), { op: 'update', collection: 'question', id: 'q.name', set: { type: 'table', columns: [{ id: 'c1', label: 'One', type: 'shortText' }], aiExcluded: true, scope: 'door', constraints: { maxRows: 4, maxLength: 20 } } });
+    def = must(def, { op: 'update', collection: 'question', id: 'q.name', clear: ['columns', 'aiExcluded', 'scope'], set: { type: 'shortText', constraints: { maxLength: 20 } } });
+    const q = def.questions[0]!;
+    expect(q).toMatchObject({ type: 'shortText', constraints: { maxLength: 20 } });
+    expect('columns' in q || 'aiExcluded' in q || 'scope' in q).toBe(false);
+    expect(CLEARABLE_FIELDS.question).toEqual(expect.arrayContaining(['columns', 'maxRows', 'aiExcluded', 'scope']));
   });
 
   it('updates fields, clears optional ones, and refuses to change an id or clear a required field', () => {
@@ -136,9 +145,9 @@ describe('applyEdit', () => {
       expect(entityKeyOf({ op: 'add', collection: 'doorProfile', item: profile })).toBe('doorProfile:d1');
       expect(entityKeyOf({ op: 'update', collection: 'documentKind', id: 'k1' })).toBe('documentKind:k1');
       expect(entityKeyOf({ op: 'remove', collection: 'doorRequirement', id: 'd1.questions' })).toBe('doorRequirement:d1.questions');
-      expect(describeEntityKey('doorRequirement:d1.questions')).toBe('door requirement "d1.questions"');
+      expect(describeEntityKey('doorRequirement:d1.questions')).toBe('IT domain requirement "d1.questions"');
       expect(describeEntityKey('documentKind:k1')).toBe('document kind "k1"');
-      expect(describeEntityKey('doorProfile:d1')).toBe('door profile "d1"');
+      expect(describeEntityKey('doorProfile:d1')).toBe('IT domain profile "d1"');
     });
 
     it('refuses a duplicate and a missing id', () => {

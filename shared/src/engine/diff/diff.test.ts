@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Definition } from '../../definitions/types.ts';
+import { doorBase } from '../../lint/doorFixtures.ts';
 import { minimalDefinition } from '../../lint/minimalDefinition.ts';
 import { diffDefinitions, jsonEqual, type DiffEntry } from './index.ts';
 
@@ -106,6 +107,40 @@ describe('diffDefinitions', () => {
     b.sections.push({ id: 's2', title: 'More', order: 2 });
     expect(diffDefinitions(a, b).counts.added).toBe(1);
     expect(diffDefinitions(b, a).counts.removed).toBe(1);
+  });
+});
+
+describe('diffDefinitions: IT-domain items', () => {
+  it('reports a changed requirement setting', () => {
+    const a = doorBase();
+    const b = structuredClone(a);
+    b.doorRequirements![0]!.settings.submitterSees = 'statusAndContent';
+    const { entries, isEmpty, counts } = diffDefinitions(a, b);
+    expect(isEmpty).toBe(false);
+    expect(counts).toEqual({ added: 0, removed: 0, changed: 1 });
+    expect(entries[0]).toMatchObject({ kind: 'doorRequirement', change: 'changed', id: 'r.q', label: 'Warehouse intake questions' });
+    expect(entries[0]!.fields!.map((f) => f.field)).toEqual(['settings']);
+  });
+
+  it('reports added and removed requirements, document kinds and door profiles', () => {
+    const a = doorBase();
+    const b = structuredClone(a);
+    b.doorRequirements = b.doorRequirements!.filter((r) => r.id !== 'r.pd');
+    b.documentKinds!.push({ ...b.documentKinds![0]!, id: 'k2', label: 'Another kind' });
+    b.doorProfiles = [];
+    const { entries } = diffDefinitions(a, b);
+    expect(find(entries, 'doorRequirement', 'removed', 'r.pd')).toBeDefined();
+    expect(find(entries, 'documentKind', 'added', 'k2')?.summary).toBe('Added kind of document "Another kind"');
+    expect(find(entries, 'doorProfile', 'removed', 'd1')).toBeDefined();
+    expect(diffDefinitions(b, a).counts).toEqual({ added: 2, removed: 1, changed: 0 });
+  });
+
+  it('a definition with no door items diffs exactly as before', () => {
+    const a = minimalDefinition();
+    expect(diffDefinitions(a, structuredClone(a)).isEmpty).toBe(true);
+    const b = structuredClone(a);
+    b.doorRequirements = [];
+    expect(diffDefinitions(a, b).isEmpty).toBe(true);
   });
 });
 

@@ -13,8 +13,8 @@ const GUIDANCE: [string, string][] = [
 
 export const DOOR_PROFILES: LibraryItem = {
   id: 'door-profiles',
-  label: 'Door profiles',
-  description: 'A short guidance line for each door that has library requirements. Contacts stay empty until an Admin enters them.',
+  label: 'IT domain profiles',
+  description: 'A short guidance line for each IT domain that has library requirements. Contacts stay empty until an Admin enters them.',
   requires: [],
   edits: GUIDANCE.map(([domain, guidance]): DefinitionEdit => ({ op: 'add', collection: 'doorProfile', item: { domain, guidance, contacts: [] } })),
 };

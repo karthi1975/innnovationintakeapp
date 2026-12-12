@@ -22,6 +22,7 @@ import { border, pad, radius } from '../common/styles.ts';
 import { AppConditionBuilder } from './AppConditionBuilder.tsx';
 import { CommitInput, CommitTextarea, SelectField } from './controls.tsx';
 import { earlierThan, freshId, describeCondition } from './conditionModel.ts';
+import { TableColumnsEditor } from './doors/TableColumnsEditor.tsx';
 
 /** Plain names for the answer types (the admin never sees the type ids). */
 export const TYPE_NAMES: Readonly<Record<FieldType, string>> = {
@@ -111,10 +112,22 @@ export function QuestionEditor({ question: q, definition, send, onSelectQuestion
   const requiredMode = typeof q.required === 'object' || requiredWhen ? 'when' : q.required === true ? 'always' : 'never';
   const dependents = dependentsOf(definition, q.id);
 
+  const defaultOptions = (): Option[] => [{ id: freshId('opt.', 'first answer', new Set()), label: 'First answer' }, { id: freshId('opt.', 'second answer', new Set()), label: 'Second answer' }];
   const changeType = (type: FieldType): Promise<boolean> => {
+    if (type === q.type) return Promise.resolve(true);
+    if (q.columns !== undefined && type !== 'table') {
+      // Leaving a table: its columns and row limit go with it; limits that are not about rows stay.
+      const { maxRows, ...rest } = q.constraints ?? {};
+      const keeps = Object.keys(rest).length > 0;
+      const clear = ['columns', ...(maxRows !== undefined && !keeps ? ['constraints'] : [])];
+      const answers = HAS_OPTIONS[type] ? { options: defaultOptions() } : {};
+      return set({ type, ...(maxRows !== undefined && keeps ? { constraints: rest } : {}), ...answers }, clear);
+    }
+    if (type === 'table') {
+      return set({ type, columns: [{ id: 'col.column-1', label: 'Column 1', type: 'shortText' }], constraints: { ...q.constraints, maxRows: q.constraints?.maxRows ?? 10 } }, q.options ? ['options'] : undefined);
+    }
     if (HAS_OPTIONS[type]) {
-      const keep = options.length > 0 ? options : [{ id: freshId('opt.', 'first answer', new Set()), label: 'First answer' }, { id: freshId('opt.', 'second answer', new Set()), label: 'Second answer' }];
-      return set({ type, options: keep });
+      return set({ type, options: options.length > 0 ? options : defaultOptions() });
     }
     return set({ type }, q.options ? ['options'] : undefined);
   };
@@ -152,6 +165,15 @@ export function QuestionEditor({ question: q, definition, send, onSelectQuestion
         />
         <SelectField label="Answer type" value={q.type} choices={FIELD_TYPES.map((t) => ({ value: t, label: TYPE_NAMES[t] }))} onChange={(v) => void changeType(v as FieldType)} />
       </div>
+
+      {q.columns ? (
+        <TableColumnsEditor
+          columns={q.columns}
+          maxRows={q.constraints?.maxRows}
+          onColumns={(columns) => void set({ columns })}
+          onMaxRows={(maxRows) => void set({ constraints: { ...q.constraints, maxRows } })}
+        />
+      ) : null}
 
       {optionsHere ? (
         <div className={styles.group} role="group" aria-label="Answers to choose from">
@@ -250,6 +272,28 @@ export function QuestionEditor({ question: q, definition, send, onSelectQuestion
             </div>
           </Field>
         </div>
+      </div>
+
+      <div className={styles.group} role="group" aria-label="Who answers and what AI may read">
+        <Text as="h3" className={styles.heading}>
+          Who answers and what AI may read
+        </Text>
+        <SelectField
+          label="Where is it answered?"
+          hint="A question of an IT domain is answered by that IT domain only and kept apart from the request's answers."
+          value={q.scope === 'door' ? 'door' : 'request'}
+          choices={[
+            { value: 'request', label: 'The request (shared by everyone)' },
+            { value: 'door', label: 'An IT domain (kept apart)' },
+          ]}
+          onChange={(v) => void (v === 'door' ? set({ scope: 'door' }) : set({}, ['scope']))}
+        />
+        <Checkbox
+          label="AI must never read the answer"
+          checked={q.aiExcluded === true}
+          onChange={(_, d) => void (d.checked === true ? set({ aiExcluded: true }) : set({}, ['aiExcluded']))}
+        />
+        <p className={styles.note}>{q.aiExcluded === true ? 'AI will not read this answer. Switch it off if AI may read it.' : 'Use it for answers that name people.'}</p>
       </div>
 
       <div className={styles.group} role="group" aria-label="Show or hide this question">

@@ -8,11 +8,12 @@ import { ROUTES } from '../../src/http/routes.registry.ts';
 import { ROUTE_MANIFEST, type ManifestEntry } from '../../src/http/routes.manifest.ts';
 import { defineRoute } from '../../src/http/types.ts';
 import { sweepRoutes } from './routeSweep.ts';
+import { doorsExpected } from './doorsFixtures.ts';
 import { fixtures, setup } from './submissionFixtures.ts';
 
 describe('route sweep', () => {
   it('every manifest route behaves as the matrix says for every persona', async () => {
-    expect(await sweepRoutes({ manifest: ROUTE_MANIFEST, routes: ROUTES, setup, fixtures })).toEqual([]);
+    expect(await sweepRoutes({ manifest: ROUTE_MANIFEST, routes: ROUTES, setup, fixtures, expected: doorsExpected })).toEqual([]);
   });
 
   it('every manifest route has a matrix row, a route object and a Lambda entry beside its route file', () => {

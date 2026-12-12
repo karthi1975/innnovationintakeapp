@@ -485,6 +485,26 @@ export function runRepositoryContract(name: string, make: () => Promise<Env>): v
         expect(await subs.nextReferenceSequence(`${type}x`, 2026)).toBe(1);
       });
 
+      it('a commit that hands out a reference number moves the counter with it, and one that lost the number changes nothing', async () => {
+        await seeded();
+        const type = 'innovation';
+        const year = 2031;
+        const d1 = makeAggregate({ stage: 'draft' });
+        const d2 = makeAggregate({ stage: 'draft' });
+        await subs.create(d1, [makeEvent(d1)]);
+        await subs.create(d2, [makeEvent(d2)]);
+        expect(await subs.currentReferenceSequence(type, year)).toBe(0);
+        const take = (d: typeof d1, seq: number) => subs.commit({ ...d, stage: 'triage', previousStage: 'draft', reference: `INN-${year}-${String(seq).padStart(4, '0')}` }, 1, [], [], [], { reference: { typeId: type, year, sequence: seq } });
+        await take(d1, 1);
+        expect(await subs.currentReferenceSequence(type, year)).toBe(1);
+        // d2 proposed number 1 as well (it read the counter before d1 committed): refused, nothing written, no number burned.
+        expect(await rejection(take(d2, 1))).toBeInstanceOf(ConflictError);
+        expect(await subs.currentReferenceSequence(type, year)).toBe(1);
+        expect((await subs.load(d2.id))?.version).toBe(1);
+        await take(d2, 2);
+        expect(await subs.currentReferenceSequence(type, year)).toBe(2);
+      });
+
       it('every write carries all index keys: the item is found through each index it belongs to', async () => {
         await seeded();
         const a = makeAggregate({ stage: 'triage', domainReviews: [review('ai')] });

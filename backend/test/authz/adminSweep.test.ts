@@ -12,7 +12,7 @@ import { sweepRoutes } from './routeSweep.ts';
 const ADMIN_ROUTES = ROUTE_MANIFEST.filter((e) => e.id.startsWith('admin.') && e.action === 'editDefinition');
 describe('route sweep: admin API', () => {
   it('registers every admin route against the editDefinition row', () => {
-    expect(ADMIN_ROUTES).toHaveLength(13);
+    expect(ADMIN_ROUTES).toHaveLength(14);
     for (const e of ADMIN_ROUTES) {
       expect(e.action, e.id).toBe('editDefinition');
       expect(e.auth, e.id).toEqual(['admin']);

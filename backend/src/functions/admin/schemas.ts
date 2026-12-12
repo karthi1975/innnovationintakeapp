@@ -67,3 +67,8 @@ export const explainBody = z.object({
   answers: z.record(z.string(), z.unknown()),
   facts: z.record(z.string(), literal).optional(),
 });
+
+export const importLibraryBody = z.object({
+  itemId: z.string().min(1).max(64),
+  target: z.discriminatedUnion('kind', [z.object({ kind: z.literal('door') }), z.object({ kind: z.literal('view'), viewId: id })]),
+});

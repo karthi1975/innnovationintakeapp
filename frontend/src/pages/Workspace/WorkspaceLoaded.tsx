@@ -17,8 +17,9 @@ import type { CarriedItem, WorkspaceView } from '@intake/shared/api/workspace';
 import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar } from '../../components/common/index.ts';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar, AppTabs } from '../../components/common/index.ts';
+import { DoorWork } from '../../components/doors/index.ts';
 import { AppSaveStatus } from '../../components/layout/AppSaveStatus.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
@@ -27,6 +28,7 @@ import { AppAnswerList, AppCarriedForward, AppPanel, AppReasonDialog, AppWorkspa
 import { AppRoutingPanel } from '../../components/routing/index.ts';
 import { SaveProblems } from '../../components/submission/SaveProblems.tsx';
 import { MoveVersionDialog } from '../../components/admin/MoveVersionDialog.tsx';
+import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { isAdmin, useMe } from '../../hooks/queries/useMe.ts';
 import { WORKSPACE_VIEW_KEY, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
@@ -84,6 +86,9 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const [moveDialog, setMoveDialog] = useState(false);
   const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
   const [notPublished, setNotPublished] = useState<string | null>(null);
+  const [tab, setTab] = useState('work');
+  const doors = useDoorsOverview(id);
+  const doorCount = doors.data?.requirements.length ?? 0;
 
   const editable = submission.editableViewIds;
   const [viewId, setViewId] = useState<string | undefined>(editable[0]);
@@ -197,6 +202,38 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const openFlags = view.misrouteFlags.filter((f) => f.status === 'open');
   const assignedName = view.assignee?.name;
 
+  /** With IT domain requirements on the request, the work is one tab and "IT domain needs" another; without them, nothing changes. */
+  const withDoorTabs = (work: ReactNode): ReactNode =>
+    doors.data && doorCount > 0 ? (
+      <AppTabs
+        label="Request work"
+        selected={tab}
+        onSelect={setTab}
+        tabs={[
+          { id: 'work', label: 'Answers', panel: work },
+          {
+            id: 'doors',
+            label: 'IT domain needs',
+            note: String(doorCount),
+            panel: (
+              <DoorWork
+                submissionId={id}
+                requestName={requestName}
+                overview={doors.data}
+                definition={definition}
+                requestAnswers={record.answers}
+                extras={{ title: record.title, ...(record.reference ? { reference: record.reference } : {}) }}
+                facts={routing.facts}
+                phiWarning={me.data?.capabilities.phiWarning ?? true}
+              />
+            ),
+          },
+        ]}
+      />
+    ) : (
+      work
+    );
+
   const readOnlyViews = definition.views.filter((v) => v.id !== submitterViewId && !editable.includes(v.id));
 
   return (
@@ -301,6 +338,8 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
 
       <div className={styles.columns}>
         <div className={styles.main}>
+          {withDoorTabs(
+            <>
           {editable.length > 1 ? (
             <nav aria-label="Forms for this stage">
               <ul className={styles.tabs}>
@@ -364,6 +403,8 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                 </AppDisclosure>
               ))}
             </AppPanel>
+          )}
+            </>,
           )}
         </div>
 

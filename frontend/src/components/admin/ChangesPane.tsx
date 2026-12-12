@@ -13,7 +13,7 @@ import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
-import { entrySentence, selectionForEntry, type Selection } from './editorModel.ts';
+import { entryLabel, entrySentence, selectionForEntry, type Selection } from './editorModel.ts';
 import { inverseEdit } from './undo.ts';
 
 export interface ChangesPaneProps {
@@ -76,15 +76,15 @@ export function ChangesPane({ diff, loading, failed, comparedTo, published, draf
                 const undo = inverseEdit(e, published, draft);
                 return (
                   <li key={`${e.kind}-${e.id}-${e.parentId ?? ''}-${e.change}`} className={styles.item}>
-                    <span>{entrySentence(e)}</span>
+                    <span>{entrySentence(e, draft.domains)}</span>
                     <div className={styles.actions}>
                       {to ? (
-                        <AppButton variant="secondary" aria-label={`Go to ${e.label || e.id}`} onClick={() => onGo(to)}>
+                        <AppButton variant="secondary" aria-label={`Go to ${entryLabel(e, draft.domains)}`} onClick={() => onGo(to)}>
                           Go to it
                         </AppButton>
                       ) : null}
                       {undo ? (
-                        <AppButton variant="secondary" aria-label={`Undo this change to ${e.label || e.id}`} onClick={() => onUndo(undo)}>
+                        <AppButton variant="secondary" aria-label={`Undo this change to ${entryLabel(e, draft.domains)}`} onClick={() => onUndo(undo)}>
                           Undo this change
                         </AppButton>
                       ) : null}

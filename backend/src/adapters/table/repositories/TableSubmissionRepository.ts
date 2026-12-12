@@ -184,6 +184,10 @@ export class TableSubmissionRepository implements SubmissionReader, SubmissionWr
     const next: SubmissionAggregate = { ...aggregate, version: expectedVersion + 1 };
     const gainsReference = next.reference !== undefined && previous['reference'] === undefined;
     const ops = await this.writeOps(next, events, { kind: 'versionEquals', value: expectedVersion }, gainsReference, true);
+    if (guards.reference !== undefined) {
+      const { typeId, year, sequence } = guards.reference;
+      ops.push({ kind: 'increment', key: keys.referenceCounter(typeId, year), attribute: 'seq', by: 1, condition: { kind: 'counterEquals', attribute: 'seq', value: sequence - 1 } });
+    }
     if (guards.flagCount !== undefined) ops.push({ kind: 'conditionCheck', key: keys.flagSeq(aggregate.id), condition: { kind: 'counterEquals', attribute: 'count', value: guards.flagCount } });
     for (const w of flags) ops.push(flagOp(w, next));
     for (const s of suggestions) {
@@ -239,6 +243,11 @@ export class TableSubmissionRepository implements SubmissionReader, SubmissionWr
 
   async nextReferenceSequence(typeId: TypeId, year: number): Promise<number> {
     return this.table.increment(keys.referenceCounter(typeId, year), 'seq', 1);
+  }
+
+  async currentReferenceSequence(typeId: TypeId, year: number): Promise<number> {
+    const item = await this.table.get(keys.referenceCounter(typeId, year), { consistent: true });
+    return typeof item?.['seq'] === 'number' ? item['seq'] : 0;
   }
 
   private async stageFacts(agg: SubmissionAggregate): Promise<StageFacts> {

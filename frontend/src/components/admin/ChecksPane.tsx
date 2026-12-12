@@ -13,7 +13,7 @@ import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
-import { describeEntityKey, selectionForIssue } from './editorModel.ts';
+import { describeEntityKey, issueSentence, selectionForIssue } from './editorModel.ts';
 import type { Definition } from '@intake/shared/definitions/types';
 import type { Selection } from './editorModel.ts';
 
@@ -37,7 +37,7 @@ const useStyles = makeStyles({
   note: { ...textStyle.small, color: brand.slateGray, margin: 0 },
 });
 
-const sentence = (i: LintIssue): string => (i.entity ? `${i.entity.kind.charAt(0).toUpperCase()}${i.entity.kind.slice(1)} “${i.entity.id}”: ${i.message}` : i.message);
+const sentence = issueSentence;
 const entityKey = (i: LintIssue): string => (i.entity ? describeEntityKey(`${i.entity.kind.replace(/ (\w)/g, (_m, c: string) => c.toUpperCase())}:${i.entity.id}`) : 'the draft');
 
 export function ChecksPane({ definition, errors, warnings, onGo, onCheckAgain, checking, serverProblem }: ChecksPaneProps) {

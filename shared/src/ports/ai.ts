@@ -85,8 +85,11 @@ export interface SuggestionStore {
   putMany(suggestions: AiSuggestion[]): Promise<void>;
   list(submissionId: string): Promise<AiSuggestion[]>;
   decide(submissionId: string, suggestionId: string, decision: AiDecision): Promise<AiSuggestion>;
-  /** Marks the pending suggestions of `task` (not of `exceptJobId`) as replaced. Decided ones are left alone. */
-  supersedePending(submissionId: string, task: AiTaskKind, exceptJobId: string): Promise<number>;
+  /**
+   * Marks the pending suggestions of `task` (not of `exceptJobId`) as replaced. Decided ones are left alone.
+   * With `requirementId`, only suggestions whose payload names that door requirement (a door draft belongs to one requirement).
+   */
+  supersedePending(submissionId: string, task: AiTaskKind, exceptJobId: string, requirementId?: string): Promise<number>;
 }
 
 /**

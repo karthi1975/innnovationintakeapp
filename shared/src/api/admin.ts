@@ -111,6 +111,37 @@ export interface EditResponse {
   lint: AdminLintResponse;
 }
 
+// ── instrument library import (ARCH-door-requirements ADR-D11) ──
+
+/** Where an imported library item goes: a door requirement, or the questions of one of this type's own views. */
+export type ImportTarget = { kind: 'door' } | { kind: 'view'; viewId: string };
+
+/**
+ * POST /api/admin/types/{typeId}/draft/import-library. Admin only. Applies the item, and what it requires that the draft
+ * does not have yet, as ONE change of the draft (the draft revision goes up by one; every entity touched gets that revision).
+ * `door`: the item arrives as it is declared (door questions, views, requirements), all inactive and undecided.
+ * `view`: only items that have a question view; its questions become request questions (`scope: 'request'`) listed at the
+ * end of the named view; no door requirement is added; context answers the item names are left out.
+ * Nothing is activated or published. Errors: 403, 404 (no such type, item or view), 400 (the item cannot go to a view),
+ * 409 `DUPLICATE` (the item is already in the draft; nothing is written).
+ */
+export interface ImportLibraryRequest {
+  itemId: string;
+  target: ImportTarget;
+}
+export interface ImportLibraryResponse {
+  /** The draft after the import. */
+  draft: DraftView;
+  /** Item ids applied now, requirements first. */
+  importedItemIds: string[];
+  /** Required items that were already in the draft and were left alone. */
+  alreadyPresentItemIds: string[];
+  /** Every entity key the import changed. */
+  entities: string[];
+  /** Lint of the draft after the import. */
+  lint: AdminLintResponse;
+}
+
 // ── lint ──
 
 /** POST /api/admin/types/{typeId}/draft/lint: the server is the authority (it knows earlier versions and runs routing examples). */

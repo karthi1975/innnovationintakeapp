@@ -119,6 +119,33 @@ export function EditorNavigator({ definition: def, selected, onSelect, changed }
         <ul className={styles.list}>{rules.map((r) => row(`routingRule:${r.domain}`, labelOf(r.domain), { area: 'routingRule', id: r.domain }, r.mode === 'manual' ? 'By hand' : undefined))}</ul>
       </section>
 
+      <section className={styles.group} aria-labelledby="nav-doors">
+        <Text as="h2" id="nav-doors" className={styles.heading}>
+          IT domains ({def.domains.length})
+        </Text>
+        {def.domains
+          .filter((d) => term.trim() === '' || matches(d.label, term) || (def.doorRequirements ?? []).some((r) => r.domain === d.id && matches(r.label, term)))
+          .map((d) => {
+            const reqs = (def.doorRequirements ?? []).filter((r) => r.domain === d.id && (term.trim() === '' || matches(r.label, term) || matches(d.label, term)));
+            return (
+              <div key={d.id}>
+                <ul className={styles.list} aria-label={d.label}>
+                  {row(`doorProfile:${d.id}`, `What ${d.label} needs`, { area: 'door', id: d.id }, `${(def.doorRequirements ?? []).filter((r) => r.domain === d.id).length} requirements`)}
+                  {reqs.map((r) => row(`doorRequirement:${r.id}`, r.label, { area: 'doorRequirement', id: r.id }, r.status === 'active' ? 'On' : 'Off'))}
+                </ul>
+              </div>
+            );
+          })}
+        <Text as="h3" className={styles.section}>
+          Document kinds ({(def.documentKinds ?? []).length})
+        </Text>
+        <ul className={styles.list}>
+          {row('documentKinds', 'All document kinds', { area: 'documentKinds' })}
+          {(def.documentKinds ?? []).filter((k) => term.trim() === '' || matches(k.label, term)).map((k) => row(`documentKind:${k.id}`, k.label, { area: 'documentKind', id: k.id }))}
+        </ul>
+        <ul className={styles.list}>{row('library', 'Import from library', { area: 'library' })}</ul>
+      </section>
+
       <section className={styles.group} aria-labelledby="nav-workflow">
         <Text as="h2" id="nav-workflow" className={styles.heading}>
           Workflow and rubric

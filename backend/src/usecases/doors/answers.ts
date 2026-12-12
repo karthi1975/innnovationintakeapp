@@ -4,11 +4,13 @@
 // each question it writes, nobody saved that question after the revision the client saw (`baseRevs`); otherwise 409
 // with the server's value for just those questions. The item put is conditioned on the item version, so two saves of
 // different questions at the same moment both succeed: the loser of the race re-reads and re-checks (at most twice).
-// Staff writes are layered (published on `commit`, D-41); the owner's are not. Validation is the shared answers engine's.
+// Staff writes are layered (published on `commit`, D-41); the owner's are not, and neither are anyone's on a shared
+// requirement, where every save is committed at once (D-60, shared.ts). Validation is the shared answers engine's.
 import type { FieldErrors } from '@intake/shared/api/common';
 import type { SaveDoorAnswersRequest, SaveDoorAnswersResponse } from '@intake/shared/api/doors';
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
 import { carriedDescription, carriedValues, effectiveAnswers, sameValue, validateAnswers } from '@intake/shared/engine/answers/index';
+import type { DoorAnswersState } from '@intake/shared/engine/doors/index';
 import type { AnswerMetaEntry, VisibleAnswer } from '@intake/shared/engine/workflow/index';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
@@ -18,6 +20,7 @@ import { requirementQuestionIds } from './committed.ts';
 import type { DoorDeps } from './deps.ts';
 import { baseEvent, guardRequirement, withRetry, wrongKind } from './gate.ts';
 import { buildScope, type DoorScope } from './scope.ts';
+import { ownerAnswerView, ownerValueOf, sharedQuestionIds } from './shared.ts';
 import { requirementView } from './view.ts';
 
 export interface SaveDoorAnswersInput extends SaveDoorAnswersRequest {
@@ -27,8 +30,18 @@ export interface SaveDoorAnswersInput extends SaveDoorAnswersRequest {
 
 const NOT_ON_FORM = 'This question is not part of this requirement. Reload the page.';
 
+/**
+ * The revisions and version a caller is told, the same in the save response, the 409 and GET /doors: staff the stored
+ * ones, the owner those of the questions they work on (staff typing elsewhere does not move them).
+ */
+function revisionsFor(actor: AuthContext, scope: DoorScope, state: DoorAnswersState): { answerRevs: Record<QuestionId, number>; answersVersion: number } {
+  if (audienceFor(actor, scope.ws) !== 'submitter') return { answerRevs: state.answerRevs, answersVersion: state.version };
+  const { answerRevs, answersVersion } = ownerAnswerView({ ...scope, state: { ...scope.state, answers: state } });
+  return { answerRevs, answersVersion };
+}
+
 export async function saveDoorAnswers(deps: DoorDeps, actor: AuthContext, id: string, input: SaveDoorAnswersInput): Promise<SaveDoorAnswersResponse> {
-  return withRetry(deps, id, (scope) => attempt(deps, actor, scope, input));
+  return withRetry(deps, id, (scope) => attempt(deps, actor, scope, input), actor);
 }
 
 async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, input: SaveDoorAnswersInput): Promise<SaveDoorAnswersResponse> {
@@ -47,11 +60,18 @@ async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, inp
 
   // Per-question revisions: a write conflicts only with a later save of the SAME question that changed its value.
   const conflicts: Record<QuestionId, unknown> = {};
+  // The owner is told only what they may read: staff typing that is not committed yet (D-41) is not theirs to read.
+  const ownerReads = audienceFor(actor, ws) === 'submitter';
   const behind = (q: QuestionId): boolean => (cur.answerRevs[q] ?? 0) > (input.baseRevs[q] ?? 0);
-  for (const [q, v] of incoming) if (behind(q) && !sameValue(cur.answers[q], v === null ? undefined : (v as AnswerValue))) conflicts[q] = cur.answers[q] ?? null;
-  for (const q of confirm) if (behind(q)) conflicts[q] = cur.answers[q] ?? null;
+  const currentFor = (q: QuestionId): AnswerValue | null => (ownerReads ? (ownerValueOf(cur, q) ?? null) : (cur.answers[q] ?? null));
+  for (const [q, v] of incoming) if (behind(q) && !sameValue(currentFor(q) ?? undefined, v === null ? undefined : (v as AnswerValue))) conflicts[q] = currentFor(q);
+  for (const q of confirm) if (behind(q)) conflicts[q] = currentFor(q);
   if (Object.keys(conflicts).length > 0) {
-    throw new DomainError('CONFLICT', 'Someone else changed some of these answers while you were editing. Choose which answer to keep.', { currentVersion: cur.version, currentAnswers: conflicts, entity: 'submission' });
+    throw new DomainError('CONFLICT', 'Someone else changed some of these answers while you were editing. Choose which answer to keep.', {
+      currentVersion: revisionsFor(actor, scope, cur).answersVersion,
+      currentAnswers: conflicts,
+      entity: 'submission',
+    });
   }
 
   // Apply the typed values.
@@ -87,7 +107,7 @@ async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, inp
   const now = deps.clock.now();
   const pendingToPublish = !owner && input.commit === true ? [...allowed].filter((q) => cur.answerMeta[q]?.pendingPublish === true) : [];
   if (changed.length === 0 && confirm.length === 0 && pendingToPublish.length === 0) {
-    return { savedQuestionIds: [], answerRevs: cur.answerRevs, answersVersion: cur.version, requirement: requirementView(scope, actor, r) };
+    return { savedQuestionIds: [], ...revisionsFor(actor, scope, cur), requirement: requirementView(scope, actor, r) };
   }
 
   const visible: Record<QuestionId, VisibleAnswer> = { ...cur.visibleAnswers };
@@ -107,9 +127,15 @@ async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, inp
     else visible[q] = { value, publishedAt: now, by: actor.name };
     setMeta(q, withoutPending(q));
   };
-  if (!owner) {
-    if (input.commit === true) for (const q of new Set([...changed, ...pendingToPublish])) publish(q);
-    else for (const q of changed) meta[q] = { ...meta[q], pendingPublish: true };
+  // A save is committed at once when the question is shared (D-60) or staff commit it; otherwise staff typing stays a
+  // private draft until committed (D-41). The owner's own save is the value everyone reads.
+  const shared = sharedQuestionIds(def);
+  const commitNow = (q: QuestionId): boolean => shared.has(q) || (!owner && input.commit === true);
+  for (const q of new Set([...changed.filter(commitNow), ...pendingToPublish])) publish(q);
+  for (const q of changed) {
+    if (commitNow(q)) continue;
+    if (owner) setMeta(q, withoutPending(q));
+    else meta[q] = { ...meta[q], pendingPublish: true };
   }
 
   // Provenance: an AI-saved answer is marked; the owner editing one makes it `edited`; anyone else's change, or
@@ -144,7 +170,7 @@ async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, inp
       confirmedAt: now,
     };
     const value = answers[q];
-    if (!owner && value !== undefined) visible[q] = { value, publishedAt: now, by: actor.name };
+    if ((!owner || shared.has(q)) && value !== undefined) visible[q] = { value, publishedAt: now, by: actor.name };
   }
 
   const answerRevs = { ...cur.answerRevs };
@@ -164,5 +190,5 @@ async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, inp
   });
   const next = await deps.doors.putAnswers(scope.agg, { state: { answers, answerMeta: meta, visibleAnswers: visible, answerRevs, version: cur.version }, expectedVersion: cur.version }, [event]);
   const fresh = await buildScope(deps, scope, { ...state, answers: next });
-  return { savedQuestionIds: saved, answerRevs: next.answerRevs, answersVersion: next.version, requirement: requirementView(fresh, actor, r) };
+  return { savedQuestionIds: saved, ...revisionsFor(actor, fresh, next), requirement: requirementView(fresh, actor, r) };
 }

@@ -15,6 +15,7 @@ import type {
   DraftView,
   EditRequest,
   ExplainRequest,
+  ImportLibraryRequest,
   PublishRequest,
   VersionSummary,
 } from '@intake/shared/api/admin';
@@ -24,6 +25,7 @@ import type { MeResponse } from '@intake/shared/api/me';
 import { applyEdit, describeEntityKey, entityKeyOf, type DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { Definition } from '@intake/shared/definitions/types';
 import { explain, UNKNOWN } from '@intake/shared/engine/condition/index';
+import { getLibraryItem, libraryClosure } from '@intake/shared/definitions/library/index';
 import { diffDefinitions } from '@intake/shared/engine/diff/index';
 import { lintDefinition } from '@intake/shared/lint/index';
 import { minimalDefinition } from '@intake/shared/lint/minimalDefinition';
@@ -227,7 +229,7 @@ export class FakeAdminApi {
       return this.ok(config, created, 201);
     }
 
-    const m = /^\/admin\/types\/([^/]+)(?:\/(draft(?:\/(?:edits|lint|diff|explain|publish|discard))?|versions(?:\/\d+)?))?$/.exec(path);
+    const m = /^\/admin\/types\/([^/]+)(?:\/(draft(?:\/(?:edits|lint|diff|explain|publish|discard|import-library))?|versions(?:\/\d+)?))?$/.exec(path);
     if (!m) this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);
     const typeId = decodeURIComponent(m[1] ?? '');
     const sub = m[2] ?? '';
@@ -282,6 +284,48 @@ export class FakeAdminApi {
       d.updatedAt = new Date().toISOString();
       this.refreshFlags();
       return this.ok(config, { draft: this.view(typeId, d), entity: r.entity, lint: this.lintOf(typeId, d) });
+    }
+    if (sub === 'draft/import-library') {
+      const req = body as ImportLibraryRequest;
+      const item = getLibraryItem(req.itemId);
+      const closure = libraryClosure(req.itemId);
+      if (!item || !closure) this.fail(config, 'NOT_FOUND', `There is no library item "${req.itemId}".`);
+      const toView = req.target.kind === 'view' ? req.target : null;
+      const keepEdit = (e: DefinitionEdit): boolean => !(toView && e.op === 'add' && (e.collection === 'view' || e.collection === 'doorRequirement'));
+      if (toView && !d.definition.views.some((v) => v.id === toView.viewId)) this.fail(config, 'NOT_FOUND', `There is no view "${toView.viewId}" in this draft.`);
+      const first = (i: { edits: DefinitionEdit[] }) => i.edits.find((e) => e.op === 'add');
+      const present = (i: { edits: DefinitionEdit[] }): boolean => {
+        const e = first(i);
+        const r = e ? applyEdit(d.definition, e) : null;
+        return r !== null && !r.ok && r.code === 'DUPLICATE';
+      };
+      if (present(item)) this.fail(config, 'DUPLICATE', `"${item.label}" is already in this draft.`);
+      const imported: string[] = [];
+      const already: string[] = [];
+      let def = d.definition;
+      const entities: string[] = [];
+      for (const c of closure) {
+        if (c.id !== item.id && present(c)) {
+          already.push(c.id);
+          continue;
+        }
+        imported.push(c.id);
+        const edits = toView ? c.edits.filter(keepEdit).map((e): DefinitionEdit => (e.op === 'add' && e.collection === 'question' ? { ...e, item: { ...e.item, scope: 'request' } } : e)) : c.edits;
+        const itemView = c.edits.find((e) => e.op === 'add' && e.collection === 'view');
+        const extra: DefinitionEdit[] = toView && c.id === item.id && itemView && itemView.op === 'add' && itemView.collection === 'view' ? itemView.item.questionIds.map((questionId): DefinitionEdit => ({ op: 'viewAddQuestion', viewId: toView.viewId, questionId })) : [];
+        for (const e of [...edits, ...extra]) {
+          const r = applyEdit(def, e);
+          if (!r.ok) this.fail(config, 'VALIDATION', r.message);
+          def = r.definition;
+          if (!entities.includes(r.entity)) entities.push(r.entity);
+        }
+      }
+      d.revision += 1;
+      d.definition = def;
+      for (const e of entities) d.entityRevs[e] = { rev: d.revision, by: this.actor, at: new Date().toISOString() };
+      d.updatedBy = this.actor;
+      this.refreshFlags();
+      return this.ok(config, { draft: this.view(typeId, d), importedItemIds: imported, alreadyPresentItemIds: already, entities, lint: this.lintOf(typeId, d) });
     }
     if (sub === 'draft/lint') return this.ok(config, this.lintOf(typeId, d));
     if (sub === 'draft/diff') {

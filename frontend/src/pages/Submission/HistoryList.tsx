@@ -5,6 +5,7 @@
  */
 import { Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
 import { AppButton, AppMessageBar, AppPagination } from '../../components/common/index.ts';
+import { historyLabel } from '../../components/doors/doorWords.ts';
 import { formatWhen } from '../../components/submission/index.ts';
 import { HISTORY_PAGE_SIZE, useSubmissionHistory } from '../../hooks/queries/useSubmissions.ts';
 import { useCursorPages } from '../../hooks/useCursorPages.ts';
@@ -43,7 +44,7 @@ export function HistoryList({ id }: { id: string }) {
       <ol className={styles.list}>
         {data.items.map((h) => (
           <li key={h.id} className={styles.row}>
-            <span className={styles.label}>{h.label}</span>
+            <span className={styles.label}>{historyLabel(h.action, h.label)}</span>
             <span className={styles.small}>{`${formatWhen(h.at)} · ${h.actor}`}</span>
             {h.reason ? <span className={styles.value}>{`“${h.reason}”`}</span> : null}
           </li>

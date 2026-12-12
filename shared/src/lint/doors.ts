@@ -1,6 +1,6 @@
 // Door requirement rules (ARCH-door-requirements section 9) plus the table-question rules.
-import type { Contact, DoorRequirement } from '../definitions/doors.ts';
-import type { Condition, Question, View } from '../definitions/types.ts';
+import { sharedDoorQuestions, type Contact, type DoorRequirement } from '../definitions/doors.ts';
+import type { Condition, Definition, Question, View } from '../definitions/types.ts';
 import type { LintContext } from './context.ts';
 import type { LintEntity } from './types.ts';
 
@@ -19,6 +19,12 @@ export function conditionAnswerRefs(node: unknown, out: string[] = []): string[]
     for (const [k, v] of Object.entries(node)) if (k !== 'answer') conditionAnswerRefs(v, out);
   }
   return out;
+}
+
+/** The door questions a requirement asks (the view of a questions requirement, the result view of a required document). */
+function requirementQuestionIds(def: Pick<Definition, 'views' | 'questions'>, r: DoorRequirement): string[] {
+  const viewIds = r.kind === 'questions' ? [r.viewId] : r.kind === 'requiredDocument' && r.resultViewId !== undefined ? [r.resultViewId] : [];
+  return viewIds.flatMap((vid) => def.views.find((v) => v.id === vid)?.questionIds ?? []);
 }
 
 const SETTING_NAMES: Record<string, string> = {
@@ -50,7 +56,8 @@ export function lintDoors(ctx: LintContext): void {
     }
   }
 
-  reqs.forEach((r, i) => lintRequirement(ctx, r, `doorRequirements[${i}]`, { stageIndex, transitions, kindIds, profiles }));
+  const shared = sharedDoorQuestions(def);
+  reqs.forEach((r, i) => lintRequirement(ctx, r, `doorRequirements[${i}]`, { shared, stageIndex, transitions, kindIds, profiles }));
   lintViewsAndQuestions(ctx, doorViewIds);
   lintContacts(ctx, reqs, kinds, profiles);
   lintDocumentKinds(ctx, reqs, kinds);
@@ -60,6 +67,7 @@ export function lintDoors(ctx: LintContext): void {
 }
 
 interface Lookups {
+  shared: Map<string, DoorRequirement[]>;
   stageIndex: Map<string, number>;
   transitions: Map<string, { from: string[] }>;
   kindIds: Set<string>;
@@ -151,6 +159,24 @@ function lintRequirement(ctx: LintContext, r: DoorRequirement, path: string, lk:
     }
   }
 
+  // door-produced-document-submitter: whoever issues a document must be able to read what was issued.
+  if (r.kind === 'producedDocument' && r.status === 'active' && s.responsible?.includes('submitter') && s.submitterSees !== 'statusAndContent') {
+    ctx.report('door-produced-document-submitter', `${name} is issued by the person who made the request, but that person is not allowed to read the content of what is issued. The person who issues a document must be able to read it. Set "What the request owner sees" to status and content, or take the request owner out of "Who does the work".`, `${path}.settings.submitterSees`, entity);
+  }
+
+  // door-shared-visibility (D-60): a question the owner and staff both answer (through this or another requirement) is
+  // saved for both at once, so every requirement showing it must let the owner see content. Once per requirement.
+  if (r.status === 'active' && s.submitterSees !== null && s.submitterSees !== undefined && s.submitterSees !== 'statusAndContent') {
+    const hit = [...lk.shared].find(([id, asking]) => asking.some((x) => x.id === r.id) && requirementQuestionIds(ctx.def, r).includes(id));
+    if (hit) {
+      const [id, asking] = hit;
+      const label = ctx.def.questions.find((q) => q.id === id)?.label ?? id;
+      const owner = asking.filter((x) => x.settings.responsible?.includes('submitter')).map((x) => `"${x.label}"`);
+      const staff = asking.filter((x) => x.settings.responsible?.some((w) => w === 'ba' || w === 'reviewer')).map((x) => `"${x.label}"`);
+      ctx.report('door-shared-visibility', `${name} asks "${label}", which the person who made the request answers (in ${[...new Set(owner)].join(', ')}) and staff answer (in ${[...new Set(staff)].join(', ')}). What either of them saves is shared at once, so the request owner must be allowed to see it. Set "What the request owner sees" to status and content, or change who does the work so only one side answers it.`, `${path}.settings.submitterSees`, entity);
+    }
+  }
+
   // external-form-url, external-form-status
   if (r.kind === 'externalForm') {
     if (r.formUrl !== null && r.formUrl !== undefined && !isHttps(r.formUrl)) {
@@ -172,7 +198,7 @@ function lintRequirement(ctx: LintContext, r: DoorRequirement, path: string, lk:
     const form = r.kind === 'externalForm' && (r.ownerContact != null || r.helpContact != null);
     const profile = lk.profiles.some((p) => p.domain === r.domain && p.contacts.length > 0);
     if (!own && !form && !profile) {
-      ctx.report('door-contact-missing', `${name} has nobody to contact, and its door has no contacts either. Add a contact so people know who to ask.`, `${path}.contact`, entity);
+      ctx.report('door-contact-missing', `${name} has nobody to contact, and its IT domain has no contacts either. Add a contact so people know who to ask.`, `${path}.contact`, entity);
     }
   }
 }
@@ -192,9 +218,9 @@ function lintViewsAndQuestions(ctx: LintContext, doorViewIds: Set<string>): void
       if (!q) return;
       const entity = { kind: 'view', id: v.id };
       if (isDoor(q) && !door) {
-        ctx.report('door-question-scope', `${ctx.describeQuestion(id)} is a door question, but view "${v.title}" is not used by any door requirement. Move it to a door view, or attach this view to a requirement.`, `views[${i}].questionIds[${j}]`, entity);
+        ctx.report('door-question-scope', `${ctx.describeQuestion(id)} is an IT domain question, but view "${v.title}" is not used by any IT domain requirement. Move it to an IT domain view, or attach this view to a requirement.`, `views[${i}].questionIds[${j}]`, entity);
       } else if (!isDoor(q) && door) {
-        ctx.report('door-question-scope', `${ctx.describeQuestion(id)} is a request question, but view "${v.title}" is a door view. Show it as context instead, or move it to a request view.`, `views[${i}].questionIds[${j}]`, entity);
+        ctx.report('door-question-scope', `${ctx.describeQuestion(id)} is a request question, but view "${v.title}" is an IT domain view. Show it as context instead, or move it to a request view.`, `views[${i}].questionIds[${j}]`, entity);
       }
     });
   });
@@ -203,7 +229,7 @@ function lintViewsAndQuestions(ctx: LintContext, doorViewIds: Set<string>): void
   const flag = (refs: string[], where: string, path: string, entity?: LintEntity): void => {
     for (const id of new Set(refs)) {
       if (isDoor(ctx.questions.get(id))) {
-        ctx.report('door-question-read-by-request', `${where} reads ${ctx.describeQuestion(id)}, a door question. Request questions, routing and the workflow can only read request answers. Remove that condition.`, path, entity);
+        ctx.report('door-question-read-by-request', `${where} reads ${ctx.describeQuestion(id)}, an IT domain question. Request questions, routing and the workflow can only read request answers. Remove that condition.`, path, entity);
       }
     }
   };
@@ -231,7 +257,7 @@ function lintViewsAndQuestions(ctx: LintContext, doorViewIds: Set<string>): void
   def.questions.forEach((q, i) => {
     if (!isDoor(q) || ctx.questions.get(q.id) !== q) return;
     if ((ctx.questionOrder.get(q.id) ?? Infinity) < lastRequest) {
-      ctx.report('door-question-order', `The door question ${ctx.describeQuestion(q.id)} comes before a request question. Door questions must come after all request questions. Move its section later.`, `questions[${i}]`, { kind: 'question', id: q.id });
+      ctx.report('door-question-order', `The IT domain question ${ctx.describeQuestion(q.id)} comes before a request question. IT domain questions must come after all request questions. Move its section later.`, `questions[${i}]`, { kind: 'question', id: q.id });
     }
   });
 
@@ -240,7 +266,7 @@ function lintViewsAndQuestions(ctx: LintContext, doorViewIds: Set<string>): void
   const requestLabels = new Set(def.questions.filter((q) => !isDoor(q)).map((q) => norm(q.label)));
   def.questions.forEach((q, i) => {
     if (isDoor(q) && requestLabels.has(norm(q.label))) {
-      ctx.report('door-duplicate-label', `The door question ${ctx.describeQuestion(q.id)} has the same wording as a request question. Reword it, or show the request answer as context instead of asking again.`, `questions[${i}].label`, { kind: 'question', id: q.id });
+      ctx.report('door-duplicate-label', `The IT domain question ${ctx.describeQuestion(q.id)} has the same wording as a request question. Reword it, or show the request answer as context instead of asking again.`, `questions[${i}].label`, { kind: 'question', id: q.id });
     }
   });
 }
@@ -265,7 +291,7 @@ function lintContacts(ctx: LintContext, reqs: readonly DoorRequirement[], kinds:
   });
   kinds.forEach((k, i) => checkContact(ctx, k.contact, `The contact for document kind "${k.label}"`, `documentKinds[${i}].contact`, { kind: 'document kind', id: k.id }));
   profiles.forEach((p, i) =>
-    p.contacts.forEach((c, j) => checkContact(ctx, c, `A contact for door "${p.domain}"`, `doorProfiles[${i}].contacts[${j}]`, { kind: 'door profile', id: p.domain })),
+    p.contacts.forEach((c, j) => checkContact(ctx, c, `A contact for IT domain "${p.domain}"`, `doorProfiles[${i}].contacts[${j}]`, { kind: 'door profile', id: p.domain })),
   );
 }
 
@@ -319,9 +345,9 @@ function lintAiTasks(ctx: LintContext, doorViewIds: Set<string>, doorViewDomains
     }
     if (t.kind === 'doorDraft') {
       if (!t.domains || t.domains.length !== 1) {
-        ctx.report('ai-door-draft-domain', 'The door-draft AI task must name exactly one door. Pick one door for it.', `${path}.domains`, entity);
+        ctx.report('ai-door-draft-domain', 'The AI drafting task must name exactly one IT domain. Pick one IT domain for it.', `${path}.domains`, entity);
       } else if (!t.targetViewId || !doorViewIds.has(t.targetViewId) || !doorViewDomains.get(t.targetViewId)?.has(t.domains[0]!)) {
-        ctx.report('ai-door-draft-domain', `The door-draft AI task must write into a door view of door "${t.domains[0]}". Pick a view used by one of that door's requirements.`, `${path}.targetViewId`, entity);
+        ctx.report('ai-door-draft-domain', `The AI drafting task must write into an IT domain view of IT domain "${t.domains[0]}". Pick a view used by one of that IT domain's requirements.`, `${path}.targetViewId`, entity);
       }
     }
   });

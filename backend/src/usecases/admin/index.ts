@@ -5,3 +5,4 @@ export { explainCondition } from './explain.ts';
 export { publishDraft } from './publish.ts';
 export { getVersion, listVersions } from './versions.ts';
 export { moveToDefinitionVersion } from './upgrade.ts';
+export { importLibraryItem } from './importLibrary.ts';

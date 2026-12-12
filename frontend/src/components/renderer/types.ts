@@ -36,6 +36,15 @@ export interface CheckRow {
   suggestionPending?: boolean | undefined;
 }
 
+/** An earlier answer shown instead of being asked again, with where it came from. */
+export interface ContextRow {
+  questionId: QuestionId;
+  label: string;
+  display: string;
+  /** e.g. `Answered earlier, in "About the idea"`. */
+  source: string;
+}
+
 export interface SectionStatus {
   answered: number;
   total: number;

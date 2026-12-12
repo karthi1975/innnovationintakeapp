@@ -12,6 +12,7 @@ export type ErrorCode =
   | 'REQUIREMENT_UNMET'
   | 'REASON_REQUIRED'
   | 'CONFLICT' // 409 stale version, carries currentVersion
+  | 'DUPLICATE' // 409 the thing is already there (a library item imported twice)
   | 'RUBRIC_NOT_APPROVED' // 409
   | 'JOB_ALREADY_RUNNING' // 409
   | 'NOT_CONFIGURED' // 409 the request type has no AI help of that kind set up for this door (doorDraft)
@@ -82,6 +83,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   REQUIREMENT_UNMET: 409,
   REASON_REQUIRED: 409,
   CONFLICT: 409,
+  DUPLICATE: 409,
   RUBRIC_NOT_APPROVED: 409,
   JOB_ALREADY_RUNNING: 409,
   NOT_CONFIGURED: 409,

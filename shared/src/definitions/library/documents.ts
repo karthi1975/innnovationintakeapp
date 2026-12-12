@@ -11,7 +11,7 @@ export const DOCUMENT_KINDS: DocumentKind[] = [
   {
     id: 'hecvat',
     label: 'HECVAT 4.1.6 (completed by the vendor)',
-    description: 'The vendor fills in the HECVAT workbook. One upload serves every door that needs it.',
+    description: 'The vendor fills in the HECVAT workbook. One upload serves every IT domain that needs it.',
     acceptedExtensions: ['xlsx'],
     templateUrl: null,
     extractor: 'hecvat4',

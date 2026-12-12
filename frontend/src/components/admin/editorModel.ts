@@ -7,7 +7,7 @@ import type { Definition } from '@intake/shared/definitions/types';
 import type { DiffEntry } from '@intake/shared/engine/diff/index';
 import type { LintIssue } from '@intake/shared/lint/index';
 
-export type EditorArea = 'question' | 'newQuestion' | 'view' | 'routingRule' | 'workflow' | 'rubric';
+export type EditorArea = 'question' | 'newQuestion' | 'view' | 'routingRule' | 'workflow' | 'rubric' | 'door' | 'doorRequirement' | 'documentKinds' | 'documentKind' | 'library';
 export interface Selection {
   area: EditorArea;
   id?: string | undefined;
@@ -20,16 +20,33 @@ export const AREA_NAMES: Readonly<Record<EditorArea, string>> = {
   routingRule: 'Routing rules',
   workflow: 'Workflow',
   rubric: 'Rubric',
+  door: 'IT domains',
+  doorRequirement: 'IT domains',
+  documentKinds: 'Document kinds',
+  documentKind: 'Document kinds',
+  library: 'Import from library',
 };
+
+const EDITOR_AREAS = ['question', 'newQuestion', 'view', 'routingRule', 'workflow', 'rubric', 'door', 'doorRequirement', 'documentKinds', 'documentKind', 'library'] as const satisfies readonly EditorArea[];
 
 export function selectionFromParams(p: URLSearchParams): Selection | null {
   const area = p.get('area');
-  if (area === 'question' || area === 'newQuestion' || area === 'view' || area === 'routingRule' || area === 'workflow' || area === 'rubric') return { area, id: p.get('item') ?? undefined };
+  if (area !== null && (EDITOR_AREAS as readonly string[]).includes(area)) return { area: area as EditorArea, id: p.get('item') ?? undefined };
   return null;
 }
-
 /** The entity key (`question:q.name`) the selection stands for. */
-export const keyOfSelection = (s: Selection): string => (s.area === 'workflow' ? 'workflow' : s.area === 'newQuestion' ? '' : `${s.area}:${s.id ?? ''}`);
+export const keyOfSelection = (s: Selection): string =>
+  s.area === 'workflow' ? 'workflow' : s.area === 'newQuestion' ? '' : s.area === 'door' ? `doorProfile:${s.id ?? ''}` : s.area === 'documentKinds' || s.area === 'library' ? s.area : `${s.area}:${s.id ?? ''}`;
+
+/** What a lint issue's entity kind is called on screen. The kind itself (an id) is not changed. */
+const KIND_LABELS: Record<string, string> = { 'door requirement': 'IT domain requirement', 'door profile': 'IT domain profile' };
+
+/** One lint issue as a sentence: "IT domain requirement “id”: what is wrong". */
+export function issueSentence(i: LintIssue): string {
+  if (!i.entity) return i.message;
+  const kind = KIND_LABELS[i.entity.kind] ?? i.entity.kind;
+  return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} “${i.entity.id}”: ${i.message}`;
+}
 
 /** Where the editor shows a lint issue's entity: kinds with no editor of their own go to the nearest area. */
 export function selectionForIssue(issue: LintIssue, def: Definition): Selection | null {
@@ -55,6 +72,10 @@ export function selectionForIssue(issue: LintIssue, def: Definition): Selection 
       return { area: 'workflow' };
     case 'rubric':
       return { area: 'rubric' };
+    case 'doorRequirement':
+      return { area: 'doorRequirement', id: e.id };
+    case 'documentKind':
+      return { area: 'documentKind', id: e.id };
     default:
       return null;
   }
@@ -76,6 +97,12 @@ export function selectionForEntry(entry: DiffEntry): Selection | null {
       return { area: 'workflow' };
     case 'rubric':
       return { area: 'rubric' };
+    case 'doorRequirement':
+      return entry.change === 'removed' ? null : { area: 'doorRequirement', id: entry.id };
+    case 'documentKind':
+      return entry.change === 'removed' ? null : { area: 'documentKind', id: entry.id };
+    case 'doorProfile':
+      return entry.change === 'removed' ? null : { area: 'door', id: entry.id };
     default:
       return null;
   }
@@ -94,6 +121,9 @@ const KIND_NAME: Readonly<Record<DiffEntry['kind'], string>> = {
   transition: 'workflow step',
   rubric: 'rubric',
   aiTask: 'AI task',
+  doorRequirement: 'requirement',
+  documentKind: 'kind of document',
+  doorProfile: 'guidance and contacts',
 };
 
 const FIELD_NAME: Readonly<Record<string, string>> = {
@@ -116,15 +146,50 @@ const FIELD_NAME: Readonly<Record<string, string>> = {
   reason: 'reason',
   reasonNotRouted: 'reason when not routed',
   notice: 'notice',
+  purpose: 'reason',
+  status: 'on or off',
+  settings: 'settings',
+  contact: 'contact',
+  source: 'source',
+  viewId: 'page',
+  template: 'template',
+  documentKindId: 'kind of document',
+  minFiles: 'fewest files',
+  resultViewId: 'result page',
+  allowRecordedElsewhere: 'recording elsewhere',
+  system: 'other system',
+  formOwner: 'form owner',
+  ownerContact: 'form owner contact',
+  helpContact: 'form help contact',
+  formUrl: 'form link',
+  referenceLabel: 'reference name',
+  statusOptions: 'statuses',
+  completeStatusIds: 'complete statuses',
+  carryOver: 'answers to copy',
+  description: 'description',
+  acceptedExtensions: 'file types',
+  templateUrl: 'blank copy link',
+  extractor: 'AI reading',
+  guidance: 'guidance',
+  contacts: 'contacts',
+  openQuestions: 'open questions',
 };
 
 /** One entry as a plain sentence: `Changed the help text of the question “Is a vendor involved?”`. */
-export function entrySentence(entry: DiffEntry): string {
+export function entryLabel(entry: DiffEntry, domains?: Definition['domains']): string {
+  // Guidance and contacts are named by their IT domain.
+  if (entry.kind === 'doorProfile') return `Guidance and contacts of ${domains?.find((d) => d.id === entry.id)?.label ?? entry.id}`;
+  return entry.label || entry.id;
+}
+
+export function entrySentence(entry: DiffEntry, domains?: Definition['domains']): string {
   const name = KIND_NAME[entry.kind];
-  const label = entry.label || entry.id;
+  const label = entryLabel(entry, domains);
   if (entry.change === 'added') return `Added the ${name} “${label}”`;
   if (entry.change === 'removed') return `Removed the ${name} “${label}”`;
-  const fields = (entry.fields ?? []).map((f) => FIELD_NAME[f.field] ?? f.field);
+  // IT-domain items have a name, not wording.
+  const isDoorItem = entry.kind === 'doorRequirement' || entry.kind === 'documentKind' || entry.kind === 'doorProfile';
+  const fields = (entry.fields ?? []).map((f) => (isDoorItem && f.field === 'label' ? 'name' : (FIELD_NAME[f.field] ?? f.field)));
   return fields.length > 0 ? `Changed the ${fields.join(' and ')} of the ${name} “${label}”` : `Changed the ${name} “${label}”`;
 }
 

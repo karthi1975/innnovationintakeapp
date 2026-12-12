@@ -5,6 +5,7 @@ import { DYNAMO_ENDPOINT, freshDynamoTable, guardToDynamoLocal } from '../contra
 import { apiFor, PEOPLE, ROUND1_COMPLETE } from '../helpers/api.ts';
 import { buildTestDeps } from '../helpers/deps.ts';
 import { runSeed } from '../../src/local/seed/index.ts';
+import { referenceRaceTests } from './referenceRace.suite.ts';
 
 describe.skipIf(!DYNAMO_ENDPOINT)('submitter API on DynamoDB Local', () => {
   guardToDynamoLocal();
@@ -54,6 +55,10 @@ describe.skipIf(!DYNAMO_ENDPOINT)('submitter API on DynamoDB Local', () => {
     for (const r of rs) expect(await rt.deps.submissionReader.findIdByReference(r.body.reference)).not.toBeNull();
   });
 
+  describe('reference numbers under concurrent submits', () => {
+    referenceRaceTests(() => call, () => (ref) => rt.deps.submissionReader.findIdByReference(ref));
+  });
+
   it('seed scenarios load through the use-cases and a second run changes nothing', async () => {
     const fresh = await freshDynamoTable();
     try {
@@ -78,5 +83,6 @@ describe.skipIf(!DYNAMO_ENDPOINT)('submitter API on DynamoDB Local', () => {
     } finally {
       await fresh.dispose();
     }
-  });
+    // Two seed runs and a paged read on DynamoDB Local take a few seconds; under a busy machine the default 5 s is too tight.
+  }, 60_000);
 });

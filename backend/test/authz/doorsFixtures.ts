@@ -4,6 +4,7 @@
 import { suggestionId as makeSuggestionId } from '../../src/ai/suggestionIds.ts';
 import { makeDoorRequest, publishDoorType } from '../contracts/doors.world.ts';
 import type { TestRuntime } from '../helpers/deps.ts';
+import type { Persona } from '@intake/shared/policy/matrix';
 import { SWEEP_PEOPLE, type Fixtures } from './routeSweep.ts';
 
 export interface DoorSweepWorld {
@@ -39,4 +40,25 @@ export const doorsFixtures: Fixtures<DoorSweepWorld> = {
   'doors.aiDraft': (_p, w) => ({ pathParameters: { id: w.id, rid: 'security.all' } }),
   'doors.aiDecide': (_p, w) => ({ pathParameters: { id: w.id, rid: 'security.all', sid: w.suggestionId }, body: json({ decision: 'reject' }) }),
   'doors.snapshot': (_p, w) => ({ pathParameters: { id: w.id, rid: 'security.docAll2', n: '1' } }),
+};
+
+/**
+ * The exact status of every conditional cell of a door route, in the order the sweep calls the personas (the owner, the BA,
+ * the reviewer of the opened domain, the reviewer of the other opened domain, the admin). The first caller who may act
+ * succeeds; the later ones are refused with 409 because the version they send is already stale, or the work is done.
+ * An AI draft or decision is refused with 409 for everyone allowed: the sweep type has no AI drafting set up.
+ * The reads (`get`, `snapshots`, `snapshot`) are 200 for everyone allowed.
+ */
+export const doorsExpected: Record<string, Partial<Record<Persona, number>>> = {
+  'doors.get': { submitterOwn: 200, reviewerOwnDomain: 200, reviewerOtherDomain: 200 },
+  'doors.saveAnswers': { submitterOwn: 200, ba: 200, reviewerOwnDomain: 200, admin: 200 },
+  'doors.externalForm': { submitterOwn: 200, ba: 409, reviewerOwnDomain: 409, admin: 409 },
+  'doors.waive': { ba: 200, admin: 409 },
+  'doors.unwaive': { ba: 409, admin: 409 },
+  'doors.recordedElsewhere': { submitterOwn: 200, ba: 409, reviewerOwnDomain: 409, admin: 409 },
+  'doors.issue': { submitterOwn: 201, ba: 409, reviewerOwnDomain: 409, admin: 409 },
+  'doors.snapshots': { submitterOwn: 200, reviewerOwnDomain: 200, reviewerOtherDomain: 200 },
+  'doors.snapshot': { submitterOwn: 200, reviewerOwnDomain: 200, reviewerOtherDomain: 200 },
+  'doors.aiDraft': { submitterOwn: 409, ba: 409, reviewerOwnDomain: 409, admin: 409 },
+  'doors.aiDecide': { submitterOwn: 409, ba: 409, reviewerOwnDomain: 409, admin: 409 },
 };

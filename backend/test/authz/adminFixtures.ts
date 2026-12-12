@@ -28,6 +28,10 @@ export const adminFixtures: Fixtures<AdminSweepWorld> = {
     return { pathParameters: t, body: json({ baseRevision: base, notes: 'sweep', acknowledgeWarnings: true }) };
   },
   'admin.draft.discard': () => ({ pathParameters: t }),
+  'admin.draft.importLibrary': (p, w) => {
+    if (p === 'admin') w.revision += 1;
+    return { pathParameters: t, body: json({ itemId: 'door-shared', target: { kind: 'door' } }) };
+  },
   'admin.versions.list': () => ({ pathParameters: t }),
   'admin.versions.get': () => ({ pathParameters: { ...t, version: '1' } }),
 };

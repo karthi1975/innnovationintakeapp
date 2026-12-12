@@ -1,0 +1,627 @@
+import type { DoorRequirementView } from '@intake/shared/api/doors';
+import type { ExternalFormRequirement, ProducedDocumentRequirement } from '@intake/shared/definitions/doors';
+import type { AnswerValue } from '@intake/shared/definitions/types';
+import { buildDocumentModel } from '@intake/shared/engine/doors/index';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AxiosError } from 'axios';
+import { describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+import { requirementView, summaryOf, withDoorView } from '../../test/fakeDoorsApi.ts';
+import { renderWithProviders } from '../../test/renderWithProviders.tsx';
+import { workspaceDefinition } from '../../test/fakeWorkspaceApi.ts';
+import { AppContacts, AppDoorChecklist, AppDoorQuestions, AppExternalFormTracker, AppProducedDocument, AppWaiveDialog, STATE_WORDS } from './index.ts';
+
+const noContrast = { rules: { 'color-contrast': { enabled: false } } };
+const def = withDoorView(workspaceDefinition(), 'sectioned');
+const allowed = { allowed: true, reasons: [] };
+
+const hecvat = requirementView({
+  requirementId: 'sec.hecvat',
+  kind: 'requiredDocument',
+  label: 'HECVAT',
+  state: 'notOpenYet',
+  reason: 'Opens at In domain review',
+});
+const vendor = requirementView({
+  requirementId: 'sec.vendor',
+  kind: 'questions',
+  label: 'Vendor questions',
+  state: 'mayApply',
+  reason: 'May be needed: Vendor involved not answered yet',
+  viewId: 'doorv',
+});
+
+describe('AppDoorChecklist: every state in words', () => {
+  const all = Object.keys(STATE_WORDS).map((state, i) =>
+    requirementView({
+      requirementId: `r${i}`,
+      kind: 'externalForm',
+      label: `Item ${i}`,
+      state: state as DoorRequirementView['state'],
+    }),
+  );
+
+  it('shows each state as text, with the server reasons, and no state by colour alone', async () => {
+    const { container } = renderWithProviders(<AppDoorChecklist requirements={[hecvat, vendor, ...all]} requestName="INN-2026-0007" />);
+    for (const w of Object.values(STATE_WORDS)) expect(screen.getAllByText(w.label).length).toBeGreaterThan(0);
+    expect(screen.getByText('Opens at In domain review')).toBeInTheDocument();
+    expect(screen.getByText('May be needed: Vendor involved not answered yet')).toBeInTheDocument();
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+
+  it('says what a required document needs and what is not built yet', () => {
+    renderWithProviders(<AppDoorChecklist requirements={[hecvat]} requestName="INN-2026-0007" />);
+    expect(screen.getByText('Uploading files is not available yet')).toBeInTheDocument();
+  });
+
+  it('explains a blocked action with the reason the server gave', () => {
+    const blocked = requirementView({
+      requirementId: 'x',
+      kind: 'questions',
+      label: 'Data intake',
+      state: 'notOpenYet',
+      actions: {
+        saveAnswers: {
+          allowed: false,
+          reasons: ['Opens at In domain review.'],
+        },
+      },
+    });
+    renderWithProviders(<AppDoorChecklist requirements={[blocked]} requestName="INN-2026-0007" blockedReasons={['Security sign-off needs: HECVAT attached.']} />);
+    expect(screen.getByText(/You cannot save these answers now\. Opens at In domain review\./)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Security sign-off needs: HECVAT attached.');
+  });
+
+  it('offers Waive only where the server allows it, naming the requirement', async () => {
+    const user = userEvent.setup();
+    const onWaive = vi.fn();
+    const r = requirementView({
+      requirementId: 'x',
+      kind: 'externalForm',
+      label: 'IRQ',
+      actions: {
+        waive: allowed,
+        unwaive: { allowed: false, reasons: ['Not waived.'] },
+      },
+    });
+    renderWithProviders(<AppDoorChecklist requirements={[r, hecvat]} requestName="INN-2026-0007" onWaive={onWaive} />);
+    expect(screen.getAllByRole('button', { name: /Waive/ })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Waive IRQ' }));
+    expect(onWaive).toHaveBeenCalledWith(r, 'waive');
+  });
+
+  it('lists a waiver with who, when and why', () => {
+    const r = requirementView({
+      requirementId: 'x',
+      kind: 'externalForm',
+      label: 'IRQ',
+      state: 'waived',
+      waiver: {
+        reason: 'No vendor.',
+        by: 'Bea Lin',
+        at: '2026-01-02T10:00:00.000Z',
+      },
+    });
+    renderWithProviders(<AppDoorChecklist requirements={[r]} requestName="INN-2026-0007" />);
+    expect(screen.getByText(/Waived by Bea Lin.*“No vendor\.”/)).toBeInTheDocument();
+  });
+});
+
+describe('AppWaiveDialog', () => {
+  it('names the requirement and the request, requires a reason, then confirms with it', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    render(<AppWaiveDialog mode="waive" requirementLabel="HECVAT" requestName="INN-2026-0007" onCancel={() => undefined} onConfirm={onConfirm} />);
+    const dialog = await screen.findByRole('alertdialog');
+    const button = within(dialog).getByRole('button', {
+      name: 'Waive HECVAT for INN-2026-0007',
+    });
+    await user.click(button);
+    expect(await within(dialog).findByText('A reason is required.')).toBeInTheDocument();
+    expect(onConfirm).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByRole('textbox'), 'No vendor is involved.');
+    await user.click(button);
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith('No vendor is involved.'));
+    expect(await axe(dialog, noContrast)).toHaveNoViolations();
+  });
+});
+
+describe('AppContacts', () => {
+  it('shows a mailto link, or says the contact is not set', async () => {
+    const { container } = render(
+      <>
+        <AppContacts label="Form owner" contacts={[{ name: 'Door contact', email: 'door-contact@example.org' }]} />
+        <AppContacts label="Help" contacts={[null]} />
+      </>,
+    );
+    expect(screen.getByRole('link', { name: 'Door contact' })).toHaveAttribute('href', 'mailto:door-contact@example.org');
+    expect(screen.getByText('Help: Contact not set yet')).toBeInTheDocument();
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});
+
+describe('AppExternalFormTracker', () => {
+  const form = (extra: Partial<ExternalFormRequirement> = {}): ExternalFormRequirement => ({
+    id: 'sec.irq',
+    domain: 'security',
+    label: 'IRQ',
+    purpose: 'Security reviews the system.',
+    status: 'active',
+    contact: null,
+    source: 'test',
+    kind: 'externalForm',
+    settings: {
+      responsible: ['ba'],
+      openIn: ['triage'],
+      blocks: null,
+      appliesWhen: 'always',
+      submitterSees: 'status',
+    },
+    system: 'ServiceNow (IT Portal)',
+    formOwner: 'Information Security Office',
+    ownerContact: null,
+    helpContact: null,
+    formUrl: null,
+    referenceLabel: 'Request number',
+    statusOptions: [
+      { id: 'notStarted', label: 'Not started' },
+      { id: 'completed', label: 'Completed' },
+    ],
+    completeStatusIds: ['completed'],
+    carryOver: [
+      {
+        externalLabel: 'Information system',
+        from: ['basics.title'],
+        note: 'Pick the option yourself',
+      },
+      {
+        externalLabel: 'Information system description',
+        from: ['strat.problem'],
+      },
+      { externalLabel: 'Is this a cloud service?', from: ['risk.ai'] },
+    ],
+    ...extra,
+  });
+  const answers: Record<string, AnswerValue> = {
+    'basics.title': 'Bedside checklist',
+    'strat.problem': 'Nurses re-enter steps.',
+  };
+  const req = requirementView({
+    requirementId: 'sec.irq',
+    kind: 'externalForm',
+    label: 'IRQ',
+    actions: { updateExternalForm: allowed },
+  });
+  const renderIt = (f: ExternalFormRequirement, onSave = vi.fn().mockResolvedValue(undefined), r = req) =>
+    renderWithProviders(<AppExternalFormTracker requirement={r} form={f} questions={def.questions} answers={answers} onSave={onSave} />);
+
+  it('opens the form only from an https link, in a new tab with noopener noreferrer', async () => {
+    const { container } = renderIt(form({ formUrl: 'https://portal.example.org/irq' }));
+    const link = screen.getByRole('link', {
+      name: /Open the ServiceNow \(IT Portal\) form \(opens in a new tab\)/,
+    });
+    expect(link).toHaveAttribute('href', 'https://portal.example.org/irq');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+
+  it('says "Form link not set yet" with the owner contact, or "Contact not set yet"', () => {
+    const withContact = renderIt(
+      form({
+        formUrl: 'http://portal.example.org/irq',
+        ownerContact: {
+          name: 'Door contact',
+          email: 'door-contact@example.org',
+        },
+      }),
+    );
+    expect(screen.getByText('Form link not set yet')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Open the/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Door contact' })).toHaveAttribute('href', 'mailto:door-contact@example.org');
+    withContact.unmount();
+    renderIt(form());
+    expect(screen.getByText('Form link not set yet')).toBeInTheDocument();
+    expect(screen.getByText('Form owner: Contact not set yet')).toBeInTheDocument();
+  });
+
+  it('copies each value, and all of them, as the formatted answers', async () => {
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, 'writeText');
+    renderIt(form());
+    expect(screen.getByText('Not answered in this request')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Copy: Is this a cloud service/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Copy: Information system' }));
+    expect(write).toHaveBeenLastCalledWith('Bedside checklist');
+    expect(await screen.findByText('Copied: Information system')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy all' }));
+    expect(write).toHaveBeenLastCalledWith('Information system: Bedside checklist\nInformation system description: Nurses re-enter steps.');
+  });
+
+  it('records the status from the closed list, and refuses a link that is not https', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    renderIt(form(), onSave);
+    await user.click(screen.getByRole('radio', { name: 'Completed' }));
+    await user.type(screen.getByLabelText(/Link to your request/), 'http://x.example.org');
+    await user.click(screen.getByRole('button', { name: 'Save status' }));
+    expect(await screen.findByText('The link must start with https://')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText(/Link to your request/));
+    await user.type(screen.getByLabelText(/Request number/), 'RITM0001');
+    await user.click(screen.getByRole('button', { name: 'Save status' }));
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({
+        statusId: 'completed',
+        reference: 'RITM0001',
+      }),
+    );
+  });
+
+  it("says why it cannot be changed, in the server's words, and disables saving", () => {
+    renderIt(
+      form(),
+      undefined,
+      requirementView({
+        requirementId: 'sec.irq',
+        kind: 'externalForm',
+        label: 'IRQ',
+        actions: {
+          updateExternalForm: {
+            allowed: false,
+            reasons: ['Opens at In domain review.'],
+          },
+        },
+      }),
+    );
+    expect(screen.getByText('Opens at In domain review.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save status' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('AppProducedDocument', () => {
+  const template: ProducedDocumentRequirement['template'] = {
+    titlePattern: 'Lean case for {title}',
+    sections: [
+      {
+        id: 'scope',
+        heading: 'In scope',
+        guidance: 'Say what is included.',
+        sources: [{ answer: 'dq.a' }],
+      },
+      { id: 'time', heading: 'Duration', sources: [{ answer: 'dq.b' }] },
+    ],
+  };
+  const answers: Record<string, AnswerValue> = { 'dq.a': 'Admissions tables.' };
+  const extras = { title: 'Bedside checklist' };
+  const model = buildDocumentModel({ questions: def.questions }, answers, extras, template);
+  const issued = {
+    requirementId: 'doc',
+    seq: 2,
+    issuedBy: 'Bea Lin',
+    issuedAt: '2026-01-02T10:00:00.000Z',
+    definitionVersion: 1,
+    sourceHash: 'h',
+    missingSectionIds: model.missingSectionIds,
+    model,
+  };
+  const summary = summaryOf(issued);
+  const view = (state: DoorRequirementView['state']) =>
+    requirementView({
+      requirementId: 'doc',
+      kind: 'producedDocument',
+      label: 'Lean Business Case',
+      state,
+      version: 1,
+      actions: { issue: allowed },
+      latestSnapshot: summary,
+    });
+
+  const renderDoc = (state: DoorRequirementView['state'], onIssue = vi.fn().mockResolvedValue(undefined), more: Partial<Parameters<typeof AppProducedDocument>[0]> = {}) =>
+    renderWithProviders(
+      <AppProducedDocument
+        requirement={view(state)}
+        template={template}
+        questions={def.questions}
+        answers={answers}
+        extras={extras}
+        versions={[summary]}
+        shown={issued}
+        onShowVersion={() => undefined}
+        onIssue={onIssue}
+        {...more}
+      />,
+    );
+
+  it('previews exactly what was issued for the same answers', async () => {
+    const { container } = renderDoc('complete');
+    const preview = screen.getByRole('article', {
+      name: 'Preview of the document',
+    });
+    const version = screen.getByRole('article', { name: 'Issued version 2' });
+    expect(preview.textContent).toBe(version.textContent);
+    expect(within(preview).getByText('Lean case for Bedside checklist')).toBeInTheDocument();
+    expect(within(preview).getByText('Admissions tables.')).toBeInTheDocument();
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+
+  it('warns that the answers changed since the version was issued', () => {
+    renderDoc('outOfDate');
+    expect(screen.getByText('Answers changed since version 2 was issued')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Issue again as version 3' })).toBeInTheDocument();
+  });
+
+  it('does not warn when the answers match the issued version', () => {
+    renderDoc('complete');
+    expect(screen.queryByText(/Answers changed since/)).toBeNull();
+  });
+
+  it('lists the empty sections with a way to the question, and the confirm names them', async () => {
+    const user = userEvent.setup();
+    const onIssue = vi.fn().mockResolvedValue(undefined);
+    const go = vi.fn();
+    renderDoc('complete', onIssue, { onGoToQuestion: go });
+    expect(screen.getByText('Not answered yet (1)')).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Answer: How long is access needed?',
+      }),
+    );
+    expect(go).toHaveBeenCalledWith('dq.b');
+    await user.click(screen.getByRole('button', { name: 'Issue version 3' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(/These sections will say “Not answered yet”: Duration\./)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Issue version 3' }));
+    await waitFor(() => expect(onIssue).toHaveBeenCalledWith(2));
+  });
+
+  it('keeps Issue off and says why when the server does not allow it', () => {
+    renderWithProviders(
+      <AppProducedDocument
+        requirement={requirementView({
+          requirementId: 'doc',
+          kind: 'producedDocument',
+          label: 'Lean',
+          actions: {
+            issue: { allowed: false, reasons: ['Opens at In domain review.'] },
+          },
+        })}
+        template={template}
+        questions={def.questions}
+        answers={answers}
+        extras={extras}
+        versions={[]}
+        onShowVersion={() => undefined}
+        onIssue={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Opens at In domain review.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Issue version 1' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Nothing has been issued yet.')).toBeInTheDocument();
+  });
+});
+
+describe('AppDoorQuestions', () => {
+  const req = requirementView({
+    requirementId: 'data.intake',
+    kind: 'questions',
+    label: 'Data intake',
+    viewId: 'doorv',
+    actions: { saveAnswers: allowed },
+  });
+  const conflict = (currentAnswers: Record<string, unknown>) =>
+    new AxiosError(
+      'conflict',
+      '409',
+      undefined,
+      {},
+      {
+        data: {
+          error: {
+            code: 'CONFLICT',
+            message: 'Someone else changed it.',
+            currentAnswers,
+          },
+        },
+        status: 409,
+        statusText: '',
+        headers: {},
+        config: {} as never,
+      },
+    );
+  const props = (extra: Partial<Parameters<typeof AppDoorQuestions>[0]> = {}): Parameters<typeof AppDoorQuestions>[0] => ({
+    requirement: req,
+    definition: def,
+    viewId: 'doorv',
+    answers: { 'strat.problem': 'Nurses re-enter steps.' },
+    answerRevs: {},
+    audience: 'staff',
+    onSave: vi.fn().mockResolvedValue({
+      savedQuestionIds: ['dq.a'],
+      answerRevs: { 'dq.a': 1 },
+      answersVersion: 2,
+      requirement: req,
+    }),
+    onReload: vi.fn().mockResolvedValue({ answerRevs: { 'dq.a': 2 } }),
+    ...extra,
+  });
+
+  it("saves one question on leaving it, with the revision it saw, and never layers the owner's", async () => {
+    const user = userEvent.setup();
+    const p = props({ answerRevs: { 'dq.a': 3 } });
+    const { container } = renderWithProviders(<AppDoorQuestions {...p} />);
+    await user.type(await screen.findByRole('textbox', { name: /Which tables are needed/ }), 'Admissions');
+    await user.tab();
+    await waitFor(() =>
+      expect(p.onSave).toHaveBeenCalledWith({
+        answers: { 'dq.a': 'Admissions' },
+        baseRevs: { 'dq.a': 3 },
+      }),
+    );
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+
+  it('a staff-only requirement keeps "Mark answered" and says answers are private until then; marking sends commit', async () => {
+    const user = userEvent.setup();
+    const p = props({ answers: { 'strat.problem': 'x', 'dq.a': 'Admissions' } });
+    renderWithProviders(<AppDoorQuestions {...p} />);
+    expect(screen.getByText('Your answers are private to the team until you mark them answered.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mark answered' }));
+    await waitFor(() => expect(p.onSave).toHaveBeenCalledWith({ answers: { 'dq.a': 'Admissions' }, baseRevs: { 'dq.a': 0 }, commit: true }));
+  });
+
+  it('a shared requirement shows no draft or commit affordance to staff, and never sends commit; saving is shared at once', async () => {
+    const user = userEvent.setup();
+    const shared = { ...req, sharedQuestionIds: ['dq.a', 'dq.b'] };
+    const p = props({ requirement: shared, answerRevs: { 'dq.a': 2 } });
+    renderWithProviders(<AppDoorQuestions {...p} />);
+    expect(screen.queryByRole('button', { name: 'Mark answered' })).toBeNull();
+    expect(screen.queryByText(/private to the team/)).toBeNull();
+    expect(screen.getByText('Answers on this requirement are shared with the person who made the request as soon as they are saved.')).toBeInTheDocument();
+    await user.type(await screen.findByRole('textbox', { name: /Which tables are needed/ }), 'Admissions');
+    await user.tab();
+    await waitFor(() => expect(p.onSave).toHaveBeenCalledWith({ answers: { 'dq.a': 'Admissions' }, baseRevs: { 'dq.a': 2 } }));
+  });
+
+  it('a shared question inside an otherwise staff-only requirement is never marked answered or sent with commit; the others still are', async () => {
+    const user = userEvent.setup();
+    const p = props({ requirement: { ...req, sharedQuestionIds: ['dq.a'] }, answers: { 'strat.problem': 'x', 'dq.a': 'Shared text', 'dq.b': 'Layered text' } });
+    renderWithProviders(<AppDoorQuestions {...p} />);
+    await user.click(screen.getByRole('button', { name: 'Mark answered' }));
+    await waitFor(() => expect(p.onSave).toHaveBeenCalledWith({ answers: { 'dq.b': 'Layered text' }, baseRevs: { 'dq.b': 0 }, commit: true }));
+  });
+
+  it('the submitter sees no draft or commit affordance on a shared or an own requirement', () => {
+    renderWithProviders(<AppDoorQuestions {...props({ requirement: { ...req, sharedQuestionIds: ['dq.a', 'dq.b'] }, audience: 'submitter' })} />);
+    expect(screen.queryByRole('button', { name: 'Mark answered' })).toBeNull();
+    expect(screen.queryByText(/private to the team|shared with the person/)).toBeNull();
+  });
+
+  it('the conflict dialog works on a shared requirement as well', async () => {
+    const user = userEvent.setup();
+    const p = props({ requirement: { ...req, sharedQuestionIds: ['dq.a', 'dq.b'] }, onSave: vi.fn().mockRejectedValue(conflict({ 'dq.a': 'Their tables' })) });
+    renderWithProviders(<AppDoorQuestions {...p} />);
+    await user.type(await screen.findByRole('textbox', { name: /Which tables are needed/ }), 'Mine');
+    await user.tab();
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Their tables')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Keep theirs' }));
+    expect(await screen.findByRole('textbox', { name: /Which tables are needed/ })).toHaveValue('Their tables');
+  });
+
+  it('opens the conflict dialog on a revision conflict and keeps theirs', async () => {
+    const user = userEvent.setup();
+    const p = props({
+      onSave: vi.fn().mockRejectedValue(conflict({ 'dq.a': 'Their tables' })),
+    });
+    renderWithProviders(<AppDoorQuestions {...p} />);
+    await user.type(await screen.findByRole('textbox', { name: /Which tables are needed/ }), 'Mine');
+    await user.tab();
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Someone else changed "Which tables are needed?"')).toBeInTheDocument();
+    expect(within(dialog).getByText('Their tables')).toBeInTheDocument();
+    expect(within(dialog).getByText('Mine')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Keep theirs' }));
+    expect(await screen.findByRole('textbox', { name: /Which tables are needed/ })).toHaveValue('Their tables');
+  });
+
+  it('shows earlier answers read only with where they came from', () => {
+    renderWithProviders(<AppDoorQuestions {...props()} />);
+    const region = screen.getByRole('region', { name: 'From your request' });
+    expect(within(region).getByText('Nurses re-enter steps.')).toBeInTheDocument();
+    expect(within(region).getByText('Answered earlier, in "About the idea"')).toBeInTheDocument();
+    expect(within(region).queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /What problem or unmet need/ })).toBeNull();
+  });
+
+  it('gives a submitter one question per page', async () => {
+    const paged = withDoorView(workspaceDefinition(), 'paged');
+    renderWithProviders(<AppDoorQuestions {...props({ definition: paged, audience: 'submitter' })} />);
+    expect(await screen.findByRole('textbox', { name: /Which tables are needed/ })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /How long is access needed/ })).toBeNull();
+  });
+
+  it('shows an AI draft as a suggestion under an unanswered question only, and Use records the decision', async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn().mockResolvedValue({
+      answerRevs: { 'dq.a': 1 },
+      answersVersion: 2,
+      suggestion: {},
+    });
+    const suggestions = [
+      {
+        id: 's1',
+        requirementId: 'data.intake',
+        questionId: 'dq.a',
+        value: 'Admissions tables',
+        quote: 'admissions',
+        status: 'pending' as const,
+      },
+      {
+        id: 's2',
+        requirementId: 'data.intake',
+        questionId: 'dq.b',
+        value: 'One year',
+        quote: 'a year',
+        status: 'pending' as const,
+      },
+    ];
+    const reqAi = {
+      ...req,
+      actions: { saveAnswers: allowed, aiDraft: allowed },
+    };
+    renderWithProviders(
+      <AppDoorQuestions
+        {...props({
+          requirement: reqAi,
+          answers: { 'strat.problem': 'x', 'dq.b': 'Typed by hand' },
+          ai: {
+            suggestions,
+            task: { state: 'done', count: 1 },
+            onRequest: vi.fn(),
+            onDecide,
+          },
+        })}
+      />,
+    );
+    expect(screen.getAllByRole('group', { name: /AI suggestion for/ })).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: /How long is access needed/ })).toHaveValue('Typed by hand');
+    await user.click(screen.getByRole('button', { name: /Use suggestion for Which tables/ }));
+    await waitFor(() =>
+      expect(onDecide).toHaveBeenCalledWith('s1', {
+        decision: 'accept',
+        baseRev: 0,
+      }),
+    );
+    expect(await screen.findByRole('textbox', { name: /Which tables are needed/ })).toHaveValue('Admissions tables');
+  });
+
+  it("says why AI drafting is not available, in the server's words", () => {
+    const reqAi = {
+      ...req,
+      actions: {
+        saveAnswers: allowed,
+        aiDraft: {
+          allowed: false,
+          reasons: ['AI drafting is not set up for this door.'],
+        },
+      },
+    };
+    renderWithProviders(
+      <AppDoorQuestions
+        {...props({
+          requirement: reqAi,
+          ai: {
+            suggestions: [],
+            task: { state: 'notStarted' },
+            onRequest: vi.fn(),
+            onDecide: vi.fn(),
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Draft answers with AI' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('AI drafting is not set up for this door.')).toBeInTheDocument();
+  });
+});

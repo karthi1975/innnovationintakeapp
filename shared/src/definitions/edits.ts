@@ -63,7 +63,7 @@ export const ID_FIELD: Readonly<Record<EditCollection, 'id' | 'domain' | 'kind'>
 /** Optional fields that `clear` may remove. Required fields are never removable, so an edit cannot break the shape. */
 export const CLEARABLE_FIELDS: Readonly<Record<EditCollection, readonly string[]>> = {
   section: ['intro'],
-  question: ['shortLabel', 'help', 'caption', 'options', 'required', 'visibleWhen', 'constraints', 'pageGroup', 'carryForward', 'source'],
+  question: ['shortLabel', 'help', 'caption', 'options', 'required', 'visibleWhen', 'constraints', 'pageGroup', 'carryForward', 'source', 'columns', 'maxRows', 'aiExcluded', 'scope'],
   view: ['contextViewIds'],
   domain: [],
   routingRule: [],
@@ -176,7 +176,7 @@ export function describeEntityKey(key: string): string {
   if (key === 'workflow') return 'the workflow';
   const at = key.indexOf(':');
   if (at < 0) return key;
-  const names: Record<string, string> = { routingRule: 'routing rule', routingExample: 'routing example', derivedFact: 'derived fact', aiTask: 'AI task', doorRequirement: 'door requirement', documentKind: 'document kind', doorProfile: 'door profile' };
+  const names: Record<string, string> = { routingRule: 'routing rule', routingExample: 'routing example', derivedFact: 'derived fact', aiTask: 'AI task', doorRequirement: 'IT domain requirement', documentKind: 'document kind', doorProfile: 'IT domain profile' };
   const kind = key.slice(0, at);
   return `${names[kind] ?? kind} "${key.slice(at + 1)}"`;
 }
@@ -238,9 +238,9 @@ const NAME: Record<EditCollection, string> = {
   transition: 'transition',
   rubric: 'rubric',
   aiTask: 'AI task',
-  doorRequirement: 'door requirement',
+  doorRequirement: 'IT domain requirement',
   documentKind: 'document kind',
-  doorProfile: 'door profile',
+  doorProfile: 'IT domain profile',
 };
 
 const clone = (def: Definition): Definition => structuredClone(def);
@@ -281,7 +281,7 @@ export function applyEdit(definition: Definition, edit: DefinitionEdit): EditRes
       if (!target) return fail('NOT_FOUND', `There is no ${NAME[edit.collection]} "${edit.id}".`);
       const set = (edit.set ?? {}) as Record<string, unknown>;
       if (idField in set) return fail('INVALID', `The ${idField} of a ${NAME[edit.collection]} cannot be changed. Add a new one and remove this one.`);
-      if (edit.collection === 'doorRequirement' && 'kind' in set) return fail('INVALID', 'The kind of a door requirement cannot be changed. Add a new one and remove this one.');
+      if (edit.collection === 'doorRequirement' && 'kind' in set) return fail('INVALID', 'The kind of an IT domain requirement cannot be changed. Add a new one and remove this one.');
       const clearable = CLEARABLE_FIELDS[edit.collection];
       for (const field of edit.clear ?? []) {
         if (!clearable.includes(field)) return fail('INVALID', `"${field}" cannot be cleared on a ${NAME[edit.collection]}; it is required.`);

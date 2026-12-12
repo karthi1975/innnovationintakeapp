@@ -19,6 +19,9 @@ const COLLECTION: Partial<Record<DiffEntityKind, EditCollection>> = {
   transition: 'transition',
   rubric: 'rubric',
   aiTask: 'aiTask',
+  doorRequirement: 'doorRequirement',
+  documentKind: 'documentKind',
+  doorProfile: 'doorProfile',
 };
 
 type Rec = Record<string, unknown>;

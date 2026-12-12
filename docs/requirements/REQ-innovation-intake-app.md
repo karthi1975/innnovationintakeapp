@@ -209,6 +209,7 @@ Rules:
 | D-57 | HECVAT copyright | "this is ok". The workbook may be kept in `docs/reference/` and its questions used. |
 | D-58 | Names and emails in the IRQ printout | First recorded wrongly by the PM as "keep personal details out". Corrected by the Director the same day: "no name and email they are place holder. from the app it can be configured." The names and emails in the supplied printout are placeholders, so the printout may be kept in `docs/reference/`. In the app, contact names and emails (for example a door's contact or an outside form's owner) are settings an admin configures, not fixed values. |
 | D-59 | AI scoring | "OK to have AI scoring". PM's reading: AI scoring may read documents attached to a request (for example a returned HECVAT or a quote). This amends D-42's "never sent to the AI" for scoring only; the University HIPAA endpoint and a person confirming every result still apply. |
+| D-60 | A requirement that the submitter and staff both answer | Shared questions save immediately for everyone: on such a requirement there are no private staff drafts; each save is committed at once, with the normal conflict notice when two people change the same question. Such a requirement must have "status and content" visibility for the submitter (linter error otherwise). Private staff drafts (D-41) stay as they are everywhere else. Chosen by the Director on 2026-12-11 after four QA runs failed on this case. |
 
 ## Open questions (no value assumed)
 
@@ -242,6 +243,10 @@ Rules:
 | O-26 | Sheet "Next Step 2" and "Next Step 3": one front page for every kind of request before a type is chosen, and its decision criteria. | Director | The person picks a request type first |
 | O-27 | What NPP stands for, and whether round 1 should be its "basic NPP type questions". | Director, sheet author | Round 1 is the sponsor question plus the additions in D-1 and D-54 |
 | O-28 | May the supplied files be copied into `docs/reference/`? The IRQ printout shows named employees' uNID and email; the HECVAT workbook is EDUCAUSE copyright. | Director | Answered by D-57 and D-58 |
+| O-29 | Does a door's unfinished requirement block that door's sign-off, the move to governance, or nothing? (setting `blocks`) | Director | Not decided; the requirement cannot be switched on |
+| O-30 | Is a door's requirement worked on before the decision, after it, or both? (setting `openIn`) | Director | Not decided; the requirement cannot be switched on |
+| O-31 | What does the submitter see of a door's work: nothing, status only, or status and content? (setting `submitterSees`) | Director | Not decided; the requirement cannot be switched on |
+| O-32 | Questions from the architect on `ARCH-door-requirements.md`: may an analyst or admin waive a requirement; which answer means "there is a vendor"; is "kept outside the app" acceptable when uploads are off. | Director | Waiver is built for analyst and admin; the other two are undecided settings |
 
 Not individually confirmed: two items in the "Out of scope" list (per-domain questionnaires; post-decision lifecycle tracking) were proposed by the PM and are marked there.
 

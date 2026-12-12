@@ -25,7 +25,7 @@ export async function getDraft(deps: AdminDeps, actor: AuthContext, typeId: stri
   return { typeId, draft: draft ? toDraftView(draft) : null };
 }
 
-async function createDraft(deps: AdminDeps, actor: AuthContext, entry: CatalogEntry): Promise<{ draft: DefinitionDraft; created: boolean }> {
+export async function createDraft(deps: AdminDeps, actor: AuthContext, entry: CatalogEntry): Promise<{ draft: DefinitionDraft; created: boolean }> {
   const existing = await deps.definitionStore.getDraft(entry.id);
   if (existing) return { draft: existing, created: false };
   const { definition, basedOnVersion } = await baseDefinition(deps, entry);
@@ -96,7 +96,7 @@ function collectionOf(edit: DefinitionEdit): { collection: EditCollection; id: s
  * must pass the same checks the linter makes (known operators, existing questions, earlier questions only, fitting types).
  * Anything else that is merely incomplete stays for the linter, because a draft may be invalid while it is edited.
  */
-function checkEdited(edit: DefinitionEdit, after: Definition, entity: string): void {
+export function checkEdited(edit: DefinitionEdit, after: Definition, entity: string): void {
   const target = collectionOf(edit);
   if (!target) return;
   const item = editedItem(after, target.collection, target.id);

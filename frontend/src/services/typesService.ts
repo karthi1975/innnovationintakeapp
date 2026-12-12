@@ -7,7 +7,7 @@
  * definition from the in-test fake API (`src/test/fakeSubmissionApi.ts`), never from this file.
  */
 import type { Definition } from '@intake/shared/definitions/types';
-import type { DefinitionResponse, TypesResponse, TypeSummary } from '@intake/shared/api/types';
+import type { DefinitionResponse, SubmitterDefinition, TypesResponse, TypeSummary } from '@intake/shared/api/types';
 import { endpoints } from '../config/api.ts';
 import { get } from './api.ts';
 
@@ -15,7 +15,7 @@ import { get } from './api.ts';
  * What the screens need of a definition: the sections, questions and views. A submitter is sent the submitter
  * part of the definition and staff the whole of it; both satisfy this, so the renderer never needs to know which.
  */
-export type PinnedDefinition = Pick<Definition, 'sections' | 'questions' | 'views'>;
+export type PinnedDefinition = Pick<Definition, 'sections' | 'questions' | 'views'> & Pick<SubmitterDefinition, 'doorRequirements' | 'documentKinds'>;
 
 export const typesService = {
   /** The whole definition, for staff (stages, workflow). A submitter is sent only their part, and this refuses it. */

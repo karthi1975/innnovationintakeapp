@@ -1,7 +1,8 @@
 // What a person who is not staff may read of a published definition (D-28: the browser renders the version a
 // request is pinned to). Built field by field, like the submitter projection: nothing is copied by spreading a
 // whole definition, so a part added to `Definition` later stays hidden from submitters until someone shows it.
-import type { SubmitterDefinition } from '../api/types.ts';
+import type { SubmitterDefinition, SubmitterDoorRequirement } from '../api/types.ts';
+import type { DoorRequirement } from '../definitions/doors.ts';
 import type { Definition, Question } from '../definitions/types.ts';
 import type { AuthContext } from '../ports/models.ts';
 
@@ -17,9 +18,9 @@ export function readsWholeDefinition(actor: Pick<AuthContext, 'roles'>): boolean
  */
 export function projectDefinitionForSubmitter(def: Definition): SubmitterDefinition {
   const editable = new Set(def.workflow.stages.flatMap((s) => s.editable.filter((e) => e.roles.includes('submitter')).map((e) => e.viewId)));
-  // Door views the person is responsible for answering (ARCH-door-requirements section 8): active requirements that name `submitter`.
-  for (const r of def.doorRequirements ?? []) {
-    if (r.status !== 'active' || r.settings.responsible?.includes('submitter') !== true) continue;
+  // IT-domain requirements the submitter is told about in detail: responsible for, or `submitterSees` allows the content.
+  const mine = (def.doorRequirements ?? []).filter((r) => r.status === 'active' && (r.settings.responsible?.includes('submitter') === true || r.settings.submitterSees === 'statusAndContent'));
+  for (const r of mine) {
     if (r.kind === 'questions') editable.add(r.viewId);
     else if (r.kind === 'requiredDocument' && r.resultViewId !== undefined) editable.add(r.resultViewId);
   }
@@ -34,6 +35,8 @@ export function projectDefinitionForSubmitter(def: Definition): SubmitterDefinit
       return copy as Omit<Question, 'source'>;
     });
   const sectionIds = new Set(questions.map((q) => q.sectionId));
+  const kindIds = new Set(mine.flatMap((r) => (r.kind === 'requiredDocument' ? [r.documentKindId] : [])));
+  const kinds = (def.documentKinds ?? []).filter((k) => kindIds.has(k.id));
   return {
     typeId: def.typeId,
     version: def.version,
@@ -45,5 +48,15 @@ export function projectDefinitionForSubmitter(def: Definition): SubmitterDefinit
       return context.length > 0 ? { ...rest, contextViewIds: context } : rest;
     }),
     stages: def.workflow.stages.map((s) => ({ id: s.id, label: s.label, kind: s.kind })),
+    // Present only when there is something to show, so a definition with no door requirements projects exactly as before.
+    ...(mine.length > 0 ? { doorRequirements: mine.map(forSubmitter) } : {}),
+    ...(kinds.length > 0 ? { documentKinds: structuredClone(kinds) } : {}),
   };
+}
+
+function forSubmitter(r: DoorRequirement): SubmitterDoorRequirement {
+  const { source: _source, openQuestions: _open, settings, ...rest } = structuredClone(r);
+  void _source;
+  void _open;
+  return { ...rest, settings: { responsible: settings.responsible, submitterSees: settings.submitterSees } } as SubmitterDoorRequirement;
 }

@@ -2,7 +2,7 @@
 // Built field by field from an explicit list: nothing is copied by spreading, so a field added to the
 // aggregate later cannot reach the submitter until someone decides to show it.
 import type { AnswerValue, Definition, DomainId, QuestionId } from '../definitions/types.ts';
-import type { DoorRequirement } from '../definitions/doors.ts';
+import { sharedDoorQuestions, type DoorRequirement } from '../definitions/doors.ts';
 import { effectiveAnswers } from '../engine/answers/effective.ts';
 import { requirementStates } from '../engine/doors/doors.ts';
 import type { DocumentModel, DoorsInput, RequirementState, StateOptions } from '../engine/doors/types.ts';
@@ -276,6 +276,22 @@ function requirementViewIds(r: DoorRequirement): string[] {
   return r.kind === 'questions' ? [r.viewId] : r.kind === 'requiredDocument' && r.resultViewId !== undefined ? [r.resultViewId] : [];
 }
 
+export type SubmitterSees = 'nothing' | 'status' | 'statusAndContent';
+
+/** How much of a door requirement the owner may see. `submitterSees: null` (undecided) counts as `nothing`. */
+export function submitterSeesOf(r: Pick<DoorRequirement, 'settings'>): SubmitterSees {
+  const sees = r.settings.submitterSees;
+  return sees === 'status' || sees === 'statusAndContent' ? sees : 'nothing';
+}
+
+/**
+ * The state in words, as the owner may read it. A waiver's reason is part of the state's wording, and it is shown only
+ * with `statusAndContent`; below that the owner reads that the requirement is waived and nothing more.
+ */
+export function submitterStateReason(state: RequirementState, reason: string, sees: SubmitterSees): string {
+  return state === 'waived' && sees !== 'statusAndContent' ? 'Waived' : reason;
+}
+
 /**
  * Door work as the owner sees it (ARCH-door-requirements section 7). `nothing` leaves the requirement out, `status`
  * gives its state in words, `statusAndContent` adds committed values. A value typed by staff is committed only once it is
@@ -288,12 +304,14 @@ function projectDoors(def: ProjectionDef, sub: WorkflowSubmission, input: Projec
   if (doors === undefined || reqs.length === 0) return [];
   const states = requirementStates(def, sub, doors, input.doorOptions);
   const out: SubmitterDoorItem[] = [];
+  // Fail-safe (D-60): a shared question that some requirement showing it does not let the owner read is read nowhere.
+  const hidden = new Set([...sharedDoorQuestions(def)].filter(([, asking]) => asking.some((x) => submitterSeesOf(x) !== 'statusAndContent')).map(([id]) => id));
   for (const r of reqs) {
-    const sees = r.settings.submitterSees;
-    if (sees !== 'status' && sees !== 'statusAndContent') continue;
+    const sees = submitterSeesOf(r);
+    if (sees === 'nothing') continue;
     const st = states.find((x) => x.requirementId === r.id);
     if (!st || st.state === 'inactive' || st.state === 'notApplicable') continue;
-    const item: SubmitterDoorItem = { requirementId: r.id, domain: r.domain, label: r.label, state: st.state, reason: st.reason };
+    const item: SubmitterDoorItem = { requirementId: r.id, domain: r.domain, label: r.label, state: st.state, reason: submitterStateReason(st.state, st.reason, sees) };
     if (sees === 'statusAndContent') {
       const content: NonNullable<SubmitterDoorItem['content']> = {};
       const own = r.settings.responsible?.length === 1 && r.settings.responsible[0] === 'submitter';
@@ -306,7 +324,7 @@ function projectDoors(def: ProjectionDef, sub: WorkflowSubmission, input: Projec
       const effective = effectiveAnswers(def, values);
       const ids = requirementViewIds(r).flatMap((vid) => def.views.find((v) => v.id === vid)?.questionIds ?? []);
       const answers: Record<QuestionId, AnswerValue> = {};
-      for (const id of ids) if (effective[id] !== undefined) answers[id] = effective[id] as AnswerValue;
+      for (const id of ids) if (effective[id] !== undefined && !hidden.has(id)) answers[id] = effective[id] as AnswerValue;
       if (Object.keys(answers).length > 0) content.answers = answers;
       const prog = doors.progress.find((p) => p.requirementId === r.id);
       if (r.kind === 'externalForm' && prog?.externalForm) {

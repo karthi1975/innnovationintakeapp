@@ -48,6 +48,7 @@ export function NewQuestion({ definition, defaultSectionId, send, onCreated }: N
       label: text,
       type,
       groups: [1],
+      ...(type === 'table' ? { columns: [{ id: 'col.column-1', label: 'Column 1', type: 'shortText' as const }], constraints: { maxRows: 10 } } : {}),
       ...(type === 'singleChoice' || type === 'multiChoice' ? { options: [{ id: 'opt.first', label: 'First answer' }, { id: 'opt.second', label: 'Second answer' }] } : {}),
     };
     // After the last question of its section, so it appears where the person expects it.

@@ -29,10 +29,15 @@ export interface SweepInput<W = undefined> {
   /** Creates the records the fixtures point at, once, in the sweep's own in-memory store. */
   setup?: (rt: TestRuntime) => Promise<W>;
   fixtures?: Fixtures<W>;
+  /**
+   * The exact status of the matrix's conditional cells, per route and persona. A route listed here must name every one of its
+   * conditional cells, and each must match exactly; a route not listed keeps the loose reading (2xx or 409).
+   */
+  expected?: Record<string, Partial<Record<Persona, number>>>;
 }
 
 /** Returns one message per failure; an empty list means every route behaves as the matrix says. */
-export async function sweepRoutes<W = undefined>({ manifest, routes, setup, fixtures = {} }: SweepInput<W>): Promise<string[]> {
+export async function sweepRoutes<W = undefined>({ manifest, routes, setup, fixtures = {}, expected = {} }: SweepInput<W>): Promise<string[]> {
   const failures: string[] = [];
   const rt = await buildTestDeps({ people: SWEEP_PEOPLE });
   const world = (setup ? await setup(rt) : undefined) as W;
@@ -63,9 +68,22 @@ export async function sweepRoutes<W = undefined>({ manifest, routes, setup, fixt
       };
       const { statusCode } = await call(event);
       const okStatus = statusCode >= 200 && statusCode < 300;
+      const exact = cell.when ? expected[entry.id]?.[persona] : undefined;
+      if (cell.when && expected[entry.id] !== undefined && exact === undefined) {
+        failures.push(`${entry.id} as ${persona}: conditional cell (${cell.when}) has no expected status, got ${statusCode}`);
+        continue;
+      }
       const passes =
-        cell.v === 'unauthenticated' ? statusCode === 401 : cell.v === 'forbidden' ? statusCode === 403 : cell.when ? okStatus || statusCode === 409 : okStatus;
-      if (!passes) failures.push(`${entry.id} as ${persona}: matrix says ${cell.v}${cell.when ? ` (${cell.when})` : ''}, got ${statusCode}`);
+        cell.v === 'unauthenticated'
+          ? statusCode === 401
+          : cell.v === 'forbidden'
+            ? statusCode === 403
+            : exact !== undefined
+              ? statusCode === exact
+              : cell.when
+                ? okStatus || statusCode === 409
+                : okStatus;
+      if (!passes) failures.push(`${entry.id} as ${persona}: matrix says ${cell.v}${cell.when ? ` (${cell.when})` : ''}, got ${statusCode}${exact !== undefined ? `, expected exactly ${exact}` : ''}`);
     }
   }
   return failures;
