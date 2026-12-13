@@ -51,6 +51,13 @@ describe('validateAnswer: shapes and plain-language messages', () => {
     ['moneyRange', {}, { low: 1, high: 2 }, 'Amounts are in US dollars (USD). Enter the amounts in dollars.'],
     ['moneyRange', {}, { low: 1 }, 'Enter a low and a high amount in dollars, for example 2500 and 4000.'],
     ['moneyRange', {}, 5, 'Enter a low and a high amount in dollars, for example 2500 and 4000.'],
+    ['approvedSponsor', {}, { sponsorId: 's1', displayName: 'A B', mail: 'a.b@example.org', title: 'T', department: 'D' }, null],
+    ['approvedSponsor', {}, { displayName: 'A B', manual: true }, null],
+    ['approvedSponsor', {}, { sponsorId: '', displayName: 'A B' }, 'The sponsor details are not valid. Choose the sponsor from the list again.'],
+    ['approvedSponsor', {}, { sponsorId: 5, displayName: 'A B' }, 'The sponsor details are not valid. Choose the sponsor from the list again.'],
+    ['approvedSponsor', {}, { sponsorId: 's1', displayName: 'A B', title: 3 }, 'The sponsor details are not valid. Choose the sponsor from the list again.'],
+    ['approvedSponsor', {}, { sponsorId: 's1', displayName: ' ' }, "Enter the person's name."],
+    ['approvedSponsor', {}, 'A B', "Enter the person's name."],
     ['table', TBL, { rows: [{ name: 'A', cost: 3 }] }, null],
     ['table', TBL, { rows: [] }, null],
     ['table', TBL, { rows: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] }, 'This table has 3 rows but allows 2. Remove 1 row.'],
@@ -203,6 +210,25 @@ describe('viewComplete', () => {
 
   it('flag unanswered: unknown required condition means not required', () => {
     expect(viewComplete(def, 'v', { always: 'x' }).complete).toBe(true);
+  });
+});
+
+describe('viewComplete with sponsor facts', () => {
+  const def = defOf([mk('sp', { type: 'approvedSponsor', required: true })]);
+  const ok = { sponsorId: 's1', displayName: 'A B' };
+  it('behaves as before without facts', () => {
+    expect(viewComplete(def, 'v', { sp: { sponsorId: 'gone', displayName: 'A B' } }).complete).toBe(true);
+  });
+  it('reports an inactive sponsor as invalid with the rule message', () => {
+    const r = viewComplete(def, 'v', { sp: ok }, { sponsors: { activeIds: [], directoryAllowed: false } });
+    expect(r.missing.map((m) => [m.questionId, m.reason, m.message])).toEqual([
+      ['sp', 'invalid', 'A B is no longer an approved sponsor. Choose another sponsor from the list.'],
+    ]);
+  });
+  it('passes an active sponsor and ignores hidden ones', () => {
+    expect(viewComplete(def, 'v', { sp: ok }, { sponsors: { activeIds: ['s1'], directoryAllowed: false } }).complete).toBe(true);
+    const hidden = defOf([mk('f'), mk('sp', { type: 'approvedSponsor', visibleWhen: { isTrue: { answer: 'f' } } })]);
+    expect(viewComplete(hidden, 'v', { f: false, sp: ok }, { sponsors: { activeIds: [], directoryAllowed: false } }).complete).toBe(true);
   });
 });
 

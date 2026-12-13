@@ -76,6 +76,18 @@ describe('Test controls page', () => {
     expect(screen.getByText('Directory is now: Up')).toBeInTheDocument();
   });
 
+  it('has a Sponsor picker switch on the approved list by default, with the approved wording, and Turn all off returns it', async () => {
+    renderWithProviders(<TestControls />);
+    const group = await screen.findByRole('radiogroup', { name: 'Sponsor picker' });
+    expect(within(group).getByRole('radio', { name: 'Approved list' })).toBeChecked();
+    expect(screen.getByText('Changes how the sponsor question is answered on this local run. The approved list is how the app works for real. Directory search is the old picker, kept for testing only.')).toBeInTheDocument();
+    await userEvent.click(within(group).getByRole('radio', { name: 'Directory search (mock testing only)' }));
+    expect(calls.find((c) => c.method === 'put')).toMatchObject({ body: { switch: 'sponsorPicker', value: 'directory' } });
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Sponsor picker is now Directory search (mock testing only).'));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn all off' }));
+    await waitFor(() => expect(screen.getByText('Sponsor picker is now: Approved list')).toBeInTheDocument());
+  });
+
   it('one choice changes one switch on the server and the page confirms it in a status region', async () => {
     renderWithProviders(<TestControls />);
     const group = await screen.findByRole('radiogroup', { name: 'Virus check' });
@@ -179,6 +191,12 @@ describe('Banner link', () => {
     expect(await screen.findByRole('link', { name: 'Test controls (2 on)' })).toBeInTheDocument();
     act(() => mockDirectory.setDown(true));
     expect(await screen.findByRole('link', { name: 'Test controls (3 on)' })).toBeInTheDocument();
+  });
+
+  it('counts the sponsor picker when it is on directory search', async () => {
+    switches.sponsorPicker = 'directory';
+    renderWithProviders(<MockBanner />);
+    expect(await screen.findByRole('link', { name: 'Test controls (1 on)' })).toBeInTheDocument();
   });
 
   it('asks nothing of the server before anyone is picked', () => {

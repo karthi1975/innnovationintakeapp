@@ -13,6 +13,7 @@ import { AppMoneyRangeField, formatMoneyRange } from './AppMoneyRangeField.tsx';
 import { AppMultiChoiceField, formatMulti } from './AppMultiChoiceField.tsx';
 import { AppNumberField, formatNumber } from './AppNumberField.tsx';
 import { AppPersonField, formatPerson } from './AppPersonField.tsx';
+import { AppSponsorField, formatSponsor } from './AppSponsorField.tsx';
 import { AppTableField, formatTable } from './AppTableField.tsx';
 import { AppTextAreaField } from './AppTextAreaField.tsx';
 import { AppTextField, formatText } from './AppTextField.tsx';
@@ -31,6 +32,7 @@ export const FIELD_REGISTRY: Readonly<Record<FieldType, FieldRegistryEntry>> = {
   yesNo: { Control: AppYesNoField, format: formatYesNo },
   yesNoDescribe: { Control: AppYesNoDescribeField, format: formatYesNoDescribe },
   person: { Control: AppPersonField, format: formatPerson },
+  approvedSponsor: { Control: AppSponsorField, format: formatSponsor },
   moneyRange: { Control: AppMoneyRangeField, format: formatMoneyRange },
   table: { Control: AppTableField, format: formatTable },
 };

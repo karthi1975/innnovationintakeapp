@@ -4,6 +4,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 // test) can fill a whole form from the definition without naming its questions. Nothing here describes a real
 // person, system or patient.
 import type { AnswerValue, Definition, Question, QuestionId } from '@intake/shared/definitions/types';
+import { sampleSponsorAnswer } from '../sampleSponsors.ts';
 
 const clamp = (n: number, q: Question): number => Math.min(Math.max(n, q.constraints?.min ?? Number.NEGATIVE_INFINITY), q.constraints?.max ?? Number.POSITIVE_INFINITY);
 
@@ -29,6 +30,8 @@ export function syntheticAnswer(q: Question): AnswerValue {
       return { value: false };
     case 'person':
       return { displayName: 'Pat Example', manual: true };
+    case 'approvedSponsor':
+      return sampleSponsorAnswer('morgan-ellis');
     case 'moneyRange':
       return { low: clamp(1000, q), high: clamp(5000, q), currency: 'USD' };
     case 'table':

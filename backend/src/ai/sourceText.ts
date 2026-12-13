@@ -38,7 +38,7 @@ export interface SourceSection {
 }
 
 /** May a question's text or answer reach the model at all? Never for `aiExcluded` and never for a person. */
-export const mayReachModel = (q: Pick<Question, 'aiExcluded' | 'type'>): boolean => q.aiExcluded !== true && q.type !== 'person';
+export const mayReachModel = (q: Pick<Question, 'aiExcluded' | 'type'>): boolean => q.aiExcluded !== true && q.type !== 'person' && q.type !== 'approvedSponsor';
 
 const lineText = (l: SourceLine): string => `${l.label}: ${l.text}`;
 

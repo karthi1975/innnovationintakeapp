@@ -19,7 +19,7 @@ export interface DoorDraftPayload extends PrefillPayload {
 export const MAX_DRAFT_SOURCE_LENGTH = 20000;
 
 /** May a question's text or answer reach the model at all? Never for `aiExcluded` and never for a person. */
-const mayReachModel = (q: Question): boolean => q.aiExcluded !== true && q.type !== 'person';
+const mayReachModel = (q: Question): boolean => q.aiExcluded !== true && q.type !== 'person' && q.type !== 'approvedSponsor';
 
 /** The doorDraft config of one door (a definition may carry one per door). */
 export function doorDraftConfigFor(def: Pick<Definition, 'aiTasks'>, domain: string): AiTaskConfig | undefined {
@@ -94,6 +94,7 @@ function typeNote(q: Question): string {
     case 'yesNoDescribe':
       return '{"value": true or false, "describe": short text, empty if none}';
     case 'person':
+    case 'approvedSponsor':
       return "a person's name as text";
     case 'moneyRange':
       return 'a range in US dollars: {"low": number, "high": number}';

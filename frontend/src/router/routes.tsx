@@ -4,7 +4,7 @@ import { PlatformTestControls } from '@platform';
 import { RootLayout } from '../components/layout/RootLayout.tsx';
 import { Gallery } from '../pages/Gallery/index.ts';
 import { AdminOnly, StaffOnly } from '../components/reviewer/index.ts';
-import { DefinitionEditor, RequestTypes, VersionHistory, VersionView } from '../pages/Admin/index.ts';
+import { DefinitionEditor, RequestTypes, Sponsors, VersionHistory, VersionView } from '../pages/Admin/index.ts';
 import { ReviewerOnly } from '../components/signoff/index.ts';
 import { DomainQueue } from '../pages/DomainQueue/index.ts';
 import { DomainReview } from '../pages/DomainReview/index.ts';
@@ -35,6 +35,7 @@ export const buildRoutes = (TestControls: ComponentType | null): RouteObject[] =
       { path: 'submissions/:id/domains/:domain', element: <ReviewerOnly><DomainReview /></ReviewerOnly> },
       { path: 'submissions/:id/governance', element: <StaffOnly><Governance /></StaffOnly> },
       { path: 'admin', element: <AdminOnly><RequestTypes /></AdminOnly> },
+      { path: 'admin/sponsors', element: <AdminOnly><Sponsors /></AdminOnly> },
       { path: 'admin/types/:typeId', element: <AdminOnly><DefinitionEditor /></AdminOnly> },
       { path: 'admin/types/:typeId/versions', element: <AdminOnly><VersionHistory /></AdminOnly> },
       { path: 'admin/types/:typeId/versions/:version', element: <AdminOnly><VersionView /></AdminOnly> },

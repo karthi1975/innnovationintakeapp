@@ -9,6 +9,8 @@ export interface Capabilities {
   attachmentsAvailable: boolean;
   /** Show the "no patient information" warning on free text and uploads (O-5). */
   phiWarning: boolean;
+  /** Local mock testing only: the old person picker answers the sponsor question. Absent means false; a deployed stage never sets it. */
+  sponsorDirectoryForTesting?: true | undefined;
 }
 
 export interface MeResponse {

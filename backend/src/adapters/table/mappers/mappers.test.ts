@@ -4,6 +4,7 @@ import { makeAggregate, makeEvent } from '../../../../test/helpers/aggregates.ts
 import { brand, type IndexKey, type MappedItem } from './brand.ts';
 import { BODY_COMPRESS_OVER, catalogFromItem, catalogItem, decodeBody, draftFromItem, draftItem, encodeBody } from './definitions.ts';
 import { keys } from './keys.ts';
+import { emailGuardItem, settingFromItem, settingItem, sponsorEventFromItem, sponsorEventItem, sponsorFromItem, sponsorItem } from './sponsors.ts';
 import { domainReviewFromItem, domainReviewItem, eventFromItem, eventItem, referencePointerItem, rootFromItem, rootItem, summaryFromItem } from './submissions.ts';
 
 const k: IndexKey = { pk: 'a', sk: 'b' };
@@ -118,5 +119,41 @@ describe('other items', () => {
     expect(stored.body.length).toBeLessThan(BODY_COMPRESS_OVER);
     expect(decodeBody({ pk: 'a', sk: 'b', ...stored })).toEqual(big);
     expect(encodeBody(INNOVATION_DEFINITION).bodyEncoding).toBe('json');
+  });
+});
+
+describe('sponsor items (ARCH-approved-sponsors 3.1)', () => {
+  const actor = { oid: 'oid-ada', name: 'Ada Admin' };
+  const record = {
+    id: 'SP1', name: 'Sam Example', email: 'Sam.Example@Example.org', emailKey: 'sam.example@example.org', department: 'Dept', title: 'Chair',
+    active: true, createdAt: '2026-01-01T00:00:00.000Z', createdBy: actor, updatedAt: '2026-01-01T00:00:00.000Z', updatedBy: actor, version: 1,
+  };
+  it('keys are exactly those of the data model and in no GSI', () => {
+    expect(keys.sponsor('SP1')).toEqual({ pk: 'SPONSORS', sk: 'SPONSOR#SP1' });
+    expect(keys.sponsorPrefix).toBe('SPONSOR#');
+    expect(keys.sponsorEmail('a@example.org')).toEqual({ pk: 'SPONSORS', sk: 'EMAIL#a@example.org' });
+    expect(keys.sponsorEvent('SP1', '2026-01-01T00:00:00.000Z', 'U1')).toEqual({ pk: 'SPONSORS', sk: 'EVT#SP1#2026-01-01T00:00:00.000Z#U1' });
+    expect(keys.sponsorEventPrefix('SP1')).toBe('EVT#SP1#');
+    expect(keys.intakeContactSetting).toEqual({ pk: 'SETTINGS', sk: 'INTAKE_CONTACT' });
+    for (const item of [sponsorItem(record), emailGuardItem(record.emailKey, 'SP1'), sponsorEventItem({ sponsorId: 'SP1', kind: 'added', fields: [], actor, at: record.createdAt }, 'U1')]) {
+      expect(Object.keys(item).filter((a) => a.startsWith('gsi'))).toEqual([]);
+    }
+  });
+  it('a sponsor round-trips; sample is kept only when set', () => {
+    expect(sponsorFromItem(JSON.parse(JSON.stringify(sponsorItem(record))))).toEqual(record);
+    const sample = { ...record, sample: true as const };
+    expect(sponsorFromItem(JSON.parse(JSON.stringify(sponsorItem(sample))))).toEqual(sample);
+    expect('sample' in sponsorItem(record)).toBe(false);
+  });
+  it('the email guard names the sponsor; an event round-trips without values', () => {
+    expect(emailGuardItem('a@example.org', 'SP1')).toMatchObject({ pk: 'SPONSORS', sk: 'EMAIL#a@example.org', sponsorId: 'SP1' });
+    const e = { sponsorId: 'SP1', kind: 'changed' as const, fields: ['title'], actor, at: '2026-01-02T00:00:00.000Z' };
+    expect(sponsorEventFromItem(JSON.parse(JSON.stringify(sponsorEventItem(e, 'U1'))))).toEqual(e);
+  });
+  it('the setting round-trips with a null contact and with a contact', () => {
+    const none = { contact: null, version: 1, updatedAt: '2026-01-02T00:00:00.000Z', updatedBy: actor };
+    expect(settingFromItem(JSON.parse(JSON.stringify(settingItem(none))))).toEqual(none);
+    const some = { ...none, contact: { name: 'Intake team', email: 'intake@example.org', role: 'Help' }, sample: true as const, version: 2 };
+    expect(settingFromItem(JSON.parse(JSON.stringify(settingItem(some))))).toEqual(some);
   });
 });

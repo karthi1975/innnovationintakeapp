@@ -63,7 +63,7 @@ describe('no prompt, narrative, response or key text in logs', () => {
     const event = w.rt.logger.events.find((e) => e.event.kind === 'aiJob')!.event as { dropped?: number; droppedBy?: Record<string, unknown>; droppedQuestionIds?: string[] };
     expect(event.dropped).toBe(6);
     expect(Object.values(event.droppedBy ?? {}).every((n) => typeof n === 'number')).toBe(true);
-    expect(Object.keys(event.droppedBy ?? {}).sort()).toEqual(['alreadyAnswered', 'followUpHidden', 'quote', 'shape', 'unknownKey', 'value']);
+    expect(Object.keys(event.droppedBy ?? {}).sort()).toEqual(['alreadyAnswered', 'followUpHidden', 'quote', 'shape', 'sponsorNotOnList', 'unknownKey', 'value']);
     for (const id of event.droppedQuestionIds ?? []) expect(id).toMatch(/^(basics|strat)\.[A-Za-z]+$/);
     const history = (await w.rt.deps.submissionReader.history(w.id, { staff: true })).items.filter((e) => e.action === 'ai.generated');
     const job = await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId: r.body.jobId } });

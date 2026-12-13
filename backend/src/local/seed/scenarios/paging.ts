@@ -12,6 +12,7 @@ import { createDraft, runTransition, saveAnswers, type SubmissionDeps } from '..
 import { assignRequest, confirmCarried, getWorkspaceView } from '../../../usecases/workspace/index.ts';
 import type { SeedContext, SeedScenario } from '../scenario.ts';
 import { syntheticAnswers } from './synthetic.ts';
+import { sampleSponsorAnswer } from '../sampleSponsors.ts';
 
 type Answers = Record<string, AnswerValue>;
 
@@ -61,7 +62,7 @@ export const PAGING_IDEAS: readonly PagingIdea[] = [
   idea('jamie-doe', 'Charging station map', 'Staff carry device chargers between floors.', 'A map that shows where each charging station is.'),
 ];
 
-const sponsor: AnswerValue = { displayName: 'Morgan Ellis', manual: true };
+const sponsor: AnswerValue = sampleSponsorAnswer('morgan-ellis');
 
 const round1 = (i: PagingIdea): Answers => ({
   'basics.title': i.title,

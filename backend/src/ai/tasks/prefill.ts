@@ -1,14 +1,17 @@
 // The prefill task: propose answers to the round 1 questions from the submitter's own free text.
 // Everything the model proposes is a suggestion; nothing here writes an answer.
-import type { AiTaskConfig, AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
+import type { AiTaskConfig, AnswerValue, Definition, PersonAnswer, Question } from '@intake/shared/definitions/types';
 import { isAnswered, isQuestionVisible } from '@intake/shared/engine/answers/index';
 import { LlmError } from '@intake/shared/ports/errors';
 import { AI_DROP_REASONS, type AiDropCounts, type AiDropReason, type LlmRequest } from '@intake/shared/ports/index';
 import { fromModelValue, toQuestionSchema, type QuestionKey } from '../jsonSchema.ts';
+import type { SponsorRecord } from '@intake/shared/ports/sponsors';
 import { quoteIsIn } from '../quotes.ts';
+import { matchSponsor } from '../sponsorMatch.ts';
 
 // prefill@2: a question that depends on an earlier answer (a follow-up, D-54) is marked in the prompt.
-export const PREFILL_PROMPT_VERSION = 'prefill@2';
+// prefill@3: an approved-sponsor question asks for a name written in the description; the list is matched afterwards, never sent.
+export const PREFILL_PROMPT_VERSION = 'prefill@3';
 
 /** The free-text question: it is the source of the suggestions, never a target. */
 export const NARRATIVE_QUESTION_ID = 'basics.ideaNarrative';
@@ -72,6 +75,8 @@ function typeNote(q: Question): string {
       return '{"value": true or false, "describe": short text, empty if none}';
     case 'person':
       return "a person's name as text";
+    case 'approvedSponsor':
+      return "the sponsor's name as text, only if the description gives a name; never guess a name";
     case 'moneyRange':
       return 'a range in US dollars: {"low": number, "high": number}';
     case 'table': {
@@ -137,9 +142,11 @@ export function summariseDrops(drops: readonly PrefillDrop[]): { total: number; 
 /**
  * Validates what the model returned. A question left null gets no suggestion (not counted). A value of the
  * wrong shape, or a quote that is not in the narrative, is dropped and counted with its reason. Anything that is
- * not an object at all is `invalid_output`.
+ * not an object at all is `invalid_output`. For an approved-sponsor question, when `sponsors` is given, the quoted name must
+ * match exactly one ACTIVE sponsor (then the suggestion is that sponsor's snapshot with its id); otherwise it is dropped as
+ * `sponsorNotOnList`. Without `sponsors` (the test directory mode) the typed name is suggested as for a person.
  */
-export function interpretPrefill(json: unknown, keys: readonly QuestionKey[], narrative: string): { kept: PrefillPayload[]; drops: PrefillDrop[] } {
+export function interpretPrefill(json: unknown, keys: readonly QuestionKey[], narrative: string, sponsors?: readonly SponsorRecord[]): { kept: PrefillPayload[]; drops: PrefillDrop[] } {
   if (!isObj(json)) throw new LlmError('invalid_output');
   const known = new Set(keys.map((k) => k.key));
   const drops: PrefillDrop[] = Object.keys(json)
@@ -161,6 +168,17 @@ export function interpretPrefill(json: unknown, keys: readonly QuestionKey[], na
     }
     if (quote.length > MAX_QUOTE_LENGTH || !quoteIsIn(quote, narrative)) {
       drops.push(drop('quote', question.id));
+      continue;
+    }
+    if (question.type === 'approvedSponsor' && sponsors !== undefined) {
+      const typed = value.value as PersonAnswer;
+      const found = matchSponsor(typed.displayName, sponsors);
+      if (!found) {
+        drops.push(drop('sponsorNotOnList', question.id));
+        continue;
+      }
+      const snapshot: PersonAnswer = { displayName: found.name, mail: found.email, title: found.title, department: found.department, sponsorId: found.id };
+      kept.push({ questionId: question.id, value: snapshot, quote });
       continue;
     }
     kept.push({ questionId: question.id, value: value.value, quote });

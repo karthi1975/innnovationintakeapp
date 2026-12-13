@@ -150,6 +150,18 @@ export function validateAnswer(q: ValidatableQuestion, value: unknown): Validati
       if (value['manual'] !== undefined && value['manual'] !== true) return bad("The person's details are not valid. Search for the person again.");
       return OK;
     }
+    case 'approvedSponsor': {
+      if (!isObj(value) || typeof value['displayName'] !== 'string' || value['displayName'].trim() === '') {
+        return bad("Enter the person's name.");
+      }
+      const sponsorBad = 'The sponsor details are not valid. Choose the sponsor from the list again.';
+      for (const k of ['oid', 'mail', 'title', 'department']) {
+        if (value[k] !== undefined && typeof value[k] !== 'string') return bad(sponsorBad);
+      }
+      if (value['sponsorId'] !== undefined && (typeof value['sponsorId'] !== 'string' || value['sponsorId'].trim() === '')) return bad(sponsorBad);
+      if (value['manual'] !== undefined && value['manual'] !== true) return bad(sponsorBad);
+      return OK;
+    }
     default:
       return bad('This question has an unknown answer type. Tell the intake team.');
   }

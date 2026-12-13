@@ -2,9 +2,12 @@
 import type { AnswerValue, Definition, Literal, Question } from '../../definitions/types.ts';
 import { evaluate } from '../condition/index.ts';
 import type { AnswerMap } from './types.ts';
+import type { SponsorFacts } from './sponsor.ts';
 
 export interface EffectiveOptions {
   facts?: Readonly<Record<string, Literal | undefined>> | undefined;
+  /** When given, `viewComplete` also checks each visible approved-sponsor answer against the active list. */
+  sponsors?: SponsorFacts | undefined;
 }
 
 const hasOwn = (o: object, k: string): boolean => Object.hasOwn(o, k);

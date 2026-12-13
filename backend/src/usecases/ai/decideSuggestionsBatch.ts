@@ -18,6 +18,7 @@ import type { PrefillPayload } from '../../ai/tasks/prefill.ts';
 import { DomainError } from '../../http/domainError.ts';
 import { authorize, authorizeRead, loadSubmission, toAggregate } from '../submissions/access.ts';
 import { titleAfter } from '../submissions/saveAnswers.ts';
+import { resolveSponsorAnswer, sponsorDepsOf } from '../submissions/sponsorFacts.ts';
 import type { AiDeps } from './deps.ts';
 import { isPrefillPayload, mayAudienceSee, toSuggestionResponse } from './shared.ts';
 
@@ -86,6 +87,7 @@ export async function decideSuggestionsBatch(deps: AiDeps, actor: AuthContext, i
     const applied: { index: number; s: AiSuggestion; outcome: 'accepted' | 'rejected' }[] = rejects.map((r) => ({ ...r, outcome: 'rejected' as const }));
     const sorted = [...accepts].sort((a, b) => (order.get(a.payload.questionId) ?? 0) - (order.get(b.payload.questionId) ?? 0) || a.index - b.index);
     for (const a of sorted) {
+      let sponsor: Awaited<ReturnType<typeof resolveSponsorAnswer>> | undefined;
       const q = a.payload.questionId;
       const view = def.views.find((v) => v.id === a.viewId);
       if (!questionIds.has(q) || !view?.questionIds.includes(q)) {
@@ -96,10 +98,15 @@ export async function decideSuggestionsBatch(deps: AiDeps, actor: AuthContext, i
         skip(a.index, a.s.id, 'wouldOverwrite');
       } else if (validateAnswers(def, { ...work, [q]: a.payload.value }, ws.followUps)[q] !== undefined) {
         skip(a.index, a.s.id, 'invalid');
+      } else if (!(sponsor = await resolveSponsorAnswer(sponsorDepsOf(deps), def.questions.find((x) => x.id === q)!, a.payload.value)).ok) {
+        // An approved-sponsor suggestion follows the same rule as a save: an inactive or unlisted sponsor is skipped.
+        skip(a.index, a.s.id, 'invalid');
       } else {
         // The same value as the person already typed is applied (the suggestion is dealt with) but stays their own answer.
-        if (!sameValue(work[q], a.payload.value)) {
-          work[q] = a.payload.value;
+        // An approved sponsor is stored as the snapshot rebuilt from its record, never as the suggestion carried it.
+        const value = sponsor.ok ? sponsor.value : a.payload.value;
+        if (!sameValue(work[q], value)) {
+          work[q] = value;
           changed.push(q);
         }
         applied.push({ index: a.index, s: a.s, outcome: 'accepted' });

@@ -43,7 +43,7 @@ describe('source questions', () => {
 
   it('only the bank-proposed types and options are used', () => {
     const t = (id: string) => byId.get(id)!.type;
-    expect(t('strat.sponsor')).toBe('person');
+    expect(t('strat.sponsor')).toBe('approvedSponsor');
     expect(t('fin.capex')).toBe('money');
     expect(t('fin.opex')).toBe('money');
     expect(t('risk.aiReliance')).toBe('yesNoDescribe');
@@ -125,7 +125,7 @@ describe('round 1 and layouts (D-1, D-22, D-31)', () => {
       'Why we ask: reviewers start from the problem, not the solution. Example: \u201cNurses spend much of each shift on routine medication rounds, and doses run late when the unit is busy.\u201d',
     );
     expect(byId.get('strat.sponsor')!.help).toBe(
-      'Why we ask: the intake team needs a named person who is responsible for the idea and can speak for it. Example: the director of your unit. Choose them from the directory, or type their name and work email.',
+      'Why we ask: the intake team needs a named person who is responsible for the idea and can speak for it. Example: the director of your unit. Choose them from the list of approved sponsors. If they are not on it, contact the intake team to have them added.',
     );
   });
 
@@ -193,7 +193,7 @@ describe('round 1 follow-up questions in the engine (D-54)', () => {
     'strat.problem': 'A synthetic problem.',
     'basics.description': 'A synthetic description.',
     'basics.beneficiaries': 'Synthetic people.',
-    'strat.sponsor': { displayName: 'Pat Example', manual: true },
+    'strat.sponsor': { sponsorId: 'sample-sponsor-morgan-ellis', displayName: 'Morgan Ellis', mail: 'morgan.ellis@example.org', title: 'Chief Nursing Officer', department: 'Nursing Administration' },
     'basics.usesAI': false,
     'basics.involvesPHI': false,
   };

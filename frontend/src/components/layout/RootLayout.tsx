@@ -1,5 +1,7 @@
 import { Outlet } from 'react-router';
 import { PlatformBanner, useCurrentUser } from '@platform';
+import { SponsorProvider } from '../fields/index.ts';
+import { sponsorService } from '../../services/sponsorService.ts';
 import { isAdmin, isStaff, useMe } from '../../hooks/queries/useMe.ts';
 import { ROLE_LABEL } from '../../platform/types.ts';
 import { AppShell, type AppShellNavItem } from './AppShell.tsx';
@@ -12,8 +14,8 @@ const STAFF_NAV: readonly AppShellNavItem[] = [
   { to: '/home', label: 'My requests' },
 ];
 
-/** An administrator also has the request-type catalog and the definition editor. */
-const ADMIN_NAV: readonly AppShellNavItem[] = [...STAFF_NAV, { to: '/admin', label: 'Request types' }];
+/** An administrator also has the request-type catalog and the definition editor, and the approved sponsors. */
+const ADMIN_NAV: readonly AppShellNavItem[] = [...STAFF_NAV, { to: '/admin', label: 'Request types' }, { to: '/admin/sponsors', label: 'Sponsors' }];
 
 /** A reviewer of an IT domain gets that domain's review queue. */
 const REVIEWER_NAV: AppShellNavItem = { to: '/domains', label: 'Domain queue' };
@@ -27,7 +29,9 @@ export function RootLayout() {
   const nav = me.data && me.data.domains.length > 0 ? [...base, REVIEWER_NAV] : base;
   return (
     <AppShell banner={<PlatformBanner />} nav={nav} user={user ? { name: user.displayName, roleLabel: ROLE_LABEL[user.role] } : undefined}>
-      <Outlet />
+      <SponsorProvider value={{ source: sponsorService, directoryForTesting: me.data?.capabilities.sponsorDirectoryForTesting === true }}>
+        <Outlet />
+      </SponsorProvider>
     </AppShell>
   );
 }

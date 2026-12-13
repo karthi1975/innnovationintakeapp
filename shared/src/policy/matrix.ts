@@ -59,8 +59,10 @@ export const DOOR_POLICY_ACTIONS = [
   'readDoorSnapshots',
   'editDoorDefinition',
 ] as const;
-export const POLICY_ACTIONS: readonly PolicyAction[] = [...BASE_POLICY_ACTIONS, ...DOOR_POLICY_ACTIONS];
-export type PolicyAction = (typeof BASE_POLICY_ACTIONS)[number] | (typeof DOOR_POLICY_ACTIONS)[number];
+/** Approved sponsors (ARCH-approved-sponsors 3.2): anyone signed in reads the active list; only an admin manages it. */
+export const SPONSOR_POLICY_ACTIONS = ['readSponsors', 'manageSponsors'] as const;
+export const POLICY_ACTIONS: readonly PolicyAction[] = [...BASE_POLICY_ACTIONS, ...DOOR_POLICY_ACTIONS, ...SPONSOR_POLICY_ACTIONS];
+export type PolicyAction = (typeof BASE_POLICY_ACTIONS)[number] | (typeof DOOR_POLICY_ACTIONS)[number] | (typeof SPONSOR_POLICY_ACTIONS)[number];
 
 /**
  * `unauthenticated` = 401, `forbidden` = 403, `allow` = yes (with `when` if conditional: a wrong stage or
@@ -121,6 +123,9 @@ export const MATRIX: readonly MatrixRow[] = [
   row('dashboard', 'Dashboard (D-36)', [U, F, F, Y, Y, Y, Y]),
   row('editDefinition', 'Definition editor and request-type creation (D-30)', [U, F, F, F, F, F, Y]),
   row('moveDefinitionVersion', 'Move a request to another definition version (D-28)', [U, F, F, F, F, F, W('with reason')]),
+  // Approved sponsors.
+  row('readSponsors', 'Read the active approved-sponsor list and the intake contact', [U, Y, Y, Y, Y, Y, Y]),
+  row('manageSponsors', 'Add, edit, deactivate sponsors; read all sponsors and history; set the intake contact', [U, F, F, F, F, F, Y]),
   // Door requirements. "Responsible and Workable" is the ARCH section 7 definition; the owner's read follows `submitterSees`.
   row('readDoors', 'Read doors overview', [U, W('per submitterSees'), F, Y, W('review opened'), W('own review opened'), Y]),
   row('saveDoorAnswers', 'Save door answers / confirm a carried value in a door view', [U, W('responsible and workable'), F, W('responsible and workable'), W('responsible and workable'), F, W('responsible and workable')]),

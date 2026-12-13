@@ -19,6 +19,8 @@ import { TableSuggestionRepository } from '../adapters/table/repositories/TableS
 import { TableAttentionReader } from '../adapters/table/repositories/TableAttentionReader.ts';
 import { TableDoorRepository } from '../adapters/table/repositories/TableDoorRepository.ts';
 import { TableDefinitionRepository } from '../adapters/table/repositories/TableDefinitionRepository.ts';
+import { TableSponsorRepository } from '../adapters/table/repositories/TableSponsorRepository.ts';
+import { TableSettingsRepository } from '../adapters/table/repositories/TableSettingsRepository.ts';
 import { TableSubmissionRepository } from '../adapters/table/repositories/TableSubmissionRepository.ts';
 import { ConsoleJsonLogger, SystemClock, UlidGenerator } from '../http/system.ts';
 import type { HandlerDeps } from '../http/types.ts';
@@ -115,6 +117,8 @@ export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOpti
     jobQueue: queue,
     llm: new AiFailureSwitch({ inner, controls }),
     aiResponseFormat: openai.responseFormat,
+    sponsors: new TableSponsorRepository(table, ids),
+    settings: new TableSettingsRepository(table),
   };
   queue.attach((message) => runAiJob(deps, message));
   return { deps, admin: createDynamoClient(settings), config, definitions, blobs, controls, scanner, queue, aiKeyFound: secrets.names().includes(KEY_SECRET_NAME) };

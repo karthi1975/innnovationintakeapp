@@ -40,7 +40,8 @@ describe('paging seed scenario (D-52: enough requests to need a second page)', (
     for (const who of ['sam-ortiz', 'jamie-doe']) {
       for (const item of (await deps.submissionReader.listByUser(personaOid(who), { limit: 200 })).items) {
         const agg = (await deps.submissionReader.load(item.id))!;
-        for (const v of Object.values(agg.answers)) expect(JSON.stringify(v)).not.toMatch(/@|\d{7,}/);
+        // A sponsor snapshot carries the made-up example.org address of a sample sponsor; any other address would be a leak.
+        for (const v of Object.values(agg.answers)) expect(JSON.stringify(v).replaceAll('@example.org', '')).not.toMatch(/@|\d{7,}/);
       }
     }
   });

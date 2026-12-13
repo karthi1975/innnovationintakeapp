@@ -1,5 +1,5 @@
 /**
- * A small definition that exercises all 12 field types, a conditional question, a carried-forward
+ * A small definition that exercises all 13 field types, a conditional question, a carried-forward
  * question and both layouts. For tests and the Gallery fallback; the real question bank is the seed
  * in shared/definitions/seed.
  */
@@ -59,6 +59,8 @@ export const DEMO_QUESTIONS: Question[] = [
   }),
   q('q.context', 'shortText', 'Where did the idea start?'),
   q('q.sponsor', 'person', 'Who is the executive sponsor?', { sectionId: 's2', required: true }),
+  // The approved-sponsor type, in no view: the Gallery shows it with a sample list, and tests supply their own source.
+  q('q.approved', 'approvedSponsor', 'Which approved sponsor backs this idea?', { sectionId: 's2' }),
   q('q.owner', 'person', 'Who owns day-to-day work?', { sectionId: 's2' }),
 ];
 

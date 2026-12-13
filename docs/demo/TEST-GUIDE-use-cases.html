@@ -35,7 +35,7 @@
 <h1>Innovation Intake: use-case test guide</h1>
 <p class="small">Local mock build. Every person, request, file and IT-domain set-up in it is made up. Written 2026-12-12.</p>
 
-<p>This guide lets you test every path of the workflow and see how the system fits together. Each use case says who to act as, what to do, and what you should see. Use-case numbers map to the sample paths (P01 to P38) listed on the <b>Test controls</b> page of the app.</p>
+<p>This guide lets you test every path of the workflow and see how the system fits together. Each use case says who to act as, what to do, and what you should see. Use-case numbers map to the sample paths (P01 to P41) listed on the <b>Test controls</b> page of the app.</p>
 
 <h2>1. Start it</h2>
 <p>Docker Desktop must be running.</p>
@@ -114,7 +114,7 @@ npm run local           # app: http://127.0.0.1:5173   Ctrl-C stops it</pre>
 
 <div class="uc"><h4>UC-01 First request, by form</h4>
 <p class="meta">Path P01 · Noor Haddad</p>
-<ol><li>Press <b>Start the questions</b>.</li><li>Answer each step and press <b>Continue</b>. Choose "Yes" for AI to see the extra question appear.</li><li>On <b>Check</b>, read the answers and send.</li></ol>
+<ol><li>Press <b>Start the questions</b>.</li><li>Answer each step and press <b>Continue</b>. Choose "Yes" for AI to see the extra question appear. At the <b>Sponsor</b> step you pick from a list (see UC-38 and UC-40).</li><li>On <b>Check</b>, read the answers and send.</li></ol>
 <div class="exp"><b>You should see:</b> 8 steps (Title, Problem, Description, Who benefits, Sponsor, AI, In your words, Check). Answers save as you go. After sending, the request shows on Home as "With a business analyst" with a reference INN-2026-….</div></div>
 
 <div class="uc"><h4>UC-02 First request, AI drafts the answers <span class="tag ai">AI</span></h4>
@@ -163,6 +163,16 @@ npm run local           # app: http://127.0.0.1:5173   Ctrl-C stops it</pre>
 <p class="meta">Path P33 · Sam Ortiz · "Gift shop online orders"</p>
 <ol><li>Under "Needed from you", open <b>Work on Lean Business Case questions</b>.</li><li>Type an answer and click outside the box.</li><li>Switch to Bea Lin, open the same request (Work queue), tab <b>IT domain needs</b>, open the same card.</li></ol>
 <div class="exp"><b>You should see:</b> Sam's answer already there for Bea, with no "mark answered" step. An answer Bea saves shows for Sam the same way. Earlier answers appear read-only under "From your request".</div></div>
+
+<div class="uc"><h4>UC-38 Send a draft whose sponsor is no longer approved</h4>
+<p class="meta">Path P39 · Sam Ortiz · "Quiet-hours lighting on inpatient units"</p>
+<ol><li>Open the draft. Every question is answered. Go to the <b>Sponsor</b> step (step 5 in the step bar).</li><li>Read the sponsor shown. Press <b>Change</b>, press <b>Show all approved sponsors</b>, and choose another sponsor, for example Morgan Ellis.</li><li>Go to <b>Check</b>, read the answers and send.</li></ol>
+<div class="exp"><b>You should see:</b> the sponsor shown is Riley Chen, followed by the words "No longer an approved sponsor", and the error "Riley Chen is no longer an approved sponsor. Choose another sponsor from the list." Riley Chen is not in the list. While Riley Chen is still the sponsor, the check page will not send. After you choose another sponsor, the error goes and the request sends.</div></div>
+
+<div class="uc"><h4>UC-39 Your sponsor is not on the list</h4>
+<p class="meta">Path P41 · Noor Haddad</p>
+<ol><li>Press <b>Start the questions</b>. Answer steps 1 to 4 with any made-up words, pressing <b>Continue</b> each time.</li><li>At the <b>Sponsor</b> step, click the box and type <b>Taylor</b>.</li><li>Read the message that opens. Then press <b>Save and finish later</b>.</li><li>Open the draft again from Home and go back to the Sponsor step. Clear the box and press <b>Show all approved sponsors</b>.</li></ol>
+<div class="exp"><b>You should see:</b> the status "No approved sponsor matches “Taylor”. Check the spelling, or try their title or department." and the section "My sponsor is not on the list" open by itself. It says to have your sponsor added, contact "Intake team (sample)" at intake.team@example.org (a link), that you cannot send the request until your sponsor is on the list, and that your answers are saved. Your answers are still there when you return. The list shows six sponsors, each with a title, department and email; typing "nursing" or "pharmacy" narrows it, because the list also searches title and department.</div></div>
 
 <h2>6. Business analyst: triage and assessment</h2>
 
@@ -299,6 +309,11 @@ npm run local           # app: http://127.0.0.1:5173   Ctrl-C stops it</pre>
 <ol><li>Search for a question on the left and open it. Change its wording.</li><li>Use <b>Preview</b> on the right to walk the form with sample answers.</li><li>Open <b>Checks</b> (errors and warnings) and <b>Changes</b>.</li><li>Open an IT domain and one of its requirements: settings that nobody has decided show a "Not decided" badge.</li><li>Press <b>Publish…</b>. Or <b>Discard draft…</b>.</li></ol>
 <div class="exp"><b>You should see:</b> a draft made from version 2 with 2 changes already in it. Publishing is refused while Checks has errors. Sample set-up shows as warnings, never errors. A published change applies only to requests started afterwards. <b>Version history</b> lists every version.</div></div>
 
+<div class="uc"><h4>UC-40 Manage the approved sponsors and the contact</h4>
+<p class="meta">Path P40 · Ada Park · Sponsors (in the header navigation)</p>
+<ol><li>Read the list: seven made-up sponsors, each with the badge "Sample". Riley Chen shows "Inactive". Type "pharmacy" in <b>Find a sponsor</b>, then clear it. Under <b>Show</b> choose <b>Inactive</b>, then <b>All</b>.</li><li>Press <b>Add a sponsor</b> and press <b>Save sponsor</b> with the boxes empty. Then enter the name Taylor Reed, the email morgan.ellis@example.org, the department Facilities and the title Director, and save. Change the email to taylor.reed@example.org and save.</li><li>Press <b>Edit</b> beside Taylor Reed, choose the status that starts "Inactive", and save. Open <b>Changes to Taylor Reed</b>. Press <b>Edit</b> again, make Taylor active again and save.</li><li>Under "Who submitters contact to add a sponsor", change <b>Name or team</b> and press <b>Save contact</b>. Then press <b>Remove contact</b>.</li><li>Switch to Noor Haddad, start a request, go to the Sponsor step and open "My sponsor is not on the list".</li></ol>
+<div class="exp"><b>You should see:</b> errors beside each empty box ("Enter the sponsor's name.", "Enter a work email, for example name@example.org.", "Enter the department.", "Enter the title."). The first save of Taylor Reed is refused with "morgan.ellis@example.org is already used by Morgan Ellis. Each sponsor needs a different email." After the good save: "Taylor Reed added." After making Taylor inactive: "Taylor Reed is now inactive. Drafts that name them cannot be sent until another sponsor is chosen." The history lists "Added by Ada Park, ‹date›", "Changed work email by Ada Park, ‹date›", "Made inactive by Ada Park, ‹date›" and, after the last save, "Made active again by Ada Park, ‹date›". There is no delete button anywhere. "Contact saved." and "Contact removed." appear; after the removal the panel says "Not set. Submitters are told to contact the intake team, with no name or email." and Noor's message says to contact the intake team, with no name or email address. Reset the sample data before UC-39 if you added Taylor Reed, or typing "Taylor" will find a match.</div></div>
+
 <h2>11. Export to PDF</h2>
 <div class="uc"><h4>UC-37 Export a request</h4>
 <p class="meta">Any request · submitter, analyst or administrator · button <b>Export to PDF</b></p>
@@ -319,7 +334,8 @@ npm run local           # app: http://127.0.0.1:5173   Ctrl-C stops it</pre>
   <tr><td>Block the next upload</td><td>The next file is blocked and deleted (as in UC-30). The one after is normal.</td></tr>
   <tr><td>Uploads</td><td>Off</td><td>No upload is offered anywhere; cards say why (UC-28).</td></tr>
   <tr><td>Scoring</td><td>Off</td><td>"Draft a score" is refused: the rubric is not approved, as in a deployed stage.</td></tr>
-  <tr><td>Directory</td><td>Down (this browser only)</td><td>The sponsor question still accepts a typed name, marked "Not checked against the directory".</td></tr>
+  <tr><td>Directory</td><td>Down (this browser only)</td><td>Matters only when Sponsor picker is "Directory search (mock testing only)": the sponsor question then still accepts a typed name, marked "Not checked against the directory".</td></tr>
+  <tr><td>Sponsor picker</td><td>Directory search (mock testing only)</td><td>Open the Sponsor step of a request. Above the old directory box you read "Directory search (mock testing only). Turn it off in Test controls to use the approved list." The approved sponsors are not listed. "Approved list" is the normal setting and the one to use for UC-38 to UC-40; <b>Turn all off</b> returns to it.</td></tr>
 </table>
 
 <h2>13. One full journey, start to finish</h2>

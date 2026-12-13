@@ -12,6 +12,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
 import { AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { HelpSummaryContext } from '../../components/fields/AppFieldFrame.tsx';
+import { SponsorFactsContext, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { SubmissionForm, answersOf, pageOfQuestion, resumePoint } from '../../components/submission/index.ts';
 import { useAiSuggestions, useDecideSuggestion } from '../../hooks/queries/useAiPrefill.ts';
@@ -56,6 +57,8 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   const stage = submission.view.stage.id;
   const editable = submission.editableViewIds.includes(ROUND1);
   const view = definition.views.find((v) => v.id === ROUND1);
+  // The approved list is judged only while the request is a draft; a reply to an analyst never blocks on it.
+  const sponsorFacts = useSponsorFacts(stage === 'draft');
 
   // Where the person starts when the address names no step: the question a link asked for, the check page
   // when it was opened as "review", or the first page that still needs an answer (chosen once, on arrival).
@@ -91,6 +94,7 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
 
   return (
     <HelpSummaryContext.Provider value={HELP_SUMMARIES}>
+      <SponsorFactsContext.Provider value={sponsorFacts}>
       <SubmissionForm
         submission={submission}
         definition={definition}
@@ -110,6 +114,7 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
         suggestions={suggestions.data ?? []}
         onDecide={(input) => decide.mutateAsync(input)}
       />
+      </SponsorFactsContext.Provider>
       <div className={styles.files}>
         <AppFilesDisclosure
           submissionId={id}

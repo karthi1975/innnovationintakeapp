@@ -7,6 +7,7 @@ import type { AiJob, AiJobStatus, AiSuggestion } from '@intake/shared/ports/ai';
 import type { LlmRequest, LlmResponse } from '@intake/shared/ports/index';
 import { ConflictError } from '@intake/shared/ports/errors';
 import type { HistoryEvent } from '@intake/shared/ports/models';
+import type { SponsorRecord } from '@intake/shared/ports/sponsors';
 import { isStaffTask } from '../../ai/registry.ts';
 import { buildPrefillRequest, dropAlreadyAnswered, dropUnsupportedFollowUps, interpretPrefill, prefillTargets, summariseDrops } from '../../ai/tasks/prefill.ts';
 import { buildDoorDraftRequest, doorDraftConfigFor, doorDraftTargets } from '../../ai/tasks/doorDraft.ts';
@@ -15,6 +16,12 @@ import { loadSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
 import { draftRequirementOf } from './doorDraftScope.ts';
 import { prepareStaffTask } from './staffTask.ts';
+
+/** The list the model's names are matched to; undefined in the test directory mode (a typed name is suggested, as for a person). */
+async function sponsorsToMatch(deps: AiDeps): Promise<SponsorRecord[] | undefined> {
+  if (deps.capabilities.sponsorDirectoryForTesting === true) return undefined;
+  return deps.sponsors.list();
+}
 
 const trySafe = (value: string): SafeId | undefined => {
   try {
@@ -97,7 +104,7 @@ export async function runAiJob(deps: AiDeps, message: { submissionId: string; jo
       request = built.request;
 
       result = await deps.llm.generate(request);
-      const interpreted = interpretPrefill(result.json, built.keys, narrative);
+      const interpreted = interpretPrefill(result.json, built.keys, narrative, built.keys.some((k) => k.question.type === 'approvedSponsor') ? await sponsorsToMatch(deps) : undefined);
       // The person may have typed while the model worked, so "already answered" is judged on what is saved now.
       const current = (await deps.submissionReader.load(job.submissionId))?.answers ?? ws.answers;
       // A door draft is judged on the door's own answers (door questions are stored apart from the request's).

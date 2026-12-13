@@ -8,6 +8,7 @@ import { PERSONAS, type PersonaRecord } from '../personas.ts';
 import type { SeedScenario } from './scenario.ts';
 import { ensureSampleDoors } from './sampleDoors.ts';
 import { ensureSampleDraft } from './sampleDraft.ts';
+import { deactivateSampleSponsor, ensureSampleSponsors } from './sampleSponsors.ts';
 import { PATH_SCENARIOS, SCENARIOS } from './scenarios/index.ts';
 import { SteppedClock } from './steppedClock.ts';
 
@@ -49,6 +50,10 @@ export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenari
   let sampleSetup = false;
   if (freshStore) {
     const ctx = { deps, clock: new SteppedClock(options.clockStart), personas: PERSONAS };
+    // The sample sponsors come first: every seeded request names one, and the server refuses a sponsor that is not on the list.
+    // They are dated on a clock of their own, so the scenarios still start at the date they were given.
+    const sponsorClock = new SteppedClock(options.clockStart);
+    const createdSponsors = await ensureSampleSponsors(deps, sponsorClock);
     for (const scenario of scenarios) {
       await scenario.run(ctx);
       ran.push(scenario.name);
@@ -63,6 +68,11 @@ export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenari
           ran.push(scenario.name);
         }
       }
+    }
+    // The last step before the sample draft: one sponsor leaves the list, so requests filed while it was approved show what that looks like.
+    if (createdSponsors) {
+      const at = [ctx.clock.now(), sponsorClock.now()].sort().pop()!; // never earlier than the sponsor was added
+      await deactivateSampleSponsor(deps, { now: () => at });
     }
   }
   const sampleDraftCreated = await ensureSampleDraft(deps, { onCleanDraft: sampleSetup });

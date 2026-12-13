@@ -85,6 +85,14 @@ describe('Gallery field section (T10)', () => {
     expect(within(card).getByText('Not checked against the directory.')).toBeInTheDocument();
   });
 
+  it('shows the approved sponsor field with its sample list', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Gallery />);
+    const card = screen.getByRole('group', { name: 'Approved sponsor field' });
+    await user.click(await within(card).findByRole('button', { name: 'Show all approved sponsors' }));
+    expect(await within(card).findAllByRole('option')).toHaveLength(3);
+  });
+
   it('opens the conflict dialog and resolves it', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Gallery />);

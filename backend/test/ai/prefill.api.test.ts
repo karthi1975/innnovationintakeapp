@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ROUND1_COMPLETE } from '../helpers/api.ts';
+import { TEST_SPONSOR_ANSWER } from '../helpers/deps.ts';
 import { makeAggregate } from '../helpers/aggregates.ts';
 import { ok } from '../workspace/world.ts';
 import { runAiJob } from '../../src/usecases/ai/index.ts';
@@ -34,7 +35,7 @@ describe('requesting a prefill job', () => {
     await w.rt.queue.idle();
     const req = w.fake.requests[0]!;
     expect(req.task).toBe('prefill');
-    expect(req.promptVersion).toBe('prefill@2');
+    expect(req.promptVersion).toBe('prefill@3');
     expect(req.mode).toBe('json_schema');
     expect(narrativeOf(req)).toBe(NARRATIVE);
     const prompt = req.messages.map((m) => m.content).join('\n');
@@ -70,7 +71,7 @@ describe('requesting a prefill job', () => {
     expect(Object.keys(byQ).sort()).toEqual(['basics.beneficiaries', 'basics.title', 'basics.usesAI', 'strat.sponsor']);
     expect(byQ['basics.title']).toMatchObject({ jobId: r.body.jobId, task: 'prefill', status: 'pending', proposedValue: 'Automated discharge reminders', quote: 'automated text reminders the day before the visit' });
     expect(byQ['basics.usesAI'].proposedValue).toBe(false);
-    expect(byQ['strat.sponsor'].proposedValue).toEqual({ displayName: 'Pat Example', manual: true });
+    expect(byQ['strat.sponsor'].proposedValue).toEqual({ ...TEST_SPONSOR_ANSWER });
     expect(byQ['strat.problem']).toBeUndefined();
   });
 
@@ -79,7 +80,7 @@ describe('requesting a prefill job', () => {
     const r = await request(w);
     await w.rt.queue.idle();
     const job = await w.rt.deps.aiJobs.getJob(w.id, r.body.jobId);
-    expect(job).toMatchObject({ status: 'succeeded', model: 'fake-model', promptVersion: 'prefill@2', tokensIn: 111, tokensOut: 22, dropped: 0, latencyMs: 5, requestedBy: expect.any(String) });
+    expect(job).toMatchObject({ status: 'succeeded', model: 'fake-model', promptVersion: 'prefill@3', tokensIn: 111, tokensOut: 22, dropped: 0, latencyMs: 5, requestedBy: expect.any(String) });
     expect(job?.inputText).toBeUndefined();
     const events = w.rt.logger.events.filter((e) => e.event.kind === 'aiJob');
     expect(events).toHaveLength(1);
@@ -94,7 +95,7 @@ describe('requesting a prefill job', () => {
     expect((await w.rt.deps.submissionReader.load(w.id))!.version).toBe(before);
     const staff = (await w.rt.deps.submissionReader.history(w.id, { staff: true })).items.filter((e) => e.action === 'ai.generated');
     expect(staff).toHaveLength(1);
-    expect(staff[0]).toMatchObject({ visibility: 'staff', detail: { task: 'prefill', model: 'fake-model', promptVersion: 'prefill@2', tokensIn: 111, tokensOut: 22, jobId: r.body.jobId, requestedBy: 'oid-sam' } });
+    expect(staff[0]).toMatchObject({ visibility: 'staff', detail: { task: 'prefill', model: 'fake-model', promptVersion: 'prefill@3', tokensIn: 111, tokensOut: 22, jobId: r.body.jobId, requestedBy: 'oid-sam' } });
     expect(JSON.stringify(staff[0])).not.toContain(NARRATIVE_MARKER);
     expect((await w.rt.deps.submissionReader.history(w.id, { staff: false })).items.some((e) => e.action === 'ai.generated')).toBe(false);
     // The version the person was editing at still saves.
@@ -404,10 +405,10 @@ describe('deciding a suggestion', () => {
     expect((await w.call('ai.decideSuggestion', 'sam', { params: { id: w.id, sid: 'NOPE-001' }, body: { decision: 'reject' } })).status).toBe(404);
   });
 
-  it('a person suggestion is saved as a typed name, never as a directory id', async () => {
+  it('a sponsor suggestion is saved as the approved list\'s snapshot, never as a typed name', async () => {
     const { w, decide } = await withSuggestions();
     expect((await decide('sam', 'strat.sponsor', { decision: 'accept', expectedVersion: 1 })).status).toBe(200);
-    expect((await w.rt.deps.submissionReader.load(w.id))?.answers['strat.sponsor']).toEqual({ displayName: 'Pat Example', manual: true });
+    expect((await w.rt.deps.submissionReader.load(w.id))?.answers['strat.sponsor']).toEqual({ ...TEST_SPONSOR_ANSWER });
   });
 
   it('a person clearing an AI-filled answer ends its AI mark', async () => {
@@ -719,14 +720,14 @@ describe('why a suggestion was dropped (staff log and history only)', () => {
     expect(logged).toHaveLength(1);
     const event = logged[0]!.event as { dropped?: number; droppedBy?: unknown; droppedQuestionIds?: string[] };
     expect(event.dropped).toBe(6);
-    expect(event.droppedBy).toEqual({ unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1 });
+    expect(event.droppedBy).toEqual({ unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1, sponsorNotOnList: 0 });
     expect([...(event.droppedQuestionIds ?? [])].sort()).toEqual(['basics.beneficiaries', 'basics.phiDetail', 'basics.title', 'basics.usesAI', 'strat.problem']);
   });
 
   it('the staff-only ai.generated history detail carries the same; the submitter-visible job answer stays a total only', async () => {
     const { w, jobId } = await run();
     const staff = (await w.rt.deps.submissionReader.history(w.id, { staff: true })).items.find((e) => e.action === 'ai.generated');
-    expect(staff?.detail).toMatchObject({ dropped: 6, droppedBy: { unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1 } });
+    expect(staff?.detail).toMatchObject({ dropped: 6, droppedBy: { unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1, sponsorNotOnList: 0 } });
     expect([...((staff?.detail?.['droppedQuestionIds'] as string[] | undefined) ?? [])].sort()).toEqual(['basics.beneficiaries', 'basics.phiDetail', 'basics.title', 'basics.usesAI', 'strat.problem']);
     const job = await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId } });
     expect(job.body).toMatchObject({ status: 'succeeded', suggestionCount: 1, dropped: 6 });
@@ -739,7 +740,7 @@ describe('why a suggestion was dropped (staff log and history only)', () => {
     await request(w);
     await w.rt.queue.idle();
     const event = w.rt.logger.events.find((e) => e.event.kind === 'aiJob')!.event as { droppedBy?: unknown; droppedQuestionIds?: string[] };
-    expect(event.droppedBy).toEqual({ unknownKey: 0, shape: 0, value: 0, quote: 0, followUpHidden: 0, alreadyAnswered: 0 });
+    expect(event.droppedBy).toEqual({ unknownKey: 0, shape: 0, value: 0, quote: 0, followUpHidden: 0, alreadyAnswered: 0, sponsorNotOnList: 0 });
     expect(event.droppedQuestionIds).toEqual([]);
   });
 });

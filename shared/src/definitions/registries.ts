@@ -21,6 +21,7 @@ export const FIELD_TYPES = [
   'yesNo',
   'yesNoDescribe',
   'person',
+  'approvedSponsor',
   'moneyRange',
   'table',
 ] as const satisfies readonly FieldType[];

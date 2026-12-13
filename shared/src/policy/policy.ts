@@ -217,6 +217,10 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
       return [owner && requirement().submitterSees === 'statusAndContent' ? ok : undefined, staff ? ok : undefined, anyReviewer ? ok : undefined];
     case 'editDoorDefinition':
       return [admin ? ok : undefined];
+    case 'readSponsors':
+      return [ok];
+    case 'manageSponsors':
+      return [admin ? ok : undefined];
     case 'moveDefinitionVersion':
       return [admin ? (blank(ctx.reason) ? stop('REASON_REQUIRED', 'Say why you are moving this request to another version.') : ok) : undefined];
   }

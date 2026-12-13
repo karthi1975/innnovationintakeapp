@@ -18,6 +18,8 @@ import type { DoorStore } from '@intake/shared/ports/doors';
 import { buildScope, type DoorScope } from '../doors/scope.ts';
 import { visibleFiles } from '../attachments/list.ts';
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
+import { loadSponsorFacts, sponsorBlockReasons, sponsorDepsOf } from './sponsorFacts.ts';
+import type { SponsorFacts } from '@intake/shared/engine/answers/index';
 
 /** The submission ports, plus the door store when the caller has it (the HTTP deps always do). */
 export type DoorAwareDeps = SubmissionDeps & { doors?: DoorStore; attachments?: AttachmentStore; attachmentConfig?: AttachmentConfig };
@@ -53,13 +55,13 @@ export function editableViewIds(def: Definition, ws: WorkflowSubmission, actor: 
   return (stage?.editable ?? []).filter((e) => e.roles.some((r) => actorHoldsRole(actor, r, ws))).map((e) => e.viewId);
 }
 
-export function transitionActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, doors?: DoorScope): TransitionAction[] {
+export function transitionActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, doors?: DoorScope, sponsors?: SponsorFacts): TransitionAction[] {
   return def.workflow.transitions
     .filter((t) => SUPPORTED_TRANSITIONS.includes(t.id) && actorMayRun(actor, t, ws))
     .map((t): TransitionAction => {
       // A required reason is the caller's to supply, so it is not what blocks the step here.
       const d = evaluateTransition(def, ws, actor, t.id, { reason: 'placeholder' }, doors?.input, doors?.options);
-      const extra = d.allowed ? extraBlockReasons(def, ws, t) : [];
+      const extra = d.allowed ? [...extraBlockReasons(def, ws, t), ...sponsorBlockReasons(def, ws, t, sponsors)] : [];
       const allowed = d.allowed && extra.length === 0;
       return {
         transitionId: t.id,
@@ -105,7 +107,7 @@ async function filesForOwner(deps: DoorAwareDeps, actor: AuthContext, loaded: Lo
 export async function buildResponse(deps: DoorAwareDeps, actor: AuthContext, loaded: LoadedSubmission): Promise<SubmissionResponse> {
   const { ws, def } = loaded;
   const doors = await loadDoorScopeFor(deps, loaded);
-  const base = { version: ws.version, definitionVersion: ws.definitionVersion, editableViewIds: editableViewIds(def, ws, actor), actions: transitionActions(def, ws, actor, doors) };
+  const base = { version: ws.version, definitionVersion: ws.definitionVersion, editableViewIds: editableViewIds(def, ws, actor), actions: transitionActions(def, ws, actor, doors, await loadSponsorFacts(sponsorDepsOf(deps), def)) };
   if (audienceFor(actor, ws) === 'staff') {
     const provenance = staffProvenance(def, ws);
     const outdated = await confirmedOutdated(deps, def, ws);

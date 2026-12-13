@@ -11,8 +11,11 @@
 import { makeStyles } from '@fluentui/react-components';
 import type { AnswerValue, Question, QuestionId } from '@intake/shared/definitions/types';
 import { isAnswered, isCannotAnswer, isFollowUpId, isRequired, resolveVisibility, viewComplete } from '@intake/shared/engine/answers/index';
+import type { SponsorFacts } from '@intake/shared/engine/answers/sponsor';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
-import { useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useApprovedSponsors } from '../../hooks/queries/useSponsors.ts';
+import { createContext, useContext, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { useSponsorContext } from '../fields/SponsorContext.tsx';
 import { formatAnswer } from '../fields/registry.ts';
 import { LAYOUT_REGISTRY } from '../layouts/registry.ts';
 import { AI_ACCEPTED_NOTE, AI_EDITED_NOTE } from './aiNotes.ts';
@@ -21,6 +24,23 @@ import { AppQuestion } from './AppQuestion.tsx';
 import { AppRevealNotice } from './AppRevealNotice.tsx';
 import { ContextAnswers } from './ContextAnswers.tsx';
 import type { CheckRow, ContextRow, ErrorItem, FormConflict, FormDefinition, LayoutContext, QuestionMeta, SectionStatus } from './types.ts';
+
+/**
+ * The approved-list facts for forms that sit below a page which owns the stage (a draft). A page wraps its form in
+ * this provider when it cannot pass the `sponsorFacts` prop itself; the prop wins when both are given.
+ */
+export const SponsorFactsContext = createContext<SponsorFacts | undefined>(undefined);
+
+/**
+ * The approved-list facts a form needs, or undefined. Undefined (so nothing is blocked, the server still checks) when
+ * the request is not a draft (a reply to an analyst never blocks on a sponsor), or when the list could not be loaded.
+ */
+export function useSponsorFacts(drafting: boolean): SponsorFacts | undefined {
+  const { source, directoryForTesting } = useSponsorContext();
+  const list = useApprovedSponsors(source, drafting);
+  if (!drafting || !list.data) return undefined;
+  return { activeIds: list.data.items.map((i) => i.id), directoryAllowed: directoryForTesting };
+}
 
 export interface AppFormRendererProps {
   definition: FormDefinition;
@@ -60,6 +80,8 @@ export interface AppFormRendererProps {
   suggestionSlot?: (question: Question) => ReactNode;
   /** Under each field: something that belongs to that one question (for staff, who can see the answer). */
   questionFooter?: (question: Question) => ReactNode;
+  /** What the approved list says now (ARCH-approved-sponsors 3.6). Absent: no sponsor is judged. */
+  sponsorFacts?: SponsorFacts;
   /** A layout supplied by the caller, used instead of the one the view's `layout.kind` names. It gets the same `LayoutContext`. */
   layout?: ComponentType<{ ctx: LayoutContext }>;
 }
@@ -101,6 +123,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     suggestionSlot,
     questionFooter,
     layout,
+    sponsorFacts,
   } = props;
   const styles = useStyles();
   const uid = useId();
@@ -109,7 +132,9 @@ export function AppFormRenderer(props: AppFormRendererProps) {
   const [touched, setTouched] = useState<ReadonlySet<QuestionId>>(new Set());
 
   const view = definition.views.find((v) => v.id === viewId);
-  const opts = facts ? { facts } : {};
+  const inheritedSponsors = useContext(SponsorFactsContext);
+  const sponsors = sponsorFacts ?? inheritedSponsors;
+  const opts = { ...(facts ? { facts } : {}), ...(sponsors ? { sponsors } : {}) };
   const { visible, answers: effective } = resolveVisibility(definition, answers, opts);
   const byId = new Map(definition.questions.map((q) => [q.id, q] as const));
   const viewQuestions = (view?.questionIds ?? []).map((id) => byId.get(id)).filter((q): q is Question => q !== undefined);
@@ -138,12 +163,12 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     if (snap.added.length > 0 || snap.kept.length > 0) setSnap({ ...snap, added: [], kept: [] });
   };
 
-  const missingItems = new Map<QuestionId, ErrorItem & { reason: 'unanswered' | 'invalid' }>();
+  const missingItems = new Map<QuestionId, ErrorItem & { reason: 'unanswered' | 'invalid'; immediate: boolean }>();
   if (view) {
     for (const m of viewComplete(definition, viewId, answers, opts).missing) {
       if (meta[m.questionId]?.readOnly) continue;
       if (isFollowUpId(m.questionId) && isCannotAnswer(effective[m.questionId])) continue;
-      missingItems.set(m.questionId, { questionId: m.questionId, label: m.label, message: m.message, reason: m.reason });
+      missingItems.set(m.questionId, { questionId: m.questionId, label: m.label, message: m.message, reason: m.reason, immediate: m.immediate === true });
     }
   }
 
@@ -154,6 +179,8 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     if (!m) return undefined;
     if (attempted.has(q.id)) return m.message;
     if (m.reason === 'invalid' && touched.has(q.id)) return m.message;
+    // A problem with an answer already chosen (the approved-list rule) is said as soon as the step is shown.
+    if (m.immediate) return m.message;
     return undefined;
   };
   const errorsFor = (list: readonly QuestionId[]): ErrorItem[] =>

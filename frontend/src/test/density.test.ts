@@ -71,4 +71,10 @@ describe('density scale (D-55)', () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it('the sponsor field writes no pixel length at all, zero included', () => {
+    const lines = code(join(SRC, 'components/fields/AppSponsorField.tsx'));
+    const offenders = lines.flatMap((line, i) => (/(?<![\w.$])\d+(?:\.\d+)?px\b/.test(line) ? [`${i + 1}: ${line.trim()}`] : []));
+    expect(offenders).toEqual([]);
+  });
 });

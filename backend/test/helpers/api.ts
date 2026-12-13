@@ -6,6 +6,7 @@ import { toHandler } from '../../src/http/compose.ts';
 import { ROUTES } from '../../src/http/routes.registry.ts';
 import { findManifestEntry } from '../../src/http/routes.manifest.ts';
 import type { HandlerDeps } from '../../src/http/types.ts';
+import { TEST_SPONSOR_ANSWER } from './deps.ts';
 
 const person = (id: string, name: string, roles: string[]): AuthContext => ({ oid: `oid-${id}`, email: `${id}@example.test`, name, roles });
 
@@ -61,7 +62,7 @@ export const ROUND1_COMPLETE: Record<string, AnswerValue> = {
   'strat.problem': 'Patients miss follow-up visits because nobody reminds them the day before.',
   'basics.description': 'Send a text message to patients the day before their post-discharge appointment.',
   'basics.beneficiaries': 'Discharged patients and the clinic staff who call them.',
-  'strat.sponsor': { displayName: 'Pat Example', manual: true },
+  'strat.sponsor': { ...TEST_SPONSOR_ANSWER },
   'basics.usesAI': false,
   'basics.involvesPHI': false,
 };

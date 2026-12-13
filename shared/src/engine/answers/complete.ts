@@ -2,6 +2,7 @@ import type { Definition, QuestionId } from '../../definitions/types.ts';
 import { isRequired, resolveVisibility, type EffectiveOptions } from './effective.ts';
 import type { AnswerMap, FollowUpQuestion, MissingItem, ValidationResult, ViewCompleteness } from './types.ts';
 import { isAnswered } from './value.ts';
+import { sponsorProblem } from './sponsor.ts';
 import { isFollowUpId, validateAnswer, validateFollowUpAnswer } from './validate.ts';
 
 /**
@@ -27,6 +28,10 @@ export function viewComplete(
     if (isAnswered(v)) {
       const r = validateAnswer(q, v);
       if (!r.ok) missing.push({ questionId: id, label: q.label, reason: 'invalid', message: r.message });
+      else if (opts.sponsors !== undefined) {
+        const problem = sponsorProblem(q, v, opts.sponsors);
+        if (problem !== undefined) missing.push({ questionId: id, label: q.label, reason: 'invalid', message: problem, immediate: true });
+      }
     } else if (isRequired(q, effective, opts)) {
       missing.push({ questionId: id, label: q.label, reason: 'unanswered', message: `Answer "${q.label}" to continue.` });
     }

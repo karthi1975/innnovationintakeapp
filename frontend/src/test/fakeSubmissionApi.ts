@@ -8,6 +8,7 @@
 import type { ApiErrorBody, ErrorCode } from '@intake/shared/api/common';
 import { ERROR_STATUS } from '@intake/shared/api/common';
 import type { MeResponse } from '@intake/shared/api/me';
+import type { SponsorListDto } from '@intake/shared/api/sponsors';
 import type {
   SaveAnswersRequest,
   SubmissionListItem,
@@ -63,7 +64,7 @@ export const COMPLETE_ROUND1: Record<string, AnswerValue> = {
   'strat.problem': 'Nurses re-enter the same discharge steps in three systems.',
   'basics.description': 'A tablet checklist that writes back to the record.',
   'basics.beneficiaries': 'Inpatient nurses and discharge planners.',
-  'strat.sponsor': { displayName: 'Maria Gomez', mail: 'm.gomez@example.org', manual: true },
+  'strat.sponsor': { sponsorId: 'sp-1', displayName: 'Maria Gomez', mail: 'm.gomez@example.org', title: 'Director of Nursing Informatics', department: 'Nursing Informatics' },
   'basics.usesAI': false,
   'basics.involvesPHI': false,
 };
@@ -120,6 +121,8 @@ export class FakeSubmissionApi {
     requestError?: { code: 'JOB_ALREADY_RUNNING' | 'VALIDATION' | 'SERVICE_UNAVAILABLE'; message: string };
     unreachable?: boolean;
   } = { job: ['running', 'succeeded'], suggestions: [] };
+  /** The approved sponsor list the sponsor question offers; the default holds the sponsor of `COMPLETE_ROUND1`. `'fail'` answers 500. */
+  sponsors: SponsorListDto | 'fail' = { items: [{ id: 'sp-1', name: 'Maria Gomez', email: 'm.gomez@example.org', department: 'Nursing Informatics', title: 'Director of Nursing Informatics' }], contact: null };
   nextId = 1;
   nextReference = 7;
 
@@ -253,6 +256,10 @@ export class FakeSubmissionApi {
     this.calls.push({ method, path, body });
 
     if (method === 'GET' && path === '/me') return this.ok(config, this.me);
+    if (method === 'GET' && path === '/sponsors') {
+      if (this.sponsors === 'fail') this.fail(config, 'INTERNAL', 'The sponsor list could not be read.');
+      return this.ok(config, this.sponsors);
+    }
     if (method === 'GET' && path === '/types') return this.ok(config, { items: this.types });
     const def = /^\/types\/([^/]+)\/definitions\/(\d+)$/.exec(path);
     if (method === 'GET' && def) {

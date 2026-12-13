@@ -461,6 +461,23 @@ describe('AI intake: switching mode, checking and sending', () => {
     expect(router.state.location.pathname).toBe('/submissions/d1/describe');
   });
 
+  it('Check and send is blocked when the chosen sponsor is no longer on the approved list', async () => {
+    const user = userEvent.setup();
+    fake.sponsors = { items: [], contact: null };
+    const riley = { sponsorId: 'sp-old', displayName: 'Riley Chen', mail: 'r.chen@example.org', title: 'Dean', department: 'Surgery' };
+    fake.addDraft({ ...COMPLETE_ROUND1, 'strat.sponsor': riley }, 'd1');
+    const { router } = renderApp('/submissions/d1/describe');
+    await ideaBox();
+    const check = await waitFor(() => {
+      const b = screen.getByRole('button', { name: 'Check and send' });
+      expect(b).toHaveAttribute('aria-disabled', 'true');
+      return b;
+    });
+    expect(screen.getByText(/Check and send is unavailable until 1 question is answered/)).toBeInTheDocument();
+    await user.click(check);
+    expect(router.state.location.pathname).toBe('/submissions/d1/describe');
+  });
+
   it('a complete form goes to the existing check page, and Send there sends it', async () => {
     const user = userEvent.setup();
     fake.addDraft(COMPLETE_ROUND1, 'd1');

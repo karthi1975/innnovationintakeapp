@@ -2,9 +2,10 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { FIELD_TYPES, FREE_TEXT_FIELD_TYPES } from '@intake/shared/definitions/registries';
-import type { AnswerValue } from '@intake/shared/definitions/types';
+import type { AnswerValue, View } from '@intake/shared/definitions/types';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SponsorProvider } from '../fields/index.ts';
 import { mockDirectory } from '../../platform/mock/directory.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { DEMO_DEFINITION, DEMO_QUESTIONS, OPTIONAL_IDS } from './demo.fixture.ts';
@@ -797,5 +798,72 @@ describe('an injected layout (guided intake)', () => {
     expect(by('q.title')?.hasSuggestion).toBe(true); // answered, with a suggestion
     expect(by('q.usesAI')?.hasSuggestion).toBe(true); // not answered, with a suggestion
     expect(by('q.sponsor')?.hasSuggestion).toBe(false);
+  });
+});
+
+describe('the approved-sponsor rule (ARCH-approved-sponsors 3.2, 3.6)', () => {
+  const SPONSOR_VIEW: View = {
+    id: 'sponsorPaged',
+    title: 'Sponsor',
+    questionIds: ['q.approved', 'q.title'],
+    layout: { kind: 'paged', chunkBy: 'question', outline: 'stepLabel', aiEntry: 'none' },
+  };
+  const DEFINITION = { ...DEMO_DEFINITION, views: [...DEMO_DEFINITION.views, SPONSOR_VIEW] };
+  const source = { list: () => Promise.resolve({ items: [], contact: null }) };
+  const inactive = { sponsorId: 's-old', displayName: 'Riley Chen', mail: 'r.chen@example.org', title: 'Dean', department: 'Surgery' };
+  const typed: AnswerValue = { displayName: 'Maria Gomez', mail: 'm.gomez@example.org', manual: true };
+  const withProvider = (props: Partial<React.ComponentProps<typeof AppFormRenderer>>) => (
+    <SponsorProvider value={{ source, directoryForTesting: false }}>
+      <AppFormRenderer definition={DEFINITION} viewId="sponsorPaged" answers={{ 'q.approved': inactive, 'q.title': 'T' }} onChange={() => {}} {...props} />
+    </SponsorProvider>
+  );
+  const INACTIVE_MESSAGE = 'Riley Chen is no longer an approved sponsor. Choose another sponsor from the list.';
+
+  it('blocks Continue and shows the message in the error summary when the sponsor is not active', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withProvider({ sponsorFacts: { activeIds: ['s-1'], directoryAllowed: false } }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    stepIs(1);
+    const summary = screen.getByRole('group', { name: 'There is a problem' });
+    expect(within(summary).getByRole('link', { name: `Which approved sponsor backs this idea?: ${INACTIVE_MESSAGE}` })).toBeInTheDocument();
+  });
+
+  it('shows the message beside the field as soon as the step is shown, before Continue, without moving focus', () => {
+    renderWithProviders(withProvider({ sponsorFacts: { activeIds: ['s-1'], directoryAllowed: false } }));
+    const field = screen.getByText(INACTIVE_MESSAGE);
+    expect(field).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'There is a problem' })).toBeNull();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('blocks an answer typed by hand (no sponsor id) with the not-on-the-list message', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withProvider({ answers: { 'q.approved': typed, 'q.title': 'T' }, sponsorFacts: { activeIds: [], directoryAllowed: false } }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(within(screen.getByRole('group', { name: 'There is a problem' })).getByRole('link', { name: 'Which approved sponsor backs this idea?: “Maria Gomez” is not on the approved list. Choose your sponsor from the list.' })).toBeInTheDocument();
+  });
+
+  it('blocks Check and send with the message', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithProviders(withProvider({ onSubmit, initialPage: 99, sponsorFacts: { activeIds: [], directoryAllowed: false } }));
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(within(screen.getByRole('group', { name: 'There is a problem' })).getByRole('link', { name: `Which approved sponsor backs this idea?: ${INACTIVE_MESSAGE}` })).toBeInTheDocument();
+  });
+
+  it('does not block when the sponsor is active', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withProvider({ sponsorFacts: { activeIds: ['s-old'], directoryAllowed: false } }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    stepIs(2);
+  });
+
+  it('does not block without facts (a reply to an analyst, or the list could not be loaded)', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withProvider({}));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    stepIs(2);
   });
 });

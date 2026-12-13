@@ -96,6 +96,18 @@ describe('switchedCapabilities', () => {
   });
 });
 
+describe('switchedCapabilities sponsor directory', () => {
+  it('is true only while the sponsor picker says directory, read at each read', () => {
+    const controls = createLocalControls();
+    const caps = switchedCapabilities(controls);
+    expect(caps.sponsorDirectoryForTesting).toBeUndefined();
+    controls.set('sponsorPicker', 'directory');
+    expect(caps.sponsorDirectoryForTesting).toBe(true);
+    controls.set('sponsorPicker', 'approvedList');
+    expect(caps.sponsorDirectoryForTesting).toBeUndefined();
+  });
+});
+
 describe('switchedVirusCheck', () => {
   it('maps the virusCheck values to the sample check fields and the delay', () => {
     const controls = createLocalControls();

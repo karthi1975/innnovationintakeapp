@@ -14,5 +14,9 @@ export function switchedCapabilities(controls: Pick<LocalControls, 'get'>): Capa
     },
     // The "no patient information" warning stays on in a local run (O-5).
     phiWarning: true,
+    // Present only while the Sponsor picker switch says directory (mock testing only).
+    get sponsorDirectoryForTesting() {
+      return controls.get('sponsorPicker') === 'directory' ? (true as const) : undefined;
+    },
   };
 }

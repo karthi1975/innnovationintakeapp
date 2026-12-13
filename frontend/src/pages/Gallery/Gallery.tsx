@@ -13,7 +13,7 @@ import { AppRequestTypePicker, AppSaveStatus, AppStageStrip, AppStepBar, type Sa
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppConflictDialog, FormPreview } from '../../components/renderer/index.ts';
 import { DEMO_DEFINITION } from '../../components/renderer/demo.fixture.ts';
-import { FieldStates, PersonSample } from './FieldStates.tsx';
+import { FieldStates, PersonSample, SponsorSample } from './FieldStates.tsx';
 import { REQUEST_TYPE_FIXTURE } from '../Home/requestTypes.fixture.ts';
 import { STAGE_FIXTURE } from './stages.fixture.ts';
 import { density, textStyle } from '../../theme/density.ts';
@@ -160,6 +160,14 @@ export function Gallery() {
           </div>
         ) : null}
         <PersonSample />
+      </AppCard>
+
+      <AppCard title="Approved sponsor field">
+        <Text>
+          The person picks only from the approved list: type a name, title or department, or open the whole list. If their sponsor is not listed, the message under the box says who to
+          contact.
+        </Text>
+        <SponsorSample />
       </AppCard>
 
       <AppCard title="Conflict dialog">

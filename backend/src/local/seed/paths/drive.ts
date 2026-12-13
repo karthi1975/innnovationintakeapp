@@ -10,6 +10,7 @@ import { createDraft, runTransition, saveAnswers } from '../../../usecases/submi
 import { assignRequest, confirmCarried, confirmRouting, decideRouting, getWorkspaceView } from '../../../usecases/workspace/index.ts';
 import type { SeedContext } from '../scenario.ts';
 import { syntheticAnswers } from '../scenarios/synthetic.ts';
+import { sampleSponsorAnswer } from '../sampleSponsors.ts';
 
 export type Answers = Record<string, AnswerValue>;
 
@@ -21,10 +22,8 @@ export interface PathIdea {
   by: 'sam-ortiz' | 'jamie-doe';
 }
 
-const sponsor: AnswerValue = { displayName: 'Morgan Ellis', manual: true };
-
 /** Round 1: no AI and no patient information, so only the domains a path names are routed. */
-const round1 = (i: PathIdea): Answers => ({
+const round1 = (i: PathIdea, sponsor: AnswerValue): Answers => ({
   'basics.title': i.title,
   'strat.problem': i.problem,
   'basics.description': i.description,
@@ -58,13 +57,20 @@ export class PathDriver {
     return (await this.deps.submissionReader.load(id))!.version;
   }
 
-  /** Files the request as its owner and sends it to the analysts. */
-  async submit(idea: PathIdea): Promise<string> {
+  /** Opens a draft as its owner and saves a complete round 1 with this sponsor (chosen from the list). Returns the request id and its version. */
+  async draft(idea: PathIdea, sponsor: AnswerValue = sampleSponsorAnswer('morgan-ellis')): Promise<{ id: string; version: number }> {
     const who = this.person(idea.by);
     const created = await createDraft(this.deps, who, { typeId: 'innovation' });
     const id = created.audience === 'submitter' ? created.view.id : created.submission.id;
-    const saved = await saveAnswers(this.deps, who, id, { viewId: 'round1', answers: round1(idea), expectedVersion: created.version });
-    await runTransition(this.deps, who, id, { transitionId: 'submit', expectedVersion: saved.version });
+    const saved = await saveAnswers(this.deps, who, id, { viewId: 'round1', answers: round1(idea, sponsor), expectedVersion: created.version });
+    return { id, version: saved.version };
+  }
+
+  /** Files the request as its owner and sends it to the analysts. */
+  async submit(idea: PathIdea): Promise<string> {
+    const who = this.person(idea.by);
+    const { id, version } = await this.draft(idea);
+    await runTransition(this.deps, who, id, { transitionId: 'submit', expectedVersion: version });
     return id;
   }
 

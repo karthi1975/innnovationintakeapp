@@ -8,6 +8,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 import type { AnswerValue } from '@intake/shared/definitions/types';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { createDraft, runTransition, saveAnswers, type SubmissionDeps } from '../../../usecases/submissions/index.ts';
+import { sampleSponsorAnswer } from '../sampleSponsors.ts';
 import type { SeedContext, SeedScenario } from '../scenario.ts';
 
 type Answers = Record<string, AnswerValue>;
@@ -17,7 +18,6 @@ interface Idea {
   answers: Answers;
 }
 
-const sponsor = (displayName: string): AnswerValue => ({ displayName, manual: true });
 
 /** Question 4 of round 1 is "Who would benefit"; these ideas stop before it. */
 export const SAM_DRAFT: Idea = {
@@ -36,7 +36,7 @@ export const SAM_TRIAGE: Idea = {
     'strat.problem': 'Some discharged patients miss their first follow-up visit because nobody reminds them.',
     'basics.description': 'Send a plain text message the day before a follow-up appointment with the time and clinic address.',
     'basics.beneficiaries': 'Discharged patients, and the clinic staff who make reminder calls by hand today.',
-    'strat.sponsor': sponsor('Morgan Ellis'),
+    'strat.sponsor': sampleSponsorAnswer('morgan-ellis'),
     'basics.usesAI': false,
     'basics.involvesPHI': true,
     'basics.phiDetail': 'Appointment dates and clinic names only. The clinic schedulers would see them.',
@@ -50,7 +50,7 @@ export const SAM_MORE_INFO: Idea = {
     'strat.problem': 'Staff spend time hunting for linen carts that were left on another floor.',
     'basics.description': 'Attach low-cost tags to linen carts so a screen at the nurses station shows where each cart is.',
     'basics.beneficiaries': 'Nurses and environmental services staff on the medical-surgical units.',
-    'strat.sponsor': sponsor('Riley Chen'),
+    'strat.sponsor': sampleSponsorAnswer('riley-chen'),
     'basics.usesAI': false,
     'basics.involvesPHI': false,
   },
@@ -71,7 +71,7 @@ export const JAMIE_AI_DRAFT: Idea = {
     'strat.problem': 'Portal messages pile up in one inbox, so urgent ones wait behind routine ones.',
     'basics.description': 'Group incoming portal messages by topic so the right clinic staff see them first.',
     'basics.beneficiaries': 'Clinic staff who read portal messages, and the patients who write them.',
-    'strat.sponsor': sponsor('Morgan Ellis'),
+    'strat.sponsor': sampleSponsorAnswer('morgan-ellis'),
     'basics.usesAI': true,
   },
 };

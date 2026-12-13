@@ -163,12 +163,33 @@ Forms are rendered from a definition. Nothing renders a form by hand, and nothin
 | `yesNo` | `AppYesNoField` | Two radios; nothing is pre-selected, unanswered is not "No" |
 | `yesNoDescribe` | `AppYesNoDescribeField` | yes/no radios + describe Textarea on Yes (kept when the answer flips) |
 | `person` | `AppPersonField` | Directory combobox + typed fallback |
+| `approvedSponsor` | `AppSponsorField` | Combobox over the admin-managed approved sponsor list; no directory search, no typed entry |
 
 `AppFieldFrame` is the one frame around every control: the label (16 semibold when it is the only question on the page, 14 semibold otherwise, through `FieldEmphasisContext`), "(required)" / "(optional)" in text, "Why we ask, and an example" help (a question with no `help` shows none), status markers, the inline error, and `Question.caption`.
 
 `Question.caption` is a line the definition puts directly under the field. It is always visible, not behind a disclosure, and is part of the control's `aria-describedby`. It is for a note that belongs to that one question (the patient-information follow-up uses it: "Describe the kinds of information only. Do not enter actual patient details."). It is not the standing reminder below.
 
 Person field: type two or more characters, wait about 300 ms, at most 8 results, listbox follows the WAI-ARIA combobox pattern. Directory down, or no match: type a name and work email; the answer is stored with `manual: true` and shown as "Not checked against the directory". Controls read the platform's directory through `DirectoryProvider` / `useDirectory` (default: `@platform`).
+
+Approved sponsor field (`approvedSponsor`, `components/fields/AppSponsorField.tsx`): the submitter chooses the sponsor only from the list an administrator keeps at `/admin/sponsors` (the screen is described under "Admin screens"). The person field above stays for the old directory picker, which is shown only when the local test switch "Sponsor picker" is set to "Directory search (mock testing only)". The control is an editable combobox with list autocomplete (WAI-ARIA): focus stays in the box; Down Arrow opens the list or moves down, Alt+Down opens without moving, Up moves up (both wrap), Enter chooses, Escape closes and a second Escape clears the text, Tab leaves without choosing. Filtering is on name, title, department and email (contains, any case), with no minimum length and no delay, because the list is local. Counts and failures are said in one polite status line. Nothing is said by colour alone. Label, "(required)", help and errors come from `AppFieldFrame`.
+
+| State | What is shown (exact text) |
+|---|---|
+| Loading | Status: "Loading the approved sponsors…" |
+| List loaded, empty box | The combobox, then the hint "Type a name, title or department, or open the list. Only approved sponsors are listed.", then the button "Show all approved sponsors", then the closed disclosure "My sponsor is not on the list" |
+| List open, no text | Options in name order. Status: "‹n› approved sponsors. Type to narrow the list." ("1 approved sponsor.") |
+| Typing | Status: "‹n› sponsors match." ("1 sponsor matches.") |
+| Option | Line 1 the name; line 2 "‹title›, ‹department› · ‹email›". The accessible name is "‹name›, ‹title›, ‹department›, ‹email›" |
+| No match | Status: "No approved sponsor matches “‹text›”. Check the spelling, or try their title or department." The "My sponsor is not on the list" disclosure opens by itself |
+| No active sponsors | Status: "There are no approved sponsors yet." No box; the disclosure is open |
+| List failed | Status: "The sponsor list could not be loaded." Then "Your answers are saved. You can come back and choose a sponsor later." and the button "Try again" |
+| Chosen | A chip "‹name› · ‹title›, ‹department› · ‹email›" with an icon button "Remove ‹name›" and the button "Change" |
+| Chosen, no longer approved | The chip stays, followed by the text "No longer an approved sponsor"; the inline error (from the shared engine) reads "‹name› is no longer an approved sponsor. Choose another sponsor from the list." |
+| Chosen another way (an old typed or directory answer) | The chip, followed by "(Not checked against the directory)"; the inline error reads "“‹name›” is not on the approved list. Choose your sponsor from the list." |
+| Directory search (local test switch) | Above the old picker: "Directory search (mock testing only). Turn it off in Test controls to use the approved list." |
+| Read-only (staff, sent requests, check page) | "‹name› · ‹email›" for a sponsor chosen from the list; no marker for an inactive sponsor, so the name stays |
+
+The disclosure "My sponsor is not on the list" holds the contact message. With a contact set: "Only sponsors on the approved list can be chosen. To have your sponsor added, contact ‹name› at ‹email›. You cannot send this request until your sponsor is on the list. Your answers are saved, so you can come back and finish later." (the email is a `mailto:` link). With no contact set the words "‹name› at ‹email›" become "the intake team". The field adds no save button of its own: "Save and finish later" on the form is the way out.
 
 Long text boxes take their height from `TextAreaRowsContext` (4 by default; the AI page's idea box asks for 12). `TextHighlightContext` carries a quote to mark: when it is set and found in the text (ignoring case), a copy of the text sits under the transparent box with the words in a `<mark>`, scrolled with the box. The copy is `aria-hidden` and nothing depends on it, because the quote is also written on the suggestion.
 
@@ -302,7 +323,7 @@ Administrators also see "Move to another version…" in the header (`components/
 
 ## Admin screens (T16)
 
-Everything under `/admin` is wrapped in `components/reviewer/AdminOnly`; everyone else gets the plain "This page is not available to you." page, and only administrators have "Request types" in the navigation (`ADMIN_NAV` in `RootLayout`). The server decides again on every call.
+Everything under `/admin` is wrapped in `components/reviewer/AdminOnly`; everyone else gets the plain "This page is not available to you." page, and only administrators have "Request types" and "Sponsors" in the navigation (`ADMIN_NAV` in `RootLayout`). The server decides again on every call.
 
 | Route | Page | Who |
 |---|---|---|
@@ -310,6 +331,7 @@ Everything under `/admin` is wrapped in `components/reviewer/AdminOnly`; everyon
 | `/admin/types/:typeId` | `pages/Admin/DefinitionEditor` | admin |
 | `/admin/types/:typeId/versions` | `pages/Admin/VersionHistory` | admin |
 | `/admin/types/:typeId/versions/:version` | `pages/Admin/VersionView` | admin |
+| `/admin/sponsors` | `pages/Admin/Sponsors` (the approved sponsor list and the contact) | admin |
 
 **Catalog**: table of code (with "Locked: requests have been sent" or "Can change until the first request is sent"), name, published version, draft state with who last changed it, Edit and History. "New request type": name, identifier (made from the name), optional description, 2 to 4 letter code; the code rule says in words that it cannot be changed after the first request. Errors sit beside each box; the server's field errors are mapped to the same boxes. Renaming or changing the code of an existing type is not built.
 
@@ -321,6 +343,18 @@ Everything under `/admin` is wrapped in `components/reviewer/AdminOnly`; everyon
 - Preview (`PreviewPane`): the real `AppFormRenderer` on the draft with sample answers, "Shown because…", and an "Edited just now" mark on the item just changed. Checks (`ChecksPane`): the local `lintDefinition` after every change plus "Check with the server"; each finding links to its item; errors disable Publish with the reason beside it. Changes (`ChangesPane`): the diff in sentences, with "Undo this change" where `undo.ts` can build one inverse edit (changed field, added item, removed item, a new or removed rule).
 - Publish (`PublishDialog`): what will change, that started requests stay on their version, warnings that must be acknowledged, optional notes; 422 lists each error, 409 says the draft moved (with "Read the draft again") or that warnings need acknowledging. Discard (`DiscardDialog`) names the number of changes lost.
 - Two administrators (`ConflictBar`): a 409 on the same item names who changed it and offers See theirs / Reapply mine (or Keep theirs); a change to another item merges silently with one polite notice.
+
+**Approved sponsors** (`pages/Admin/Sponsors`, with `components/admin/sponsors/SponsorForm` and `IntakeContactPanel`; the same table and form pattern as the catalog): the list submitters choose their sponsor from. Nothing is ever deleted: a sponsor is made inactive, and the work email is unique.
+
+- Page: title "Approved sponsors"; intro "Submitters choose their sponsor from this list. Only active sponsors can be chosen. Inactive sponsors stay on requests that already name them."; the one primary "Add a sponsor" (hidden while the form is open). Loading: "Loading the sponsors…". Failure: "We could not load the sponsors." with "Try again". No sponsors at all: "No sponsors yet. Submitters cannot send a request until at least one sponsor is added."
+- Find: the box "Find a sponsor" and the radio group "Show" with "All" (the default), "Active" and "Inactive". Nothing shown: "No sponsors match “‹text›”." or "No inactive sponsors." or "No active sponsors."
+- Table (hidden caption "Approved sponsors"): columns Name, Title, Department, Work email, Status, Last changed, and a button "Edit" (accessible name "Edit ‹name›"). Status is an `AppBadge` "Active" (success) or "Inactive" (neutral); a made-up record also has the badge "Sample" (info) with the tooltip "Made-up sample data for local testing." Last changed reads "‹date› by ‹name›", for example "March 2, 2026 by Ada Park".
+- Form (`AppPanel`, heading "Add a sponsor" or "Edit ‹name›"): fields "Name", "Work email" (hint "Each sponsor needs a different email."), "Department", "Title", then the radio group "Status": "Active: submitters can choose this sponsor" and "Inactive: stays on requests that already name this sponsor, but cannot be chosen". Buttons "Save sponsor" (primary) and "Cancel"; "Saving the sponsor…" while it saves. Errors sit beside each box and focus moves to the first: "Enter the sponsor's name." · "Enter a work email, for example name@example.org." · "Enter the department." · "Enter the title." · "Use 120 characters or fewer." · "‹email› is already used by ‹other name›. Each sponsor needs a different email." Any other failure: the bar "The sponsor was not saved.".
+- History: in the edit form, the disclosure "Changes to ‹name›" loads the history when it is first opened. Lines: "Added by ‹name›, ‹date›", "Changed ‹fields› by ‹name›, ‹date›" (the fields in words: name, work email, department, title), "Made inactive by ‹name›, ‹date›", "Made active again by ‹name›, ‹date›".
+- Done (a polite status line): "‹name› added." · "‹name› saved." · "‹name› is now inactive. Drafts that name them cannot be sent until another sponsor is chosen." · "‹name› is active again." No confirmation is asked to make a sponsor inactive: it can be undone, and the message says what it does.
+- Conflict: when another administrator saved first, a warning bar "Someone else changed this sponsor since you opened it." with "Their version is shown now. Make your change again."
+- Contact panel (`IntakeContactPanel`, heading "Who submitters contact to add a sponsor"): when none is set, "Not set. Submitters are told to contact the intake team, with no name or email." Fields "Name or team" (hint "For example, Intake team") and "Email"; buttons "Save contact" (primary) and "Remove contact". With nothing to remove, "Remove contact" is `aria-disabled` and the line "There is no contact to remove." says why. Errors: "Enter a name or team." · "Enter an email address, for example intake@example.org." · "Use 120 characters or fewer." Done: "Contact saved." · "Contact removed." A stale save shows the warning "Someone else changed this contact since you opened it." with "Their version is shown now. Make your change again."; any other failure "The contact was not saved.".
+- Local sample data: seven made-up sponsors at example.org, labelled "Sample", and the contact "Intake team (sample)" at intake.team@example.org; Riley Chen is made inactive at the end of the seed. A deployed build ships both empty.
 
 **Read-only areas, said plainly**: workflow and rubric ("shown here to read; it cannot be edited yet"). Fully editable: questions, answers, required and show/hide rules, pages (order, membership, layout), routing rules (reason and condition). **Version history**: paged 10 to a page client-side (the API returns the whole list), with who, when, notes and counts; a version opens read-only with its diff.
 

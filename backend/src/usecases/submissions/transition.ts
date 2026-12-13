@@ -11,6 +11,7 @@ import { DomainError, invalid } from '../../http/domainError.ts';
 import { authorize, fromAggregate, loadSubmission, refusal, toAggregate } from './access.ts';
 import { buildResponse, loadDoorScopeFor, type DoorAwareDeps } from './response.ts';
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
+import { loadSponsorFacts, sponsorBlockReasons, sponsorDepsOf } from './sponsorFacts.ts';
 import { extraBlockReasons } from '../workspace/guards.ts';
 
 /** A submit proposes a reference number again when another request took it first; this bounds the retries. */
@@ -39,7 +40,9 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
   const decision = evaluateTransition(def, ws, actor, input.transitionId, { reason: input.reason }, doors?.input, doors?.options);
   if (!decision.allowed) throw refusal(decision);
   // Opening domain review also needs the routing the BA confirmed to still match the answers (ARCH, T13).
-  const extra = extraBlockReasons(def, ws, decision.transition);
+  // Leaving a draft also needs the sponsor on the approved list. Decided by the stage kind; other steps are never checked.
+  const sponsorReasons = sponsorBlockReasons(def, ws, decision.transition, await loadSponsorFacts(sponsorDepsOf(deps), def));
+  const extra = [...extraBlockReasons(def, ws, decision.transition), ...sponsorReasons];
   if (extra.length > 0) throw refusal({ code: 'REQUIREMENT_UNMET', reasons: extra });
 
   if (input.askedQuestionIds !== undefined) {

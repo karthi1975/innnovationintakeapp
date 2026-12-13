@@ -119,6 +119,14 @@ export const ROUTE_MANIFEST: readonly ManifestEntry[] = [
   { id: 'followUps.withdraw', method: 'POST', path: '/api/submissions/{id}/follow-ups/{fid}/withdraw', entry: 'functions/followUps/withdraw.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'withdrawFollowUp', authorize: 'usecase' },
   // T27 (export audit): the browser makes the file; this records who exported which request, scope and format, before the file exists (D-40, D-47).
   { id: 'audit.exports', method: 'POST', path: '/api/audit/exports', entry: 'functions/audit/exports.lambda.ts', access: 'write', auth: 'any', action: 'exportRequest', authorize: 'usecase' },
+  // AS-4: approved sponsors (ARCH-approved-sponsors 3.3). Reading the active list is for any signed-in person; every `/api/admin/` row is admin only.
+  // The pipeline runs `can` (no record to load) and each use-case checks again, so neither gate can be skipped.
+  { id: 'sponsors.list', method: 'GET', path: '/api/sponsors', entry: 'functions/sponsors/list.lambda.ts', access: 'read', auth: 'any', action: 'readSponsors', authorize: 'pipeline' },
+  { id: 'admin.sponsors.list', method: 'GET', path: '/api/admin/sponsors', entry: 'functions/admin/sponsorsList.lambda.ts', access: 'read', auth: ['admin'], action: 'manageSponsors', authorize: 'pipeline' },
+  { id: 'admin.sponsors.create', method: 'POST', path: '/api/admin/sponsors', entry: 'functions/admin/sponsorsCreate.lambda.ts', access: 'write', auth: ['admin'], action: 'manageSponsors', authorize: 'pipeline' },
+  { id: 'admin.sponsors.update', method: 'PUT', path: '/api/admin/sponsors/{sponsorId}', entry: 'functions/admin/sponsorsUpdate.lambda.ts', access: 'write', auth: ['admin'], action: 'manageSponsors', authorize: 'pipeline' },
+  { id: 'admin.sponsors.history', method: 'GET', path: '/api/admin/sponsors/{sponsorId}/history', entry: 'functions/admin/sponsorsHistory.lambda.ts', access: 'read', auth: ['admin'], action: 'manageSponsors', authorize: 'pipeline' },
+  { id: 'admin.settings.intakeContact', method: 'PUT', path: '/api/admin/settings/intake-contact', entry: 'functions/admin/sponsorsIntakeContact.lambda.ts', access: 'write', auth: ['admin'], action: 'manageSponsors', authorize: 'pipeline' },
 ];
 
 export function findManifestEntry(id: string, manifest: readonly ManifestEntry[] = ROUTE_MANIFEST): ManifestEntry {

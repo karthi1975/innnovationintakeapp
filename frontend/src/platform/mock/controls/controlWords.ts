@@ -63,4 +63,13 @@ export const CONTROL_WORDS: Readonly<Record<LocalControlId, ControlWords>> = {
       down: { label: 'Down' },
     },
   },
+  sponsorPicker: {
+    name: 'Sponsor picker',
+    about:
+      'Changes how the sponsor question is answered on this local run. The approved list is how the app works for real. Directory search is the old picker, kept for testing only.',
+    options: {
+      approvedList: { label: 'Approved list' },
+      directory: { label: 'Directory search (mock testing only)' },
+    },
+  },
 };

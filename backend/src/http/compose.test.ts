@@ -109,6 +109,12 @@ describe('toHandler pipeline', () => {
     expect(json(await call(event('sub'))).error?.currentVersion).toBe(7);
   });
 
+  it.each(['sponsor', 'setting', 'submission', 'definition', 'attachment', 'aiJob', 'catalog'])('a DomainError conflict on "%s" is logged with that entity', async (entityName) => {
+    const { call, rt } = await setup(defineRoute({ id: 'test.route', run: async () => { throw new DomainError('CONFLICT', 'Changed', { entity: entityName }); } }));
+    expect((await call(event('sub'))).statusCode).toBe(409);
+    expect(rt.logger.events.find((e) => e.event.kind === 'conflict')?.event).toEqual({ kind: 'conflict', route: 'test.route', entity: entityName });
+  });
+
   it('500 for anything else, with a generic body; the log has the error class name only, never the message', async () => {
     const secret = 'ANSWER TEXT the person typed';
     const { call, rt } = await setup(defineRoute({ id: 'test.route', run: async () => { throw new TypeError(secret); } }));

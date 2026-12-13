@@ -61,7 +61,7 @@ describe('the smoke test over HTTP (ARCH-local-mock L08)', () => {
       expect(report.reference).toMatch(/^INN-/);
       expect(lines.at(-1)).toMatch(/^Smoke test passed: \d+ steps? in [\d.]+ s\. Added one request "Smoke test 09:08:07"/);
       expect(w.generate).not.toHaveBeenCalled();
-      expect(w.controls.snapshot().switches).toEqual({ ai: 'normal', virusCheck: 'slow', uploads: 'off', scoring: 'off', directory: 'up' });
+      expect(w.controls.snapshot().switches).toEqual({ ai: 'normal', virusCheck: 'slow', uploads: 'off', scoring: 'off', directory: 'up', sponsorPicker: 'approvedList' });
 
       const after = (await w.rt.deps.submissionReader.listByUser(sam, { limit: 100 })).items;
       expect(after.length).toBe(before + 1);

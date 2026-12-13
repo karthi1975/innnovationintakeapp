@@ -58,6 +58,7 @@ export type FieldType =
   | 'yesNo'
   | 'yesNoDescribe'
   | 'person'
+  | 'approvedSponsor'
   | 'moneyRange'
   | 'table';
 
@@ -163,6 +164,10 @@ export interface PersonAnswer {
   displayName: string;
   mail?: string;
   manual?: true;
+  /** approvedSponsor answers: the chosen record's id and the snapshot taken when it was chosen. */
+  sponsorId?: string;
+  title?: string;
+  department?: string;
 }
 
 export type AnswerValue =

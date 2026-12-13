@@ -21,4 +21,14 @@ describe('LocalControls', () => {
     a.set('directory', 'down');
     expect(createLocalControls().get('directory')).toBe('up');
   });
+  it('the sponsor picker starts on the approved list, counts when on directory, and turns off on reset', () => {
+    const c = createLocalControls();
+    expect(c.get('sponsorPicker')).toBe('approvedList');
+    c.set('sponsorPicker', 'directory');
+    expect(c.snapshot().onCount).toBe(1);
+    expect(() => c.set('sponsorPicker', 'other' as never)).toThrow();
+    c.reset();
+    expect(c.get('sponsorPicker')).toBe('approvedList');
+    expect(c.snapshot().onCount).toBe(0);
+  });
 });

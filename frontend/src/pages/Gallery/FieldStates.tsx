@@ -1,11 +1,13 @@
 /** Gallery section: every shared field state on one question each (DESIGN-intake-ux 7.5). */
 import { makeStyles, tokens } from '@fluentui/react-components';
+import type { SponsorListDto } from '@intake/shared/api/sponsors';
 import type { AnswerValue, Question } from '@intake/shared/definitions/types';
 import { useState } from 'react';
 import { density } from '../../theme/density.ts';
 import { AppQuestion } from '../../components/renderer/AppQuestion.tsx';
 import type { QuestionMeta } from '../../components/renderer/types.ts';
 import { DEMO_QUESTIONS } from '../../components/renderer/demo.fixture.ts';
+import { SponsorProvider } from '../../components/fields/SponsorContext.tsx';
 
 const useStyles = makeStyles({
   grid: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
@@ -89,4 +91,23 @@ export function FieldStates() {
 /** The person field on its own, for the directory demo. */
 export function PersonSample() {
   return <SampleQuestion sample={{ title: 'Person', questionId: 'q.owner' }} />;
+}
+
+/** The approved-sponsor field with a made-up list (example.org addresses), so the Gallery needs no server. */
+const SAMPLE_SPONSORS: SponsorListDto = {
+  items: [
+    { id: 'sample-1', name: 'Ada Example', email: 'ada@example.org', department: 'Surgery', title: 'Chief of Surgery' },
+    { id: 'sample-2', name: 'Ben Sample', email: 'ben@example.org', department: 'Pharmacy', title: 'Director' },
+    { id: 'sample-3', name: 'Cy Testcase', email: 'cy@example.org', department: 'Surgery', title: 'Nurse Manager' },
+  ],
+  contact: { name: 'Sample intake team', email: 'intake@example.org' },
+};
+const SAMPLE_SOURCE = { list: () => Promise.resolve(SAMPLE_SPONSORS) };
+
+export function SponsorSample() {
+  return (
+    <SponsorProvider value={{ source: SAMPLE_SOURCE, directoryForTesting: false }}>
+      <SampleQuestion sample={{ title: 'Approved sponsor', questionId: 'q.approved' }} />
+    </SponsorProvider>
+  );
 }

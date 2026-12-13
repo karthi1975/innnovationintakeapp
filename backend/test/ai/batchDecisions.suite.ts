@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { AiSuggestion } from '@intake/shared/ports/index';
 import { suggestionId } from '../../src/ai/suggestionIds.ts';
 import type { ItemTable } from '../../src/adapters/table/ItemTable.ts';
-import { buildTestDeps, type TestRuntime } from '../helpers/deps.ts';
+import { buildTestDeps, TEST_SPONSOR_ANSWER, type TestRuntime } from '../helpers/deps.ts';
 import { apiFor, PEOPLE } from '../helpers/api.ts';
 import { FakeLlmClient } from '../fakes/llm/FakeLlmClient.ts';
 import { NARRATIVE_WITH_AI, Q, goodResponse, modelAnswer } from './aiHelpers.ts';
@@ -79,7 +79,7 @@ export function runBatchSuite(name: string, env: Env): void {
       expect(r.body.version).toBe(v + 1);
       expect(r.body.skipped).toEqual([]);
       expect(r.body.applied.map((a: { id: string; status: string }) => [a.id, a.status])).toEqual(sugs.map((s) => [s.id, 'accepted']));
-      expect(await answers()).toMatchObject({ 'basics.title': 'Automated discharge reminders', 'basics.usesAI': false, 'strat.sponsor': { displayName: 'Pat Example', manual: true } });
+      expect(await answers()).toMatchObject({ 'basics.title': 'Automated discharge reminders', 'basics.usesAI': false, 'strat.sponsor': { ...TEST_SPONSOR_ANSWER } });
       expect((await rt.deps.submissionReader.load(id))!.version).toBe(v + 1);
       const written = (await events()).slice(before);
       expect(written).toHaveLength(1);
@@ -289,7 +289,7 @@ export function runBatchSuite(name: string, env: Env): void {
       for (const who of ['jamie', 'bea', 'ada', 'dana']) expect((await decideAll(sugs, v, who)).status, who).toBe(403);
       expect((await list()).every((s) => s.status === 'pending')).toBe(true);
       // Once sent, round 1 is no longer the owner's to edit.
-      const full = { 'basics.title': 'T', 'strat.problem': 'P', 'basics.description': 'D', 'basics.beneficiaries': 'B', 'strat.sponsor': { displayName: 'Pat Example', manual: true }, 'basics.usesAI': false, 'basics.involvesPHI': false };
+      const full = { 'basics.title': 'T', 'strat.problem': 'P', 'basics.description': 'D', 'basics.beneficiaries': 'B', 'strat.sponsor': { ...TEST_SPONSOR_ANSWER }, 'basics.usesAI': false, 'basics.involvesPHI': false };
       const saved = await call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: full, expectedVersion: v } });
       const sent = await call('submissions.transition', 'sam', { params: { id }, body: { transitionId: 'submit', expectedVersion: saved.body.version } });
       expect(sent.status).toBe(200);

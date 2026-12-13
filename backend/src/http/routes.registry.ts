@@ -73,6 +73,12 @@ import { route as followUpsDecide } from '../functions/followUps/decide.ts';
 import { route as followUpsEdit } from '../functions/followUps/edit.ts';
 import { route as followUpsWithdraw } from '../functions/followUps/withdraw.ts';
 import { route as auditExports } from '../functions/audit/exports.ts';
+import { route as sponsorsList } from '../functions/sponsors/list.ts';
+import { route as adminSponsorsList } from '../functions/admin/sponsorsList.ts';
+import { route as adminSponsorsCreate } from '../functions/admin/sponsorsCreate.ts';
+import { route as adminSponsorsUpdate } from '../functions/admin/sponsorsUpdate.ts';
+import { route as adminSponsorsHistory } from '../functions/admin/sponsorsHistory.ts';
+import { route as adminIntakeContact } from '../functions/admin/sponsorsIntakeContact.ts';
 import type { Route } from './types.ts';
 
 export const ROUTES: readonly Route[] = [
@@ -149,4 +155,10 @@ export const ROUTES: readonly Route[] = [
   followUpsEdit,
   followUpsWithdraw,
   auditExports,
+  sponsorsList,
+  adminSponsorsList,
+  adminSponsorsCreate,
+  adminSponsorsUpdate,
+  adminSponsorsHistory,
+  adminIntakeContact,
 ];

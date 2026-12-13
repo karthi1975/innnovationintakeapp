@@ -12,7 +12,7 @@ import { badRequest, conflict, errorResponse, forbidden, serverError, unauthoriz
 import { findManifestEntry, type ManifestEntry } from './routes.manifest.ts';
 import type { HandlerDeps, HttpEvent, HttpResult, Route } from './types.ts';
 
-const CONFLICT_ENTITIES = ['submission', 'definition', 'attachment', 'aiJob', 'catalog'] as const;
+const CONFLICT_ENTITIES = ['submission', 'definition', 'attachment', 'aiJob', 'catalog', 'sponsor', 'setting'] as const;
 type ConflictEntity = (typeof CONFLICT_ENTITIES)[number];
 
 function lowerCase(headers: HttpEvent['headers']): Record<string, string | undefined> {

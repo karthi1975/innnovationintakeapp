@@ -9,3 +9,4 @@ export * from './ai.ts';
 export * from './platform.ts';
 export * from './logger.ts';
 export * from './doors.ts';
+export * from './sponsors.ts';

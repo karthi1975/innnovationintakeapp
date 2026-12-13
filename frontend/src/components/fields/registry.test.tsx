@@ -16,3 +16,10 @@ describe('field registry (Affordances, Consistency)', () => {
     expect(new Set(controls).size).toBe(FIELD_TYPES.length);
   });
 });
+
+describe('approved sponsor registry entry (AS-8)', () => {
+  it('has its own control, not the person field', () => {
+    expect(FIELD_REGISTRY.approvedSponsor.Control).not.toBe(FIELD_REGISTRY.person.Control);
+    expect(FIELD_REGISTRY.approvedSponsor.Control.name).toBe('AppSponsorField');
+  });
+});

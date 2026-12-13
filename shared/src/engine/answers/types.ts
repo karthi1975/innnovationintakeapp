@@ -65,6 +65,8 @@ export interface MissingItem {
   label: string;
   reason: 'unanswered' | 'invalid';
   message: string;
+  /** The problem is with an answer already chosen, so it is said beside the field without waiting for Continue. */
+  immediate?: true;
 }
 export interface ViewCompleteness {
   complete: boolean;

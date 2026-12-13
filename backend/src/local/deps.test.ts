@@ -53,8 +53,8 @@ async function start(opts: { controls?: LocalControls; inner?: LlmClient; envFil
   await listen(server, 0);
   cleanup.push(() => new Promise<void>((r) => server.close(() => r())));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const call = async (method: string, path: string, body?: unknown) => {
-    const res = await fetch(`${base}${path}`, { method, headers: { 'X-Local-Persona': 'sam-ortiz', 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+  const call = async (method: string, path: string, body?: unknown, persona = 'sam-ortiz') => {
+    const res = await fetch(`${base}${path}`, { method, headers: { 'X-Local-Persona': persona, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     return { status: res.status, body: (await res.json()) as Body };
   };
   const draft = async () => (await call('POST', '/api/submissions', { typeId: 'innovation' })).body.view.id;
@@ -150,5 +150,20 @@ describe('local wiring: the AI key', () => {
     const all = JSON.stringify(logs.flatMap((s) => s.mock.calls));
     expect(all).not.toContain(secret);
     expect(JSON.stringify(withKey.rt.deps, (_k, v) => (typeof v === 'function' ? undefined : v))).not.toContain(secret);
+  });
+});
+
+describe('local wiring: approved sponsors', () => {
+  it('serves the sponsor routes over the same table: an admin adds one, a submitter reads it, a submitter cannot add', async () => {
+    const w = await start();
+    const body = { name: 'Maria Gomez', email: 'maria.gomez@example.org', department: 'Surgery', title: 'Chief', active: true };
+    expect((await w.call('POST', '/api/admin/sponsors', body)).status).toBe(403);
+    expect((await w.call('POST', '/api/admin/sponsors', body, 'ada-park')).status).toBe(201);
+    const list = await w.call('GET', '/api/sponsors');
+    expect(list.status).toBe(200);
+    expect((list.body as unknown as { items: { name: string }[] }).items.map((i) => i.name)).toEqual(['Maria Gomez']);
+    expect((await w.call('GET', '/api/admin/sponsors')).status).toBe(403);
+    expect(w.rt.deps.sponsors).toBeDefined();
+    expect(w.rt.deps.settings).toBeDefined();
   });
 });

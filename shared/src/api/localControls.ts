@@ -7,6 +7,7 @@ export const LOCAL_CONTROL_VALUES = {
   uploads: ['available', 'off'],
   scoring: ['allowed', 'off'],
   directory: ['up', 'down'],
+  sponsorPicker: ['approvedList', 'directory'],
 } as const;
 
 export type LocalControlId = keyof typeof LOCAL_CONTROL_VALUES;
@@ -19,6 +20,7 @@ export const LOCAL_CONTROL_OFF: { readonly [K in LocalControlId]: LocalControlVa
   uploads: 'available',
   scoring: 'allowed',
   directory: 'up',
+  sponsorPicker: 'approvedList',
 };
 
 export type LocalControlSwitches = { [K in LocalControlId]: LocalControlValue<K> };

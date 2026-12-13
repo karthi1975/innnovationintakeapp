@@ -16,12 +16,14 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 //   keptOutside    Courier tracking service         HECVAT recorded as kept outside the app
 //   sharedAnswers  Gift shop online orders          in assessment; Lean Business Case answers the owner and analyst share
 //   lbcOutOfDate   Volunteer roster app             Lean Business Case issued, then an answer changed
+//   (draft)        Quiet-hours lighting on inpatient units  a draft, round 1 complete; its sponsor was approved when saved and is not now (P39)
 // Safe to run twice: a request whose title already exists for that person is left alone.
 import { runTransition } from '../../../usecases/submissions/index.ts';
 import type { PathIdea } from '../paths/drive.ts';
 import { PathDriver } from '../paths/drive.ts';
 import { attachSampleFile } from '../paths/files.ts';
 import { buildSampleHecvat } from '../paths/hecvat.ts';
+import { sampleSponsorAnswer } from '../sampleSponsors.ts';
 import type { SeedContext, SeedScenario } from '../scenario.ts';
 
 const idea = (by: PathIdea['by'], title: string, problem: string, description: string): PathIdea => ({ by, title, problem, description });
@@ -39,6 +41,9 @@ export const PATH_REQUESTS = {
   sharedAnswers: idea('sam-ortiz', 'Gift shop online orders', 'Gift shop orders are taken by phone and written on slips.', 'An online order page for the gift shop, as a small application.'),
   lbcOutOfDate: idea('jamie-doe', 'Volunteer roster app', 'Volunteer shifts are arranged in spreadsheets that people overwrite.', 'A small application where volunteers pick shifts and coordinators see the roster.'),
 } as const satisfies Record<string, PathIdea>;
+
+/** P39: a draft, not a sent request. Its sponsor was approved when it was saved and is taken off the list at the end of the seed. */
+export const PATH_DRAFT_SPONSOR_GONE: PathIdea = idea('sam-ortiz', 'Quiet-hours lighting on inpatient units', 'Hallway lights stay bright at night and wake patients who are trying to sleep.', 'Dim the hallway lights on a schedule, with a switch for staff who need them bright.');
 
 // Security routed (no existing service covers it); a vendor agreement also routes Legal and makes the HECVAT apply.
 const SECURITY_ONLY = { 'fact.existingServiceScope': false, 'fact.hasAgreement': false, 'fact.estimatedHours': 10 };
@@ -160,6 +165,9 @@ export const pathsScenario: SeedScenario = {
       await d.issue(id, 'applications.lbcDocument');
       await d.doorAnswers(id, 'applications.lbcFields', { 'lbc.owners': 'Pat Example and Alex Sample, with a made-up helper from IT.' });
     });
+
+    // Quiet-hours lighting: round 1 complete, sponsor Riley Chen saved while approved; left as a draft (no jump: it stays dated with the last request).
+    if (!(await d.exists(PATH_DRAFT_SPONSOR_GONE))) await d.draft(PATH_DRAFT_SPONSOR_GONE, sampleSponsorAnswer('riley-chen'));
   },
 };
 

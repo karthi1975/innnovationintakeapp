@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ERROR_STATUS } from '../api/common.ts';
 import { admin, ba, def, otherSubmitter, owner, revLegal, revSec } from '../engine/workflow/fixture.ts';
 import type { AuthContext } from '../ports/models.ts';
-import { can, DOOR_POLICY_ACTIONS, MATRIX, PERSONAS, type Persona, type PolicyAction, type PolicyContext } from './index.ts';
+import { can, DOOR_POLICY_ACTIONS, MATRIX, SPONSOR_POLICY_ACTIONS, PERSONAS, type Persona, type PolicyAction, type PolicyContext } from './index.ts';
 
 // The ARCH "Authorization" table, encoded as data. Column order is PERSONAS:
 // unauthenticated, submitter own, submitter other's, BA, reviewer own domain, reviewer other domain, admin.
@@ -92,7 +92,7 @@ describe('Authorization matrix (ARCH table, cell by cell)', () => {
   it('matrix.ts has exactly the table rows, in order, with the same cells', () => {
     expect(PERSONAS).toEqual(['unauthenticated', 'submitterOwn', 'submitterOther', 'ba', 'reviewerOwnDomain', 'reviewerOtherDomain', 'admin']);
     // The door rows have their own cell-by-cell test (doorMatrix.test.ts).
-    expect(MATRIX.map((r) => r.action).filter((a) => !(DOOR_POLICY_ACTIONS as readonly string[]).includes(a))).toEqual(TABLE.map(([a]) => a));
+    expect(MATRIX.map((r) => r.action).filter((a) => !(DOOR_POLICY_ACTIONS as readonly string[]).includes(a) && !(SPONSOR_POLICY_ACTIONS as readonly string[]).includes(a))).toEqual(TABLE.map(([a]) => a));
     for (const [action, marks] of TABLE) {
       const row = MATRIX.find((r) => r.action === action)!;
       const got = PERSONAS.map((p): Mark => {
@@ -215,4 +215,31 @@ describe('Conditional cells: right role, wrong stage or missing data is a 409 wi
     expect(can('decideSuggestion', revSec, { def, submission: sub('domainReview'), domain: 'security', suggestion: 'routingFacts' }).allowed).toBe(false);
     expect(can('decideSuggestion', revLegal, { def, submission: sub('domainReview'), domain: 'security', suggestion: 'domainScore' }).allowed).toBe(false);
   });
+});
+
+describe('Approved sponsors rows (ARCH-approved-sponsors 3.2)', () => {
+  const ROWS: [PolicyAction, Mark[]][] = [
+    ['readSponsors', ['401', 'Y', 'Y', 'Y', 'Y', 'Y', 'Y']],
+    ['manageSponsors', ['401', '403', '403', '403', '403', '403', 'Y']],
+  ];
+  it('lists exactly the two sponsor actions', () => {
+    expect([...SPONSOR_POLICY_ACTIONS]).toEqual(['readSponsors', 'manageSponsors']);
+  });
+  for (const [action, marks] of ROWS) {
+    for (const [i, persona] of PERSONAS.entries()) {
+      const mark = marks[i]!;
+      it(`${action} x ${persona}: ${mark}`, () => {
+        const row = MATRIX.find((r) => r.action === action)!;
+        const c = row.cells[persona];
+        expect(c.v === 'unauthenticated' ? '401' : c.v === 'forbidden' ? '403' : c.v === 'na' ? '-' : 'Y').toBe(mark);
+        const d = can(action, ACTORS[persona]);
+        if (mark === 'Y') expect(d).toEqual({ allowed: true });
+        else {
+          expect(d.allowed).toBe(false);
+          if (d.allowed) return;
+          expect(d.code).toBe(mark === '401' ? 'UNAUTHENTICATED' : 'FORBIDDEN');
+        }
+      });
+    }
+  }
 });

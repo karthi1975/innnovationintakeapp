@@ -21,6 +21,7 @@ function valueSchema(q: Question): Schema {
     case 'shortText':
     case 'longText':
     case 'person': // a name to look up, nothing else
+    case 'approvedSponsor':
       return { type: 'string' };
     case 'number':
       return { type: 'number' };
@@ -102,7 +103,8 @@ export function fromModelValue(q: Question, raw: unknown): ModelValue {
       value = raw.trim();
       break;
     }
-    case 'person': {
+    case 'person':
+    case 'approvedSponsor': {
       if (typeof raw !== 'string') return { ok: false };
       const name = raw.trim();
       if (name === '') return { ok: false };

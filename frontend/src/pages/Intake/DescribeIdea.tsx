@@ -30,7 +30,7 @@ import { AppTwoPane } from '../../components/layout/AppTwoPane.tsx';
 import { GuidedLayout, GuidedLayoutContext } from '../../components/layouts/GuidedLayout.tsx';
 import { buildGuide, type Facts } from '../../components/layouts/guide.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
-import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
+import { AppFormRenderer, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import type { FormDefinition } from '../../components/renderer/types.ts';
 import { AppAiFormBar } from '../../components/submission/AppAiFormBar.tsx';
 import { AppAiSuggestionCard } from '../../components/submission/AppAiSuggestionCard.tsx';
@@ -148,7 +148,9 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
   const { visible, answers: effective } = resolveVisibility(definition, auto.answers);
   const formIds = (formDefinition.views.find((v) => v.id === ROUND1)?.questionIds ?? []).filter((q) => visible.has(q));
   const answered = formIds.filter((q) => isAnswered(effective[q])).length;
-  const completeness = viewComplete(definition, ROUND1, auto.answers);
+  // The approved list is judged only while the request is a draft; without the facts nothing is blocked.
+  const sponsorFacts = useSponsorFacts(submission.view.stage.id === 'draft');
+  const completeness = viewComplete(definition, ROUND1, auto.answers, sponsorFacts ? { sponsors: sponsorFacts } : {});
   const missing = completeness.missing.filter((m) => m.questionId !== NARRATIVE_QUESTION_ID);
 
   // The same facts the list uses (guide.ts), so the counts in the header, the hint and the status always agree with it.
@@ -371,6 +373,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
                 onChange={auto.change}
                 onBlur={() => void auto.flush()}
                 embedded
+                {...(sponsorFacts ? { sponsorFacts } : {})}
                 layout={GuidedLayout}
                 suggestionSlot={suggestionSlot}
               />

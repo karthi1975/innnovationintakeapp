@@ -15,6 +15,10 @@
 //   attachment            SUB#<id>            ATT#<ulid>   (+ ttl while uploading)
 //   reference pointer     REF#<reference>     REF
 //   reference counter     COUNTER             REF#<typeId>#<yyyy>
+//   sponsor               SPONSORS            SPONSOR#<sponsorId>   (no GSI)
+//   sponsor email guard   SPONSORS            EMAIL#<emailKey>      (unique email; no GSI)
+//   sponsor event         SPONSORS            EVT#<sponsorId>#<at>#<ulid>   (no GSI)
+//   intake contact        SETTINGS            INTAKE_CONTACT        (no GSI)
 import type { DomainId, StageId, TypeId } from '@intake/shared/definitions/types';
 import type { ItemKey } from '../ItemTable.ts';
 
@@ -51,6 +55,14 @@ export const keys = {
   event: (id: string, at: string, eventId: string): ItemKey => ({ pk: `SUB#${id}`, sk: `EVT#${at}#${eventId}` }),
   referencePointer: (reference: string): ItemKey => ({ pk: `REF#${reference}`, sk: 'REF' }),
   referenceCounter: (typeId: TypeId, year: number): ItemKey => ({ pk: 'COUNTER', sk: `REF#${typeId}#${year}` }),
+
+  sponsorsPk: 'SPONSORS',
+  sponsorPrefix: 'SPONSOR#',
+  sponsor: (id: string): ItemKey => ({ pk: 'SPONSORS', sk: `SPONSOR#${id}` }),
+  sponsorEmail: (emailKey: string): ItemKey => ({ pk: 'SPONSORS', sk: `EMAIL#${emailKey}` }),
+  sponsorEventPrefix: (sponsorId: string): string => `EVT#${sponsorId}#`,
+  sponsorEvent: (sponsorId: string, at: string, ulid: string): ItemKey => ({ pk: 'SPONSORS', sk: `EVT#${sponsorId}#${at}#${ulid}` }),
+  intakeContactSetting: { pk: 'SETTINGS', sk: 'INTAKE_CONTACT' } as ItemKey,
 
   // Index keys: each returns the partition and sort value of one GSI.
   byUser: (oid: string, updatedAt: string, id: string) => ({ pk: `USER#${oid}`, sk: `${updatedAt}#${id}` }),

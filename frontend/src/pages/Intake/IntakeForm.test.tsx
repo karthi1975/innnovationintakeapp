@@ -218,7 +218,7 @@ describe('IntakeForm: check your answers and send', () => {
     await screen.findByRole('heading', { name: 'Check your answers before sending' });
     for (const label of ['What is a short title for your idea?', 'Who would benefit from this idea?']) expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.getAllByText('Bedside discharge checklist').length).toBeGreaterThan(0);
-    expect(screen.getByText('Maria Gomez · m.gomez@example.org (Not checked against the directory)')).toBeInTheDocument();
+    expect(screen.getByText('Maria Gomez · m.gomez@example.org')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Change What is a short title for your idea?' }));
     const box = await titleBox();
     await user.clear(box);
@@ -448,5 +448,50 @@ describe('IntakeForm: the step bar and the step in the address (D-52)', () => {
     const { container } = renderApp('/submissions/d1/edit?step=3');
     await screen.findByRole('textbox', { name: /Describe your idea in a few sentences/ });
     expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});
+
+describe('IntakeForm: the approved-sponsor rule uses the list (ARCH-approved-sponsors 3.6)', () => {
+  const riley = { sponsorId: 'sp-old', displayName: 'Riley Chen', mail: 'r.chen@example.org', title: 'Dean', department: 'Surgery' };
+  const listed = { items: [{ id: 'sp-1', name: 'Maria Gomez', email: 'm.gomez@example.org', department: 'Nursing', title: 'CNO' }], contact: null };
+  const MESSAGE = 'Riley Chen is no longer an approved sponsor. Choose another sponsor from the list.';
+
+  it('blocks Check and send in a draft when the chosen sponsor is not active, with the message', async () => {
+    const user = userEvent.setup();
+    fake.sponsors = listed;
+    fake.addDraft({ ...COMPLETE_ROUND1, 'strat.sponsor': riley }, 'd1');
+    renderApp('/submissions/d1/review');
+    const send = await screen.findByRole('button', { name: 'Send to the intake team' });
+    await waitFor(() => expect(send).toHaveAttribute('aria-disabled', 'true'));
+    await user.click(send);
+    expect(within(screen.getByRole('group', { name: 'There is a problem' })).getByRole('link', { name: new RegExp(MESSAGE) })).toBeInTheDocument();
+    expect(fake.calls.some((c) => c.path.endsWith('/transitions'))).toBe(false);
+  });
+
+  it('does not block when the sponsor is on the list', async () => {
+    fake.sponsors = listed;
+    fake.addDraft({ ...COMPLETE_ROUND1, 'strat.sponsor': { ...riley, sponsorId: 'sp-1', displayName: 'Maria Gomez' } }, 'd1');
+    renderApp('/submissions/d1/review');
+    const send = await screen.findByRole('button', { name: 'Send to the intake team' });
+    await waitFor(() => expect(fake.calls.some((c) => c.path === '/sponsors')).toBe(true));
+    expect(send).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('does not falsely block when the list cannot be loaded (the server still checks)', async () => {
+    fake.sponsors = 'fail';
+    fake.addDraft({ ...COMPLETE_ROUND1, 'strat.sponsor': riley }, 'd1');
+    renderApp('/submissions/d1/review');
+    const send = await screen.findByRole('button', { name: 'Send to the intake team' });
+    await waitFor(() => expect(fake.calls.some((c) => c.path === '/sponsors')).toBe(true));
+    expect(send).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('does not block a reply to an analyst, and does not even ask for the list', async () => {
+    fake.sponsors = listed;
+    fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', answers: { ...COMPLETE_ROUND1, 'strat.sponsor': riley } });
+    renderApp('/submissions/m1/review');
+    const done = await screen.findByRole('button', { name: 'Done, back to the questions' });
+    expect(done).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByText(MESSAGE)).toBeNull();
   });
 });

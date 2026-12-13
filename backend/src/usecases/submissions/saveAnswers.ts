@@ -11,6 +11,7 @@ import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, loadSubmission, toAggregate } from './access.ts';
 import type { SubmissionDeps } from './deps.ts';
 import { transitionActions } from './response.ts';
+import { loadSponsorFacts, resolveSponsorAnswers, sponsorDepsOf } from './sponsorFacts.ts';
 import { TITLE_QUESTION_ID, UNTITLED } from './supported.ts';
 
 /** Set only by the AI decision use-case, never by the HTTP body: marks the saved answers as AI-sourced. */
@@ -69,16 +70,20 @@ export async function saveAnswers(deps: SubmissionDeps, actor: AuthContext, id: 
   const owner = ws.submitter.oid === actor.oid;
   const allowed = new Set<string>(view.questionIds);
   if (owner) for (const f of ws.followUps) if (isFollowUpOpen(f.status)) allowed.add(f.id);
-  const incoming = Object.entries(input.answers);
+  const sent = Object.entries(input.answers);
   const fieldErrors: FieldErrors = {};
-  for (const [q] of incoming) if (!allowed.has(q)) fieldErrors[q] = [NOT_ON_FORM];
+  for (const [q] of sent) if (!allowed.has(q)) fieldErrors[q] = [NOT_ON_FORM];
   const after: Record<QuestionId, AnswerValue | undefined> = { ...ws.answers };
-  for (const [q, v] of incoming) after[q] = v === null ? undefined : (v as AnswerValue);
+  for (const [q, v] of sent) after[q] = v === null ? undefined : (v as AnswerValue);
   const problems = validateAnswers(def, after, ws.followUps);
-  for (const [q] of incoming) {
+  for (const [q] of sent) {
     const message = problems[q];
     if (message !== undefined && fieldErrors[q] === undefined) fieldErrors[q] = [message];
   }
+  // The approved list: a chosen sponsor is rebuilt from its record; an inactive or unlisted one is a field error (ARCH-approved-sponsors 3.3).
+  const resolved = await resolveSponsorAnswers(def, sent, ws.answers, sponsorDepsOf(deps));
+  for (const [q, message] of Object.entries(resolved.errors)) if (fieldErrors[q] === undefined) fieldErrors[q] = [message];
+  const incoming = resolved.entries;
   if (Object.keys(fieldErrors).length > 0) throw invalid('Some answers need fixing before they can be saved.', fieldErrors);
 
   // 5. Apply.
@@ -98,7 +103,8 @@ export async function saveAnswers(deps: SubmissionDeps, actor: AuthContext, id: 
   }
   // "Mark answered" (commit) publishes what the BA already saved privately, even when no value differs (B1).
   const pendingToPublish = !owner && input.commit === true ? [...new Set([...view.questionIds, ...incoming.map(([q]) => q)])].filter((q) => ws.answerMeta?.[q]?.pendingPublish === true) : [];
-  if (changed.length === 0 && pendingToPublish.length === 0) return { version: ws.version, updatedAt: ws.updatedAt, savedQuestionIds: [], title: ws.title, actions: transitionActions(def, ws, actor) };
+  const facts = await loadSponsorFacts(sponsorDepsOf(deps), def);
+  if (changed.length === 0 && pendingToPublish.length === 0) return { version: ws.version, updatedAt: ws.updatedAt, savedQuestionIds: [], title: ws.title, actions: transitionActions(def, ws, actor, undefined, facts) };
 
   // The owner's own answers are not layered. Staff typing stays private until committed (D-41).
   let visibleAnswers = ws.visibleAnswers;
@@ -162,7 +168,7 @@ export async function saveAnswers(deps: SubmissionDeps, actor: AuthContext, id: 
   };
   try {
     const committed = await deps.submissionWriter.commit(toAggregate(next), ws.version, [event]);
-    return { version: committed.version, updatedAt: now, savedQuestionIds: [...new Set([...changed, ...pendingToPublish])], title, actions: transitionActions(def, { ...next, version: committed.version }, actor) };
+    return { version: committed.version, updatedAt: now, savedQuestionIds: [...new Set([...changed, ...pendingToPublish])], title, actions: transitionActions(def, { ...next, version: committed.version }, actor, undefined, facts) };
   } catch (error) {
     if (error instanceof ConflictError) throw await staleError(deps, id, input.answers);
     throw error;

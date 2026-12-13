@@ -73,7 +73,7 @@ describe('local server', () => {
       const res = await fetch(`${base}/api/local/controls`, { method, headers: { 'content-type': 'application/json', ...(persona ? { 'X-Local-Persona': persona } : {}) }, body: body === undefined ? null : JSON.stringify(body) });
       return { status: res.status, body: (await res.json()) as ControlsBody };
     };
-    const OFF = { ai: 'normal', virusCheck: 'normal', uploads: 'available', scoring: 'allowed', directory: 'up' };
+    const OFF = { ai: 'normal', virusCheck: 'normal', uploads: 'available', scoring: 'allowed', directory: 'up', sponsorPicker: 'approvedList' };
 
     it('shows every switch off after start, 401 without a persona', async () => {
       expect((await get('/api/local/controls')).status).toBe(401);

@@ -6,7 +6,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildTestDeps, type TestRuntime } from '../../../../test/helpers/deps.ts';
 import { getDoors } from '../../../usecases/doors/index.ts';
 import { getDomainReview } from '../../../usecases/review/index.ts';
-import { runTransition } from '../../../usecases/submissions/index.ts';
+import { getSubmission, runTransition } from '../../../usecases/submissions/index.ts';
+import { sampleSponsorAnswer } from '../sampleSponsors.ts';
 import { listAttachments } from '../../../usecases/attachments/index.ts';
 import { ROUTE_MANIFEST } from '../../../http/routes.manifest.ts';
 import { PERSONAS, personaOid } from '../../personas.ts';
@@ -14,7 +15,7 @@ import { createLocalServer, listen } from '../../server.ts';
 import { runSeed } from '../index.ts';
 import { buildSampleHecvat } from '../paths/hecvat.ts';
 import { seedClockStart, SteppedClock } from '../steppedClock.ts';
-import { PATH_REQUESTS } from './paths.ts';
+import { PATH_DRAFT_SPONSOR_GONE, PATH_REQUESTS } from './paths.ts';
 import { REVIEW_AWAITING } from './review.ts';
 
 const as = (id: string) => ({ ...PERSONAS.find((p) => p.id === id)!.auth });
@@ -219,6 +220,38 @@ describe('sample files', () => {
   it('the generated workbook is small and holds only made-up vendor answers', async () => {
     const bytes = await buildSampleHecvat();
     expect(bytes.length).toBeLessThan(50_000);
+  });
+});
+
+describe('the sponsor paths (P39 to P41)', () => {
+  it('Quiet-hours lighting: a complete round 1 draft whose sponsor, Riley Chen, was approved when saved and is not now, so sending is refused with the reason', async () => {
+    const sam = as('sam-ortiz');
+    const view = await getSubmission(rt.deps, sam, await idOf(PATH_DRAFT_SPONSOR_GONE.title));
+    if (view.audience !== 'submitter') throw new Error('expected the submitter view');
+    expect(PATH_DRAFT_SPONSOR_GONE.title).toBe('Quiet-hours lighting on inpatient units');
+    expect(view.view.stage.id).toBe('draft');
+    expect(view.view.answers['strat.sponsor']).toMatchObject({ value: sampleSponsorAnswer('riley-chen') });
+    const submit = view.actions.find((a) => a.transitionId === 'submit');
+    expect(submit).toMatchObject({ allowed: false });
+    expect(submit?.reasons.join(' ')).toContain('Riley Chen is no longer an approved sponsor. Choose another sponsor from the list.');
+  });
+
+  it('the catalog holds 41 paths; P39 opens that draft for Sam, P40 opens the sponsor screen for Ada, P41 starts a request for Noor', async () => {
+    const server = createLocalServer({ deps: rt.deps, port: 0 });
+    await listen(server, 0);
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const body = (await (await fetch(`${base}/api/local/paths`, { headers: { 'X-Local-Persona': 'sam-ortiz' } })).json()) as LocalPathsDto;
+      expect(body.items).toHaveLength(41);
+      const id = await idOf(PATH_DRAFT_SPONSOR_GONE.title);
+      expect(body.items.find((i) => i.id === 'P39')).toMatchObject({ persona: { id: 'sam-ortiz' }, link: `/submissions/${id}/edit`, requestTitle: PATH_DRAFT_SPONSOR_GONE.title });
+      expect(body.items.find((i) => i.id === 'P40')).toMatchObject({ persona: { id: 'ada-park' }, link: '/admin/sponsors' });
+      const p41 = body.items.find((i) => i.id === 'P41');
+      expect(p41).toMatchObject({ persona: { id: 'noor-haddad' }, link: '/new/innovation' });
+      expect(p41?.note).toContain('Taylor');
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
   });
 });
 

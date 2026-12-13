@@ -19,6 +19,7 @@ import { createDraft, runTransition, saveAnswers, type SubmissionDeps } from '..
 import { confirmCarried, confirmRouting, decideRouting, getWorkspaceView } from '../../../usecases/workspace/index.ts';
 import type { SeedContext, SeedScenario } from '../scenario.ts';
 import { syntheticAnswers } from './synthetic.ts';
+import { sampleSponsorAnswer } from '../sampleSponsors.ts';
 
 type Answers = Record<string, AnswerValue>;
 interface Idea {
@@ -28,7 +29,7 @@ interface Idea {
   by: 'sam-ortiz' | 'jamie-doe';
 }
 
-const sponsor: AnswerValue = { displayName: 'Morgan Ellis', manual: true };
+const sponsor: AnswerValue = sampleSponsorAnswer('morgan-ellis');
 
 export const REVIEW_AWAITING: Idea = { by: 'sam-ortiz', title: 'Visitor badge printing for the east lobby', problem: 'Visitors wait at the desk while a badge is written by hand.', description: 'A kiosk that prints a visitor badge with the host name and the visit time.' };
 export const REVIEW_SIGNED: Idea = { by: 'jamie-doe', title: 'Equipment loan tracking tool', problem: 'Loaned devices are logged on paper and often not returned on time.', description: 'A list of loaned devices with who has each one and when it is due back.' };

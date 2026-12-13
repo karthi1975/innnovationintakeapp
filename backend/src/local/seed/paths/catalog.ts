@@ -8,11 +8,11 @@ import type { HandlerDeps } from '../../../http/types.ts';
 import type { PersonaRecord } from '../../personas.ts';
 import { BA_ASSESSMENT, BA_TRIAGE_ASSIGNED, BA_TRIAGE_UNASSIGNED } from '../scenarios/ba.ts';
 import { SAM_EXTRA } from '../scenarios/paging.ts';
-import { PATH_REQUESTS } from '../scenarios/paths.ts';
+import { PATH_DRAFT_SPONSOR_GONE, PATH_REQUESTS } from '../scenarios/paths.ts';
 import { REVIEW_AWAITING, REVIEW_DECIDED_CONDITIONS, REVIEW_DECIDED_DECLINED, REVIEW_FLAGGED, REVIEW_GOVERNANCE, REVIEW_SIGNED } from '../scenarios/review.ts';
 import { JAMIE_AI_DRAFT, SAM_DRAFT, SAM_MORE_INFO } from '../scenarios/submitter.ts';
 
-type Screen = 'home' | 'newRequest' | 'edit' | 'respond' | 'detail' | 'workspace' | 'governance' | 'domain' | 'admin' | 'controls';
+type Screen = 'home' | 'newRequest' | 'edit' | 'respond' | 'detail' | 'workspace' | 'governance' | 'domain' | 'admin' | 'sponsors' | 'controls';
 
 interface PathSpec {
   id: string;
@@ -70,6 +70,9 @@ export const PATH_CATALOG: readonly PathSpec[] = [
   { id: 'P36', title: 'Turn test switches on: AI failures, virus check, uploads, scoring, directory', persona: 'sam-ortiz', screen: 'controls' },
   { id: 'P37', title: 'Data sign-off blocked until the Data (EDW) intake questions are answered', persona: 'reviewer-data', screen: 'domain', domain: 'data', request: sam(PATH_REQUESTS.noAgreement.title), note: 'The sign-off button says which questions are still empty. Answer them and it opens.' },
   { id: 'P38', title: 'Governance blocked until the HECVAT result is recorded, though the file is attached', persona: 'bea-lin', screen: 'governance', request: jamie(PATH_REQUESTS.hecvatResultMissing.title), note: 'Record the result (the outcome is required), then send to governance again.' },
+  { id: 'P39', title: 'Send a draft whose sponsor is no longer approved', persona: 'sam-ortiz', screen: 'edit', request: sam(PATH_DRAFT_SPONSOR_GONE.title), note: 'Riley Chen was on the approved list when this was saved. Choose another sponsor from the list, then send.' },
+  { id: 'P40', title: 'Add, edit and make a sponsor inactive; set who submitters contact', persona: 'ada-park', screen: 'sponsors' },
+  { id: 'P41', title: 'Your sponsor is not on the list: read what to do and save for later', persona: 'noor-haddad', screen: 'newRequest', note: 'At the sponsor question, type a name that is not on the list, for example "Taylor".' },
 ];
 
 function linkFor(spec: PathSpec, id: string | undefined): string {
@@ -80,6 +83,8 @@ function linkFor(spec: PathSpec, id: string | undefined): string {
       return '/new/innovation';
     case 'admin':
       return '/admin/types/innovation';
+    case 'sponsors':
+      return '/admin/sponsors';
     case 'controls':
       return '/local/controls';
     case 'edit':

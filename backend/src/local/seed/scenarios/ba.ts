@@ -11,6 +11,7 @@ import { createDraft, runTransition, saveAnswers, type SubmissionDeps } from '..
 import { assignRequest, confirmCarried, confirmRouting, decideRouting, getWorkspaceView } from '../../../usecases/workspace/index.ts';
 import type { SeedContext, SeedScenario } from '../scenario.ts';
 import { syntheticAnswers } from './synthetic.ts';
+import { sampleSponsorAnswer } from '../sampleSponsors.ts';
 
 type Answers = Record<string, AnswerValue>;
 interface Idea {
@@ -21,7 +22,7 @@ interface Idea {
   involvesPHI: boolean;
 }
 
-const sponsor: AnswerValue = { displayName: 'Morgan Ellis', manual: true };
+const sponsor: AnswerValue = sampleSponsorAnswer('morgan-ellis');
 
 export const BA_TRIAGE_UNASSIGNED: Idea = { title: 'Wayfinding kiosk for the east tower', problem: 'Visitors get lost between the east tower entrance and the clinics.', description: 'A touch screen in the lobby that shows the walking route to a clinic.', usesAI: false, involvesPHI: false };
 export const BA_TRIAGE_ASSIGNED: Idea = { title: 'Prior-authorization status board', problem: 'Staff phone the insurer to ask where a prior authorization stands.', description: 'A board that lists open prior authorizations and how long each has waited.', usesAI: false, involvesPHI: true };

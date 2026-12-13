@@ -6,6 +6,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 // "Smoke test <time>", restores every switch it touched, and stops at the first failure naming the step in plain words.
 import { LOCAL_CONTROL_VALUES, type LocalControlId, type LocalControlSwitches } from '@intake/shared/api/localControls';
 import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
+import { sampleSponsorAnswer } from '../seed/sampleSponsors.ts';
 import { buildSampleHecvat } from '../seed/paths/hecvat.ts';
 import { syntheticAnswers } from '../seed/scenarios/synthetic.ts';
 import { at, Http, isObject, listAt, numberAt, sayError, sleep, SmokeFailure, textAt, type Json, type Reply } from './http.ts';
@@ -222,7 +223,7 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeReport> {
       'strat.problem': 'A made-up problem written by the smoke test.',
       'basics.description': 'A made-up description written by the smoke test.',
       'basics.beneficiaries': 'Staff and visitors in the outpatient clinics.',
-      'strat.sponsor': { displayName: 'Morgan Ellis', manual: true },
+      'strat.sponsor': sampleSponsorAnswer('morgan-ellis'),
       'basics.usesAI': false,
       'basics.involvesPHI': false,
     };
