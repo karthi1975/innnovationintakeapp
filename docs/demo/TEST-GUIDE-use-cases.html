@@ -28,6 +28,9 @@
   .tag { display: inline-block; font-size: 8.3pt; border: 1px solid #999; border-radius: 8px; padding: 0 5px; margin-left: 4px; color: #444; font-weight: normal; }
   .ai { border-color: #7a4fb5; color: #5b2f99; }
   .small { font-size: 9.2pt; color: #444; }
+  .demo { break-before: page; break-after: page; font-size: 9.4pt; line-height: 1.3; }
+  .demo h2 { margin-top: 0; }
+  .val { background: #f6f6f6; border-left: 3px solid #bbb; padding: 2pt 6pt; margin: 2pt 0; }
 </style>
 </head>
 <body>
@@ -40,8 +43,59 @@
   <li>Open <code>http://127.0.0.1:5173/local/controls</code>. No password; all data is made up.</li>
   <li>Under <b>Jump to a sample path</b>, press the <b>Open as &hellip;</b> link of a path (P01 to P41). It switches to the right person and opens the screen. Change person with <b>Switch person</b> in the yellow banner.</li>
   <li>To reset, run <code>npm run local:reset</code>, then reload the page. Test switches turn off on a restart or with <b>Turn all off</b>.</li>
+  <li>Made-up text to type is on the page <b>Demo values</b>, after this list.</li>
   <li><span class="tag ai">AI key</span> marks a real AI call. AI only suggests; nothing counts until you accept it.</li>
 </ul>
+
+<div class="demo">
+<h2>Demo values</h2>
+<p>Made-up text to type during a demo. No real people or patients. Sponsors named here are on the sample approved list.</p>
+
+<div class="uc"><h4>A. Idea for AI drafting <span class="who">&middot; P02, Noor Haddad</span></h4>
+<p class="meta">Paste in the box &ldquo;Describe your idea in your own words&rdquo;, then press <b>Draft answers with AI</b>.</p>
+<div class="val">Visitors get lost between the parking garage and the clinics, and volunteers spend their mornings giving directions. I want touch-screen wayfinding kiosks at the three main entrances that print a simple map to the clinic. It would help visitors and the front-desk volunteers. It does not use AI and holds no patient information. Maria Gomez would be the sponsor.</div>
+<div class="exp"><b>You should see:</b> seven suggestions, with Maria Gomez suggested as sponsor from the approved list. <b>Variation:</b> end with &ldquo;Taylor Reed would be the sponsor.&rdquo; instead. No sponsor is suggested, because that name is not on the list.</div></div>
+
+<div class="uc"><h4>B. Idea for the form <span class="who">&middot; P01, Noor Haddad</span></h4>
+<table>
+  <tr><th style="width:42%">Question</th><th>Type or choose</th></tr>
+  <tr><td>What is a short title for your idea?</td><td>Text reminders for clinic appointments</td></tr>
+  <tr><td>What problem or unmet need does this idea address?</td><td>About one in six clinic appointments is missed, and staff spend hours each week calling patients to rebook.</td></tr>
+  <tr><td>Describe your idea in a few sentences.</td><td>Send a text reminder two days before each appointment, with a link to confirm or reschedule.</td></tr>
+  <tr><td>Who would benefit from this idea?</td><td>Patients, front-desk staff and clinic schedulers.</td></tr>
+  <tr><td>Who is the executive sponsor or primary stakeholder responsible for this initiative?</td><td>Type <b>nurs</b> and choose Morgan Ellis.</td></tr>
+  <tr><td>Do you expect this idea to use artificial intelligence?</td><td>Yes</td></tr>
+  <tr><td>What would the AI do in this idea?</td><td>Predict which appointments are most likely to be missed, so staff can call those patients first.</td></tr>
+  <tr><td>Will this idea involve Protected Health Information (PHI)?</td><td>No, to keep the demo short.</td></tr>
+  <tr><td>To show the PHI follow-up, choose Yes</td><td><i>What patient information would it use, and who would see it?</i> &ndash; Appointment dates and clinic names only; clinic schedulers and front-desk staff would see them.</td></tr>
+</table></div>
+
+<div class="uc"><h4>C. Sponsors</h4><ul>
+<li><b>P39</b> (Sam Ortiz): press <b>Change</b>, type <b>compliance</b>, choose Hannah Berg.</li>
+<li><b>P41</b> (Noor Haddad): type <b>Taylor</b> to see the no-match message and the contact.</li>
+<li><b>P40</b> (Ada Park): press <b>Add a sponsor</b>. Name <b>Taylor Reed</b>; Work email <b>taylor.reed@example.org</b>; Department <b>Patient Experience</b>; Title <b>Director of Patient Experience</b>; Status <b>Active: submitters can choose this sponsor</b>. To show the duplicate-email message, add another sponsor with the Work email <b>m.gomez@example.org</b>.</li></ul></div>
+
+<div class="uc"><h4>D. Analyst and reviewer text</h4>
+<table>
+  <tr><th style="width:24%">Where</th><th>Text</th><th style="width:12%">Paths</th></tr>
+  <tr><td>Analyst, <b>Request more information&hellip;</b>, box &ldquo;Your message to the submitter&rdquo;</td><td>How many appointments a month would get a reminder, and which clinics would start first?</td><td>P11</td></tr>
+  <tr><td>Submitter reply, &ldquo;Your response to the analyst&rsquo;s request for more information&rdquo;</td><td>About 4,000 a month. We would start with the two primary care clinics.</td><td>P06</td></tr>
+  <tr><td>Reviewer sign-off, &ldquo;Comment (optional). The submitter can read it.&rdquo;</td><td>No concerns, provided the reminder text contains no diagnosis or clinic specialty.</td><td>P13, P14, P20, P27</td></tr>
+  <tr><td>Reviewer, <b>Withdraw sign-off&hellip;</b>, box &ldquo;Why are you withdrawing it?&rdquo;</td><td>The data-sharing agreement with the texting vendor is not signed yet.</td><td>P13</td></tr>
+</table></div>
+
+<div class="uc"><h4>E. A new question in the admin editor <span class="who">&middot; P35, Ada Park</span></h4>
+<p class="meta">Press <b>Add a question</b>, fill in the boxes, press <b>Add this question</b>, then set the rest.</p>
+<table>
+  <tr><th style="width:30%">Box</th><th>Value</th></tr>
+  <tr><td>Question</td><td>How will you know the idea worked?</td></tr>
+  <tr><td>Answer type</td><td>Long text</td></tr>
+  <tr><td>Why we ask, and an example</td><td>Why we ask: reviewers look for a result that can be measured. Example: &ldquo;Missed appointments drop from 16% to 10% within six months.&rdquo;</td></tr>
+  <tr><td>Must it be answered?</td><td>Always</td></tr>
+</table></div>
+
+<p>Afterwards run <code>npm run local:reset</code> and reload the page to return to clean sample data.</p>
+</div>
 
 <h2>Submitter</h2>
 <div class="uc"><h4><span class="id">P01</span> Start a first request, by form <span class="who">&middot; Noor Haddad</span></h4><ol><li>Press <b>Start the questions</b>.</li><li>Answer each question and press <b>Continue</b>. Say Yes to the AI question to see a follow-up. Pick the sponsor from the list.</li><li>On <b>Check your answers before sending</b>, press <b>Send to the intake team</b>.</li></ol><div class="exp"><b>You should see:</b> Saved as you go. After sending, Home shows the request as &ldquo;With a business analyst&rdquo;.</div></div>
