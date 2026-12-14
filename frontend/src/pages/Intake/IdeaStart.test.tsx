@@ -44,7 +44,7 @@ describe('IdeaStart: two ways to begin (D-51)', () => {
   });
 
   it('says why a type cannot be started and does not create anything', async () => {
-    renderApp('/new/npp');
+    renderApp('/new/legal');
     expect(await screen.findByText('This request type cannot be started yet.')).toBeInTheDocument();
     expect(screen.getByText(/Its questions have not been added/)).toBeInTheDocument();
     expect(fake.calls.filter((c) => c.method === 'POST')).toHaveLength(0);

@@ -85,8 +85,8 @@ describe('definition read route', () => {
     expect((await get('sam', 'nope')).status).toBe(404);
     expect((await get('sam', 'innovation', '2')).status).toBe(404);
     expect((await get('bea', 'innovation', '2')).status).toBe(404);
-    expect((await get('sam', 'npp', '1')).status).toBe(404);
-    expect((await get('bea', 'npp', '1')).status).toBe(404);
+    expect((await get('sam', 'legal', '1')).status).toBe(404);
+    expect((await get('bea', 'legal', '1')).status).toBe(404);
     const nope = await get('sam', 'innovation', '2');
     expect(nope.body.error).toMatchObject({ code: 'NOT_FOUND' });
   });

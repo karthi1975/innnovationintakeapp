@@ -12,7 +12,7 @@ export const REQUEST_TYPE_FIXTURE: readonly RequestTypeOption[] = [
     startable: true,
     detail: 'You can stop and come back; your answers are saved.',
   },
-  { id: 'npp', name: 'NPP', description: '', startable: false },
+  { id: 'legal', name: 'Legal', description: '', startable: false },
   { id: 'ai', name: 'AI', description: '', startable: false },
   { id: 'edw', name: 'EDW', description: '', startable: false },
 ];

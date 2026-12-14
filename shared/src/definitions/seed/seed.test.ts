@@ -12,10 +12,15 @@ const view = (id: string) => DEF.views.find((v) => v.id === id)!;
 const COMPUTED = DEF.routing.rules.filter((r) => r.mode === 'computed');
 
 describe('catalog', () => {
-  it('lists the four types; only Innovation is published, with prefix INN', () => {
-    expect(REQUEST_TYPE_CATALOG.map((t) => t.id)).toEqual(['innovation', 'npp', 'ai', 'edw']);
-    expect(REQUEST_TYPE_CATALOG.map((t) => t.referencePrefix)).toEqual(['INN', 'NPP', 'AI', 'EDW']);
-    expect(REQUEST_TYPE_CATALOG.map((t) => t.publishedVersion)).toEqual([1, null, null, null]);
+  it('lists one type per domain (nine); only Innovation is published, with prefix INN', () => {
+    expect(REQUEST_TYPE_CATALOG.map((t) => t.id)).toEqual([
+      'innovation', 'security', 'compliance', 'legal', 'architecture', 'edw', 'applications', 'ai', 'projectManagement',
+    ]);
+    expect(REQUEST_TYPE_CATALOG.map((t) => t.id)).not.toContain('npp');
+    expect(REQUEST_TYPE_CATALOG.map((t) => t.referencePrefix)).toEqual(['INN', 'SEC', 'CMP', 'LGL', 'ARC', 'EDW', 'APP', 'AI', 'PM']);
+    expect(new Set(REQUEST_TYPE_CATALOG.map((t) => t.referencePrefix)).size).toBe(9);
+    expect(REQUEST_TYPE_CATALOG.map((t) => t.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(REQUEST_TYPE_CATALOG.filter((t) => t.publishedVersion !== null).map((t) => t.id)).toEqual(['innovation']);
     for (const t of REQUEST_TYPE_CATALOG) expect(t.referencePrefix).toMatch(/^[A-Z]{2,4}$/);
     expect(DEF.typeId).toBe('innovation');
     expect(DEF.version).toBe(1);

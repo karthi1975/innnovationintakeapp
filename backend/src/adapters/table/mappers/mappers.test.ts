@@ -98,9 +98,9 @@ describe('other items', () => {
     expect(keys.referenceCounter('innovation', 2026)).toEqual({ pk: 'COUNTER', sk: 'REF#innovation#2026' });
   });
   it('catalog: none is stored as 0 and read back as null', () => {
-    const entry = { id: 'npp', label: 'NPP', description: 'd', referencePrefix: 'NPP', order: 2, publishedVersion: null, version: 1 };
+    const entry = { id: 'legal', label: 'Legal', description: 'd', referencePrefix: 'LGL', order: 4, publishedVersion: null, version: 1 };
     const item = catalogItem(entry);
-    expect(item).toMatchObject({ pk: 'CATALOG', sk: 'RTYPE#npp', publishedVersion: 0 });
+    expect(item).toMatchObject({ pk: 'CATALOG', sk: 'RTYPE#legal', publishedVersion: 0 });
     expect(catalogFromItem(item)).toEqual(entry);
   });
   it('definition draft: GSI5 for the admins only while dirty; versions sort as text', () => {

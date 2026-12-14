@@ -48,9 +48,9 @@ describe('create', () => {
   });
 
   it('409 TYPE_NOT_AVAILABLE for a type with no published definition; 404 for an unknown type; 400 for a bad body', async () => {
-    const npp = await newDraft('sam', 'npp');
-    expect(npp.status).toBe(409);
-    expect(npp.body.error.code).toBe('TYPE_NOT_AVAILABLE');
+    const legal = await newDraft('sam', 'legal');
+    expect(legal.status).toBe(409);
+    expect(legal.body.error.code).toBe('TYPE_NOT_AVAILABLE');
     expect((await newDraft('sam', 'nope')).status).toBe(404);
     const bad = await call('submissions.create', 'sam', { body: {} });
     expect(bad.status).toBe(400);

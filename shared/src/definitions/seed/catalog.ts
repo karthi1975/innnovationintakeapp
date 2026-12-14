@@ -1,4 +1,5 @@
 // Request-type catalog (D-7, D-30, D-50). Stored separately from definitions.
+// The list follows the Director's decision of 2026-12-14: one request type per IT domain; NPP removed.
 import type { RequestType } from '../types.ts';
 
 export const INNOVATION_TYPE_ID = 'innovation';
@@ -14,19 +15,35 @@ export const REQUEST_TYPE_CATALOG: RequestType[] = [
     publishedVersion: 1,
   },
   {
-    id: 'npp',
-    label: 'NPP',
+    id: 'security',
+    label: 'Security',
     description: 'Not available yet: the question set has not been supplied.',
-    referencePrefix: 'NPP',
+    referencePrefix: 'SEC',
     order: 2,
     publishedVersion: null,
   },
   {
-    id: 'ai',
-    label: 'AI',
+    id: 'compliance',
+    label: 'Compliance',
     description: 'Not available yet: the question set has not been supplied.',
-    referencePrefix: 'AI',
+    referencePrefix: 'CMP',
     order: 3,
+    publishedVersion: null,
+  },
+  {
+    id: 'legal',
+    label: 'Legal',
+    description: 'Not available yet: the question set has not been supplied.',
+    referencePrefix: 'LGL',
+    order: 4,
+    publishedVersion: null,
+  },
+  {
+    id: 'architecture',
+    label: 'Architecture',
+    description: 'Not available yet: the question set has not been supplied.',
+    referencePrefix: 'ARC',
+    order: 5,
     publishedVersion: null,
   },
   {
@@ -34,7 +51,31 @@ export const REQUEST_TYPE_CATALOG: RequestType[] = [
     label: 'EDW',
     description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'EDW',
-    order: 4,
+    order: 6,
+    publishedVersion: null,
+  },
+  {
+    id: 'applications',
+    label: 'Applications Portfolio',
+    description: 'Not available yet: the question set has not been supplied.',
+    referencePrefix: 'APP',
+    order: 7,
+    publishedVersion: null,
+  },
+  {
+    id: 'ai',
+    label: 'AI',
+    description: 'Not available yet: the question set has not been supplied.',
+    referencePrefix: 'AI',
+    order: 8,
+    publishedVersion: null,
+  },
+  {
+    id: 'projectManagement',
+    label: 'Project Management',
+    description: 'Not available yet: the question set has not been supplied.',
+    referencePrefix: 'PM',
+    order: 9,
     publishedVersion: null,
   },
 ];

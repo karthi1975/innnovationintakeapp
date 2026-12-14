@@ -96,7 +96,7 @@ export interface FakeCall {
 const STAGES = INNOVATION_DEFINITION.workflow.stages;
 const TYPES: TypeSummary[] = [
   { id: 'innovation', label: 'Innovation', description: 'An idea for a new product, service or improvement.', referencePrefix: 'INN', order: 1, publishedVersion: 1, startable: true },
-  { id: 'npp', label: 'NPP', description: '', referencePrefix: 'NPP', order: 2, publishedVersion: null, startable: false },
+  { id: 'legal', label: 'Legal', description: '', referencePrefix: 'LGL', order: 4, publishedVersion: null, startable: false },
 ];
 
 export class FakeSubmissionApi {

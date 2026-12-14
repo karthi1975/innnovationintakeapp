@@ -24,7 +24,7 @@ describe('opening a draft', () => {
   });
 
   it('a type that was never published opens an empty draft', async () => {
-    const opened = ok(await w.call('admin.draft.open', 'ada', { params: { typeId: 'npp' } }), 201);
+    const opened = ok(await w.call('admin.draft.open', 'ada', { params: { typeId: 'legal' } }), 201);
     expect(opened.body.draft).toMatchObject({ basedOnVersion: null });
     expect(opened.body.draft.definition.questions).toEqual([]);
   });
@@ -281,7 +281,7 @@ describe('discard', () => {
     expect(await w.rt.deps.definitions.listVersions('innovation')).toEqual([1]);
     expect(ok(await w.call('submissions.get', 'sam', { params: { id: created.body.id ?? created.body.view?.id } })).status).toBe(200);
     expect((await w.call('admin.types.list', 'ada')).body.items[0].hasUnpublishedChanges).toBe(false);
-    expect((await w.call('admin.draft.discard', 'ada', { params: { typeId: 'npp' } })).body).toEqual({ typeId: 'npp', draft: null });
+    expect((await w.call('admin.draft.discard', 'ada', { params: { typeId: 'legal' } })).body).toEqual({ typeId: 'legal', draft: null });
   });
 });
 

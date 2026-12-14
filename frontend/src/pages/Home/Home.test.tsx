@@ -54,7 +54,7 @@ describe('Home: request types come from GET /api/types', () => {
     expect(await screen.findByRole('button', { name: 'Start an Innovation request' })).toBeInTheDocument();
     expect(screen.getAllByText('Not available yet.')).toHaveLength(1);
     expect(screen.getByText('Its questions have not been added.')).toBeInTheDocument();
-    expect(screen.getByText('NPP')).toBeInTheDocument();
+    expect(screen.getByText('Legal')).toBeInTheDocument();
     expect(fake.calls.some((c) => c.path === '/types')).toBe(true);
   });
 

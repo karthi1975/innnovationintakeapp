@@ -18,7 +18,7 @@ describe('bootstrapDefinitions', () => {
     expect(r.published).toEqual([{ typeId: 'innovation', version: 1 }]);
     const v1 = await table.get({ pk: 'DEF#innovation', sk: 'V#000001' });
     expect(v1).toMatchObject({ publishedBy: SEED_ACTOR, version: 1 });
-    expect(await defs.getPublished('npp')).toBeNull();
+    expect(await defs.getPublished('legal')).toBeNull();
   });
 
   it('is idempotent: the second run changes nothing and version stays 1', async () => {
@@ -36,10 +36,10 @@ describe('bootstrapDefinitions', () => {
   it('never overwrites a published version or an edited catalog entry', async () => {
     const { defs } = repo();
     await bootstrapDefinitions({ definitions: defs, store: defs });
-    const entry = (await defs.getCatalogEntry('npp'))!;
+    const entry = (await defs.getCatalogEntry('legal'))!;
     await defs.putCatalogEntry({ ...entry, label: 'Renamed by an admin' }, entry.version);
     await bootstrapDefinitions({ definitions: defs, store: defs });
-    expect((await defs.getCatalogEntry('npp'))?.label).toBe('Renamed by an admin');
+    expect((await defs.getCatalogEntry('legal'))?.label).toBe('Renamed by an admin');
   });
 
   it('refuses to publish a seed that fails the linter, and publishes nothing', async () => {
@@ -56,6 +56,6 @@ describe('bootstrapDefinitions', () => {
     const { defs } = repo();
     await Promise.all([bootstrapDefinitions({ definitions: defs, store: defs }), bootstrapDefinitions({ definitions: defs, store: defs })]);
     expect(await defs.listVersions('innovation')).toEqual([1]);
-    expect((await defs.listCatalog()).map((c) => c.publishedVersion)).toEqual([1, null, null, null]);
+    expect((await defs.listCatalog()).map((c) => c.publishedVersion)).toEqual([1, ...Array(8).fill(null)]);
   });
 });

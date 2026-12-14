@@ -93,7 +93,7 @@ export class FakeAdminApi {
   actor = ADA.name;
   types: AdminTypeSummary[] = [
     { id: 'innovation', label: 'Innovation', description: 'An idea for something new.', referencePrefix: 'INN', order: 1, publishedVersion: 1, version: 1, firstRequestAt: '2026-01-05T09:00:13.000Z', codeLocked: true, hasUnpublishedChanges: false },
-    { id: 'npp', label: 'NPP', description: 'Not available yet.', referencePrefix: 'NPP', order: 2, publishedVersion: null, version: 1, codeLocked: false, hasUnpublishedChanges: false },
+    { id: 'legal', label: 'Legal', description: 'Not available yet.', referencePrefix: 'LGL', order: 4, publishedVersion: null, version: 1, codeLocked: false, hasUnpublishedChanges: false },
   ];
   versions = new Map<string, PublishedVersion[]>([
     ['innovation', [{ version: 1, publishedBy: ADA.name, publishedAt: '2026-01-05T09:00:00.000Z', notes: 'First version', definition: { ...innovationDefinition(), version: 1 } }]],

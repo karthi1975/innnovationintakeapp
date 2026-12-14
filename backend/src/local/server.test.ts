@@ -37,7 +37,7 @@ describe('local server', () => {
   it('GET /api/types lists four types; only Innovation is startable', async () => {
     const r = await get('/api/types', 'sam-ortiz');
     expect(r.status).toBe(200);
-    expect(r.body.items?.map((t) => [t.id, t.startable])).toEqual([['innovation', true], ['npp', false], ['ai', false], ['edw', false]]);
+    expect(r.body.items?.map((t) => [t.id, t.startable])).toEqual([['innovation', true], ...['security', 'compliance', 'legal', 'architecture', 'edw', 'applications', 'ai', 'projectManagement'].map((id) => [id, false])]);
   });
 
   it('401 without a persona or with an unknown one', async () => {

@@ -145,7 +145,7 @@ describe('work queue', () => {
     expect(draft.body.error.fieldErrors).toHaveProperty('stage');
     expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'innovation', stage: 'nope' } })).status).toBe(400);
     expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'nope', stage: 'triage' } })).status).toBe(404);
-    expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'npp', stage: 'triage' } })).status).toBe(409);
+    expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'legal', stage: 'triage' } })).status).toBe(409);
     expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'innovation', stage: 'triage' }, query: { limit: '0' } })).status).toBe(400);
   });
 

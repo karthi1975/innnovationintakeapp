@@ -8,16 +8,21 @@ import { listTypes } from './types.ts';
 const ctx = { oid: 'o', email: 'a@example.test', name: 'A', roles: [] };
 
 describe('listTypes', () => {
-  it('lists the four types in order; only Innovation has a published version and can be started', async () => {
+  it('lists the nine types in order; only Innovation has a published version and can be started', async () => {
     const defs = new TableDefinitionRepository(new MemoryItemTable(), new SteppedClock(), new SequenceIds('T'));
     expect(await listTypes({ definitions: defs }, ctx)).toEqual({ items: [] });
     await bootstrapDefinitions({ definitions: defs, store: defs });
     const { items } = await listTypes({ definitions: defs }, ctx);
     expect(items.map((t) => [t.id, t.startable, t.publishedVersion])).toEqual([
       ['innovation', true, 1],
-      ['npp', false, null],
-      ['ai', false, null],
+      ['security', false, null],
+      ['compliance', false, null],
+      ['legal', false, null],
+      ['architecture', false, null],
       ['edw', false, null],
+      ['applications', false, null],
+      ['ai', false, null],
+      ['projectManagement', false, null],
     ]);
     expect(items[0]).toMatchObject({ label: 'Innovation', referencePrefix: 'INN' });
   });

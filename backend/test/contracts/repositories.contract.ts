@@ -55,15 +55,15 @@ export function runRepositoryContract(name: string, make: () => Promise<Env>): v
     };
 
     describe('definitions', () => {
-      it('bootstrap fills an empty store: four types, Innovation published as version 1', async () => {
+      it('bootstrap fills an empty store: nine types, Innovation published as version 1', async () => {
         const result = await bootstrapDefinitions({ definitions, store: definitions });
-        expect(result.catalogCreated).toEqual(['innovation', 'npp', 'ai', 'edw']);
+        expect(result.catalogCreated).toEqual(['innovation', 'security', 'compliance', 'legal', 'architecture', 'edw', 'applications', 'ai', 'projectManagement']);
         expect(result.published).toEqual([{ typeId: 'innovation', version: 1 }]);
         const catalog = await definitions.listCatalog();
-        expect(catalog.map((c) => [c.id, c.publishedVersion])).toEqual([['innovation', 1], ['npp', null], ['ai', null], ['edw', null]]);
+        expect(catalog.map((c) => [c.id, c.publishedVersion])).toEqual(['innovation', 'security', 'compliance', 'legal', 'architecture', 'edw', 'applications', 'ai', 'projectManagement'].map((id) => [id, id === 'innovation' ? 1 : null]));
         expect((await definitions.getPublished('innovation'))?.version).toBe(1);
         expect((await definitions.getPublished('innovation', 1))?.typeId).toBe('innovation');
-        expect(await definitions.getPublished('npp')).toBeNull();
+        expect(await definitions.getPublished('legal')).toBeNull();
         expect(await definitions.getPublished('innovation', 2)).toBeNull();
         expect(await definitions.listVersions('innovation')).toEqual([1]);
       });
