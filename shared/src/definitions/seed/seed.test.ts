@@ -119,7 +119,7 @@ describe('round 1 and layouts (D-1, D-22, D-31)', () => {
 
   it('carries the approved help text on the idea box, Problem and Sponsor (Q4, Q5)', () => {
     expect(byId.get('basics.ideaNarrative')!.help).toBe(
-      "I want a small robot in each inpatient room that hands out the day's medications. It reads the active medication orders from Epic, reminds the patient when a dose is due, confirms it was taken and tells the nurse if a dose is missed. Today nurses spend much of each shift on medication rounds and doses run late. It would help patients, nurses and pharmacy. It needs AI to recognise pills and doses. It would use kinds of patient information such as the medication list, seen only by the care team. Maria Gomez would be the sponsor.",
+      "Why we ask: if you write it here, the assistant can suggest answers to the other questions for you to check. Do not include patient details. Example: I want a small robot in each inpatient room that hands out the day's medications. It reads the active medication orders from Epic, reminds the patient when a dose is due, confirms it was taken and tells the nurse if a dose is missed. Today nurses spend much of each shift on medication rounds and doses run late. It would help patients, nurses and pharmacy. It needs AI to recognise pills and doses. It would use kinds of patient information such as the medication list, seen only by the care team. Maria Gomez would be the sponsor.",
     );
     expect(byId.get('strat.problem')!.help).toBe(
       'Why we ask: reviewers start from the problem, not the solution. Example: \u201cNurses spend much of each shift on routine medication rounds, and doses run late when the unit is busy.\u201d',

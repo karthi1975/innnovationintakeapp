@@ -81,7 +81,7 @@ export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOpti
   const queue = new InlineJobQueue();
   const clock = new SystemClock();
   const ids = new UlidGenerator();
-  const definitions = new TableDefinitionRepository(table, clock, ids);
+  const definitions = new TableDefinitionRepository(table, clock, ids, { cachePublished: false });
   const submissions = new TableSubmissionRepository(table, definitions);
   const blobs = new DiskBlobStore({ root: options.blobRoot ?? config.blobRoot ?? BLOB_ROOT });
   const attachments = new TableAttachmentRepository(table);

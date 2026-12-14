@@ -47,6 +47,6 @@ describe('GET /api/local/status (the read-only lines on the controls page)', () 
 
 describe('a data reset and the switches', () => {
   it('the reset command tells the tester to press "Turn all off" or restart, since the switches live in the running server', () => {
-    expect(RESET_SWITCHES_NOTE).toBe('If the app is running, press Turn all off in the test controls, or restart it: the switches are kept by the running server.');
+    expect(RESET_SWITCHES_NOTE).toBe('If the app is running, reload the page to see the new questions. The test switches are kept by the running server: press Turn all off in the test controls, or restart it.');
   });
 });

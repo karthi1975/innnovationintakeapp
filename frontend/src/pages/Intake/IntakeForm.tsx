@@ -11,22 +11,18 @@ import { useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
 import { AppLink, AppMessageBar } from '../../components/common/index.ts';
-import { HelpSummaryContext } from '../../components/fields/AppFieldFrame.tsx';
 import { SponsorFactsContext, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { SubmissionForm, answersOf, pageOfQuestion, resumePoint } from '../../components/submission/index.ts';
 import { useAiSuggestions, useDecideSuggestion } from '../../hooks/queries/useAiPrefill.ts';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition } from '../../hooks/queries/useTypes.ts';
-import { NARRATIVE_QUESTION_ID } from './DescribeIdea.tsx';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
 import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { density } from '../../theme/density.ts';
 
 const ROUND1 = 'round1';
-/** The idea box's help is an example description of an idea, not a reason for asking. */
-const HELP_SUMMARIES = { [NARRATIVE_QUESTION_ID]: 'See an example' } as const;
 
 const useStyles = makeStyles({
   // Files sit under the form, in the form's own column.
@@ -93,7 +89,7 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   const aiEntry = view?.layout.kind === 'paged' && view.layout.aiEntry === 'freeText';
 
   return (
-    <HelpSummaryContext.Provider value={HELP_SUMMARIES}>
+    <>
       <SponsorFactsContext.Provider value={sponsorFacts}>
       <SubmissionForm
         submission={submission}
@@ -124,6 +120,6 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
           initialCount={submission.view.attachments.length}
         />
       </div>
-    </HelpSummaryContext.Provider>
+    </>
   );
 }

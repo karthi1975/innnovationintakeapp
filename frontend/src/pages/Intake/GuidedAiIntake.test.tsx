@@ -58,8 +58,9 @@ describe('Guided AI intake: one-line description', () => {
     expect(reasonText()).toBe('Check and send is unavailable until 7 questions are answered: Title, Problem, Description, Who benefits, Sponsor, AI, Patient information.');
     expect(screen.queryByText(/suggestions? (is|are) ready/)).toBeNull();
     // the example is a closed disclosure under the idea box, not in the way
-    const example = screen.getByText('See an example').closest('details')!;
+    const example = screen.getAllByText('Why we ask, and an example').map((e) => e.closest('details')!).find((d) => d.textContent?.includes('if you write it here'))!;
     expect(example.open).toBe(false);
+    expect(example.textContent).toContain('Why we ask: if you write it here, the assistant can suggest answers to the other questions for you to check. Do not include patient details. Example: I want a small robot');
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 

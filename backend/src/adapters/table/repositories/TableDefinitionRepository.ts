@@ -8,13 +8,18 @@ import { catalogFromItem, catalogItem, decodeBody, definitionEventItem, draftFro
 import { keys } from '../mappers/keys.ts';
 
 export class TableDefinitionRepository implements DefinitionProvider, DefinitionStore {
-  /** Published versions are immutable, so they are cached for the life of the instance. */
+  /**
+   * Published versions are immutable, so they are cached for the life of the instance. That holds only while the
+   * table lives: the local reset drops it and publishes version 1 again with new text from another process, so the
+   * local run turns the cache off (`cachePublished: false`). Deployed, nothing deletes a version.
+   */
   private readonly cache = new Map<string, Definition>();
 
   constructor(
     private readonly table: ItemTable,
     private readonly clock: Clock,
     private readonly ids: IdGenerator,
+    private readonly options: { cachePublished?: boolean } = {},
   ) {}
 
   // ── DefinitionProvider ──
@@ -33,12 +38,12 @@ export class TableDefinitionRepository implements DefinitionProvider, Definition
     const wanted = version ?? (await this.getCatalogEntry(typeId))?.publishedVersion ?? null;
     if (wanted === null) return null;
     const cacheKey = `${typeId}@${wanted}`;
-    const cached = this.cache.get(cacheKey);
+    const cached = this.options.cachePublished === false ? undefined : this.cache.get(cacheKey);
     if (cached) return cached;
     const item = await this.table.get(keys.version(typeId, wanted));
     if (!item) return null;
     const def = decodeBody(item);
-    this.cache.set(cacheKey, def);
+    if (this.options.cachePublished !== false) this.cache.set(cacheKey, def);
     return def;
   }
 
@@ -127,7 +132,7 @@ export class TableDefinitionRepository implements DefinitionProvider, Definition
       ops.push({ kind: 'put', item: draftItem(cleared, entry.label), condition: { kind: 'versionEquals', attribute: 'revision', value: draft.revision } });
     }
     await this.write(ops, 'definition');
-    this.cache.set(`${typeId}@${next}`, published);
+    if (this.options.cachePublished !== false) this.cache.set(`${typeId}@${next}`, published);
     return next;
   }
 

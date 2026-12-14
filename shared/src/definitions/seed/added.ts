@@ -116,7 +116,7 @@ export const BASICS_QUESTIONS: Question[] = [
     sectionId: 'basics',
     label: 'Describe your idea in your own words.',
     shortLabel: 'In your words',
-    help: "I want a small robot in each inpatient room that hands out the day's medications. It reads the active medication orders from Epic, reminds the patient when a dose is due, confirms it was taken and tells the nurse if a dose is missed. Today nurses spend much of each shift on medication rounds and doses run late. It would help patients, nurses and pharmacy. It needs AI to recognise pills and doses. It would use kinds of patient information such as the medication list, seen only by the care team. Maria Gomez would be the sponsor.",
+    help: "Why we ask: if you write it here, the assistant can suggest answers to the other questions for you to check. Do not include patient details. Example: I want a small robot in each inpatient room that hands out the day's medications. It reads the active medication orders from Epic, reminds the patient when a dose is due, confirms it was taken and tells the nurse if a dose is missed. Today nurses spend much of each shift on medication rounds and doses run late. It would help patients, nurses and pharmacy. It needs AI to recognise pills and doses. It would use kinds of patient information such as the medication list, seen only by the care team. Maria Gomez would be the sponsor.",
     type: 'longText',
     groups: [1],
     source: 'ARCH Workflow (Innovation seed), round 1',

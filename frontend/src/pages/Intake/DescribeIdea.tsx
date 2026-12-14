@@ -281,7 +281,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
               />
               {narrativeQuestion.help ? (
                 <details className={styles.example}>
-                  <summary className={styles.exampleSummary}>See an example</summary>
+                  <summary className={styles.exampleSummary}>Why we ask, and an example</summary>
                   <div className={styles.exampleBody}>{narrativeQuestion.help}</div>
                 </details>
               ) : null}

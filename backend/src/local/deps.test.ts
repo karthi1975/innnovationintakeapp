@@ -8,6 +8,9 @@ import { SAMPLE_CHECK_ATTACHMENT_CONFIG } from '@intake/shared/api/attachments';
 import type { LlmClient } from '@intake/shared/ports/index';
 import { KEY_SECRET_NAME } from '../adapters/openai/OpenAiHipaaClient.ts';
 import { MemoryItemTable } from '../../test/fakes/memoryItemTable.ts';
+import { INNOVATION_DEFINITION, REQUEST_TYPE_CATALOG } from '@intake/shared/definitions/seed/index';
+import { TableDefinitionRepository } from '../adapters/table/repositories/TableDefinitionRepository.ts';
+import { SystemClock, UlidGenerator } from '../http/system.ts';
 import { bootstrapDefinitions } from '../usecases/admin/bootstrap.ts';
 import { assertRubricMayScore } from '../usecases/ai/staffTask.ts';
 import { loadLocalConfig } from './config.ts';
@@ -58,7 +61,7 @@ async function start(opts: { controls?: LocalControls; inner?: LlmClient; envFil
     return { status: res.status, body: (await res.json()) as Body };
   };
   const draft = async () => (await call('POST', '/api/submissions', { typeId: 'innovation' })).body.view.id;
-  return { rt, controls, call, draft };
+  return { rt, controls, call, draft, table };
 }
 
 const NARRATIVE = 'We want a tool that helps clinic staff book rooms faster, replacing the shared spreadsheet they use today.';
@@ -165,5 +168,27 @@ describe('local wiring: approved sponsors', () => {
     expect((await w.call('GET', '/api/admin/sponsors')).status).toBe(403);
     expect(w.rt.deps.sponsors).toBeDefined();
     expect(w.rt.deps.settings).toBeDefined();
+  });
+});
+
+describe('local wiring: a data reset reaches the running server', () => {
+  it('serves the new question text after the table is wiped and seeded again, without rebuilding the deps', async () => {
+    const w = await start();
+    const helpOf = async () => {
+      const res = await w.call('GET', '/api/types/innovation/definitions/1');
+      expect(res.status).toBe(200);
+      const def = (res.body as unknown as { definition: { questions: { id: string; help?: string }[] } }).definition;
+      return def.questions.find((q) => q.id === 'basics.title')?.help;
+    };
+    const before = await helpOf();
+    expect(before).toBeTruthy();
+
+    // What `npm run local:reset` does from another process: drop the data and seed again, with changed text, as version 1.
+    w.table.clear();
+    const other = new TableDefinitionRepository(w.table, new SystemClock(), new UlidGenerator());
+    const changed = { ...INNOVATION_DEFINITION, questions: INNOVATION_DEFINITION.questions.map((q) => (q.id === 'basics.title' ? { ...q, help: 'Why we ask: this text is new after the reset.' } : q)) };
+    await bootstrapDefinitions({ definitions: other, store: other }, { catalog: REQUEST_TYPE_CATALOG, definitions: { [changed.typeId]: changed } });
+
+    expect(await helpOf()).toBe('Why we ask: this text is new after the reset.');
   });
 });

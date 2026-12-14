@@ -29,7 +29,7 @@ import { runSmoke } from './smoke/run.ts';
 const say = (line: string): void => console.log(line);
 
 /** The switches live in the running server's memory, which a separate reset command cannot reach (ARCH-local-mock 2.5). */
-export const RESET_SWITCHES_NOTE = 'If the app is running, press Turn all off in the test controls, or restart it: the switches are kept by the running server.';
+export const RESET_SWITCHES_NOTE = 'If the app is running, reload the page to see the new questions. The test switches are kept by the running server: press Turn all off in the test controls, or restart it.';
 
 function portFree(port: number): Promise<boolean> {
   return new Promise((resolve) => {
