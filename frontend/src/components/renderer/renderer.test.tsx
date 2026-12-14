@@ -141,6 +141,15 @@ describe('errors (Feedback)', () => {
     expect(await axe(container, NO_COLOUR)).toHaveNoViolations();
   });
 
+  it('after Continue, focus lands on a named group for the new step, not a bare container', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(preview('optionalPaged'));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    const focused = document.activeElement as HTMLElement;
+    expect(focused.getAttribute('role')).toBe('group');
+    expect(focused).toHaveAccessibleName(`Step 2 of ${stepCount() - 1}`);
+  });
+
   it('shows a server-side error beside the field', () => {
     renderWithProviders(preview('sectioned', { fieldErrors: { 'q.cost': 'The amount must be 0 or more. Enter a larger number.' } }));
     expect(screen.getByText(/The amount must be 0 or more/)).toBeInTheDocument();

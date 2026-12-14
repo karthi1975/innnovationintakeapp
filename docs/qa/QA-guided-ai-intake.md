@@ -216,3 +216,96 @@ Not checked by QA (no browser run, no screen reader, no AI calls):
 - Idea-box typing while a draft finishes: the settle folds answered questions while the cursor is in the idea pane. This matches ARCH R5 but was not walked in a browser.
 - Form mode (`/edit`) after the change: the help heading under the idea box (F-14) and that Form mode is otherwise unchanged.
 - The Governance flake (F-1): whether it fails in CI, and whether it is date-dependent (the test types 2026-03-31 while today is 2026-12-12).
+
+## Re-run 2 (2026-12-13): Verdict FAIL
+
+QA tester, 2026-12-13. Local mock app on 127.0.0.1:5173 (no AI button pressed, no real AI call, ports 8000, 3001 and 5173 not restarted, `.env` and `secrets.enc.env` not read). Sections above are unchanged.
+
+Reason: **R2-1 (major, open)**. After a sponsor is chosen by keyboard, keyboard focus is lost to the page body. Fix that and re-run the walk. Nothing else open is a blocker or major.
+
+### R2-A. Verify
+
+`npm run verify` run once at the repo root: **exit code 0**, `build:all` and `scan:sentinel` ran after the tests (sentinel scan clean).
+
+| Workspace | Result |
+|---|---|
+| backend | Test Files 103 passed, 9 skipped (112); Tests 1073 passed, 237 skipped (1310) |
+| frontend | Test Files 101 passed (101); Tests 1012 passed (1012) |
+| infra | Test Files 1 passed (1); Tests 1 passed (1) |
+
+### R2-B. Status of earlier findings
+
+| Id | Status | Evidence |
+|---|---|---|
+| F-1 Governance flake | Not seen (one run, passed) | frontend 101/101 files passed in this run; not reproduced, so not proven fixed |
+| F-2 blocked Check and send looks enabled | **Fixed in browser** | Noor, 6 gaps: `aria-disabled="true"`, computed bg `rgb(245, 247, 247)`, text `rgb(90, 104, 114)`. Enabled: bg `rgb(190, 0, 0)` |
+| F-3 two standing tests | Accepted (Director/PM ruling) | not re-checked |
+| F-4 weakened assertions | **Fixed** | `AiMode.test.tsx:444` `toHaveValue('Typed here')`; `KeyboardWalk.test.tsx:130` `toHaveValue('Discharge checklist')` |
+| F-5 reason links / commas | Accepted under the inline exception; spacing not measured | footer reason names render as buttons; sentence reads "Check and send is unavailable until 6 questions are answered: Problem, Description, ..." |
+| F-6 "1 other question needs your answer" | **Still present, minor** | `AppAiTaskStatus.tsx:33-34`: `neededSentence(needed, true)` returns "1 other question needs your answer." PM to confirm the copy |
+| F-7 "Maria Gomez" in seed text | Accepted (Director) | `shared/src/definitions/seed/added.ts:119` |
+| F-8 two counts | Superseded by M-1 (Director ruling) | see M-1 |
+| F-9 identical Accept all | **Still present, minor** | not re-checked; `DescribeIdea.tsx` settle block unchanged |
+| F-10 colour-contrast off in new tests | **Still present, minor** | `GuidedAiIntake.test.tsx:22` and `GuidedLayout.test.tsx:24` still disable `color-contrast` |
+| F-11 AI called only by the button | Fixed (no change found in the path; no AI pressed) | code read only |
+| F-12 id-literal scan covers only `guide.ts` | **Fixed** | `guide.test.ts:141` scans files with `readFileSync` |
+| F-13 idea pane scrolls but is not a tab stop | Code in place; **not checked in browser** | `AppTwoPane.test.tsx` present. The window is fixed at 606x713 (one column), so two-pane was not exercised |
+| F-14 help heading mismatch in Form mode | **Fixed in code**; not checked in browser | the idea-box help now starts "Why we ask: if you write it here..." (`added.ts:119`); `IntakeForm.test.tsx:34`. Form-mode idea box not reached in the walk |
+| M-1 counts disagree | **Director decision implemented**; not checked in browser | `AppSendBar.tsx:53-57` adds "(suggestion to check)". Header and footer counts differ by design (footer lists every blocker). Needs a draft to see on screen; not pressed |
+| M-2 draft fold while typing in idea box | Ruled as designed (not a defect) | not checked, no draft |
+| N-1 cascade of the disabled style | **Resolved for the blocked state in browser** | see F-2 computed values |
+| N-2 no test names for AppInlineButton / useOverflows | **Fixed** | `frontend/src/components/common/AppInlineButton.test.tsx` and `frontend/src/hooks/useOverflows.test.tsx` now exist |
+| N-3 blocked Check and send does nothing on press | Still present (design note), minor | code read; not pressed (blocked button not activated) |
+| N-4 stale skipOpen in AppDateField | Appears addressed in code, minor | `AppDateField.tsx:45-47`: `skipOpen` is reset in a `setTimeout`. Not browser-tested |
+| N-5 raw pixels and dependency checks by grep | Still present, minor (no automated test) | not re-run |
+
+### R2-C. Browser walk (Noor Haddad, P02 "Describe my idea", keyboard only, no AI button)
+
+Viewport 606x713 (window cannot be resized, known). All checks by keyboard (Tab, arrows, Enter, Space) unless marked "JS focus".
+
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| B1 | Path choice to idea page | Pass | "Describe my idea" opens `/submissions/.../describe`; page text shows "0 of 7 answered", "Next: What is a short title for your idea?" |
+| B2 | Tab order at top | Pass | Tab 1 "Answer one question at a time" (visible ring); Tab 2 "Why" disclosure; Tab 3 idea box (`textarea` "Describe your idea in your own words") |
+| B3 | Typing in the idea box | Pass | Typed made-up text; no fold, no move, no focus change; footer and guide unchanged |
+| B4 | Tab order after the idea box | Pass | "Why we ask, and an example", then "Draft answers with AI" (focused, NOT pressed), then "Go to next question" |
+| B5 | Enter on "Go to next question" | Pass | focus to the Title input; guide "0 of 7 answered \| Next: What is a short title..." |
+| B6 | Typed title | Pass | count "1 of 7 answered"; "Next: What problem or unmet need does this idea address?"; answered question stays open while typing (as designed) |
+| B7 | Problem, Description, Who benefits (keyboard, Tab Tab between fields) | Pass | counts 2, 3, 4 of 7; Next line names the right question each time |
+| B8 | Sponsor picker, keyboard | Pass for the picker, **Fail for focus (R2-1)** | Down opens the list "6 approved sponsors. Type to narrow the list."; Down x4 moves `aria-activedescendant` to "Morgan Ellis"; Enter selects it. See R2-1 |
+| B9 | Sponsor typed free text (not on the list) | Pass | typed "Zed Tester": error at once beside the field: "No approved sponsor matches “Zed Tester”. Check the spelling, or try their title or department." Cleared afterwards, error gone |
+| B10 | Yes/No questions by keyboard | Pass | AI: Yes focused by Tab, Down selected "No", "5 of 7"; PHI: Down selected "No", "7 of 7 answered"; no reveal appeared |
+| B11 | "Every question is answered" | Pass with minor R2-2 | `aria-live` announces "Every question is answered. Check and send when you are ready." |
+| B12 | Check and send (focus and enabled state) | Pass | Tab after the PHI radio reaches "Check and send" (bg `rgb(190, 0, 0)`, enabled); Enter pressed; next page was the check page |
+| B13 | Next page after Check and send | Pass | URL `/submissions/01M9S27GXBYRKBGAYR1WZ7N0A1/review?step=8`; heading "Check your answers before sending"; "Step 8 of 8 · Check"; all 7 answers listed with "Change"; buttons "Send to the intake team", "Back", "Save and finish later" (not pressed) |
+| B14 | Folding on return | Pass | going Back to the describe page: 7 of 7 answered, 7 folded answers with "Change" (page-open settle works) |
+| B15 | Tab after Check and send on the describe page | Pass | JS focus on "Check and send", Tab goes to "Save and finish later" (focus ring visible) |
+| B16 | Blocked "Check and send" (appearance) | Pass | see F-2 values above |
+| B17 | Footer reason names | Pass | six names as buttons, comma-separated |
+| B18 | Focus visible | Pass for the controls checked (ring on buttons, radios, summaries, textarea). Not checked on the small "Change" links |
+
+**P01 (Form mode), two steps by keyboard**: pass. "Start the questions"; step 1 "Step 1 of 8 · Title". Tab order: "Describe it and let AI draft the answers instead" (link, not pressed), "Choose a step" (step bar), "Why", "Why we ask, and an example", title input. Typed title; Enter on "Continue" went to "Step 2 of 8 · Problem" and focus moved to the problem textarea (after two Tabs). Minor: after Continue the focus lands on a container DIV, not the field (see R2-3).
+
+### R2-D. New findings
+
+| Id | Severity | Steps | Expected | Observed |
+|---|---|---|---|---|
+| R2-1 | **major** | Describe page (P02), type "Morgan" in the sponsor combobox or Tab to it, Down to open, Down x4 to "Morgan Ellis", Enter | Focus stays on the chosen sponsor (its Change or Remove control) or the field | `document.activeElement` is `BODY` after Enter. The input is replaced by the chip "Morgan Ellis · morgan.ellis@example.org" with "Change" and "Remove Morgan Ellis". A Tab then lands on "Remove Morgan Ellis", so the keyboard user has to find their place again. Affects WCAG 2.4.3 (focus order) for keyboard users |
+| R2-2 | minor | Answer all 7 on P02, then read the page | The sentence appears once (guide line, or footer) | "Every question is answered. Check and send when you are ready." appears twice on the page (guide line and footer) |
+| R2-3 | minor | Form mode step 1, Enter on "Continue" | Focus on the new step's first field (or its heading) | focus lands on a DIV containing the step text; one more Tab is needed to reach the field |
+
+### R2-E. Not checked
+
+- M-1 on screen: needs a draft (AI button, not pressed). M-2: not checked (as ruled, and needs a draft).
+- F-13 two-pane layout and scroll (window fixed at one column), F-14 idea-box help in Form mode (step not reached in the walk), F-10 contrast, F-9.
+- Visual check of F-5 spacing; zoom 200% and 400%; screen reader; reduced motion.
+- AI failure switches (5.7) and the real endpoint: not run (no AI buttons pressed, by rule).
+- "Save and finish later" pressed: no (final send and save not pressed). "Send to the intake team": not pressed.
+- The page's "Check and send" was not pressed on the Form-mode submission.
+
+### R2-F. Sample data changed (local mock only)
+
+- Noor Haddad submission `01M9S27GXBYRKBGAYR1WZ7N0A1` (P02, AI path): title "Water cart test", idea text, and 7 made-up answers (sponsor Morgan Ellis); a draft, not sent. Left at the check page.
+- Noor Haddad submission `01M9S2CZVBMDGCY49CX565N7EF` (P01, Form mode): title "Water cart form test"; a draft, not sent; left at step 2.
+- Session switched to "Acting as Noor Haddad" via the test controls page.
+- My own tab was used for all browser work and is closed. One mistake: I navigated a different, existing tab (`[MOCK] Approved sponsors`) to the test controls page by mistake, then restored it to `/admin/sponsors` (its original URL). It was not used for any QA step.

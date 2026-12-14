@@ -200,7 +200,7 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
         <>
           <AppErrorSummary ref={summaryRef} errors={shownErrors} onSelect={ctx.focusQuestion} />
           <PhiStatementContext.Provider value={statement ? statementId : null}>
-            <div ref={pageRef} tabIndex={-1} className={styles.page} onKeyDownCapture={onEnter}>
+            <div ref={pageRef} tabIndex={-1} role="group" aria-label={`Step ${idx + 1} of ${total}`} className={styles.page} onKeyDownCapture={onEnter}>
               {statement ? <PhiStatement id={statementId} /> : null}
               <FieldEmphasisContext.Provider value={chunk.length === 1 ? 'prominent' : 'normal'}>
                 {chunk.map((q) => (

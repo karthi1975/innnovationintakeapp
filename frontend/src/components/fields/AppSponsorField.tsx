@@ -114,11 +114,18 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
   const [active, setActive] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
+  const refocusChange = useRef(false);
 
+  // Focus follows the person's own choose, change or remove, so it never falls to the page body when the
+  // box and the chip swap places (WCAG 2.4.3). Choosing lands on Change, the control that undoes it.
   useEffect(() => {
     if (refocus.current && rootRef.current) {
       refocus.current = false;
       rootRef.current.querySelector('input')?.focus();
+    }
+    if (refocusChange.current && rootRef.current) {
+      refocusChange.current = false;
+      rootRef.current.querySelector<HTMLElement>('[data-sponsor-change]')?.focus();
     }
   });
 
@@ -134,6 +141,7 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
     setText('');
     setOpen(false);
     setActive(-1);
+    refocusChange.current = true;
   };
   const clear = (): void => {
     onChange(undefined);
@@ -197,7 +205,7 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
                 <span>{chipText(person)}</span>
                 <AppButton variant="ghost" size="small" icon={<Dismiss16Regular />} aria-label={`Remove ${person.displayName}`} onClick={clear} />
               </span>
-              <AppButton variant="ghost" onClick={clear}>
+              <AppButton data-sponsor-change variant="ghost" onClick={clear}>
                 Change
               </AppButton>
               {noLongerApproved ? <span className={styles.marker}>No longer an approved sponsor</span> : null}

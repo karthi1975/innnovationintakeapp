@@ -250,6 +250,32 @@ describe('AppSponsorField keyboard (ARCH-approved-sponsors 3.8)', () => {
     expect(onChange).toHaveBeenCalledWith(snapshot(B));
   });
 
+  it('puts focus on Change after choosing by keyboard (WCAG 2.4.3), and in the box after Change and after Remove', async () => {
+    const user = userEvent.setup();
+    setup(fake(list([A, B])));
+    const box = await combo();
+    box.focus();
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    const change = screen.getByRole('button', { name: 'Change' });
+    expect(document.activeElement).toBe(change);
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(await combo());
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Ada Example' }));
+    expect(document.activeElement).toBe(await combo());
+  });
+
+  it('puts focus on Change after choosing with the mouse, and never moves focus while typing', async () => {
+    const user = userEvent.setup();
+    setup(fake(list([A, B])));
+    const box = await combo();
+    await user.type(box, 'be');
+    expect(document.activeElement).toBe(box);
+    await user.click(screen.getByRole('option', { name: /Ben Sample/ }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change' }));
+  });
+
   it('closes on Escape, clears the text on a second Escape, and Tab leaves without choosing', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
