@@ -8,7 +8,7 @@
  */
 import { Field, Input, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { Definition } from '@intake/shared/definitions/types';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
@@ -21,6 +21,8 @@ export interface EditorNavigatorProps {
   onSelect: (s: Selection) => void;
   /** Entity keys changed since the published version. */
   changed: ReadonlySet<string>;
+  /** A question just added: its id (to scroll to) and the words saying where it went. Cleared by the parent. */
+  added?: { id: string; message: string } | undefined;
 }
 
 const useStyles = makeStyles({
@@ -53,20 +55,28 @@ const useStyles = makeStyles({
   },
   current: { fontWeight: tokens.fontWeightSemibold, borderLeftColor: brand.red, backgroundColor: brand.saltFlat },
   text: { minWidth: 0, overflowWrap: 'anywhere' },
+  note: { ...textStyle.small, margin: 0, color: brand.bodyText },
   mark: { ...textStyle.small, color: brand.slateGray, flexShrink: 0 },
 });
 
 const matches = (text: string, term: string): boolean => text.toLowerCase().includes(term.trim().toLowerCase());
 
-export function EditorNavigator({ definition: def, selected, onSelect, changed }: EditorNavigatorProps) {
+export function EditorNavigator({ definition: def, selected, onSelect, changed, added }: EditorNavigatorProps) {
   const styles = useStyles();
   const [term, setTerm] = useState('');
+  const rootRef = useRef<HTMLElement>(null);
+  const addedId = added?.id;
+  useEffect(() => {
+    if (addedId === undefined) return;
+    const el = rootRef.current?.querySelector(`[data-key="${CSS.escape(`question:${addedId}`)}"]`);
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+  }, [addedId]);
   const current = selected ? keyOfSelection(selected) : '';
   const labelOf = (domain: string): string => def.domains.find((d) => d.id === domain)?.label ?? domain;
 
   const row = (key: string, text: string, sel: Selection, extra?: string) => (
     <li key={key}>
-      <button type="button" className={mergeClasses(styles.item, current === key && styles.current)} aria-current={current === key ? 'true' : undefined} onClick={() => onSelect(sel)}>
+      <button type="button" data-key={key} className={mergeClasses(styles.item, current === key && styles.current)} aria-current={current === key ? 'true' : undefined} onClick={() => onSelect(sel)}>
         <span className={styles.text}>{text}</span>
         <span className={styles.mark}>{[changed.has(key) ? 'Changed' : '', extra ?? ''].filter(Boolean).join(' · ')}</span>
       </button>
@@ -80,7 +90,7 @@ export function EditorNavigator({ definition: def, selected, onSelect, changed }
   const none = term.trim() !== '' && questions.length + views.length + rules.length === 0;
 
   return (
-    <nav aria-label="Areas of the definition" className={styles.root}>
+    <nav aria-label="Areas of the definition" className={styles.root} ref={rootRef}>
       <Field label="Search the definition">
         <Input type="search" value={term} onChange={(_, d) => setTerm(d.value)} />
       </Field>
@@ -90,6 +100,12 @@ export function EditorNavigator({ definition: def, selected, onSelect, changed }
         <Text as="h2" id="nav-questions" className={styles.heading}>
           Questions ({def.questions.length})
         </Text>
+        <div>
+          <AppButton variant="secondary" aria-current={current === '' && selected?.area === 'newQuestion' ? 'true' : undefined} onClick={() => onSelect({ area: 'newQuestion' })}>
+            Add a question
+          </AppButton>
+        </div>
+        <div role="status">{added ? <p className={styles.note}>{added.message}</p> : null}</div>
         {bySection.map(({ section, items }) => (
           <div key={section.id}>
             <p className={styles.section}>
@@ -98,11 +114,6 @@ export function EditorNavigator({ definition: def, selected, onSelect, changed }
             <ul className={styles.list}>{items.map((q) => row(`question:${q.id}`, q.label, { area: 'question', id: q.id }, q.visibleWhen ? 'Conditional' : undefined))}</ul>
           </div>
         ))}
-        <div>
-          <AppButton variant="secondary" aria-current={current === '' && selected?.area === 'newQuestion' ? 'true' : undefined} onClick={() => onSelect({ area: 'newQuestion' })}>
-            Add a question
-          </AppButton>
-        </div>
       </section>
 
       <section className={styles.group} aria-labelledby="nav-views">

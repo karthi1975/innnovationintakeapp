@@ -13,7 +13,7 @@
 import { Spinner, Text, makeStyles } from '@fluentui/react-components';
 import type { AnswerValue, Question } from '@intake/shared/definitions/types';
 import { lintDefinition, type LintIssue } from '@intake/shared/lint/index';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ChangesPane } from '../../components/admin/ChangesPane.tsx';
 import { ChecksPane } from '../../components/admin/ChecksPane.tsx';
@@ -141,6 +141,8 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
   const [publishing, setPublishing] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [added, setAdded] = useState<{ id: string; message: string } | null>(null);
+  const regionRef = useRef<HTMLDivElement>(null);
   const [highlightCleared, setHighlightCleared] = useState<string | null>(null);
 
   const diffQ = useDraftDiff(typeId, editor.revision);
@@ -171,6 +173,7 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
   const changed = useMemo(() => changedKeys(diff?.entries ?? []), [diff]);
 
   const go = (s: Selection | null): void => {
+    setAdded((a) => (a && s?.area === 'question' && s.id === a.id ? a : null));
     const next = new URLSearchParams(params);
     next.delete('area');
     next.delete('item');
@@ -194,7 +197,11 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
     if (selection.area === 'newQuestion') {
       return (
         <AppPanel title="Add a question">
-          <NewQuestion definition={def} defaultSectionId={undefined} send={editor.send} onCreated={(id) => go({ area: 'question', id })} />
+          <NewQuestion definition={def} defaultSectionId={undefined} send={editor.send} onCreated={(id, info) => {
+              go({ area: 'question', id });
+              const where = def.sections.find((x) => x.id === info.sectionId)?.title ?? 'its section';
+              setAdded({ id, message: `Added “${info.label}” at the end of “${where}”.` });
+            }} />
         </AppPanel>
       );
     }
@@ -270,6 +277,13 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
     );
   })();
 
+  // The Add panel unmounts after adding; keep keyboard focus in the editor instead of dropping it to the page.
+  const addedId = added?.id;
+  const landed = addedId !== undefined && selection?.area === 'question' && selection.id === addedId;
+  useEffect(() => {
+    if (landed && (document.activeElement === null || document.activeElement === document.body)) regionRef.current?.focus();
+  }, [landed, addedId]);
+
   const highlightId = editor.lastEdited?.startsWith('question:') && editor.lastEdited !== highlightCleared ? editor.lastEdited.slice('question:'.length) : undefined;
   const errorsCount = merged.errors.length;
   const warnCount = merged.warnings.length;
@@ -335,8 +349,8 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
       ) : null}
 
       <div className={styles.layout}>
-        <EditorNavigator definition={def} selected={selection} onSelect={(s) => go(s)} changed={changed} />
-        <div aria-label="Editor" role="region">
+        <EditorNavigator definition={def} selected={selection} onSelect={(s) => go(s)} changed={changed} added={added ?? undefined} />
+        <div aria-label="Editor" role="region" tabIndex={-1} ref={regionRef}>
           {rendered}
         </div>
         <AppTabs

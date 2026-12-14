@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { chooseTab, editorRegion, nav, noContrast, openEditor, pick, railPanel, selectQuestion, installFakeAdmin } from '../../test/adminHarness.tsx';
 
@@ -126,6 +126,34 @@ describe('Editor: each question edit is one typed operation with the current rev
     await waitFor(() => expect(fake().edits()).toHaveLength(1));
     expect(fake().edits()[0]!.edit).toMatchObject({ op: 'add', collection: 'question', item: { id: 's2.who-sponsors-it', sectionId: 's2', label: 'Who sponsors it?', type: 'shortText' } });
     expect(await within(nav()).findByRole('button', { name: /Who sponsors it/ })).toBeInTheDocument();
+  });
+
+  it('puts the single "Add a question" button under the Questions heading, before the first row', async () => {
+    await openEditor(fake());
+    const buttons = within(nav()).getAllByRole('button', { name: 'Add a question' });
+    expect(buttons).toHaveLength(1);
+    const first = within(nav()).getByRole('button', { name: /What kind of work/ });
+    expect(buttons[0]!.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const heading = within(nav()).getByRole('heading', { name: 'Questions (9)' });
+    expect(heading.compareDocumentPosition(buttons[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('after adding, says where the question went, selects and scrolls to it, keeps focus, and clears on another choice', async () => {
+    const user = userEvent.setup();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    await openEditor(fake());
+    await user.click(within(nav()).getByRole('button', { name: 'Add a question' }));
+    await user.type(within(editorRegion()).getByRole('textbox', { name: /^Question/ }), 'Who sponsors it?');
+    await pick(user, editorRegion(), 'Section', 's2');
+    await user.click(within(editorRegion()).getByRole('button', { name: 'Add this question' }));
+    const row = await within(nav()).findByRole('button', { name: /Who sponsors it/ });
+    expect(row).toHaveAttribute('aria-current', 'true');
+    expect(within(nav()).getByRole('status')).toHaveTextContent(/^Added “Who sponsors it\?” at the end of “Risk”\.$/);
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: 'nearest' }));
+    expect(document.body).not.toBe(document.activeElement);
+    await user.click(within(nav()).getByRole('button', { name: /What will it cost/ }));
+    expect(within(nav()).getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('duplicates a question next to the original', async () => {

@@ -18,7 +18,8 @@ export interface NewQuestionProps {
   definition: Definition;
   defaultSectionId: string | undefined;
   send: (edit: DefinitionEdit) => Promise<boolean>;
-  onCreated: (id: string) => void;
+  /** Called once the add was saved: the new id, its words and the section it landed in (at the end of that section). */
+  onCreated: (id: string, info: { label: string; sectionId: string }) => void;
 }
 
 const useStyles = makeStyles({ root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field } });
@@ -54,7 +55,7 @@ export function NewQuestion({ definition, defaultSectionId, send, onCreated }: N
     // After the last question of its section, so it appears where the person expects it.
     const last = definition.questions.map((q, i) => (q.sectionId === sectionId ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
     const ok = await send({ op: 'add', collection: 'question', item, index: last + 1 });
-    if (ok) onCreated(id);
+    if (ok) onCreated(id, { label: text, sectionId });
   };
 
   return (
