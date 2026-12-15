@@ -23,18 +23,28 @@ function writeStoredId(id: string | null): void {
   }
 }
 
-export const findPersona = (id: string | null): Persona | null => PERSONAS.find((p) => p.id === id) ?? null;
+export const findPersona = (id: string | null, list: readonly Persona[] = usePersonaStore.getState().personas): Persona | null => list.find((p) => p.id === id) ?? null;
 
 interface PersonaState {
   personaId: string | null;
+  /** The people the picker offers: the built-in list until the server's list arrives. */
+  personas: readonly Persona[];
+  setPersonas: (list: readonly Persona[]) => void;
   select: (id: string) => void;
   clear: () => void;
 }
 
-export const usePersonaStore = create<PersonaState>((set) => ({
-  personaId: findPersona(readStoredId())?.id ?? null,
+export const usePersonaStore = create<PersonaState>((set, get) => ({
+  personaId: PERSONAS.find((p) => p.id === readStoredId())?.id ?? null,
+  personas: PERSONAS,
+  setPersonas: (list) => {
+    set({ personas: list });
+    // Someone chosen earlier who this server does not offer goes back to the picker.
+    const id = get().personaId;
+    if (id !== null && !list.some((p) => p.id === id)) get().clear();
+  },
   select: (id) => {
-    if (!findPersona(id)) return;
+    if (!findPersona(id, get().personas)) return;
     writeStoredId(id);
     set({ personaId: id });
   },

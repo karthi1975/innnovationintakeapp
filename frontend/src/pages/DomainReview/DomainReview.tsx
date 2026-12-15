@@ -31,6 +31,9 @@ import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/use
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density, textStyle } from '../../theme/density.ts';
 
+/** The label is always words, never colour alone. */
+const TRIGGER_LABEL = { needed: 'Needed', toCheck: 'To check', alsoNeeded: 'Also needed', changedByHand: 'Changed by hand' } as const;
+
 const useStyles = makeStyles({
   page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
   titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
@@ -113,6 +116,11 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
       </div>
 
       <AppPanel title={`Why ${detail.domainLabel} was asked`}>
+        {detail.routedKind ? (
+          <div>
+            <AppBadge variant="neutral">{TRIGGER_LABEL[detail.routedKind]}</AppBadge>
+          </div>
+        ) : null}
         <p className={styles.text}>{detail.routedReason || 'No reason was recorded for this routing.'}</p>
         <div className={styles.titleRow}>
           <Text>{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Nobody has taken this review yet.'}</Text>

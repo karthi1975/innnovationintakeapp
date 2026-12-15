@@ -6,7 +6,8 @@ import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { confirmationState } from './routingState.ts';
 
 /** Plain-language reasons the step is blocked beyond the engine's own requirements; empty when it is not. */
-export function extraBlockReasons(def: Pick<Definition, 'questions' | 'domains' | 'routing'>, ws: WorkflowSubmission, t: Pick<Transition, 'effects'>): string[] {
+export function extraBlockReasons(def: Pick<Definition, 'questions' | 'domains' | 'routing'> & { workflow?: Pick<Definition['workflow'], 'routingConfirmation'> }, ws: WorkflowSubmission, t: Pick<Transition, 'effects'>): string[] {
+  if (def.workflow?.routingConfirmation === 'none') return [];
   if (t.effects?.includes('openDomainReviews')) return confirmationState(def, ws).reasons;
   return [];
 }

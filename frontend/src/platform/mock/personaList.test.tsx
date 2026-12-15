@@ -1,0 +1,76 @@
+/** The picker offers the people the local server lists under its seed profile, and the built-in list when it cannot be read. */
+import { screen, waitFor } from '@testing-library/react';
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { api } from '../../services/api.ts';
+import { renderWithProviders } from '../../test/renderWithProviders.tsx';
+import * as mock from './index.ts';
+import { PERSONAS } from './personas.ts';
+import { usePersonaStore } from './personaStore.ts';
+
+const { PlatformAuthGate } = mock;
+
+const SERVER_LIST = [
+  { id: 'sam-ortiz', name: 'Sam Ortiz', email: 's@example.test', roles: ['submitter'], hint: 'Requester A: has a draft' },
+  { id: 'bea-lin', name: 'Bea Lin', email: 'b@example.test', roles: ['ba'], hint: 'Intake coordinator: exceptions only' },
+  { id: 'reviewer-data', name: 'Dev Patel', email: 'd@example.test', roles: ['domain:data'], hint: 'Data team: answers and signs off' },
+  { id: 'ada-park', name: 'Ada Park', email: 'a@example.test', roles: ['admin'], hint: 'Admin: records governance decisions' },
+];
+
+let original: typeof api.defaults.adapter;
+const serve = (answer: (config: InternalAxiosRequestConfig) => unknown) => {
+  api.defaults.adapter = (async (config: InternalAxiosRequestConfig) => {
+    const data = answer(config);
+    if (data === undefined) throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
+    return { data, status: 200, statusText: 'OK', headers: {}, config, request: {} };
+  }) as never;
+};
+const gate = () => renderWithProviders(<PlatformAuthGate><p>the app</p></PlatformAuthGate>);
+
+beforeEach(() => {
+  original = api.defaults.adapter;
+  sessionStorage.clear();
+  usePersonaStore.setState({ personaId: null, personas: PERSONAS });
+});
+afterEach(() => {
+  if (original !== undefined) api.defaults.adapter = original;
+  usePersonaStore.setState({ personaId: null, personas: PERSONAS });
+});
+
+describe('persona picker reads the server list', () => {
+  it('shows exactly the people the server lists, with the server hints', async () => {
+    serve((c) => (c.url === '/local/personas' ? { items: SERVER_LIST } : undefined));
+    gate();
+    const bea = await screen.findByRole('button', { name: 'Bea Lin' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Ana Shah' })).toBeNull());
+    expect(bea).toHaveAccessibleDescription('Intake coordinator: exceptions only');
+    expect(screen.getByRole('button', { name: 'Dev Patel' })).toHaveAccessibleDescription('Data team: answers and signs off');
+    const names = ['Sam Ortiz', 'Bea Lin', 'Dev Patel', 'Ada Park'];
+    for (const n of names) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Noor Haddad' })).toBeNull();
+  });
+
+  it('keeps the built-in list when the endpoint cannot be read', async () => {
+    serve(() => undefined);
+    gate();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('button', { name: 'Ana Shah' })).toHaveAccessibleDescription('Second analyst, for trying out assigning requests.');
+    expect(usePersonaStore.getState().personas).toBe(PERSONAS);
+  });
+
+  it('keeps the built-in list when the server sends an empty or malformed list', async () => {
+    serve(() => ({ items: [] }));
+    gate();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('button', { name: 'Ana Shah' })).toBeInTheDocument();
+    expect(usePersonaStore.getState().personas).toBe(PERSONAS);
+  });
+
+  it('sends someone chosen earlier back to the picker when this server does not offer them', async () => {
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    serve((c) => (c.url === '/local/personas' ? { items: SERVER_LIST } : undefined));
+    gate();
+    expect(await screen.findByRole('heading', { name: 'Pick who to be' })).toBeInTheDocument();
+    expect(usePersonaStore.getState().personaId).toBeNull();
+  });
+});

@@ -819,7 +819,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "Does it have market introduction potential?"
        ],
        "final": false,
-       "finalReason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement.",
+       "finalReason": "Decided by hand by the intake coordinator (not route to Innovation): Not a new product; a service improvement.",
        "notice": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason.",
        "manualDecision": {
         "routed": false,
@@ -1297,7 +1297,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "domain": "innovation",
       "label": "Innovation",
       "routed": false,
-      "reason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement."
+      "reason": "Decided by hand by the intake coordinator (not route to Innovation): Not a new product; a service improvement."
      },
      {
       "domain": "ai",
@@ -2814,7 +2814,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
          "Does it have market introduction potential?"
         ],
         "final": false,
-        "finalReason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement.",
+        "finalReason": "Decided by hand by the intake coordinator (not route to Innovation): Not a new product; a service improvement.",
         "notice": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason.",
         "manualDecision": {
          "routed": false,
@@ -3749,7 +3749,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "Does it have market introduction potential?"
        ],
        "final": false,
-       "finalReason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement.",
+       "finalReason": "Decided by hand by the intake coordinator (not route to Innovation): Not a new product; a service improvement.",
        "notice": "The Innovation routing rule is not yet confirmed. Decide whether to route to Innovation and give a reason.",
        "manualDecision": {
         "routed": false,
@@ -4246,7 +4246,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "domain": "innovation",
       "label": "Innovation",
       "routed": false,
-      "reason": "A BA decided to not route to Innovation. Reason: Not a new product; a service improvement."
+      "reason": "Decided by hand by the intake coordinator (not route to Innovation): Not a new product; a service improvement."
      },
      {
       "domain": "ai",

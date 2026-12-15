@@ -13,7 +13,7 @@ export const PlatformAuthGate = MockAuthGate;
 export const PlatformBanner = MockBanner;
 
 export const useCurrentUser: PlatformContract['useCurrentUser'] = (): CurrentUser | null =>
-  findPersona(usePersonaStore((s) => s.personaId));
+  findPersona(usePersonaStore((s) => s.personaId), usePersonaStore((s) => s.personas));
 
 export const getRequestHeaders: PlatformContract['getRequestHeaders'] = async () => {
   const id = usePersonaStore.getState().personaId;

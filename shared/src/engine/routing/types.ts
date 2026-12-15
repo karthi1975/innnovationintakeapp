@@ -2,7 +2,7 @@
 import type { AnswerValue, DomainId, QuestionId } from '../../definitions/types.ts';
 import type { ExplainLeaf } from '../condition/evaluate.ts';
 
-/** A BA decision (manual domain) or override (computed domain), always with a reason. */
+/** A hand decision (manual domain) or override (computed domain), always with a reason. */
 export interface RoutingDecision {
   routed: boolean;
   reason: string;
@@ -13,7 +13,8 @@ export interface RoutingDecision {
 /** What the engine reads from a definition: nothing else is needed. */
 export interface RoutingDefinitionView {
   domains: readonly { id: DomainId; label: string }[];
-  questions: readonly { id: QuestionId; label: string }[];
+  /** `options` (choice questions only) lets reasons print option labels instead of ids. */
+  questions: readonly { id: QuestionId; label: string; options?: readonly { id: string; label: string }[] }[];
   routing: import('../../definitions/types.ts').RoutingDefinition;
 }
 
@@ -25,6 +26,9 @@ export interface RoutingInput {
   /** BA overrides; replace the computed result but never erase it. */
   overrides?: Readonly<Record<DomainId, RoutingDecision | undefined>>;
 }
+
+/** Why a routed domain was triggered: a firm answer, only Unsure answers, or the count of other domains. */
+export type TriggerKind = 'needed' | 'toCheck' | 'alsoNeeded';
 
 export type ComputedOutcome = 'routed' | 'notRouted' | 'undetermined' | 'awaitingDecision';
 

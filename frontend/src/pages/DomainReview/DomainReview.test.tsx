@@ -41,6 +41,38 @@ describe('the review page: what the reviewer reads, in order', () => {
     expect(screen.getByText('Routed to Security: this is not an existing service scope.')).toBeInTheDocument();
   });
 
+  describe('the trigger label in "Why ... was asked"', () => {
+    const panel = () => screen.getByRole('region', { name: 'Why Security was asked' });
+    it('says To check, with the question and Unsure, for a domain asked only because of an Unsure answer', async () => {
+      Object.assign(fake.of('security'), { routedKind: 'toCheck', routedReason: '"Will it use AI?" is Unsure (rule: one of Yes, Unsure)' });
+      await open();
+      expect(within(panel()).getByText('To check')).toBeInTheDocument();
+      expect(within(panel()).getByText(/"Will it use AI\?" is Unsure/)).toBeInTheDocument();
+    });
+    it('says Needed, with the question and the answer, for a domain asked because of a Yes', async () => {
+      Object.assign(fake.of('security'), { routedKind: 'needed', routedReason: '"Will it use AI?" is Yes (rule: one of Yes, Unsure)' });
+      await open();
+      expect(within(panel()).getByText('Needed')).toBeInTheDocument();
+      expect(within(panel()).getByText(/"Will it use AI\?" is Yes/)).toBeInTheDocument();
+    });
+    it('says Also needed, with the count, for a domain asked because other domains are involved', async () => {
+      Object.assign(fake.of('security'), { routedKind: 'alsoNeeded', routedReason: 'More than one IT domain is involved (5).' });
+      await open();
+      expect(within(panel()).getByText('Also needed')).toBeInTheDocument();
+      expect(within(panel()).getByText(/involved \(5\)/)).toBeInTheDocument();
+    });
+    it('says Changed by hand, with the coordinator reason, for a domain added by hand', async () => {
+      Object.assign(fake.of('security'), { routedKind: 'changedByHand', routedReason: 'Changed by hand by the intake coordinator (Contract touches patient data).' });
+      await open();
+      expect(within(panel()).getByText('Changed by hand')).toBeInTheDocument();
+      expect(within(panel()).getByText(/Contract touches patient data/)).toBeInTheDocument();
+    });
+    it('shows no label when the server sent none', async () => {
+      await open();
+      for (const word of ['Needed', 'To check', 'Also needed', 'Changed by hand']) expect(within(panel()).queryByText(word)).toBeNull();
+    });
+  });
+
   it('reads the request answers without any input to change them', async () => {
     const user = userEvent.setup();
     await open();

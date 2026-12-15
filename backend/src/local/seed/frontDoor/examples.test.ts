@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import { buildTestDeps } from '../../../../test/helpers/deps.ts';
+import type { HandlerDeps } from '../../../http/types.ts';
+import { getDoors } from '../../../usecases/doors/index.ts';
+import { runTransition, saveAnswers } from '../../../usecases/submissions/index.ts';
+import { PERSONAS } from '../../personas.ts';
+import { SAMPLE_SPONSORS } from '../sampleSponsors.ts';
+import { runSeed } from '../index.ts';
+import { E1_FINISH_ANSWERS, E1_ROUTED_WHEN_SENT, E5_CONDITIONS, FRONT_DOOR_EXAMPLES, REVIEWER_PERSONA, frontDoorExample, type ExampleKey } from './examples.ts';
+
+const seeded = async () => {
+  const rt = await buildTestDeps({ bootstrap: false });
+  const report = await runSeed(rt.deps, undefined, { profile: 'frontDoor' });
+  return { rt, deps: rt.deps, report };
+};
+
+const person = (id: string) => {
+  const p = PERSONAS.find((x) => x.id === id)!;
+  return { ...p.auth, roles: [...p.auth.roles] };
+};
+
+/** Every request of every persona (a request has one owner, so none is counted twice). */
+async function everyRequest(deps: HandlerDeps) {
+  const out = [];
+  for (const p of PERSONAS) {
+    const page = await deps.submissionReader.listByUser(p.auth.oid, { limit: 100 });
+    for (const item of page.items) out.push((await deps.submissionReader.load(item.id))!);
+  }
+  return out;
+}
+
+async function find(deps: HandlerDeps, key: ExampleKey) {
+  const spec = frontDoorExample(key);
+  const mine = await everyRequest(deps);
+  return { spec, ws: mine.find((w) => w.answers['basics.title'] === spec.title)! };
+}
+
+describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
+  it('gives one catalog entry, the sample sponsors, and six IT requests and no request of any other type', async () => {
+    const { deps, report } = await seeded();
+    const catalog = await deps.definitions.listCatalog();
+    expect(catalog.map((c) => [c.id, c.publishedVersion])).toEqual([['itRequest', 1]]);
+    expect(await deps.definitions.listVersions('itRequest')).toEqual([1]);
+    expect(report).toMatchObject({ freshStore: true, scenarios: ['frontDoorExamples'], sampleDraftCreated: false, sampleSetup: false });
+    // All seven sample sponsors, and the one the classic seed would deactivate is still active.
+    const sponsors = await deps.sponsors.list();
+    expect(sponsors.map((s) => s.id).sort()).toEqual(SAMPLE_SPONSORS.map((s) => s.id).sort());
+    expect(sponsors.every((s) => s.active)).toBe(true);
+    const all = await everyRequest(deps);
+    expect(all).toHaveLength(6);
+    expect(new Set(all.map((w) => w.typeId))).toEqual(new Set(['itRequest']));
+  });
+
+  it.each(FRONT_DOOR_EXAMPLES.map((e) => [e.key] as const))('%s is in the stage, state and routing §7.5 gives', async (key) => {
+    const { deps } = await seeded();
+    const { spec, ws } = await find(deps, key);
+    expect(ws.stage).toBe(spec.stage);
+    expect(ws.submitter.oid).toBe(person(spec.owner).oid);
+    expect(ws.reference ?? null).toBe(spec.reference);
+    expect(ws.domainReviews.map((r) => r.domain).sort()).toEqual([...spec.routed].sort());
+    expect(ws.domainReviews.filter((r) => r.status === 'signedOff').map((r) => r.domain).sort()).toEqual([...spec.signed].sort());
+    // The sponsor was chosen from the approved list.
+    expect(ws.answers['strat.sponsor']).toMatchObject({ sponsorId: expect.stringMatching(/^sample-sponsor-/) });
+  });
+
+  it('E1 is a draft with Part A complete, Part B Q1 No, Q2 Yes, Q3 No, and Q4 to Q9 open', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E1');
+    expect(ws.stage).toBe('draft');
+    expect(ws.reference ?? null).toBeNull();
+    for (const q of ['basics.title', 'strat.sponsor', 'strat.problem', 'basics.beneficiaries', 'basics.expectedOutcome', 'basics.successMeasure']) expect(ws.answers[q], q).toBeDefined();
+    expect([ws.answers['route.existingService'], ws.answers['route.universityHosted'], ws.answers['route.agreement']]).toEqual(['no', 'yes', 'no']);
+    for (const q of ['route.newDesign', 'route.nonPublicData', 'route.application', 'route.newProduct', 'route.usesAI', 'route.effort']) expect(ws.answers[q], q).toBeUndefined();
+  });
+
+  it('E2 has all eight reviews open and unanswered, with Innovation not routed', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E2');
+    expect(ws.domainReviews).toHaveLength(8);
+    expect(ws.domainReviews.every((r) => r.status !== 'signedOff')).toBe(true);
+    expect(ws.domainReviews.some((r) => r.domain === 'innovation')).toBe(false);
+    const doors = await getDoors(deps, person(REVIEWER_PERSONA.data), ws.id);
+    expect(Object.keys(doors.answerRevs)).toEqual([]);
+  });
+
+  it('E3: Architecture has answered three of its six required questions; Applications and Project Management have none', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E3');
+    const revs = async (domain: keyof typeof REVIEWER_PERSONA) => Object.keys((await getDoors(deps, person(REVIEWER_PERSONA[domain]), ws.id)).answerRevs);
+    expect(await revs('architecture')).toEqual(expect.arrayContaining(['tech.archAlignment', 'tech.scalability', 'tech.techDebt']));
+    const arch = (await revs('architecture')).filter((q) => ['tech.archAlignment', 'tech.scalability', 'tech.techDebt', 'tech.infrastructure', 'ops.reliability', 'ops.vendorLockIn'].includes(q));
+    expect(arch).toHaveLength(3);
+    expect(await revs('applications')).toEqual(expect.not.arrayContaining(['fin.capex']));
+    expect(await revs('projectManagement')).toEqual(expect.not.arrayContaining(['tech.effort']));
+    const signed = ws.domainReviews.find((r) => r.domain === 'security')!;
+    expect(signed.comment).toBeTruthy();
+  });
+
+  it('E4 has every sign-off carrying a comment, and the coordinator can send it to governance', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E4');
+    expect(ws.domainReviews.every((r) => r.status === 'signedOff' && !!r.comment)).toBe(true);
+    await runTransition(deps, person('bea-lin'), ws.id, { transitionId: 'toGovernance', governanceBodyId: 'eac', expectedVersion: ws.version });
+    expect((await deps.submissionReader.load(ws.id))!.stage).toBe('governance');
+  });
+
+  it('E5 was decided "Approved with conditions"', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E5');
+    expect(ws.answers['gov.decision']).toBe('approvedWithConditions');
+    expect(ws.answers['gov.conditions']).toBe(E5_CONDITIONS);
+    expect(ws.answers['gov.body']).toBe('eac');
+  });
+
+  it('E6 waits in triage with nothing routed', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E6');
+    expect(ws.stage).toBe('triage');
+    expect(ws.domainReviews).toEqual([]);
+  });
+
+  it('finishing E1 with the answers of §7.5 and sending it opens the five reviews', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E1');
+    const sam = person('sam-ortiz');
+    const saved = await saveAnswers(deps, sam, ws.id, { viewId: 'round1', answers: E1_FINISH_ANSWERS, expectedVersion: ws.version });
+    await runTransition(deps, sam, ws.id, { transitionId: 'submit', expectedVersion: saved.version });
+    const sent = (await deps.submissionReader.load(ws.id))!;
+    expect(sent.stage).toBe('domainReview');
+    expect(sent.reference).toBe('ITR-2026-0006');
+    expect(sent.domainReviews.map((r) => r.domain).sort()).toEqual([...E1_ROUTED_WHEN_SENT].sort());
+    expect(sent.domainReviews).toHaveLength(5);
+  });
+
+  it('a second run creates nothing', async () => {
+    const { deps } = await seeded();
+    const before = (await everyRequest(deps)).map((w) => [w.id, w.version]);
+    const again = await runSeed(deps, undefined, { profile: 'frontDoor' });
+    expect(again).toMatchObject({ freshStore: false, scenarios: [], bootstrap: { catalogCreated: [], published: [] } });
+    expect((await everyRequest(deps)).map((w) => [w.id, w.version])).toEqual(before);
+    expect(await deps.sponsors.list()).toHaveLength(SAMPLE_SPONSORS.length);
+  });
+
+  it('nothing is dated after the seed start by more than a few days', async () => {
+    const rt = await buildTestDeps({ bootstrap: false });
+    await runSeed(rt.deps, undefined, { profile: 'frontDoor', clockStart: '2026-10-11T12:00:00.000Z' });
+    const all = await everyRequest(rt.deps);
+    for (const w of all) expect(w.createdAt >= '2026-10-11T12:00:00.000Z' && w.createdAt < '2026-10-20T00:00:00.000Z', w.id).toBe(true);
+  });
+});
+
+describe('the classic profile is the default and is unchanged', () => {
+  it('with no profile, the nine types are bootstrapped as before and no example request exists', async () => {
+    const rt = await buildTestDeps({ bootstrap: false });
+    const report = await runSeed(rt.deps, []);
+    expect(report.bootstrap.published).toHaveLength(9);
+    expect((await rt.deps.definitions.listCatalog()).some((c) => c.id === 'itRequest')).toBe(false);
+  });
+});

@@ -58,6 +58,16 @@ describe('Home: request types come from GET /api/types', () => {
     expect(fake.calls.some((c) => c.path === '/types')).toBe(true);
   });
 
+  it('words the start button for any label: a label already ending in "request" does not get the word twice', async () => {
+    const type = (id: string, label: string, order: number) => ({ id, label, description: '', referencePrefix: id.slice(0, 3).toUpperCase(), order, publishedVersion: 1, startable: true, aiDraft: false });
+    fake.types = [type('itRequest', 'IT request', 1), type('innovation', 'Innovation', 2), type('facilities', 'Facilities', 3), type('hrCase', 'Staff request ', 4)];
+    renderApp('/');
+    for (const name of ['Start an IT request', 'Start an Innovation request', 'Start a Facilities request', 'Start a Staff request']) {
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('button', { name: /request request/ })).toBeNull();
+  });
+
   it('Start leads to the page where the way to begin is chosen', async () => {
     const user = userEvent.setup();
     const { router } = renderApp('/');

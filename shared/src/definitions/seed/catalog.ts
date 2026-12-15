@@ -72,3 +72,16 @@ export const REQUEST_TYPE_CATALOG: RequestType[] = [
     order: 9,
   }),
 ];
+
+// The single front door (ARCH-intelligent-routing §7.2). Not part of REQUEST_TYPE_CATALOG: it lives in FRONT_DOOR_SEED only.
+export const IT_REQUEST_TYPE_ID = 'itRequest';
+export const IT_REQUEST_REFERENCE_PREFIX = 'ITR';
+
+export const IT_REQUEST_TYPE: RequestType = {
+  id: IT_REQUEST_TYPE_ID,
+  label: 'IT request',
+  description: 'Start here for any request for IT work. Answer a few questions and we send it to the right IT teams.',
+  referencePrefix: IT_REQUEST_REFERENCE_PREFIX,
+  order: 0,
+  publishedVersion: 1,
+};

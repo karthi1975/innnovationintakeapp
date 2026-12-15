@@ -34,6 +34,8 @@ const useStyles = makeStyles({
 });
 
 const article = (word: string): string => (/^[aeiou]/i.test(word) ? 'an' : 'a');
+/** "Start an Innovation request", "Start an IT request": a label that already ends in "request" does not get the word twice. */
+const startLabelFor = (label: string): string => `Start ${article(label)} ${label}${/\brequest$/i.test(label.trim()) ? '' : ' request'}`;
 
 export function Home() {
   const styles = useStyles();
@@ -52,7 +54,7 @@ export function Home() {
     name: t.label,
     description: t.description,
     startable: t.startable,
-    startLabel: `Start ${article(t.label)} ${t.label} request`,
+    startLabel: startLabelFor(t.label.trim()),
   }));
 
   return (

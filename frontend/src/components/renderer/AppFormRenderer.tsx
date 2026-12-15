@@ -295,6 +295,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     statusOf,
     focusQuestion,
     checkRows: questions.map(rowOf),
+    answers: effective,
     contextRows,
     notice: <AppRevealNotice added={snap.added} kept={snap.kept} />,
     clearNotice,

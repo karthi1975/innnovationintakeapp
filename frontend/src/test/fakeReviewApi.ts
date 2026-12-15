@@ -26,6 +26,7 @@ export interface FakeReview {
   status: ReviewDisplayStatus;
   version: number;
   routedReason: string;
+  routedKind?: 'needed' | 'toCheck' | 'alsoNeeded' | 'changedByHand';
   reviewer?: string;
   comment?: string;
   signedOffAt?: string;
@@ -105,7 +106,7 @@ export class FakeReviewApi {
     return {
       submissionId: this.id, reference: this.reference, title: this.title, domain: r.domain, domainLabel: LABELS[r.domain] ?? r.domain,
       stage: { id: this.stage, label: STAGE_LABEL[this.stage] ?? this.stage }, version: r.version, requestVersion: this.version, status: r.status,
-      closed: !open, routedReason: r.routedReason, openedAt: '2026-12-01T09:00:00.000Z',
+      closed: !open, routedReason: r.routedReason, ...(r.routedKind ? { routedKind: r.routedKind } : {}), openedAt: '2026-12-01T09:00:00.000Z',
       ...(r.reviewer && (signed || r.status === 'stale') ? { signedOff: { by: r.reviewer, at: r.signedOffAt ?? '2026-12-02T09:00:00.000Z', ...(r.comment ? { comment: r.comment } : {}) } } : {}),
       ...(r.withdrawal ? { withdrawal: r.withdrawal } : {}),
       ...(r.assignee ? { assignee: r.assignee } : {}), assignedToMe: r.assignee?.oid === this.me.oid,

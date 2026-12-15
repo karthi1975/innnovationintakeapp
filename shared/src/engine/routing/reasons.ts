@@ -1,16 +1,23 @@
 // Plain-language reason text. Every phrase cites a question label (ARCH Dyn-5).
 import type { AnswerValue } from '../../definitions/types.ts';
 import type { ExplainLeaf } from '../condition/evaluate.ts';
+import type { DomainRoutingResult, TriggerKind } from './types.ts';
 
-export function formatValue(v: unknown): string {
+/** Option labels per question id, then per option id. */
+export type OptionLabels = ReadonlyMap<string, ReadonlyMap<string, string>>;
+
+const UNSURE = 'unsure';
+
+export function formatValue(v: unknown, opts?: ReadonlyMap<string, string>): string {
   if (v === undefined || v === null) return 'not answered';
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-  if (typeof v === 'number' || typeof v === 'string') return String(v);
+  if (typeof v === 'string') return opts?.get(v) ?? v;
+  if (typeof v === 'number') return String(v);
   if (typeof v === 'object') {
     const o = v as Partial<Record<string, unknown>> & AnswerValue;
     if ('amount' in o && typeof o.amount === 'number') return String(o.amount);
     if ('value' in o && typeof o.value === 'boolean') return o.value ? 'Yes' : 'No';
-    if ('selected' in o && Array.isArray(o.selected)) return o.selected.join(', ');
+    if ('selected' in o && Array.isArray(o.selected)) return o.selected.map((x) => (typeof x === 'string' ? (opts?.get(x) ?? x) : String(x))).join(', ');
     if ('displayName' in o && typeof o.displayName === 'string') return o.displayName;
   }
   return 'an unreadable value';
@@ -34,20 +41,68 @@ export function refLabel(leaf: ExplainLeaf, labels: ReadonlyMap<string, string>)
   return undefined;
 }
 
-/** One clause per leaf, e.g. `"Estimated hours" is 90 (rule: more than 80)`. */
-export function describeLeaf(leaf: ExplainLeaf, labels: ReadonlyMap<string, string>): string {
+function answerId(leaf: ExplainLeaf): string | undefined {
+  const ref = leaf.ref as { answer?: unknown } | undefined;
+  return typeof ref?.answer === 'string' ? ref.answer : undefined;
+}
+
+function selectedIds(v: unknown): readonly unknown[] | undefined {
+  if (typeof v !== 'object' || v === null || !('selected' in v)) return undefined;
+  const sel = (v as { selected: unknown }).selected;
+  return Array.isArray(sel) && sel.length > 0 ? sel : undefined;
+}
+
+/** True when the leaf's actual answer is Unsure; a multi-select counts only when every selected option is Unsure. */
+function isUnsureAnswer(actual: unknown): boolean {
+  const sel = selectedIds(actual);
+  return sel !== undefined ? sel.every((x) => x === UNSURE) : actual === UNSURE;
+}
+
+/** One clause per leaf, e.g. `"Estimated hours" is 90 (rule: more than 80)`. Option ids print as option labels. */
+export function describeLeaf(
+  leaf: ExplainLeaf,
+  labels: ReadonlyMap<string, string>,
+  optionLabels?: OptionLabels,
+): string {
   const name = refLabel(leaf, labels);
   if (name === undefined) return leaf.label ?? 'a rule condition';
   const quoted = `"${name}"`;
   if (leaf.result === 'unknown') return `${quoted} is not answered`;
+  const id = answerId(leaf);
+  const opts = id === undefined ? undefined : optionLabels?.get(id);
   const rule = OP_TEXT[leaf.op];
-  const operand = Array.isArray(leaf.operand) ? leaf.operand.join(', ') : formatValue(leaf.operand);
+  const operand = Array.isArray(leaf.operand)
+    ? leaf.operand.map((x) => formatValue(x, opts)).join(', ')
+    : formatValue(leaf.operand, opts);
   const tail = rule !== undefined ? ` (rule: ${rule} ${operand})` : '';
-  if (leaf.op === 'answered') return `${quoted} is ${leaf.result ? 'answered' : 'not answered'}`;
-  return `${quoted} is ${formatValue(leaf.actual)}${tail}`;
+  if (leaf.op === 'answered') {
+    // A multi-select answer names the selected option labels so the record shows what triggered the rule.
+    if (leaf.result && selectedIds(leaf.actual) !== undefined) return `${quoted} is ${formatValue(leaf.actual, opts)}`;
+    return `${quoted} is ${leaf.result ? 'answered' : 'not answered'}`;
+  }
+  return `${quoted} is ${formatValue(leaf.actual, opts)}${tail}`;
 }
 
-export function describeLeaves(leaves: readonly ExplainLeaf[], labels: ReadonlyMap<string, string>): string {
-  const parts = [...new Set(leaves.map((l) => describeLeaf(l, labels)))];
+export function describeLeaves(
+  leaves: readonly ExplainLeaf[],
+  labels: ReadonlyMap<string, string>,
+  optionLabels?: OptionLabels,
+): string {
+  const parts = [...new Set(leaves.map((l) => describeLeaf(l, labels, optionLabels)))];
   return parts.join('; ');
+}
+
+/**
+ * Why a routed domain was triggered (ADR-R9). Looks only at the rule's true leaves (`trace`):
+ * - `alsoNeeded`: the only true leaves read a derived fact (Project Management by count);
+ * - `toCheck`: every true answer leaf is an `unsure` answer;
+ * - `needed`: some true answer leaf is not `unsure`.
+ * Undefined when the rule did not route the domain (not routed, undetermined, manual).
+ */
+export function triggerKind(result: Pick<DomainRoutingResult, 'computed' | 'trace'>): TriggerKind | undefined {
+  if (result.computed !== 'routed') return undefined;
+  const trueLeaves = result.trace.filter((l) => l.result === true && l.ref !== undefined);
+  const answerLeaves = trueLeaves.filter((l) => answerId(l) !== undefined);
+  if (answerLeaves.length === 0) return trueLeaves.length > 0 ? 'alsoNeeded' : undefined;
+  return answerLeaves.every((l) => isUnsureAnswer(l.actual)) ? 'toCheck' : 'needed';
 }

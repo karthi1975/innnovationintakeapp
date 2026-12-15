@@ -19,9 +19,10 @@ import type { DefinitionResponse, SubmitterDefinition, TypeSummary } from '@inta
 import { INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
 import type { AiJobErrorCode, AiSuggestionResponse, DecideSuggestionsBatchRequest, DecideSuggestionsBatchResponse, SkippedSuggestion } from '@intake/shared/api/ai';
 import { aiErrorMessage } from '@intake/shared/api/ai';
-import type { AnswerValue } from '@intake/shared/definitions/types';
+import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import { isAnswered, isQuestionVisible, sameValue, validateAnswer, validateFollowUpAnswer, viewComplete } from '@intake/shared/engine/answers/index';
 import { AI_PROVENANCE_EDITED_LABEL, AI_PROVENANCE_LABEL, FOLLOW_UP_LABEL, type SubmitterView } from '@intake/shared/policy/project';
+import { projectDefinitionForSubmitter } from '@intake/shared/policy/projectDefinition';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { api } from '../services/api.ts';
 
@@ -70,7 +71,8 @@ export const COMPLETE_ROUND1: Record<string, AnswerValue> = {
 };
 
 /** The part of the definition a submitter is sent: the views they answer, those views' questions, the stage labels. */
-export function submitterDefinition(): SubmitterDefinition {
+export function submitterDefinition(def: Definition = INNOVATION_DEFINITION): SubmitterDefinition {
+  if (def !== INNOVATION_DEFINITION) return projectDefinitionForSubmitter(def); // the real projection, as the server sends it
   const views = INNOVATION_DEFINITION.views.filter((v) => ['round1', 'infoResponse'].includes(v.id));
   const ids = new Set(views.flatMap((v) => v.questionIds));
   return {
@@ -93,13 +95,14 @@ export interface FakeCall {
   body?: unknown;
 }
 
-const STAGES = INNOVATION_DEFINITION.workflow.stages;
 const TYPES: TypeSummary[] = [
   { id: 'innovation', label: 'Innovation', description: 'An idea for a new product, service or improvement.', referencePrefix: 'INN', order: 1, publishedVersion: 1, startable: true, aiDraft: true },
   { id: 'legal', label: 'Legal', description: '', referencePrefix: 'LGL', order: 4, publishedVersion: null, startable: false, aiDraft: false },
 ];
 
 export class FakeSubmissionApi {
+  /** The published definition the fake serves (as the submitter projection) and validates against; Innovation unless a test sets another. */
+  def: Definition = INNOVATION_DEFINITION;
   submissions = new Map<string, FakeSubmission>();
   calls: FakeCall[] = [];
   types: TypeSummary[] = TYPES;
@@ -138,12 +141,12 @@ export class FakeSubmissionApi {
 
   /** Seeds a draft owned by the signed-in person. */
   addDraft(answers: Record<string, AnswerValue> = {}, id = `s${this.nextId++}`): FakeSubmission {
-    const s: FakeSubmission = { id, typeId: 'innovation', version: 1, stage: 'draft', answers: { ...answers }, ownerName: this.me.name, updatedAt: new Date().toISOString() };
+    const s: FakeSubmission = { id, typeId: this.def.typeId, version: 1, stage: 'draft', answers: { ...answers }, ownerName: this.me.name, updatedAt: new Date().toISOString() };
     this.submissions.set(id, s);
     return s;
   }
   add(partial: Partial<FakeSubmission> & { id: string }): FakeSubmission {
-    const s: FakeSubmission = { typeId: 'innovation', version: 1, stage: 'draft', ownerName: this.me.name, updatedAt: new Date().toISOString(), ...partial, answers: { ...partial.answers } };
+    const s: FakeSubmission = { typeId: this.def.typeId, version: 1, stage: 'draft', ownerName: this.me.name, updatedAt: new Date().toISOString(), ...partial, answers: { ...partial.answers } };
     this.submissions.set(s.id, s);
     return s;
   }
@@ -164,7 +167,7 @@ export class FakeSubmissionApi {
   }
 
   private stageLabel(id: string): string {
-    return STAGES.find((s) => s.id === id)?.label ?? id;
+    return this.def.workflow.stages.find((s) => s.id === id)?.label ?? id;
   }
 
   /** One page of a list the way the server pages it: `limit`, an opaque `cursor` (here an offset), and a `total`. */
@@ -183,15 +186,15 @@ export class FakeSubmissionApi {
       id: s.id, typeId: s.typeId, ...(s.reference ? { reference: s.reference } : {}), title,
       stage: { id: s.stage, label: this.stageLabel(s.stage) },
       ...(s.assigneeName ? { assigneeName: s.assigneeName } : {}),
-      stageEnteredAt: s.updatedAt, updatedAt: s.updatedAt, definitionVersion: s.definitionVersion ?? INNOVATION_DEFINITION.version,
+      stageEnteredAt: s.updatedAt, updatedAt: s.updatedAt, definitionVersion: s.definitionVersion ?? this.def.version,
     };
   }
 
   response(s: FakeSubmission): SubmitterSubmissionResponse {
-    const stage = STAGES.find((x) => x.id === s.stage);
-    const flow = STAGES.filter((x) => x.kind !== 'terminal' || x.id === s.stage);
+    const stage = this.def.workflow.stages.find((x) => x.id === s.stage);
+    const flow = this.def.workflow.stages.filter((x) => x.kind !== 'terminal' || x.id === s.stage);
     const at = flow.findIndex((x) => x.id === s.stage);
-    const complete = viewComplete(INNOVATION_DEFINITION, 'round1', s.answers);
+    const complete = viewComplete(this.def, 'round1', s.answers);
     const view: SubmitterView = {
       id: s.id, ...(s.reference ? { reference: s.reference } : {}),
       title: typeof s.answers['basics.title'] === 'string' ? s.answers['basics.title'] : '',
@@ -219,7 +222,7 @@ export class FakeSubmissionApi {
         ? {
             decision: {
               answers: s.decision,
-              fields: INNOVATION_DEFINITION.questions
+              fields: this.def.questions
                 .filter((q) => q.id in s.decision!)
                 .map((q) => ({ id: q.id, label: q.label, ...(q.options ? { options: q.options.map((o) => ({ id: o.id, label: o.label })) } : {}) })),
             },
@@ -233,7 +236,7 @@ export class FakeSubmissionApi {
           ? [{ transitionId: 'respondInfo', label: 'Send my answers', allowed: typeof s.answers['info.response'] === 'string' && (s.followUps ?? []).every((f) => isAnswered(s.answers[f.id])), reasons: [], reason: 'none' }]
           : [];
     return {
-      audience: 'submitter', version: s.version, definitionVersion: s.definitionVersion ?? INNOVATION_DEFINITION.version,
+      audience: 'submitter', version: s.version, definitionVersion: s.definitionVersion ?? this.def.version,
       editableViewIds: s.stage === 'draft' ? ['round1'] : s.stage === 'moreInfo' ? ['round1', 'infoResponse'] : [],
       actions, view, decisionSeen: false,
     };
@@ -263,8 +266,8 @@ export class FakeSubmissionApi {
     if (method === 'GET' && path === '/types') return this.ok(config, { items: this.types });
     const def = /^\/types\/([^/]+)\/definitions\/(\d+)$/.exec(path);
     if (method === 'GET' && def) {
-      if (def[1] !== INNOVATION_DEFINITION.typeId || Number(def[2]) !== INNOVATION_DEFINITION.version) this.fail(config, 'NOT_FOUND', 'That was not found.');
-      const res: DefinitionResponse = { typeId: INNOVATION_DEFINITION.typeId, version: INNOVATION_DEFINITION.version, audience: 'submitter', definition: submitterDefinition() };
+      if (def[1] !== this.def.typeId || Number(def[2]) !== this.def.version) this.fail(config, 'NOT_FOUND', 'That was not found.');
+      const res: DefinitionResponse = { typeId: this.def.typeId, version: this.def.version, audience: 'submitter', definition: submitterDefinition(this.def) };
       return this.ok(config, res);
     }
 
@@ -316,7 +319,7 @@ export class FakeSubmissionApi {
         this.fail(config, 'INTERNAL', 'Something went wrong on our side.');
       }
       const req = body as SaveAnswersRequest;
-      const view = INNOVATION_DEFINITION.views.find((v) => v.id === req.viewId);
+      const view = this.def.views.find((v) => v.id === req.viewId);
       const fieldErrors: Record<string, string[]> = {};
       for (const [qid, value] of Object.entries(req.answers)) {
         const fu = sub.followUps?.find((f) => f.id === qid);
@@ -327,7 +330,7 @@ export class FakeSubmissionApi {
           }
           continue;
         }
-        const q = INNOVATION_DEFINITION.questions.find((x) => x.id === qid);
+        const q = this.def.questions.find((x) => x.id === qid);
         if (!q || !view?.questionIds.includes(qid)) fieldErrors[qid] = ['This question is not part of this form.'];
         else if (value !== null) {
           const r = validateAnswer(q, value);
@@ -361,7 +364,7 @@ export class FakeSubmissionApi {
       const from = sub.stage;
       if (req.transitionId === 'submit') {
         if (from !== 'draft') this.fail(config, 'WRONG_STAGE', 'This request has already been sent.');
-        const c = viewComplete(INNOVATION_DEFINITION, 'round1', sub.answers);
+        const c = viewComplete(this.def, 'round1', sub.answers);
         if (!c.complete) this.fail(config, 'REQUIREMENT_UNMET', 'Some questions still need an answer.', { blockedBy: c.missing.map((x) => x.message) });
         sub.stage = 'triage';
         sub.reference = `INN-2026-${String(this.nextReference++).padStart(4, '0')}`;
@@ -434,14 +437,14 @@ export class FakeSubmissionApi {
       if (d.decision === 'reject') { sg.status = 'rejected'; applied.push(sg); continue; }
       const typed = next[sg.questionId];
       if (typed !== undefined && !sameValue(typed, sg.proposedValue)) { skipped.push({ suggestionId: sg.id, reason: 'wouldOverwrite' }); seen.delete(sg.id); continue; }
-      const q = INNOVATION_DEFINITION.questions.find((x) => x.id === sg.questionId);
+      const q = this.def.questions.find((x) => x.id === sg.questionId);
       if (!q || !validateAnswer(q, sg.proposedValue).ok) { skipped.push({ suggestionId: sg.id, reason: 'invalid' }); continue; }
       next[sg.questionId] = sg.proposedValue;
       accepting.push(sg);
     }
     // A question that is hidden once the other accepted answers are applied is not filled.
     for (const sg of accepting) {
-      if (!isQuestionVisible(INNOVATION_DEFINITION, next, sg.questionId)) {
+      if (!isQuestionVisible(this.def, next, sg.questionId)) {
         skipped.push({ suggestionId: sg.id, reason: 'notVisible' });
         delete next[sg.questionId];
         continue;

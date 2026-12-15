@@ -48,29 +48,45 @@ function lintTransition(ctx: LintContext, t: Transition, path: string): void {
   for (const r of t.roles) {
     if (!ctx.isValidRole(r)) ctx.report('unknown-role', `The transition ${name} can be used by the role "${String(r)}", which does not exist.`, `${path}.roles`, entity);
   }
-  t.requires.forEach((req, i) => {
-    const keys = isObj(req) ? Object.keys(req) : [];
-    const kind = keys[0];
-    if (keys.length !== 1 || kind === undefined || !(REQUIREMENT_KINDS as readonly string[]).includes(kind)) {
-      ctx.report('unknown-requirement-kind', `The transition ${name} has a requirement the app does not support (${keys.join(', ') || 'empty'}).`, `${path}.requires[${i}]`, entity);
-      return;
-    }
-    if ('viewComplete' in req && !ctx.viewIds.has(req.viewComplete)) {
-      ctx.report('unknown-view', `The transition ${name} requires view "${req.viewComplete}" to be complete, but it does not exist.`, `${path}.requires[${i}].viewComplete`, entity);
-    }
-    if ('condition' in req) checkCondition(ctx, req.condition, { kind: 'workflow' }, `${path}.requires[${i}].condition`, entity);
-  });
+  for (const [bi, b] of (t.branches ?? []).entries()) {
+    if (!ctx.stageIds.has(b.to)) ctx.report('unknown-stage', `The transition ${name} has a branch to stage "${b.to}", which does not exist.`, `${path}.branches[${bi}].to`, entity);
+    b.requires.forEach((req, i) => lintRequirement(ctx, req, name, `${path}.branches[${bi}].requires[${i}]`, entity));
+  }
+  t.requires.forEach((req, i) => lintRequirement(ctx, req, name, `${path}.requires[${i}]`, entity));
   for (const [i, effect] of (t.effects ?? []).entries()) {
     if (!(TRANSITION_EFFECTS as readonly string[]).includes(effect)) {
       ctx.report('unknown-effect-kind', `The transition ${name} has the effect "${String(effect)}", which the app does not support.`, `${path}.effects[${i}]`, entity);
     }
   }
   if (t.effects?.includes('openDomainReviews') && typeof t.to === 'string') {
-    const target = ctx.def.workflow.stages.find((s) => s.id === t.to);
-    if (target && !target.signOffOpen) {
-      ctx.report('review-stage-sign-off', `The transition ${name} opens domain reviews, but its target stage "${target.label}" does not allow sign-off. Turn on sign-off for that stage.`, `${path}.to`, entity);
+    // A branch may lead away from the review stage on purpose (nothing routed), so only `to` and branches that
+    // require a routed domain are held to this.
+    // When a branch requires at least one routed domain, `to` is the fallback for "no domain routed": no review opens there, so it needs no sign-off.
+    const branchRequiresRouted = (t.branches ?? []).some((b) => b.requires.some((r) => 'minRoutedDomains' in r && r.minRoutedDomains >= 1));
+    const targets = [
+      ...(branchRequiresRouted ? [] : [{ id: t.to, at: `${path}.to` }]),
+      ...(t.branches ?? []).flatMap((b, i) => (b.requires.some((r) => 'minRoutedDomains' in r) ? [{ id: b.to, at: `${path}.branches[${i}].to` }] : [])),
+    ];
+    for (const { id, at } of targets) {
+      const target = ctx.def.workflow.stages.find((s) => s.id === id);
+      if (target && !target.signOffOpen) {
+        ctx.report('review-stage-sign-off', `The transition ${name} opens domain reviews, but its target stage "${target.label}" does not allow sign-off. Turn on sign-off for that stage.`, at, entity);
+      }
     }
   }
+}
+
+function lintRequirement(ctx: LintContext, req: Transition['requires'][number], name: string, path: string, entity: { kind: string; id: string }): void {
+  const keys = isObj(req) ? Object.keys(req) : [];
+  const kind = keys[0];
+  if (keys.length !== 1 || kind === undefined || !(REQUIREMENT_KINDS as readonly string[]).includes(kind)) {
+    ctx.report('unknown-requirement-kind', `The transition ${name} has a requirement the app does not support (${keys.join(', ') || 'empty'}).`, `${path}`, entity);
+    return;
+  }
+  if ('viewComplete' in req && !ctx.viewIds.has(req.viewComplete)) {
+    ctx.report('unknown-view', `The transition ${name} requires view "${req.viewComplete}" to be complete, but it does not exist.`, `${path}.viewComplete`, entity);
+  }
+  if ('condition' in req) checkCondition(ctx, req.condition, { kind: 'workflow' }, `${path}.condition`, entity);
 }
 
 function lintGraph(ctx: LintContext): void {
@@ -84,6 +100,7 @@ function lintGraph(ctx: LintContext): void {
   for (const t of transitions) {
     if (typeof t.to !== 'string') continue;
     for (const f of t.from) if (ids.has(f) && ids.has(t.to)) add(f, t.to);
+    for (const b of t.branches ?? []) for (const f of t.from) if (ids.has(f) && ids.has(b.to)) add(f, b.to);
   }
   // "back to previous stage": from X it returns to any stage that has a transition into X.
   for (const t of transitions) {

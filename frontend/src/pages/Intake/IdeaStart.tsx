@@ -7,6 +7,7 @@
 import { Text, makeStyles, tokens } from "@fluentui/react-components";
 import { density, textStyle } from "../../theme/density.ts";
 import { DocumentEdit20Regular, Sparkle20Regular } from "@fluentui/react-icons";
+import { useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
   AppButton,
@@ -63,6 +64,18 @@ export function IdeaStart() {
       },
     );
   };
+
+  // One front door: when the catalog lists a single type and it has only the one way in (no AI drafting), there is
+  // nothing to choose, so the draft is created and the questions open at once. Several types: the page shows as before.
+  const soleType = types.data?.length === 1 && type?.startable === true && !type.aiDraft;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!soleType || opened.current) return;
+    opened.current = true;
+    begin("edit");
+    // Runs once, when the catalog has loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [soleType]);
 
   if (types.isPending) return <Loading what="the request types" />;
   if (types.isError)

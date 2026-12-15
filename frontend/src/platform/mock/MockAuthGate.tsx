@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { MockBanner } from './MockBanner.tsx';
 import { PersonaPicker } from './PersonaPicker.tsx';
+import { personasFromServer, type ServerPersona } from './personas.ts';
 import { usePersonaStore } from './personaStore.ts';
+import { get } from '../../services/api.ts';
 
 /**
  * Shows the persona picker until someone is chosen. Switching person returns here, and every time the person
@@ -21,6 +23,19 @@ export function MockAuthGate({ children }: { children: ReactNode }) {
       }),
     [queryClient],
   );
+  // The people the server offers under its seed profile. When it cannot be read, the built-in list stays.
+  useEffect(() => {
+    let live = true;
+    get<{ items: ServerPersona[] }>('/local/personas')
+      .then((r) => {
+        const list = personasFromServer(r.items);
+        if (live && list) usePersonaStore.getState().setPersonas(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   useEffect(() => {
     if (!personaId) document.title = '[MOCK] Pick who to be';
   }, [personaId]);

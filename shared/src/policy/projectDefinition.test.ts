@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { doorBase } from '../lint/doorFixtures.ts';
 import { minimalDefinition } from '../lint/minimalDefinition.ts';
 import type { RequirementSettings } from '../definitions/doors.ts';
-import { INNOVATION_DEFINITION as DEF } from '../definitions/seed/index.ts';
+import { INNOVATION_DEFINITION as DEF, IT_REQUEST_DEFINITION as IT } from '../definitions/seed/index.ts';
 import { projectDefinitionForSubmitter, readsWholeDefinition } from './projectDefinition.ts';
 
 const submitterDef = projectDefinitionForSubmitter(DEF);
@@ -55,6 +55,52 @@ describe('projectDefinitionForSubmitter (D-28: the browser renders the version a
     const kept = new Set(again.views.map((v) => v.id));
     for (const v of again.views) for (const id of v.contextViewIds ?? []) expect(kept.has(id), `${v.id} -> ${id}`).toBe(true);
     expect(again.views.find((v) => v.id === 'infoResponse')!.contextViewIds).toEqual(['round1']);
+  });
+});
+
+describe('projectDefinitionForSubmitter: routing the requester sees', () => {
+  const itDef = projectDefinitionForSubmitter(IT);
+  const itText = JSON.stringify(itDef);
+
+  it('Innovation is unchanged: no domains, routing or workflow, and no other new key', () => {
+    expect(Object.keys(submitterDef).sort()).toEqual(['questions', 'sections', 'stages', 'typeId', 'version', 'views']);
+    for (const key of ['domains', 'routing', 'workflow']) expect(submitterDef).not.toHaveProperty(key);
+  });
+
+  it('never sends routing for a definition that has the coordinator confirm routing', () => {
+    expect(IT.workflow.routingConfirmation).toBe('none');
+    const confirmed = structuredClone(IT);
+    delete confirmed.workflow.routingConfirmation;
+    const p = projectDefinitionForSubmitter(confirmed);
+    for (const key of ['domains', 'routing', 'workflow']) expect(p).not.toHaveProperty(key);
+  });
+
+  it('the IT request carries the domains (id and label only), the rules and the one workflow setting', () => {
+    expect(itDef.workflow).toEqual({ routingConfirmation: 'none' });
+    expect(itDef.domains).toEqual(IT.domains.map((d) => ({ id: d.id, label: d.label })));
+    expect(itDef.routing!.rules.map((r) => r.domain)).toEqual(IT.routing.rules.map((r) => r.domain));
+    expect(itDef.routing!.derivedFacts).toEqual(IT.routing.derivedFacts);
+    for (const r of itDef.routing!.rules) expect(r, r.domain).not.toHaveProperty('source');
+  });
+
+  it('still omits transitions, stage details, rubrics, AI task settings, staff-only questions and door answers', () => {
+    expect(itDef.workflow).not.toHaveProperty('transitions');
+    expect(itDef.workflow).not.toHaveProperty('stages');
+    for (const key of ['rubrics', 'aiTasks', 'transitions', 'basedOnVersion']) expect(itDef, key).not.toHaveProperty(key);
+    const shown = new Set(itDef.questions.map((q) => q.id));
+    const visibleViews = new Set(itDef.views.map((v) => v.id));
+    for (const v of IT.views) if (!visibleViews.has(v.id)) for (const id of v.questionIds) if (!IT.views.some((o) => visibleViews.has(o.id) && o.questionIds.includes(id))) expect(shown.has(id), id).toBe(false);
+    for (const s of IT.workflow.stages) if (s.whatHappensNext !== '') expect(itText.includes(s.whatHappensNext), s.id).toBe(false);
+    for (const q of itDef.questions) expect(q, q.id).not.toHaveProperty('source');
+  });
+
+  it('every question or fact a routing rule reads is one the requester answers, or a derived fact', () => {
+    const refs = [...JSON.stringify(IT.routing.rules.map((r) => (r.mode === 'computed' ? r.when : r.factIds))).matchAll(/"answer":"([^"]+)"/g)].map((m) => m[1]!);
+    expect(refs.length).toBeGreaterThan(5);
+    const round1 = new Set(itDef.views.find((v) => v.id === 'round1')!.questionIds);
+    for (const id of new Set(refs)) expect(round1.has(id), id).toBe(true);
+    const facts = new Set(IT.routing.derivedFacts.map((f) => f.id));
+    for (const m of JSON.stringify(IT.routing.rules).matchAll(/"fact":"([^"]+)"/g)) expect(facts.has(m[1]!), m[1]).toBe(true);
   });
 });
 

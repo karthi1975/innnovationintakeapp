@@ -1,6 +1,6 @@
 // GET /api/types (ARCH "API surface"): the request-type catalog as the type picker needs it.
 import type { DocumentKind, DoorRequirement, RequirementSettings } from '../definitions/doors.ts';
-import type { Definition, Section, Stage, TypeId, Question, View } from '../definitions/types.ts';
+import type { Definition, Domain, DomainRouting, RoutingDefinition, Section, Stage, TypeId, Question, View } from '../definitions/types.ts';
 
 export interface TypeSummary {
   id: TypeId;
@@ -39,7 +39,19 @@ export interface SubmitterDefinition {
   doorRequirements?: SubmitterDoorRequirement[];
   /** Only the kinds of document those requirements use. */
   documentKinds?: DocumentKind[];
+  /**
+   * Only for a definition whose workflow says the requester's own answers route the request (`routingConfirmation: 'none'`),
+   * so the requester can be shown which answer triggered each domain: the domains (id and label only), the routing rules
+   * (no traceability notes) and that one workflow setting. Absent for every other definition.
+   */
+  domains?: Pick<Domain, 'id' | 'label'>[];
+  routing?: SubmitterRouting;
+  workflow?: { routingConfirmation: 'none' };
 }
+
+type StripSource<R> = R extends unknown ? Omit<R, 'source'> : never;
+/** The routing rules as a requester gets them: no traceability notes. */
+export type SubmitterRouting = Omit<RoutingDefinition, 'rules'> & { rules: StripSource<DomainRouting>[] };
 
 type StripRequirement<R> = R extends unknown ? Omit<R, 'source' | 'openQuestions' | 'settings'> & { settings: Pick<RequirementSettings, 'responsible' | 'submitterSees'> } : never;
 /** A door requirement as the submitter gets it: no traceability note, no open-question numbers, and only the two settings that concern them. */

@@ -2,6 +2,7 @@
 import type { DomainReviewDetail, ReviewActionState, ReviewDisplayStatus, ReviewPeerView } from '@intake/shared/api/review';
 import type { DoorsInput } from '@intake/shared/engine/doors/index';
 import type { Definition, DomainId } from '@intake/shared/definitions/types';
+import { triggerKind, type TriggerKind } from '@intake/shared/engine/routing/index';
 import { evaluateSignOff, signOffHash, evaluateWithdrawSignOff, type DomainReviewState, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { can } from '@intake/shared/policy/index';
 import type { AuthContext } from '@intake/shared/ports/models';
@@ -24,6 +25,18 @@ export function routedReason(def: Definition, ws: WorkflowSubmission, domain: Do
   const snap = ws.routing?.results.find((r) => r.domain === domain);
   if (snap) return snap.finalReason;
   return currentRouting(def, ws).results.find((r) => r.domain === domain)?.finalReason ?? '';
+}
+
+/**
+ * The trigger label for the reason above: a hand change, else `triggerKind` of the computed result. Only for
+ * types whose requester is not asked to confirm routing (the IT request): other types read exactly as before.
+ */
+export function routedKind(def: Definition, ws: WorkflowSubmission, domain: DomainId): TriggerKind | 'changedByHand' | undefined {
+  if (def.workflow?.routingConfirmation !== 'none') return undefined;
+  const result = ws.routing?.results.find((r) => r.domain === domain) ?? currentRouting(def, ws).results.find((r) => r.domain === domain);
+  if (!result) return undefined;
+  if (result.override) return 'changedByHand';
+  return triggerKind(result);
 }
 
 const reasonsOf = (d: { allowed: true } | { allowed: false; reasons: string[] }): ReviewActionState => (d.allowed ? { allowed: true, reasons: [] } : { allowed: false, reasons: d.reasons });
@@ -67,6 +80,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
       };
     });
   const stage = def.workflow.stages.find((s) => s.id === ws.stage);
+  const kind = routedKind(def, ws, domain);
   return {
     submissionId: ws.id,
     ...(ws.reference !== undefined ? { reference: ws.reference } : {}),
@@ -79,6 +93,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
     status: displayStatus(def, ws, review, doors?.input),
     closed: review.closedAt !== undefined,
     routedReason: routedReason(def, ws, domain),
+    ...(kind ? { routedKind: kind } : {}),
     openedAt: review.openedAt,
     ...(review.status === 'signedOff' && review.signedOffBy && review.signedOffAt
       ? { signedOff: { by: review.signedOffBy, at: review.signedOffAt, ...(review.comment ? { comment: review.comment } : {}) } }

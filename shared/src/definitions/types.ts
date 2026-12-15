@@ -329,12 +329,27 @@ export interface Transition {
   /** Slip guard; names the submission. */
   confirm?: string;
   effects?: TransitionEffect[];
+  /**
+   * Optional alternative targets. After the effects (so routing is computed), the first branch whose requirements all
+   * hold wins; when none does, the transition lands on `to`. Absent = `to` always.
+   */
+  branches?: TransitionBranch[];
+}
+
+export interface TransitionBranch {
+  requires: Requirement[];
+  to: StageId;
 }
 
 export interface WorkflowDefinition {
   initial: StageId;
   stages: Stage[];
   transitions: Transition[];
+  /**
+   * Whether an analyst must confirm routing before domain reviews open. Absent = 'required' (today's behaviour);
+   * 'none' = no confirmation block, the rules route on their own.
+   */
+  routingConfirmation?: 'required' | 'none';
 }
 
 // ── rubrics and AI tasks ──

@@ -6,7 +6,7 @@ import { border, pad, radius } from '../../components/common/styles.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { ROLE_LABEL, type Role } from '../types.ts';
-import { PERSONAS, type Persona } from './personas.ts';
+import type { Persona } from './personas.ts';
 import { usePersonaStore } from './personaStore.ts';
 
 const ROLES: readonly Role[] = ['submitter', 'ba', 'reviewer', 'admin'];
@@ -29,7 +29,7 @@ const PERSON_CAN: Readonly<Record<string, string>> = {
 
 /** One line on what this person can do, from their role and sample data. */
 const describe = (p: Persona): string =>
-  PERSON_CAN[p.id] ?? (p.role === 'reviewer' ? `Reviews ${p.domains.join(' and ')} requests.` : p.hint);
+  (p.fromServer ? p.hint : undefined) ?? PERSON_CAN[p.id] ?? (p.role === 'reviewer' ? `Reviews ${p.domains.join(' and ')} requests.` : p.hint);
 
 const useStyles = makeStyles({
   page: {
@@ -82,6 +82,7 @@ const useStyles = makeStyles({
 export function PersonaPicker() {
   const styles = useStyles();
   const select = usePersonaStore((s) => s.select);
+  const personas = usePersonaStore((s) => s.personas);
   return (
     <div className={styles.page}>
       <Text as="h1" className={styles.title}>
@@ -91,7 +92,7 @@ export function PersonaPicker() {
         Choose a person to act as. No password is asked because these people and requests are made up.
       </AppMessageBar>
       {ROLES.map((role) => {
-        const people = PERSONAS.filter((p) => p.role === role);
+        const people = personas.filter((p) => p.role === role);
         const headingId = `persona-role-${role}`;
         return (
           <section key={role} className={styles.group} aria-labelledby={headingId}>

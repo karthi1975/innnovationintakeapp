@@ -15,7 +15,7 @@ import { handleBlobRequest } from './blob/blobRoutes.ts';
 import type { DiskBlobStore } from './blob/DiskBlobStore.ts';
 import { handleControlsRequest, handlePathsRequest, handleStatusRequest } from './controls/routes.ts';
 import { createLocalControls, type LocalControls } from './controls/state.ts';
-import { loadLocalConfig } from './config.ts';
+import { loadLocalConfig, type SeedProfile } from './config.ts';
 import { buildLocalRuntime } from './deps.ts';
 import { installNetworkGuard, OPENAI_LOCAL_ENDPOINT } from './networkGuard.ts';
 import { personaListing } from './personas.ts';
@@ -35,6 +35,8 @@ export interface LocalServerOptions {
   controls?: LocalControls;
   /** Whether the AI key was found, as a yes or no for `/api/local/status`. Default: no. The key itself never reaches the server object. */
   aiKeyFound?: boolean;
+  /** Which people and which path list to offer. Default `classic` (today's lists); the local CLI passes the configured profile. */
+  profile?: SeedProfile;
 }
 
 function readBody(req: IncomingMessage): Promise<string | 'too-large'> {
@@ -83,7 +85,7 @@ export function createLocalServer(options: LocalServerOptions): Server {
         const method = (req.method ?? 'GET').toUpperCase();
 
         if (method === 'GET' && url.pathname === '/api/local/personas') {
-          return send(res, { statusCode: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify({ items: personaListing() }) });
+          return send(res, { statusCode: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify({ items: personaListing(options.profile) }) });
         }
 
         if (url.pathname.startsWith('/api/local/controls')) {
@@ -103,7 +105,7 @@ export function createLocalServer(options: LocalServerOptions): Server {
         if (url.pathname === '/api/local/paths') {
           const requestHeaders: Record<string, string | undefined> = {};
           for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
-          const result = await handlePathsRequest(options.deps, method, url.pathname, requestHeaders);
+          const result = await handlePathsRequest(options.deps, options.profile ?? 'classic', method, url.pathname, requestHeaders);
           if (result) return send(res, result);
         }
 
@@ -149,7 +151,7 @@ async function main(): Promise<void> {
   // Only the local DynamoDB endpoint and the pinned AI endpoint may be reached (ARCH "Network boundary").
   installNetworkGuard([config.dynamoAllowed, OPENAI_LOCAL_ENDPOINT]);
   const { deps, blobs, controls, scanner, aiKeyFound } = buildLocalRuntime(config);
-  const server = createLocalServer({ deps, port: config.port, blobs, controls, aiKeyFound });
+  const server = createLocalServer({ deps, port: config.port, blobs, controls, aiKeyFound, profile: config.seedProfile });
   await listen(server, config.port, config.host);
   console.log(`Local API listening on http://${config.host}:${config.port} (table ${config.table} at ${config.dynamoEndpoint})`);
   const stop = (): void => {

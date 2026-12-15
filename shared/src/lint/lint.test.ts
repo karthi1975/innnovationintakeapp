@@ -59,6 +59,7 @@ const cases: Case[] = [
   { rule: 'unknown-domain', mutate: (d) => void (d.rubrics[0]!.domain = 'dX') },
   { rule: 'unknown-fact', mutate: (d) => void (loose(d)['routing'].rules[0].when = { gt: [{ fact: 'routing.nope' }, 1] }) },
   { rule: 'unknown-rubric', mutate: (d) => void (d.aiTasks[0]!.rubricId = 'r9') },
+  { rule: 'unknown-stage', mutate: (d) => void (d.workflow.transitions[0]!.branches = [{ requires: [], to: 'nowhere' }]) },
   { rule: 'unknown-role', mutate: (d) => void (d.workflow.transitions[0]!.roles = ['wizard' as never]) },
   { rule: 'unknown-operator', mutate: (d) => void (q(d, 'q.detail').visibleWhen = { xor: [] } as never) },
   { rule: 'condition-type-mismatch', mutate: (d) => void (q(d, 'q.detail').visibleWhen = { gt: [{ answer: 'q.flag' }, 3] }) },

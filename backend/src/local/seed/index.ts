@@ -2,9 +2,11 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 
 // The seed runner: bootstraps the definitions, checks the personas, and (only into an empty store)
 // runs the scenario files. Safe to run on every start.
-import { bootstrapDefinitions, type BootstrapResult } from '../../usecases/admin/bootstrap.ts';
+import { bootstrapDefinitions, FRONT_DOOR_SEED, type BootstrapResult } from '../../usecases/admin/bootstrap.ts';
 import type { HandlerDeps } from '../../http/types.ts';
+import type { SeedProfile } from '../config.ts';
 import { PERSONAS, type PersonaRecord } from '../personas.ts';
+import { frontDoorScenario } from './frontDoor/examples.ts';
 import type { SeedScenario } from './scenario.ts';
 import { ensureSampleDoors } from './sampleDoors.ts';
 import { ensureSampleDraft } from './sampleDraft.ts';
@@ -40,12 +42,19 @@ export interface SeedOptions {
   clockStart?: string;
   /** Publish the labelled SAMPLE set-up of IT-domain requirements (local run only, into an empty store). Off by default, so existing callers are unchanged. */
   sampleSetup?: boolean;
+  /**
+   * `classic` (the default, so every existing caller is unchanged) seeds today's types and scenarios. `frontDoor` seeds only the
+   * IT request type, the sample sponsors and the six example requests (ARCH-intelligent-routing §7.5); the `scenarios` argument,
+   * the sample set-up and the sample draft are not used under it.
+   */
+  profile?: SeedProfile;
 }
 
 export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenario[] = SCENARIOS, options: SeedOptions = {}): Promise<SeedReport> {
   const freshStore = (await deps.definitions.listCatalog()).length === 0;
-  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore });
   checkPersonas(PERSONAS);
+  if (options.profile === 'frontDoor') return runFrontDoorSeed(deps, freshStore, options);
+  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore });
   const ran: string[] = [];
   let sampleSetup = false;
   if (freshStore) {
@@ -77,4 +86,17 @@ export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenari
   }
   const sampleDraftCreated = await ensureSampleDraft(deps, { onCleanDraft: sampleSetup });
   return { freshStore, bootstrap, personas: PERSONAS.length, scenarios: ran, sampleDraftCreated, sampleSetup };
+}
+
+/** The front-door profile: one request type, the approved sample sponsors, and the six example requests. No deactivated sponsor, no sample draft, no sample set-up. */
+async function runFrontDoorSeed(deps: HandlerDeps, freshStore: boolean, options: SeedOptions): Promise<SeedReport> {
+  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore }, FRONT_DOOR_SEED);
+  const ran: string[] = [];
+  if (freshStore) {
+    // The sponsors have a clock of their own, as in the classic seed, so the examples start at the date they were given.
+    await ensureSampleSponsors(deps, new SteppedClock(options.clockStart));
+    await frontDoorScenario.run({ deps, clock: new SteppedClock(options.clockStart), personas: PERSONAS });
+    ran.push(frontDoorScenario.name);
+  }
+  return { freshStore, bootstrap, personas: PERSONAS.length, scenarios: ran, sampleDraftCreated: false, sampleSetup: false };
 }

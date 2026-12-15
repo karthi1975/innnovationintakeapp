@@ -1,7 +1,7 @@
 // What a person who is not staff may read of a published definition (D-28: the browser renders the version a
 // request is pinned to). Built field by field, like the submitter projection: nothing is copied by spreading a
 // whole definition, so a part added to `Definition` later stays hidden from submitters until someone shows it.
-import type { SubmitterDefinition, SubmitterDoorRequirement } from '../api/types.ts';
+import type { SubmitterDefinition, SubmitterDoorRequirement, SubmitterRouting } from '../api/types.ts';
 import type { DoorRequirement } from '../definitions/doors.ts';
 import type { Definition, Question } from '../definitions/types.ts';
 import type { AuthContext } from '../ports/models.ts';
@@ -51,7 +51,20 @@ export function projectDefinitionForSubmitter(def: Definition): SubmitterDefinit
     // Present only when there is something to show, so a definition with no door requirements projects exactly as before.
     ...(mine.length > 0 ? { doorRequirements: mine.map(forSubmitter) } : {}),
     ...(kinds.length > 0 ? { documentKinds: structuredClone(kinds) } : {}),
+    // Only when the requester's own answers route the request: they are shown which answer triggered each domain.
+    ...(def.workflow.routingConfirmation === 'none'
+      ? {
+          domains: def.domains.map((d) => ({ id: d.id, label: d.label })),
+          routing: routingForSubmitter(def.routing),
+          workflow: { routingConfirmation: 'none' as const },
+        }
+      : {}),
   };
+}
+
+function routingForSubmitter(routing: Definition['routing']): SubmitterRouting {
+  const { rules, ...rest } = structuredClone(routing);
+  return { ...rest, rules: rules.map(({ source: _source, ...r }) => (void _source, r)) as SubmitterRouting['rules'] };
 }
 
 function forSubmitter(r: DoorRequirement): SubmitterDoorRequirement {

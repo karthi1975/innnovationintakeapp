@@ -3,7 +3,14 @@
 //   - each catalog entry that is missing is created (with no published version);
 //   - a type that has seed content and no published version is linted, then published as version 1.
 // Safe to run twice, and safe if two runs overlap (the loser's conflict means "already done").
-import { REQUEST_TYPE_CATALOG, INNOVATION_DEFINITION, DOMAIN_TYPE_DEFINITIONS, PUBLISH_ON_SEED } from '@intake/shared/definitions/seed/index';
+import {
+  REQUEST_TYPE_CATALOG,
+  INNOVATION_DEFINITION,
+  DOMAIN_TYPE_DEFINITIONS,
+  PUBLISH_ON_SEED,
+  IT_REQUEST_TYPE,
+  IT_REQUEST_DEFINITION,
+} from '@intake/shared/definitions/seed/index';
 import type { Definition, RequestType, TypeId } from '@intake/shared/definitions/types';
 import { runRoutingExamples } from '@intake/shared/engine/routing/examples';
 import { lintDefinition } from '@intake/shared/lint/lint';
@@ -32,6 +39,15 @@ export const DEFAULT_SEED: BootstrapSeed = {
     // The domain types listed in PUBLISH_ON_SEED are published at version 1 too (ARCH-domain-request-types §5).
     ...Object.fromEntries(DOMAIN_TYPE_DEFINITIONS.filter((d) => PUBLISH_ON_SEED.includes(d.typeId)).map((d) => [d.typeId, d])),
   },
+};
+
+/**
+ * The front door (ARCH-intelligent-routing §7.1, ADR-R5): one catalog entry, "IT request", published at version 1. The local
+ * run uses it by default; `DEFAULT_SEED` is unchanged.
+ */
+export const FRONT_DOOR_SEED: BootstrapSeed = {
+  catalog: [IT_REQUEST_TYPE],
+  definitions: { [IT_REQUEST_DEFINITION.typeId]: IT_REQUEST_DEFINITION },
 };
 
 export interface BootstrapResult {

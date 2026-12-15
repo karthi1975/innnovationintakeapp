@@ -6,6 +6,33 @@ import { DOMAINS } from '../types.ts';
 export interface Persona extends CurrentUser {
   /** What sample data this person owns (shown beside the name). */
   hint: string;
+  /** True when the server sent this person (`GET /api/local/personas`): its hint is then shown as it is. */
+  fromServer?: true;
+}
+
+/** One person as `GET /api/local/personas` lists them. */
+export interface ServerPersona {
+  id: string;
+  name: string;
+  roles: string[];
+  hint: string;
+}
+
+const DOMAIN_OF_SERVER_ID: Record<string, Domain> = Object.fromEntries(
+  ([['security', 'Security'], ['compliance', 'Compliance'], ['legal', 'Legal'], ['architecture', 'Architecture'], ['data', 'Data'], ['applications', 'Applications/Portfolio'], ['innovation', 'Innovation'], ['ai', 'AI'], ['projectManagement', 'Project Management']] as const),
+);
+
+/** The picker's people from the server's list; null when the list is unusable (the built-in list then stays). */
+export function personasFromServer(items: readonly ServerPersona[]): Persona[] | null {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  const out: Persona[] = [];
+  for (const i of items) {
+    if (typeof i?.id !== 'string' || typeof i.name !== 'string' || !Array.isArray(i.roles)) return null;
+    const domains = i.roles.flatMap((r: string) => (r.startsWith('domain:') && DOMAIN_OF_SERVER_ID[r.slice(7)] ? [DOMAIN_OF_SERVER_ID[r.slice(7)] as Domain] : []));
+    const role = i.roles.includes('admin') ? 'admin' : i.roles.includes('ba') ? 'ba' : domains.length > 0 ? 'reviewer' : 'submitter';
+    out.push({ id: i.id, displayName: i.name, role, domains, hint: typeof i.hint === 'string' ? i.hint : '', fromServer: true });
+  }
+  return out;
 }
 
 /**

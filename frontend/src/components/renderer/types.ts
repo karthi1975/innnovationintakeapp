@@ -78,6 +78,8 @@ export interface LayoutContext {
   statusOf: (ids: readonly QuestionId[]) => SectionStatus;
   focusQuestion: (id: QuestionId) => void;
   checkRows: readonly CheckRow[];
+  /** The answers of the questions that are visible now (hidden answers left out), for what a screen adds to the check page. */
+  answers: Readonly<Record<QuestionId, AnswerValue | undefined>>;
   /** Earlier answers (view.contextViewIds) as read-only rows. */
   contextRows: readonly CheckRow[];
   /** The live region for reveals and kept answers. Render it once, where the person is looking. */

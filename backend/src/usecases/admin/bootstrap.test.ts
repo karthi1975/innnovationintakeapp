@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DOMAIN_TYPE_DEFINITIONS, INNOVATION_DEFINITION, PUBLISH_ON_SEED, REQUEST_TYPE_CATALOG } from '@intake/shared/definitions/seed/index';
+import { DOMAIN_TYPE_DEFINITIONS, INNOVATION_DEFINITION, IT_REQUEST_DEFINITION, IT_REQUEST_TYPE, PUBLISH_ON_SEED, REQUEST_TYPE_CATALOG } from '@intake/shared/definitions/seed/index';
 import { MemoryItemTable } from '../../../test/fakes/memoryItemTable.ts';
 import { SequenceIds, SteppedClock } from '../../../test/helpers/fakes.ts';
 import { TableDefinitionRepository } from '../../adapters/table/repositories/TableDefinitionRepository.ts';
-import { bootstrapDefinitions, SEED_ACTOR } from './bootstrap.ts';
+import { bootstrapDefinitions, DEFAULT_SEED, FRONT_DOOR_SEED, SEED_ACTOR } from './bootstrap.ts';
 
 const repo = (): { defs: TableDefinitionRepository; table: MemoryItemTable } => {
   const table = new MemoryItemTable();
@@ -74,5 +74,37 @@ describe('bootstrapDefinitions', () => {
     await Promise.all([bootstrapDefinitions({ definitions: defs, store: defs }), bootstrapDefinitions({ definitions: defs, store: defs })]);
     expect(await defs.listVersions('innovation')).toEqual([1]);
     expect((await defs.listCatalog()).map((c) => c.publishedVersion)).toEqual(Array(9).fill(1));
+  });
+});
+
+describe('FRONT_DOOR_SEED', () => {
+  it('on an empty store creates exactly one catalog entry and publishes itRequest version 1 by system:seed', async () => {
+    const { defs, table } = repo();
+    const r = await bootstrapDefinitions({ definitions: defs, store: defs }, FRONT_DOOR_SEED);
+    expect(r).toEqual({ catalogCreated: ['itRequest'], published: [{ typeId: 'itRequest', version: 1 }] });
+    expect((await defs.listCatalog()).map((c) => c.id)).toEqual(['itRequest']);
+    expect(await table.get({ pk: 'DEF#itRequest', sk: 'V#000001' })).toMatchObject({ publishedBy: SEED_ACTOR, version: 1 });
+    expect(await defs.listVersions('itRequest')).toEqual([1]);
+    const entry = await defs.getCatalogEntry('itRequest');
+    expect(entry).toMatchObject({ id: 'itRequest', label: 'IT request', referencePrefix: 'ITR', publishedVersion: 1 });
+    expect((await defs.getPublished('itRequest'))?.typeId).toBe('itRequest');
+    expect(await defs.getCatalogEntry('innovation')).toBeNull();
+  });
+
+  it('is idempotent', async () => {
+    const { defs } = repo();
+    await bootstrapDefinitions({ definitions: defs, store: defs }, FRONT_DOOR_SEED);
+    expect(await bootstrapDefinitions({ definitions: defs, store: defs }, FRONT_DOOR_SEED)).toEqual({ catalogCreated: [], published: [] });
+    expect(await defs.listVersions('itRequest')).toEqual([1]);
+  });
+
+  it('is made of the IT request type and definition only, and leaves DEFAULT_SEED as it was', () => {
+    expect(FRONT_DOOR_SEED.catalog).toEqual([IT_REQUEST_TYPE]);
+    expect(Object.keys(FRONT_DOOR_SEED.definitions)).toEqual(['itRequest']);
+    expect(FRONT_DOOR_SEED.definitions['itRequest']).toBe(IT_REQUEST_DEFINITION);
+    expect(DEFAULT_SEED.catalog).toBe(REQUEST_TYPE_CATALOG);
+    expect(DEFAULT_SEED.catalog).toHaveLength(9);
+    expect(Object.keys(DEFAULT_SEED.definitions).sort()).toEqual(['innovation', ...PUBLISH_ON_SEED].sort());
+    expect(DEFAULT_SEED.definitions['innovation']).toBe(INNOVATION_DEFINITION);
   });
 });

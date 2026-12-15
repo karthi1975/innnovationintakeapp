@@ -47,6 +47,13 @@ export function evaluateTransition(
   else if (sub.previousStage !== undefined) toStage = sub.previousStage;
   else return refuse('REQUIREMENT_UNMET', 'There is no earlier stage to go back to.');
 
+  // Branches are judged after the effects. Routing is derived from the answers (routingOf), so the submission as it
+  // stands gives the same routing that computeRouting will store.
+  if (t.branches !== undefined && typeof t.to === 'string') {
+    const hit = t.branches.find((b) => b.requires.every((r) => unmetReasons(def, sub, r, doors).length === 0));
+    if (hit) toStage = hit.to;
+  }
+
   const reasons = [...t.requires.flatMap((r) => unmetReasons(def, sub, r, doors)), ...(doors === undefined ? [] : gatingReasons(def, sub, doors, { transitionId: t.id }, opts))];
   if (reasons.length > 0) return refuse('REQUIREMENT_UNMET', ...reasons);
   if (t.reason === 'required' && (input.reason === undefined || input.reason.trim() === '')) {

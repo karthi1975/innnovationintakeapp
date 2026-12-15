@@ -6,8 +6,10 @@ import type { LocalStatusDto } from '@intake/shared/api/localControls';
 import { z } from 'zod';
 import { errorResponse } from '../../http/responses.ts';
 import type { HandlerDeps, HttpResult } from '../../http/types.ts';
+import type { SeedProfile } from '../config.ts';
 import { PERSONAS } from '../personas.ts';
 import { resolvePaths } from '../seed/paths/catalog.ts';
+import { resolveFrontDoorPaths } from '../seed/paths/frontDoorCatalog.ts';
 import { CONTROL_IDS, isControlId, isControlValue, type LocalControls } from './state.ts';
 
 export const CONTROLS_PATH = '/api/local/controls';
@@ -76,11 +78,12 @@ export async function handleStatusRequest(
 export const PATHS_PATH = '/api/local/paths';
 
 /**
- * `GET /api/local/paths`: the path catalog with each sample request resolved to its id (ARCH-local-mock 2.4). Needs a persona.
+ * `GET /api/local/paths`: the path catalog with each sample request resolved to its id (ARCH-local-mock 2.4). Under `frontDoor` it is the short list F01 to F10; under `classic`, P01 to P68. Needs a persona.
  * Returns null when the path is not the paths path (the caller carries on). Local only: not in the route manifest.
  */
 export async function handlePathsRequest(
   deps: Pick<HandlerDeps, 'authenticator' | 'submissionReader'>,
+  profile: SeedProfile,
   method: string,
   pathname: string,
   headers: Record<string, string | undefined>,
@@ -88,5 +91,5 @@ export async function handlePathsRequest(
   if (pathname !== PATHS_PATH) return null;
   if (method !== 'GET') return errorResponse('NOT_FOUND', 'That method is not available here.');
   if (!(await deps.authenticator.authenticate({ headers }))) return errorResponse('UNAUTHENTICATED', 'Choose a person to act as first.');
-  return json(await resolvePaths(deps, PERSONAS));
+  return json(profile === 'frontDoor' ? await resolveFrontDoorPaths(deps, PERSONAS) : await resolvePaths(deps, PERSONAS));
 }

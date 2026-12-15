@@ -15,6 +15,7 @@
 // request's version (`POST /api/submissions/{id}/transitions`, `TransitionRequest` in submissions.ts).
 import type { DoorRequirementView } from './doors.ts';
 import type { DomainId, StageId, TypeId } from '../definitions/types.ts';
+import type { TriggerKind } from '../engine/routing/types.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
 import type { CountedPagedResponse } from './common.ts';
 import type { MisrouteFlagView } from './workspace.ts';
@@ -119,6 +120,8 @@ export interface DomainReviewDetail {
   closed: boolean;
   /** Why this domain was routed, in words (D-48): shown first on the page. */
   routedReason: string;
+  /** The label for that reason: Needed, To check, Also needed, or changed by hand. Absent when the rule did not say. */
+  routedKind?: TriggerKind | 'changedByHand';
   openedAt: IsoTimestamp;
   signedOff?: { by: string; at: IsoTimestamp; comment?: string };
   /** The last withdrawal, shown until the next sign-off. */

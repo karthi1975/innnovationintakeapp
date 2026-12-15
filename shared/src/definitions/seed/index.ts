@@ -1,5 +1,5 @@
 // Seed content for bootstrapping an empty definition store (ADR-1). The store is the source of truth afterwards.
-export { REQUEST_TYPE_CATALOG, INNOVATION_TYPE_ID, INNOVATION_REFERENCE_PREFIX } from './catalog.ts';
+export { REQUEST_TYPE_CATALOG, INNOVATION_TYPE_ID, INNOVATION_REFERENCE_PREFIX, IT_REQUEST_TYPE, IT_REQUEST_TYPE_ID, IT_REQUEST_REFERENCE_PREFIX } from './catalog.ts';
 export { INNOVATION_DEFINITION } from './innovation.ts';
 export { BANK_QUESTIONS } from './bank.ts';
 export { BASICS_QUESTIONS, FACT_QUESTIONS, INFO_QUESTIONS, GOVERNANCE_QUESTIONS, SECTIONS } from './added.ts';
@@ -16,3 +16,17 @@ export {
   DOMAIN_TYPE_PURPOSES,
   domainTypeDescription,
 } from './domainTypes.ts';
+export { IT_REQUEST_DEFINITION, IT_REQUEST_QUESTIONS, IT_REQUEST_VIEWS, IT_REQUEST_WORKFLOW } from './itRequest.ts';
+export { IT_REQUEST_ROUTING, IT_REQUEST_DOMAINS, ROUTE } from './itRequestRouting.ts';
+export {
+  DOMAIN_SETS,
+  DOOR_QUESTIONS,
+  DOOR_REQUIREMENTS,
+  DOOR_VIEWS,
+  OPTIONAL_SECTION_ID,
+  doorRequirementId,
+  doorViewId,
+  type DomainSet,
+  type SetRow,
+  type Need,
+} from './itRequestDomainSets.ts';

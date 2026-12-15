@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
+import { IT_REQUEST_DEFINITION } from '@intake/shared/definitions/seed/index';
 import { renderApp } from '../../test/renderApp.tsx';
 
 let fake: FakeSubmissionApi;
@@ -508,5 +509,81 @@ describe('IntakeForm: the approved-sponsor rule uses the list (ARCH-approved-spo
     const done = await screen.findByRole('button', { name: 'Done, back to the questions' });
     expect(done).not.toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText(MESSAGE)).toBeNull();
+  });
+});
+
+describe('IntakeForm and Sent: where the request went', () => {
+  it('a type whose definition does not route by the requester\'s answers shows no routing block and the usual Send words', async () => {
+    fake.addDraft(COMPLETE_ROUND1, 'd1');
+    renderApp('/submissions/d1/edit');
+    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    expect(screen.queryByText('Where your request will go')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send to the intake team' })).toBeInTheDocument();
+  });
+
+  it('the Sent page names the IT domains the request went to', async () => {
+    fake.add({ id: 'p1', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1 });
+    const { router } = renderApp('/');
+    await act(() => router.navigate('/submissions/p1/sent', { state: { routedTo: ['Data', 'AI', 'Project Management'] } }));
+    expect(await screen.findByText('Your request was sent to 3 IT domains: Data, AI, Project Management. Each one works on its part at the same time.')).toBeInTheDocument();
+  });
+
+  it('the Sent page says so when one domain is routed (singular)', async () => {
+    fake.add({ id: 'p1', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1 });
+    const { router } = renderApp('/');
+    await act(() => router.navigate('/submissions/p1/sent', { state: { routedTo: ['Data'] } }));
+    expect(await screen.findByText(/Your request was sent to 1 IT domain: Data\./)).toBeInTheDocument();
+  });
+
+  it('the Sent page says the intake coordinator has it when no domain was routed', async () => {
+    fake.add({ id: 'p1', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1 });
+    const { router } = renderApp('/');
+    await act(() => router.navigate('/submissions/p1/sent', { state: { routedTo: [] } }));
+    expect(await screen.findByText(/No additional IT domain review is needed based on your answers\. Your request went to the intake coordinator/)).toBeInTheDocument();
+  });
+
+  it('the Sent page of a request without that information reads as before', async () => {
+    fake.add({ id: 'p1', stage: 'triage', reference: 'INN-2026-0001', answers: COMPLETE_ROUND1 });
+    renderApp('/submissions/p1/sent');
+    await screen.findByRole('heading', { level: 1, name: 'Your request was sent' });
+    expect(screen.queryByText(/IT domain/)).toBeNull();
+  });
+});
+
+
+describe('IntakeForm: the requester\'s routing summary for the IT request, through the projected definition', () => {
+  // The fake serves the submitter projection the server builds (projectDefinitionForSubmitter), not the full definition.
+  const IT_ANSWERS = {
+    'basics.title': 'Faster badge printing',
+    'strat.problem': 'New staff wait days for a badge.',
+    'basics.beneficiaries': 'New staff and the badge office.',
+    'basics.expectedOutcome': 'Badges ready on the first day.',
+    'basics.successMeasure': 'Share of badges ready on day one.',
+    'strat.sponsor': COMPLETE_ROUND1['strat.sponsor']!,
+    'route.existingService': 'yes',
+    'route.agreement': 'no',
+    'route.newDesign': 'no',
+    'route.nonPublicData': 'yes',
+    'basics.involvesPHI': false,
+    'route.application': 'no',
+    'route.newProduct': 'no',
+    'route.usesAI': 'unsure',
+    'route.effort': 'le80',
+  };
+
+  it('shows Data under Needed, AI under To check, and the Send button counts the routed domains', async () => {
+    fake.def = IT_REQUEST_DEFINITION;
+    fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    fake.addDraft(IT_ANSWERS, 'it1');
+    renderApp('/submissions/it1/review');
+    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    const group = (name: RegExp) => screen.getByRole('region', { name });
+    const needed = await screen.findByRole('region', { name: /^Needed/ });
+    expect(within(needed).getByText('Data')).toBeInTheDocument();
+    expect(within(needed).queryByText('AI')).toBeNull();
+    expect(within(group(/^To check/)).getByText('AI')).toBeInTheDocument();
+    expect(within(group(/^Also needed/)).getByText('Project Management')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send to 3 IT domains' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send to the intake team' })).toBeNull();
   });
 });

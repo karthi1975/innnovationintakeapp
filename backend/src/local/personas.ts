@@ -4,6 +4,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 // which sends the id in `X-Local-Persona`. All data here is synthetic.
 import { DOMAINS } from '@intake/shared/definitions/seed/routing';
 import type { AuthContext } from '@intake/shared/ports/models';
+import type { SeedProfile } from './config.ts';
 
 export interface PersonaRecord {
   /** The value of the `X-Local-Persona` header. */
@@ -53,9 +54,29 @@ export function findPersona(id: string): PersonaRecord | undefined {
   return PERSONAS.find((p) => p.id === id);
 }
 
+/** The 13 people the front-door profile offers (ARCH-intelligent-routing §7.5): 2 requesters, the coordinator, 9 domain teams, the admin. */
+const FRONT_DOOR_HINTS: Record<string, string> = {
+  'sam-ortiz': 'Requester A: has a draft, a request with the IT domains, and a decided one',
+  'jamie-doe': 'Requester B: has requests with the domains, one ready for governance, and one waiting with the coordinator',
+  'bea-lin': 'Intake coordinator: exceptions only',
+  'ada-park': 'Admin: records governance decisions and manages request types',
+};
+
+/** The people the mock sign-in offers under a profile. `classic` is every persona, unchanged. */
+export function personasFor(profile: SeedProfile): readonly PersonaRecord[] {
+  if (profile === 'classic') return PERSONAS;
+  const domainTeam = new Map(DOMAINS.map((d) => [reviewerId(d.id, d.label), d.label]));
+  return PERSONAS.flatMap((p): PersonaRecord[] => {
+    const fixed = FRONT_DOOR_HINTS[p.id];
+    if (fixed !== undefined) return [{ ...p, hint: fixed }];
+    const label = domainTeam.get(p.id);
+    return label !== undefined ? [{ ...p, hint: `${label} team: answers and signs off` }] : [];
+  });
+}
+
 /** What `GET /api/local/personas` returns. */
-export function personaListing(): { id: string; name: string; email: string; department?: string; roles: string[]; hint: string }[] {
-  return PERSONAS.map((p) => ({
+export function personaListing(profile: SeedProfile = 'classic'): { id: string; name: string; email: string; department?: string; roles: string[]; hint: string }[] {
+  return personasFor(profile).map((p) => ({
     id: p.id,
     name: p.auth.name,
     email: p.auth.email,

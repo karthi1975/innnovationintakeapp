@@ -16,8 +16,8 @@ const pending = (r: DomainRoutingResult): boolean => r.final === null;
 
 function decisionText(d: RoutingDecision, kind: 'override' | 'decision', who: string, routed: boolean): string {
   const verb = routed ? 'route to' : 'not route to';
-  const head = kind === 'override' ? `A BA overrode the rule and chose to ${verb}` : `A BA decided to ${verb}`;
-  return `${head} ${who}. Reason: ${d.reason}`;
+  const head = kind === 'override' ? 'Changed by hand by the intake coordinator' : 'Decided by hand by the intake coordinator';
+  return `${head} (${verb} ${who}): ${d.reason}`;
 }
 
 function applyDecisions(r: DomainRoutingResult, input: RoutingInput): void {
@@ -45,12 +45,14 @@ function evaluateComputed(
   ctx: ConditionContext,
   labels: ReadonlyMap<string, string>,
   pendingLabels: readonly string[],
+  optionLabels: ReadonlyMap<string, ReadonlyMap<string, string>>,
 ): void {
   const e = explain(rule.when, ctx);
   base.trace = e.leaves;
   const evidence = describeLeaves(
     e.result === UNKNOWN ? e.leaves.filter((l) => l.result === UNKNOWN) : e.leaves,
     labels,
+    optionLabels,
   );
   if (e.result === UNKNOWN) {
     const missing = new Set<string>();
@@ -83,7 +85,11 @@ function factCount(results: readonly DomainRoutingResult[]): { count: number; kn
 /** Compute routing for one submission. Never throws for any answers. */
 export function computeRouting(def: RoutingDefinitionView, input: RoutingInput): RoutingResult {
   const labels = new Map<string, string>();
-  for (const q of def.questions) labels.set(q.id, q.label);
+  const optionLabels = new Map<string, ReadonlyMap<string, string>>();
+  for (const q of def.questions) {
+    labels.set(q.id, q.label);
+    if (q.options) optionLabels.set(q.id, new Map(q.options.map((o) => [o.id, o.label])));
+  }
   const domainLabels = new Map(def.domains.map((d) => [d.id, d.label]));
   const rules: readonly DomainRouting[] = def.routing.rules;
   const ctx: ConditionContext = { answers: input.answers };
@@ -114,7 +120,7 @@ export function computeRouting(def: RoutingDefinitionView, input: RoutingInput):
       r.notice = rule.notice;
       r.computed = 'awaitingDecision';
       r.reason = `${rule.notice} Facts to consider: ${facts.join('; ')}.`;
-    } else evaluateComputed(rule, r, ctx, labels, []);
+    } else evaluateComputed(rule, r, ctx, labels, [], optionLabels);
     applyDecisions(r, input);
   }
 
@@ -129,7 +135,7 @@ export function computeRouting(def: RoutingDefinitionView, input: RoutingInput):
   const ctx2: ConditionContext = { answers: input.answers, facts: facts as Record<string, Literal> };
   for (const { rule, r } of byRule) {
     if (rule.pass !== 2) continue;
-    if (rule.mode === 'computed') evaluateComputed(rule, r, ctx2, labels, pendingLabels);
+    if (rule.mode === 'computed') evaluateComputed(rule, r, ctx2, labels, pendingLabels, optionLabels);
     applyDecisions(r, input);
   }
 

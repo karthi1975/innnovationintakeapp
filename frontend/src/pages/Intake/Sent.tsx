@@ -42,7 +42,10 @@ export function Sent() {
   const navigate = useNavigate();
   const submission = useSubmission(id);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const reply = (location.state as { reply?: string } | null)?.reply;
+  const state = location.state as { reply?: string; routedTo?: string[] } | null;
+  const reply = state?.reply;
+  // Where it went, when the request's answers routed it: the IT domains, or the intake coordinator when none was needed.
+  const routedTo = state?.routedTo;
   usePageTitle(reply ? 'Your answers were sent' : 'Your request was sent');
   const ready = submission.data !== undefined;
   useEffect(() => {
@@ -62,6 +65,13 @@ export function Sent() {
     );
   }
   const who = v.assignee?.name ?? 'The intake team';
+  const domainNames = routedTo ?? (reply ? [] : v.domainReviews.map((r) => r.label));
+  const wentTo =
+    routedTo !== undefined && routedTo.length === 0 && !reply
+      ? 'No additional IT domain review is needed based on your answers. Your request went to the intake coordinator, who will tell you how it will be handled.'
+      : domainNames.length > 0
+        ? `Your request was sent to ${domainNames.length} IT ${domainNames.length === 1 ? 'domain' : 'domains'}: ${domainNames.join(', ')}. Each one works on its part at the same time.`
+        : null;
   return (
     <div className={styles.page}>
       <div className={styles.head}>
@@ -77,6 +87,7 @@ export function Sent() {
           <Text className={styles.referenceNumber}>{v.reference}</Text>
         </div>
       ) : null}
+      {wentTo ? <Text>{wentTo}</Text> : null}
       <AppStatusBlock
         label="Where your request is now"
         rows={[

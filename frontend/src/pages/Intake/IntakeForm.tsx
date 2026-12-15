@@ -8,8 +8,11 @@
  */
 import { makeStyles } from '@fluentui/react-components';
 import { useEffect, useMemo } from 'react';
+import type { Definition } from '@intake/shared/definitions/types';
+import { effectiveAnswers } from '@intake/shared/engine/answers/index';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
+import { checkPageRoutingFor, CheckPageRoutingContext, summarizeRouting, type RoutingPreviewDefinition } from '../../components/routing/index.ts';
 import { AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { SponsorFactsContext, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
@@ -18,11 +21,22 @@ import { useAiSuggestions, useDecideSuggestion } from '../../hooks/queries/useAi
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
-import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
+import type { SubmitterSubmissionResponse, TransitionResponse } from '@intake/shared/api/submissions';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { density } from '../../theme/density.ts';
 
 const ROUND1 = 'round1';
+
+/**
+ * The routing preview is shown only when the definition says the requester's answers route the request
+ * (`workflow.routingConfirmation: 'none'`) and carries the domains and rules to run the shared engine with.
+ * Behaviour follows the definition, never the type id.
+ */
+function routingPreviewOf(definition: PinnedDefinition): RoutingPreviewDefinition | undefined {
+  const d = definition as PinnedDefinition & Partial<Pick<Definition, 'domains' | 'routing'>> & { workflow?: Partial<Definition['workflow']> };
+  if (d.workflow?.routingConfirmation !== 'none' || d.domains === undefined || d.routing === undefined) return undefined;
+  return { domains: d.domains, routing: d.routing, questions: d.questions };
+}
 
 const useStyles = makeStyles({
   // Files sit under the form, in the form's own column.
@@ -77,6 +91,9 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
     if (!stepInAddress) setSearch({ step: String(start + 1) }, { replace: true });
   }, [stepInAddress, start, setSearch]);
 
+  const preview = useMemo(() => (stage === 'draft' ? routingPreviewOf(definition) : undefined), [stage, definition]);
+  const checkRouting = useMemo(() => (preview ? checkPageRoutingFor(preview) : null), [preview]);
+
   if (!editable) {
     return (
       <AppMessageBar intent="info" title="This request can no longer be edited here.">
@@ -87,11 +104,19 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   }
 
   const drafting = stage === 'draft';
+  // Where the request went, for the confirmation page: the names of the routed IT domains (none: the intake coordinator).
+  const routedNames = (res: TransitionResponse): string[] | undefined => {
+    if (!preview || res.submission.audience !== 'submitter') return undefined;
+    const sent = res.submission;
+    const data = summarizeRouting(preview, effectiveAnswers(preview, answersOf(sent.view.answers)));
+    return [...data.needed, ...data.toCheck, ...data.alsoNeeded].map((l) => l.label);
+  };
   const aiEntry = offersAi && view?.layout.kind === 'paged' && view.layout.aiEntry === 'freeText';
 
   return (
     <>
       <SponsorFactsContext.Provider value={sponsorFacts}>
+      <CheckPageRoutingContext.Provider value={checkRouting}>
       <SubmissionForm
         submission={submission}
         definition={definition}
@@ -105,12 +130,16 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
         modeSwitch={drafting && aiEntry ? { label: 'Describe it and let AI draft the answers instead', to: `/submissions/${id}/describe` } : undefined}
         finish={
           drafting
-            ? { kind: 'transition', transitionId: 'submit', label: 'Send to the intake team', onDone: (res) => void navigate(`/submissions/${res.submission.audience === 'submitter' ? res.submission.view.id : id}/sent`) }
+            ? { kind: 'transition', transitionId: 'submit', label: 'Send to the intake team', onDone: (res) => {
+                  const routedTo = routedNames(res);
+                  void navigate(`/submissions/${res.submission.audience === 'submitter' ? res.submission.view.id : id}/sent`, routedTo ? { state: { routedTo } } : undefined);
+                } }
             : { kind: 'return', label: 'Done, back to the questions', onDone: () => void navigate(`/submissions/${id}/respond`) }
         }
         suggestions={suggestions.data ?? []}
         onDecide={(input) => decide.mutateAsync(input)}
       />
+      </CheckPageRoutingContext.Provider>
       </SponsorFactsContext.Provider>
       <div className={styles.files}>
         <AppFilesDisclosure

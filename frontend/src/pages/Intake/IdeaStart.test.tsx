@@ -83,6 +83,28 @@ describe('IdeaStart: two ways to begin (D-51)', () => {
     expect(screen.getByRole('button', { name: 'Start the questions' })).toBeInTheDocument();
   });
 
+  it('a catalog with exactly one type, with only the form way in, opens its questions without a choice', async () => {
+    fake.types = fake.types.filter((t) => t.id === 'innovation').map((t) => ({ ...t, aiDraft: false }));
+    renderApp('/new/innovation');
+    await screen.findByRole('textbox', { name: /short title/i });
+    expect(fake.calls.filter((c) => c.method === 'POST' && c.path === '/submissions')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Start the questions' })).not.toBeInTheDocument();
+  });
+
+  it('a catalog with exactly one type that offers AI drafting still lets the person choose', async () => {
+    fake.types = fake.types.filter((t) => t.id === 'innovation');
+    renderApp('/new/innovation');
+    expect(await screen.findByRole('button', { name: 'Describe my idea' })).toBeInTheDocument();
+    expect(fake.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
+  it('with several types the page waits for the person, as before', async () => {
+    fake.types = fake.types.map((t) => (t.id === 'innovation' ? { ...t, aiDraft: false } : t));
+    renderApp('/new/innovation');
+    expect(await screen.findByRole('button', { name: 'Start the questions' })).toBeInTheDocument();
+    expect(fake.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
+  });
+
   it('passes axe', async () => {
     const { container } = renderApp('/new/innovation');
     await screen.findByRole('heading', { level: 1, name: 'Start an Innovation request' });

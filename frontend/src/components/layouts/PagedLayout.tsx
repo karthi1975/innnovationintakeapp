@@ -14,11 +14,12 @@
  */
 import { makeStyles } from '@fluentui/react-components';
 import type { PagedLayout as PagedLayoutSpec, QuestionId } from '@intake/shared/definitions/types';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { density } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { FieldEmphasisContext } from '../fields/AppFieldFrame.tsx';
 import { hasFreeText, PhiStatement, PhiStatementContext } from '../fields/PhiCaption.tsx';
+import { CheckPageRoutingContext } from '../routing/CheckPageRoutingContext.ts';
 import { AppStepBar, type StepBarStep } from '../layout/AppStepBar.tsx';
 import { AppCheckAnswers } from '../renderer/AppCheckAnswers.tsx';
 import { AppErrorSummary } from '../renderer/AppErrorSummary.tsx';
@@ -38,6 +39,7 @@ const SINGLE_LINE_TYPES: ReadonlySet<string> = new Set(['text', 'number', 'email
 function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpec }) {
   const styles = useStyles();
   const uid = useId();
+  const checkExtra = useContext(CheckPageRoutingContext);
   const chunks = pagedChunks(ctx.questions, layout.chunkBy);
   const total = chunks.length;
   const controlled = ctx.page !== undefined;
@@ -91,6 +93,14 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
   useEffect(() => () => clearTimeout(enterWait.current), []);
 
   const chunkIndexOf = (id: QuestionId): number => chunks.findIndex((c) => c.some((q) => q.id === id));
+  /** "Change" on the check page: to the question, and Continue comes straight back here. */
+  const changeAnswer = (id: QuestionId): void => {
+    const i = chunkIndexOf(id);
+    if (i >= 0) {
+      setReturnToCheck(true);
+      go(i, id);
+    }
+  };
 
   /** Saves what is typed; false keeps the person here (the save failed and says so). */
   const settle = async (): Promise<boolean> => {
@@ -179,23 +189,20 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
       <AppStepBar steps={steps} label={`${ctx.view.title}: steps`} onSelect={(i) => void jump(i)} />
       {holding && review ? <span role="status">Saving before moving on…</span> : null}
       {review ? (
+        <>
+        {checkExtra ? <checkExtra.Block answers={ctx.answers} onChange={changeAnswer} /> : null}
         <AppCheckAnswers
           rows={ctx.checkRows}
           missing={missing}
           phiWarning={ctx.phiWarning}
           headingRef={headingRef}
-          onChange={(id) => {
-            const i = chunkIndexOf(id);
-            if (i >= 0) {
-              setReturnToCheck(true);
-              go(i, id);
-            }
-          }}
+          onChange={changeAnswer}
           onSend={ctx.onSubmit}
-          sendLabel={ctx.submitLabel ?? 'Send'}
+          sendLabel={checkExtra?.sendLabel(ctx.answers) ?? ctx.submitLabel ?? 'Send'}
           onBack={total > 0 ? () => go(total - 1) : undefined}
           onSaveForLater={ctx.onSaveForLater}
         />
+        </>
       ) : (
         <>
           <AppErrorSummary ref={summaryRef} errors={shownErrors} onSelect={ctx.focusQuestion} />
