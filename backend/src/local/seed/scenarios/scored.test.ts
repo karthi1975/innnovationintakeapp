@@ -5,7 +5,8 @@ import { PERSONAS, personaOid } from '../../personas.ts';
 import { runSeed } from '../index.ts';
 import { SteppedClock } from '../steppedClock.ts';
 import { SCENARIOS } from './index.ts';
-import { BA_TRIAGE_ASSIGNED, BA_TRIAGE_UNASSIGNED } from './ba.ts';
+import { BA_TRIAGE_UNASSIGNED } from './ba.ts';
+import { PAGING_ASSIGNED } from './paging.ts';
 import { REVIEW_AWAITING, REVIEW_DECIDED_CONDITIONS, REVIEW_GOVERNANCE } from './review.ts';
 
 // The seed has no model, so this scenario writes the drafts a finished job leaves and confirms some of them through the real
@@ -52,7 +53,8 @@ describe('scored seed scenario (T23)', () => {
     const a = (await call('followUps.list', 'bea-lin', { params: { id: unassigned } })).body;
     expect(a.proposals).toHaveLength(3);
     expect(a.followUps).toEqual([]);
-    const assigned = await idOf('sam-ortiz', BA_TRIAGE_ASSIGNED.title);
+    // D-66: the request that carries the approved question is the one path P11 opens (Prior-authorization status board moved on to governance).
+    const assigned = await idOf(PAGING_ASSIGNED.by, PAGING_ASSIGNED.title);
     const b = (await call('followUps.list', 'bea-lin', { params: { id: assigned } })).body;
     expect(b.proposals).toHaveLength(1);
     expect(b.followUps).toEqual([expect.objectContaining({ status: 'approved', approvedBy: 'Bea Lin' })]);

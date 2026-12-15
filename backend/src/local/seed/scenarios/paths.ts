@@ -8,7 +8,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 //   staleSignOff   Lost-and-found log               Security signed, then the answers changed: the sign-off is out of date
 //   approved       Badge reader for the supply room Decided Approved; the IRQ is tracked on after the decision
 //   deferred       Meeting room booking screens     Decided Deferred
-//   noAgreement    Supply reorder dashboard         no agreement: HECVAT not needed; EDW and IRQ block the sign-offs
+//   noAgreement    Supply reorder dashboard         no agreement: HECVAT not needed; EDW (two required answers left) and IRQ block the sign-offs
 //   vendorHecvat   Vendor scheduling app            signed by Security and Legal; no HECVAT, so governance is refused
 //   hecvatResultMissing Vendor appointment kiosk  HECVAT attached and clean, signed off, but its result is not recorded: governance is refused
 //   vendorFile     Vendor invoice portal            holds the clean sample HECVAT, to download and to score
@@ -94,10 +94,12 @@ export const pathsScenario: SeedScenario = {
       await d.decide(id, 'deferred');
     });
 
-    // Supply reorder dashboard: Data and Security routed, nothing answered at the doors.
+    // Supply reorder dashboard: Data and Security routed. The IRQ is not started. One of the three required EDW intake questions is
+    // answered, so the Data reviewer types two answers (P28), not three.
     await next(R.noAgreement, async (id) => {
       await d.toAssessment(id, { ...SECURITY_ONLY, 'fact.newNonPublicDataAccess': true });
       await d.toDomains(id);
+      await d.doorAnswers(id, 'data.edwIntake', { 'door.customerLocation': 'internal' }, d.reviewer('data'));
     });
 
     // Vendor scheduling app: signed by Security and Legal, no HECVAT yet, so governance is refused until one is attached.

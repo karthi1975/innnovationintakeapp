@@ -3,13 +3,15 @@ import type { LocalPathsDto } from '@intake/shared/api/localControls';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildTestDeps, type TestRuntime } from '../../../../test/helpers/deps.ts';
 import { listDomainQueue } from '../../../usecases/review/index.ts';
+import { getRoutingPreview, getWorkspaceView } from '../../../usecases/workspace/index.ts';
+import { NOT_CONFIRMED } from '../../../usecases/workspace/routingState.ts';
 import { getSubmission, runTransition } from '../../../usecases/submissions/index.ts';
 import { PERSONAS, personaOid } from '../../personas.ts';
 import { createLocalServer, listen } from '../../server.ts';
 import { runSeed } from '../index.ts';
 import { PATH_CATALOG } from '../paths/catalog.ts';
 import { seedClockStart, SteppedClock } from '../steppedClock.ts';
-import { DOMAIN_OF_TYPE, DOMAIN_REQUESTS, domainTypesScenario, type DomainRequestKey } from './domainTypes.ts';
+import { DOMAIN_OF_TYPE, DOMAIN_REQUESTS, domainTypesScenario, MET_FACTS, type DomainRequestKey } from './domainTypes.ts';
 
 const as = (id: string) => ({ ...PERSONAS.find((p) => p.id === id)!.auth });
 const OWNERS = ['sam-ortiz', 'jamie-doe', 'noor-haddad'];
@@ -32,14 +34,24 @@ beforeAll(async () => {
 }, 120_000);
 
 describe('sample requests of the eight domain types', () => {
-  it('every type has one request in triage with the analyst page not answered', async () => {
+  it('every type has one request in triage with the analyst page answered, marked answered, and the rule met; routing is left to confirm (D-66)', async () => {
     for (const typeId of TYPES) {
       const key = `${typeId}Triage` as DomainRequestKey;
       const r = await loadOf(key);
       expect(r.typeId, key).toBe(typeId);
       expect(r.stage, key).toBe('triage');
-      expect(Object.keys(r.answers).filter((q) => q.startsWith('fact.')), key).toEqual([]);
+      // The facts that meet the type's rule are answered; the page as a whole is marked answered (nothing is left as a private draft).
+      for (const [q, v] of Object.entries(MET_FACTS[typeId]!)) expect(r.answers[q], `${key} ${q}`).toEqual(v);
+      const workspace = await getWorkspaceView(rt.deps, as('bea-lin'), r.id);
+      expect(workspace.pendingPublish, key).toEqual([]);
+      expect(workspace.carried.filter((c) => c.status === 'suggested'), key).toEqual([]);
       expect(r.domainReviews, key).toEqual([]);
+      // Nothing but "Confirm routing" is left: the send is refused only because routing is not confirmed yet.
+      const view = await getSubmission(rt.deps, as('bea-lin'), r.id);
+      const send = view.actions.find((a) => a.transitionId === 'sendToDomains');
+      expect(send, key).toMatchObject({ allowed: false });
+      expect(send!.reasons, key).toEqual([NOT_CONFIRMED]);
+      expect((await getRoutingPreview(rt.deps, as('bea-lin'), r.id)).routedDomains, key).toContain(DOMAIN_OF_TYPE[typeId]);
     }
   });
 
@@ -67,7 +79,12 @@ describe('sample requests of the eight domain types', () => {
     const gov = await loadOf('legalGovernance');
     expect(gov.stage).toBe('governance');
     expect(gov.domainReviews).toEqual([expect.objectContaining({ domain: 'legal', status: 'signedOff' })]);
-    expect(gov.answers['gov.decision']).toBeUndefined();
+    // D-66: the decision answers are saved and marked answered, so "Record decision" is open; the seed does not record it.
+    expect(gov.answers).toMatchObject({ 'gov.body': 'dec', 'gov.decision': 'approved' });
+    expect(gov.answers['gov.date']).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const who of ['bea-lin', 'ada-park']) {
+      expect((await getSubmission(rt.deps, as(who), gov.id)).actions.find((a) => a.transitionId === 'recordDecision'), who).toMatchObject({ allowed: true });
+    }
     const decided = await loadOf('legalDecided');
     expect(decided.stage).toBe('decided');
     expect(decided.answers['gov.decision']).toBe('approved');

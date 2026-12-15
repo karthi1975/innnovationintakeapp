@@ -8,7 +8,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 //   REVIEW_GOVERNANCE (Jamie, governance): a draft summary waits for the analyst.
 //   REVIEW_DECIDED_CONDITIONS (Sam, decided): a confirmed summary, which Sam reads.
 //   BA_TRIAGE_UNASSIGNED (Jamie, triage): three proposed follow-up questions waiting for the analyst.
-//   BA_TRIAGE_ASSIGNED (Sam, triage): two proposals; the analyst approved one, which waits to be sent with "Ask for more information".
+//   PAGING_ASSIGNED (Sam, triage, assigned to the analyst): two proposals; the analyst approved one, which waits to be sent with "Ask for more information" (path P11).
 // Safe to run twice: a request that already has a draft of that kind is left alone.
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { AiJob, AiSuggestion } from '@intake/shared/ports/index';
@@ -18,7 +18,8 @@ import { loadSubmission, toAggregate } from '../../../usecases/submissions/acces
 import { decideDomainScore } from '../../../usecases/review/index.ts';
 import type { AiDeps } from '../../../usecases/ai/deps.ts';
 import type { SeedContext, SeedScenario } from '../scenario.ts';
-import { BA_TRIAGE_ASSIGNED, BA_TRIAGE_UNASSIGNED } from './ba.ts';
+import { BA_TRIAGE_UNASSIGNED } from './ba.ts';
+import { PAGING_ASSIGNED } from './paging.ts';
 import { REVIEW_AWAITING, REVIEW_DECIDED_CONDITIONS, REVIEW_GOVERNANCE } from './review.ts';
 
 const person = (ctx: SeedContext, id: string): AuthContext => {
@@ -132,12 +133,12 @@ export const scoredScenario: SeedScenario = {
         proposal('Who would keep the clinic list up to date?', 'longText', problem),
       ]);
     }
-    const assigned = await idOf('sam-ortiz', BA_TRIAGE_ASSIGNED.title);
+    const assigned = await idOf(PAGING_ASSIGNED.by, PAGING_ASSIGNED.title);
     if (assigned && !(await has(assigned, 'followUps'))) {
       const problem = await textOf(assigned, 'strat.problem');
       const [first] = await addDrafts(assigned, 'followUps', [
-        proposal('Which insurers do staff phone most often?', 'longText', problem, 'A short list is enough.'),
-        proposal('Would the board show anything about the patient, or only the authorization?', 'longText', problem),
+        proposal('Which supply rooms would try the reminders first?', 'longText', problem, 'A short list is enough.'),
+        proposal('Would the reminder go to one person or to a group?', 'longText', problem),
       ]);
       await decideFollowUp(deps, bea, assigned, first!, { decision: 'accept', expectedVersion: (await deps.submissionReader.load(assigned))!.version });
     }

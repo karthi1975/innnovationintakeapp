@@ -4,9 +4,10 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 // people, so a tester can be the analyst, a reviewer or the submitter on requests that already exist. It runs after the sample
 // set-up is published. Made-up, harmless content only; sponsors come from the approved sample list. No AI result is seeded.
 //
-//   every type     one request waiting for the analyst in triage (the analyst page is not answered yet)
+//   every type     one request waiting for the analyst in triage: the analyst page is answered and marked answered with the facts
+//                  that meet the type's rule, so the analyst only presses "Confirm routing" and "Send to domain review" (D-66)
 //                  one request routed and waiting for the type's reviewer in domainReview
-//   Legal          also one waiting in governance (signed off, decision not recorded) and one decided
+//   Legal          also one waiting in governance (signed off, the decision answers saved and marked, not recorded) and one decided
 //   Security       also one draft with a single required IRQ question left empty, so sending is refused and says why
 //   Compliance     also one in triage whose analyst page is answered but whose rule is not met: sending is refused until the
 //                  analyst overrides the routing with a reason
@@ -189,6 +190,12 @@ class DomainDriver {
     await runTransition(this.deps, this.bea, id, { transitionId: 'toGovernance', governanceBodyId: 'dec', expectedVersion: await this.version(id) });
   }
 
+  /** The decision answers saved and marked answered (the body is the one the request was sent to), without recording the decision. */
+  async saveDecision(id: string): Promise<void> {
+    const answers = { 'gov.body': 'dec', 'gov.decision': 'approved', 'gov.date': this.deps.clock.now().slice(0, 10) };
+    await this.save(this.bea, id, 'governanceDecision', answers);
+  }
+
   async decide(id: string, typeId: string): Promise<void> {
     const answers = syntheticAnswers(await this.definition(typeId), 'governanceDecision', { 'gov.decision': 'approved', 'gov.date': this.deps.clock.now().slice(0, 10) });
     await this.save(this.bea, id, 'governanceDecision', answers);
@@ -223,15 +230,19 @@ export const domainTypesScenario: SeedScenario = {
       [R.projectManagementTriage, R.projectManagementReview],
     ];
     for (const [triage, review] of pairs) {
-      await next(triage, async () => void (await d.submit(triage)));
+      await next(triage, async () => {
+        const id = await d.submit(triage);
+        await d.answerPage(id, triage.typeId, MET_FACTS[triage.typeId]!);
+      });
       await next(review, async () => void (await d.toDomainReview(review)));
     }
 
-    // Legal, further on: signed off and waiting for the decision; and decided.
+    // Legal, further on: signed off and waiting for the decision, whose answers are saved and marked but not recorded; and decided.
     await next(R.legalGovernance, async () => {
       const id = await d.toDomainReview(R.legalGovernance);
       await d.sign(id, 'legal');
       await d.toGovernance(id);
+      await d.saveDecision(id);
     });
     await next(R.legalDecided, async () => {
       const id = await d.toDomainReview(R.legalDecided);

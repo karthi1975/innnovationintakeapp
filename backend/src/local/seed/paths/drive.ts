@@ -1,7 +1,7 @@
 export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 
 // The steps a sample request goes through, each one a real use-case run as the person who would do it. Made-up content only.
-import type { AnswerValue } from '@intake/shared/definitions/types';
+import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { HandlerDeps } from '../../../http/types.ts';
 import { getDoors, issueDocument, recordElsewhere, saveDoorAnswers, updateExternalForm, waiveRequirement } from '../../../usecases/doors/index.ts';
@@ -53,6 +53,22 @@ export class PathDriver {
     return (await this.deps.submissionReader.listByUser(this.person(idea.by).oid, { limit: 200 })).items.some((i) => i.title === idea.title);
   }
 
+  /** The id of one of this person's requests, by title; undefined when there is none. */
+  async idOf(by: PathIdea['by'], title: string): Promise<string | undefined> {
+    let cursor: string | undefined;
+    do {
+      const page = await this.deps.submissionReader.listByUser(this.person(by).oid, { limit: 100, ...(cursor !== undefined ? { cursor } : {}) });
+      const hit = page.items.find((i) => i.title === title);
+      if (hit) return hit.id;
+      cursor = page.cursor;
+    } while (cursor !== undefined);
+    return undefined;
+  }
+
+  async stageOf(id: string): Promise<string> {
+    return (await this.deps.submissionReader.load(id))!.stage;
+  }
+
   async version(id: string): Promise<number> {
     return (await this.deps.submissionReader.load(id))!.version;
   }
@@ -74,13 +90,18 @@ export class PathDriver {
     return id;
   }
 
-  private async def() {
-    return (await this.deps.definitions.getPublished('innovation'))!;
+  /** The definition the request is on (a request keeps the version it was started on, so a v1 request is not read through v2). */
+  private async def(id: string): Promise<Definition> {
+    const ws = (await this.deps.submissionReader.load(id))!;
+    return (await this.deps.definitions.getPublished(ws.typeId, ws.definitionVersion))!;
   }
 
-  async baSave(id: string, viewId: string, skip: string[], over: Answers = {}): Promise<void> {
-    const def = await this.def();
-    await saveAnswers(this.deps, this.bea, id, { viewId, answers: syntheticAnswers(def, viewId, over, skip), commit: true, expectedVersion: await this.version(id) });
+  /** Valid made-up answers for a whole form, saved as the analyst. `commit` marks them answered (published to the submitter). The server takes at most 50 answers at a time. */
+  async baSave(id: string, viewId: string, skip: string[], over: Answers = {}, commit = true): Promise<void> {
+    const entries = Object.entries(syntheticAnswers(await this.def(id), viewId, over, skip));
+    for (let n = 0; n < entries.length; n += 50) {
+      await saveAnswers(this.deps, this.bea, id, { viewId, answers: Object.fromEntries(entries.slice(n, n + 50)), commit, expectedVersion: await this.version(id) });
+    }
   }
 
   async confirmView(id: string, viewId: string, keep: readonly string[] = []): Promise<string[]> {
@@ -90,11 +111,20 @@ export class PathDriver {
     return ids;
   }
 
-  /** The analyst takes the request, answers round 2 with these routing facts, and starts the assessment. */
-  async toAssessment(id: string, facts: Answers): Promise<void> {
+  /** The analyst takes the request and answers round 2 with these routing facts: carried answers confirmed, every other answer made up, all marked answered. */
+  async answerRound2(id: string, facts: Answers): Promise<void> {
     await assignRequest(this.deps, this.bea, id, { oid: this.bea.oid, expectedVersion: await this.version(id) });
     const carried = await this.confirmView(id, 'round2', Object.keys(facts));
     await this.baSave(id, 'round2', carried, facts);
+  }
+
+  /** The analyst takes the request, answers round 2 with these routing facts, and starts the assessment. */
+  async toAssessment(id: string, facts: Answers): Promise<void> {
+    await this.answerRound2(id, facts);
+    await this.startAssessment(id);
+  }
+
+  async startAssessment(id: string): Promise<void> {
     await runTransition(this.deps, this.bea, id, { transitionId: 'startAssessment', expectedVersion: await this.version(id) });
   }
 
@@ -109,10 +139,23 @@ export class PathDriver {
     await this.baSave(id, 'round3', carried3, over);
   }
 
-  async confirmAndSend(id: string): Promise<void> {
-    await decideRouting(this.deps, this.bea, id, 'innovation', { kind: 'manual', routed: false, reason: 'A service improvement, not a new product.', expectedVersion: await this.version(id) });
+  /** The hand decision on Innovation (the one domain no rule decides). */
+  async decideInnovation(id: string, routed: boolean, reason: string): Promise<void> {
+    await decideRouting(this.deps, this.bea, id, 'innovation', { kind: 'manual', routed, reason, expectedVersion: await this.version(id) });
+  }
+
+  async confirmRouting(id: string): Promise<void> {
     await confirmRouting(this.deps, this.bea, id, { expectedVersion: await this.version(id) });
+  }
+
+  async sendToDomains(id: string): Promise<void> {
     await runTransition(this.deps, this.bea, id, { transitionId: 'sendToDomains', expectedVersion: await this.version(id) });
+  }
+
+  async confirmAndSend(id: string): Promise<void> {
+    await this.decideInnovation(id, false, 'A service improvement, not a new product.');
+    await this.confirmRouting(id);
+    await this.sendToDomains(id);
   }
 
   /** A person with a domain role, one holding only that domain. */
@@ -122,19 +165,31 @@ export class PathDriver {
     return { ...p.auth, roles: [...p.auth.roles] };
   }
 
-  async sign(id: string, domain: string): Promise<void> {
+  async sign(id: string, domain: string, comment = `Looks fine from a ${domain} point of view.`): Promise<void> {
     const review = (await this.deps.submissionReader.load(id))!.domainReviews.find((r) => r.domain === domain)!;
-    await signOff(this.deps, this.reviewer(domain), id, domain, { comment: `Looks fine from a ${domain} point of view.`, expectedVersion: review.version ?? 0 });
+    await signOff(this.deps, this.reviewer(domain), id, domain, { comment, expectedVersion: review.version ?? 0 });
   }
 
-  async toGovernance(id: string): Promise<void> {
-    await runTransition(this.deps, this.bea, id, { transitionId: 'toGovernance', governanceBodyId: 'eac', expectedVersion: await this.version(id) });
+  async toGovernance(id: string, body = 'eac'): Promise<void> {
+    await runTransition(this.deps, this.bea, id, { transitionId: 'toGovernance', governanceBodyId: body, expectedVersion: await this.version(id) });
   }
 
   async decide(id: string, decision: 'approved' | 'deferred'): Promise<void> {
     const answers = { 'gov.decision': decision, 'gov.date': this.deps.clock.now().slice(0, 10) };
     await saveAnswers(this.deps, this.bea, id, { viewId: 'governanceDecision', answers, expectedVersion: await this.version(id) });
     await runTransition(this.deps, this.bea, id, { transitionId: 'recordDecision', expectedVersion: await this.version(id) });
+  }
+
+  /** The decision answers saved and marked answered, but not recorded: the request stays in governance and "Record decision" is open. */
+  async saveDecision(id: string, decision: 'approved' | 'deferred', body = 'eac'): Promise<void> {
+    const answers = { 'gov.body': body, 'gov.decision': decision, 'gov.date': this.deps.clock.now().slice(0, 10) };
+    await saveAnswers(this.deps, this.bea, id, { viewId: 'governanceDecision', answers, commit: true, expectedVersion: await this.version(id) });
+  }
+
+  /** The administrator takes the request herself. */
+  async assignToAdmin(id: string): Promise<void> {
+    const ada = this.person('ada-park');
+    await assignRequest(this.deps, ada, id, { oid: ada.oid, expectedVersion: await this.version(id) });
   }
 
   // ── doors ──
@@ -159,11 +214,11 @@ export class PathDriver {
     await recordElsewhere(this.deps, this.bea, id, requirementId, { location, reason, expectedVersion: await this.requirementVersion(id, this.bea, requirementId) });
   }
 
-  /** Door answers saved by the analyst and published at once. */
-  async doorAnswers(id: string, requirementId: string, answers: Answers): Promise<void> {
-    const overview = await getDoors(this.deps, this.bea, id);
+  /** Door answers saved (by the analyst unless another person is given) and published at once. */
+  async doorAnswers(id: string, requirementId: string, answers: Answers, who: AuthContext = this.bea): Promise<void> {
+    const overview = await getDoors(this.deps, who, id);
     const baseRevs = Object.fromEntries(Object.keys(answers).map((q) => [q, overview.answerRevs[q] ?? 0]));
-    await saveDoorAnswers(this.deps, this.bea, id, { requirementId, answers, baseRevs, commit: true });
+    await saveDoorAnswers(this.deps, who, id, { requirementId, answers, baseRevs, commit: true });
   }
 
   async issue(id: string, requirementId: string): Promise<void> {

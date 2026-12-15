@@ -4,6 +4,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 //   sam-ortiz: more drafts, triage requests, one waiting on his answer, one in assessment, one withdrawn and one
 //              disqualified, so "My requests" holds 14 or more across stages
 //   jamie-doe: the rest of the triage queue, so the Innovation triage queue holds 30 or more
+//   One of Sam's triage requests (PAGING_ASSIGNED) is already taken by the analyst, who saved part of round 2 privately (path P11).
 // Made by driving the real use-cases as the personas. Safe to run twice: a request whose title already exists for
 // that person is left alone.
 import type { AnswerValue } from '@intake/shared/definitions/types';
@@ -61,6 +62,9 @@ export const PAGING_IDEAS: readonly PagingIdea[] = [
   idea('jamie-doe', 'Courtesy call list for canceled visits', 'Patients with a canceled visit are not always called back.', 'A daily list of canceled visits for the clinic to call.', { involvesPHI: 'The clinic and the date of a canceled visit. Only the clinic staff making the calls would see it.' }),
   idea('jamie-doe', 'Charging station map', 'Staff carry device chargers between floors.', 'A map that shows where each charging station is.'),
 ];
+
+/** P11: this triage request is already assigned to the analyst, who saved the first few round 2 answers privately (not yet marked answered). */
+export const PAGING_ASSIGNED = { by: 'sam-ortiz', title: 'Supply par-level reminders' } as const;
 
 const sponsor: AnswerValue = sampleSponsorAnswer('morgan-ellis');
 
@@ -140,6 +144,16 @@ export const pagingScenario: SeedScenario = {
       const who = people[i.by];
       if (await has(who, i.title)) continue;
       await send(who, await start(who, round1(i)));
+    }
+
+    // P11: one of Sam's requests is already with the analyst, with part of round 2 saved as her private draft.
+    {
+      const mine = (await deps.submissionReader.listByUser(sam.oid, { limit: 200 })).items.find((i) => i.title === PAGING_ASSIGNED.title);
+      if (mine && (await deps.submissionReader.load(mine.id))!.assignee === undefined) {
+        await assignRequest(deps, bea, mine.id, { oid: bea.oid, expectedVersion: await version(mine.id) });
+        const partial = Object.fromEntries(Object.entries(syntheticAnswers(def, 'round2')).slice(0, 4));
+        await saveAnswers(deps, bea, mine.id, { viewId: 'round2', answers: partial, commit: false, expectedVersion: await version(mine.id) });
+      }
     }
 
     // Sam's other stages.
