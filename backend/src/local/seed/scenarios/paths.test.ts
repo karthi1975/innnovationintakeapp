@@ -236,13 +236,13 @@ describe('the sponsor paths (P39 to P41)', () => {
     expect(submit?.reasons.join(' ')).toContain('Riley Chen is no longer an approved sponsor. Choose another sponsor from the list.');
   });
 
-  it('the catalog holds 41 paths; P39 opens that draft for Sam, P40 opens the sponsor screen for Ada, P41 starts a request for Noor', async () => {
+  it('the catalog holds 62 paths; P39 opens that draft for Sam, P40 opens the sponsor screen for Ada, P41 starts a request for Noor', async () => {
     const server = createLocalServer({ deps: rt.deps, port: 0 });
     await listen(server, 0);
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
       const body = (await (await fetch(`${base}/api/local/paths`, { headers: { 'X-Local-Persona': 'sam-ortiz' } })).json()) as LocalPathsDto;
-      expect(body.items).toHaveLength(41);
+      expect(body.items).toHaveLength(62);
       const id = await idOf(PATH_DRAFT_SPONSOR_GONE.title);
       expect(body.items.find((i) => i.id === 'P39')).toMatchObject({ persona: { id: 'sam-ortiz' }, link: `/submissions/${id}/edit`, requestTitle: PATH_DRAFT_SPONSOR_GONE.title });
       expect(body.items.find((i) => i.id === 'P40')).toMatchObject({ persona: { id: 'ada-park' }, link: '/admin/sponsors' });

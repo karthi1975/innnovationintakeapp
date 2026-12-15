@@ -5,6 +5,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 import type { SeedScenario } from '../scenario.ts';
 import { attachmentsScenario } from './attachments.ts';
 import { baScenario } from './ba.ts';
+import { domainTypesScenario } from './domainTypes.ts';
 import { pagingScenario } from './paging.ts';
 import { pathsScenario } from './paths.ts';
 import { reviewScenario } from './review.ts';
@@ -14,4 +15,4 @@ import { submitterScenario } from './submitter.ts';
 export const SCENARIOS: readonly SeedScenario[] = [submitterScenario, baScenario, pagingScenario, reviewScenario, attachmentsScenario, scoredScenario];
 
 /** Run after the sample set-up is published (they need its door requirements), and only when it is on. */
-export const PATH_SCENARIOS: readonly SeedScenario[] = [pathsScenario];
+export const PATH_SCENARIOS: readonly SeedScenario[] = [pathsScenario, domainTypesScenario];

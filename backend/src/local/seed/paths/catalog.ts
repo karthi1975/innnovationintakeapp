@@ -7,12 +7,13 @@ import type { LocalPathDto, LocalPathsDto } from '@intake/shared/api/localContro
 import type { HandlerDeps } from '../../../http/types.ts';
 import type { PersonaRecord } from '../../personas.ts';
 import { BA_ASSESSMENT, BA_TRIAGE_ASSIGNED, BA_TRIAGE_UNASSIGNED } from '../scenarios/ba.ts';
+import { DOMAIN_OF_TYPE, DOMAIN_REQUESTS, type DomainIdea } from '../scenarios/domainTypes.ts';
 import { SAM_EXTRA } from '../scenarios/paging.ts';
 import { PATH_DRAFT_SPONSOR_GONE, PATH_REQUESTS } from '../scenarios/paths.ts';
 import { REVIEW_AWAITING, REVIEW_DECIDED_CONDITIONS, REVIEW_DECIDED_DECLINED, REVIEW_FLAGGED, REVIEW_GOVERNANCE, REVIEW_SIGNED } from '../scenarios/review.ts';
 import { JAMIE_AI_DRAFT, SAM_DRAFT, SAM_MORE_INFO } from '../scenarios/submitter.ts';
 
-type Screen = 'home' | 'newRequest' | 'edit' | 'respond' | 'detail' | 'workspace' | 'governance' | 'domain' | 'admin' | 'sponsors' | 'controls';
+type Screen = 'home' | 'newRequest' | 'edit' | 'respond' | 'detail' | 'workspace' | 'governance' | 'domain' | 'domainQueue' | 'admin' | 'sponsors' | 'controls';
 
 interface PathSpec {
   id: string;
@@ -22,6 +23,8 @@ interface PathSpec {
   screen: Screen;
   /** The sample request it opens: its title and who filed it. */
   request?: { title: string; owner: 'sam-ortiz' | 'jamie-doe' };
+  /** For the `domainQueue` screen: the request type whose queue opens. */
+  typeId?: string;
   /** For the `domain` screen. */
   domain?: string;
   note?: string;
@@ -29,7 +32,28 @@ interface PathSpec {
 
 const sam = (title: string) => ({ title, owner: 'sam-ortiz' as const });
 const jamie = (title: string) => ({ title, owner: 'jamie-doe' as const });
+const own = (i: DomainIdea) => ({ title: i.title, owner: i.by });
 const AI_KEY = 'Needs the AI key. Run the AI step first: no AI answer is stored in the sample data.';
+
+const D = DOMAIN_REQUESTS;
+
+/** One analyst path and one reviewer path for a type (the Legal, Security queue and EDW reviewer paths are written out above). */
+const TYPE_LABEL: Record<string, string> = { security: 'Security', compliance: 'Compliance', legal: 'Legal', architecture: 'Architecture', edw: 'EDW', applications: 'Applications Portfolio', ai: 'AI', projectManagement: 'Project Management' };
+const REVIEWER_OF: Record<string, string> = { security: 'reviewer-security', compliance: 'reviewer-compliance', architecture: 'reviewer-architecture', applications: 'reviewer-applications-portfolio', ai: 'reviewer-ai', projectManagement: 'reviewer-project-management' };
+const GENERIC: Array<[string, number, DomainIdea, DomainIdea | undefined]> = [
+  ['security', 50, D.securityTriage, D.securityReview],
+  ['compliance', 52, D.complianceTriage, D.complianceReview],
+  ['architecture', 54, D.architectureTriage, D.architectureReview],
+  ['applications', 56, D.applicationsTriage, D.applicationsReview],
+  ['ai', 58, D.aiTriage, D.aiReview],
+  ['projectManagement', 60, D.projectManagementTriage, D.projectManagementReview],
+  ['edw', 62, D.edwTriage, undefined],
+];
+const genericPaths = (): PathSpec[] =>
+  GENERIC.flatMap(([typeId, n, triage, review]): PathSpec[] => [
+    { id: `P${n}`, title: `Take a ${TYPE_LABEL[typeId]} request from triage: answer the page, confirm routing, send to the domain`, persona: 'bea-lin', screen: 'workspace', request: own(triage) },
+    ...(review ? [{ id: `P${n + 1}`, title: `Review a ${TYPE_LABEL[typeId]} request as its domain reviewer`, persona: REVIEWER_OF[typeId]!, screen: 'domain' as const, domain: DOMAIN_OF_TYPE[typeId]!, request: own(review) }] : []),
+  ]);
 
 export const PATH_CATALOG: readonly PathSpec[] = [
   { id: 'P01', title: 'Start a first request in Form mode', persona: 'noor-haddad', screen: 'newRequest', note: 'Noor has no requests, so everything starts blank.' },
@@ -73,6 +97,15 @@ export const PATH_CATALOG: readonly PathSpec[] = [
   { id: 'P39', title: 'Send a draft whose sponsor is no longer approved', persona: 'sam-ortiz', screen: 'edit', request: sam(PATH_DRAFT_SPONSOR_GONE.title), note: 'Riley Chen was on the approved list when this was saved. Choose another sponsor from the list, then send.' },
   { id: 'P40', title: 'Add, edit and make a sponsor inactive; set who submitters contact', persona: 'ada-park', screen: 'sponsors' },
   { id: 'P41', title: 'Your sponsor is not on the list: read what to do and save for later', persona: 'noor-haddad', screen: 'newRequest', note: 'At the sponsor question, type a name that is not on the list, for example "Taylor".' },
+  { id: 'P42', title: 'Take a Legal request from triage: answer the page, confirm routing, send to the domain', persona: 'bea-lin', screen: 'workspace', request: own(D.legalTriage), note: 'Answer "Is there an agreement (contract) involved?" with Yes so Legal is routed.' },
+  { id: 'P43', title: 'Send a request whose rule is not met, then override the routing with a reason', persona: 'bea-lin', screen: 'workspace', request: own(D.complianceNotMet), note: 'The Compliance page says the solution is not self hosted, so sending is refused until you override with a reason.' },
+  { id: 'P44', title: 'Sign off a Legal request as the Legal reviewer', persona: 'reviewer-legal', screen: 'domain', domain: 'legal', request: own(D.legalReview) },
+  { id: 'P45', title: 'Record the governance decision on a Legal request', persona: 'bea-lin', screen: 'governance', request: own(D.legalGovernance), note: 'Legal has already signed off.' },
+  { id: 'P46', title: 'Read a decided Legal request', persona: 'jamie-doe', screen: 'detail', request: own(D.legalDecided) },
+  { id: 'P47', title: 'Send a Security draft with one required question still empty', persona: 'jamie-doe', screen: 'edit', request: own(D.securityDraft), note: 'Sending says which question needs an answer. Answer it and send again.' },
+  { id: 'P48', title: 'Open the Security reviewer queue', persona: 'reviewer-security', screen: 'domainQueue', typeId: 'security', note: 'The Security request waiting for sign-off is "' + D.securityReview.title + '".' },
+  { id: 'P49', title: 'Review an EDW request as the Data reviewer', persona: 'reviewer-data', screen: 'domain', domain: 'data', request: own(D.edwReview), note: 'EDW requests are reviewed by the Data domain.' },
+  ...genericPaths(),
 ];
 
 function linkFor(spec: PathSpec, id: string | undefined): string {
@@ -99,6 +132,8 @@ function linkFor(spec: PathSpec, id: string | undefined): string {
       return `/submissions/${id}/governance`;
     case 'domain':
       return `/submissions/${id}/domains/${spec.domain}`;
+    case 'domainQueue':
+      return `/domains?type=${spec.typeId ?? 'innovation'}`;
   }
 }
 
