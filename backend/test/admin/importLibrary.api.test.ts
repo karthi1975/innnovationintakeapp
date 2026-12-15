@@ -8,16 +8,19 @@ beforeEach(async () => {
 });
 
 const importItem = (typeId: string, who: string | undefined, body: unknown) => w.call('admin.draft.importLibrary', who, { params: { typeId }, body });
+// A request type that is not published (the eight domain types are published on seed), built the same way an admin would.
+const NEW_TYPE = 'facilities';
 const buildEdw = async (): Promise<number> => {
+  ok(await w.call('admin.types.create', 'ada', { body: { id: NEW_TYPE, label: 'Facilities', description: 'Requests to Facilities.', referencePrefix: 'FAC' } }), 201);
   let revision = 0;
-  for (const edit of minimalEdits()) revision = ok(await w.call('admin.draft.edit', 'ada', { params: { typeId: 'edw' }, body: { baseRevision: revision, edit } })).body.draft.revision;
+  for (const edit of minimalEdits()) revision = ok(await w.call('admin.draft.edit', 'ada', { params: { typeId: NEW_TYPE }, body: { baseRevision: revision, edit } })).body.draft.revision;
   return revision;
 };
 
-describe('import as a view (the EDW request type)', () => {
+describe('import as a view (a new request type)', () => {
   it('request questions in the named view, no door requirement; after publish the type is startable and a submitter sees the questions', async () => {
     await buildEdw();
-    const r = ok(await importItem('edw', 'ada', { itemId: 'edw-intake', target: { kind: 'view', viewId: 'v1' } }));
+    const r = ok(await importItem(NEW_TYPE, 'ada', { itemId: 'edw-intake', target: { kind: 'view', viewId: 'v1' } }));
     expect(r.body.importedItemIds).toEqual(['door-shared', 'edw-intake']);
     const def = r.body.draft.definition;
     expect(def.doorRequirements ?? []).toEqual([]);
@@ -30,11 +33,11 @@ describe('import as a view (the EDW request type)', () => {
     expect(r.body.entities).toContain('question:door.needsData');
     for (const e of r.body.entities as string[]) expect(r.body.draft.entityRevs[e].rev).toBe(r.body.draft.revision);
 
-    expect((await w.call('submissions.create', 'sam', { body: { typeId: 'edw' } })).status).toBe(409);
-    ok(await w.call('admin.draft.publish', 'ada', { params: { typeId: 'edw' }, body: { baseRevision: r.body.draft.revision, acknowledgeWarnings: true } }));
-    const created = ok(await w.call('submissions.create', 'sam', { body: { typeId: 'edw' } }), 201);
-    expect(created.body.view.typeId).toBe('edw');
-    const shown = ok(await w.call('types.getDefinition', 'sam', { params: { typeId: 'edw', version: String(created.body.definitionVersion) } }));
+    expect((await w.call('submissions.create', 'sam', { body: { typeId: NEW_TYPE } })).status).toBe(409);
+    ok(await w.call('admin.draft.publish', 'ada', { params: { typeId: NEW_TYPE }, body: { baseRevision: r.body.draft.revision, acknowledgeWarnings: true } }));
+    const created = ok(await w.call('submissions.create', 'sam', { body: { typeId: NEW_TYPE } }), 201);
+    expect(created.body.view.typeId).toBe(NEW_TYPE);
+    const shown = ok(await w.call('types.getDefinition', 'sam', { params: { typeId: NEW_TYPE, version: String(created.body.definitionVersion) } }));
     const inView = shown.body.definition.views.find((v: { id: string }) => v.id === 'v1').questionIds as string[];
     const labels = inView.map((id) => shown.body.definition.questions.find((q: { id: string }) => q.id === id)?.label);
     expect(labels).toContain('Do you need data?');
@@ -42,15 +45,15 @@ describe('import as a view (the EDW request type)', () => {
 
   it('importing it again is 409 DUPLICATE and writes nothing; an unknown view is 404; an item without questions cannot go to a view', async () => {
     const revision = await buildEdw();
-    ok(await importItem('edw', 'ada', { itemId: 'edw-intake', target: { kind: 'view', viewId: 'v1' } }));
-    const before = (await w.call('admin.draft.get', 'ada', { params: { typeId: 'edw' } })).body.draft;
-    const again = await importItem('edw', 'ada', { itemId: 'edw-intake', target: { kind: 'view', viewId: 'v1' } });
+    ok(await importItem(NEW_TYPE, 'ada', { itemId: 'edw-intake', target: { kind: 'view', viewId: 'v1' } }));
+    const before = (await w.call('admin.draft.get', 'ada', { params: { typeId: NEW_TYPE } })).body.draft;
+    const again = await importItem(NEW_TYPE, 'ada', { itemId: 'edw-intake', target: { kind: 'view', viewId: 'v1' } });
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('DUPLICATE');
-    expect((await w.call('admin.draft.get', 'ada', { params: { typeId: 'edw' } })).body.draft.revision).toBe(before.revision);
+    expect((await w.call('admin.draft.get', 'ada', { params: { typeId: NEW_TYPE } })).body.draft.revision).toBe(before.revision);
     expect(before.revision).toBeGreaterThan(revision);
-    expect((await importItem('edw', 'ada', { itemId: 'lbc-fields', target: { kind: 'view', viewId: 'nope' } })).status).toBe(404);
-    expect((await importItem('edw', 'ada', { itemId: 'door-profiles', target: { kind: 'view', viewId: 'v1' } })).status).toBe(400);
+    expect((await importItem(NEW_TYPE, 'ada', { itemId: 'lbc-fields', target: { kind: 'view', viewId: 'nope' } })).status).toBe(404);
+    expect((await importItem(NEW_TYPE, 'ada', { itemId: 'door-profiles', target: { kind: 'view', viewId: 'v1' } })).status).toBe(400);
   });
 });
 
@@ -80,9 +83,9 @@ describe('import as a door (the Innovation type)', () => {
 
   it('lbc-fields as a view leaves out the inactive requirement; unknown item and type are 404', async () => {
     await buildEdw();
-    const r = ok(await importItem('edw', 'ada', { itemId: 'lbc-fields', target: { kind: 'view', viewId: 'v1' } }));
+    const r = ok(await importItem(NEW_TYPE, 'ada', { itemId: 'lbc-fields', target: { kind: 'view', viewId: 'v1' } }));
     expect((r.body.draft.definition.doorRequirements ?? []).length).toBe(0);
-    expect((await importItem('edw', 'ada', { itemId: 'nope', target: { kind: 'door' } })).status).toBe(404);
+    expect((await importItem(NEW_TYPE, 'ada', { itemId: 'nope', target: { kind: 'door' } })).status).toBe(404);
     expect((await importItem('nope', 'ada', { itemId: 'door-profiles', target: { kind: 'door' } })).status).toBe(404);
   });
 });

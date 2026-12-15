@@ -3,7 +3,7 @@ import { carriedValues, effectiveAnswers, isAnswered, viewComplete } from '../..
 import { explain, collectRefs } from '../../engine/condition/index.ts';
 import { CLOSED_FIELD_TYPES, OPERATOR_FIELD_TYPES, domainRole } from '../registries.ts';
 import type { AnswerValue, Condition, Question, Ref, Role } from '../types.ts';
-import { INNOVATION_DEFINITION as DEF, REQUEST_TYPE_CATALOG, ROUTING_FACT_IDS, STAGE_IDS } from './index.ts';
+import { INNOVATION_DEFINITION as DEF, PUBLISH_ON_SEED, REQUEST_TYPE_CATALOG, ROUTING_FACT_IDS, STAGE_IDS, domainTypeDescription } from './index.ts';
 import { SOURCE_QUESTIONS } from './sourceQuestions.fixture.ts';
 
 const byId = new Map<string, Question>(DEF.questions.map((q) => [q.id, q]));
@@ -12,7 +12,7 @@ const view = (id: string) => DEF.views.find((v) => v.id === id)!;
 const COMPUTED = DEF.routing.rules.filter((r) => r.mode === 'computed');
 
 describe('catalog', () => {
-  it('lists one type per domain (nine); only Innovation is published, with prefix INN', () => {
+  it('lists one type per domain (nine); Innovation and every PUBLISH_ON_SEED type are published, with prefix INN', () => {
     expect(REQUEST_TYPE_CATALOG.map((t) => t.id)).toEqual([
       'innovation', 'security', 'compliance', 'legal', 'architecture', 'edw', 'applications', 'ai', 'projectManagement',
     ]);
@@ -20,7 +20,14 @@ describe('catalog', () => {
     expect(REQUEST_TYPE_CATALOG.map((t) => t.referencePrefix)).toEqual(['INN', 'SEC', 'CMP', 'LGL', 'ARC', 'EDW', 'APP', 'AI', 'PM']);
     expect(new Set(REQUEST_TYPE_CATALOG.map((t) => t.referencePrefix)).size).toBe(9);
     expect(REQUEST_TYPE_CATALOG.map((t) => t.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(REQUEST_TYPE_CATALOG.filter((t) => t.publishedVersion !== null).map((t) => t.id)).toEqual(['innovation']);
+    expect(REQUEST_TYPE_CATALOG.filter((t) => t.publishedVersion !== null).map((t) => t.id)).toEqual(['innovation', ...PUBLISH_ON_SEED]);
+    for (const t of REQUEST_TYPE_CATALOG.slice(1)) {
+      expect(t.publishedVersion).toBe(PUBLISH_ON_SEED.includes(t.id) ? 1 : null);
+      expect(t.description).toBe(PUBLISH_ON_SEED.includes(t.id) ? domainTypeDescription(t.id) : 'Not available yet: the question set has not been supplied.');
+    }
+    expect(domainTypeDescription('legal')).toBe(
+      'Assesses legal risks, contracts, privacy, and policy implications. Draft question set from the reference documents, for feedback.',
+    );
     for (const t of REQUEST_TYPE_CATALOG) expect(t.referencePrefix).toMatch(/^[A-Z]{2,4}$/);
     expect(DEF.typeId).toBe('innovation');
     expect(DEF.version).toBe(1);

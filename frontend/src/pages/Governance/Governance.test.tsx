@@ -28,6 +28,19 @@ const open = async () => {
   return screen.findByRole('heading', { level: 1, name: /Governance: INN-2026-0007/ });
 };
 
+describe('after the decision', () => {
+  it('still shows each domain and its sign-off, as the decision closes the reviews', async () => {
+    sign('security');
+    sign('legal');
+    fake.stage = 'decided';
+    await open();
+    expect(await screen.findByText('Where each IT domain stands')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('No IT domain is reviewing this request.')).toBeNull());
+    expect(screen.getAllByText(/Security/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Legal/).length).toBeGreaterThan(0);
+  });
+});
+
 describe('governance is blocked until every IT domain has signed', () => {
   it('names who it waits for', async () => {
     await open();

@@ -145,7 +145,9 @@ describe('work queue', () => {
     expect(draft.body.error.fieldErrors).toHaveProperty('stage');
     expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'innovation', stage: 'nope' } })).status).toBe(400);
     expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'nope', stage: 'triage' } })).status).toBe(404);
-    expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'legal', stage: 'triage' } })).status).toBe(409);
+    // The eight domain types are published on seed, so the unpublished type is one added to the catalog here.
+    await w.rt.deps.definitionStore.putCatalogEntry({ id: 'facilities', label: 'Facilities', description: 'Not available yet.', referencePrefix: 'FAC', order: 10, publishedVersion: null, version: 1 }, null);
+    expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'facilities', stage: 'triage' } })).status).toBe(409);
     expect((await w.call('workspace.queue', 'bea', { params: { typeId: 'innovation', stage: 'triage' }, query: { limit: '0' } })).status).toBe(400);
   });
 

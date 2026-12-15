@@ -91,13 +91,13 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     }
    ],
    "submission": {
-    "id": "H0000000000000000000000003",
+    "id": "H000000000000000000000000B",
     "typeId": "innovation",
     "definitionVersion": 1,
     "reference": "INN-2026-0001",
     "stage": "domainReview",
     "previousStage": "assessment",
-    "stageEnteredAt": "2026-01-05T09:00:36.000Z",
+    "stageEnteredAt": "2026-01-05T09:00:44.000Z",
     "submitter": {
      "oid": "oid-sam",
      "name": "Sam Ortiz",
@@ -210,8 +210,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "ops.dr": "A made-up answer written for sample data. It describes no real person, system or patient."
     },
     "version": 11,
-    "createdAt": "2026-01-05T09:00:02.000Z",
-    "updatedAt": "2026-01-05T09:00:36.000Z",
+    "createdAt": "2026-01-05T09:00:10.000Z",
+    "updatedAt": "2026-01-05T09:00:44.000Z",
     "extra": {
      "routingConfirmation": {
       "answersHash": "8fce9564f86e8377c277611c2119828b18748ff7a989dd7c95195ba124cb69dd",
@@ -230,7 +230,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "oid": "oid-bea",
        "name": "Bea Lin"
       },
-      "at": "2026-01-05T09:00:33.000Z"
+      "at": "2026-01-05T09:00:41.000Z"
      }
     },
     "followUps": [],
@@ -239,42 +239,42 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "value": {
        "value": false
       },
-      "publishedAt": "2026-01-05T09:00:13.000Z",
+      "publishedAt": "2026-01-05T09:00:21.000Z",
       "by": "Bea Lin"
      },
      "strat.priorities": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "strat.problem": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "strat.category": {
       "value": "incremental",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "clin.quality": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "clin.safety": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "clin.patientExperience": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "clin.providerExperience": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.capex": {
@@ -282,7 +282,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "amount": 5000,
        "currency": "USD"
       },
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.opex": {
@@ -290,169 +290,169 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "amount": 5000,
        "currency": "USD"
       },
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.savings": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.revenue": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.commercialization": {
       "value": "external",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.costOfDelay": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.alternatives": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.integrations": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.archAlignment": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.scalability": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.techDebt": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.dataRequirements": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ux.workflowImpact": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ux.experience": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ux.behaviorChange": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ops.reliability": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ops.vendorLockIn": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.existingServiceScope": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.selfHosted": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.hasAgreement": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.existingSolution": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.requiresDesign": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.newNonPublicDataAccess": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.isApplication": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.hasIntegration": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.featureWorkOnUniversityApps": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.newProductInvention": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.healthSystemValue": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.externalAndInternal": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.marketPotential": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.usesAI": {
       "value": true,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.estimatedHours": {
       "value": 10,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "risk.aiReliance": {
       "value": {
        "value": false
       },
-      "publishedAt": "2026-01-05T09:00:24.000Z",
+      "publishedAt": "2026-01-05T09:00:32.000Z",
       "by": "Bea Lin"
      },
      "strat.regulatoryTrends": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "strat.areas": {
@@ -461,47 +461,47 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "it"
        ]
       },
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "strat.relativePriority": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "clin.evidence": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "clin.populationHealth": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "clin.equity": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "fin.roi": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "fin.unitEconomics": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "tech.effort": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "tech.maturity": {
       "value": "prototype",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "tech.infrastructure": {
@@ -510,112 +510,112 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "cloud"
        ]
       },
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.delivery": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.unprovenTech": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.performance": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.adverseOutcomes": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.misuse": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.adoptionResistance": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.changeMgmt": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.financial": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.riskClass": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.regulatory": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.dataClassification": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.legalComplexity": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.auditability": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.aiExplainability": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ux.training": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ux.adoptionLikelihood": {
       "value": "high",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ux.pilotData": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ops.support": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ops.ownership": {
       "value": "it",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ops.maintenance": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ops.dr": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      }
     },
@@ -625,14 +625,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "carriedFrom": false,
       "carriedFromQuestionId": "basics.involvesPHI",
       "confirmedBy": "Bea Lin",
-      "confirmedAt": "2026-01-05T09:00:13.000Z"
+      "confirmedAt": "2026-01-05T09:00:21.000Z"
      },
      "risk.aiReliance": {
       "source": "carriedConfirmed",
       "carriedFrom": false,
       "carriedFromQuestionId": "basics.usesAI",
       "confirmedBy": "Bea Lin",
-      "confirmedAt": "2026-01-05T09:00:24.000Z"
+      "confirmedAt": "2026-01-05T09:00:32.000Z"
      }
     },
     "routing": {
@@ -825,7 +825,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "routed": false,
         "reason": "Not a new product; a service improvement.",
         "by": "Bea Lin",
-        "at": "2026-01-05T09:00:30.000Z"
+        "at": "2026-01-05T09:00:38.000Z"
        }
       },
       {
@@ -878,14 +878,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "finalReason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))"
       }
      ],
-     "computedAt": "2026-01-05T09:00:36.000Z"
+     "computedAt": "2026-01-05T09:00:44.000Z"
     },
     "manualDecisions": {
      "innovation": {
       "routed": false,
       "reason": "Not a new product; a service improvement.",
       "by": "Bea Lin",
-      "at": "2026-01-05T09:00:30.000Z"
+      "at": "2026-01-05T09:00:38.000Z"
      }
     },
     "misrouteFlags": [],
@@ -893,19 +893,19 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      {
       "domain": "ai",
       "status": "awaiting",
-      "openedAt": "2026-01-05T09:00:36.000Z",
+      "openedAt": "2026-01-05T09:00:44.000Z",
       "version": 0
      },
      {
       "domain": "projectManagement",
       "status": "awaiting",
-      "openedAt": "2026-01-05T09:00:36.000Z",
+      "openedAt": "2026-01-05T09:00:44.000Z",
       "version": 0
      },
      {
       "domain": "security",
       "status": "awaiting",
-      "openedAt": "2026-01-05T09:00:36.000Z",
+      "openedAt": "2026-01-05T09:00:44.000Z",
       "version": 0
      }
     ]
@@ -952,7 +952,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     }
    ],
    "view": {
-    "id": "H0000000000000000000000003",
+    "id": "H000000000000000000000000B",
     "reference": "INN-2026-0001",
     "title": "Automated discharge reminders",
     "typeId": "innovation",
@@ -1334,16 +1334,16 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "attachments": [],
     "history": [
      {
-      "id": "H0000000000000000000000004",
-      "at": "2026-01-05T09:00:02.000Z",
+      "id": "H000000000000000000000000C",
+      "at": "2026-01-05T09:00:10.000Z",
       "actor": "Sam Ortiz",
       "action": "created",
       "label": "created",
       "toStage": "draft"
      },
      {
-      "id": "H0000000000000000000000006",
-      "at": "2026-01-05T09:00:08.000Z",
+      "id": "H000000000000000000000000E",
+      "at": "2026-01-05T09:00:16.000Z",
       "actor": "Sam Ortiz",
       "action": "submit",
       "label": "Send",
@@ -1351,8 +1351,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "toStage": "triage"
      },
      {
-      "id": "H0000000000000000000000009",
-      "at": "2026-01-05T09:00:19.000Z",
+      "id": "H000000000000000000000000H",
+      "at": "2026-01-05T09:00:27.000Z",
       "actor": "Bea Lin",
       "action": "startAssessment",
       "label": "Start assessment",
@@ -1360,8 +1360,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "toStage": "assessment"
      },
      {
-      "id": "H000000000000000000000000E",
-      "at": "2026-01-05T09:00:36.000Z",
+      "id": "H000000000000000000000000P",
+      "at": "2026-01-05T09:00:44.000Z",
       "actor": "Bea Lin",
       "action": "sendToDomains",
       "label": "Send to domain review",
@@ -1376,7 +1376,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
  "security review": {
   "status": 200,
   "body": {
-   "submissionId": "H0000000000000000000000003",
+   "submissionId": "H000000000000000000000000B",
    "reference": "INN-2026-0001",
    "title": "Automated discharge reminders",
    "domain": "security",
@@ -1390,7 +1390,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
    "status": "awaiting",
    "closed": false,
    "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
-   "openedAt": "2026-01-05T09:00:36.000Z",
+   "openedAt": "2026-01-05T09:00:44.000Z",
    "assignedToMe": false,
    "peers": [
     {
@@ -1435,7 +1435,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
  "ai review": {
   "status": 200,
   "body": {
-   "submissionId": "H0000000000000000000000003",
+   "submissionId": "H000000000000000000000000B",
    "reference": "INN-2026-0001",
    "title": "Automated discharge reminders",
    "domain": "ai",
@@ -1449,7 +1449,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
    "status": "awaiting",
    "closed": false,
    "routedReason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)",
-   "openedAt": "2026-01-05T09:00:36.000Z",
+   "openedAt": "2026-01-05T09:00:44.000Z",
    "assignedToMe": false,
    "peers": [
     {
@@ -1502,7 +1502,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
   "body": {
    "items": [
     {
-     "id": "H0000000000000000000000003",
+     "id": "H000000000000000000000000B",
      "typeId": "innovation",
      "reference": "INN-2026-0001",
      "title": "Automated discharge reminders",
@@ -1515,10 +1515,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "reviewStatus": "awaiting",
      "assignedToMe": false,
      "version": 0,
-     "openedAt": "2026-01-05T09:00:36.000Z",
+     "openedAt": "2026-01-05T09:00:44.000Z",
      "ageDays": 0,
      "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
-     "updatedAt": "2026-01-05T09:00:36.000Z"
+     "updatedAt": "2026-01-05T09:00:44.000Z"
     }
    ],
    "total": 1,
@@ -1553,7 +1553,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
   "status": 200,
   "body": {
    "review": {
-    "submissionId": "H0000000000000000000000003",
+    "submissionId": "H000000000000000000000000B",
     "reference": "INN-2026-0001",
     "title": "Automated discharge reminders",
     "domain": "security",
@@ -1567,7 +1567,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "status": "awaiting",
     "closed": false,
     "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
-    "openedAt": "2026-01-05T09:00:36.000Z",
+    "openedAt": "2026-01-05T09:00:44.000Z",
     "assignee": {
      "oid": "oid-dana",
      "name": "Dana Cho"
@@ -1618,7 +1618,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
   "status": 200,
   "body": {
    "review": {
-    "submissionId": "H0000000000000000000000003",
+    "submissionId": "H000000000000000000000000B",
     "reference": "INN-2026-0001",
     "title": "Automated discharge reminders",
     "domain": "ai",
@@ -1632,10 +1632,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "status": "signedOff",
     "closed": false,
     "routedReason": "The solution is anticipated to use artificial intelligence. (\\"Is the solution anticipated to use artificial intelligence?\\" is Yes)",
-    "openedAt": "2026-01-05T09:00:36.000Z",
+    "openedAt": "2026-01-05T09:00:44.000Z",
     "signedOff": {
      "by": "Rae Kim",
-     "at": "2026-01-05T09:00:55.000Z",
+     "at": "2026-01-05T09:01:03.000Z",
      "comment": "Fine."
     },
     "assignedToMe": false,
@@ -1645,7 +1645,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "AI",
       "status": "signedOff",
       "reviewer": "Rae Kim",
-      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "signedOffAt": "2026-01-05T09:01:03.000Z",
       "comment": "Fine."
      },
      {
@@ -1687,7 +1687,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
   "status": 200,
   "body": {
    "review": {
-    "submissionId": "H0000000000000000000000003",
+    "submissionId": "H000000000000000000000000B",
     "reference": "INN-2026-0001",
     "title": "Automated discharge reminders",
     "domain": "projectManagement",
@@ -1701,10 +1701,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "status": "signedOff",
     "closed": false,
     "routedReason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))",
-    "openedAt": "2026-01-05T09:00:36.000Z",
+    "openedAt": "2026-01-05T09:00:44.000Z",
     "signedOff": {
      "by": "Lee Ortiz",
-     "at": "2026-01-05T09:00:58.000Z",
+     "at": "2026-01-05T09:01:06.000Z",
      "comment": "Fine."
     },
     "assignedToMe": false,
@@ -1714,7 +1714,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "AI",
       "status": "signedOff",
       "reviewer": "Rae Kim",
-      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "signedOffAt": "2026-01-05T09:01:03.000Z",
       "comment": "Fine."
      },
      {
@@ -1722,7 +1722,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "signedOffAt": "2026-01-05T09:01:06.000Z",
       "comment": "Fine."
      },
      {
@@ -1759,7 +1759,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
   "status": 200,
   "body": {
    "review": {
-    "submissionId": "H0000000000000000000000003",
+    "submissionId": "H000000000000000000000000B",
     "reference": "INN-2026-0001",
     "title": "Automated discharge reminders",
     "domain": "security",
@@ -1773,10 +1773,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "status": "signedOff",
     "closed": false,
     "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
-    "openedAt": "2026-01-05T09:00:36.000Z",
+    "openedAt": "2026-01-05T09:00:44.000Z",
     "signedOff": {
      "by": "Dana Cho",
-     "at": "2026-01-05T09:01:01.000Z",
+     "at": "2026-01-05T09:01:09.000Z",
      "comment": "Fine."
     },
     "assignee": {
@@ -1790,7 +1790,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "AI",
       "status": "signedOff",
       "reviewer": "Rae Kim",
-      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "signedOffAt": "2026-01-05T09:01:03.000Z",
       "comment": "Fine."
      },
      {
@@ -1798,7 +1798,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "signedOffAt": "2026-01-05T09:01:06.000Z",
       "comment": "Fine."
      },
      {
@@ -1806,7 +1806,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Security",
       "status": "signedOff",
       "reviewer": "Dana Cho",
-      "signedOffAt": "2026-01-05T09:01:01.000Z",
+      "signedOffAt": "2026-01-05T09:01:09.000Z",
       "comment": "Fine."
      }
     ],
@@ -1838,7 +1838,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
   "status": 200,
   "body": {
    "review": {
-    "submissionId": "H0000000000000000000000003",
+    "submissionId": "H000000000000000000000000B",
     "reference": "INN-2026-0001",
     "title": "Automated discharge reminders",
     "domain": "security",
@@ -1852,11 +1852,11 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "status": "awaiting",
     "closed": false,
     "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
-    "openedAt": "2026-01-05T09:00:36.000Z",
+    "openedAt": "2026-01-05T09:00:44.000Z",
     "withdrawal": {
      "reason": "Look again.",
      "by": "Dana Cho",
-     "at": "2026-01-05T09:01:04.000Z"
+     "at": "2026-01-05T09:01:12.000Z"
     },
     "assignee": {
      "oid": "oid-dana",
@@ -1869,7 +1869,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "AI",
       "status": "signedOff",
       "reviewer": "Rae Kim",
-      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "signedOffAt": "2026-01-05T09:01:03.000Z",
       "comment": "Fine."
      },
      {
@@ -1877,7 +1877,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "signedOffAt": "2026-01-05T09:01:06.000Z",
       "comment": "Fine."
      },
      {
@@ -1914,7 +1914,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
   "status": 200,
   "body": {
    "review": {
-    "submissionId": "H0000000000000000000000003",
+    "submissionId": "H000000000000000000000000B",
     "reference": "INN-2026-0001",
     "title": "Automated discharge reminders",
     "domain": "security",
@@ -1928,10 +1928,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "status": "signedOff",
     "closed": false,
     "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
-    "openedAt": "2026-01-05T09:00:36.000Z",
+    "openedAt": "2026-01-05T09:00:44.000Z",
     "signedOff": {
      "by": "Dana Cho",
-     "at": "2026-01-05T09:01:07.000Z"
+     "at": "2026-01-05T09:01:15.000Z"
     },
     "assignee": {
      "oid": "oid-dana",
@@ -1944,7 +1944,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "AI",
       "status": "signedOff",
       "reviewer": "Rae Kim",
-      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "signedOffAt": "2026-01-05T09:01:03.000Z",
       "comment": "Fine."
      },
      {
@@ -1952,7 +1952,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "signedOffAt": "2026-01-05T09:01:06.000Z",
       "comment": "Fine."
      },
      {
@@ -1960,7 +1960,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Security",
       "status": "signedOff",
       "reviewer": "Dana Cho",
-      "signedOffAt": "2026-01-05T09:01:07.000Z"
+      "signedOffAt": "2026-01-05T09:01:15.000Z"
      }
     ],
     "flags": [],
@@ -2085,13 +2085,13 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      }
     ],
     "submission": {
-     "id": "H0000000000000000000000003",
+     "id": "H000000000000000000000000B",
      "typeId": "innovation",
      "definitionVersion": 1,
      "reference": "INN-2026-0001",
      "stage": "governance",
      "previousStage": "domainReview",
-     "stageEnteredAt": "2026-01-05T09:01:10.000Z",
+     "stageEnteredAt": "2026-01-05T09:01:18.000Z",
      "submitter": {
       "oid": "oid-sam",
       "name": "Sam Ortiz",
@@ -2205,8 +2205,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "gov.body": "dec"
      },
      "version": 12,
-     "createdAt": "2026-01-05T09:00:02.000Z",
-     "updatedAt": "2026-01-05T09:01:10.000Z",
+     "createdAt": "2026-01-05T09:00:10.000Z",
+     "updatedAt": "2026-01-05T09:01:18.000Z",
      "extra": {
       "routingConfirmation": {
        "answersHash": "8fce9564f86e8377c277611c2119828b18748ff7a989dd7c95195ba124cb69dd",
@@ -2225,7 +2225,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "oid": "oid-bea",
         "name": "Bea Lin"
        },
-       "at": "2026-01-05T09:00:33.000Z"
+       "at": "2026-01-05T09:00:41.000Z"
       }
      },
      "followUps": [],
@@ -2234,42 +2234,42 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "value": {
         "value": false
        },
-       "publishedAt": "2026-01-05T09:00:13.000Z",
+       "publishedAt": "2026-01-05T09:00:21.000Z",
        "by": "Bea Lin"
       },
       "strat.priorities": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "strat.problem": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "strat.category": {
        "value": "incremental",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "clin.quality": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "clin.safety": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "clin.patientExperience": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "clin.providerExperience": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fin.capex": {
@@ -2277,7 +2277,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "amount": 5000,
         "currency": "USD"
        },
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fin.opex": {
@@ -2285,169 +2285,169 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "amount": 5000,
         "currency": "USD"
        },
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fin.savings": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fin.revenue": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fin.commercialization": {
        "value": "external",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fin.costOfDelay": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fin.alternatives": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "tech.integrations": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "tech.archAlignment": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "tech.scalability": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "tech.techDebt": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "tech.dataRequirements": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "ux.workflowImpact": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "ux.experience": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "ux.behaviorChange": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "ops.reliability": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "ops.vendorLockIn": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.existingServiceScope": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.selfHosted": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.hasAgreement": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.existingSolution": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.requiresDesign": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.newNonPublicDataAccess": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.isApplication": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.hasIntegration": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.featureWorkOnUniversityApps": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.newProductInvention": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.healthSystemValue": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.externalAndInternal": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.marketPotential": {
        "value": false,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.usesAI": {
        "value": true,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "fact.estimatedHours": {
        "value": 10,
-       "publishedAt": "2026-01-05T09:00:16.000Z",
+       "publishedAt": "2026-01-05T09:00:24.000Z",
        "by": "Bea Lin"
       },
       "risk.aiReliance": {
        "value": {
         "value": false
        },
-       "publishedAt": "2026-01-05T09:00:24.000Z",
+       "publishedAt": "2026-01-05T09:00:32.000Z",
        "by": "Bea Lin"
       },
       "strat.regulatoryTrends": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "strat.areas": {
@@ -2456,47 +2456,47 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
          "it"
         ]
        },
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "strat.relativePriority": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "clin.evidence": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "clin.populationHealth": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "clin.equity": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "fin.roi": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "fin.unitEconomics": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "tech.effort": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "tech.maturity": {
        "value": "prototype",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "tech.infrastructure": {
@@ -2505,112 +2505,112 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
          "cloud"
         ]
        },
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "risk.delivery": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "risk.unprovenTech": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "risk.performance": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "risk.adverseOutcomes": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "risk.misuse": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "risk.adoptionResistance": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "risk.changeMgmt": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "risk.financial": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "sec.riskClass": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "sec.regulatory": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "sec.dataClassification": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "sec.legalComplexity": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "sec.auditability": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "sec.aiExplainability": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "ux.training": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "ux.adoptionLikelihood": {
        "value": "high",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "ux.pilotData": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "ops.support": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "ops.ownership": {
        "value": "it",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "ops.maintenance": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       },
       "ops.dr": {
        "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-       "publishedAt": "2026-01-05T09:00:27.000Z",
+       "publishedAt": "2026-01-05T09:00:35.000Z",
        "by": "Bea Lin"
       }
      },
@@ -2620,14 +2620,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "carriedFrom": false,
        "carriedFromQuestionId": "basics.involvesPHI",
        "confirmedBy": "Bea Lin",
-       "confirmedAt": "2026-01-05T09:00:13.000Z"
+       "confirmedAt": "2026-01-05T09:00:21.000Z"
       },
       "risk.aiReliance": {
        "source": "carriedConfirmed",
        "carriedFrom": false,
        "carriedFromQuestionId": "basics.usesAI",
        "confirmedBy": "Bea Lin",
-       "confirmedAt": "2026-01-05T09:00:24.000Z"
+       "confirmedAt": "2026-01-05T09:00:32.000Z"
       }
      },
      "routing": {
@@ -2820,7 +2820,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
          "routed": false,
          "reason": "Not a new product; a service improvement.",
          "by": "Bea Lin",
-         "at": "2026-01-05T09:00:30.000Z"
+         "at": "2026-01-05T09:00:38.000Z"
         }
        },
        {
@@ -2873,14 +2873,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "finalReason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))"
        }
       ],
-      "computedAt": "2026-01-05T09:00:36.000Z"
+      "computedAt": "2026-01-05T09:00:44.000Z"
      },
      "manualDecisions": {
       "innovation": {
        "routed": false,
        "reason": "Not a new product; a service improvement.",
        "by": "Bea Lin",
-       "at": "2026-01-05T09:00:30.000Z"
+       "at": "2026-01-05T09:00:38.000Z"
       }
      },
      "misrouteFlags": [],
@@ -2888,10 +2888,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       {
        "domain": "ai",
        "status": "signedOff",
-       "openedAt": "2026-01-05T09:00:36.000Z",
+       "openedAt": "2026-01-05T09:00:44.000Z",
        "signedOffBy": "Rae Kim",
        "signedOffByOid": "oid-rae",
-       "signedOffAt": "2026-01-05T09:00:55.000Z",
+       "signedOffAt": "2026-01-05T09:01:03.000Z",
        "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
        "comment": "Fine.",
        "version": 1
@@ -2899,10 +2899,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       {
        "domain": "projectManagement",
        "status": "signedOff",
-       "openedAt": "2026-01-05T09:00:36.000Z",
+       "openedAt": "2026-01-05T09:00:44.000Z",
        "signedOffBy": "Lee Ortiz",
        "signedOffByOid": "oid-lee",
-       "signedOffAt": "2026-01-05T09:00:58.000Z",
+       "signedOffAt": "2026-01-05T09:01:06.000Z",
        "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
        "comment": "Fine.",
        "version": 1
@@ -2910,15 +2910,15 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       {
        "domain": "security",
        "status": "signedOff",
-       "openedAt": "2026-01-05T09:00:36.000Z",
+       "openedAt": "2026-01-05T09:00:44.000Z",
        "assignee": {
         "oid": "oid-dana",
         "name": "Dana Cho",
-        "at": "2026-01-05T09:00:52.000Z"
+        "at": "2026-01-05T09:01:00.000Z"
        },
        "signedOffBy": "Dana Cho",
        "signedOffByOid": "oid-dana",
-       "signedOffAt": "2026-01-05T09:01:07.000Z",
+       "signedOffAt": "2026-01-05T09:01:15.000Z",
        "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
        "version": 4
       }
@@ -3020,13 +3020,13 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     }
    ],
    "submission": {
-    "id": "H0000000000000000000000003",
+    "id": "H000000000000000000000000B",
     "typeId": "innovation",
     "definitionVersion": 1,
     "reference": "INN-2026-0001",
     "stage": "governance",
     "previousStage": "domainReview",
-    "stageEnteredAt": "2026-01-05T09:01:10.000Z",
+    "stageEnteredAt": "2026-01-05T09:01:18.000Z",
     "submitter": {
      "oid": "oid-sam",
      "name": "Sam Ortiz",
@@ -3140,8 +3140,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "gov.body": "dec"
     },
     "version": 12,
-    "createdAt": "2026-01-05T09:00:02.000Z",
-    "updatedAt": "2026-01-05T09:01:10.000Z",
+    "createdAt": "2026-01-05T09:00:10.000Z",
+    "updatedAt": "2026-01-05T09:01:18.000Z",
     "extra": {
      "routingConfirmation": {
       "answersHash": "8fce9564f86e8377c277611c2119828b18748ff7a989dd7c95195ba124cb69dd",
@@ -3160,7 +3160,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "oid": "oid-bea",
        "name": "Bea Lin"
       },
-      "at": "2026-01-05T09:00:33.000Z"
+      "at": "2026-01-05T09:00:41.000Z"
      }
     },
     "followUps": [],
@@ -3169,42 +3169,42 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "value": {
        "value": false
       },
-      "publishedAt": "2026-01-05T09:00:13.000Z",
+      "publishedAt": "2026-01-05T09:00:21.000Z",
       "by": "Bea Lin"
      },
      "strat.priorities": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "strat.problem": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "strat.category": {
       "value": "incremental",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "clin.quality": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "clin.safety": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "clin.patientExperience": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "clin.providerExperience": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.capex": {
@@ -3212,7 +3212,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "amount": 5000,
        "currency": "USD"
       },
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.opex": {
@@ -3220,169 +3220,169 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "amount": 5000,
        "currency": "USD"
       },
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.savings": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.revenue": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.commercialization": {
       "value": "external",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.costOfDelay": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fin.alternatives": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.integrations": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.archAlignment": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.scalability": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.techDebt": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "tech.dataRequirements": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ux.workflowImpact": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ux.experience": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ux.behaviorChange": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ops.reliability": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "ops.vendorLockIn": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.existingServiceScope": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.selfHosted": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.hasAgreement": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.existingSolution": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.requiresDesign": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.newNonPublicDataAccess": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.isApplication": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.hasIntegration": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.featureWorkOnUniversityApps": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.newProductInvention": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.healthSystemValue": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.externalAndInternal": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.marketPotential": {
       "value": false,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.usesAI": {
       "value": true,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "fact.estimatedHours": {
       "value": 10,
-      "publishedAt": "2026-01-05T09:00:16.000Z",
+      "publishedAt": "2026-01-05T09:00:24.000Z",
       "by": "Bea Lin"
      },
      "risk.aiReliance": {
       "value": {
        "value": false
       },
-      "publishedAt": "2026-01-05T09:00:24.000Z",
+      "publishedAt": "2026-01-05T09:00:32.000Z",
       "by": "Bea Lin"
      },
      "strat.regulatoryTrends": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "strat.areas": {
@@ -3391,47 +3391,47 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "it"
        ]
       },
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "strat.relativePriority": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "clin.evidence": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "clin.populationHealth": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "clin.equity": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "fin.roi": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "fin.unitEconomics": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "tech.effort": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "tech.maturity": {
       "value": "prototype",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "tech.infrastructure": {
@@ -3440,112 +3440,112 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "cloud"
        ]
       },
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.delivery": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.unprovenTech": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.performance": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.adverseOutcomes": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.misuse": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.adoptionResistance": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.changeMgmt": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "risk.financial": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.riskClass": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.regulatory": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.dataClassification": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.legalComplexity": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.auditability": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "sec.aiExplainability": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ux.training": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ux.adoptionLikelihood": {
       "value": "high",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ux.pilotData": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ops.support": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ops.ownership": {
       "value": "it",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ops.maintenance": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      },
      "ops.dr": {
       "value": "A made-up answer written for sample data. It describes no real person, system or patient.",
-      "publishedAt": "2026-01-05T09:00:27.000Z",
+      "publishedAt": "2026-01-05T09:00:35.000Z",
       "by": "Bea Lin"
      }
     },
@@ -3555,14 +3555,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "carriedFrom": false,
       "carriedFromQuestionId": "basics.involvesPHI",
       "confirmedBy": "Bea Lin",
-      "confirmedAt": "2026-01-05T09:00:13.000Z"
+      "confirmedAt": "2026-01-05T09:00:21.000Z"
      },
      "risk.aiReliance": {
       "source": "carriedConfirmed",
       "carriedFrom": false,
       "carriedFromQuestionId": "basics.usesAI",
       "confirmedBy": "Bea Lin",
-      "confirmedAt": "2026-01-05T09:00:24.000Z"
+      "confirmedAt": "2026-01-05T09:00:32.000Z"
      }
     },
     "routing": {
@@ -3755,7 +3755,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
         "routed": false,
         "reason": "Not a new product; a service improvement.",
         "by": "Bea Lin",
-        "at": "2026-01-05T09:00:30.000Z"
+        "at": "2026-01-05T09:00:38.000Z"
        }
       },
       {
@@ -3808,14 +3808,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "finalReason": "The work is estimated at more than 80 hours, or two or more other domains are routed. (\\"routing.otherDomainsRouted\\" is 2 (rule: at least 2))"
       }
      ],
-     "computedAt": "2026-01-05T09:00:36.000Z"
+     "computedAt": "2026-01-05T09:00:44.000Z"
     },
     "manualDecisions": {
      "innovation": {
       "routed": false,
       "reason": "Not a new product; a service improvement.",
       "by": "Bea Lin",
-      "at": "2026-01-05T09:00:30.000Z"
+      "at": "2026-01-05T09:00:38.000Z"
      }
     },
     "misrouteFlags": [],
@@ -3823,10 +3823,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      {
       "domain": "ai",
       "status": "signedOff",
-      "openedAt": "2026-01-05T09:00:36.000Z",
+      "openedAt": "2026-01-05T09:00:44.000Z",
       "signedOffBy": "Rae Kim",
       "signedOffByOid": "oid-rae",
-      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "signedOffAt": "2026-01-05T09:01:03.000Z",
       "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
       "comment": "Fine.",
       "version": 1
@@ -3834,10 +3834,10 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      {
       "domain": "projectManagement",
       "status": "signedOff",
-      "openedAt": "2026-01-05T09:00:36.000Z",
+      "openedAt": "2026-01-05T09:00:44.000Z",
       "signedOffBy": "Lee Ortiz",
       "signedOffByOid": "oid-lee",
-      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "signedOffAt": "2026-01-05T09:01:06.000Z",
       "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
       "comment": "Fine.",
       "version": 1
@@ -3845,15 +3845,15 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      {
       "domain": "security",
       "status": "signedOff",
-      "openedAt": "2026-01-05T09:00:36.000Z",
+      "openedAt": "2026-01-05T09:00:44.000Z",
       "assignee": {
        "oid": "oid-dana",
        "name": "Dana Cho",
-       "at": "2026-01-05T09:00:52.000Z"
+       "at": "2026-01-05T09:01:00.000Z"
       },
       "signedOffBy": "Dana Cho",
       "signedOffByOid": "oid-dana",
-      "signedOffAt": "2026-01-05T09:01:07.000Z",
+      "signedOffAt": "2026-01-05T09:01:15.000Z",
       "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
       "version": 4
      }
@@ -3901,7 +3901,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     }
    ],
    "view": {
-    "id": "H0000000000000000000000003",
+    "id": "H000000000000000000000000B",
     "reference": "INN-2026-0001",
     "title": "Automated discharge reminders",
     "typeId": "innovation",
@@ -4268,7 +4268,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "AI",
       "status": "signedOff",
       "reviewer": "Rae Kim",
-      "signedOffAt": "2026-01-05T09:00:55.000Z",
+      "signedOffAt": "2026-01-05T09:01:03.000Z",
       "comment": "Fine."
      },
      {
@@ -4276,7 +4276,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:00:58.000Z",
+      "signedOffAt": "2026-01-05T09:01:06.000Z",
       "comment": "Fine."
      },
      {
@@ -4284,23 +4284,23 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Security",
       "status": "signedOff",
       "reviewer": "Dana Cho",
-      "signedOffAt": "2026-01-05T09:01:07.000Z"
+      "signedOffAt": "2026-01-05T09:01:15.000Z"
      }
     ],
     "scores": [],
     "attachments": [],
     "history": [
      {
-      "id": "H0000000000000000000000004",
-      "at": "2026-01-05T09:00:02.000Z",
+      "id": "H000000000000000000000000C",
+      "at": "2026-01-05T09:00:10.000Z",
       "actor": "Sam Ortiz",
       "action": "created",
       "label": "created",
       "toStage": "draft"
      },
      {
-      "id": "H0000000000000000000000006",
-      "at": "2026-01-05T09:00:08.000Z",
+      "id": "H000000000000000000000000E",
+      "at": "2026-01-05T09:00:16.000Z",
       "actor": "Sam Ortiz",
       "action": "submit",
       "label": "Send",
@@ -4308,8 +4308,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "toStage": "triage"
      },
      {
-      "id": "H0000000000000000000000009",
-      "at": "2026-01-05T09:00:19.000Z",
+      "id": "H000000000000000000000000H",
+      "at": "2026-01-05T09:00:27.000Z",
       "actor": "Bea Lin",
       "action": "startAssessment",
       "label": "Start assessment",
@@ -4317,8 +4317,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "toStage": "assessment"
      },
      {
-      "id": "H000000000000000000000000E",
-      "at": "2026-01-05T09:00:36.000Z",
+      "id": "H000000000000000000000000P",
+      "at": "2026-01-05T09:00:44.000Z",
       "actor": "Bea Lin",
       "action": "sendToDomains",
       "label": "Send to domain review",
@@ -4326,32 +4326,32 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "toStage": "domainReview"
      },
      {
-      "id": "H000000000000000000000000G",
-      "at": "2026-01-05T09:00:55.000Z",
+      "id": "H000000000000000000000000R",
+      "at": "2026-01-05T09:01:03.000Z",
       "actor": "Rae Kim",
       "action": "signOff",
       "label": "signOff",
       "domain": "ai"
      },
      {
-      "id": "H000000000000000000000000H",
-      "at": "2026-01-05T09:00:58.000Z",
+      "id": "H000000000000000000000000S",
+      "at": "2026-01-05T09:01:06.000Z",
       "actor": "Lee Ortiz",
       "action": "signOff",
       "label": "signOff",
       "domain": "projectManagement"
      },
      {
-      "id": "H000000000000000000000000J",
-      "at": "2026-01-05T09:01:01.000Z",
+      "id": "H000000000000000000000000T",
+      "at": "2026-01-05T09:01:09.000Z",
       "actor": "Dana Cho",
       "action": "signOff",
       "label": "signOff",
       "domain": "security"
      },
      {
-      "id": "H000000000000000000000000K",
-      "at": "2026-01-05T09:01:04.000Z",
+      "id": "H000000000000000000000000V",
+      "at": "2026-01-05T09:01:12.000Z",
       "actor": "Dana Cho",
       "action": "withdrawSignOff",
       "label": "withdrawSignOff",
@@ -4359,16 +4359,16 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "reason": "Look again."
      },
      {
-      "id": "H000000000000000000000000M",
-      "at": "2026-01-05T09:01:07.000Z",
+      "id": "H000000000000000000000000W",
+      "at": "2026-01-05T09:01:15.000Z",
       "actor": "Dana Cho",
       "action": "signOff",
       "label": "signOff",
       "domain": "security"
      },
      {
-      "id": "H000000000000000000000000N",
-      "at": "2026-01-05T09:01:10.000Z",
+      "id": "H000000000000000000000000X",
+      "at": "2026-01-05T09:01:18.000Z",
       "actor": "Bea Lin",
       "action": "toGovernance",
       "label": "Send to governance",

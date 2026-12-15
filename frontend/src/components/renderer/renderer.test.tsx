@@ -12,6 +12,7 @@ import { DEMO_DEFINITION, DEMO_QUESTIONS, OPTIONAL_IDS } from './demo.fixture.ts
 import { AppFormRenderer } from './AppFormRenderer.tsx';
 import type { LayoutContext } from './types.ts';
 import { FormPreview } from './FormPreview.tsx';
+import { AppCheckAnswers } from './AppCheckAnswers.tsx';
 
 const NO_COLOUR = { rules: { 'color-contrast': { enabled: false } } };
 
@@ -255,7 +256,7 @@ describe('check your answers (paged)', () => {
     renderWithProviders(preview('pagedSingles', { onSubmit, initialPage: 99, initialAnswers: { 'q.usesAI': false } }));
     const send = screen.getByRole('button', { name: 'Send' });
     expect(send).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Send is unavailable until 2 questions are answered correctly.')).toBeInTheDocument();
+    expect(screen.getByText('Send is unavailable until 2 questions are answered.')).toBeInTheDocument();
     await user.click(send);
     expect(onSubmit).not.toHaveBeenCalled();
     const summary = screen.getByRole('group', { name: 'There is a problem' });
@@ -874,5 +875,20 @@ describe('the approved-sponsor rule (ARCH-approved-sponsors 3.2, 3.6)', () => {
     renderWithProviders(withProvider({}));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     stepIs(2);
+  });
+});
+
+describe('the Send hint says why Send is blocked', () => {
+  const item = (reason?: 'unanswered' | 'invalid') => ({ questionId: 'q', label: 'Q', message: 'm', ...(reason ? { reason } : {}) });
+  const hint = (missing: ReturnType<typeof item>[]) => {
+    renderWithProviders(<AppCheckAnswers rows={[]} missing={missing} phiWarning={false} onChange={() => {}} sendLabel="Send" />);
+  };
+  it('says "answered" when the blockers are only missing answers, and keeps the singular', () => {
+    hint([item('unanswered')]);
+    expect(screen.getByText('Send is unavailable until one question is answered.')).toBeInTheDocument();
+  });
+  it('says "answered correctly" when at least one blocker is an invalid answer', () => {
+    hint([item('unanswered'), item('invalid')]);
+    expect(screen.getByText('Send is unavailable until 2 questions are answered correctly.')).toBeInTheDocument();
   });
 });

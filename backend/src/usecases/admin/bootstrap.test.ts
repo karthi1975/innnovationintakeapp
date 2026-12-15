@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INNOVATION_DEFINITION, REQUEST_TYPE_CATALOG } from '@intake/shared/definitions/seed/index';
+import { DOMAIN_TYPE_DEFINITIONS, INNOVATION_DEFINITION, PUBLISH_ON_SEED, REQUEST_TYPE_CATALOG } from '@intake/shared/definitions/seed/index';
 import { MemoryItemTable } from '../../../test/fakes/memoryItemTable.ts';
 import { SequenceIds, SteppedClock } from '../../../test/helpers/fakes.ts';
 import { TableDefinitionRepository } from '../../adapters/table/repositories/TableDefinitionRepository.ts';
@@ -11,14 +11,29 @@ const repo = (): { defs: TableDefinitionRepository; table: MemoryItemTable } => 
 };
 
 describe('bootstrapDefinitions', () => {
-  it('fills an empty store: the four catalog types, and Innovation published as version 1 by system:seed', async () => {
+  it('fills an empty store: every catalog type, and Innovation and each PUBLISH_ON_SEED type published as version 1 by system:seed', async () => {
     const { defs, table } = repo();
     const r = await bootstrapDefinitions({ definitions: defs, store: defs });
     expect(r.catalogCreated).toEqual(REQUEST_TYPE_CATALOG.map((t) => t.id));
-    expect(r.published).toEqual([{ typeId: 'innovation', version: 1 }]);
+    expect(r.published).toEqual([{ typeId: 'innovation', version: 1 }, ...PUBLISH_ON_SEED.map((typeId) => ({ typeId, version: 1 }))]);
     const v1 = await table.get({ pk: 'DEF#innovation', sk: 'V#000001' });
     expect(v1).toMatchObject({ publishedBy: SEED_ACTOR, version: 1 });
+    for (const typeId of PUBLISH_ON_SEED) {
+      expect(await table.get({ pk: `DEF#${typeId}`, sk: 'V#000001' })).toMatchObject({ publishedBy: SEED_ACTOR, version: 1 });
+      expect((await defs.getPublished(typeId))?.typeId).toBe(typeId);
+    }
+  });
+
+  it('a type that is not in PUBLISH_ON_SEED stays unpublished', async () => {
+    const { defs } = repo();
+    const kept = DOMAIN_TYPE_DEFINITIONS.filter((d) => d.typeId !== 'legal');
+    await bootstrapDefinitions(
+      { definitions: defs, store: defs },
+      { catalog: REQUEST_TYPE_CATALOG, definitions: Object.fromEntries(kept.map((d) => [d.typeId, d])) },
+    );
     expect(await defs.getPublished('legal')).toBeNull();
+    expect((await defs.getCatalogEntry('legal'))?.publishedVersion).toBeNull();
+    expect((await defs.getCatalogEntry('edw'))?.publishedVersion).toBe(1);
   });
 
   it('is idempotent: the second run changes nothing and version stays 1', async () => {
@@ -27,7 +42,9 @@ describe('bootstrapDefinitions', () => {
     const snapshot = JSON.stringify(await table.query({ pk: 'DEF#innovation' }));
     const catalogBefore = JSON.stringify(await defs.listCatalog());
     const again = await bootstrapDefinitions({ definitions: defs, store: defs });
+    const allBefore = JSON.stringify(await Promise.all(PUBLISH_ON_SEED.map((t) => defs.getPublished(t))));
     expect(again).toEqual({ catalogCreated: [], published: [] });
+    expect(JSON.stringify(await Promise.all(PUBLISH_ON_SEED.map((t) => defs.getPublished(t))))).toBe(allBefore);
     expect(JSON.stringify(await table.query({ pk: 'DEF#innovation' }))).toBe(snapshot);
     expect(JSON.stringify(await defs.listCatalog())).toBe(catalogBefore);
     expect(await defs.listVersions('innovation')).toEqual([1]);
@@ -56,6 +73,6 @@ describe('bootstrapDefinitions', () => {
     const { defs } = repo();
     await Promise.all([bootstrapDefinitions({ definitions: defs, store: defs }), bootstrapDefinitions({ definitions: defs, store: defs })]);
     expect(await defs.listVersions('innovation')).toEqual([1]);
-    expect((await defs.listCatalog()).map((c) => c.publishedVersion)).toEqual([1, ...Array(8).fill(null)]);
+    expect((await defs.listCatalog()).map((c) => c.publishedVersion)).toEqual(Array(9).fill(1));
   });
 });

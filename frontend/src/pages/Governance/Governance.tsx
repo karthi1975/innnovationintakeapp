@@ -47,14 +47,17 @@ export function Governance() {
   const submission = useWorkspaceSubmission(id);
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
   const definition = useStaffDefinition(staffData?.submission.typeId, staffData?.definitionVersion);
-  const firstOpen = staffData?.submission.domainReviews.find((r) => r.closedAt === undefined)?.domain;
-  const review = useReview(id, firstOpen);
+  // Any review gives the whole list of peers. The decision closes the reviews, so an open one is preferred but a
+  // signed-off one (and then any) still shows who signed after the decision.
+  const reviews = staffData?.submission.domainReviews ?? [];
+  const reviewDomain = (reviews.find((r) => r.closedAt === undefined) ?? reviews.find((r) => r.status === 'signedOff') ?? reviews[0])?.domain;
+  const review = useReview(id, reviewDomain);
   const back = `/submissions/${id}/workspace`;
   if (submission.isError && toApiFailure(submission.error).status === 403) return <NotAvailable />;
   if (submission.isError) return <ReviewFailed what="this request" error={submission.error} onRetry={() => void submission.refetch()} backTo="/" backLabel="Back to the work queue" />;
   if (definition.isError) return <ReviewFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} backTo={back} backLabel="Back to the request" />;
   if (review.isError) return <ReviewFailed what="the sign-offs" error={review.error} onRetry={() => void review.refetch()} backTo={back} backLabel="Back to the request" />;
-  if (submission.isPending || (staffData !== undefined && definition.isPending) || (firstOpen !== undefined && review.isPending)) return <Spinner label="Loading governance…" labelPosition="after" />;
+  if (submission.isPending || (staffData !== undefined && definition.isPending) || (reviewDomain !== undefined && review.isPending)) return <Spinner label="Loading governance…" labelPosition="after" />;
   if (!staffData || !definition.data) return <NotAvailable />;
   return <Loaded id={id} data={staffData} definition={definition.data} peers={review.data?.peers ?? []} />;
 }

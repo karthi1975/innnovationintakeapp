@@ -48,7 +48,9 @@ describe('create', () => {
   });
 
   it('409 TYPE_NOT_AVAILABLE for a type with no published definition; 404 for an unknown type; 400 for a bad body', async () => {
-    const legal = await newDraft('sam', 'legal');
+    // The eight domain types are published on seed, so the unpublished type is one added to the catalog here.
+    await rt.deps.definitionStore.putCatalogEntry({ id: 'facilities', label: 'Facilities', description: 'Not available yet.', referencePrefix: 'FAC', order: 10, publishedVersion: null, version: 1 }, null);
+    const legal = await newDraft('sam', 'facilities');
     expect(legal.status).toBe(409);
     expect(legal.body.error.code).toBe('TYPE_NOT_AVAILABLE');
     expect((await newDraft('sam', 'nope')).status).toBe(404);

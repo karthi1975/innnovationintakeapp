@@ -85,8 +85,10 @@ describe('definition read route', () => {
     expect((await get('sam', 'nope')).status).toBe(404);
     expect((await get('sam', 'innovation', '2')).status).toBe(404);
     expect((await get('bea', 'innovation', '2')).status).toBe(404);
-    expect((await get('sam', 'legal', '1')).status).toBe(404);
-    expect((await get('bea', 'legal', '1')).status).toBe(404);
+    // The eight domain types are published on seed, so the unpublished type is one added to the catalog here.
+    await rt.deps.definitionStore.putCatalogEntry({ id: 'facilities', label: 'Facilities', description: 'Not available yet.', referencePrefix: 'FAC', order: 10, publishedVersion: null, version: 1 }, null);
+    expect((await get('sam', 'facilities', '1')).status).toBe(404);
+    expect((await get('bea', 'facilities', '1')).status).toBe(404);
     const nope = await get('sam', 'innovation', '2');
     expect(nope.body.error).toMatchObject({ code: 'NOT_FOUND' });
   });

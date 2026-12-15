@@ -139,7 +139,7 @@ export class FakeReviewApi {
         id: this.id, typeId: 'innovation', definitionVersion: 1, reference: this.reference, stage: this.stage, title: this.title, version: this.version,
         submitter: { oid: 'sam-oid', name: 'Sam Ortiz', email: 'sam@example.org' }, answers: this.answers, visibleAnswers: {}, answerMeta: {}, followUps: [],
         misrouteFlags: this.flags.map((f) => ({ ...f })),
-        domainReviews: this.reviews.map((r) => ({ domain: r.domain, status: r.status === 'stale' ? 'signedOff' : r.status, openedAt: '2026-12-01T09:00:00.000Z' })), extra: {},
+        domainReviews: this.reviews.map((r) => ({ domain: r.domain, status: r.status === 'stale' ? 'signedOff' : r.status, openedAt: '2026-12-01T09:00:00.000Z', ...(this.stage === 'decided' ? { closedAt: '2026-12-06T09:00:00.000Z' } : {}) })), extra: {},
       },
     };
   }
@@ -168,7 +168,7 @@ export class FakeReviewApi {
     this.calls.push({ method, path, body, ...(config.params ? { params: config.params as Record<string, unknown> } : {}) });
 
     if (method === 'GET' && path === '/me') return this.ok(config, this.me);
-    if (method === 'GET' && path === '/types') return this.ok(config, { items: [{ id: 'innovation', label: 'Innovation', description: '', referencePrefix: 'INN', order: 1, publishedVersion: 1, startable: true }] });
+    if (method === 'GET' && path === '/types') return this.ok(config, { items: [{ id: 'innovation', label: 'Innovation', description: '', referencePrefix: 'INN', order: 1, publishedVersion: 1, startable: true, aiDraft: true }] });
     if (method === 'GET' && /^\/types\/[^/]+\/definitions\/\d+$/.test(path)) return this.ok(config, { typeId: 'innovation', version: 1, audience: 'staff', definition: this.definition });
 
     const q = /^\/queues\/([^/]+)\/domains\/([^/]+)$/.exec(path);

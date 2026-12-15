@@ -4,41 +4,60 @@
  * HCI: Gulf of execution (one front door), Constraints (a type that cannot start says why), Tolerance
  * (nothing is sent; a draft is saved), Learned helplessness (a failed create says so and offers Try again).
  */
-import { Text, makeStyles, tokens } from '@fluentui/react-components';
-import { density, textStyle } from '../../theme/density.ts';
-import { DocumentEdit20Regular, Sparkle20Regular } from '@fluentui/react-icons';
-import { useNavigate, useParams } from 'react-router';
-import { AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
-import { usePageTitle } from '../../components/layout/usePageTitle.ts';
-import { AppModeOption } from '../../components/submission/index.ts';
-import { useCreateSubmission } from '../../hooks/queries/useSubmissions.ts';
-import { useTypes } from '../../hooks/queries/useTypes.ts';
-import { toApiFailure } from '../../services/submissionService.ts';
-import { Loading, LoadFailed } from './pageState.tsx';
+import { Text, makeStyles, tokens } from "@fluentui/react-components";
+import { density, textStyle } from "../../theme/density.ts";
+import { DocumentEdit20Regular, Sparkle20Regular } from "@fluentui/react-icons";
+import { useNavigate, useParams } from "react-router";
+import {
+  AppButton,
+  AppLink,
+  AppMessageBar,
+} from "../../components/common/index.ts";
+import { usePageTitle } from "../../components/layout/usePageTitle.ts";
+import { AppModeOption } from "../../components/submission/index.ts";
+import { useCreateSubmission } from "../../hooks/queries/useSubmissions.ts";
+import { useTypes } from "../../hooks/queries/useTypes.ts";
+import { toApiFailure } from "../../services/submissionService.ts";
+import { withArticle } from "../../components/layout/article.ts";
+import { Loading, LoadFailed } from "./pageState.tsx";
 
 const useStyles = makeStyles({
-  page: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
+  page: {
+    display: "flex",
+    flexDirection: "column",
+    rowGap: density.gap.section,
+    maxWidth: density.width.read,
+  },
   title: { ...textStyle.pageTitle },
-  head: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
-  cards: { display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${density.width.measure}, 1fr))`, gap: density.gap.section },
-  muted: { ...textStyle.body, color: tokens.colorNeutralForeground2, margin: 0 },
+  head: { display: "flex", flexDirection: "column", rowGap: density.gap.tight },
+  cards: {
+    display: "grid",
+    gridTemplateColumns: `repeat(auto-fit, minmax(${density.width.measure}, 1fr))`,
+    gap: density.gap.section,
+  },
+  muted: {
+    ...textStyle.body,
+    color: tokens.colorNeutralForeground2,
+    margin: 0,
+  },
 });
 
 export function IdeaStart() {
   const styles = useStyles();
   const navigate = useNavigate();
-  const { typeId = '' } = useParams();
+  const { typeId = "" } = useParams();
   const types = useTypes();
   const create = useCreateSubmission();
   const type = types.data?.find((t) => t.id === typeId);
-  usePageTitle(type ? `Start an ${type.label} request` : 'Start a request');
+  usePageTitle(type ? `Start ${withArticle(type.label)} request` : "Start a request");
 
-  const begin = (mode: 'describe' | 'edit'): void => {
+  const begin = (mode: "describe" | "edit"): void => {
     create.mutate(
       { typeId },
       {
         onSuccess: (res) => {
-          const id = res.audience === 'submitter' ? res.view.id : res.submission.id;
+          const id =
+            res.audience === "submitter" ? res.view.id : res.submission.id;
           void navigate(`/submissions/${id}/${mode}`);
         },
       },
@@ -46,11 +65,22 @@ export function IdeaStart() {
   };
 
   if (types.isPending) return <Loading what="the request types" />;
-  if (types.isError) return <LoadFailed what="the request types" error={types.error} onRetry={() => void types.refetch()} />;
+  if (types.isError)
+    return (
+      <LoadFailed
+        what="the request types"
+        error={types.error}
+        onRetry={() => void types.refetch()}
+      />
+    );
   if (!type || !type.startable) {
     return (
-      <AppMessageBar intent="info" title="This request type cannot be started yet.">
-        Its questions have not been added. <AppLink to="/">Back to the start page</AppLink>
+      <AppMessageBar
+        intent="info"
+        title="This request type cannot be started yet."
+      >
+        Its questions have not been added.{" "}
+        <AppLink to="/">Back to the start page</AppLink>
       </AppMessageBar>
     );
   }
@@ -61,31 +91,58 @@ export function IdeaStart() {
     <div className={styles.page}>
       <div className={styles.head}>
         <Text as="h1" className={styles.title}>
-          {`Start an ${type.label} request`}
+          {`Start ${withArticle(type.label)} request`}
         </Text>
-        <p className={styles.muted}>Choose how to begin. You can switch at any time, and your answers stay.</p>
+        <p className={styles.muted}>
+          {type.aiDraft
+            ? "Choose how to begin. You can switch at any time, and your answers stay."
+            : "You will answer the questions one at a time."}
+        </p>
       </div>
       {failure ? (
         <div role="alert">
-          <AppMessageBar intent="error" title="We could not start your request.">
-            {failure.network ? 'We could not reach the server. Check your connection, then choose again.' : failure.message}
+          <AppMessageBar
+            intent="error"
+            title="We could not start your request."
+          >
+            {failure.network
+              ? "We could not reach the server. Check your connection, then choose again."
+              : failure.message}
           </AppMessageBar>
         </div>
       ) : null}
-      {/* A choice between two ways in, so neither is the page's one primary action. */}
+      {/* A choice between two ways in, so neither is the page's one primary action. A type without AI drafting offers only the form. */}
       <div className={styles.cards}>
-        <AppModeOption title="Describe it and let AI draft the answers">
-          <Text>Write about your idea in your own words. AI suggests answers, and nothing is filled in until you accept it.</Text>
-          <div>
-            <AppButton variant="secondary" icon={<Sparkle20Regular />} disabledFocusable={busy} onClick={() => begin('describe')}>
-              Describe my idea
-            </AppButton>
-          </div>
-        </AppModeOption>
+        {type.aiDraft ? (
+          <AppModeOption title="Describe it and let AI draft the answers">
+            <Text>
+              Write about your idea in your own words. AI suggests answers, and
+              nothing is filled in until you accept it.
+            </Text>
+            <div>
+              <AppButton
+                variant="secondary"
+                icon={<Sparkle20Regular />}
+                disabledFocusable={busy}
+                onClick={() => begin("describe")}
+              >
+                Describe my idea
+              </AppButton>
+            </div>
+          </AppModeOption>
+        ) : null}
         <AppModeOption title="Answer the questions myself">
-          <Text>One question at a time, with help for each. You check everything before it is sent.</Text>
+          <Text>
+            One question at a time, with help for each. You check everything
+            before it is sent.
+          </Text>
           <div>
-            <AppButton variant="secondary" icon={<DocumentEdit20Regular />} disabledFocusable={busy} onClick={() => begin('edit')}>
+            <AppButton
+              variant="secondary"
+              icon={<DocumentEdit20Regular />}
+              disabledFocusable={busy}
+              onClick={() => begin("edit")}
+            >
               Start the questions
             </AppButton>
           </div>

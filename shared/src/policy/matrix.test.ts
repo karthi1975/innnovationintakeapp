@@ -188,6 +188,13 @@ describe('Conditional cells: right role, wrong stage or missing data is a 409 wi
     conflict('routingOverride', admin, { submission: sub('assessment'), reason: '  ' }, 'REASON_REQUIRED');
   });
 
+  it('routing override in a type with no assessment stage (the domain types): BA in triage only', () => {
+    const noAssessment = { ...def, workflow: { ...def.workflow, stages: def.workflow.stages.filter((s) => s.id !== 'assessment') } };
+    expect(can('routingOverride', ba, { def: noAssessment, submission: sub('triage'), reason: 'r' }).allowed).toBe(true);
+    const later = can('routingOverride', ba, { def: noAssessment, submission: sub('domainReview'), reason: 'r' });
+    expect(later.allowed === false && later.code).toBe('WRONG_STAGE');
+  });
+
   it('AI prefill: owner only in a submitter stage', () => {
     conflict('aiPrefill', owner, { submission: sub('triage') }, 'WRONG_STAGE');
   });

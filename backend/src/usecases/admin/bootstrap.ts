@@ -3,7 +3,7 @@
 //   - each catalog entry that is missing is created (with no published version);
 //   - a type that has seed content and no published version is linted, then published as version 1.
 // Safe to run twice, and safe if two runs overlap (the loser's conflict means "already done").
-import { REQUEST_TYPE_CATALOG, INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
+import { REQUEST_TYPE_CATALOG, INNOVATION_DEFINITION, DOMAIN_TYPE_DEFINITIONS, PUBLISH_ON_SEED } from '@intake/shared/definitions/seed/index';
 import type { Definition, RequestType, TypeId } from '@intake/shared/definitions/types';
 import { runRoutingExamples } from '@intake/shared/engine/routing/examples';
 import { lintDefinition } from '@intake/shared/lint/lint';
@@ -27,7 +27,11 @@ export interface BootstrapSeed {
 
 export const DEFAULT_SEED: BootstrapSeed = {
   catalog: REQUEST_TYPE_CATALOG,
-  definitions: { [INNOVATION_DEFINITION.typeId]: INNOVATION_DEFINITION },
+  definitions: {
+    [INNOVATION_DEFINITION.typeId]: INNOVATION_DEFINITION,
+    // The domain types listed in PUBLISH_ON_SEED are published at version 1 too (ARCH-domain-request-types §5).
+    ...Object.fromEntries(DOMAIN_TYPE_DEFINITIONS.filter((d) => PUBLISH_ON_SEED.includes(d.typeId)).map((d) => [d.typeId, d])),
+  },
 };
 
 export interface BootstrapResult {

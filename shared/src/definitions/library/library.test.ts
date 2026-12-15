@@ -10,6 +10,7 @@ import { DOCUMENT_KINDS } from './documents.ts';
 import { EDW_CONTEXT_QUESTION_IDS, EDW_REQUIREMENT_ID, EDW_VIEW_ID } from './edw.ts';
 import { applyLibraryItem, getLibraryItem, LIBRARY_ITEMS, libraryClosure, libraryEditsFor } from './index.ts';
 import { IRQ_REQUIREMENT_ID } from './irq.ts';
+import { IRQ_QUESTIONS_REQUIREMENT_ID, IRQ_QUESTIONS_VIEW_ID } from './irqQuestions.ts';
 import { LBC_DOCUMENT_REQUIREMENT_ID, LBC_VIEW_ID } from './lbc.ts';
 
 const innovation = (): Definition => structuredClone(INNOVATION_DEFINITION);
@@ -95,7 +96,7 @@ describe('no assumptions: everything is undecided', () => {
   it('has requirements of all four kinds', () => {
     expect([...new Set(reqs.map((r) => r.kind))].sort()).toEqual(['externalForm', 'producedDocument', 'questions', 'requiredDocument']);
     expect(reqs.map((r) => r.id).sort()).toEqual(
-      ['applications.hecvat', 'applications.lbcDocument', 'applications.lbcFields', 'architecture.quote', 'compliance.hecvat', 'data.edwIntake', 'legal.contract', 'security.hecvat', 'security.irq'].sort(),
+      ['applications.hecvat', 'applications.lbcDocument', 'applications.lbcFields', 'architecture.quote', 'compliance.hecvat', 'data.edwIntake', 'legal.contract', 'security.hecvat', 'security.irq', 'security.irqQuestions'].sort(),
     );
   });
 
@@ -438,5 +439,131 @@ describe('security.irq (ARCH §4.4)', () => {
   it('does not ask the IRQ in the app (no IRQ question set)', () => {
     expect(def.questions.some((q) => q.id.startsWith('irq.'))).toBe(false);
     expect(getLibraryItem('security.irq')?.edits).toHaveLength(1);
+  });
+});
+
+describe('security-irq-questions (ARCH-domain-request-types §3.2)', () => {
+  const def = applied('security-irq-questions');
+  const irqQs = def.questions.filter((q) => q.id.startsWith('irq.'));
+  const byId = (id: string) => question(def, id);
+  const labels = (id: string) => (byId(id).options ?? []).map((o) => o.label);
+  const required = (id: string) => byId(id).required === true;
+
+  it('is registered, requires the shared door questions, and lints with no errors', () => {
+    expect(getLibraryItem('security-irq-questions')?.requires).toEqual(['door-shared']);
+    expect(lintDefinition(def).errors).toEqual([]);
+  });
+
+  it('adds 51 door questions with unique ids and unique option ids', () => {
+    expect(irqQs).toHaveLength(51);
+    expect(new Set(irqQs.map((q) => q.id)).size).toBe(51);
+    for (const q of irqQs) {
+      expect(q.scope).toBe('door');
+      const ids = (q.options ?? []).map((o) => o.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  it('lists the ids in form order, in one door view', () => {
+    const view = def.views.find((v) => v.id === IRQ_QUESTIONS_VIEW_ID);
+    expect(view?.questionIds).toEqual(irqQs.map((q) => q.id));
+    expect(irqQs.map((q) => q.id).slice(0, 6)).toEqual(['irq.departmentHead', 'irq.itSupport', 'irq.entities', 'irq.importance', 'irq.recoveryTime', 'irq.recoveryPoint']);
+    expect(irqQs.at(-1)?.id).toBe('irq.backupsInPlace');
+    expect(def.views.filter((v) => v.questionIds.some((id) => id.startsWith('irq.')))).toHaveLength(1);
+  });
+
+  it('marks the two questions about people aiExcluded, and only those', () => {
+    expect(irqQs.filter((q) => q.aiExcluded).map((q) => q.id)).toEqual(['irq.departmentHead', 'irq.itSupport']);
+    expect(byId('irq.departmentHead').type).toBe('person');
+    expect(byId('irq.itSupport').type).toBe('person');
+  });
+
+  it('requires every question except the department head', () => {
+    expect(irqQs.filter((q) => q.required !== true).map((q) => q.id)).toEqual(['irq.departmentHead']);
+  });
+
+  it('uses the types of the table', () => {
+    const types = (t: string) => irqQs.filter((q) => q.type === t).length;
+    expect(types('person')).toBe(2);
+    expect(types('multiChoice')).toBe(4);
+    expect(types('singleChoice')).toBe(10);
+    expect(types('yesNo')).toBe(35);
+    expect(types('shortText') + types('longText')).toBe(0);
+    for (const id of ['irq.entities', 'irq.dataEntry', 'irq.userTypes', 'irq.operatingSystems']) expect(byId(id).type).toBe('multiChoice');
+  });
+
+  it('gives the options in form order', () => {
+    expect(labels('irq.entities')).toEqual(['Campus', 'Hospitals and Clinics', 'Health Sciences']);
+    expect(labels('irq.importance')).toEqual(['Not important', 'Somewhat important', 'Important', 'Very important', 'Critically important']);
+    expect(labels('irq.recoveryTime')).toEqual(['1 - Shortest Recovery Time', '2', '3', '4', '5 - Longest Recovery Time']);
+    expect(labels('irq.recoveryPoint')).toEqual(['1 - Shortest Recovery Point', '2', '3', '4', '5 - Longest Recovery Point']);
+    expect(labels('irq.administrators')).toEqual(['0 - 4', '5 - 10', '11+']);
+    expect(labels('irq.dataEntry')).toEqual(['API', 'Manual entry', 'Other']);
+    expect(labels('irq.userCount')).toEqual(['1 - 25', '26 - 100', '101 - 5,000', '5,001 - 10,000', '10,001+']);
+    expect(labels('irq.userTypes')).toEqual([
+      'Business Associates/Other Affiliates',
+      'Contractors/Temporary/Non-Employee Users',
+      'Employees/Faculty/Staff',
+      'Patients',
+      'Students',
+      'Vendor/Technical Support',
+    ]);
+    expect(labels('irq.architecture')).toEqual([
+      'Single-Workstation Install',
+      'Intranet-Only Client/Server',
+      'Intranet-Only Web',
+      'Internet-Facing Client/Server',
+      'Internet-Facing Web Application',
+    ]);
+    expect(labels('irq.recordCount')).toEqual(['0 - 499', '500 - 10,000', '10,001 - 100,000', '100,001+']);
+    const who = ['IT Support Contact (see IT Support Information at top)', 'UIT/ITS', 'Vendor', 'Other'];
+    expect(labels('irq.maintainedBy')).toEqual(who);
+    expect(labels('irq.configuredBy')).toEqual(who);
+    expect(labels('irq.operatingSystems')).toEqual([
+      'Linux',
+      'macOS 13 or newer',
+      'macOS 12 or older',
+      'Windows 11',
+      'Windows 10',
+      'Windows 8.1, 7, XP or older',
+      'Windows Server 2022 or newer',
+      'Windows Server 20H2 or older',
+      'Other',
+    ]);
+    expect(labels('irq.systemKind')).toEqual(['Software as a service (SaaS)', 'Other', 'On-premise system', 'Medical device']);
+  });
+
+  it('asks the yes/no groups in the order of the form', () => {
+    const ids = irqQs.map((q) => q.id);
+    const from = (first: string, n: number) => ids.slice(ids.indexOf(first), ids.indexOf(first) + n);
+    expect(from('irq.restrictedPii', 6)).toEqual(['irq.restrictedPii', 'irq.restrictedPhi', 'irq.restrictedPci', 'irq.restrictedFinancial', 'irq.restrictedDonor', 'irq.restrictedAuthentication']);
+    expect(from('irq.sensitiveIp', 7)).toEqual(['irq.sensitiveIp', 'irq.sensitiveDnpaai', 'irq.sensitiveEmployee', 'irq.sensitiveStudent', 'irq.sensitiveLitigation', 'irq.sensitiveContracts', 'irq.sensitiveBuilding']);
+    expect(from('irq.encryptAtRest', 4)).toEqual(['irq.encryptAtRest', 'irq.transmitOutside', 'irq.cloudService', 'irq.sensitiveInNonProd']);
+    expect(from('irq.regContractual', 8)).toEqual(['irq.regContractual', 'irq.regCui', 'irq.regFedramp', 'irq.regFerpa', 'irq.regFisma', 'irq.regHipaa', 'irq.regPciDss', 'irq.regOther']);
+    expect(from('irq.maintainedBy', 5)).toEqual(['irq.maintainedBy', 'irq.configuredBy', 'irq.operatingSystems', 'irq.systemKind', 'irq.outsourcedDevelopment']);
+    expect(from('irq.usesSso', 5)).toEqual(['irq.usesSso', 'irq.createsLogs', 'irq.environmentsSeparated', 'irq.backupsPerRequirements', 'irq.backupsInPlace']);
+    expect(required('irq.regOther')).toBe(true);
+  });
+
+  it('puts every question in a section of the form, with the form lead-ins as intros', () => {
+    const sectionOf = (id: string) => def.sections.find((s) => s.id === byId(id).sectionId);
+    expect(sectionOf('irq.departmentHead')?.title).toBe('Department head information');
+    expect(sectionOf('irq.itSupport')?.title).toBe('IT support information');
+    expect(sectionOf('irq.entities')?.title).toBe('Information system questions');
+    expect(sectionOf('irq.userCount')?.title).toBe('Basic system information');
+    expect(sectionOf('irq.restrictedPhi')?.intro).toMatch(/restricted data/i);
+    expect(sectionOf('irq.sensitiveIp')?.intro).toMatch(/sensitive data/i);
+    expect(sectionOf('irq.regHipaa')?.intro).toBe('Is the information system subject to any of the following?');
+    expect(sectionOf('irq.encryptAtRest')?.title).toBe('Data classification and encryption');
+    expect(sectionOf('irq.maintainedBy')?.title).toBe('Information system security');
+    expect(sectionOf('irq.usesSso')?.title).toBe('Access, logging, change, backup');
+    for (const q of irqQs) expect(sectionOf(q.id), q.id).toBeDefined();
+  });
+
+  it('holds one inactive questions requirement for Security with every setting null', () => {
+    const r = requirement(def, IRQ_QUESTIONS_REQUIREMENT_ID);
+    expect(r).toMatchObject({ kind: 'questions', domain: 'security', status: 'inactive', viewId: IRQ_QUESTIONS_VIEW_ID, contact: null });
+    expect(r.settings).toEqual({ responsible: null, openIn: null, blocks: null, appliesWhen: null, submitterSees: null });
+    expect(def.doorRequirements?.filter((x) => x.kind === 'questions')).toHaveLength(1);
   });
 });

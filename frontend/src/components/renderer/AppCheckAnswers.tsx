@@ -104,7 +104,7 @@ export function AppCheckAnswers({ rows, missing, phiWarning, onChange, onSend, s
           </AppButton>
         ) : null}
         {blocked ? (
-          <span>{`${sendLabel} is unavailable until ${missing.length === 1 ? 'one question is' : `${missing.length} questions are`} answered correctly.`}</span>
+          <span>{`${sendLabel} is unavailable until ${missing.length === 1 ? 'one question is' : `${missing.length} questions are`} ${missing.some((m) => m.reason === 'invalid') ? 'answered correctly' : 'answered'}.`}</span>
         ) : null}
       </div>
     </div>

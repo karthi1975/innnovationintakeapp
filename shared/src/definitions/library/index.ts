@@ -10,10 +10,11 @@ import { EDW_INTAKE } from './edw.ts';
 import { LBC_DOCUMENT, LBC_FIELDS } from './lbc.ts';
 import { REQUIRED_DOCUMENTS } from './documents.ts';
 import { SECURITY_IRQ } from './irq.ts';
+import { SECURITY_IRQ_QUESTIONS } from './irqQuestions.ts';
 
 export type { LibraryItem } from './common.ts';
 
-export const LIBRARY_ITEMS: readonly LibraryItem[] = [DOOR_SHARED, EDW_INTAKE, LBC_FIELDS, LBC_DOCUMENT, REQUIRED_DOCUMENTS, SECURITY_IRQ, DOOR_PROFILES];
+export const LIBRARY_ITEMS: readonly LibraryItem[] = [DOOR_SHARED, EDW_INTAKE, LBC_FIELDS, LBC_DOCUMENT, REQUIRED_DOCUMENTS, SECURITY_IRQ, SECURITY_IRQ_QUESTIONS, DOOR_PROFILES];
 
 export const getLibraryItem = (id: string): LibraryItem | undefined => LIBRARY_ITEMS.find((i) => i.id === id);
 

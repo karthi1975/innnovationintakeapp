@@ -1,9 +1,18 @@
 // Request-type catalog (D-7, D-30, D-50). Stored separately from definitions.
 // The list follows the Director's decision of 2026-12-14: one request type per IT domain; NPP removed.
 import type { RequestType } from '../types.ts';
+import { PUBLISH_ON_SEED, domainTypeDescription } from './domainTypes.ts';
 
 export const INNOVATION_TYPE_ID = 'innovation';
 export const INNOVATION_REFERENCE_PREFIX = 'INN';
+
+// The eight domain types carry a draft question set and are published on seed (ARCH-domain-request-types §5);
+// a type not listed in PUBLISH_ON_SEED stays "Not available yet".
+const NOT_AVAILABLE = 'Not available yet: the question set has not been supplied.';
+const domainEntry = (e: Omit<RequestType, 'description' | 'publishedVersion'>): RequestType =>
+  PUBLISH_ON_SEED.includes(e.id)
+    ? { ...e, description: domainTypeDescription(e.id), publishedVersion: 1 }
+    : { ...e, description: NOT_AVAILABLE, publishedVersion: null };
 
 export const REQUEST_TYPE_CATALOG: RequestType[] = [
   {
@@ -14,68 +23,52 @@ export const REQUEST_TYPE_CATALOG: RequestType[] = [
     order: 1,
     publishedVersion: 1,
   },
-  {
+  domainEntry({
     id: 'security',
     label: 'Security',
-    description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'SEC',
     order: 2,
-    publishedVersion: null,
-  },
-  {
+  }),
+  domainEntry({
     id: 'compliance',
     label: 'Compliance',
-    description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'CMP',
     order: 3,
-    publishedVersion: null,
-  },
-  {
+  }),
+  domainEntry({
     id: 'legal',
     label: 'Legal',
-    description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'LGL',
     order: 4,
-    publishedVersion: null,
-  },
-  {
+  }),
+  domainEntry({
     id: 'architecture',
     label: 'Architecture',
-    description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'ARC',
     order: 5,
-    publishedVersion: null,
-  },
-  {
+  }),
+  domainEntry({
     id: 'edw',
     label: 'EDW',
-    description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'EDW',
     order: 6,
-    publishedVersion: null,
-  },
-  {
+  }),
+  domainEntry({
     id: 'applications',
     label: 'Applications Portfolio',
-    description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'APP',
     order: 7,
-    publishedVersion: null,
-  },
-  {
+  }),
+  domainEntry({
     id: 'ai',
     label: 'AI',
-    description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'AI',
     order: 8,
-    publishedVersion: null,
-  },
-  {
+  }),
+  domainEntry({
     id: 'projectManagement',
     label: 'Project Management',
-    description: 'Not available yet: the question set has not been supplied.',
     referencePrefix: 'PM',
     order: 9,
-    publishedVersion: null,
-  },
+  }),
 ];

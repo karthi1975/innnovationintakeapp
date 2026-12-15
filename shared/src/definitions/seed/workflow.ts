@@ -20,7 +20,7 @@ export const STAGE_IDS = {
   withdrawn: 'withdrawn',
 } as const;
 
-const STAGES: Stage[] = [
+export const STAGES: Stage[] = [
   {
     id: 'draft',
     label: 'Draft',
@@ -114,7 +114,7 @@ const STAGES: Stage[] = [
 
 // D-48: every seed reason is visible to the submitter; an Admin can hide it per transition.
 // D-26: only requestInfo, startAssessment and disqualify are undoable.
-const TRANSITIONS: Transition[] = [
+export const TRANSITIONS: Transition[] = [
   {
     id: 'submit',
     label: 'Send',
@@ -254,3 +254,28 @@ const TRANSITIONS: Transition[] = [
 ];
 
 export const WORKFLOW: WorkflowDefinition = { initial: 'draft', stages: STAGES, transitions: TRANSITIONS };
+
+// ── domain request types (ARCH-domain-request-types §4.4) ──
+// The same stages and transitions by id, without the assessment stage and round 3: a business analyst answers round 2
+// in triage and sends the request straight to the type's domain review. Built by copying Innovation's objects, so the
+// wording and permissions stay in one place.
+const DROPPED_STAGES: readonly string[] = [STAGE_IDS.assessment];
+const DROPPED_TRANSITIONS: readonly string[] = ['startAssessment', 'backToAssessment'];
+
+const withoutAssessment = (from: string[]): string[] => [...new Set(from.map((s) => (s === STAGE_IDS.assessment ? STAGE_IDS.triage : s)))];
+
+export function domainWorkflow(): WorkflowDefinition {
+  const stages = STAGES.filter((s) => !DROPPED_STAGES.includes(s.id)).map((s) => structuredClone(s));
+  const transitions = TRANSITIONS.filter((t) => !DROPPED_TRANSITIONS.includes(t.id)).map((t): Transition => {
+    const c = structuredClone(t);
+    c.from = withoutAssessment(c.from);
+    if (c.to === STAGE_IDS.assessment) c.to = STAGE_IDS.triage;
+    // Round 3 does not exist here; round 2 is the analyst's one form.
+    c.requires = c.requires.filter((r) => !('viewComplete' in r) || r.viewComplete !== ROUND3_VIEW_ID);
+    // Domain review goes back to triage (it used to go back to assessment, and triage sat before it).
+    if (c.id === 'backToTriage') c.from = [STAGE_IDS.domainReview];
+    if (c.id === 'sendToDomains') c.requires = [{ viewComplete: ROUND2_VIEW_ID }, ...c.requires];
+    return c;
+  });
+  return { initial: WORKFLOW.initial, stages, transitions };
+}

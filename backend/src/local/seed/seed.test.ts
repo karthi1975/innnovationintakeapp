@@ -19,7 +19,7 @@ describe('seed runner', () => {
       },
     };
     const report = await runSeed(deps, [scenario]);
-    expect(report).toMatchObject({ freshStore: true, personas: PERSONAS.length, scenarios: ['probe'], bootstrap: { published: [{ typeId: 'innovation', version: 1 }] } });
+    expect(report).toMatchObject({ freshStore: true, personas: PERSONAS.length, scenarios: ['probe'], bootstrap: { published: ['innovation', 'security', 'compliance', 'legal', 'architecture', 'edw', 'applications', 'ai', 'projectManagement'].map((typeId) => ({ typeId, version: 1 })) } });
     expect(seen).toEqual([`${PERSONAS.length} personas`]);
   });
 

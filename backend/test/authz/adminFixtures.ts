@@ -11,7 +11,7 @@ export interface AdminSweepWorld {
 const t = { typeId: 'innovation' };
 export const adminFixtures: Fixtures<AdminSweepWorld> = {
   'admin.types.create': () => ({ body: json({ id: 'sweep-type', label: 'Sweep', description: 'd', referencePrefix: 'SWP' }) }),
-  'admin.types.update': () => ({ pathParameters: { typeId: 'legal' }, body: json({ expectedVersion: 1, label: 'Legal request' }) }),
+  'admin.types.update': () => ({ pathParameters: { typeId: 'legal' }, body: json({ expectedVersion: 2, label: 'Legal request' }) }),
   'admin.draft.get': () => ({ pathParameters: t }),
   'admin.draft.open': () => ({ pathParameters: t }),
   'admin.draft.edit': (p, w) => {

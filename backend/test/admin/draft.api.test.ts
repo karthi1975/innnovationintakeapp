@@ -24,7 +24,8 @@ describe('opening a draft', () => {
   });
 
   it('a type that was never published opens an empty draft', async () => {
-    const opened = ok(await w.call('admin.draft.open', 'ada', { params: { typeId: 'legal' } }), 201);
+    ok(await w.call('admin.types.create', 'ada', { body: { id: 'facilities', label: 'Facilities', description: 'Requests to Facilities.', referencePrefix: 'FAC' } }), 201);
+    const opened = ok(await w.call('admin.draft.open', 'ada', { params: { typeId: 'facilities' } }), 201);
     expect(opened.body.draft).toMatchObject({ basedOnVersion: null });
     expect(opened.body.draft.definition.questions).toEqual([]);
   });

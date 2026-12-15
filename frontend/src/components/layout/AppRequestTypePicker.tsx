@@ -10,6 +10,7 @@ import { density, textStyle } from '../../theme/density.ts';
 import { AppBadge } from '../common/AppBadge.tsx';
 import { AppButton } from '../common/AppButton.tsx';
 import { AppCard } from '../common/AppCard.tsx';
+import { withArticle } from './article.ts';
 
 export interface RequestTypeOption {
   id: string;
@@ -52,7 +53,7 @@ export function AppRequestTypePicker({ types, onStart }: AppRequestTypePickerPro
           {t.detail ? <Text className={styles.muted}>{t.detail}</Text> : null}
           <div className={styles.actions}>
             <AppButton variant="primary" onClick={() => onStart(t.id)}>
-              {t.startLabel ?? `Start an ${t.name}`}
+              {t.startLabel ?? `Start ${withArticle(t.name)}`}
             </AppButton>
           </div>
         </AppCard>

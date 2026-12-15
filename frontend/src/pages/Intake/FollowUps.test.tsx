@@ -158,7 +158,7 @@ describe('what blocks Send follows the engine (D-54)', () => {
     renderApp('/submissions/d1/review');
     const send = await screen.findByRole('button', { name: 'Send to the intake team' });
     expect(send).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Send to the intake team is unavailable until one question is answered correctly.')).toBeInTheDocument();
+    expect(screen.getByText('Send to the intake team is unavailable until one question is answered.')).toBeInTheDocument();
     const problems = screen.getByRole('group', { name: 'There is a problem' });
     expect(within(problems).getByText(/What would the AI do in this idea/)).toBeInTheDocument();
     await user.click(within(problems).getByRole('link', { name: /What would the AI do in this idea/ }));

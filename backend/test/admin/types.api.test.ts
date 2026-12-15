@@ -39,11 +39,13 @@ describe('request types', () => {
   });
 
   it('updates label and description with the catalog version; a stale version is 409', async () => {
-    const t = ok(await w.call('admin.types.update', 'ada', { params: { typeId: 'legal' }, body: { expectedVersion: 1, label: 'Legal request', description: 'New text.' } }));
-    expect(t.body).toMatchObject({ label: 'Legal request', version: 2 });
-    const stale = await w.call('admin.types.update', 'ada', { params: { typeId: 'legal' }, body: { expectedVersion: 1, label: 'x' } });
+    // Legal is published on seed, so its catalog entry is already past version 1.
+    const current = (await w.rt.deps.definitions.getCatalogEntry('legal'))!.version;
+    const t = ok(await w.call('admin.types.update', 'ada', { params: { typeId: 'legal' }, body: { expectedVersion: current, label: 'Legal request', description: 'New text.' } }));
+    expect(t.body).toMatchObject({ label: 'Legal request', version: current + 1 });
+    const stale = await w.call('admin.types.update', 'ada', { params: { typeId: 'legal' }, body: { expectedVersion: current, label: 'x' } });
     expect(stale.status).toBe(409);
-    expect(stale.body.error.currentVersion).toBe(2);
+    expect(stale.body.error.currentVersion).toBe(current + 1);
     expect((await w.call('admin.types.update', 'ada', { params: { typeId: 'nope' }, body: { expectedVersion: 1, label: 'x' } })).status).toBe(404);
   });
 });

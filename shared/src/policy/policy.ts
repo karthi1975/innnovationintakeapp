@@ -49,6 +49,10 @@ export type PolicyDecision = { allowed: true } | { allowed: false; code: PolicyR
 
 /** Where a stage is needed, the stage's definition must be in the context. */
 const ROUTING_OVERRIDE_STAGE = 'assessment';
+/** The domain request types have no assessment stage; the business analyst routes while the request is in triage. */
+const DOMAIN_TYPE_ROUTING_STAGE = 'triage';
+const routingStageOf = (def: PolicyContext['def']): string =>
+  def !== undefined && !def.workflow.stages.some((s) => s.id === ROUTING_OVERRIDE_STAGE) ? DOMAIN_TYPE_ROUTING_STAGE : ROUTING_OVERRIDE_STAGE;
 
 type Verdict = 'ok' | { code: Exclude<PolicyRefusalCode, 'UNAUTHENTICATED' | 'FORBIDDEN'>; reason: string };
 const ok: Verdict = 'ok';
@@ -132,7 +136,8 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
       if (!staff) return [];
       if (blank(ctx.reason)) return [stop('REASON_REQUIRED', 'Give a reason for the routing change.')];
       if (admin) return [ok];
-      return [sub?.stage === ROUTING_OVERRIDE_STAGE ? ok : stop('WRONG_STAGE', `Routing can only be changed while the request is in "${ROUTING_OVERRIDE_STAGE}".`)];
+      const routingStage = routingStageOf(ctx.def);
+      return [sub?.stage === routingStage ? ok : stop('WRONG_STAGE', `Routing can only be changed while the request is in "${routingStage}".`)];
     }
     case 'domainQueue':
       return [staff || domainRole(ctx.domain) ? ok : undefined];

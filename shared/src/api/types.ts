@@ -12,6 +12,8 @@ export interface TypeSummary {
   publishedVersion: number | null;
   /** True only when a published version exists. A type that is not startable is still listed. */
   startable: boolean;
+  /** True only when the published definition has a `prefill` AI task and the question `basics.ideaNarrative`; false otherwise (and when unpublished). */
+  aiDraft: boolean;
 }
 
 export interface TypesResponse {

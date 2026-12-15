@@ -16,7 +16,7 @@ import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { SubmissionForm, answersOf, pageOfQuestion, resumePoint } from '../../components/submission/index.ts';
 import { useAiSuggestions, useDecideSuggestion } from '../../hooks/queries/useAiPrefill.ts';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
-import { useDefinition } from '../../hooks/queries/useTypes.ts';
+import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
 import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
 import type { PinnedDefinition } from '../../services/typesService.ts';
@@ -52,6 +52,7 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   const decide = useDecideSuggestion(id.length > 0 ? id : '');
   const stage = submission.view.stage.id;
   const editable = submission.editableViewIds.includes(ROUND1);
+  const offersAi = useTypes().data?.find((t) => t.id === submission.view.typeId)?.aiDraft === true;
   const view = definition.views.find((v) => v.id === ROUND1);
   // The approved list is judged only while the request is a draft; a reply to an analyst never blocks on it.
   const sponsorFacts = useSponsorFacts(stage === 'draft');
@@ -86,7 +87,7 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   }
 
   const drafting = stage === 'draft';
-  const aiEntry = view?.layout.kind === 'paged' && view.layout.aiEntry === 'freeText';
+  const aiEntry = offersAi && view?.layout.kind === 'paged' && view.layout.aiEntry === 'freeText';
 
   return (
     <>

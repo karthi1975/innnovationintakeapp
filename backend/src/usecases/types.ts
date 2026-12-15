@@ -1,16 +1,25 @@
 // GET /api/types: the catalog with "startable" derived from the published definitions.
-import type { DefinitionResponse, TypesResponse } from '@intake/shared/api/types';
-import { projectDefinitionForSubmitter, readsWholeDefinition } from '@intake/shared/policy/index';
-import type { DefinitionProvider } from '@intake/shared/ports/definitions';
-import type { AuthContext } from '@intake/shared/ports/models';
-import { notFound } from '../http/domainError.ts';
+import type {
+  DefinitionResponse,
+  TypesResponse,
+} from "@intake/shared/api/types";
+import {
+  projectDefinitionForSubmitter,
+  readsWholeDefinition,
+} from "@intake/shared/policy/index";
+import type { DefinitionProvider } from "@intake/shared/ports/definitions";
+import type { AuthContext } from "@intake/shared/ports/models";
+import { notFound } from "../http/domainError.ts";
 
 export interface TypesDeps {
   definitions: DefinitionProvider;
 }
 
 /** Open to every signed-in person, so the caller is not consulted. */
-export async function listTypes(deps: TypesDeps, _ctx?: AuthContext): Promise<TypesResponse> {
+export async function listTypes(
+  deps: TypesDeps,
+  _ctx?: AuthContext,
+): Promise<TypesResponse> {
   void _ctx;
   const catalog = await deps.definitions.listCatalog();
   const items = await Promise.all(
@@ -24,6 +33,10 @@ export async function listTypes(deps: TypesDeps, _ctx?: AuthContext): Promise<Ty
         order: entry.order,
         publishedVersion: published ? published.version : null,
         startable: published !== null,
+        aiDraft:
+          published !== null &&
+          published.aiTasks.some((t) => t.kind === "prefill") &&
+          published.questions.some((q) => q.id === "basics.ideaNarrative"),
       };
     }),
   );
@@ -35,9 +48,26 @@ export async function listTypes(deps: TypesDeps, _ctx?: AuthContext): Promise<Ty
  * is pinned to (D-28). Staff (BA, admin, domain reviewers) read all of it; everyone else reads only what a submitter
  * can ever see. A version that is unknown or not published is 404 for everyone, so nothing is revealed about drafts.
  */
-export async function getDefinition(deps: TypesDeps, actor: AuthContext, typeId: string, version: number): Promise<DefinitionResponse> {
+export async function getDefinition(
+  deps: TypesDeps,
+  actor: AuthContext,
+  typeId: string,
+  version: number,
+): Promise<DefinitionResponse> {
   const definition = await deps.definitions.getPublished(typeId, version);
-  if (!definition) throw notFound('That version of the request type was not found.');
-  if (readsWholeDefinition(actor)) return { typeId: definition.typeId, version: definition.version, audience: 'staff', definition };
-  return { typeId: definition.typeId, version: definition.version, audience: 'submitter', definition: projectDefinitionForSubmitter(definition) };
+  if (!definition)
+    throw notFound("That version of the request type was not found.");
+  if (readsWholeDefinition(actor))
+    return {
+      typeId: definition.typeId,
+      version: definition.version,
+      audience: "staff",
+      definition,
+    };
+  return {
+    typeId: definition.typeId,
+    version: definition.version,
+    audience: "submitter",
+    definition: projectDefinitionForSubmitter(definition),
+  };
 }

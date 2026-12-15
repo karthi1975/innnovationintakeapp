@@ -25,6 +25,28 @@ describe('IdeaStart: two ways to begin (D-51)', () => {
     expect(fake.calls.filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 
+  it('says "a" or "an" to suit the type label', async () => {
+    fake.types = [...fake.types, { id: 'security', label: 'Security', description: '', referencePrefix: 'SEC', order: 5, publishedVersion: 1, startable: true, aiDraft: false }, { id: 'edw', label: 'EDW', description: '', referencePrefix: 'EDW', order: 6, publishedVersion: 1, startable: true, aiDraft: false }];
+    const { unmount } = renderApp('/new/security');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Start a Security request' })).toBeInTheDocument();
+    unmount();
+    renderApp('/new/edw');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Start an EDW request' })).toBeInTheDocument();
+  });
+
+  it('a type without AI drafting shows only the form way in', async () => {
+    const user = userEvent.setup();
+    fake.types = fake.types.map((t) => (t.id === 'innovation' ? { ...t, aiDraft: false } : t));
+    renderApp('/new/innovation');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Answer the questions myself' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Describe it and let AI draft the answers' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Describe my idea' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/nothing is filled in until you accept it/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/You can switch at any time/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Start the questions' }));
+    await screen.findByRole('textbox', { name: /short title/i });
+  });
+
   it('"Start the questions" creates a draft and opens question 1 (Form mode)', async () => {
     const user = userEvent.setup();
     const { router } = renderApp('/new/innovation');

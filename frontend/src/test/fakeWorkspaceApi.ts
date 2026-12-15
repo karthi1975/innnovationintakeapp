@@ -135,7 +135,7 @@ export class FakeWorkspaceApi {
     oid: BEA.oid, email: 'bea@example.org', name: BEA.name, roles: ['ba'], domains: [],
     capabilities: { scoringAvailable: false, attachmentsAvailable: false, phiWarning: true },
   };
-  types: TypeSummary[] = [{ id: 'innovation', label: 'Innovation', description: '', referencePrefix: 'INN', order: 1, publishedVersion: 1, startable: true }];
+  types: TypeSummary[] = [{ id: 'innovation', label: 'Innovation', description: '', referencePrefix: 'INN', order: 1, publishedVersion: 1, startable: true, aiDraft: true }];
   /** The next assign call fails with this status (once). */
   failAssign: 'server' | 'conflict' | null = null;
   /** Reads of the list fail (counts down). */

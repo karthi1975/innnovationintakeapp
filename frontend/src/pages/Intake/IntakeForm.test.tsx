@@ -40,6 +40,21 @@ describe('IntakeForm: Form mode, one question per page', () => {
     expect(within(holder).queryByText('See an example')).toBeNull();
   });
 
+  it('offers the AI way in only when the type offers AI drafting', async () => {
+    fake.addDraft({}, 'd1');
+    const { unmount } = renderApp('/submissions/d1/edit');
+    await titleBox();
+    expect(await screen.findByRole('button', { name: 'Describe it and let AI draft the answers instead' })).toBeInTheDocument();
+    unmount();
+    // The layout still asks for the link (data seeded before the fix), but the type has no AI drafting.
+    fake.types = fake.types.map((t) => (t.id === 'innovation' ? { ...t, aiDraft: false } : t));
+    fake.calls.length = 0;
+    renderApp('/submissions/d1/edit');
+    await titleBox();
+    await waitFor(() => expect(fake.calls.some((c) => c.path === '/types')).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Describe it and let AI draft the answers instead' })).toBeNull();
+  });
+
   it('resumes at the first unanswered required question (Ease)', async () => {
     fake.addDraft({ 'basics.title': 'T', 'strat.problem': 'P', 'basics.description': 'D' }, 'd1');
     renderApp('/submissions/d1/edit');
@@ -237,7 +252,7 @@ describe('IntakeForm: check your answers and send', () => {
     renderApp('/submissions/d1/review');
     const send = await screen.findByRole('button', { name: 'Send to the intake team' });
     expect(send).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Send to the intake team is unavailable until one question is answered correctly.')).toBeInTheDocument();
+    expect(screen.getByText('Send to the intake team is unavailable until one question is answered.')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'There is a problem' })).toBeInTheDocument();
     await user.click(send);
     expect(fake.calls.some((c) => c.path.endsWith('/transitions'))).toBe(false);

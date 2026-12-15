@@ -291,7 +291,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     renderQuestion,
     attempt,
     errorsFor,
-    missing: () => Array.from(missingItems.values()).map(({ questionId, label, message }) => ({ questionId, label, message })),
+    missing: () => Array.from(missingItems.values()).map(({ questionId, label, message, reason }) => ({ questionId, label, message, reason })),
     statusOf,
     focusQuestion,
     checkRows: questions.map(rowOf),

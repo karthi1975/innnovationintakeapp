@@ -22,6 +22,8 @@ export interface ErrorItem {
   questionId: QuestionId;
   label: string;
   message: string;
+  /** Why the answer holds Send back: nothing was entered, or what was entered is not valid. Left out when not known. */
+  reason?: 'unanswered' | 'invalid' | undefined;
 }
 
 export interface CheckRow {

@@ -203,6 +203,16 @@ describe('Home: Your requests from GET /api/submissions?scope=mine', () => {
     expect(within(region).getByText(/INN-2026-0003 · With Bea Lin · Changed today/)).toBeInTheDocument();
   });
 
+  it('a decided request does not say who has it', async () => {
+    fake.add({ id: 'a2', stage: 'decided', reference: 'INN-2026-0004', answers: { ...COMPLETE_ROUND1, 'basics.title': 'Decided idea' } });
+    renderApp('/');
+    const region = await screen.findByRole('region', { name: 'Your requests' });
+    await within(region).findByRole('link', { name: 'Decided idea' });
+    expect(within(region).getByText('Decided')).toBeInTheDocument();
+    expect(within(region).getByText(/INN-2026-0004 · Changed today/)).toBeInTheDocument();
+    expect(within(region).queryByText(/With /)).toBeNull();
+  });
+
   it('says in words that the list could not load, keeps the rest of the page, and Try again recovers', async () => {
     const user = userEvent.setup();
     fake.failReads = 1;
