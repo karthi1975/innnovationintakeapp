@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
+import type { MeasureLabels } from '../../hooks/useLabelsFit.ts';
+import { rulesFor } from '../../test/cssOf.ts';
 import { AppStageStrip, type StageStripItem } from './AppStageStrip.tsx';
 
 const stages: StageStripItem[] = [
@@ -57,6 +59,49 @@ describe('AppStageStrip: one line of dots (D-55, Discoverability)', () => {
 
   it('passes axe', async () => {
     const { container } = renderWithProviders(<AppStageStrip stages={stages} onSelect={() => {}} />);
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+});
+
+describe('AppStageStrip: labels are never cut (fit whole, or compact)', () => {
+  const tight: MeasureLabels = (_el, labels) => ({ metrics: labels.map((l) => ({ width: l.length * 7, longestWord: 60 })), available: 120, slotExtra: 0 });
+  const roomy: MeasureLabels = (_el, labels) => ({ metrics: labels.map((l) => ({ width: l.length * 7, longestWord: 60 })), available: 4000, slotExtra: 0 });
+
+  it('does not break inside a word or ellipsise a label', () => {
+    renderWithProviders(<AppStageStrip stages={stages} measureLabels={roomy} />);
+    const css = rulesFor(screen.getByText('First review')).map((r) => r.css).join(';');
+    expect(css).not.toMatch(/overflow-wrap:\s*anywhere/);
+    expect(css).not.toMatch(/text-overflow:\s*ellipsis|line-clamp/);
+    expect(screen.getByText('Current stage')).toBeVisible();
+  });
+
+  it('goes compact when the labels do not fit: dots only, the current stage written in full under the row', () => {
+    renderWithProviders(<AppStageStrip stages={stages} measureLabels={tight} />);
+    const line = screen.getByText('Stage 2 of 4: First review. Current stage');
+    expect(line).toBeVisible();
+    // The items already say it to assistive technology, so the line is not read a second time.
+    expect(line).toHaveAttribute('aria-hidden', 'true');
+    const item = screen.getByText('First review').closest('li')!;
+    expect(item.querySelector('[aria-current="step"]')).not.toBeNull();
+    expect(item.querySelector('[aria-current="step"]')).toHaveAttribute('title', 'First review');
+    expect(rulesFor(screen.getByText('First review')).some((r) => /clip-path/.test(r.css))).toBe(true);
+  });
+
+  it('keeps a stage reason in sight in compact form, with the stage it belongs to', () => {
+    renderWithProviders(<AppStageStrip stages={stages} measureLabels={tight} />);
+    expect(screen.getByText('Domain review: Only requests that need an expert check go here.')).toBeVisible();
+    expect(screen.getByText('Domain review').closest('li')!.querySelector('[aria-describedby]')).toHaveAccessibleDescription(/expert check/);
+  });
+
+  it('still lets a finished stage be chosen in compact form, by its whole name', async () => {
+    const onSelect = vi.fn();
+    renderWithProviders(<AppStageStrip stages={stages} onSelect={onSelect} measureLabels={tight} />);
+    await userEvent.click(screen.getByRole('button', { name: /Draft/ }));
+    expect(onSelect).toHaveBeenCalledWith('draft');
+  });
+
+  it('passes axe in compact form', async () => {
+    const { container } = renderWithProviders(<AppStageStrip stages={stages} onSelect={() => {}} measureLabels={tight} />);
     expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
   });
 });

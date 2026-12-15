@@ -892,3 +892,26 @@ describe('the Send hint says why Send is blocked', () => {
     expect(screen.getByText('Send is unavailable until 2 questions are answered correctly.')).toBeInTheDocument();
   });
 });
+
+describe('paged layout: step labels are never cut (compact when they do not fit)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('writes the whole current question under the markers when the labels do not fit the column, and says it needs attention after a failed Continue', async () => {
+    // No layout in jsdom: a 200 wide bar and 8 pixels a letter, so the labels cannot fit whole.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return (this.textContent ?? '').length * 8;
+    });
+    const user = userEvent.setup();
+    renderWithProviders(preview('pagedSingles'));
+    const bar = screen.getByRole('navigation', { name: /: steps$/ });
+    const first = DEMO_QUESTIONS.find((q) => q.id === 'q.title')!;
+    const status = within(bar).getByRole('status');
+    expect(status).toHaveTextContent(`Step 1 of 4: ${first.label}`);
+    expect(status).toBeVisible();
+    expect(bar.querySelector('[title]')).not.toBeNull();
+    expect(within(bar).queryByText('…', { exact: false })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(within(bar).getByRole('status')).toHaveTextContent(`Step 1 of 4: ${first.label}. Needs attention`);
+  });
+});

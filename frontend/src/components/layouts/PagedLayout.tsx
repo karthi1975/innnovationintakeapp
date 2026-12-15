@@ -23,7 +23,7 @@ import { AppStepBar, type StepBarStep } from '../layout/AppStepBar.tsx';
 import { AppCheckAnswers } from '../renderer/AppCheckAnswers.tsx';
 import { AppErrorSummary } from '../renderer/AppErrorSummary.tsx';
 import type { LayoutContext } from '../renderer/types.ts';
-import { pagedChunks, stepName } from './chunking.ts';
+import { pagedChunks, stepLabel, stepName } from './chunking.ts';
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.form },
@@ -156,12 +156,12 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
   const steps: StepBarStep[] = chunks.map((c, i) => {
     const ids = c.map((q) => q.id);
     const needs = missing.some((m) => ids.includes(m.questionId));
-    const name = stepName(c);
+    const full = stepName(c).full;
     let state: StepBarStep['state'] = 'todo';
     if (i === idx) state = 'current';
     else if (needs && (visited.has(i) || reviewed)) state = 'attention';
     else if (!needs && (visited.has(i) || ctx.statusOf(ids).answered > 0)) state = 'done';
-    return { id: c[0]?.id ?? String(i), name: name.name, fullName: name.full, state };
+    return { id: c[0]?.id ?? String(i), name: stepLabel(c), fullName: full, state, needsAttention: i === idx && needs && summaryIds !== null };
   });
   steps.push({
     id: 'check',

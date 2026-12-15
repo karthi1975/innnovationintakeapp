@@ -147,13 +147,13 @@ describe('Editor: each question edit is one typed operation with the current rev
     await user.type(within(editorRegion()).getByRole('textbox', { name: /^Question/ }), 'Who sponsors it?');
     await pick(user, editorRegion(), 'Section', 's2');
     await user.click(within(editorRegion()).getByRole('button', { name: 'Add this question' }));
-    const row = await within(nav()).findByRole('button', { name: /Who sponsors it/ });
-    expect(row).toHaveAttribute('aria-current', 'true');
-    expect(within(nav()).getByRole('status')).toHaveTextContent(/^Added “Who sponsors it\?” at the end of “Risk”\.$/);
+    await within(nav()).findByRole('button', { name: /Who sponsors it/ });
+    await waitFor(() => expect(within(nav()).getByRole('button', { name: /Who sponsors it/ })).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(within(nav()).getByRole('status')).toHaveTextContent(/^Added “Who sponsors it\?” at the end of “Risk”\.$/));
     await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: 'nearest' }));
     expect(document.body).not.toBe(document.activeElement);
     await user.click(within(nav()).getByRole('button', { name: /What will it cost/ }));
-    expect(within(nav()).getByRole('status')).toBeEmptyDOMElement();
+    await waitFor(() => expect(within(nav()).getByRole('status')).toBeEmptyDOMElement());
   });
 
   it('duplicates a question next to the original', async () => {

@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
+import type { MeasureLabels } from '../../hooks/useLabelsFit.ts';
+import { rulesFor } from '../../test/cssOf.ts';
 import { AppStepBar, type StepBarStep } from './AppStepBar.tsx';
 
 const steps: StepBarStep[] = [
@@ -99,5 +101,88 @@ describe('AppStepBar: narrow screens collapse to "Step 3 of 8 · name" with a me
     expect(items[2]).toHaveAttribute('aria-current', 'step');
     await user.click(items[1]!);
     expect(onSelect).toHaveBeenCalledWith(1);
+  });
+});
+
+describe('AppStepBar: labels are never cut (fit whole, or compact)', () => {
+  const full = (name: string, state: StepBarStep['state'] = 'todo', id = name): StepBarStep => ({ id, name, state });
+  const many: StepBarStep[] = [
+    full('Title', 'done'),
+    full('Description', 'done'),
+    full('Does the data include patient information?', 'done', 'a'),
+    full('Does the solution have a contract?', 'attention', 'b'),
+    full('Who maintains it after launch?', 'current'),
+    full('Sponsor'),
+    full('Check'),
+  ];
+  const tooTight: MeasureLabels = (_el, labels) => ({ metrics: labels.map((l) => ({ width: l.length * 7, longestWord: 60 })), available: 300, slotExtra: 0 });
+  const roomy: MeasureLabels = (_el, labels) => ({ metrics: labels.map((l) => ({ width: l.length * 7, longestWord: 60 })), available: 4000, slotExtra: 0 });
+
+  it('keeps the row as it is when every label fits whole', () => {
+    renderWithProviders(<AppStepBar steps={many} label="Steps" onSelect={() => {}} measureLabels={roomy} />);
+    expect(screen.getByText('Does the data include patient information?')).toBeVisible();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Step 5 of 7: Who maintains it after launch?');
+    expect(document.querySelector('[data-compact]')).toBeNull();
+  });
+
+  it('never clamps or ellipsises a label (no line clamp, no text-overflow)', () => {
+    renderWithProviders(<AppStepBar steps={many} label="Steps" onSelect={() => {}} measureLabels={roomy} />);
+    const name = screen.getByText('Sponsor');
+    const css = rulesFor(name).map((r) => r.css).join(';');
+    expect(css).not.toMatch(/-webkit-line-clamp/);
+    expect(css).not.toMatch(/text-overflow:\s*ellipsis/);
+    expect(css).not.toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it('goes compact when the labels do not fit: markers only, each with its whole label as name and title', () => {
+    renderWithProviders(<AppStepBar steps={many} label="Steps" onSelect={() => {}} measureLabels={tooTight} />);
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(items).toHaveLength(7);
+    const b = within(items[2]!).getByRole('button', { name: /^Step 3:\s*Does the data include patient information\?\s*,\s*done$/ });
+    expect(b).toHaveAttribute('title', 'Does the data include patient information?');
+    // The label is not drawn in the row (only the number or icon is).
+    expect(rulesFor(within(items[2]!).getByText('Does the data include patient information?')).some((r) => /clip-path/.test(r.css))).toBe(true);
+  });
+
+  it('writes the current step in full under the row, once, and it is the one live status', () => {
+    renderWithProviders(<AppStepBar steps={many} label="Steps" onSelect={() => {}} measureLabels={tooTight} />);
+    const line = screen.getByText('Step 5 of 7: Who maintains it after launch?');
+    expect(line).toBeVisible();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toBe(line);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('prefers the full name for the line when there is one', () => {
+    const steps = [full('Title', 'current'), { id: 'x', name: 'Problem', fullName: 'What problem does this solve for patients or staff?', state: 'todo' as const }];
+    renderWithProviders(<AppStepBar steps={steps} label="Steps" onSelect={() => {}} measureLabels={tooTight} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Step 1 of 2: Title');
+  });
+
+  it('shows needs attention by the marker and its name, and says so in the line when the current step needs it', () => {
+    const steps = [full('Title', 'done'), full('Department of the sponsor', 'attention')];
+    const { rerender } = renderWithProviders(<AppStepBar steps={steps} label="Steps" onSelect={() => {}} measureLabels={tooTight} />);
+    expect(screen.getByRole('button', { name: /Step 2:\s*Department of the sponsor\s*,\s*needs attention/ })).toBeInTheDocument();
+    expect(screen.queryByText('Needs attention')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('Step 1 of 2: Title');
+    rerender(<AppStepBar steps={[full('Title', 'done'), { ...steps[1]!, state: 'current', needsAttention: true }]} label="Steps" onSelect={() => {}} measureLabels={tooTight} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Step 2 of 2: Department of the sponsor. Needs attention');
+  });
+
+  it('keeps aria-current and every step clickable in compact form, and the line follows the current step', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const { rerender } = renderWithProviders(<AppStepBar steps={many} label="Steps" onSelect={onSelect} measureLabels={tooTight} />);
+    expect(screen.getAllByRole('button').filter((x) => x.getAttribute('aria-current') === 'step')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: /Step 6: Sponsor/ }));
+    expect(onSelect).toHaveBeenCalledWith(5);
+    rerender(<AppStepBar steps={many.map((s, i) => ({ ...s, state: i === 5 ? 'current' : s.state === 'current' ? 'done' : s.state }))} label="Steps" onSelect={onSelect} measureLabels={tooTight} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Step 6 of 7: Sponsor');
+  });
+
+  it('passes axe in compact form', async () => {
+    const { container } = renderWithProviders(<AppStepBar steps={many} label="Steps" onSelect={() => {}} measureLabels={tooTight} />);
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
   });
 });

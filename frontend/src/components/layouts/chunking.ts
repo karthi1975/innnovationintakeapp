@@ -49,3 +49,13 @@ export function stepName(chunk: readonly Question[], max = 28): { name: string; 
   const at = cut.lastIndexOf(' ');
   return { name: `${(at > 8 ? cut.slice(0, at) : plain.slice(0, max)).replace(/[\s,;:.-]+$/, '')}…`, full };
 }
+
+/**
+ * The label a step shows in the step bar when it has room: the short name, and where `stepName` had to cut the
+ * label (the "…"), the whole label instead, so a step is never written as half a question. The bar itself
+ * decides whether the labels fit, and when they do not it writes the whole label of the current step.
+ */
+export function stepLabel(chunk: readonly Question[]): string {
+  const { name, full } = stepName(chunk);
+  return name.endsWith('…') ? full : name;
+}
