@@ -10,7 +10,7 @@ import type { AnswerMap } from '@intake/shared/engine/answers/types';
 import { formatAnswer } from '../fields/registry.ts';
 
 /** The part of a definition the preview needs. A submitter's definition carries it only for types whose answers route. */
-export type RoutingPreviewDefinition = Pick<Definition, 'domains' | 'routing' | 'questions'>;
+export type RoutingPreviewDefinition = Pick<Definition, 'domains' | 'routing' | 'questions'> & { workflow?: { routingConfirmation?: 'required' | 'none' | undefined } };
 
 export interface RoutingEvidence {
   questionId: QuestionId;
@@ -50,6 +50,7 @@ export function summarizeRouting(def: RoutingPreviewDefinition, answers: AnswerM
       domains: def.domains,
       questions: def.questions.map((q) => ({ id: q.id, label: q.label, ...('options' in q && q.options ? { options: q.options } : {}) })),
       routing: def.routing,
+      ...(def.workflow ? { workflow: def.workflow } : {}),
     },
     { answers },
   );

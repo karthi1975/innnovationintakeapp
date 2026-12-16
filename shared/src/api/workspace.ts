@@ -179,6 +179,11 @@ export interface RoutingPreview {
   /** Derived facts used by pass 2, e.g. `routing.otherDomainsRouted`; a missing key means "not known yet". */
   facts: Record<string, number>;
   confirmation: RoutingConfirmationView;
+  /**
+   * `false` when the definition needs no confirmation (`workflow.routingConfirmation: 'none'`: the requester's own answers
+   * route the request, so nobody confirms it). Absent otherwise, which means a confirmation is needed.
+   */
+  confirmationNeeded?: false;
   /** Carried proposals for the questions routing reads (e.g. PHI = yes proposes "new access to non-public data"). */
   carriedFacts: CarriedItem[];
   /** Whether this person may change routing now, and if not why. */

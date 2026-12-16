@@ -3,7 +3,7 @@ import { PlatformBanner, useCurrentUser } from '@platform';
 import { SponsorProvider } from '../fields/index.ts';
 import { sponsorService } from '../../services/sponsorService.ts';
 import { isAdmin, isStaff, useMe } from '../../hooks/queries/useMe.ts';
-import { ROLE_LABEL } from '../../platform/types.ts';
+import { roleLabelOf } from '../../platform/types.ts';
 import { AppShell, type AppShellNavItem } from './AppShell.tsx';
 
 /** The design gallery is a developer page (D-55): it is linked from the mock banner only, not from the main navigation. */
@@ -28,7 +28,7 @@ export function RootLayout() {
   // A reviewer of an IT domain also has that domain's queue.
   const nav = me.data && me.data.domains.length > 0 ? [...base, REVIEWER_NAV] : base;
   return (
-    <AppShell banner={<PlatformBanner />} nav={nav} user={user ? { name: user.displayName, roleLabel: ROLE_LABEL[user.role] } : undefined}>
+    <AppShell banner={<PlatformBanner />} nav={nav} user={user ? { name: user.displayName, roleLabel: roleLabelOf(user) } : undefined}>
       <SponsorProvider value={{ source: sponsorService, directoryForTesting: me.data?.capabilities.sponsorDirectoryForTesting === true }}>
         <Outlet />
       </SponsorProvider>

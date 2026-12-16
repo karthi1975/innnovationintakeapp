@@ -5,6 +5,8 @@ import type { DefinitionResponse, SubmitterDefinition } from '@intake/shared/api
 import type { Definition } from '@intake/shared/definitions/types';
 import { apiFor, PEOPLE } from '../helpers/api.ts';
 import { buildTestDeps, type TestRuntime } from '../helpers/deps.ts';
+import { bootstrapDefinitions, FRONT_DOOR_SEED } from '../../src/usecases/admin/bootstrap.ts';
+import { DOOR_QUESTIONS } from '@intake/shared/definitions/seed/index';
 
 let rt: TestRuntime;
 let call: ReturnType<typeof apiFor>;
@@ -99,5 +101,32 @@ describe('definition read route', () => {
       expect(r.status, bad).toBe(400);
       expect(r.body.error.fieldErrors).toHaveProperty('version');
     }
+  });
+});
+
+// B-1 (QA intelligent routing): a requester of the IT request reads only the questions they answer, the routing that explains
+// the domains, and the domains' names. The IT domains' own questions are for the IT domains.
+describe('IT request definition for a requester', () => {
+  it('holds no door question, no door view, no door requirement and no internal setting, and keeps Part A and B, routing and the domains', async () => {
+    await bootstrapDefinitions({ definitions: rt.definitions, store: rt.definitions }, FRONT_DOOR_SEED);
+    const stored = (await rt.deps.definitions.getPublished('itRequest', 1))!;
+    const r = await get('sam', 'itRequest');
+    expect(r.status).toBe(200);
+    expect(r.body.audience).toBe('submitter');
+    const def = r.body.definition as SubmitterDefinition;
+    const body = JSON.stringify(r.body);
+    const doorViews = stored.views.filter((v) => v.id.startsWith('door.')).map((v) => v.id);
+    expect(doorViews.length).toBeGreaterThan(0);
+    for (const q of DOOR_QUESTIONS) expect(body.includes(`"${q.id}"`), q.id).toBe(false);
+    for (const id of doorViews) expect(body.includes(`"${id}"`), id).toBe(false);
+    expect(def.views.map((v) => v.id)).not.toContainEqual(expect.stringMatching(/^door\./));
+    expect(def).not.toHaveProperty('doorRequirements');
+    expect(body).not.toContain('"responsible"');
+    expect(body).not.toContain('"blocks"');
+    expect(def.questions.map((q) => q.id)).toEqual(expect.arrayContaining(['basics.title', 'strat.problem', 'route.usesAI', 'route.effort']));
+    expect(def.routing?.rules.length).toBe(9);
+    expect(def.domains).toHaveLength(9);
+    expect(def.domains![0]).toEqual({ id: expect.any(String), label: expect.any(String) });
+    expect(Object.keys(def.domains![0]!).sort()).toEqual(['id', 'label']);
   });
 });

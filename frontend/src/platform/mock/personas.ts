@@ -30,7 +30,9 @@ export function personasFromServer(items: readonly ServerPersona[]): Persona[] |
     if (typeof i?.id !== 'string' || typeof i.name !== 'string' || !Array.isArray(i.roles)) return null;
     const domains = i.roles.flatMap((r: string) => (r.startsWith('domain:') && DOMAIN_OF_SERVER_ID[r.slice(7)] ? [DOMAIN_OF_SERVER_ID[r.slice(7)] as Domain] : []));
     const role = i.roles.includes('admin') ? 'admin' : i.roles.includes('ba') ? 'ba' : domains.length > 0 ? 'reviewer' : 'submitter';
-    out.push({ id: i.id, displayName: i.name, role, domains, hint: typeof i.hint === 'string' ? i.hint : '', fromServer: true });
+    const hint = typeof i.hint === 'string' ? i.hint : '';
+    // The server's own words: an analyst listed as "Intake coordinator: ..." is called that, not "BA".
+    out.push({ id: i.id, displayName: i.name, role, domains, hint, fromServer: true, ...(role === 'ba' && /^intake coordinator/i.test(hint) ? { roleLabel: 'Intake coordinator' } : {}) });
   }
   return out;
 }

@@ -3,7 +3,7 @@
 import type { FieldErrors } from '@intake/shared/api/common';
 import type { SaveAnswersRequest, SaveAnswersResponse } from '@intake/shared/api/submissions';
 import type { AiTaskKind, AnswerValue, QuestionId } from '@intake/shared/definitions/types';
-import { sameValue, validateAnswers } from '@intake/shared/engine/answers/index';
+import { resolveVisibility, sameValue, validateAnswers } from '@intake/shared/engine/answers/index';
 import type { AnswerMetaEntry, VisibleAnswer, WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { ConflictError } from '@intake/shared/ports/errors';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
@@ -70,11 +70,17 @@ export async function saveAnswers(deps: SubmissionDeps, actor: AuthContext, id: 
   const owner = ws.submitter.oid === actor.oid;
   const allowed = new Set<string>(view.questionIds);
   if (owner) for (const f of ws.followUps) if (isFollowUpOpen(f.status)) allowed.add(f.id);
-  const sent = Object.entries(input.answers);
+  const offered = Object.entries(input.answers);
   const fieldErrors: FieldErrors = {};
-  for (const [q] of sent) if (!allowed.has(q)) fieldErrors[q] = [NOT_ON_FORM];
+  for (const [q] of offered) if (!allowed.has(q)) fieldErrors[q] = [NOT_ON_FORM];
   const after: Record<QuestionId, AnswerValue | undefined> = { ...ws.answers };
-  for (const [q, v] of sent) after[q] = v === null ? undefined : (v as AnswerValue);
+  for (const [q, v] of offered) after[q] = v === null ? undefined : (v as AnswerValue);
+  // Where the requester's own answers route the request, an answer to a question that is not shown (its visibility
+  // condition is false once this save is applied) is not kept: a value must never outlive the question that asked for it.
+  // Clearing (`null`) is always allowed. Other definitions keep their behaviour.
+  const visible = def.workflow.routingConfirmation === 'none' ? resolveVisibility(def, after).visible : undefined;
+  const isHidden = (q: QuestionId, v: unknown): boolean => visible !== undefined && v !== null && def.questions.some((x) => x.id === q) && !visible.has(q);
+  const sent = offered.filter(([q, v]) => !isHidden(q, v));
   const problems = validateAnswers(def, after, ws.followUps);
   for (const [q] of sent) {
     const message = problems[q];

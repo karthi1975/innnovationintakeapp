@@ -7,7 +7,7 @@ import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { can } from '@intake/shared/policy/index';
 import type { MisrouteFlagRecord } from '@intake/shared/ports/flags';
 import type { AuthContext } from '@intake/shared/ports/models';
-import { confirmationState, currentRouting, routingQuestionIds } from './routingState.ts';
+import { confirmationState, currentRouting, routingQuestionIds, type ConfirmationState } from './routingState.ts';
 
 const decisionView = (d: RoutingDecision): RoutingDecisionView => ({ routed: d.routed, reason: d.reason, ...(d.by !== undefined ? { by: d.by } : {}), ...(d.at !== undefined ? { at: d.at } : {}) });
 
@@ -55,7 +55,8 @@ export function carriedItems(def: Definition, ws: Pick<WorkflowSubmission, 'answ
 export function buildRoutingPreview(def: Definition, ws: WorkflowSubmission, actor: AuthContext): RoutingPreview {
   const routing = currentRouting(def, ws);
   const label = (id: string): string => def.domains.find((d) => d.id === id)?.label ?? id;
-  const state = confirmationState(def, ws);
+  const needsNoConfirmation = def.workflow.routingConfirmation === 'none';
+  const state: ConfirmationState = needsNoConfirmation ? { state: 'confirmed', reasons: [] } : confirmationState(def, ws);
   const confirmation: RoutingConfirmationView = { state: state.state, ...(state.by !== undefined ? { by: state.by } : {}), ...(state.at !== undefined ? { at: state.at } : {}), reasons: state.reasons };
   const routingIds = new Set(routingQuestionIds(def));
   // A placeholder reason: here only the role and the stage matter, the real reason comes with the change.
@@ -69,6 +70,7 @@ export function buildRoutingPreview(def: Definition, ws: WorkflowSubmission, act
     determined: routing.routingDetermined,
     facts: routing.facts,
     confirmation,
+    ...(needsNoConfirmation ? { confirmationNeeded: false as const } : {}),
     carriedFacts: carriedItems(def, ws).filter((c) => routingIds.has(c.targetId)),
     canChange: may.allowed,
     ...(may.allowed ? {} : { changeBlockedReason: may.reasons[0] ?? "You can't change routing now." }),

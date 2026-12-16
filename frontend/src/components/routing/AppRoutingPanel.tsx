@@ -124,12 +124,14 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
         </div>
       ) : null}
       <div className={styles.confirm}>
-        {confirmation.state === 'confirmed' ? (
+        {routing.confirmationNeeded === false ? (
+          <span className={styles.text}>The requester's answers routed this request. Nobody has to confirm it.</span>
+        ) : confirmation.state === 'confirmed' ? (
           <span className={styles.text}>{`Routing is confirmed${confirmation.by ? ` by ${confirmation.by}` : ''}.`}</span>
         ) : confirmation.state === 'notConfirmed' ? (
           <span className={styles.text}>Routing is not confirmed yet.</span>
         ) : null}
-        {confirmation.state !== 'confirmed' && routing.canChange ? (
+        {routing.confirmationNeeded !== false && confirmation.state !== 'confirmed' && routing.canChange ? (
           <>
             <AppButton variant="secondary" disabledFocusable={!routing.determined || confirming} aria-describedby={!routing.determined ? `${uid}-wait` : undefined} onClick={!routing.determined || confirming ? undefined : () => void confirm()}>
               Confirm routing

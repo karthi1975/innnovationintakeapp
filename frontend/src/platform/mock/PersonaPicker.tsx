@@ -19,6 +19,10 @@ const ROLE_CAN: Record<Role, string> = {
   admin: 'Manages request types and questions, and can see and change everything.',
 };
 
+/** The server's own words for the people who handle exceptions in the front-door profile: they are intake coordinators, not analysts. */
+const isCoordinator = (p: Persona): boolean => p.fromServer === true && /^intake coordinator/i.test(p.hint);
+const COORDINATOR_CAN = 'Looks at the exceptions: requests that need a person, and domains added or removed by hand.';
+
 const PERSON_CAN: Readonly<Record<string, string>> = {
   'sam-ortiz': 'Nursing. Has requests at several stages.',
   'jamie-doe': 'Has one draft idea to finish.',
@@ -94,13 +98,14 @@ export function PersonaPicker() {
       {ROLES.map((role) => {
         const people = personas.filter((p) => p.role === role);
         const headingId = `persona-role-${role}`;
+        const coordinators = role === 'ba' && people.length > 0 && people.every(isCoordinator);
         return (
           <section key={role} className={styles.group} aria-labelledby={headingId}>
             <div className={styles.groupHead}>
               <Text as="h2" id={headingId} className={styles.heading}>
-                {ROLE_LABEL[role]}
+                {coordinators ? 'Intake coordinator' : ROLE_LABEL[role]}
               </Text>
-              <Text className={styles.can}>{ROLE_CAN[role]}</Text>
+              <Text className={styles.can}>{coordinators ? COORDINATOR_CAN : ROLE_CAN[role]}</Text>
             </div>
             <ul className={styles.grid}>
               {people.map((p) => (

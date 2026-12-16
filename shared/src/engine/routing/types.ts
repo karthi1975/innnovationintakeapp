@@ -16,6 +16,8 @@ export interface RoutingDefinitionView {
   /** `options` (choice questions only) lets reasons print option labels instead of ids. */
   questions: readonly { id: QuestionId; label: string; options?: readonly { id: string; label: string }[] }[];
   routing: import('../../definitions/types.ts').RoutingDefinition;
+  /** Only `routingConfirmation: 'none'` is read: the requester's answers route the request, so reasons are worded for the requester. */
+  workflow?: { routingConfirmation?: 'required' | 'none' | undefined };
 }
 
 export interface RoutingInput {

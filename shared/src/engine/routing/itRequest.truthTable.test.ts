@@ -237,8 +237,10 @@ describe('IT request routing truth table', () => {
         } else {
           expect(r.reason, `${d} reason names the question`).toContain(`"${L[v.q]}"`);
           for (const a of v.labels) expect(r.reason, `${d} reason names the answer "${a}" of ${v.q}`).toContain(a);
-          // For a single-choice question the reason reads: "<question>" is <answer label>.
-          if (v.q !== 'q6a') expect(r.reason).toContain(`"${L[v.q]}" is ${v.labels[0]}`);
+          // For a single-choice question the reason reads: "<question>" was answered <answer label>.
+          if (v.q !== 'q6a') expect(r.reason).toContain(`"${L[v.q]}" was answered ${v.labels[0]}`);
+          // People-facing words: no rule syntax (QA C-2).
+          expect(r.reason, `${d} reason has no rule syntax`).not.toMatch(/\(rule:|routing\.otherDomainsRouted/);
         }
       }
     }

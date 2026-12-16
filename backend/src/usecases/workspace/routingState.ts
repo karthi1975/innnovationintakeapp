@@ -6,7 +6,7 @@ import { collectRefs } from '@intake/shared/engine/condition/index';
 import { computeRouting, type RoutingResult } from '@intake/shared/engine/routing/index';
 import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 
-type RoutingDef = Pick<Definition, 'questions' | 'domains' | 'routing'>;
+type RoutingDef = Pick<Definition, 'questions' | 'domains' | 'routing'> & { workflow?: Pick<Definition['workflow'], 'routingConfirmation'> };
 
 /** What the BA's confirmation stored: a fingerprint of the routing inputs and of the result (stored under `extra`). */
 export interface RoutingConfirmation {

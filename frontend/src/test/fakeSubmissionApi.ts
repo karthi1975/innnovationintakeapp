@@ -53,6 +53,9 @@ export interface FakeSubmission {
   scores?: SubmitterView['scores'];
   committeeSummary?: string;
   committeeSummaryOutdated?: boolean;
+  /** The definition has no rubric / no committee-summary task (a front-door request): the page shows neither panel. */
+  noScores?: boolean;
+  noCommitteeSummary?: boolean;
   /** What each routed IT domain did, as the submitter reads it. */
   domainReviews?: SubmitterView['domainReviews'];
   /** The recorded governance decision (the answers of the decision form). */
@@ -217,6 +220,8 @@ export class FakeSubmissionApi {
         : {}),
       ...(s.committeeSummary ? { committeeSummary: s.committeeSummary } : {}),
       ...(s.committeeSummary && s.committeeSummaryOutdated ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: 'Confirmed before the answers changed' } : {}),
+      ...(s.noScores ? { noScores: true as const } : {}),
+      ...(s.noCommitteeSummary ? { noCommitteeSummary: true as const } : {}),
       domainReviews: s.domainReviews ?? [], scores: s.scores ?? [], attachments: [], history: s.history ?? [],
       ...(s.decision
         ? {

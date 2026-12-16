@@ -46,6 +46,7 @@ function evaluateComputed(
   labels: ReadonlyMap<string, string>,
   pendingLabels: readonly string[],
   optionLabels: ReadonlyMap<string, ReadonlyMap<string, string>>,
+  plain: boolean,
 ): void {
   const e = explain(rule.when, ctx);
   base.trace = e.leaves;
@@ -53,6 +54,7 @@ function evaluateComputed(
     e.result === UNKNOWN ? e.leaves.filter((l) => l.result === UNKNOWN) : e.leaves,
     labels,
     optionLabels,
+    plain ? { domainLabel: base.domainLabel } : undefined,
   );
   if (e.result === UNKNOWN) {
     const missing = new Set<string>();
@@ -93,6 +95,7 @@ export function computeRouting(def: RoutingDefinitionView, input: RoutingInput):
   const domainLabels = new Map(def.domains.map((d) => [d.id, d.label]));
   const rules: readonly DomainRouting[] = def.routing.rules;
   const ctx: ConditionContext = { answers: input.answers };
+  const plain = def.workflow?.routingConfirmation === 'none';
 
   const make = (rule: DomainRouting): DomainRoutingResult => ({
     domain: rule.domain,
@@ -120,7 +123,7 @@ export function computeRouting(def: RoutingDefinitionView, input: RoutingInput):
       r.notice = rule.notice;
       r.computed = 'awaitingDecision';
       r.reason = `${rule.notice} Facts to consider: ${facts.join('; ')}.`;
-    } else evaluateComputed(rule, r, ctx, labels, [], optionLabels);
+    } else evaluateComputed(rule, r, ctx, labels, [], optionLabels, plain);
     applyDecisions(r, input);
   }
 
@@ -135,7 +138,7 @@ export function computeRouting(def: RoutingDefinitionView, input: RoutingInput):
   const ctx2: ConditionContext = { answers: input.answers, facts: facts as Record<string, Literal> };
   for (const { rule, r } of byRule) {
     if (rule.pass !== 2) continue;
-    if (rule.mode === 'computed') evaluateComputed(rule, r, ctx2, labels, pendingLabels, optionLabels);
+    if (rule.mode === 'computed') evaluateComputed(rule, r, ctx2, labels, pendingLabels, optionLabels, plain);
     applyDecisions(r, input);
   }
 

@@ -86,8 +86,8 @@ export function AppRoutingSummary({ summary, onChange }: AppRoutingSummaryProps)
       ) : (
         <p className={styles.lead}>Answer the questions that are still missing to see where your request will go.</p>
       )}
-      {routed('Needed', '(you answered Yes)', needed, 'needed')}
-      {routed('To check', '(you answered Unsure, so the team will confirm)', toCheck, 'check')}
+      {routed('Needed', 'Your answers show this team is needed', needed, 'needed')}
+      {routed('To check', 'You answered Unsure, so the team will confirm', toCheck, 'check')}
       {routed('Also needed', '', alsoNeeded, 'also')}
       {waiting.length > 0 ? (
         <section aria-labelledby={`${uid}-wait`} className={styles.group}>

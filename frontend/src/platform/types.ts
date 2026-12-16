@@ -25,9 +25,14 @@ export interface CurrentUser {
   id: string;
   displayName: string;
   role: Role;
+  /** Overrides `ROLE_LABEL[role]` where the server's persona list names the role differently (e.g. Intake coordinator). */
+  roleLabel?: string;
   /** Only reviewers have domains. */
   domains: readonly Domain[];
 }
+
+/** The words for a person's role: the server's own label when it gave one, else the built-in one. */
+export const roleLabelOf = (u: { role: Role; roleLabel?: string | undefined }): string => u.roleLabel ?? ROLE_LABEL[u.role];
 
 export const ROLE_LABEL: Record<Role, string> = {
   submitter: 'Submitter',

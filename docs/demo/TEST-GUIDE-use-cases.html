@@ -2,22 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Innovation Intake: use-case test guide</title>
+<title>IT request intake: test guide</title>
 <style>
   @page { size: Letter; margin: 14mm 14mm; }
   * { box-sizing: border-box; }
-  body { font: 10pt/1.38 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1b1b1b; margin: 0; }
+  body { font: 9.7pt/1.33 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1b1b1b; margin: 0; }
   h1 { font-size: 20pt; margin: 0 0 4pt; color: #890000; }
-  h2 { font-size: 14pt; margin: 16pt 0 5pt; padding-bottom: 3pt; border-bottom: 2px solid #be0000; break-after: avoid; }
+  h2 { font-size: 13pt; margin: 11pt 0 4pt; padding-bottom: 3pt; border-bottom: 2px solid #be0000; break-after: avoid; }
   p { margin: 4pt 0; }
   ul, ol { margin: 2pt 0 2pt 16pt; padding: 0; }
   li { margin: 1pt 0; }
   code { font: 9.5pt Menlo, Consolas, monospace; background: #f3f3f3; padding: 0 3px; border-radius: 3px; }
-  table { border-collapse: collapse; width: 100%; margin: 5pt 0; font-size: 9.6pt; }
-  th, td { border: 1px solid #cfcfcf; padding: 3pt 5pt; vertical-align: top; text-align: left; }
+  table { border-collapse: collapse; width: 100%; margin: 5pt 0; font-size: 9.2pt; }
+  th, td { border: 1px solid #cfcfcf; padding: 2pt 5pt; vertical-align: top; text-align: left; }
+  tr:nth-child(n) { break-inside: avoid; }
   th { background: #f1e9e9; }
   tr { break-inside: avoid; }
-  table { break-inside: avoid; }
+  table { break-inside: auto; }
+  thead { display: table-header-group; }
   .uc { border: 1px solid #cfcfcf; border-left: 4px solid #be0000; border-radius: 4px; padding: 3pt 8pt; margin: 5pt 0; break-inside: avoid; }
   .uc h4 { margin: 0 0 1pt; font-size: 10.8pt; }
   .id { color: #890000; margin-right: 3pt; }
@@ -35,156 +37,136 @@
 </head>
 <body>
 
-<h1>Innovation Intake: use-case test guide</h1>
-<p class="small">Local test build. Updated 2026-12-13.</p>
+<h1>IT request intake: test guide</h1>
+<p class="small">Local test build. Updated 2026-12-15.</p>
 
-<h2>How to start</h2>
+<p>This version has one request type, the &ldquo;IT request&rdquo;. A requester answers a few basic questions and nine routing questions. Fixed rules then pick the IT domains that must review the request, and each domain&rsquo;s team answers a short set of questions and signs off. This guide walks through that flow in the running local app. All people and requests are made up. There is no AI in this version.</p>
+
+<h2>Before you start</h2>
 <ul>
-  <li>Open <code>http://127.0.0.1:5173/local/controls</code>. No password; all data is made up.</li>
-  <li>Under <b>Jump to a sample path</b>, press the <b>Open as &hellip;</b> link of a path (P01 to P68). It switches to the right person and opens the screen. Change person with <b>Switch person</b> in the yellow banner.</li>
-  <li>To reset, run <code>npm run local:reset</code>, then reload the page. Test switches turn off on a restart or with <b>Turn all off</b>.</li>
-  <li>Made-up text to type is on the page <b>Demo values</b>, after this list.</li>
-  <li><span class="tag ai">AI key</span> marks a real AI call. AI only suggests; nothing counts until you accept it.</li>
+  <li>Open <code>http://127.0.0.1:5173</code> in a browser. There is no password.</li>
+  <li>In the yellow bar at the top, choose <b>Test controls</b>. Under <b>Jump to a sample path</b>, each step below (F01 to F10) has an <b>Open as &hellip;</b> link. It switches to the right person and opens the right page.</li>
+  <li>To get the six example requests back, stop and run <code>npm run local:reset</code>, then <code>npm run local</code>, then reload the page.</li>
+  <li>The six examples: E1 &ldquo;Visitor badge printers for clinic check-in&rdquo; (a draft); E2 &ldquo;Medication robot for inpatient rooms&rdquo; (ITR-2026-0001, just sent, nobody has signed); E3 &ldquo;Lab results flow between two systems&rdquo; (ITR-2026-0002, Security signed, Architecture half answered); E4 &ldquo;Weekly staffing dashboard with an approved AI tool&rdquo; (ITR-2026-0003, all signed); E5 &ldquo;Student portal feature with a scheduling integration&rdquo; (ITR-2026-0004, decided); E6 &ldquo;Two more licences for the survey tool&rdquo; (ITR-2026-0005, nothing routed).</li>
 </ul>
 
-<h2>Demo run: one click per stage</h2>
-<p>The requests are pre-filled with made-up answers, so each step needs its button and nothing typed. Use the <b>Open as &hellip;</b> links at the bottom of <b>Jump to a sample path</b> on the Test controls page, and check the <b>Request:</b> line of the row, because each entry opens a different request. If you look in the Work queue instead, a request is listed only under the tab of its stage, and the queue opens on &ldquo;With a business analyst&rdquo;. Run <code>npm run local:reset</code> to put the run back to its start.</p>
-<div class="uc"><h4><span class="id">P63</span> Start the assessment (INN-2026-0013) <span class="who">&middot; Bea Lin</span></h4><p class="meta">Find it: Work queue, tab &ldquo;With a business analyst&rdquo;.</p><ol><li>Open &ldquo;Room cleaning status lights&rdquo; and press <b>Start assessment</b>. One carried answer then needs <b>Confirm</b>.</li></ol><div class="exp"><b>You should see:</b> The stage is &ldquo;Being assessed&rdquo;.</div></div>
-<div class="uc"><h4><span class="id">P64</span> Confirm routing and send to domain review (INN-2026-0057) <span class="who">&middot; Bea Lin</span></h4><p class="meta">Find it: Work queue, tab &ldquo;Being assessed&rdquo;.</p><ol><li>Open &ldquo;Night-shift meal pre-order page&rdquo;. Press <b>Confirm routing</b>, then <b>Send to domain review</b>.</li></ol><div class="exp"><b>You should see:</b> The stage is &ldquo;In domain review&rdquo;.</div></div>
-<div class="uc"><h4><span class="id">P65</span> Five reviewers sign off (INN-2026-0001) <span class="who">&middot; Rae Kim, then four more</span></h4><p class="meta">Find it: analyst: Work queue, tab &ldquo;In domain review&rdquo;; the other reviewers: Domain queue.</p><ol><li>Open &ldquo;Discharge-day reminder texts&rdquo;. The link opens as Rae Kim (AI); sign off.</li><li>Use <b>Switch person</b> for Pia Olsen (Applications / Portfolio), Dev Patel (Data), Ira Quinn (Innovation) and Lee Ortiz (Project Management). Each signs off.</li></ol><div class="exp"><b>You should see:</b> Nothing blocks a sign-off. Each reviewer finds the request in the Domain queue.</div></div>
-<div class="uc"><h4><span class="id">P66</span> Send to governance (INN-2026-0058) <span class="who">&middot; Bea Lin</span></h4><p class="meta">Find it: Work queue, tab &ldquo;In domain review&rdquo;.</p><ol><li>Open &ldquo;Campus shuttle schedule display&rdquo;. Choose <b>EAC</b> and press <b>Send to governance</b>.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Every IT domain has signed off.&rdquo; Afterwards the stage is &ldquo;With governance&rdquo;.</div></div>
-<div class="uc"><h4><span class="id">P67</span> Record the decision (INN-2026-0004) <span class="who">&middot; Ada Park (administrator)</span></h4><p class="meta">Find it: Work queue, tab &ldquo;With governance&rdquo;.</p><ol><li>Open &ldquo;Prior-authorization status board&rdquo;. The body (EAC), the decision (Approved) and the date are filled in. Press <b>Record decision</b>.</li></ol><div class="exp"><b>You should see:</b> The stage becomes &ldquo;Decided&rdquo;. Security, Data and Project Management had signed.</div></div>
-<div class="uc"><h4><span class="id">P68</span> Read the result <span class="who">&middot; Sam Ortiz</span></h4><ol><li>Open &ldquo;Prior-authorization status board&rdquo; before and after P67.</li></ol><div class="exp"><b>You should see:</b> &ldquo;With governance&rdquo; before P67; the decision after.</div></div>
+<h2>The flow</h2>
+<ol>
+  <li>The requester (Sam Ortiz or Jamie Doe) answers 7 basic questions and 9 routing questions. Each routing question is Yes, No or Unsure. Unsure also routes.</li>
+  <li>Before sending, the check page shows where the request will go and which answer caused each domain. The Send button names the number of domains.</li>
+  <li>Send opens a review in every chosen domain at the same time: Security, Compliance, Legal, Architecture, Data, Applications / Portfolio, Innovation, AI, Project Management.</li>
+  <li>Each domain&rsquo;s own team answers its short set of questions (1 to 6 required) and signs off. Bea Lin, the intake coordinator, handles exceptions and sends the request to governance once every domain has signed.</li>
+  <li>Ada Park, the admin, records the governance decision. The requester reads it.</li>
+</ol>
 
-<div class="demo">
-<h2>Demo values</h2>
-<p>Made-up text to type during a demo. No real people or patients. Sponsors named here are on the sample approved list.</p>
-
-<div class="uc"><h4>A. Idea for AI drafting <span class="who">&middot; P02, Noor Haddad</span></h4>
-<p class="meta">Paste in the box &ldquo;Describe your idea in your own words&rdquo;, then press <b>Draft answers with AI</b>.</p>
-<div class="val">Visitors get lost between the parking garage and the clinics, and volunteers spend their mornings giving directions. I want touch-screen wayfinding kiosks at the three main entrances that print a simple map to the clinic. It would help visitors and the front-desk volunteers. It does not use AI and holds no patient information. Maria Gomez would be the sponsor.</div>
-<div class="exp"><b>You should see:</b> seven suggestions, with Maria Gomez suggested as sponsor from the approved list. <b>Variation:</b> end with &ldquo;Taylor Reed would be the sponsor.&rdquo; instead. No sponsor is suggested, because that name is not on the list.</div></div>
-
-<div class="uc"><h4>B. Idea for the form <span class="who">&middot; P01, Noor Haddad</span></h4>
+<h2 style="break-before: page; margin-top: 0">The nine routing questions</h2>
 <table>
-  <tr><th style="width:42%">Question</th><th>Type or choose</th></tr>
-  <tr><td>What is a short title for your idea?</td><td>Text reminders for clinic appointments</td></tr>
-  <tr><td>What problem or unmet need does this idea address?</td><td>About one in six clinic appointments is missed, and staff spend hours each week calling patients to rebook.</td></tr>
-  <tr><td>Describe your idea in a few sentences.</td><td>Send a text reminder two days before each appointment, with a link to confirm or reschedule.</td></tr>
-  <tr><td>Who would benefit from this idea?</td><td>Patients, front-desk staff and clinic schedulers.</td></tr>
-  <tr><td>Who is the executive sponsor or primary stakeholder responsible for this initiative?</td><td>Type <b>nurs</b> and choose Morgan Ellis.</td></tr>
-  <tr><td>Do you expect this idea to use artificial intelligence?</td><td>Yes</td></tr>
-  <tr><td>What would the AI do in this idea?</td><td>Predict which appointments are most likely to be missed, so staff can call those patients first.</td></tr>
-  <tr><td>Will this idea involve Protected Health Information (PHI)?</td><td>No, to keep the demo short.</td></tr>
-  <tr><td>To show the PHI follow-up, choose Yes</td><td><i>What patient information would it use, and who would see it?</i> &ndash; Appointment dates and clinic names only; clinic schedulers and front-desk staff would see them.</td></tr>
-</table></div>
-
-<div class="uc"><h4>C. Sponsors</h4><ul>
-<li><b>P39</b> (Sam Ortiz): press <b>Change</b>, type <b>compliance</b>, choose Hannah Berg.</li>
-<li><b>P41</b> (Noor Haddad): type <b>Taylor</b> to see the no-match message and the contact.</li>
-<li><b>P40</b> (Ada Park): press <b>Add a sponsor</b>. Name <b>Taylor Reed</b>; Work email <b>taylor.reed@example.org</b>; Department <b>Patient Experience</b>; Title <b>Director of Patient Experience</b>; Status <b>Active: submitters can choose this sponsor</b>. To show the duplicate-email message, add another sponsor with the Work email <b>m.gomez@example.org</b>.</li></ul></div>
-
-<div class="uc"><h4>D. Analyst and reviewer text</h4>
-<table>
-  <tr><th style="width:24%">Where</th><th>Text</th><th style="width:12%">Paths</th></tr>
-  <tr><td>Analyst, <b>Request more information&hellip;</b>, box &ldquo;Your message to the submitter&rdquo;</td><td>How many appointments a month would get a reminder, and which clinics would start first?</td><td>P11</td></tr>
-  <tr><td>Submitter reply, &ldquo;Your response to the analyst&rsquo;s request for more information&rdquo;</td><td>About 4,000 a month. We would start with the two primary care clinics.</td><td>P06</td></tr>
-  <tr><td>Reviewer sign-off, &ldquo;Comment (optional). The submitter can read it.&rdquo;</td><td>No concerns, provided the reminder text contains no diagnosis or clinic specialty.</td><td>P13, P14, P20, P27</td></tr>
-  <tr><td>Reviewer, <b>Withdraw sign-off&hellip;</b>, box &ldquo;Why are you withdrawing it?&rdquo;</td><td>The data-sharing agreement with the texting vendor is not signed yet.</td><td>P13</td></tr>
-</table></div>
-
-<div class="uc"><h4>E. A new question in the admin editor <span class="who">&middot; P35, Ada Park</span></h4>
-<p class="meta">Press <b>Add a question</b> (at the top of the list, under &ldquo;Questions (N)&rdquo;), fill in the boxes, press <b>Add this question</b>, then set the rest. The new question is selected and a message says: Added &ldquo;How will you know the idea worked?&rdquo; at the end of &ldquo;&lt;section&gt;&rdquo;.</p>
-<table>
-  <tr><th style="width:30%">Box</th><th>Value</th></tr>
-  <tr><td>Question</td><td>How will you know the idea worked?</td></tr>
-  <tr><td>Answer type</td><td>Long text</td></tr>
-  <tr><td>Why we ask, and an example</td><td>Why we ask: reviewers look for a result that can be measured. Example: &ldquo;Missed appointments drop from 16% to 10% within six months.&rdquo;</td></tr>
-  <tr><td>Must it be answered?</td><td>Always</td></tr>
-</table></div>
-
-<p>Afterwards run <code>npm run local:reset</code> and reload the page to return to clean sample data.</p>
-</div>
-
-<h2>Submitter</h2>
-<div class="uc"><h4><span class="id">P01</span> Start a first request, by form <span class="who">&middot; Noor Haddad</span></h4><ol><li>Press <b>Start the questions</b>.</li><li>Answer each question and press <b>Continue</b>. Say Yes to the AI question to see a follow-up. Pick the sponsor from the list.</li><li>On <b>Check your answers before sending</b>, press <b>Send to the intake team</b>.</li></ol><div class="exp"><b>You should see:</b> Saved as you go. After sending, Home shows the request as &ldquo;With a business analyst&rdquo;.</div></div>
-<div class="uc"><h4><span class="id">P02</span> Start a first request, with AI drafting <span class="tag ai">AI key</span> <span class="who">&middot; Noor Haddad</span></h4><ol><li>Press <b>Describe my idea</b>. Write a few made-up sentences in &ldquo;Your idea&rdquo;, then press <b>Draft answers with AI</b>.</li><li>In &ldquo;Your answers&rdquo;, read the <b>Next:</b> line and press <b>Go to next question</b>.</li><li>On a suggestion press <b>Use</b>, <b>Edit</b> or <b>Dismiss</b>. Then <b>Check and send</b>.</li></ol><div class="exp"><b>You should see:</b> Suggestions say &ldquo;Suggested by AI&rdquo; and quote your words; nothing is filled in until you use it. <b>Why we ask, and an example</b> under the idea box opens help.</div></div>
-<div class="uc"><h4><span class="id">P03</span> Empty lists <span class="who">&middot; Noor Haddad</span></h4><div class="exp"><b>You should see:</b> &ldquo;Nothing is waiting for you.&rdquo; and &ldquo;You have not sent in any requests yet.&rdquo; Nine request types are listed.</div></div>
-<div class="uc"><h4><span class="id">P04</span> Resume a draft <span class="who">&middot; Sam Ortiz</span></h4><ol><li>On &ldquo;Voice notes for nursing shift handoff&rdquo;, answer the open question and press <b>Continue</b>.</li><li>Press <b>Save and finish later</b>, then open the draft again from Home.</li></ol><div class="exp"><b>You should see:</b> It opens where you stopped. Home lists it under &ldquo;Waiting for you&rdquo;.</div></div>
-<div class="uc"><h4><span class="id">P05</span> Finish a draft with a required answer empty <span class="who">&middot; Jamie Doe</span></h4><ol><li>The AI question is Yes but &ldquo;What would the AI do in this idea?&rdquo; is empty. Try <b>Continue</b>, then change the answer to No.</li></ol><div class="exp"><b>You should see:</b> It will not go on while the required answer is empty. With No, the follow-up question disappears.</div></div>
-<div class="uc"><h4><span class="id">P06</span> Answer the analyst&rsquo;s question <span class="who">&middot; Sam Ortiz</span></h4><ol><li>On &ldquo;Linen cart tracking tags&rdquo;, read Bea Lin&rsquo;s question, type a response, continue, check and send.</li></ol><div class="exp"><b>You should see:</b> After sending, the request leaves &ldquo;Waiting for you&rdquo; and goes back to the analyst.</div></div>
-<div class="uc"><h4><span class="id">P07</span> Upload a file, wait for the virus check, download <span class="who">&middot; Sam Ortiz</span></h4><ol><li>On the draft &ldquo;Voice notes for nursing shift handoff&rdquo;, open <b>Files</b> and press <b>Choose a file</b>. Pick a small made-up file.</li><li>Wait about 3 seconds, then press <b>Download</b>.</li></ol><div class="exp"><b>You should see:</b> Being checked, then &ldquo;No virus found by the sample check (local only, not a real scanner)&rdquo;. Download works only after the check.</div></div>
-<div class="uc"><h4><span class="id">P08</span> Read a withdrawn request <span class="who">&middot; Sam Ortiz</span></h4><ol><li>Open &ldquo;Lobby music playlist scheduler&rdquo;.</li></ol><div class="exp"><b>You should see:</b> Status &ldquo;Withdrawn&rdquo;, the reason Sam gave, and &ldquo;Nothing more happens.&rdquo; Nothing can be edited.</div></div>
-<div class="uc"><h4><span class="id">P21</span> Read a decision: approved with conditions <span class="who">&middot; Sam Ortiz</span></h4><ol><li>Open &ldquo;Staff recognition nomination page&rdquo;.</li></ol><div class="exp"><b>You should see:</b> The decision, conditions, body and date, each IT domain&rsquo;s sign-off, and a history. <b>Export to PDF</b> gives a copy of what a submitter may see.</div></div>
-<div class="uc"><h4><span class="id">P22</span> Read a decision: declined <span class="who">&middot; Jamie Doe</span></h4><ol><li>Open &ldquo;Overnight printing service for forms&rdquo;.</li></ol><div class="exp"><b>You should see:</b> Declined, with body and date.</div></div>
-<div class="uc"><h4><span class="id">P23</span> Read a decision: approved <span class="who">&middot; Sam Ortiz</span></h4><ol><li>Open &ldquo;Badge reader for the supply room&rdquo;.</li></ol><div class="exp"><b>You should see:</b> Approved, with body and date.</div></div>
-<div class="uc"><h4><span class="id">P24</span> Read a decision: deferred <span class="who">&middot; Jamie Doe</span></h4><ol><li>Open &ldquo;Meeting room booking screens&rdquo;.</li></ol><div class="exp"><b>You should see:</b> Deferred, with body and date.</div></div>
-<div class="uc"><h4><span class="id">P33</span> Answer questions the submitter and analyst share <span class="who">&middot; Sam Ortiz</span></h4><ol><li>Open &ldquo;Gift shop online orders&rdquo;. Under <b>Needed from you</b>, open <b>Work on Lean Business Case questions</b> and type an answer.</li><li>In a second tab, open the same request as Bea Lin, tab <b>IT domain needs</b>.</li></ol><div class="exp"><b>You should see:</b> Sam&rsquo;s saved answer is already there for Bea, and Bea&rsquo;s shows for Sam.</div></div>
-<div class="uc"><h4><span class="id">P39</span> Send a draft whose sponsor is no longer approved <span class="who">&middot; Sam Ortiz</span></h4><ol><li>Open &ldquo;Quiet-hours lighting on inpatient units&rdquo; and try to send.</li><li>Press <b>Change</b>, then <b>Show all approved sponsors</b>, choose Morgan Ellis, and send.</li></ol><div class="exp"><b>You should see:</b> &ldquo;No longer an approved sponsor&rdquo; beside Riley Chen, and the error &ldquo;Riley Chen is no longer an approved sponsor. Choose another sponsor from the list.&rdquo;</div></div>
-<div class="uc"><h4><span class="id">P41</span> Your sponsor is not on the list <span class="who">&middot; Noor Haddad</span></h4><ol><li>Press <b>Start the questions</b> and go to the sponsor question. Type <b>Taylor</b>.</li><li>Read the message, then press <b>Save and finish later</b>. Reopen the draft, clear the box and press <b>Show all approved sponsors</b>.</li></ol><div class="exp"><b>You should see:</b> &ldquo;No approved sponsor matches &ldquo;Taylor&rdquo;. Check the spelling, or try their title or department.&rdquo; <b>My sponsor is not on the list</b> opens by itself. It names &ldquo;Intake team (sample)&rdquo; (intake.team@example.org), says you cannot send until your sponsor is listed, and that your answers are saved. Reset first after P40.</div></div>
-<h2>The eight domain request types</h2>
-<p class="small">Security, Compliance, Legal, Architecture, EDW, Applications Portfolio, AI and Project Management. Their questions are drafts for feedback, and they are Form mode only (only Innovation offers AI drafting). Analysts and reviewers: the Work queue shows Innovation first; pick another type in the <b>Request types</b> row. After a reset, each type has one request waiting for Bea Lin and one waiting for its reviewer. QA walked all eight types to a decision through the API and saw the Security and Legal requester and analyst screens. The new sample requests and P42 to P62 links are covered by automated tests. The reviewer sign-off and governance screens for these types were not checked on screen by anyone.</p>
-<div class="uc"><h4><span class="id">P42</span> Take a Legal request from triage and send it to the domain <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Vendor agreement for a visitor badge kiosk&rdquo;. The page is already answered (&ldquo;Is there an agreement (contract) involved?&rdquo; is Yes), so Legal is routed.</li><li>Press <b>Confirm routing</b>, then <b>Send to domain review</b>.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Routing is confirmed&rdquo;. Lena Fox then finds the request in her queue (P44).</div></div>
-<div class="uc"><h4><span class="id">P44</span> Sign off a Legal request <span class="who">&middot; Lena Fox</span></h4><ol><li>Open &ldquo;Software licence for a room booking tool&rdquo;.</li><li>Press <b>Sign off for Legal</b>.</li></ol><div class="exp"><b>You should see:</b> Legal shown as signed. Bea Lin can now send it to governance.</div></div>
-<div class="uc"><h4><span class="id">P45</span> Record the decision on a Legal request <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Data sharing terms for a parking app&rdquo;. Legal has already signed off.</li><li>Under <b>Record the decision</b>, the decision (Approved, the body and a date) is already filled in. Press <b>Record decision</b>.</li></ol><div class="exp"><b>You should see:</b> The request becomes decided. Jamie Doe can read one like it in P46.</div></div>
-<div class="uc"><h4><span class="id">P46</span> Read a decided Legal request <span class="who">&middot; Jamie Doe</span></h4><ol><li>Open &ldquo;Service terms for a shuttle tracker&rdquo;.</li></ol><div class="exp"><b>You should see:</b> The decision on the request. Home does not say &ldquo;With the intake team&rdquo;.</div></div>
-<div class="uc"><h4><span class="id">P43</span> Override the routing with a reason <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Compliance check for a poster printing tool&rdquo; (Compliance type). Try to send it to the domain.</li><li>Press <b>Add Compliance&hellip;</b>, give a reason and confirm. Send again.</li></ol><div class="exp"><b>You should see:</b> The page says the solution is not self hosted, so sending is refused. After the override, Compliance shows &ldquo;Overridden by&rdquo; Bea Lin and the send goes through.</div></div>
-<div class="uc"><h4><span class="id">P47</span> A Security draft will not send <span class="who">&middot; Jamie Doe</span></h4><ol><li>Open the draft &ldquo;Security review of a lab label printer&rdquo; and press <b>Send to the intake team</b>.</li><li>Answer the question the message names, and send again.</li></ol><div class="exp"><b>You should see:</b> Sending is refused and the message names the one required question that is empty. After you answer it, the send goes through.</div></div>
-<div class="uc"><h4><span class="id">P48</span> Security reviewer queue <span class="who">&middot; Dana Cho</span></h4><ol><li>Open the Work queue as the Security reviewer.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Security review of a visitor sign-in tablet&rdquo; waiting for sign-off. P51 opens it.</div></div>
-<div class="uc"><h4><span class="id">P51</span> Review a Security request <span class="who">&middot; Dana Cho</span></h4><ol><li>Open &ldquo;Security review of a visitor sign-in tablet&rdquo;. Read the requester's IRQ answers, then sign off.</li></ol><div class="exp"><b>You should see:</b> The Security review screen for that request. The requester answered the IRQ questions before sending, so nothing blocks the sign-off.</div></div>
-<div class="uc"><h4><span class="id">P49</span> An EDW request goes to the Data reviewer <span class="who">&middot; Dev Patel</span></h4><ol><li>Open &ldquo;Monthly supply usage extract&rdquo;.</li></ol><div class="exp"><b>You should see:</b> The request on the Data reviewer&rsquo;s review screen. The Data domain reviews EDW requests.</div></div>
-<p class="small">The other types follow the same two steps. Analyst: open the request (its page is already answered), press <b>Confirm routing</b>, then <b>Send to domain review</b>. If the domain is not routed, override with a reason. Reviewer: open the request and sign off.</p>
-<table><tr><th>Type</th><th>Analyst (Bea Lin)</th><th>Reviewer</th><th>Requests (analyst; reviewer)</th></tr>
-<tr><td>Security</td><td>P50</td><td>Dana Cho, P48 and P51</td><td>Security review of a room sensor hub; Security review of a visitor sign-in tablet</td></tr>
-<tr><td>Compliance</td><td>P52</td><td>Cal Reyes, P53</td><td>Compliance check for a training tracker; Compliance check for a staff survey tool</td></tr>
-<tr><td>Architecture</td><td>P54</td><td>Art Nakamura, P55</td><td>Design review for a supply tracking service; Design review for a hallway display network</td></tr>
-<tr><td>Applications Portfolio</td><td>P56</td><td>Pia Olsen, P57</td><td>Volunteer shift sign-up application; Cafeteria menu application</td></tr>
-<tr><td>AI</td><td>P58</td><td>Rae Kim, P59</td><td>Draft reply helper for the front desk; Meeting notes summary helper</td></tr>
-<tr><td>Project Management</td><td>P60</td><td>Lee Ortiz, P61</td><td>Plan the move of the storage room; Plan new visitor parking signs</td></tr>
-<tr><td>EDW</td><td>P62</td><td>Dev Patel, P49</td><td>Weekly clinic wait time report; Monthly supply usage extract</td></tr></table>
-<h2>Business analyst</h2>
-<div class="uc"><h4><span class="id">P09</span> Undo a disqualification <span class="who">&middot; Bea Lin, then Ana Shah</span></h4><ol><li>Open &ldquo;Personal parking space reservations&rdquo;. As Ana Shah, try the undo.</li><li>As Bea Lin, press the undo button, give a reason and confirm.</li></ol><div class="exp"><b>You should see:</b> Ana is refused: only the analyst who disqualified can undo. For Bea the request returns to its earlier stage.</div></div>
-<div class="uc"><h4><span class="id">P10</span> Take a request from triage and assign it <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Wayfinding kiosk for the east tower&rdquo;. Press <b>Assign to me</b>.</li><li>Under <b>Carried forward from the submitter</b>, confirm each answer or press <b>Confirm all</b>.</li><li>Switch to Ana Shah and open the same request.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Assigned to you&rdquo; for Bea. Ana sees it assigned to Bea.</div></div>
-<div class="uc"><h4><span class="id">P11</span> Carry on round 2 <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Supply par-level reminders&rdquo;. A few round 2 answers are saved as your private draft. Confirm the carried answers, press <b>Mark all answered</b>.</li><li>Press <b>Request more information&hellip;</b> and send a question (one approved question already waits to be sent).</li></ol><div class="exp"><b>You should see:</b> Answers show &ldquo;Visible to the submitter&rdquo;. Sam Ortiz then finds it under &ldquo;Waiting for you&rdquo; (see P06).</div></div>
-<div class="uc"><h4><span class="id">P12</span> Assess a request and set the routing <span class="tag ai">AI key</span> <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Sepsis alert tuning assistant&rdquo;. Confirm the last carried answer.</li><li>Read why each IT domain is routed. For Innovation (&ldquo;Needs your decision&rdquo;) press <b>Route to Innovation&hellip;</b> or <b>Do not route to Innovation&hellip;</b> with a reason. Try <b>Add &hellip;</b> or <b>Remove &hellip;</b> on another domain.</li><li>Press <b>Confirm routing</b>, then <b>Send to domain review</b>.</li></ol><div class="exp"><b>You should see:</b> Send to domain review stays unavailable until everything listed is done. Then each routed reviewer finds it in their queue.</div></div>
-<div class="uc"><h4>Take an Innovation request from triage to the reviewers (the long path) <span class="who">&middot; Bea Lin</span></h4><p class="meta">The demo run (P63, P64, P65, P66, P67) takes these stages with the answers pre-filled. By hand, on a new request, it takes about 70 analyst answers.</p><ol><li>Under <b>Carried forward from the submitter</b>, confirm the answers (<b>Confirm all</b>).</li><li>Round 2: <b>Start assessment</b> (under <b>Next steps</b>) stays unavailable until every required question is answered and marked answered. The panel lists each one as <i>Answer &ldquo;&hellip;&rdquo; to continue.</i> That is 36 to 39 items, including the 13 routing facts (12 Yes/No and the estimated hours). Then press <b>Start assessment</b>.</li><li>Round 3: press <b>Round 3: assess</b>. <b>Send to domain review</b> stays unavailable until its 32 required questions are answered.</li><li>In the routing panel, Innovation shows &ldquo;Needs your decision&rdquo;. Press <b>Route to Innovation&hellip;</b> or <b>Do not route to Innovation&hellip;</b> and give a reason. Press <b>Confirm routing</b>, then <b>Send to domain review</b>.</li><li>Each routed reviewer signs off (P13; Data also P37 and P28; Security also P27). Then Bea sends it to governance (P18) and records the decision (P19).</li></ol><div class="exp"><b>You should see:</b> After Start assessment the stage is &ldquo;Being assessed&rdquo; and a bar offers <b>Undo Start assessment&hellip;</b> until something else happens. After sending, the stage is &ldquo;In domain review&rdquo; and &ldquo;No answers can be changed while the request is in this stage.&rdquo; The request is in each routed domain&rsquo;s Domain queue. Which domains are routed depends on the routing answers; in the demo run (P65) they are AI (Rae Kim), Applications Portfolio (Pia Olsen), Data (Dev Patel), Innovation (Ira Quinn) and Project Management (Lee Ortiz). <b>Advice:</b> for a short run use the demo run, or P42 then P44 (a Legal request).</div></div>
-<div class="uc"><h4><span class="id">P15</span> A blocked file, and files from staff <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Visitor badge printing for the east lobby&rdquo; and its <b>Files</b>.</li><li>For another blocked file, set Virus check to <b>Block the next upload</b> and upload any file.</li></ol><div class="exp"><b>You should see:</b> Two clean files with Download, and one &ldquo;Blocked by the sample virus check. The file was deleted.&rdquo; with no Download.</div></div>
-<div class="uc"><h4><span class="id">P16</span> Resolve a misrouting flag <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Shift swap request board&rdquo;. Cal Reyes flagged Compliance as misrouted.</li><li>Press <b>Keep Compliance&hellip;</b> or <b>Remove Compliance&hellip;</b> with a reason. Check as Sam Ortiz before and after.</li></ol><div class="exp"><b>You should see:</b> Governance waits while the flag is open. Sam cannot see it. After Remove, Compliance need not sign.</div></div>
-<div class="uc"><h4><span class="id">P17</span> Governance refused while a sign-off is missing <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Visitor badge printing for the east lobby&rdquo;, then <b>Sign-offs and governance</b>.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Governance is blocked.&rdquo; with the IT domains still to sign; the send button says why it is unavailable. Missing scores say &ldquo;no confirmed score yet&rdquo;.</div></div>
-<div class="uc"><h4><span class="id">P18</span> Send an all-signed request to governance <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Equipment loan tracking tool&rdquo;, then <b>Sign-offs and governance</b>.</li><li>Choose the governance body (DEC, EAC, TISG, AAC or DG) and press <b>Send to governance</b>.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Every IT domain has signed off.&rdquo; Afterwards the stage is &ldquo;With governance&rdquo; and the screen offers <b>Record the decision</b>.</div></div>
-<div class="uc"><h4><span class="id">P19</span> Record a governance decision <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Parking permit renewal form&rdquo;. Under <b>Record the decision</b>, choose the decision (&ldquo;Approved with conditions&rdquo; asks for conditions) and the date. Press <b>Record decision</b>.</li><li>Open the request as Jamie Doe.</li></ol><div class="exp"><b>You should see:</b> The stage becomes &ldquo;Decided&rdquo; and domain reviews close. Jamie sees the body, decision, conditions and date.</div></div>
-<div class="uc"><h4><span class="id">P29</span> Governance refused until a HECVAT is attached <span class="who">&middot; Bea Lin</span></h4><ol><li>Download the sample HECVAT first (P30).</li><li>Open &ldquo;Vendor scheduling app&rdquo;, tab <b>IT domain needs</b>, HECVAT card: <b>Choose a file</b>, then record the result (outcome required). Send to governance.</li></ol><div class="exp"><b>You should see:</b> Before the upload, governance is refused: attach the HECVAT and record its result. One upload serves every IT domain.</div></div>
-<div class="uc"><h4><span class="id">P30</span> Download the clean sample HECVAT <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Vendor invoice portal&rdquo;, open <b>Files</b>, press <b>Download</b>.</li></ol><div class="exp"><b>You should see:</b> A clean sample file you can download.</div></div>
-<div class="uc"><h4><span class="id">P31</span> Waive a HECVAT <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Vendor survey tool&rdquo;, tab <b>IT domain needs</b>. The HECVAT is already waived: read who, when and why.</li><li>Press <b>Undo waiver&hellip;</b>, then <b>Waive&hellip;</b> with your own reason. Check as Sam Ortiz.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Waived&rdquo; with person, date and reason; it no longer blocks. The submitter sees the status only, not the reason.</div></div>
-<div class="uc"><h4><span class="id">P32</span> A HECVAT kept outside the app <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Courier tracking service&rdquo;, tab <b>IT domain needs</b>, HECVAT card: read the &ldquo;Kept outside the app&rdquo; line.</li><li>Set <b>Uploads</b> to Off on Test controls and reopen the card. Turn it back on afterwards.</li></ol><div class="exp"><b>You should see:</b> A recorded location stands in for the file. With uploads off, <b>Choose a file</b> is not offered and the card says why.</div></div>
-<div class="uc"><h4><span class="id">P34</span> Issue the Lean Business Case again <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Volunteer roster app&rdquo;, tab <b>IT domain needs</b>. The Lean Business Case card says &ldquo;Out of date&rdquo;.</li><li>Press <b>Show version 1</b>, then <b>Issue again as version 2</b>.</li></ol><div class="exp"><b>You should see:</b> A notice that answers changed. Afterwards version 2 is current and version 1 is kept.</div></div>
-<div class="uc"><h4><span class="id">P38</span> HECVAT attached but result missing <span class="who">&middot; Bea Lin</span></h4><ol><li>Open &ldquo;Vendor appointment kiosk&rdquo;, try to send to governance, record the HECVAT result (tab <b>IT domain needs</b>), send again.</li></ol><div class="exp"><b>You should see:</b> Every domain has signed, yet governance is refused until the result is recorded.</div></div>
-<h2>Domain reviewer</h2>
-<div class="uc"><h4><span class="id">P13</span> Sign off, and check a draft score <span class="who">&middot; Dana Cho (Security)</span></h4><ol><li>Open &ldquo;Visitor badge printing for the east lobby&rdquo;. Read <b>Why Security was asked</b>, press <b>Assign to me</b>.</li><li>Tick the sign-off box, add a comment, press <b>Sign off for Security</b>. Try <b>Withdraw sign-off&hellip;</b>.</li><li>In <b>Draft score</b>, press <b>Confirm score</b>, <b>Edit&hellip;</b> or <b>Reject</b>.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Signed off by Dana Cho&rdquo; with the date. A draft score says &ldquo;Draft, not confirmed&rdquo; until confirmed.</div></div>
-<div class="uc"><h4><span class="id">P14</span> Review as a person with two IT domains <span class="who">&middot; Mo Tanaka</span></h4><ol><li>Open the P13 request. Open the Security review, then the Compliance review.</li></ol><div class="exp"><b>You should see:</b> Mo can sign each one separately. The Domain queue lists both.</div></div>
-<div class="uc"><h4><span class="id">P20</span> Review again after answers changed <span class="who">&middot; Dana Cho (Security)</span></h4><ol><li>Open &ldquo;Lost-and-found log&rdquo;.</li></ol><div class="exp"><b>You should see:</b> &ldquo;Needs another look&rdquo;: answers changed after Security signed, so the old sign-off no longer counts. Sign off again to clear it.</div></div>
-<div class="uc"><h4><span class="id">P26</span> Track the Security questionnaire (IRQ) after the decision <span class="who">&middot; Dana Cho (Security)</span></h4><ol><li>Open &ldquo;Badge reader for the supply room&rdquo;.</li></ol><div class="exp"><b>You should see:</b> The review is closed, but the IRQ status can still be updated.</div></div>
-<div class="uc"><h4><span class="id">P27</span> Sign-off blocked until the IRQ is completed <span class="who">&middot; Dana Cho (Security)</span></h4><ol><li>Open &ldquo;Supply reorder dashboard&rdquo;. Read &ldquo;Sign-off is blocked:&rdquo;.</li><li>Open <b>Work on Inherent Risk Questionnaire (IRQ)</b>; use <b>Copy</b> or <b>Copy all</b>. Under <b>Where it stands</b> choose <b>Completed</b>, press <b>Save status</b>, then sign off.</li></ol><div class="exp"><b>You should see:</b> Answers ready to paste into the other system. After Completed, sign-off opens. The HECVAT shows &ldquo;Not needed&rdquo; (no agreement).</div></div>
-<div class="uc"><h4><span class="id">P37</span> Data sign-off blocked until intake questions are answered <span class="who">&middot; Dev Patel (Data)</span></h4><ol><li>Open &ldquo;Supply reorder dashboard&rdquo;.</li></ol><div class="exp"><b>You should see:</b> The sign-off is blocked and the button says which EDW intake questions are still empty (two; one is already answered). Continue with P28.</div></div>
-<div class="uc"><h4><span class="id">P28</span> Answer the Data (EDW) intake questions and sign off <span class="who">&middot; Dev Patel (Data)</span></h4><ol><li>Open &ldquo;Supply reorder dashboard&rdquo; and <b>Work on EDW intake questions</b>.</li><li>Whether the customer is internal or external is already answered. Answer the two required questions left (Yes to &ldquo;Do you need data?&rdquo; reveals more). Press <b>Mark answered</b>, then sign off.</li></ol><div class="exp"><b>You should see:</b> The card goes from &ldquo;Not started&rdquo; to &ldquo;In progress&rdquo; to &ldquo;Complete&rdquo;; sign-off opens at Complete.</div></div>
-<h2>Administrator</h2>
-<div class="uc"><h4><span class="id">P25</span> Reopen a decided request <span class="who">&middot; Ada Park</span></h4><ol><li>Open &ldquo;Staff recognition nomination page&rdquo;. In next steps press <b>Reopen&hellip;</b> and give a reason.</li></ol><div class="exp"><b>You should see:</b> The request returns to &ldquo;Being assessed&rdquo; and the submitter can read the reason. Only an administrator can reopen.</div></div>
-<div class="uc"><h4><span class="id">P35</span> Edit the request type and publish <span class="who">&middot; Ada Park</span></h4><ol><li>Open Request types, then Innovation. Open a question and change its wording. <b>Add a question</b> is at the top of the list; after adding, the list scrolls to the new question and a message says where it went.</li><li>Try <b>Preview</b>, <b>Checks</b> and <b>Changes</b>. In an IT domain requirement, unsettled values show &ldquo;Not decided&rdquo;.</li><li>Press <b>Publish&hellip;</b>, or <b>Discard draft&hellip;</b>.</li></ol><div class="exp"><b>You should see:</b> Publishing is refused while Checks has errors. A published change applies only to requests started afterwards. <b>Version history</b> lists every version.</div></div>
-<div class="uc"><h4><span class="id">P40</span> Manage approved sponsors and the contact <span class="who">&middot; Ada Park</span></h4><ol><li>Open <b>Sponsors</b>. Try <b>Find a sponsor</b> and <b>Show</b> (seven sponsors; Riley Chen is inactive).</li><li>Press <b>Add a sponsor</b>. Try <b>Save sponsor</b> empty. Add Taylor Reed with morgan.ellis@example.org (refused), then taylor.reed@example.org.</li><li>Edit Taylor Reed: make inactive, save, read <b>Changes to Taylor Reed</b>.</li><li>Under <b>Who submitters contact to add a sponsor</b>, change <b>Name or team</b>, press <b>Save contact</b>, then <b>Remove contact</b>.</li></ol><div class="exp"><b>You should see:</b> Errors beside empty boxes. The duplicate email is refused. Each change is listed with who and when. There is no delete button. With no contact, P41 says to contact the intake team.</div></div>
-<h2>Test switches (P36)</h2>
-<p>Any person. Switches only pretend. <b>Turn all off</b> clears them.</p>
-<table>
-  <tr><th style="width:15%">Switch</th><th style="width:30%">Setting</th><th>What you see</th></tr>
-  <tr><td rowspan="3">AI</td><td>Slow</td><td>Waits 20 seconds, then the real answer.</td></tr>
-  <tr><td>Times out</td><td>Stops after 95 seconds and says so. Nothing is filled in.</td></tr>
-  <tr><td>Unavailable, Rate limited, Unusable output, Not configured</td><td>AI help says why it cannot help and offers to carry on by hand.</td></tr>
-  <tr><td rowspan="3">Virus check</td><td>Slow</td><td>A file stays &ldquo;being checked&rdquo; for 60 seconds.</td></tr>
-  <tr><td>Not answering</td><td>The file stays unchecked; after two minutes the list says it stopped refreshing.</td></tr>
-  <tr><td>Block the next upload</td><td>The next file is blocked and deleted (P15).</td></tr>
-  <tr><td>Uploads, Scoring</td><td>Off</td><td>No upload is offered, with a reason (P32). Drafting a score is refused.</td></tr>
-  <tr><td>Directory</td><td>Down (this browser only)</td><td>With the directory picker below, a typed sponsor is marked &ldquo;Not checked against the directory&rdquo;.</td></tr>
-  <tr><td>Sponsor picker</td><td>Approved list (normal), or Directory search (mock testing only)</td><td>Keep Approved list for P39 to P41. Directory search shows the old directory box with the note &ldquo;Directory search (mock testing only). Turn it off in Test controls to use the approved list.&rdquo;</td></tr>
+  <tr><th style="width:4%">#</th><th style="width:42%">Question (short)</th><th style="width:34%">Answer that sends it on</th><th>Domain</th></tr>
+  <tr><td>1</td><td>Can it be done entirely with an existing, approved IT service, unchanged?</td><td>No or Unsure. (Yes skips question 2.)</td><td>Security</td></tr>
+  <tr><td>2</td><td>Will the University or Health host or run the solution? (asked only if question 1 is No or Unsure)</td><td>Yes or Unsure</td><td>Compliance</td></tr>
+  <tr><td>3</td><td>Does it need a new or changed agreement? If Yes or Unsure, a follow-up asks if it is outside the scope of an existing service.</td><td>Both answers Yes or Unsure</td><td>Legal</td></tr>
+  <tr><td>4</td><td>Does it need a new solution or a new technical design?</td><td>Yes or Unsure</td><td>Architecture</td></tr>
+  <tr><td>5</td><td>Will it read, create, change, move or store nonpublic data in a new way?</td><td>Yes or Unsure</td><td>Data</td></tr>
+  <tr><td>6</td><td>Does it involve an application? If Yes or Unsure, pick the kind of work.</td><td>Yes or Unsure, and any kind picked (Unsure counts)</td><td>Applications / Portfolio</td></tr>
+  <tr><td>7</td><td>Is it meant to create a new product, service or invention? Two follow-ups: value to the health system; use inside and outside it.</td><td>Both follow-ups Yes or Unsure</td><td>Innovation</td></tr>
+  <tr><td>8</td><td>Will it use AI or machine learning?</td><td>Yes or Unsure</td><td>AI</td></tr>
+  <tr><td>9</td><td>How much IT work: 80 hours or less, more than 80 hours, or Unsure?</td><td>More than 80 hours or Unsure; or two or more other domains are routed</td><td>Project Management</td></tr>
 </table>
+<p class="small">The check page groups the domains as Needed (a firm answer), To check (only Unsure answers) and Also needed (Project Management). Domains not chosen are under Not needed, with the reason.</p>
+
+<h2>Steps</h2>
+
+<div class="uc"><h4><span class="id">F01</span> Start a new IT request <span class="who">&middot; open as Sam Ortiz &middot; no request yet</span></h4>
+<p class="meta">Try the medication robot: a small robot in each inpatient room that hands out medications, reads medication orders from the hospital record system, and uses AI to recognise pills.</p>
+<ol>
+<li>On the home page, under &ldquo;Start a request&rdquo;, press <b>Start an IT request</b>, then <b>Start the questions</b>.</li>
+<li>Answer the 7 basic questions with any text. Press <b>Continue</b> after each.</li>
+<li>Routing answers: 1 No; 2 Yes; 3 Yes, and outside an existing service Yes; 4 Yes; 5 Yes (answer Yes to the patient information question and add a sentence); 6 Yes, kind &ldquo;Integration between systems&rdquo;; 7 No; 8 Yes (say what the AI does); 9 &ldquo;More than 80 hours&rdquo;.</li>
+<li>After the last question press <b>Check your answers</b> (the last step in the step bar).</li>
+</ol>
+<div class="exp"><b>You should see:</b> the heading &ldquo;Where your request will go&rdquo; and the button <b>Send to 8 IT domains</b>. <b>Needed:</b> Security (question 1 No), Compliance (2 Yes), Legal (3 Yes and outside scope Yes), Architecture (4 Yes), Data (5 Yes), Applications / Portfolio (6 Yes), AI (8 Yes). <b>Also needed:</b> Project Management (9 More than 80 hours). <b>Not needed</b> (closed list): Innovation (7 No). Each line has a <b>Change</b> button that goes back to that answer. Do not send unless you want an extra request.</div></div>
+
+<div class="uc"><h4><span class="id">F02</span> Finish the routing questions and send <span class="who">&middot; open as Sam Ortiz &middot; E1 &ldquo;Visitor badge printers for clinic check-in&rdquo;</span></h4>
+<ol>
+<li>Questions 1 to 3 are already answered (No, Yes, No). Answer 4 Yes; 5 No; 6 Yes with &ldquo;New application&rdquo;; 7 No; 8 No; 9 &ldquo;80 hours or less&rdquo;. Press <b>Continue</b> after each, then <b>Check your answers</b>.</li>
+<li>Read the routing summary. Press <b>Send to 5 IT domains</b>.</li>
+</ol>
+<div class="exp"><b>You should see:</b> on the check page, <b>Needed:</b> Security, Compliance, Architecture, Applications / Portfolio; <b>Also needed:</b> Project Management. Legal, Data, Innovation and AI are under Not needed. After Send: the heading &ldquo;Your request was sent&rdquo;, a reference number, and the text &ldquo;Your request was sent to 5 IT domains: &hellip;&rdquo; naming the five.</div></div>
+
+<div class="uc"><h4><span class="id">F03</span> Read which domains are involved and why <span class="who">&middot; open as Sam Ortiz &middot; E2 &ldquo;Medication robot for inpatient rooms&rdquo;</span></h4>
+<ol>
+<li>Open the section <b>Which IT domains are involved, and why</b>.</li>
+<li>Open <b>Domain sign-offs</b>.</li>
+</ol>
+<div class="exp"><b>You should see:</b> eight domains marked <b>Involved</b>, each with its reason, and Innovation marked <b>Not involved</b>. In Domain sign-offs every domain shows <b>Waiting</b>. You see each domain&rsquo;s status but not its answers.</div></div>
+
+<div class="uc"><h4><span class="id">F04</span> Data: why asked, answer, sign off <span class="who">&middot; open as Dev Patel &middot; E2</span></h4>
+<ol>
+<li>Read the panel <b>Why Data was asked</b>.</li>
+<li>In <b>What Data needs</b>, open each &ldquo;Work on &hellip;&rdquo; section, answer the questions, and press <b>Save answers</b>.</li>
+<li>In <b>Your sign-off</b>, tick &ldquo;I have reviewed this request and sign off for Data&rdquo;, add a comment if you like, and press <b>Sign off for Data</b>.</li>
+</ol>
+<div class="exp"><b>You should see:</b> the label <b>Needed</b> and the reason: the nonpublic data question was answered Yes. Before the answers are saved, sign-off is blocked with &ldquo;Sign-off is blocked:&rdquo; and the missing items. After sign-off, the line &ldquo;Signed off by Dev Patel&rdquo;. The panel <b>Other IT domains</b> (read only) still shows the others waiting.</div></div>
+
+<div class="uc"><h4><span class="id">F05</span> Legal: a &ldquo;To check&rdquo; domain <span class="who">&middot; open as Lena Fox &middot; E2</span></h4>
+<ol>
+<li>Read <b>Why Legal was asked</b>.</li>
+<li>Either answer and sign off as in F04 (<b>Sign off for Legal</b>), or in <b>Not the right IT domain?</b> press <b>Flag as misrouted&hellip;</b>, type a reason in &ldquo;Why does this not belong with your IT domain?&rdquo;, and press the confirm button (&ldquo;Send flag on &hellip;&rdquo;).</li>
+</ol>
+<div class="exp"><b>You should see:</b> the label <b>To check</b> and the reason: the agreement answer and the outside-scope answer were both Unsure. After a flag: &ldquo;Sent to the intake coordinator&rdquo; and a badge &ldquo;Open: waiting for the intake coordinator&rdquo;. Legal stays on the request until Bea Lin decides.</div></div>
+
+<div class="uc"><h4><span class="id">F06</span> Architecture: finish and sign off <span class="who">&middot; open as Art Nakamura &middot; E3 &ldquo;Lab results flow between two systems&rdquo;</span></h4>
+<ol>
+<li>In <b>What Architecture needs</b>, answer the questions still open (3 of 6 are done) and press <b>Save answers</b>.</li>
+<li>Tick the sign-off box and press <b>Sign off for Architecture</b>.</li>
+</ol>
+<div class="exp"><b>You should see:</b> &ldquo;Signed off by Art Nakamura&rdquo;. In <b>Other IT domains</b>, Security is signed and Applications / Portfolio and Project Management are still waiting.</div></div>
+
+<div class="uc"><h4><span class="id">F07</span> Send to governance <span class="who">&middot; open as Bea Lin &middot; E4 &ldquo;Weekly staffing dashboard with an approved AI tool&rdquo;</span></h4>
+<ol>
+<li>Press the link <b>Sign-offs and governance</b> at the top of the page.</li>
+<li>Press <b>Send to governance</b> without choosing a body. Then choose one under &ldquo;Which governance body decides?&rdquo; (DEC, EAC, TISG, AAC or DG) and press it again.</li>
+</ol>
+<div class="exp"><b>You should see:</b> &ldquo;Every IT domain has signed off.&rdquo; Without a body: &ldquo;Choose which governance body decides.&rdquo; Then &ldquo;&hellip; was sent to governance.&rdquo; and the stage badge changes. <b>Refusal:</b> on E2 (nobody has signed) the same page shows &ldquo;Governance is blocked.&rdquo; and, under the button, &ldquo;Not yet:&rdquo; with the reasons.</div></div>
+
+<div class="uc"><h4><span class="id">F08</span> Record the decision <span class="who">&middot; open as Ada Park &middot; E4 &middot; do F07 first</span></h4>
+<ol>
+<li>In <b>Record the decision</b>, set &ldquo;Which governance body decided?&rdquo;, &ldquo;What was the decision?&rdquo; (Approved, Approved with conditions, and so on) and &ldquo;When was the decision made?&rdquo;. If you choose Approved with conditions, also fill &ldquo;What are the conditions?&rdquo;.</li>
+<li>Press <b>Record decision for &hellip;</b> (the request name follows).</li>
+</ol>
+<div class="exp"><b>You should see:</b> &ldquo;The decision for &hellip; was recorded. The submitter can now read it.&rdquo; and a panel <b>The decision</b> with what you entered. Without F07 first, the Record panel is not offered.</div></div>
+
+<div class="uc"><h4><span class="id">F09</span> Read the decision and domain comments <span class="who">&middot; open as Sam Ortiz &middot; E5 &ldquo;Student portal feature with a scheduling integration&rdquo;</span></h4>
+<ol>
+<li>Read the section <b>The decision</b>.</li>
+<li>Open <b>Domain sign-offs</b>.</li>
+</ol>
+<div class="exp"><b>You should see:</b> the decision &ldquo;Approved with conditions&rdquo; and its conditions. Security, Applications / Portfolio and Project Management are each <b>Signed</b>, with the reviewer, the date and the comment.</div></div>
+
+<div class="uc"><h4><span class="id">F10</span> Nothing routed: add a domain, or close <span class="who">&middot; open as Bea Lin &middot; E6 &ldquo;Two more licences for the survey tool&rdquo;</span></h4>
+<ol>
+<li>In the <b>Routing</b> panel, press <b>Add Security&hellip;</b> (or any domain). Type a reason in &ldquo;Why should Security review it?&rdquo; and press <b>Add Security</b>. Then in <b>Next steps</b> press <b>Send to domain review</b>.</li>
+<li>Or, instead, in <b>Next steps</b> press <b>Disqualify&hellip;</b>, type a reason in &ldquo;Why is it being disqualified?&rdquo; and confirm.</li>
+</ol>
+<div class="exp"><b>You should see:</b> the stage &ldquo;With the intake coordinator&rdquo;, all nine domains not routed, each with its reason. Before a domain is added, <b>Send to domain review</b> is blocked with a reason. After Add and send, the request moves to the domain stage. After Disqualify, the stage reads &ldquo;Not taken forward&rdquo;.</div></div>
+
+<h2>Try your own</h2>
+<p>Start a new request as Sam Ortiz (F01). Use these answers for every question not named. Question 1 Yes, 3 No, 4 No, 5 No, 6 No, 7 No, 8 No, 9 80 hours or less. If the patient information question appears, answer No.</p>
+<table>
+  <tr><th style="width:44%">Change these answers</th><th>Expect on the check page</th></tr>
+  <tr><td>None</td><td>Nothing routed. The summary says no review is needed, and the button reads <b>Send to the intake coordinator</b>.</td></tr>
+  <tr><td>Question 8 (AI) Yes</td><td>AI only, under Needed. Button: Send to 1 IT domain.</td></tr>
+  <tr><td>Question 5 (nonpublic data) Unsure</td><td>Data only, under To check.</td></tr>
+  <tr><td>Question 3 (agreement) Yes and outside existing scope Yes</td><td>Legal only, under Needed.</td></tr>
+  <tr><td>Every question Unsure (kinds Unsure, both Innovation follow-ups Unsure, effort Unsure)</td><td>All nine domains. Button: Send to 9 IT domains.</td></tr>
+</table>
+
+<h2>Known limits</h2>
+<ul>
+  <li>There is no AI in this version.</li>
+  <li>Requesters see each domain&rsquo;s status (Waiting, Signed) but not the answers the domain gave.</li>
+  <li>Data you add stays until you run <code>npm run local:reset</code>, which restores the six examples.</li>
+</ul>
 
 </body>
 </html>

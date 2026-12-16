@@ -58,11 +58,20 @@ function isUnsureAnswer(actual: unknown): boolean {
   return sel !== undefined ? sel.every((x) => x === UNSURE) : actual === UNSURE;
 }
 
+/**
+ * Plain wording for definitions whose requester answers route the request (`routingConfirmation: 'none'`): the answer
+ * as it was given, and a count in words, with no rule syntax. `domainLabel` is the domain the rule routes.
+ */
+export interface PlainReasons {
+  domainLabel: string;
+}
+
 /** One clause per leaf, e.g. `"Estimated hours" is 90 (rule: more than 80)`. Option ids print as option labels. */
 export function describeLeaf(
   leaf: ExplainLeaf,
   labels: ReadonlyMap<string, string>,
   optionLabels?: OptionLabels,
+  plain?: PlainReasons,
 ): string {
   const name = refLabel(leaf, labels);
   if (name === undefined) return leaf.label ?? 'a rule condition';
@@ -70,6 +79,14 @@ export function describeLeaf(
   if (leaf.result === 'unknown') return `${quoted} is not answered`;
   const id = answerId(leaf);
   const opts = id === undefined ? undefined : optionLabels?.get(id);
+  if (plain !== undefined && leaf.op !== 'answered') {
+    const ref = leaf.ref as { fact?: unknown } | undefined;
+    if (typeof ref?.fact === 'string' && leaf.op === 'gte' && typeof leaf.actual === 'number') {
+      const n = leaf.actual;
+      return `${n} other IT ${n === 1 ? 'domain is' : 'domains are'} involved (${formatValue(leaf.operand)} or more adds ${plain.domainLabel})`;
+    }
+    return `${quoted} was answered ${formatValue(leaf.actual, opts)}`;
+  }
   const rule = OP_TEXT[leaf.op];
   const operand = Array.isArray(leaf.operand)
     ? leaf.operand.map((x) => formatValue(x, opts)).join(', ')
@@ -87,8 +104,9 @@ export function describeLeaves(
   leaves: readonly ExplainLeaf[],
   labels: ReadonlyMap<string, string>,
   optionLabels?: OptionLabels,
+  plain?: PlainReasons,
 ): string {
-  const parts = [...new Set(leaves.map((l) => describeLeaf(l, labels, optionLabels)))];
+  const parts = [...new Set(leaves.map((l) => describeLeaf(l, labels, optionLabels, plain)))];
   return parts.join('; ');
 }
 

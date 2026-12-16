@@ -269,27 +269,31 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
           )}
         </AppDisclosure>
 
-        <AppDisclosure title="Scores" count={v.scores.length}>
-          {v.scores.length === 0 ? (
-            <Text>No confirmed score yet.</Text>
-          ) : (
-            <ul className={styles.list}>
-              {v.scores.map((s) => (
-                <li key={s.domain} className={styles.row}>
-                  <span className={styles.label}>{`${s.label}: ${s.score}${s.scaleMax !== undefined ? ` of ${s.scaleMax}` : ''}${s.rubricLabel ? ` (${s.rubricLabel})` : ''}`}</span>
-                  <span className={styles.value}>{s.rationale}</span>
-                  <span className={styles.value}>{`Confirmed by ${s.confirmedBy}`}</span>
-                  {s.outdatedLabel ? <AppBadge variant="warning">{s.outdatedLabel}</AppBadge> : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </AppDisclosure>
+        {v.noScores ? null : (
+          <AppDisclosure title="Scores" count={v.scores.length}>
+            {v.scores.length === 0 ? (
+              <Text>No confirmed score yet.</Text>
+            ) : (
+              <ul className={styles.list}>
+                {v.scores.map((s) => (
+                  <li key={s.domain} className={styles.row}>
+                    <span className={styles.label}>{`${s.label}: ${s.score}${s.scaleMax !== undefined ? ` of ${s.scaleMax}` : ''}${s.rubricLabel ? ` (${s.rubricLabel})` : ''}`}</span>
+                    <span className={styles.value}>{s.rationale}</span>
+                    <span className={styles.value}>{`Confirmed by ${s.confirmedBy}`}</span>
+                    {s.outdatedLabel ? <AppBadge variant="warning">{s.outdatedLabel}</AppBadge> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </AppDisclosure>
+        )}
 
-        <AppDisclosure title="Summary for the committee" note={v.committeeSummary ? undefined : 'not written yet'}>
-          <Text className={styles.value}>{v.committeeSummary ?? 'It has not been written yet.'}</Text>
-          {v.committeeSummaryOutdatedLabel ? <AppBadge variant="warning">{v.committeeSummaryOutdatedLabel}</AppBadge> : null}
-        </AppDisclosure>
+        {v.noCommitteeSummary ? null : (
+          <AppDisclosure title="Summary for the committee" note={v.committeeSummary ? undefined : 'not written yet'}>
+            <Text className={styles.value}>{v.committeeSummary ?? 'It has not been written yet.'}</Text>
+            {v.committeeSummaryOutdatedLabel ? <AppBadge variant="warning">{v.committeeSummaryOutdatedLabel}</AppBadge> : null}
+          </AppDisclosure>
+        )}
 
         <AppFilesDisclosure submissionId={v.id} requestName={v.reference ?? (v.title || 'your request')} initialCount={v.attachments.length} />
 

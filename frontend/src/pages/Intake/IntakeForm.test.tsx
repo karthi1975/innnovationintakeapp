@@ -571,6 +571,15 @@ describe('IntakeForm: the requester\'s routing summary for the IT request, throu
     'route.effort': 'le80',
   };
 
+  it('titles the page from the definition: "Your request" for an IT request, "Your idea" for Innovation', async () => {
+    fake.def = IT_REQUEST_DEFINITION;
+    fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    fake.addDraft(IT_ANSWERS, 'it1');
+    renderApp('/submissions/it1/edit');
+    await waitFor(() => expect(document.title).toContain('Your request'));
+    expect(document.title).not.toContain('Your idea');
+  });
+
   it('shows Data under Needed, AI under To check, and the Send button counts the routed domains', async () => {
     fake.def = IT_REQUEST_DEFINITION;
     fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];

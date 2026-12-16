@@ -20,6 +20,8 @@ export interface AppFlagMisroutedProps {
   action: ReviewActionState;
   onFlag: (reason: string) => Promise<void>;
   describeError: (error: unknown) => string;
+  /** Who answers the flag, in words. `business analyst` unless the definition says the requester's answers route the request. */
+  handler?: 'business analyst' | 'intake coordinator';
 }
 
 const useStyles = makeStyles({
@@ -30,31 +32,33 @@ const useStyles = makeStyles({
   small: { margin: 0, ...textStyle.small },
 });
 
-export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFlag, describeError }: AppFlagMisroutedProps) {
+export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFlag, describeError, handler = 'business analyst' }: AppFlagMisroutedProps) {
   const styles = useStyles();
   const uid = useId();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
+  // The same person, said the way the definition's process names them.
+  const analyst = handler === 'intake coordinator' ? 'intake coordinator' : 'analyst';
   return (
     <div className={styles.root}>
-      <p className={styles.text}>{`If ${domainLabel} should not review this request, tell the business analyst. You can still sign off.`}</p>
+      <p className={styles.text}>{`If ${domainLabel} should not review this request, tell the ${handler}. You can still sign off.`}</p>
       <AppButton variant="secondary" disabledFocusable={!action.allowed} aria-describedby={!action.allowed ? `${uid}-why` : undefined} onClick={action.allowed ? () => setOpen(true) : undefined}>
         Flag as misrouted…
       </AppButton>
       {!action.allowed ? <AppReasons id={`${uid}-why`} reasons={action.reasons} fold={5} /> : null}
       <div role="status" aria-live="polite">
-        {sent ? <p className={styles.text}>{`Sent to the business analyst. They decide whether ${domainLabel} stays on this request, and their answer will show here.`}</p> : null}
+        {sent ? <p className={styles.text}>{`Sent to the ${handler}. They decide whether ${domainLabel} stays on this request, and their answer will show here.`}</p> : null}
       </div>
       {flags.length > 0 ? (
         <ul className={styles.list} aria-label="Flags you raised">
           {flags.map((f) => (
             <li key={f.id} className={styles.row}>
               <span>
-                <AppBadge variant={f.status === 'open' ? 'warning' : 'neutral'}>{f.status === 'open' ? 'Open: waiting for the analyst' : f.resolution?.kind === 'remove' ? 'Resolved: domain removed' : 'Resolved: domain kept'}</AppBadge>
+                <AppBadge variant={f.status === 'open' ? 'warning' : 'neutral'}>{f.status === 'open' ? `Open: waiting for the ${analyst}` : f.resolution?.kind === 'remove' ? 'Resolved: domain removed' : 'Resolved: domain kept'}</AppBadge>
               </span>
               <p className={styles.text}>{`You wrote: “${f.reason}”`}</p>
               <p className={styles.small}>{`Raised by ${f.by.name}${whenText(f.at) ? ` on ${whenText(f.at)}` : ''}.`}</p>
-              {f.resolution ? <p className={styles.text}>{`Analyst ${f.resolution.by.name}: “${f.resolution.reason}”`}</p> : null}
+              {f.resolution ? <p className={styles.text}>{`${analyst === 'analyst' ? 'Analyst' : 'Intake coordinator'} ${f.resolution.by.name}: “${f.resolution.reason}”`}</p> : null}
             </li>
           ))}
         </ul>
@@ -62,7 +66,7 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
       {open ? (
         <AppReasonDialog
           title={`Flag as misrouted: ${requestName}`}
-          intro={<p className={styles.text}>{`This sends a message to the business analyst. ${domainLabel} stays on the request until the analyst decides, and governance waits for that answer. The submitter does not see your flag until it is answered.`}</p>}
+          intro={<p className={styles.text}>{`This sends a message to the ${handler}. ${domainLabel} stays on the request until the ${analyst} decides, and governance waits for that answer. The submitter does not see your flag until it is answered.`}</p>}
           reasonLabel="Why does this not belong with your IT domain?"
           confirmLabel={`Send flag on ${requestName}`}
           describeError={describeError}

@@ -21,7 +21,8 @@ async function withDoors(deps: DoorAwareDeps, loaded: LoadedSubmission, review: 
   return { ...loaded, review, ...(doors !== undefined ? { doors } : {}) };
 }
 
-export const NOT_YOURS = 'This request is not routed to your domain.';
+/** One sentence for every refusal of a reviewer who has no review on the request (and it does not say whether the request exists). */
+export const NOT_YOURS = "You don't have access to do this.";
 
 export const isStaff = (actor: AuthContext): boolean => actor.roles.includes('ba') || actor.roles.includes('admin');
 

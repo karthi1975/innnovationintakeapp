@@ -48,6 +48,15 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     expect(screen.getByText('No confirmed score yet.')).toBeInTheDocument();
   });
 
+  it('QA C-5: shows no Scores and no Summary for the committee when the definition has no rubric and no such task', async () => {
+    fake.add({ id: 'a2', stage: 'triage', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, noScores: true, noCommitteeSummary: true });
+    renderApp('/submissions/a2');
+    await screen.findByText('Your answers (7)');
+    expect(screen.queryByText(/^Scores/)).toBeNull();
+    expect(screen.queryByText('Summary for the committee')).toBeNull();
+    expect(screen.getByText('Domain sign-offs (0)')).toBeInTheDocument();
+  });
+
   it('shows the question from the analyst above everything, with the asked question linked and a button to answer', async () => {
     const user = userEvent.setup();
     fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, infoRequest: asked });

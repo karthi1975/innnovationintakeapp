@@ -5,7 +5,7 @@ import { Link, useInRouterContext } from 'react-router';
 import { AppButton } from '../../components/common/index.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { ROLE_LABEL } from '../types.ts';
+import { roleLabelOf } from '../types.ts';
 import { useOnCount } from './controls/useLocalControls.ts';
 import { findPersona, usePersonaStore } from './personaStore.ts';
 
@@ -102,7 +102,7 @@ export function MockBanner() {
       <ControlsLink className={styles.link} />
       {persona ? (
         <div className={styles.who}>
-          <Text className={styles.text}>{`Acting as ${persona.displayName} (${ROLE_LABEL[persona.role]})`}</Text>
+          <Text className={styles.text}>{`Acting as ${persona.displayName} (${roleLabelOf(persona)})`}</Text>
           <AppButton size="small" className={styles.switch} onClick={clear}>
             Switch person
           </AppButton>

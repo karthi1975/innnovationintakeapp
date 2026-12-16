@@ -35,7 +35,7 @@ const ROUND1 = 'round1';
 function routingPreviewOf(definition: PinnedDefinition): RoutingPreviewDefinition | undefined {
   const d = definition as PinnedDefinition & Partial<Pick<Definition, 'domains' | 'routing'>> & { workflow?: Partial<Definition['workflow']> };
   if (d.workflow?.routingConfirmation !== 'none' || d.domains === undefined || d.routing === undefined) return undefined;
-  return { domains: d.domains, routing: d.routing, questions: d.questions };
+  return { domains: d.domains, routing: d.routing, questions: d.questions, workflow: { routingConfirmation: 'none' } };
 }
 
 const useStyles = makeStyles({
@@ -48,7 +48,8 @@ export function IntakeForm({ atCheck = false }: { atCheck?: boolean }) {
   const submission = useSubmission(id);
   const type = submission.data && isSubmitterView(submission.data) ? submission.data.view.typeId : undefined;
   const definition = useDefinition(type, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
-  usePageTitle('Your idea');
+  // The title comes from the definition's first-round view ("Your idea" for Innovation, "Your request" for an IT request).
+  usePageTitle(definition.data?.views.find((v) => v.id === ROUND1)?.title ?? 'Your idea');
   if (submission.isPending) return <Loading what="your request" />;
   if (submission.isError) return <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} />;
   if (!isSubmitterView(submission.data)) return <NotSubmitterView />;

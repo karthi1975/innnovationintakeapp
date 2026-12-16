@@ -4,6 +4,7 @@
 import type { TransitionRequest, TransitionResponse } from '@intake/shared/api/submissions';
 import { GOVERNANCE_BODY_QUESTION_ID } from '@intake/shared/api/review';
 import type { Definition } from '@intake/shared/definitions/types';
+import { resolveVisibility } from '@intake/shared/engine/answers/index';
 import { applyTransition, decisionViewIds, evaluateTransition, type InfoRequest, type VisibleAnswer, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { ConflictError } from '@intake/shared/ports/errors';
@@ -92,6 +93,12 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
         const { disqualification: _gone, ...rest } = next;
         void _gone;
         next = rest as WorkflowSubmission;
+      } else if (input.transitionId === 'submit' && def.workflow.routingConfirmation === 'none') {
+        // Sending: answers kept by a question that is no longer shown (its parent answer changed) are dropped, so the record
+        // holds only what the requester can see. Other definitions keep their answers as they are.
+        const { visible } = resolveVisibility(def, next.answers);
+        const known = new Set(def.questions.map((q) => q.id));
+        next = { ...next, answers: Object.fromEntries(Object.entries(next.answers).filter(([q]) => !known.has(q) || visible.has(q))) };
       } else if (input.transitionId === 'respondInfo') {
         next = { ...next, followUps: next.followUps.map((f) => (f.status === 'sent' ? { ...f, status: 'answered' as const } : f)) };
       }

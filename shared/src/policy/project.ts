@@ -13,7 +13,7 @@ import { REMOVED_FOR_OWNER, STATUS_LABEL } from '../api/attachments.ts';
 import { reviewerLabel } from './roleLabel.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
 
-export type ProjectionDef = WorkflowEngineDef & Pick<Definition, 'rubrics' | 'doorRequirements' | 'documentKinds'>;
+export type ProjectionDef = WorkflowEngineDef & Pick<Definition, 'rubrics' | 'doorRequirements' | 'documentKinds'> & Partial<Pick<Definition, 'aiTasks'>>;
 
 export type ScanStatus = 'uploading' | 'scanning' | 'clean' | 'infected' | 'notScanned' | 'removed';
 
@@ -141,6 +141,10 @@ export interface SubmitterView {
    */
   scores: { domain: DomainId; label: string; score: number; scaleMax?: number; confirmedBy: string; rationale: string; rubricLabel?: string; outdated?: true; outdatedLabel?: string }[];
   committeeSummary?: string;
+  /** Set when the definition has no rubric: there will never be a score to show. */
+  noScores?: true;
+  /** Set when the definition has no committee-summary task: there will never be a summary to show. */
+  noCommitteeSummary?: true;
   /** Set, with its words, when the answers changed after the summary was confirmed. */
   committeeSummaryOutdated?: true;
   committeeSummaryOutdatedLabel?: string;
@@ -213,7 +217,13 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
   }
 
   // Stage strip: the stages a request normally passes through, plus the terminal one it is in.
-  const flow = stages.filter((s) => s.kind !== 'terminal' || s.id === sub.stage);
+  // Where the requester's own answers route the request (`routingConfirmation: 'none'`), a stage it never entered (the
+  // coordinator's, when it went straight to the domains) is not part of this request's path, so it is left out.
+  const entered = new Set<string>([sub.stage, ...input.history.flatMap((e) => [e.fromStage, e.toStage].filter((x): x is string => x !== undefined))]);
+  const skippable = def.workflow.routingConfirmation === 'none' && input.history.length > 0;
+  const normal = stages.filter((s) => s.kind !== 'terminal' || s.id === sub.stage);
+  const nowAt = normal.findIndex((s) => s.id === sub.stage);
+  const flow = skippable ? normal.filter((s, i) => i >= nowAt || entered.has(s.id)) : normal;
   const at = flow.findIndex((s) => s.id === sub.stage);
   const stageStrip = flow.map((s, i) => ({ id: s.id, label: s.label, state: (i < at ? 'done' : i === at ? 'current' : 'upcoming') as 'done' | 'current' | 'upcoming' }));
 
@@ -319,6 +329,9 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     ...(sub.disqualification ? { disqualification: { reason: sub.disqualification.reason, at: sub.disqualification.at } } : {}),
     domainReviews,
     scores,
+    // Panels this definition has no use for (no rubric, no committee-summary task); only said where the requester routes the request.
+    ...(def.workflow.routingConfirmation === 'none' && def.rubrics.length === 0 ? { noScores: true as const } : {}),
+    ...(def.workflow.routingConfirmation === 'none' && !(def.aiTasks ?? []).some((t) => t.kind === 'committeeSummary') ? { noCommitteeSummary: true as const } : {}),
     ...(sub.committeeSummary?.confirmedBy ? { committeeSummary: sub.committeeSummary.text } : {}),
     ...(sub.committeeSummary?.confirmedBy && input.confirmedOutdated?.summary === true ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
     ...(doors.length > 0 ? { doors } : {}),

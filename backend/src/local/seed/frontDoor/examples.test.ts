@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildTestDeps } from '../../../../test/helpers/deps.ts';
 import type { HandlerDeps } from '../../../http/types.ts';
 import { getDoors } from '../../../usecases/doors/index.ts';
-import { runTransition, saveAnswers } from '../../../usecases/submissions/index.ts';
+import { getDomainReview, signOff } from '../../../usecases/review/index.ts';
+import { getRoutingPreview } from '../../../usecases/workspace/index.ts';
+import { getSubmission, runTransition, saveAnswers } from '../../../usecases/submissions/index.ts';
 import { PERSONAS } from '../../personas.ts';
 import { SAMPLE_SPONSORS } from '../sampleSponsors.ts';
 import { runSeed } from '../index.ts';
@@ -81,6 +83,73 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     expect(ws.domainReviews.some((r) => r.domain === 'innovation')).toBe(false);
     const doors = await getDoors(deps, person(REVIEWER_PERSONA.data), ws.id);
     expect(Object.keys(doors.answerRevs)).toEqual([]);
+  });
+
+  it('B-1: the requester of E3 reads each routed domain\'s status, never its questions or answers (not in the request, not in the doors overview)', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E3');
+    const jamie = person('jamie-doe');
+    const staff = await getDoors(deps, person(REVIEWER_PERSONA.architecture), ws.id);
+    const typed = Object.entries(staff.answers).filter(([id]) => id.startsWith('tech.'));
+    expect(typed.length).toBeGreaterThan(0);
+    const overview = await getDoors(deps, jamie, ws.id);
+    expect(overview.requirements).toEqual([]);
+    expect(overview.answers).toEqual({});
+    const items = overview.submitterItems ?? [];
+    expect(items.map((i) => i.domain).sort()).toEqual(['applications', 'architecture', 'projectManagement', 'security']);
+    for (const i of items) expect(i, i.requirementId).not.toHaveProperty('content');
+    const detail = JSON.stringify(await getSubmission(deps, jamie, ws.id));
+    for (const [id, value] of typed) {
+      expect(JSON.stringify(overview).includes(`"${id}"`), id).toBe(false);
+      expect(detail.includes(`"${id}"`), id).toBe(false);
+      if (typeof value === 'string' && value.length > 12) {
+        expect(JSON.stringify(overview).includes(value), id).toBe(false);
+        expect(detail.includes(value), id).toBe(false);
+      }
+    }
+  });
+
+  it('C-1: the coordinator is never told to confirm routing: the definition needs no confirmation, so the preview says so and carries no "not confirmed" words', async () => {
+    const { deps } = await seeded();
+    for (const key of ['E3', 'E6'] as const) {
+      const { ws } = await find(deps, key);
+      const preview = await getRoutingPreview(deps, person('bea-lin'), ws.id);
+      expect(preview.confirmationNeeded, key).toBe(false);
+      expect(preview.confirmation.state, key).toBe('confirmed');
+      expect(preview.confirmation.reasons, key).toEqual([]);
+      expect(JSON.stringify(preview)).not.toMatch(/not been confirmed|Confirm routing/i);
+    }
+  });
+
+  it('C-6: an answer to a question whose visibility condition is false is not saved, and one left behind by a changed parent is dropped when the request is sent', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E1');
+    const sam = person('sam-ortiz');
+    const kinds = { selected: ['newApp'] };
+    // Hidden: "Do you need an application?" is unanswered, so its kinds follow-up is not on the form yet.
+    const first = await saveAnswers(deps, sam, ws.id, { viewId: 'round1', answers: { 'route.applicationKinds': kinds }, expectedVersion: ws.version });
+    expect(first.savedQuestionIds).toEqual([]);
+    expect((await deps.submissionReader.load(ws.id))!.answers['route.applicationKinds']).toBeUndefined();
+    // Shown: the parent answer and the follow-up together are kept.
+    const second = await saveAnswers(deps, sam, ws.id, { viewId: 'round1', answers: { 'route.application': 'yes', 'route.applicationKinds': kinds }, expectedVersion: first.version });
+    expect(second.savedQuestionIds.sort()).toEqual(['route.application', 'route.applicationKinds']);
+    // The parent changes to No: the follow-up is hidden but still stored until the request is sent.
+    const third = await saveAnswers(deps, sam, ws.id, { viewId: 'round1', answers: { ...E1_FINISH_ANSWERS, 'route.application': 'no' }, expectedVersion: second.version });
+    expect((await deps.submissionReader.load(ws.id))!.answers['route.applicationKinds']).toBeDefined();
+    await runTransition(deps, sam, ws.id, { transitionId: 'submit', expectedVersion: third.version });
+    const sent = (await deps.submissionReader.load(ws.id))!;
+    expect(sent.answers['route.applicationKinds']).toBeUndefined();
+    expect(sent.answers['route.application']).toBe('no');
+  });
+
+  it('C-7: a reviewer whose domain is not routed to a request gets the same plain sentence whether they read the review or try to sign off', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E2');
+    const innovation = person(REVIEWER_PERSONA.innovation);
+    const read = await getDomainReview(deps, innovation, ws.id, 'innovation').then(() => undefined, (e: Error) => e.message);
+    const write = await signOff(deps, innovation, ws.id, 'innovation', { expectedVersion: 1 }).then(() => undefined, (e: Error) => e.message);
+    expect(read).toBe("You don't have access to do this.");
+    expect(write).toBe(read);
   });
 
   it('E3: Architecture has answered three of its six required questions; Applications and Project Management have none', async () => {

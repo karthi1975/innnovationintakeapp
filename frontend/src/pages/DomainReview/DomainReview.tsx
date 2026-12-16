@@ -100,7 +100,9 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   const mine = doors.data ? { ...doors.data, requirements: doors.data.requirements.filter((r) => r.domain === detail.domain) } : undefined;
   // The definition says whether this domain is scored at this stage.
   const scores = definition.aiTasks.some((t) => t.kind === 'domainScore' && t.stages.includes(detail.stage.id) && (t.domains === undefined || t.domains.includes(detail.domain)));
-  const blocked = detail.actions.signOff.allowed ? [] : detail.actions.signOff.reasons;
+  const signedOff = detail.status === 'signedOff';
+  // Once signed, the page shows the signed state: what blocked a sign-off no longer matters.
+  const blocked = detail.actions.signOff.allowed || signedOff ? [] : detail.actions.signOff.reasons;
 
   return (
     <div className={styles.page}>
@@ -122,23 +124,25 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
           </div>
         ) : null}
         <p className={styles.text}>{detail.routedReason || 'No reason was recorded for this routing.'}</p>
-        <div className={styles.titleRow}>
-          <Text>{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Nobody has taken this review yet.'}</Text>
-          {detail.assignedToMe ? null : (
-            <AppButton
-              variant="secondary"
-              aria-label={`Assign ${requestName} to me`}
-              disabledFocusable={!detail.actions.assignToMe.allowed || act.assign.isPending}
-              onClick={
-                detail.actions.assignToMe.allowed && me.data
-                  ? () => act.assign.mutate({ oid: me.data.oid, expectedVersion: detail.version }, { onError: (e) => void describeError(e) })
-                  : undefined
-              }
-            >
-              Assign to me
-            </AppButton>
-          )}
-        </div>
+        {signedOff ? null : (
+          <div className={styles.titleRow}>
+            <Text>{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Nobody has taken this review yet.'}</Text>
+            {detail.assignedToMe ? null : (
+              <AppButton
+                variant="secondary"
+                aria-label={`Assign ${requestName} to me`}
+                disabledFocusable={!detail.actions.assignToMe.allowed || act.assign.isPending}
+                onClick={
+                  detail.actions.assignToMe.allowed && me.data
+                    ? () => act.assign.mutate({ oid: me.data.oid, expectedVersion: detail.version }, { onError: (e) => void describeError(e) })
+                    : undefined
+                }
+              >
+                Assign to me
+              </AppButton>
+            )}
+          </div>
+        )}
         {act.assign.isError ? (
           <div role="alert">
             <AppMessageBar intent="error" title="It was not assigned to you.">
@@ -214,6 +218,7 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
           requestName={requestName}
           flags={detail.flags}
           action={detail.actions.flagMisrouted}
+          handler={definition.workflow.routingConfirmation === 'none' ? 'intake coordinator' : 'business analyst'}
           describeError={describeError}
           onFlag={async (reason) => {
             await act.flag.mutateAsync({ reason });

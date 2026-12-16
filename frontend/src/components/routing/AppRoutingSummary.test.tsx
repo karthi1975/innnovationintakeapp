@@ -83,10 +83,12 @@ describe('AppRoutingSummary on the check page', () => {
   it('lists Data under Needed and AI under To check, each with its question and answer and a Change link', async () => {
     renderWithProviders(<Check initial={DATA_AND_AI} />);
     const needed = await screen.findByRole('heading', { name: /^Needed/ });
-    expect(needed).toHaveTextContent('(you answered Yes)');
+    expect(needed).toHaveTextContent('Your answers show this team is needed');
+    expect(needed).not.toHaveTextContent('you answered Yes');
     const neededBox = needed.closest('section')!;
     expect(within(neededBox).getByText('Data')).toBeInTheDocument();
     expect(within(neededBox).getByText(/Will the solution read, create, change, transfer, or store nonpublic data/)).toHaveTextContent(/Yes$/);
+    expect(screen.getByRole('heading', { name: /^To check/ })).toHaveTextContent('You answered Unsure, so the team will confirm');
     const toCheck = screen.getByRole('heading', { name: /^To check/ }).closest('section')!;
     expect(within(toCheck).getByText('AI')).toBeInTheDocument();
     expect(within(toCheck).getByText(/Will the solution use artificial intelligence/)).toHaveTextContent(/Unsure$/);

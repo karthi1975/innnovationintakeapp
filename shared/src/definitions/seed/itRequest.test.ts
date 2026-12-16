@@ -315,7 +315,7 @@ describe('domain question sets (§4.2, §4.3)', () => {
         openIn: ['domainReview'],
         blocks: { signOff: true, transitionIds: [] },
         appliesWhen: 'always',
-        submitterSees: 'statusAndContent',
+        submitterSees: 'status',
       });
       expect(r.contact).toBeNull();
     }

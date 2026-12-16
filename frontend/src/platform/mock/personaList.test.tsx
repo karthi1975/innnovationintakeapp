@@ -1,11 +1,13 @@
 /** The picker offers the people the local server lists under its seed profile, and the built-in list when it cannot be read. */
-import { screen, waitFor } from '@testing-library/react';
+import { renderHook, screen, waitFor } from '@testing-library/react';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { api } from '../../services/api.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import * as mock from './index.ts';
-import { PERSONAS } from './personas.ts';
+import { MockBanner } from './MockBanner.tsx';
+import { PERSONAS, personasFromServer } from './personas.ts';
+import { roleLabelOf } from '../types.ts';
 import { usePersonaStore } from './personaStore.ts';
 
 const { PlatformAuthGate } = mock;
@@ -48,6 +50,37 @@ describe('persona picker reads the server list', () => {
     const names = ['Sam Ortiz', 'Bea Lin', 'Dev Patel', 'Ada Park'];
     for (const n of names) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Noor Haddad' })).toBeNull();
+  });
+
+  it('QA C-3: names the group "Intake coordinator", not "BA", when the server lists a coordinator (the front-door profile)', async () => {
+    serve((c) => (c.url === '/local/personas' ? { items: SERVER_LIST } : undefined));
+    gate();
+    await screen.findByRole('button', { name: 'Bea Lin' });
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Intake coordinator' })).toBeInTheDocument());
+    expect(screen.queryByRole('heading', { level: 2, name: 'BA' })).toBeNull();
+  });
+
+  it('shows "Intake coordinator", not "BA", in the banner and as the header role for a server-listed coordinator', () => {
+    usePersonaStore.setState({ personas: personasFromServer(SERVER_LIST)!, personaId: 'bea-lin' });
+    renderWithProviders(<MockBanner />);
+    expect(screen.getByText('Acting as Bea Lin (Intake coordinator)')).toBeInTheDocument();
+    const { result } = renderHook(() => mock.useCurrentUser());
+    expect(roleLabelOf(result.current!)).toBe('Intake coordinator');
+  });
+
+  it('keeps "BA" in the banner and header role for the built-in list', () => {
+    usePersonaStore.setState({ personaId: 'bea-lin' });
+    renderWithProviders(<MockBanner />);
+    expect(screen.getByText('Acting as Bea Lin (BA)')).toBeInTheDocument();
+    const { result } = renderHook(() => mock.useCurrentUser());
+    expect(roleLabelOf(result.current!)).toBe('BA');
+  });
+
+  it('keeps the heading "BA" for the built-in list (the classic profile)', async () => {
+    serve(() => undefined);
+    gate();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('heading', { level: 2, name: 'BA' })).toBeInTheDocument();
   });
 
   it('keeps the built-in list when the endpoint cannot be read', async () => {

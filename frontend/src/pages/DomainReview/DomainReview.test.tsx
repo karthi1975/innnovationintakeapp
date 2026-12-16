@@ -258,3 +258,44 @@ describe('the draft score on the review page (AI-3)', () => {
     }
   });
 });
+
+// QA C-4: after sign-off the page shows the signed state only: no "Not ready yet", no "Nobody has taken this review", no "Assign to me".
+describe('after sign-off (QA C-4)', () => {
+  it('shows the signed state only, even when the server still lists reasons', async () => {
+    Object.assign(fake.of('security'), { status: 'signedOff', reviewer: 'Rae Security', signedOffAt: '2026-12-02T09:00:00.000Z', signOffBlocked: ['Security has already signed off.'] });
+    fake.of('security').requirements = [requirementView({ requirementId: 'sec.hecvat', domain: 'security', kind: 'questions', label: 'HECVAT attached' })];
+    await open();
+    await screen.findByText('HECVAT attached');
+    expect(screen.getAllByText('Signed off').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Not ready yet')).toBeNull();
+    expect(screen.queryByText(/Nobody has taken this review yet/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Assign .* to me/ })).toBeNull();
+  });
+
+  it('still shows "Not ready yet" and Assign to me before sign-off', async () => {
+    fake.of('security').signOffBlocked = ['Security sign-off needs: HECVAT attached'];
+    fake.of('security').requirements = [requirementView({ requirementId: 'sec.hecvat', domain: 'security', kind: 'questions', label: 'HECVAT attached' })];
+    await open();
+    await screen.findByText('HECVAT attached');
+    expect(screen.getByText('Not ready yet')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Assign .* to me/ })).toBeInTheDocument();
+  });
+});
+
+// QA C-3: where the definition says the requester's answers route the request (the front door), the person who handles exceptions is the intake coordinator.
+describe('who handles a misrouted flag (QA C-3)', () => {
+  it('says "intake coordinator", never "business analyst", for a front-door definition', async () => {
+    const user = userEvent.setup();
+    fake.definition.workflow.routingConfirmation = 'none';
+    await open();
+    expect(await screen.findByText(/tell the intake coordinator/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Flag as misrouted…' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText(/sends a message to the intake coordinator/)).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('textbox'), 'Not ours.');
+    await user.click(within(dialog).getByRole('button', { name: 'Send flag on INN-2026-0007' }));
+    expect(await screen.findByText(/Sent to the intake coordinator/)).toBeInTheDocument();
+    expect(await screen.findByText('Open: waiting for the intake coordinator')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/business analyst|the analyst/i);
+  });
+});

@@ -187,7 +187,7 @@ export const DOOR_VIEWS: View[] = DOMAIN_SETS.map((s) =>
 
 /**
  * Settings decided by D-69 (2): the reviewer of the domain answers while the request is in domain review, and sign-off waits
- * for the required questions. Settings that are choices: it always applies, and the requester sees status and content.
+ * for the required questions. Settings that are choices: it always applies, and the requester sees the status only (QA B-1: the domains' own questions and answers are for the IT domains in this slice).
  */
 export const DOOR_REQUIREMENTS: DoorRequirement[] = DOMAIN_SETS.map(
   (s): DoorRequirement => ({
@@ -203,7 +203,7 @@ export const DOOR_REQUIREMENTS: DoorRequirement[] = DOMAIN_SETS.map(
       openIn: ['domainReview'],
       blocks: { signOff: true, transitionIds: [] },
       appliesWhen: 'always',
-      submitterSees: 'statusAndContent',
+      submitterSees: 'status',
     },
     contact: null,
     source: SOURCE,

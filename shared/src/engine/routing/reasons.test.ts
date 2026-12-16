@@ -110,3 +110,28 @@ describe('multi-select answered leaves', () => {
     expect(triggerKind(go('yes', ['unsure']))).toBe('needed');
   });
 });
+
+// QA C-2: a definition whose requester answers route the request words its reasons plainly; every other definition is unchanged.
+describe('plain reasons (routingConfirmation none)', () => {
+  const plainView: RoutingDefinitionView = { ...view, workflow: { routingConfirmation: 'none' } };
+  const both = { 'q.ai': 'yes', 'q.data': 'unsure' };
+
+  it('names the question and the answer label without rule syntax, and keeps the machine trace', () => {
+    const r = get(computeRouting(plainView, { answers: both }), 'ai');
+    expect(r.reason).toContain('"Will it use AI?" was answered Yes');
+    expect(r.reason).not.toMatch(/rule:/);
+    expect(r.trace.length).toBeGreaterThan(0);
+    expect(r.trace.every((l) => typeof l.op === 'string')).toBe(true);
+  });
+
+  it('says how many other domains are involved, with no fact id', () => {
+    const r = get(computeRouting(plainView, { answers: both }), 'pm');
+    expect(r.reason).toContain('2 other IT domains are involved (2 or more adds PM)');
+    expect(r.reason).not.toMatch(/routing\.otherDomainsRouted|rule:/);
+  });
+
+  it('leaves every other definition worded as before', () => {
+    expect(get(run(both), 'ai').reason).toContain('"Will it use AI?" is Yes (rule: one of Yes, Unsure)');
+    expect(get(run(both), 'pm').reason).toContain('(rule: at least 2)');
+  });
+});
