@@ -108,47 +108,49 @@ const PART_B: Record<PastKey, Answers> = {
   // Badge printers: the same shape as E1 once sent. Security, Compliance, Architecture, Applications, Project Management.
   P1: {
     'route.existingService': 'no', 'route.universityHosted': 'yes', 'route.agreement': 'no', 'route.newDesign': 'yes', 'route.nonPublicData': 'no',
-    'route.application': 'yes', 'route.applicationKinds': multi('newApp'), 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.effort': 'le80',
+    'route.application': 'yes', 'route.applicationKinds': multi('newApp'), 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.safety': 'no', 'route.effort': 'le80',
   },
-  // Dispensing cabinets: Security, Compliance and Architecture, and Project Management by count. Legal is not routed.
+  // Dispensing cabinets: Security, Compliance, Architecture and Legal (medication handling could affect safety), and Project Management by count.
   P2: {
     'route.existingService': 'no', 'route.universityHosted': 'yes', 'route.agreement': 'no', 'route.newDesign': 'yes', 'route.nonPublicData': 'no',
-    'route.application': 'no', 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.effort': 'le80',
+    'route.application': 'no', 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.safety': 'yes', 'route.effort': 'le80',
   },
-  // Lab orders interface: Architecture, Data, Applications, and Project Management by count.
+  // Lab orders interface: Architecture, Data, Applications, Security, Compliance and Legal (patient information goes to the reference lab), and Project Management by count.
   P3: {
     'route.existingService': 'yes', 'route.agreement': 'no', 'route.newDesign': 'yes', 'route.nonPublicData': 'yes',
-    'basics.involvesPHI': true, 'basics.phiDetail': 'Test names and order numbers for clinic patients; only the clinic and the reference lab would see them.',
-    'route.application': 'yes', 'route.applicationKinds': multi('integration'), 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.effort': 'le80',
+    'basics.involvesPHI': 'yes', 'route.outsideParty': 'yes',
+    'basics.phiDetail': 'Test names and order numbers for clinic patients; only the clinic and the reference lab would see them.',
+    'route.application': 'yes', 'route.applicationKinds': multi('integration'), 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.safety': 'no', 'route.effort': 'le80',
   },
-  // Shift coverage report: Data, AI, and Project Management by count (the same shape as E4, with other words).
+  // Shift coverage report: Data, AI, Security and Compliance (it names the staff on duty, and it stays inside the University), and Project Management by count.
   P4: {
-    'route.existingService': 'yes', 'route.agreement': 'no', 'route.newDesign': 'no', 'route.nonPublicData': 'yes', 'basics.involvesPHI': false,
+    'route.existingService': 'yes', 'route.agreement': 'no', 'route.newDesign': 'no', 'route.nonPublicData': 'yes', 'basics.involvesPHI': 'yes', 'route.outsideParty': 'no',
+    'basics.phiDetail': 'Names of the staff on duty for each shift; only the unit managers and the staffing office would see them.',
     'route.application': 'no', 'route.newProduct': 'no', 'route.usesAI': 'yes',
-    'basics.aiPurpose': 'The assistant would read the rota sheets and write a short overview of the shifts that are short of people.', 'route.effort': 'le80',
+    'basics.aiPurpose': 'The assistant would read the rota sheets and write a short overview of the shifts that are short of people.', 'route.safety': 'no', 'route.effort': 'le80',
   },
   // Student portal add-on: Security, Applications, and Project Management by count.
   P5: {
     'route.existingService': 'no', 'route.universityHosted': 'no', 'route.agreement': 'no', 'route.newDesign': 'no', 'route.nonPublicData': 'no',
-    'route.application': 'yes', 'route.applicationKinds': multi('changeOrFeature', 'integration', 'universityApp'), 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.effort': 'le80',
+    'route.application': 'yes', 'route.applicationKinds': multi('changeOrFeature', 'integration', 'universityApp'), 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.safety': 'no', 'route.effort': 'le80',
   },
   // Survey licences: nothing is routed; the requester withdrew it before it was sent.
   P6: {
     'route.existingService': 'yes', 'route.agreement': 'no', 'route.newDesign': 'no', 'route.nonPublicData': 'no',
-    'route.application': 'no', 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.effort': 'le80',
+    'route.application': 'no', 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.safety': 'no', 'route.effort': 'le80',
   },
   // Garage lighting: Security only.
   P7: {
     'route.existingService': 'no', 'route.universityHosted': 'no', 'route.agreement': 'no', 'route.newDesign': 'no', 'route.nonPublicData': 'no',
-    'route.application': 'no', 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.effort': 'le80',
+    'route.application': 'no', 'route.newProduct': 'no', 'route.usesAI': 'no', 'route.safety': 'no', 'route.effort': 'le80',
   },
 };
 
 export const PAST_REQUESTS: readonly PastSpec[] = [
   { key: 'P1', title: PART_A.P1.title, pairsWith: 'E1', stage: 'decided', decision: 'approved', routed: ['security', 'compliance', 'architecture', 'applications', 'projectManagement'] },
-  { key: 'P2', title: PART_A.P2.title, pairsWith: 'E2', stage: 'decided', decision: 'approvedWithConditions', routed: ['security', 'compliance', 'architecture', 'projectManagement'] },
-  { key: 'P3', title: PART_A.P3.title, pairsWith: 'E3', stage: 'decided', decision: 'approved', routed: ['architecture', 'data', 'applications', 'projectManagement'] },
-  { key: 'P4', title: PART_A.P4.title, pairsWith: 'E4', stage: 'decided', decision: 'approved', routed: ['data', 'ai', 'projectManagement'] },
+  { key: 'P2', title: PART_A.P2.title, pairsWith: 'E2', stage: 'decided', decision: 'approvedWithConditions', routed: ['security', 'compliance', 'legal', 'architecture', 'projectManagement'] },
+  { key: 'P3', title: PART_A.P3.title, pairsWith: 'E3', stage: 'decided', decision: 'approved', routed: ['security', 'compliance', 'legal', 'architecture', 'data', 'applications', 'projectManagement'] },
+  { key: 'P4', title: PART_A.P4.title, pairsWith: 'E4', stage: 'decided', decision: 'approved', routed: ['security', 'compliance', 'data', 'ai', 'projectManagement'] },
   { key: 'P5', title: PART_A.P5.title, pairsWith: 'E5', stage: 'decided', decision: 'approved', routed: ['security', 'applications', 'projectManagement'] },
   { key: 'P6', title: PART_A.P6.title, pairsWith: 'E6', stage: 'withdrawn', routed: [] },
   { key: 'P7', title: PART_A.P7.title, pairsWith: null, stage: 'decided', decision: 'approved', routed: ['security'] },
@@ -168,17 +170,23 @@ const SIGN_COMMENTS: Partial<Record<PastKey, Partial<Record<DomainId, string>>>>
   P2: {
     security: 'The cabinets must sit on their own network segment, with only the pharmacy system allowed to reach them.',
     compliance: 'The cabinet log is a controlled record and is kept for the usual period.',
+    legal: 'The vendor terms for the cabinets were reviewed, and the medication handling duties are written into the contract.',
     architecture: 'The vendor interface is supported, and the design fits the existing pharmacy system.',
     projectManagement: 'Two units can be done in one phase.',
   },
   P3: {
+    security: 'The interface to the reference lab uses an encrypted connection and the lab sees only the fields it needs.',
+    compliance: 'The reference lab is covered by the usual health information agreement, and access is logged.',
+    legal: 'The reference lab agreement already covers this exchange; no new terms are needed.',
     architecture: 'Use the existing interface engine; no new component is needed.',
     data: 'Only order and result fields are sent, and the data stays inside the agreed agreement.',
     applications: 'Both systems have a supported connection.',
     projectManagement: 'One team can deliver it in a few months.',
   },
   P4: {
-    data: 'Only counts of people on a shift are used, and they stay inside the existing service.',
+    security: 'The report stays inside the existing service and only the unit managers and the staffing office can open it.',
+    compliance: 'Staff names are shown only to the people who plan the shifts, and access is logged.',
+    data: 'Only the names and shifts needed for the overview are used, and they stay inside the existing service.',
     ai: 'The assistant is already approved. A charge nurse reads its overview before anyone uses it.',
     projectManagement: 'A small piece of work for one team.',
   },

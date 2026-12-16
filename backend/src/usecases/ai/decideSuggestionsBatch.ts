@@ -49,7 +49,7 @@ export async function decideSuggestionsBatch(deps: AiDeps, actor: AuthContext, i
     const jobs = new Map<string, Promise<{ domain?: string } | null>>();
     for (const item of input.decisions) {
       const s = byId.get(item.suggestionId);
-      if (!s || s.task === 'doorDraft' || !mayAudienceSee(audience, s.task)) continue;
+      if (!s || s.task === 'doorDraft' || s.task === 'routingAdds' || !mayAudienceSee(audience, s.task)) continue;
       if (!jobs.has(s.jobId)) jobs.set(s.jobId, deps.aiJobs.getJob(ws.id, s.jobId));
       const job = await jobs.get(s.jobId);
       authorize('decideSuggestion', actor, { def, submission: ws, suggestion: s.task, ...(job?.domain !== undefined ? { domain: job.domain } : {}) });
@@ -67,7 +67,7 @@ export async function decideSuggestionsBatch(deps: AiDeps, actor: AuthContext, i
     input.decisions.forEach((item, index) => {
       const s = byId.get(item.suggestionId);
       // Unknown, or a kind of AI help this person never sees: the same answer, so nothing is revealed.
-      if (!s || s.task === 'doorDraft' || isStaffTask(s.task) || !mayAudienceSee(audience, s.task) || !isImplemented(s.task) || !isPrefillPayload(s.payload)) return skip(index, item.suggestionId, 'invalid');
+      if (!s || s.task === 'doorDraft' || s.task === 'routingAdds' || isStaffTask(s.task) || !mayAudienceSee(audience, s.task) || !isImplemented(s.task) || !isPrefillPayload(s.payload)) return skip(index, item.suggestionId, 'invalid');
       if (seen.has(s.id) || s.decision !== undefined || s.supersededByJobId !== undefined) return skip(index, s.id, 'alreadyDecided');
       seen.add(s.id);
       if (item.decision === 'reject') return void rejects.push({ index, s });

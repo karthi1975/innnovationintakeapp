@@ -46,6 +46,24 @@ const view = (over: Partial<SubmitterView> = {}): SubmitterView => ({
 const meta = { reference: 'INN-2026-0007', requestTitle: 'Shorter waits', sample: false, exportedBy: 'Sam Ortiz', exportedOn: '2026-03-10T09:00:00.000Z' };
 const textFor = (v: SubmitterView): string => textOf(requestPdfDefinition(submitterRequestExport(v, definition, 'Innovation'), meta)).join('\n');
 
+describe('an IT domain the AI added, in the PDF (D-81)', () => {
+  const aiView = view({
+    routing: [
+      { domain: 'security', label: 'Security', routed: true, reason: 'It stores data.' },
+      { domain: 'ai', label: 'AI', routed: true, reason: 'Added automatically by AI.', addedByAi: true, quotes: ['an assistant that reads each referral'], ...({ inference: 'SECRET-AI-SENTENCE', criterionText: 'SECRET-CRITERION' } as object) },
+    ],
+  });
+  it('writes the same "Why:" line as the page, with the requester\'s own quote, and none of the AI\'s words', () => {
+    const t = textFor(aiView);
+    expect(t).toContain('Why: Added automatically by AI. Your request says “an assistant that reads each referral”.');
+    expect(t).not.toContain('SECRET');
+  });
+  it('is the same row as the page\'s list', () => {
+    const row = domainProgress({ routing: aiView.routing, reviews: aiView.domainReviews }).rows.find((r) => r.key === 'ai');
+    expect(row?.why).toBe('Added automatically by AI. Your request says “an assistant that reads each referral”.');
+  });
+});
+
 describe('a submitter request PDF', () => {
   it('has a title, one level-1 heading and level-2 sections in screen order, with question labels as the headings of answers', () => {
     const def = requestPdfDefinition(submitterRequestExport(view(), definition, 'Innovation'), meta);

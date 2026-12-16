@@ -28,8 +28,14 @@ export function safeId(value: string): SafeId {
  * instead of describing the request; `copiedFromPast` (door draft with past requests): an answer or brief point whose words come from a past
  * request and not from this one, or whose quote is found only in a past request; `pastRef`: a comparison that names a past request that
  * was not given to the model (or is not among the job's `contextRefs`).
+ *
+ * `routingAdds` (ARCH-ai-routing-adds 3.4, 4.1): `unknownCriterion`: a criterion id that is not in the definition; `alreadyRouted` / `blocked` /
+ * `derived`: none of the criterion's domains is a candidate (routed already, taken off by a person, or never addable: pass 2 or manual);
+ * `negated`: a quote in a negated or mention-only sentence; `noEvidence`: no quote survived; `inference`: the one-sentence reason is empty,
+ * too long, instruction-shaped or holds a link; `duplicate`: a second item for a domain another item adds; `overCap`: more adds than the cap;
+ * `prerequisite`: the criterion requires another one that the request's answers do not establish and the reply does not carry.
  */
-export const AI_DROP_REASONS = ['unknownKey', 'shape', 'value', 'quote', 'followUpHidden', 'alreadyAnswered', 'sponsorNotOnList', 'instructionShaped', 'copiedFromPast', 'pastRef'] as const;
+export const AI_DROP_REASONS = ['unknownKey', 'shape', 'value', 'quote', 'followUpHidden', 'alreadyAnswered', 'sponsorNotOnList', 'instructionShaped', 'copiedFromPast', 'pastRef', 'unknownCriterion', 'alreadyRouted', 'blocked', 'derived', 'negated', 'noEvidence', 'inference', 'duplicate', 'overCap', 'prerequisite'] as const;
 export type AiDropReason = (typeof AI_DROP_REASONS)[number];
 /** How many suggestions were dropped for each reason. */
 export type AiDropCounts = Readonly<Record<AiDropReason, number>>;

@@ -21,6 +21,8 @@ export interface LocalConfig {
   itrInsights: boolean;
   /** `LOCAL_ITR_EMBED=on`: index jobs ask the embedding endpoint for a vector (ARCH-ai-assistance 2.3). Off by default: words-only entries, no embedding call. */
   itrEmbed: boolean;
+  /** `LOCAL_ITR_ROUTING_AI=on`: the next reset publishes the IT request with the routing-adds task (AI adds domains the answers missed, after Send). Off by default. Not with LOCAL_ITR_AI; works with the others. */
+  itrRoutingAi: boolean;
   dynamoEndpoint: string;
   dynamoAllowed: AllowedEndpoint;
   stage: string;
@@ -57,6 +59,13 @@ export function loadLocalConfig(env: NodeJS.ProcessEnv = process.env): LocalConf
   if (itrAi === 'on' && itrChecksAi === 'on') {
     throw new Error('LOCAL_ITR_AI and LOCAL_ITR_CHECKS_AI cannot both be on yet: the first turns on suggested routing answers, the second only the checks before Send. Turn one of them off.');
   }
+  const itrRoutingAi = env['LOCAL_ITR_ROUTING_AI'];
+  if (itrRoutingAi !== undefined && itrRoutingAi !== '' && itrRoutingAi !== 'on' && itrRoutingAi !== 'off') {
+    throw new Error(`LOCAL_ITR_ROUTING_AI must be on or off. "${itrRoutingAi}" is not one of them.`);
+  }
+  if (itrAi === 'on' && itrRoutingAi === 'on') {
+    throw new Error('LOCAL_ITR_AI and LOCAL_ITR_ROUTING_AI cannot both be on: suggested routing answers are off while AI adds domains after Send. Turn one of them off.');
+  }
   const itrBrief = env['LOCAL_ITR_BRIEF'];
   if (itrBrief !== undefined && itrBrief !== '' && itrBrief !== 'on' && itrBrief !== 'off') {
     throw new Error(`LOCAL_ITR_BRIEF must be on or off. "${itrBrief}" is not one of them.`);
@@ -70,5 +79,5 @@ export function loadLocalConfig(env: NodeJS.ProcessEnv = process.env): LocalConf
     throw new Error(`LOCAL_ITR_EMBED must be on or off. "${itrEmbed}" is not one of them.`);
   }
   const blobRoot = env['LOCAL_BLOB_ROOT'];
-  return { seedProfile, itrAi: itrAi === 'on', itrChecksAi: itrChecksAi === 'on', itrBrief: itrBrief === 'on', itrInsights: itrInsights === 'on', itrEmbed: itrEmbed === 'on', dynamoEndpoint, dynamoAllowed: allowed, stage, table: tableName(stage), host: '127.0.0.1', port, ...(blobRoot !== undefined && blobRoot !== '' ? { blobRoot } : {}) };
+  return { seedProfile, itrAi: itrAi === 'on', itrChecksAi: itrChecksAi === 'on', itrBrief: itrBrief === 'on', itrInsights: itrInsights === 'on', itrEmbed: itrEmbed === 'on', itrRoutingAi: itrRoutingAi === 'on', dynamoEndpoint, dynamoAllowed: allowed, stage, table: tableName(stage), host: '127.0.0.1', port, ...(blobRoot !== undefined && blobRoot !== '' ? { blobRoot } : {}) };
 }

@@ -19,6 +19,7 @@ import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar } from '../.
 import { AppDraftAnalysis } from '../../components/ai/scoring/AppDraftAnalysis.tsx';
 import { AppDoorChecklist, DoorWork } from '../../components/doors/index.ts';
 import { AppFlagMisrouted } from '../../components/flags/index.ts';
+import { AppAiAddedReason } from '../../components/routing/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
 import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
@@ -34,7 +35,7 @@ import { toApiFailure } from '../../services/submissionService.ts';
 import { density, textStyle } from '../../theme/density.ts';
 
 /** The label is always words, never colour alone. */
-const TRIGGER_LABEL = { needed: 'Needed', toCheck: 'To check', alsoNeeded: 'Also needed', changedByHand: 'Changed by hand' } as const;
+const TRIGGER_LABEL = { needed: 'Needed', toCheck: 'To check', alsoNeeded: 'Also needed', changedByHand: 'Changed by hand', addedByAi: 'Added automatically by AI' } as const;
 
 const useStyles = makeStyles({
   page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
@@ -133,7 +134,12 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
             <AppBadge variant="neutral">{TRIGGER_LABEL[detail.routedKind]}</AppBadge>
           </div>
         ) : null}
-        <p className={styles.text}>{detail.routedReason || 'No reason was recorded for this routing.'}</p>
+        {/* An AI add: the evidence, then the AI's one sentence (marked), then the criterion, all here, no click. The fixed reason would only repeat the badge. */}
+        {detail.routedKind === 'addedByAi' && detail.aiAdded ? (
+          <AppAiAddedReason evidence={detail.aiAdded.evidence} inference={detail.aiAdded.inference} criterionShort={detail.aiAdded.criterionShort} />
+        ) : (
+          <p className={styles.text}>{detail.routedReason || 'No reason was recorded for this routing.'}</p>
+        )}
         {signedOff && !detail.assignee ? null : (
           <div className={styles.titleRow}>
             {/* The first save or the sign-off takes an unassigned review (D-77), so the line says who has it as soon as that happens. */}

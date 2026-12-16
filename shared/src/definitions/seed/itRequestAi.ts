@@ -1,7 +1,7 @@
 // The IT request with AI-suggested routing answers switched on (ARCH-intelligent-routing §3.8, ADR-R10, task IR-12).
 // Data only: the same definition as `IT_REQUEST_DEFINITION` plus a `prefill` task and `ai` settings on each Part B question.
 // The local run publishes it as version 1 only when LOCAL_ITR_AI=on; `IT_REQUEST_DEFINITION` itself is never changed.
-import type { AiTaskConfig, Condition, Definition, DomainId, Question } from '../types.ts';
+import type { AiTaskConfig, Condition, Definition, DomainCriterion, DomainId, Question } from '../types.ts';
 import { IT_REQUEST_DEFINITION } from './itRequest.ts';
 import { doorViewId } from './itRequestDomainSets.ts';
 import { ROUTE } from './itRequestRouting.ts';
@@ -182,9 +182,151 @@ export const IT_REQUEST_INSIGHTS_TASK: AiTaskConfig = {
 };
 
 /** A transformation of any variant: adds the governance insights task. */
+/**
+ * Words that show "information about people" in a request's own text (`DomainCriterion.evidenceTerms` of `personal.data`). Whole words, plural -s
+ * ignored, so "patient" also meets "patients". Deliberately no bare "data", "records", "information", "staff", "users", "names" or "email".
+ */
+export const PERSONAL_DATA_EVIDENCE_TERMS: string[] = [
+  'patient', 'personal information', 'personal data', 'personal details', 'personally identifiable', 'health information', 'health data',
+  'medical record', 'health record', 'medical history', 'medical record number', 'date of birth', 'home address', 'phone number',
+  'email address', 'social security', 'ssn', 'staff id', 'student id', 'employee id', 'staff number', 'student number', 'employee number', 'employee record', 'employee data', 'student record',
+  'student data', 'staff record', 'full name', 'names and addresses', 'names and phone numbers', 'names and email addresses',
+  'diagnosis', 'prescription', 'lab result',
+];
+
 export function withInsights(def: Definition): Definition {
   const out = structuredClone(def);
   out.aiTasks = [...out.aiTasks, structuredClone(IT_REQUEST_INSIGHTS_TASK)];
+  return out;
+}
+
+// ── Routing adds: AI adds the domains the answers missed, after Send (ARCH-ai-routing-adds 3.1, ADR-RA12, task RA-10) ──
+
+const questionOf = (id: string): Question => {
+  const q = IT_REQUEST_DEFINITION.questions.find((x) => x.id === id);
+  if (q === undefined) throw new Error(`The IT request has no question "${id}".`);
+  return q;
+};
+/** The examples line of a question's caption ("Examples: ..."), or nothing. */
+const captionOf = (id: string): string => questionOf(id).caption?.trim() ?? '';
+const reasonOf = (domain: DomainId): string => {
+  const rule = IT_REQUEST_DEFINITION.routing.rules.find((r) => r.domain === domain && r.mode === 'computed' && r.pass === 1);
+  if (rule?.mode !== 'computed') throw new Error(`The IT request has no first-pass rule for "${domain}".`);
+  return rule.reason;
+};
+/** The first part of a reason, up to its first ", or " (a rule with several branches) or its end, as one sentence. */
+const firstClause = (reason: string): string => `${reason.split(/, or |\. /)[0]!.replace(/\.$/, '')}.`;
+const join = (...parts: string[]): string => parts.filter((p) => p !== '').join(' ');
+
+/** Every criterion, with the question ids it stands for. Texts come from the rule reasons and the question captions already in the definition. */
+function routingCriteria(): DomainCriterion[] {
+  return [
+    {
+      id: 'security.notExistingService',
+      domains: ['security'],
+      short: 'The request needs more than an existing, approved IT service.',
+      text: firstClause(reasonOf('security')),
+      questionIds: [ROUTE.existingService],
+      negationIsEvidence: true,
+    },
+    {
+      id: 'security.networkedDevice',
+      domains: ['security'],
+      short: 'A new device will connect to University networks or systems.',
+      text: 'A new physical device or piece of equipment will connect to University networks or systems. Software or an app installed on existing phones or computers is not this: that is the application criterion.',
+      questionIds: [ROUTE.existingService],
+    },
+    {
+      id: 'compliance.universityHosted',
+      domains: ['compliance'],
+      short: 'The University will host or operate the solution.',
+      text: join(firstClause(reasonOf('compliance')), captionOf(ROUTE.universityHosted)),
+      questionIds: [ROUTE.universityHosted],
+    },
+    {
+      id: 'legal.agreement',
+      domains: ['legal'],
+      short: 'A new or changed agreement, contract or license is needed.',
+      text: join(firstClause(reasonOf('legal')), captionOf(ROUTE.agreement)),
+      questionIds: [ROUTE.agreement, ROUTE.agreementOutsideScope],
+    },
+    {
+      id: 'architecture.newDesign',
+      domains: ['architecture'],
+      short: 'A new solution or a new technical design is needed.',
+      text: join(reasonOf('architecture'), captionOf(ROUTE.newDesign)),
+      questionIds: [ROUTE.newDesign],
+    },
+    {
+      id: 'data.nonPublicData',
+      domains: ['data'],
+      short: 'Nonpublic data is used, changed or stored in a new way.',
+      text: join(reasonOf('data'), captionOf(ROUTE.nonPublicData)),
+      questionIds: [ROUTE.nonPublicData],
+    },
+    {
+      id: 'applications.application',
+      domains: ['applications'],
+      short: 'A program or system is built, bought, installed, changed or connected.',
+      text: "The request describes building, buying, installing, changing or connecting a program or system. Describing today's manual work, a spreadsheet already in use, or a hoped-for benefit is not this.",
+      questionIds: [ROUTE.application, ROUTE.applicationKinds],
+    },
+    {
+      id: 'innovation.newProduct',
+      domains: ['innovation'],
+      short: 'A new product, service or invention that could reach the market.',
+      text: firstClause(reasonOf('innovation')),
+      questionIds: [ROUTE.newProduct, ROUTE.healthSystemValue, ROUTE.insideOutsideOrMarket],
+    },
+    {
+      id: 'ai.usesAI',
+      domains: ['ai'],
+      short: 'The solution uses artificial intelligence or machine learning.',
+      text: join(reasonOf('ai'), captionOf(ROUTE.usesAI)),
+      questionIds: [ROUTE.usesAI],
+    },
+    {
+      id: 'personal.data',
+      domains: ['data', 'security', 'compliance'],
+      short: 'Patient or other personal information about people is involved.',
+      text: join('The request may use patient health information or other personal information about people.', captionOf(ROUTE.personalInfo)),
+      questionIds: [ROUTE.personalInfo],
+      evidenceTerms: PERSONAL_DATA_EVIDENCE_TERMS,
+    },
+    {
+      id: 'personal.outsideParty',
+      domains: ['data', 'security', 'compliance', 'legal'],
+      short: 'Someone outside the University may hold or receive personal information.',
+      text: 'Someone outside the University may hold, host, process or receive patient or personal information. A vendor, licence or agreement alone is not this: the information must be about people.',
+      questionIds: [ROUTE.personalInfo, ROUTE.outsideParty],
+      requires: ['personal.data'],
+    },
+    {
+      id: 'safety.risk',
+      domains: ['compliance', 'legal'],
+      short: 'The change could harm a patient or a member of staff.',
+      text: join('The change could harm a patient or a member of staff; hoped-for safety benefits do not count.', captionOf(ROUTE.safety)),
+      questionIds: [ROUTE.safety],
+    },
+  ];
+}
+
+/** The task: runs by itself after Send and after the reply to "more information"; adds at most two domains (a multi-domain criterion counts once). */
+export const IT_REQUEST_ROUTING_ADDS_TASK: AiTaskConfig = {
+  kind: 'routingAdds',
+  roles: [],
+  stages: ['triage', 'domainReview'],
+  sourceViewIds: [ROUND1_VIEW_ID],
+  runAfter: ['submit', 'respondInfo'],
+  maxItems: 2,
+  deadline: { ...IT_REQUEST_AI_DEADLINE },
+};
+
+/** A transformation of any variant: the domain criteria, and the routing-adds task. Without it the definition has neither task nor criteria. */
+export function withRoutingAdds(def: Definition): Definition {
+  const out = structuredClone(def);
+  out.routing = { ...out.routing, criteria: routingCriteria() };
+  out.aiTasks = [...out.aiTasks, structuredClone(IT_REQUEST_ROUTING_ADDS_TASK)];
   return out;
 }
 
@@ -194,6 +336,8 @@ export interface ItRequestVariantOptions {
   checksAi?: boolean;
   brief?: boolean;
   insights?: boolean;
+  /** AI adds domains the answers missed, after Send. Not together with `ai` (suggested answers are off by D-74). */
+  routingAdds?: boolean;
 }
 
 /**
@@ -203,6 +347,8 @@ export interface ItRequestVariantOptions {
 export function itRequestVariant(options: ItRequestVariantOptions = {}): Definition {
   if (options.ai === true && options.checksAi === true) throw new Error('The suggested-answers variant and the checks variant cannot be combined yet.');
   const base = options.ai === true ? IT_REQUEST_AI_DEFINITION : options.checksAi === true ? IT_REQUEST_CHECKS_AI_DEFINITION : IT_REQUEST_DEFINITION;
-  const withBriefs = options.brief === true ? withBrief(base) : base;
+  if (options.ai === true && options.routingAdds === true) throw new Error('The suggested-answers variant and the routing-adds variant cannot be combined.');
+  const withAdds = options.routingAdds === true ? withRoutingAdds(base) : base;
+  const withBriefs = options.brief === true ? withBrief(withAdds) : withAdds;
   return options.insights === true ? withInsights(withBriefs) : withBriefs;
 }

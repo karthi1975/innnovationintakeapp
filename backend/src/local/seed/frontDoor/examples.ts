@@ -38,7 +38,7 @@ export interface ExampleSpec {
   nextStepBy: string;
 }
 
-const PHI_NO = false;
+const PHI_NO = 'no';
 const sponsor = (key: SampleSponsorKey): AnswerValue => sampleSponsorAnswer(key);
 
 // ── Part A and Part B answers ──
@@ -75,6 +75,7 @@ export const E1_FINISH_ANSWERS: Answers = {
   'route.applicationKinds': multi('newApp'),
   'route.newProduct': 'no',
   'route.usesAI': 'no',
+  'route.safety': 'no',
   'route.effort': 'le80',
 };
 /** What E1 routes once it is finished and sent (checked in the tests). */
@@ -89,13 +90,15 @@ const E2_PART_B: Answers = {
   'route.agreementOutsideScope': 'unsure',
   'route.newDesign': 'yes',
   'route.nonPublicData': 'yes',
-  'basics.involvesPHI': true,
+  'basics.involvesPHI': 'yes',
+  'route.outsideParty': 'no',
   'basics.phiDetail': 'Medication names and room numbers; only the nurse on the unit and the pharmacy would see them.',
   'route.application': 'yes',
   'route.applicationKinds': multi('integration', 'universityApp'),
   'route.newProduct': 'no',
   'route.usesAI': 'yes',
   'basics.aiPurpose': 'It would suggest the order of rounds from the medication schedule.',
+  'route.safety': 'yes',
   'route.effort': 'unsure',
 };
 
@@ -110,6 +113,7 @@ const E3_PART_B: Answers = {
   'route.applicationKinds': multi('integration'),
   'route.newProduct': 'no',
   'route.usesAI': 'no',
+  'route.safety': 'no',
   'route.effort': 'le80',
 };
 
@@ -124,6 +128,7 @@ const E4_PART_B: Answers = {
   'route.newProduct': 'no',
   'route.usesAI': 'yes',
   'basics.aiPurpose': 'The approved AI tool would summarise shift gaps in plain words for the weekly meeting.',
+  'route.safety': 'no',
   'route.effort': 'le80',
 };
 
@@ -138,6 +143,7 @@ const E5_PART_B: Answers = {
   'route.applicationKinds': multi('changeOrFeature', 'integration', 'universityApp'),
   'route.newProduct': 'no',
   'route.usesAI': 'no',
+  'route.safety': 'no',
   'route.effort': 'le80',
 };
 
@@ -150,6 +156,7 @@ const E6_PART_B: Answers = {
   'route.application': 'no',
   'route.newProduct': 'no',
   'route.usesAI': 'no',
+  'route.safety': 'no',
   'route.effort': 'le80',
 };
 

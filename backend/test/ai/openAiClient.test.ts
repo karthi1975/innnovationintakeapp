@@ -266,3 +266,53 @@ describe('per-task deadline', () => {
     expect(slow).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('per-request model and output cap (ARCH-ai-routing-adds 3.7)', () => {
+  const bodyOf = (fetchFn: ReturnType<typeof vi.fn>): { model: string; max_tokens: number } =>
+    JSON.parse(String((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { model: string; max_tokens: number };
+
+  it('sends the default model and the 4096 limit when the request names neither', async () => {
+    const fetchFn = vi.fn(async () => okBody());
+    await new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: fetchFn, alternateModel: 'alt-model' }).generate(REQUEST);
+    expect(bodyOf(fetchFn)).toMatchObject({ model: 'gpt-4o', max_tokens: 4096 });
+  });
+
+  it('sends the request-level output cap, never above the client limit', async () => {
+    const fetchFn = vi.fn(async () => okBody());
+    const client = new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: fetchFn });
+    await client.generate({ ...REQUEST, maxOutputTokens: 600 });
+    await client.generate({ ...REQUEST, maxOutputTokens: 99999 });
+    expect(JSON.parse(String((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body)).max_tokens).toBe(600);
+    expect(JSON.parse(String((fetchFn.mock.calls[1] as unknown as [string, RequestInit])[1].body)).max_tokens).toBe(4096);
+  });
+
+  it('sends the request-level model when it is the default or the alternate configured name', async () => {
+    const fetchFn = vi.fn(async () => okBody());
+    const client = new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: fetchFn, model: 'main-model', alternateModel: 'alt-model' });
+    await client.generate({ ...REQUEST, model: 'alt-model' });
+    await client.generate({ ...REQUEST, model: 'main-model' });
+    expect(JSON.parse(String((fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body)).model).toBe('alt-model');
+    expect(JSON.parse(String((fetchFn.mock.calls[1] as unknown as [string, RequestInit])[1].body)).model).toBe('main-model');
+  });
+
+  it('fails not_configured, with no network call, for a model that is not one of the two configured names', async () => {
+    const fetchFn = vi.fn(async () => okBody());
+    const client = new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: fetchFn, alternateModel: 'alt-model' });
+    for (const model of ['gpt-5', '', 'GPT-4O']) {
+      const err = await client.generate({ ...REQUEST, model }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(LlmError);
+      expect((err as LlmError).errorCode).toBe('not_configured');
+      expect(String((err as Error).message)).not.toContain('gpt-5');
+    }
+    // no alternate configured: naming one is refused too
+    const plain = new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: fetchFn });
+    expect(((await plain.generate({ ...REQUEST, model: 'alt-model' }).catch((e: unknown) => e)) as LlmError).errorCode).toBe('not_configured');
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('reads the alternate model from OPENAI_ALTERNATE_MODEL; unset or blank means none', () => {
+    expect(openAiSettingsFromEnv({}).alternateModel).toBeUndefined();
+    expect(openAiSettingsFromEnv({ OPENAI_ALTERNATE_MODEL: '  ' }).alternateModel).toBeUndefined();
+    expect(openAiSettingsFromEnv({ OPENAI_ALTERNATE_MODEL: ' alt-model ' }).alternateModel).toBe('alt-model');
+  });
+});

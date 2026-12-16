@@ -3,8 +3,9 @@
 import type { Definition, DomainId, QuestionId } from '@intake/shared/definitions/types';
 import { answersHash, effectiveAnswers } from '@intake/shared/engine/answers/index';
 import { collectRefs } from '@intake/shared/engine/condition/index';
-import { computeRouting, type RoutingResult } from '@intake/shared/engine/routing/index';
+import { computeRouting, type DomainRoutingResult, type RoutingDecision, type RoutingResult } from '@intake/shared/engine/routing/index';
 import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import type { AiDecisionProvenance } from '@intake/shared/engine/routing/index';
 
 type RoutingDef = Pick<Definition, 'questions' | 'domains' | 'routing'> & { workflow?: Pick<Definition['workflow'], 'routingConfirmation'> };
 
@@ -79,4 +80,39 @@ export function confirmationState(def: RoutingDef, ws: Pick<WorkflowSubmission, 
   if (!sameFinals(c.finals, finalsOf(currentRouting(def, ws)))) reasons.push(STALE_DECISIONS);
   const who = { by: c.by.name, at: c.at };
   return reasons.length === 0 ? { state: 'confirmed', ...who, reasons } : { state: 'stale', ...who, reasons };
+}
+
+/**
+ * The saved routing list the requester reads, after a CONFIRMED act changed `changed` (the removed or added domains): those domains
+ * from the routing now, and every domain the count moves because of them (Project Management), recounted over what the requester
+ * already reads plus this act. Every other entry stays as last saved, so an unconfirmed override or its reason never reaches the
+ * requester, not even through the count (D-24). Without a saved list there is nothing to protect and the whole result is the list.
+ */
+export function publishAfterConfirmedChange(def: RoutingDef, ws: Pick<WorkflowSubmission, 'answers' | 'manualDecisions' | 'overrides' | 'routing'>, changed: readonly DomainId[]): DomainRoutingResult[] {
+  const now = currentRouting(def, ws);
+  const stored = ws.routing?.results ?? [];
+  if (stored.length === 0) return now.results;
+  const savedOf = (domain: DomainId): DomainRoutingResult | undefined => stored.find((r) => r.domain === domain);
+  // What the requester reads, with this act applied: each first-pass domain as last saved (the changed ones as they are now), then recounted.
+  const basis: Record<DomainId, RoutingDecision> = {};
+  for (const r of now.results) {
+    if (r.pass === 1) {
+      const final = changed.includes(r.domain) ? r.final : (savedOf(r.domain)?.final ?? r.final);
+      if (final !== null) basis[r.domain] = { routed: final, reason: '' };
+    } else {
+      const saved = savedOf(r.domain)?.override;
+      if (saved && !changed.includes(r.domain)) basis[r.domain] = saved;
+    }
+  }
+  const recount = computeRouting(def, { answers: effectiveAnswers(def, ws.answers), overrides: basis });
+  return now.results.map((r) => {
+    if (changed.includes(r.domain)) return r;
+    if (r.pass === 2) return recount.results.find((x) => x.domain === r.domain) ?? r;
+    return savedOf(r.domain) ?? r;
+  });
+}
+
+/** What people read as "why that routes here": the stored short form, else the definition's for that criterion, else (an old record) the text. */
+export function shownCriterion(def: Pick<Definition, 'routing'>, ai: Pick<AiDecisionProvenance, 'criterionId' | 'criterionText' | 'criterionShort'>): string {
+  return ai.criterionShort ?? def.routing.criteria?.find((c) => c.id === ai.criterionId)?.short ?? ai.criterionText;
 }

@@ -2,15 +2,18 @@
 import { z } from 'zod';
 import type { AnswerValue } from '@intake/shared/definitions/types';
 import { MAX_BATCH_DECISIONS, MAX_NARRATIVE_LENGTH } from '@intake/shared/api/ai';
-import { AI_TASK_KINDS } from '@intake/shared/definitions/registries';
+import { REQUESTABLE_AI_TASK_KINDS } from '@intake/shared/definitions/registries';
 import { idParams, version } from '../submissions/schemas.ts';
 
 export const jobParams = idParams.extend({ jobId: z.string().min(1).max(64) });
 export const suggestionParams = idParams.extend({ sid: z.string().min(1).max(64) });
 
-/** Slightly above the use-case's limit, so the use-case can say "too long" in plain words. */
+/**
+ * Slightly above the use-case's limit, so the use-case can say "too long" in plain words. A person may ask only for a REQUESTABLE kind:
+ * `routingAdds` is queued after Send and is not in this list (ADR-RA9).
+ */
 export const requestJobBody = z.object({
-  task: z.enum(AI_TASK_KINDS),
+  task: z.enum(REQUESTABLE_AI_TASK_KINDS),
   domain: z.string().min(1).max(64).optional(),
   narrative: z.string().max(MAX_NARRATIVE_LENGTH + 1000).optional(),
 });

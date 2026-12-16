@@ -183,7 +183,7 @@ describe('Project Management is recounted by the routing engine (pass 2) when a 
       'route.agreement': 'no',
       'route.newDesign': 'no',
       'route.nonPublicData': 'yes',
-      'basics.involvesPHI': false,
+      'basics.involvesPHI': 'no',
       'route.application': 'no',
       'route.usesAI': 'no',
       'route.newProduct': 'no',

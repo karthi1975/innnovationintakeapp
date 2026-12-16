@@ -204,3 +204,46 @@ describe('totality', () => {
     );
   });
 });
+
+describe('AI-added overrides (source: ai)', () => {
+  const aiDec = (): RoutingDecision => ({
+    routed: true,
+    reason: 'Added automatically by AI.',
+    by: 'AI assistant',
+    at: '2026-01-01T00:00:00.000Z',
+    source: 'ai',
+    ai: {
+      jobId: 'job-1',
+      criterionId: 'crit-1',
+      criterionText: 'text',
+      evidence: [{ quote: 'a quote of four words', sourceQuestionId: 'q', sourceLabel: 'Q' }],
+      inference: 'The request implies it.',
+      confidence: 'strong',
+    },
+  });
+  const a = () => withA({ 'fact.estimatedHours': 80, 'fact.existingServiceScope': true });
+
+  it('finalReason names the domain and never says by hand', () => {
+    const r = get(run(withA({ 'fact.usesAI': false }), { overrides: { ai: aiDec() } }), 'ai');
+    expect(r.final).toBe(true);
+    expect(r.finalReason).toBe(`Added automatically by AI (route to ${r.domainLabel}).`);
+    expect(r.finalReason).not.toContain('by hand');
+    expect(r.override?.source).toBe('ai');
+    expect(r.override?.ai?.criterionId).toBe('crit-1');
+  });
+  it('without source the text is unchanged', () => {
+    const r = get(run(withA({ 'fact.usesAI': false }), { overrides: { ai: dec(true, 'x') } }), 'ai');
+    expect(r.finalReason).toBe(`Changed by hand by the intake coordinator (route to ${r.domainLabel}): x`);
+  });
+  it('an AI override counts toward Project Management like any override', () => {
+    const decided = { manualDecisions: { innovation: dec(false) } };
+    const count = (o: NonNullable<RoutingInput['overrides']>) => run(a(), { ...decided, overrides: o });
+    const oneAi = count({ data: aiDec() });
+    expect(oneAi.facts).toEqual(count({ data: dec(true) }).facts);
+    expect(get(oneAi, 'projectManagement').final).toBe(false);
+    const twoAi = count({ data: aiDec(), ai: aiDec() });
+    expect(twoAi.facts).toEqual(count({ data: dec(true), ai: dec(true) }).facts);
+    expect(get(twoAi, 'projectManagement').final).toBe(true);
+    expect(get(twoAi, 'projectManagement').finalReason).not.toContain('Added automatically by AI');
+  });
+});

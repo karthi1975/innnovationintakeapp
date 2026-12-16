@@ -28,6 +28,8 @@ export function assertAllowedBaseUrl(url: string): void {
 export interface OpenAiSettings {
   baseUrl: string;
   model: string;
+  /** A second configured model (OPENAI_ALTERNATE_MODEL), the `alternate` model setting of a task. Absent = none configured. */
+  alternateModel?: string;
   /** Chosen by configuration after the endpoint check (V0); never switched at run time. */
   responseFormat: ResponseFormat;
 }
@@ -41,13 +43,21 @@ export function openAiSettingsFromEnv(env: Readonly<Record<string, string | unde
   const format = env['OPENAI_RESPONSE_FORMAT'] ?? DEFAULT_RESPONSE_FORMAT;
   if (format !== 'json_schema' && format !== 'json_object') throw new Error('OPENAI_RESPONSE_FORMAT must be "json_schema" or "json_object".');
   const model = env['OPENAI_MODEL'];
-  return { baseUrl, model: model !== undefined && model.trim() !== '' ? model.trim() : DEFAULT_MODEL, responseFormat: format };
+  const alternate = env['OPENAI_ALTERNATE_MODEL']?.trim();
+  return {
+    baseUrl,
+    model: model !== undefined && model.trim() !== '' ? model.trim() : DEFAULT_MODEL,
+    ...(alternate !== undefined && alternate !== '' ? { alternateModel: alternate } : {}),
+    responseFormat: format,
+  };
 }
 
 export interface OpenAiClientOptions {
   secrets: SecretProvider;
   baseUrl?: string;
   model?: string;
+  /** The second model a request may name (`LlmRequest.model`). Absent = none. */
+  alternateModel?: string;
   /** Per attempt. */
   timeoutMs?: number;
   /** Extra attempts after a 429 or 5xx. */
@@ -81,6 +91,7 @@ interface ChatCompletion {
 export class OpenAiHipaaClient implements LlmClient {
   private readonly baseUrl: string;
   private readonly model: string;
+  private readonly alternateModel: string | undefined;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
   private readonly fetchFn: typeof fetch | undefined;
@@ -93,6 +104,7 @@ export class OpenAiHipaaClient implements LlmClient {
     this.baseUrl = baseUrl;
     this.secrets = options.secrets;
     this.model = options.model ?? DEFAULT_MODEL;
+    this.alternateModel = options.alternateModel;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxRetries = options.maxRetries ?? DEFAULT_RETRIES;
     this.fetchFn = options.fetch;
@@ -104,11 +116,17 @@ export class OpenAiHipaaClient implements LlmClient {
     // An empty value, or one that could not be a header value, is the same as no key.
     if (key === '' || [...key].some((ch) => ch <= ' ' || ch === '\u007f')) throw new LlmError('not_configured');
 
+    // A request may name a model only if it is one of the two configured names (ARCH-ai-routing-adds 3.7); anything else is refused
+    // before any network call, and the error carries a code only.
+    if (request.model !== undefined && request.model !== this.model && request.model !== this.alternateModel) throw new LlmError('not_configured');
+    const model = request.model ?? this.model;
+    const maxTokens = request.maxOutputTokens !== undefined ? Math.max(1, Math.min(Math.floor(request.maxOutputTokens), MAX_OUTPUT_TOKENS)) : MAX_OUTPUT_TOKENS;
+
     const body = JSON.stringify({
-      model: this.model,
+      model,
       messages: request.messages,
       temperature: 0,
-      max_tokens: MAX_OUTPUT_TOKENS,
+      max_tokens: maxTokens,
       response_format:
         request.mode === 'json_schema'
           ? { type: 'json_schema', json_schema: { name: `${request.task}_result`, strict: true, schema: request.jsonSchema } }

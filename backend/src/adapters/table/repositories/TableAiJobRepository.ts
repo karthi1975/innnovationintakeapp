@@ -1,7 +1,7 @@
 // `AiJobStore` over the table: job items and the per-(submission, task[, domain]) lock.
 import { ConflictError } from '@intake/shared/ports/errors';
-import type { AiJob, AiJobStatus, AiJobStore } from '@intake/shared/ports/ai';
-import type { AiTaskKind, DomainId } from '@intake/shared/definitions/types';
+import type { AiJob, AiJobStatus, AiJobStore, AiJobTask } from '@intake/shared/ports/ai';
+import type { DomainId } from '@intake/shared/definitions/types';
 import { TransactionCancelledError, type ItemTable } from '../ItemTable.ts';
 import { aiJobFromItem, aiJobItem, aiKeys, aiLockItem } from '../mappers/ai.ts';
 
@@ -31,7 +31,7 @@ export class TableAiJobRepository implements AiJobStore {
     }
   }
 
-  async acquireLock(submissionId: string, task: AiTaskKind, domain: DomainId | undefined, ttlSeconds: number, nowEpochSeconds: number, owner: string): Promise<boolean> {
+  async acquireLock(submissionId: string, task: AiJobTask, domain: DomainId | undefined, ttlSeconds: number, nowEpochSeconds: number, owner: string): Promise<boolean> {
     try {
       await this.table.transact([
         { kind: 'put', item: aiLockItem(submissionId, task, domain, nowEpochSeconds + ttlSeconds, owner), condition: { kind: 'notExistsOrExpired', nowEpochSeconds } },
@@ -43,7 +43,7 @@ export class TableAiJobRepository implements AiJobStore {
     }
   }
 
-  async releaseLock(submissionId: string, task: AiTaskKind, domain: DomainId | undefined, owner: string): Promise<void> {
+  async releaseLock(submissionId: string, task: AiJobTask, domain: DomainId | undefined, owner: string): Promise<void> {
     try {
       await this.table.transact([{ kind: 'delete', key: aiKeys.lock(submissionId, task, domain), condition: { kind: 'attrEquals', attribute: 'owner', value: owner } }]);
     } catch (error) {
@@ -51,5 +51,14 @@ export class TableAiJobRepository implements AiJobStore {
       if (error instanceof TransactionCancelledError) return;
       throw error;
     }
+  }
+
+  async lockOwner(submissionId: string, task: AiJobTask, domain: DomainId | undefined, nowEpochSeconds: number): Promise<string | null> {
+    const item = await this.table.get(aiKeys.lock(submissionId, task, domain), { consistent: true });
+    if (!item) return null;
+    const ttl = item['ttl'];
+    const owner = item['owner'];
+    // Held while the stored expiry is after now: the exact opposite of `notExistsOrExpired`.
+    return typeof ttl === 'number' && ttl > nowEpochSeconds && typeof owner === 'string' ? owner : null;
   }
 }

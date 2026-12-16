@@ -99,6 +99,73 @@ describe('the review page: what the reviewer reads, in order', () => {
     });
   });
 
+  describe('a domain the AI added (ARCH ai-routing-adds §8)', () => {
+    const panel = () => screen.getByRole('region', { name: 'Why Security was asked' });
+    const QUOTES = [
+      { quote: 'the vendor will host it and wants us to accept their terms', sourceQuestionId: 'strat.problem', sourceLabel: 'What problem does this solve?' },
+      { quote: 'we will sign a yearly contract', sourceQuestionId: 'fit.value', sourceLabel: 'What value does it bring?' },
+    ];
+    const addedByAi = () =>
+      Object.assign(fake.of('security'), {
+        routedKind: 'addedByAi',
+        routedReason: 'Added automatically by AI (route to Security).',
+        aiAdded: { evidence: QUOTES, inference: 'A new connected device is not an existing service.', criterionShort: 'A new device will connect to University networks.', confidence: 'strong' },
+      });
+
+    it('says at once that the AI added it, then the quotes with their questions, then the AI sentence marked as AI, then the criterion, then the flag: all on the page, no extra click', async () => {
+      addedByAi();
+      await open();
+      const text = panel().textContent ?? '';
+      const order = [
+        'Added automatically by AI',
+        'The request says, for “What problem does this solve?”: “the vendor will host it and wants us to accept their terms”',
+        'The request says, for “What value does it bring?”: “we will sign a yearly contract”',
+        "AI's reading: A new connected device is not an existing service. (written by AI)",
+        'Why that routes here: A new device will connect to University networks.',
+        'Not for Security? Flag as misrouted…',
+      ].map((t) => text.indexOf(t));
+      expect(order.every((i) => i >= 0)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+      // The fixed reason would only repeat the badge.
+      expect(within(panel()).queryByText(/Added automatically by AI \(route to/)).toBeNull();
+      expect(within(panel()).queryByRole('group')).toBeNull();
+      expect(panel().querySelector('details')).toBeNull();
+    });
+
+    it('keyboard order in the panel: Assign to me, then the flag', async () => {
+      const user = userEvent.setup();
+      addedByAi();
+      await open();
+      const stops: string[] = [];
+      for (let i = 0; i < 15 && stops.length < 2; i += 1) {
+        await user.tab();
+        if (panel().contains(document.activeElement)) stops.push((document.activeElement as HTMLElement).textContent ?? '');
+      }
+      expect(stops).toEqual(['Assign to me', 'Not for Security? Flag as misrouted…']);
+    });
+
+    it('passes axe', async () => {
+      addedByAi();
+      await open();
+      expect(await axe(document.body, noContrast)).toHaveNoViolations();
+    });
+
+    it('with no AI add the panel is exactly as before: the rule\'s reason, no AI words', async () => {
+      await open();
+      expect(within(panel()).getByText('Routed to Security: this is not an existing service scope.')).toBeInTheDocument();
+      expect(within(panel()).queryByText(/written by AI/)).toBeNull();
+      expect(within(panel()).queryByText('Added automatically by AI')).toBeNull();
+    });
+
+    it('marks the AI-added domain in "Other IT domains", for the reviewer of another domain', async () => {
+      Object.assign(fake.of('legal'), { routedKind: 'addedByAi' });
+      await open();
+      const others = screen.getByRole('region', { name: 'Other IT domains' });
+      expect(within(within(others).getByText('Legal').closest('li')!).getByText('Added by AI')).toBeInTheDocument();
+      expect(within(others).queryByText(/written by AI/)).toBeNull();
+    });
+  });
+
   it('reads the request answers without any input to change them', async () => {
     const user = userEvent.setup();
     await open();

@@ -20,7 +20,7 @@ const bea = person('bea-lin');
 const ada = person('ada-park');
 const security = person('reviewer-security');
 
-const TEXT = 'Nurses cannot see patient data when they plan the day.';
+const TEXT = 'Nurses see patient data when they plan the day.';
 const NONPUBLIC = 'route.nonPublicData';
 
 async function sent() {
@@ -48,7 +48,8 @@ describe('open kept checks in the coordinator workspace view', () => {
     const { rt, id } = await sent();
     const view = await getWorkspaceView(rt.deps, bea, id);
     const question = IT_REQUEST_DEFINITION.questions.find((q) => q.id === NONPUBLIC)!;
-    expect(view.keptChecks).toEqual([{ questionId: NONPUBLIC, questionLabel: question.label, answerLabel: 'No', phrase: 'patient data', quote: TEXT, domains: [{ id: 'data', label: 'Data' }] }]);
+    expect(view.keptChecks).toEqual([{ questionId: NONPUBLIC, questionLabel: question.label, answerLabel: 'No', phrase: 'patient data', quote: TEXT, domains: [{ id: 'legal', label: 'Legal' }, { id: 'data', label: 'Data' }] }]);
+    // Yes would add Data, and Legal too: the follow-up on patient or personal information is not answered yet, so it could still route Legal (D-80).
   });
 
   it('is absent when there is none, and an admin sees the same as the coordinator', async () => {

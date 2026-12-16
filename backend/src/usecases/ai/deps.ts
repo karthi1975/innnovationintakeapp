@@ -23,6 +23,8 @@ export interface AiDeps extends SubmissionDeps {
   attachmentConfig: AttachmentConfig;
   /** Absent: every listed file is reported as not read and the score is drafted from the answers. */
   documentExtractor?: DocumentTextExtractor;
+  /** The second configured model (OPENAI_ALTERNATE_MODEL): what a task's `modelSetting: 'alternate'` names. Absent = none configured. */
+  alternateModel?: string;
   /** The approved-sponsor list: the rule on accepting a suggestion and the name matching in prefill. */
   sponsors: SponsorStore;
 }

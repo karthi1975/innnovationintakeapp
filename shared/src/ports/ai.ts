@@ -116,7 +116,7 @@ export interface AiSuggestion {
  * Contract: `acquireLock` returns false while an unexpired lock exists and true otherwise; the
  * decision compares the stored expiry with `nowEpochSeconds` itself (it never relies on TTL
  * deletion) and two concurrent callers cannot both get true. `releaseLock` of a lock not held
- * succeeds. `updateJob` replaces the job item only while its stored status is `expectedStatus` (a repeat delivery or a
+ * succeeds. `lockOwner` reads who holds it (strongly consistent; null when free or expired). `updateJob` replaces the job item only while its stored status is `expectedStatus` (a repeat delivery or a
  * late worker gets `ConflictError`, never overwrites a newer state). A lock names its `owner` (the job id): `releaseLock`
  * frees it only for that owner, so a worker whose lock expired cannot free the lock a newer job took.
  */
@@ -126,6 +126,8 @@ export interface AiJobStore {
   updateJob(job: AiJob, expectedStatus: AiJobStatus): Promise<void>;
   acquireLock(submissionId: string, task: AiJobTask, domain: DomainId | undefined, ttlSeconds: number, nowEpochSeconds: number, owner: string): Promise<boolean>;
   releaseLock(submissionId: string, task: AiJobTask, domain: DomainId | undefined, owner: string): Promise<void>;
+  /** The owner (job id) of the lock, or null when there is none or it has expired by `nowEpochSeconds` (the same test as `acquireLock`). */
+  lockOwner(submissionId: string, task: AiJobTask, domain: DomainId | undefined, nowEpochSeconds: number): Promise<string | null>;
 }
 
 /**
@@ -171,6 +173,10 @@ export interface LlmRequest {
   mode: 'json_schema' | 'json_object';
   /** Per-task deadline (ADR-R10). Absent = the client's own default. A time-out is retried when this is given. */
   deadline?: { attemptMs: number; retries: number };
+  /** A model for this request (the task's model setting resolved to a name). The client sends it only if it is one of its two configured names; any other name fails `not_configured`. Absent = the client's default model. */
+  model?: string;
+  /** Cap on the reply's tokens for this request. Absent = the client's own limit. */
+  maxOutputTokens?: number;
 }
 
 export interface LlmResponse {

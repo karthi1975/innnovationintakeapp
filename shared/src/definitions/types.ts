@@ -325,6 +325,38 @@ export interface RoutingDefinition {
   derivedFacts: DerivedFact[];
   /** Executed by the linter at publish. */
   examples: RoutingExample[];
+  /** Why a domain may be needed, chosen by id by the `routingAdds` AI task (ARCH-ai-routing-adds 3.1). Absent = that task cannot run (lint). */
+  criteria?: DomainCriterion[];
+}
+
+/** A stated reason a domain is needed. The model names the id; the code maps it to `domains`. */
+export interface DomainCriterion {
+  /** Unique in the definition. */
+  id: string;
+  /** One or more pass-1 computed domains; several = a fixed rule that routes them together. Lint: never a pass-2 or manual domain. */
+  domains: DomainId[];
+  /** 1 to 240 characters; what the model reads. Staff never read it (they read `short`). */
+  text: string;
+  /** 1 to 90 characters, plain words; what the coordinator and the reviewer read as "why that routes here". Required when the definition has a `routingAdds` task. */
+  short?: string;
+  /** The routing questions this criterion stands for. Lint: each is read by the rule of at least one of its domains. */
+  questionIds: QuestionId[];
+  /** Default: a quote in a negated sentence is dropped. true where "not" is the evidence. */
+  negationIsEvidence?: true;
+  /**
+   * Criterion ids this one presupposes. An add naming this criterion is valid only if, for each required criterion, the request's own
+   * routing answers already establish it (any of its `questionIds` answered yes or unsure) or the same reply carries a surviving add for it.
+   * Lint: each id exists, none is this criterion, no cycle.
+   */
+  requires?: string[];
+  /**
+   * Only meaningful on a criterion that another criterion `requires`. Plain lower-case words or phrases that show this criterion's subject in
+   * a request's own words (for "personal information": patient, medical record...). An add that requires this criterion is also valid when one
+   * of its surviving quotes, or the sentence that quote sits in, holds a term outside a negated clause (whole words, plural -s ignored).
+   * Never a bare general word ("data", "records", "information", "staff", "users"). Lint: non-empty strings, at most 40, no repeats; a warning
+   * when no other criterion requires this one.
+   */
+  evidenceTerms?: string[];
 }
 
 // ── workflow ──
@@ -416,7 +448,7 @@ export interface Rubric {
   criteria: RubricCriterion[];
 }
 
-export type AiTaskKind = 'prefill' | 'routingFacts' | 'domainScore' | 'committeeSummary' | 'followUps' | 'doorDraft';
+export type AiTaskKind = 'prefill' | 'routingFacts' | 'domainScore' | 'committeeSummary' | 'followUps' | 'doorDraft' | 'routingAdds';
 
 /** Configures an existing task kind; kinds and prompts are code. */
 export interface AiTaskConfig {
@@ -459,4 +491,8 @@ export interface AiTaskConfig {
    * domain and where the domains differ, instead of one prose summary. Absent = the prose summary, exactly as before.
    */
   insights?: boolean;
+  /** routingAdds only (ARCH-ai-routing-adds 3.1): ids of the transitions after which the task runs. Lint: non-empty, each exists. */
+  runAfter?: TransitionId[];
+  /** routingAdds only: which configured model setting the task uses. Absent = the default setting. */
+  modelSetting?: 'default' | 'alternate';
 }

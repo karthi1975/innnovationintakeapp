@@ -14,7 +14,7 @@
 // `error.currentVersion`. Moving the request to governance, going back and recording the decision use the
 // request's version (`POST /api/submissions/{id}/transitions`, `TransitionRequest` in submissions.ts).
 import type { DoorRequirementView } from './doors.ts';
-import type { DomainId, StageId, TypeId } from '../definitions/types.ts';
+import type { DomainId, QuestionId, StageId, TypeId } from '../definitions/types.ts';
 import type { TriggerKind } from '../engine/routing/types.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
 import type { CountedPagedResponse } from './common.ts';
@@ -97,10 +97,22 @@ export interface ReviewPeerView {
   domain: DomainId;
   label: string;
   status: ReviewDisplayStatus;
+  /** True when the AI added this domain (read-only "Other IT domains" mark). */
+  addedByAi?: true;
   /** Names the reviewer who signed, once signed. */
   reviewer?: string;
   signedOffAt?: IsoTimestamp;
   comment?: string;
+}
+
+/** What the reviewer of an AI-added domain reads under "Why <Domain> was asked". */
+export interface AiAddedView {
+  evidence: { quote: string; sourceQuestionId: QuestionId; sourceLabel: string }[];
+  /** One sentence, written by AI. */
+  inference: string;
+  /** Why that routes here, in a short plain sentence (the criterion's short form; never its long text). */
+  criterionShort: string;
+  confidence: 'strong' | 'plain';
 }
 
 /** GET /api/submissions/{id}/domains/{domain}: the review as the reviewer needs it. The request itself is `GET /api/submissions/{id}`. */
@@ -121,7 +133,9 @@ export interface DomainReviewDetail {
   /** Why this domain was routed, in words (D-48): shown first on the page. */
   routedReason: string;
   /** The label for that reason: Needed, To check, Also needed, or changed by hand. Absent when the rule did not say. */
-  routedKind?: TriggerKind | 'changedByHand';
+  routedKind?: TriggerKind | 'changedByHand' | 'addedByAi';
+  /** Set when the AI added this domain: the evidence, the AI's sentence (written by AI), the criterion and the confidence. Reviewers of this domain only. */
+  aiAdded?: AiAddedView;
   openedAt: IsoTimestamp;
   signedOff?: { by: string; at: IsoTimestamp; comment?: string };
   /** The last withdrawal, shown until the next sign-off. */

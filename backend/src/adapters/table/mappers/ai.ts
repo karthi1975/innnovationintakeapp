@@ -3,8 +3,8 @@
 //   lock        SUB#<id> / AILOCK#<task>[#<domain>]   (+ ttl, epoch seconds)
 //   suggestion  SUB#<id> / AISUG#<jobUlid>#<nnn>
 // None of them is in a GSI. A suggestion id is `<jobUlid>-<nnn>` (no '#', so it can sit in a URL path).
-import type { AiDecision, AiJob, AiSuggestion } from '@intake/shared/ports/ai';
-import type { AiTaskKind, DomainId } from '@intake/shared/definitions/types';
+import type { AiDecision, AiJob, AiJobTask, AiSuggestion } from '@intake/shared/ports/ai';
+import type { DomainId } from '@intake/shared/definitions/types';
 import type { ItemKey, TableItem } from '../ItemTable.ts';
 import { pad3, parseSuggestionId, suggestionId } from '../../../ai/suggestionIds.ts';
 import { brand, type MappedItem } from './brand.ts';
@@ -17,7 +17,7 @@ export { parseSuggestionId, suggestionId };
 
 export const aiKeys = {
   job: (submissionId: string, jobId: string): ItemKey => ({ pk: keys.submissionPk(submissionId), sk: `${AI_JOB_PREFIX}${jobId}` }),
-  lock: (submissionId: string, task: AiTaskKind, domain: DomainId | undefined): ItemKey => ({
+  lock: (submissionId: string, task: AiJobTask, domain: DomainId | undefined): ItemKey => ({
     pk: keys.submissionPk(submissionId),
     sk: `AILOCK#${task}${domain !== undefined ? `#${domain}` : ''}`,
   }),
@@ -38,7 +38,7 @@ export function aiJobFromItem(item: TableItem): AiJob {
   return rest as unknown as AiJob;
 }
 
-export function aiLockItem(submissionId: string, task: AiTaskKind, domain: DomainId | undefined, expiresAtEpochSeconds: number, owner: string): MappedItem<'aiLock'> {
+export function aiLockItem(submissionId: string, task: AiJobTask, domain: DomainId | undefined, expiresAtEpochSeconds: number, owner: string): MappedItem<'aiLock'> {
   return brand('aiLock', { ...aiKeys.lock(submissionId, task, domain), ttl: expiresAtEpochSeconds, owner }, {});
 }
 

@@ -16,3 +16,5 @@ export { AnswerChecksContext, checkKey, checksNow } from './CheckPageRoutingCont
 export type { AnswerChecksState } from './CheckPageRoutingContext.ts';
 export { AppKeptChecks, keptCheckLine } from './AppKeptChecks.tsx';
 export type { AppKeptChecksProps } from './AppKeptChecks.tsx';
+export { AppAiAddedNote, AppAiAddedReason, aiCheckLine } from './AppAiAddedNote.tsx';
+export type { AppAiAddedNoteProps, AiReasonParts } from './AppAiAddedNote.tsx';

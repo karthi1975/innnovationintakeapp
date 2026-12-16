@@ -21,6 +21,9 @@ const L = {
   q7a: 'Could it provide value to the health system?',
   q7b: 'Could it be used both inside and outside the health system or introduced into the market?',
   q8: 'Will the solution use artificial intelligence or machine learning?',
+  pd: 'Will it use patient health information or other personal information about people?',
+  op: 'Will anyone outside the University hold, host, process or receive this information?',
+  sf: 'Could it affect the safety of patients or staff?',
   q9: 'How much total IT work do you expect this request to require?',
 } as const;
 type Q = keyof typeof L;
@@ -29,6 +32,7 @@ const ID: Record<Q, string> = {
   q1: 'route.existingService', q2: 'route.universityHosted', q3: 'route.agreement', q3a: 'route.agreementOutsideScope',
   q4: 'route.newDesign', q5: 'route.nonPublicData', q6: 'route.application', q6a: 'route.applicationKinds',
   q7: 'route.newProduct', q7a: 'route.healthSystemValue', q7b: 'route.insideOutsideOrMarket', q8: 'route.usesAI', q9: 'route.effort',
+  pd: 'basics.involvesPHI', op: 'route.outsideParty', sf: 'route.safety',
 };
 
 type Dom = 'security' | 'compliance' | 'legal' | 'architecture' | 'data' | 'applications' | 'innovation' | 'ai' | 'projectManagement';
@@ -46,7 +50,7 @@ type Expected = Partial<Record<Dom, Expect>>;
 
 // Baseline: every routing answer is a firm No (or Yes to an existing service). Routes nothing.
 const BASE: Record<string, AnswerValue> = {
-  [ID.q1]: 'yes', [ID.q3]: 'no', [ID.q4]: 'no', [ID.q5]: 'no', [ID.q6]: 'no', [ID.q7]: 'no', [ID.q8]: 'no', [ID.q9]: 'le80',
+  [ID.q1]: 'yes', [ID.q3]: 'no', [ID.q4]: 'no', [ID.q5]: 'no', [ID.q6]: 'no', [ID.q7]: 'no', [ID.q8]: 'no', [ID.q9]: 'le80', [ID.sf]: 'no',
 };
 const kinds = (...selected: string[]): AnswerValue => ({ selected });
 
@@ -57,6 +61,46 @@ const t = (q: Q, ...a: string[]): Trigger => ({ q, labels: a.map((x) => ANS_LABE
 const needed = (...via: Trigger[]): Expect => ({ kind: 'needed', via });
 const check = (...via: Trigger[]): Expect => ({ kind: 'toCheck', via });
 const also = (n: number): Expect => ({ kind: 'alsoNeeded', via: [{ count: n }] });
+
+// ── Patient or personal information (PD), outside party (OP), agreement and safety (D-80, D-81; ARCH-ai-routing-adds §2A.3) ──
+// Written by hand: PD Yes or Unsure routes Data, Security and Compliance (and Project Management by count); Legal as well when
+// OP or an agreement is Yes or Unsure; safety Yes or Unsure routes Compliance and Legal, never Security alone.
+// The patient question is shown only under nonpublic data, so its rule also reads that answer: the trigger is "to check" only
+// when every answer behind it is Unsure, and "needed" as soon as one is firm (here, nonpublic Yes).
+const pdRoutes = (q5: 'yes' | 'unsure', pd: 'yes' | 'unsure'): Expected => {
+  const k = q5 === 'unsure' && pd === 'unsure' ? check : needed;
+  const d = q5 === 'yes' ? needed(t('q5', 'yes')) : check(t('q5', 'unsure'));
+  return { data: d, security: k(t('pd', pd)), compliance: k(t('pd', pd)), projectManagement: also(2) };
+};
+for (const pd of ['yes', 'unsure'] as const) {
+  add(`Personal information: nonpublic Yes, PD ${ANS_LABEL[pd]}, OP No, no agreement`, { q5: 'yes', pd, op: 'no' }, pdRoutes('yes', pd));
+  add(`Personal information: nonpublic Unsure, PD ${ANS_LABEL[pd]}, OP No, no agreement`, { q5: 'unsure', pd, op: 'no' }, pdRoutes('unsure', pd));
+  for (const op of ['yes', 'unsure'] as const) {
+    add(`Personal information: PD ${ANS_LABEL[pd]}, OP ${ANS_LABEL[op]} adds Legal`, { q5: 'yes', pd, op }, {
+      ...pdRoutes('yes', pd), legal: needed(t('op', op)),
+    });
+  }
+  add(`Personal information: PD ${ANS_LABEL[pd]}, OP No, agreement Yes inside scope adds Legal`, { q5: 'yes', pd, op: 'no', q3: 'yes', q3a: 'no' }, {
+    ...pdRoutes('yes', pd), legal: needed(t('q3', 'yes')),
+  });
+  add(`Personal information: PD ${ANS_LABEL[pd]}, OP No, agreement Unsure, scope No adds Legal`, { q5: 'yes', pd, op: 'no', q3: 'unsure', q3a: 'no' }, {
+    ...pdRoutes('yes', pd), legal: needed(t('q3', 'unsure')),
+  });
+}
+add('Personal information: PD No routes only Data', { q5: 'yes', pd: 'no' }, { data: needed(t('q5', 'yes')) });
+add('Personal information: PD Yes, OP No, agreement No does not route Legal', { q5: 'yes', pd: 'yes', op: 'no', q3: 'no' }, pdRoutes('yes', 'yes'));
+add('Personal information: nonpublic No hides PD, so a stale Yes (and OP Yes) routes nothing', { q5: 'no', pd: 'yes', op: 'yes' }, {});
+add('Personal information: PD No hides OP, so a stale OP Yes routes nothing', { q5: 'yes', pd: 'no', op: 'yes' }, { data: needed(t('q5', 'yes')) });
+for (const sf of ['yes', 'unsure'] as const) {
+  const k = sf === 'yes' ? needed : check;
+  add(`Safety: ${ANS_LABEL[sf]} routes Compliance and Legal, never Security alone`, { sf }, {
+    compliance: k(t('sf', sf)), legal: k(t('sf', sf)), projectManagement: also(2),
+  });
+}
+add('Safety: No routes nothing', { sf: 'no' }, {});
+add('Safety and personal information: each domain once', { q5: 'yes', pd: 'yes', op: 'no', sf: 'yes' }, {
+  data: needed(t('q5', 'yes')), security: needed(t('pd', 'yes')), compliance: needed(t('pd', 'yes')), legal: needed(t('sf', 'yes')), projectManagement: also(4),
+});
 
 // ── Security (3) ──
 add('Security: Q1 Yes (Q2 hidden) routes nothing', { q1: 'yes' }, {});
@@ -93,9 +137,9 @@ add('Legal: Q3 Unsure, Q3a Unsure', { q3: 'unsure', q3a: 'unsure' }, { legal: ch
 add('Architecture: Q4 Yes', { q4: 'yes' }, { architecture: needed(t('q4', 'yes')) });
 add('Architecture: Q4 No', { q4: 'no' }, {});
 add('Architecture: Q4 Unsure', { q4: 'unsure' }, { architecture: check(t('q4', 'unsure')) });
-add('Data: Q5 Yes', { q5: 'yes' }, { data: needed(t('q5', 'yes')) });
+add('Data: Q5 Yes', { q5: 'yes', pd: 'no' }, { data: needed(t('q5', 'yes')) });
 add('Data: Q5 No', { q5: 'no' }, {});
-add('Data: Q5 Unsure', { q5: 'unsure' }, { data: check(t('q5', 'unsure')) });
+add('Data: Q5 Unsure', { q5: 'unsure', pd: 'no' }, { data: check(t('q5', 'unsure')) });
 add('AI: Q8 Yes', { q8: 'yes' }, { ai: needed(t('q8', 'yes')) });
 add('AI: Q8 No', { q8: 'no' }, {});
 add('AI: Q8 Unsure', { q8: 'unsure' }, { ai: check(t('q8', 'unsure')) });
@@ -157,9 +201,9 @@ innov('unsure', 'unsure', 'unsure', { innovation: check(t('q7', 'unsure'), t('q7
 // "Other domains" are made from Data (Q5), AI (Q8) and Architecture (Q4), each firm Yes, so the count is exact.
 const OTHERS: Record<number, { set: Row['set']; domains: Dom[] }> = {
   0: { set: {}, domains: [] },
-  1: { set: { q5: 'yes' }, domains: ['data'] },
-  2: { set: { q5: 'yes', q8: 'yes' }, domains: ['data', 'ai'] },
-  3: { set: { q5: 'yes', q8: 'yes', q4: 'yes' }, domains: ['data', 'ai', 'architecture'] },
+  1: { set: { q5: 'yes', pd: 'no' }, domains: ['data'] },
+  2: { set: { q5: 'yes', pd: 'no', q8: 'yes' }, domains: ['data', 'ai'] },
+  3: { set: { q5: 'yes', pd: 'no', q8: 'yes', q4: 'yes' }, domains: ['data', 'ai', 'architecture'] },
 };
 const OTHER_EXPECT: Record<number, Expected> = {
   0: {},
@@ -185,7 +229,7 @@ pm('unsure', 0, check(t('q9', 'unsure')));
 pm('unsure', 1, check(t('q9', 'unsure')));
 pm('unsure', 2, check(t('q9', 'unsure'), { count: 2 }));
 pm('unsure', 3, check(t('q9', 'unsure'), { count: 3 }));
-add('Project Management: Innovation is one of the two other domains', { q5: 'yes', q7: 'yes', q7a: 'yes', q7b: 'yes' }, {
+add('Project Management: Innovation is one of the two other domains', { q5: 'yes', pd: 'no', q7: 'yes', q7a: 'yes', q7b: 'yes' }, {
   data: needed(t('q5', 'yes')),
   innovation: needed(t('q7', 'yes'), t('q7a', 'yes'), t('q7b', 'yes')),
   projectManagement: also(2),
@@ -193,7 +237,7 @@ add('Project Management: Innovation is one of the two other domains', { q5: 'yes
 
 // ── Nothing routed (1) and everything Unsure (1) ──
 add('Nothing routed: every non-routing answer', {}, {});
-add('Everything Unsure', { q1: 'unsure', q2: 'unsure', q3: 'unsure', q3a: 'unsure', q4: 'unsure', q5: 'unsure', q6: 'unsure', q6a: kinds('unsure'), q7: 'unsure', q7a: 'unsure', q7b: 'unsure', q8: 'unsure', q9: 'unsure' }, {
+add('Everything Unsure', { q1: 'unsure', q2: 'unsure', q3: 'unsure', q3a: 'unsure', q4: 'unsure', q5: 'unsure', q6: 'unsure', q6a: kinds('unsure'), q7: 'unsure', q7a: 'unsure', q7b: 'unsure', q8: 'unsure', q9: 'unsure', pd: 'unsure', op: 'unsure', sf: 'unsure' }, {
   security: check(t('q1', 'unsure')),
   compliance: check(t('q1', 'unsure'), t('q2', 'unsure')),
   legal: check(t('q3', 'unsure'), t('q3a', 'unsure')),
@@ -208,8 +252,8 @@ add('Everything Unsure', { q1: 'unsure', q2: 'unsure', q3: 'unsure', q3a: 'unsur
 const ORDER: Dom[] = ['security', 'compliance', 'legal', 'architecture', 'data', 'applications', 'innovation', 'ai', 'projectManagement'];
 
 describe('IT request routing truth table', () => {
-  it('has exactly 77 rows (ARCH §3.9 a)', () => {
-    expect(rows).toHaveLength(77);
+  it('has exactly 97 rows (77 of ARCH §3.9 a, 20 for patient and personal information and safety)', () => {
+    expect(rows).toHaveLength(97);
   });
 
   it.each(rows.map((r) => [r.name, r] as const))('%s', (_name, row) => {

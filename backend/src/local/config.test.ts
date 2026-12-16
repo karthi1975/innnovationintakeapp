@@ -94,4 +94,23 @@ describe('local config', () => {
     expect(loadLocalConfig({ LOCAL_ITR_INSIGHTS: 'on', LOCAL_ITR_AI: 'on', LOCAL_ITR_BRIEF: 'on' })).toMatchObject({ itrInsights: true, itrAi: true, itrBrief: true });
     expect(() => loadLocalConfig({ LOCAL_ITR_INSIGHTS: 'on', LOCAL_ITR_AI: 'on', LOCAL_ITR_CHECKS_AI: 'on' })).toThrow('cannot both be on yet');
   });
+
+  it('has AI routing adds off by default; LOCAL_ITR_ROUTING_AI=on switches it on, off or empty keeps it off', () => {
+    expect(loadLocalConfig({}).itrRoutingAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_ROUTING_AI: '' }).itrRoutingAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_ROUTING_AI: 'off' }).itrRoutingAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_ROUTING_AI: 'on' }).itrRoutingAi).toBe(true);
+  });
+
+  it('rejects an unknown LOCAL_ITR_ROUTING_AI value with a plain message', () => {
+    expect(() => loadLocalConfig({ LOCAL_ITR_ROUTING_AI: 'yes' })).toThrow('LOCAL_ITR_ROUTING_AI must be on or off. "yes" is not one of them.');
+  });
+
+  it('rejects LOCAL_ITR_ROUTING_AI together with LOCAL_ITR_AI, and allows it with the other switches', () => {
+    expect(() => loadLocalConfig({ LOCAL_ITR_ROUTING_AI: 'on', LOCAL_ITR_AI: 'on' })).toThrow('LOCAL_ITR_AI and LOCAL_ITR_ROUTING_AI cannot both be on');
+    expect(loadLocalConfig({ LOCAL_ITR_ROUTING_AI: 'off', LOCAL_ITR_AI: 'on' })).toMatchObject({ itrRoutingAi: false, itrAi: true });
+    expect(loadLocalConfig({ LOCAL_ITR_ROUTING_AI: 'on', LOCAL_ITR_CHECKS_AI: 'on', LOCAL_ITR_BRIEF: 'on', LOCAL_ITR_INSIGHTS: 'on', LOCAL_ITR_EMBED: 'on' })).toMatchObject({
+      itrRoutingAi: true, itrChecksAi: true, itrBrief: true, itrInsights: true, itrEmbed: true,
+    });
+  });
 });

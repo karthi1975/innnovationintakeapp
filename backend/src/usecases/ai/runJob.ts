@@ -21,6 +21,7 @@ import { draftRequirementOf } from './doorDraftScope.ts';
 import { prepareStaffTask } from './staffTask.ts';
 import { runIndexJob } from '../retrieval/indexRequest.ts';
 import type { IndexRunDeps } from '../retrieval/deps.ts';
+import { runRoutingAddsJob } from './routingAddsJob.ts';
 
 /** The list the model's names are matched to; undefined in the test directory mode (a typed name is suggested, as for a person). */
 async function sponsorsToMatch(deps: AiDeps): Promise<SponsorRecord[] | undefined> {
@@ -88,6 +89,13 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
     if (!isAiTaskJob(job)) {
       const meta = await runIndexJob(deps, job);
       if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...meta }), 'running')) emit(deps, 'info', job, 'succeeded', meta);
+      return;
+    }
+    // routingAdds (ADR-RA4): queued after Send and respondInfo, never requested. It reads the request itself and writes through the AI add gate;
+    // the job ends `succeeded` (added, nothing to add, skipped) or `failed` (model error, invalid output, conflict), and a failure never reaches the requester.
+    if (job.task === 'routingAdds') {
+      const run = await runRoutingAddsJob(deps, job, generateWithin);
+      if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...run.meta }), 'running')) emit(deps, 'info', job, 'succeeded', run.meta, run.drops);
       return;
     }
     const { ws, def } = await loadSubmission(deps, job.submissionId);

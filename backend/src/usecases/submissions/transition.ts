@@ -19,6 +19,7 @@ import { loadSponsorFacts, sponsorBlockReasons, sponsorDepsOf } from './sponsorF
 import { extraBlockReasons } from '../workspace/guards.ts';
 import type { IndexQueueParts } from '../retrieval/deps.ts';
 import { queueIndexJob } from '../retrieval/indexRequest.ts';
+import { queueRoutingAddsJob } from '../ai/routingAddsJob.ts';
 
 /** A submit proposes a reference number again when another request took it first; this bounds the retries. */
 const MAX_NUMBER_ATTEMPTS = 25;
@@ -143,6 +144,9 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts & { ai
   // Similar-request index (ADR-A7): queued after the commit, never waited on and never a cause of failure. Drafts and definitions
   // without a requests corpus queue nothing. A later stage refreshes the entry's stage and domains (the job's hash check skips the vector).
   await queueIndexJob(deps, actor.oid, ws.id, loaded.def, loaded.ws.stage);
+  // AI adds of IT domains (ADR-RA4): the same pattern, queued after the commit when the definition has the task and `runAfter` names this
+  // step (Send, or the reply to "more information"). Never waited on, never a cause of failure; a definition without the task queues nothing.
+  await queueRoutingAddsJob(deps, actor.oid, ws.id, loaded.def, input.transitionId);
   return {
     transitionId: input.transitionId,
     fromStage: ws.stage,

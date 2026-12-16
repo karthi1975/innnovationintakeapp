@@ -1,7 +1,7 @@
 // Two-pass routing engine (ARCH "Routing (Innovation seed)", ADR-2). Pure and total.
 import type { ComputedDomainRouting, DomainRouting, FactId, Literal } from '../../definitions/types.ts';
 import { explain, UNKNOWN, type ConditionContext } from '../condition/evaluate.ts';
-import { describeLeaves, refLabel } from './reasons.ts';
+import { describeLeaves, heldClauses, refLabel } from './reasons.ts';
 import type {
   DomainRoutingResult,
   RoutingDecision,
@@ -16,6 +16,7 @@ const pending = (r: DomainRoutingResult): boolean => r.final === null;
 
 function decisionText(d: RoutingDecision, kind: 'override' | 'decision', who: string, routed: boolean): string {
   const verb = routed ? 'route to' : 'not route to';
+  if (d.source === 'ai') return `Added automatically by AI (${verb} ${who}).`;
   const head = kind === 'override' ? 'Changed by hand by the intake coordinator' : 'Decided by hand by the intake coordinator';
   return `${head} (${verb} ${who}): ${d.reason}`;
 }
@@ -73,6 +74,12 @@ function evaluateComputed(
     return;
   }
   base.computed = e.result ? 'routed' : 'notRouted';
+  // Where the requester's answers route the request, a routed reason names only the conditions that held, each with its question and answer.
+  const held = e.result && plain ? heldClauses(e.leaves, labels, optionLabels, base.domainLabel) : '';
+  if (held !== '') {
+    base.reason = held;
+    return;
+  }
   const text = e.result ? rule.reason : rule.reasonNotRouted;
   base.reason = evidence ? `${text} (${evidence})` : text;
 }

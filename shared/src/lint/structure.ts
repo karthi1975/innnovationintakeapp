@@ -78,8 +78,8 @@ function lintCarryForward(ctx: LintContext, q: Question, path: string, entity: {
   }
   if (cf.map === 'identity' && from.type !== q.type) {
     ctx.report('carry-forward-incompatible', `${ctx.describeQuestion(q.id)} copies ${ctx.describeQuestion(cf.from)} as is, but one is "${q.type}" and the other "${from.type}". Use a mapping.`, `${at}.map`, entity);
-  } else if (cf.map === 'toYesNoDescribe' && !(from.type === 'yesNo' && q.type === 'yesNoDescribe')) {
-    ctx.report('carry-forward-incompatible', `"toYesNoDescribe" copies a yes/no question into a yes/no-with-description question, but ${ctx.describeQuestion(cf.from)} is "${from.type}" and ${ctx.describeQuestion(q.id)} is "${q.type}".`, `${at}.map`, entity);
+  } else if (cf.map === 'toYesNoDescribe' && !((from.type === 'yesNo' || from.type === 'singleChoice') && q.type === 'yesNoDescribe')) {
+    ctx.report('carry-forward-incompatible', `"toYesNoDescribe" copies a yes/no (or single choice) question into a yes/no-with-description question, but ${ctx.describeQuestion(cf.from)} is "${from.type}" and ${ctx.describeQuestion(q.id)} is "${q.type}".`, `${at}.map`, entity);
   } else if (typeof cf.map === 'string' && cf.map !== 'identity' && cf.map !== 'toYesNoDescribe') {
     ctx.report('carry-forward-incompatible', `"${String(cf.map)}" is not a carry-forward mapping the app knows.`, `${at}.map`, entity);
   }

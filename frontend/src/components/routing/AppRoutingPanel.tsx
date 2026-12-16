@@ -11,7 +11,7 @@
  * the coordinator may add but not remove (`canAdd` without `canChange`): there is no remove control.
  */
 import { makeStyles } from '@fluentui/react-components';
-import type { RoutingDomainRow, RoutingPreview } from '@intake/shared/api/workspace';
+import type { AiRoutingCheckView, RoutingDomainRow, RoutingPreview } from '@intake/shared/api/workspace';
 import { useId, useRef, useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
@@ -21,6 +21,7 @@ import { AppPanel } from '../reviewer/AppPanel.tsx';
 import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
 import { AppReasons } from '../reviewer/AppReasons.tsx';
 import { AppAddDomainsDialog } from './AppAddDomainsDialog.tsx';
+import { AppAiAddedNote, aiCheckLine } from './AppAiAddedNote.tsx';
 
 export interface AppRoutingPanelProps {
   routing: RoutingPreview;
@@ -33,6 +34,8 @@ export interface AppRoutingPanelProps {
   onClear: (domain: string, kind: 'override' | 'manual', reason: string) => Promise<void>;
   onConfirm: () => Promise<void>;
   describeError: (error: unknown) => string;
+  /** The newest AI check of this request (ARCH ai-routing-adds): one status line over the rows. Absent when no check ran. */
+  aiCheck?: AiRoutingCheckView | undefined;
   /**
    * Opens the "Add IT domains" dialog with that domain ticked (used by the kept-checks panel). A new `token` asks again; the dialog
    * opens only when the domain is on the screen and can be added.
@@ -64,7 +67,7 @@ export function stateOf(r: RoutingDomainRow): { word: string; variant: AppBadgeV
   return r.mode === 'manual' ? { word: 'Needs your decision', variant: 'warning' } : { word: 'Cannot be decided yet', variant: 'warning' };
 }
 
-export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onAdd, onClear, onConfirm, describeError, addRequest }: AppRoutingPanelProps) {
+export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onAdd, onClear, onConfirm, describeError, aiCheck, addRequest }: AppRoutingPanelProps) {
   const styles = useStyles();
   const uid = useId();
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -79,6 +82,7 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
   const notRouted = all.filter((r) => r.routed === false);
   const { confirmation } = routing;
   const waiting = routing.pending.map((p) => `${p.label}: decision needed`);
+  const checkLine = aiCheckLine(aiCheck);
   const counts = `${routing.routedDomains.length} routed, ${notRouted.length} not routed${routing.pending.length > 0 ? `, ${routing.pending.length} undecided` : ''}`;
 
   const confirm = async (): Promise<void> => {
@@ -148,6 +152,7 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
 
   return (
     <AppPanel title="Routing" aside={<span className={styles.muted}>{counts}</span>}>
+      {checkLine ? <p className={styles.text}>{checkLine}</p> : null}
       {confirmation.state === 'stale' ? (
         <div role="alert">
           <AppMessageBar intent="warning" title="Routing changed after you confirmed it.">
@@ -185,11 +190,14 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
         {rows.map((r) => {
           const s = stateOf(r);
           const decision = changed(r);
+          // A domain the AI added: marked in words, with its three-part reason on the row; the fixed reason and "Overridden by AI assistant" would only repeat it.
+          const aiAdded = decision?.source === 'ai' && r.routed === true;
           return (
             <li key={r.domain} className={styles.row}>
               <div className={styles.head}>
                 <span className={styles.name}>{r.label}</span>
                 <AppBadge variant={s.variant}>{s.word}</AppBadge>
+                {aiAdded ? <AppBadge variant="info">Added by AI</AppBadge> : null}
                 {r.mode === 'manual' ? <AppBadge variant="info">Decided by hand</AppBadge> : null}
                 {flaggedDomains.has(r.domain) ? <AppBadge variant="danger">Flagged as misrouted</AppBadge> : null}
               </div>
@@ -200,8 +208,14 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
                 </>
               ) : null}
               {r.pass === 2 ? <span className={styles.muted}>Decided after the other domains, from how many of them are routed and the estimated hours.</span> : null}
-              {r.reason ? <p className={styles.text}>{r.reason}</p> : null}
-              {decision ? <span className={styles.muted}>{`${r.mode === 'manual' ? 'Decided' : 'Overridden'} by ${decision.by ?? 'the analyst'}.`}</span> : null}
+              {aiAdded ? (
+                decision.ai ? <AppAiAddedNote ai={decision.ai} reviewing={!routing.canChange} /> : null
+              ) : (
+                <>
+                  {r.reason ? <p className={styles.text}>{r.reason}</p> : null}
+                  {decision ? <span className={styles.muted}>{`${r.mode === 'manual' ? 'Decided' : 'Overridden'} by ${decision.by ?? 'the analyst'}.`}</span> : null}
+                </>
+              )}
               {r.routed === null && r.missingFacts.length > 0 && r.mode === 'computed' ? <span className={styles.muted}>{`Waiting for: ${r.missingFacts.join('; ')}.`}</span> : null}
               {routing.canChange ? (
                 <div className={styles.actions}>
@@ -213,7 +227,7 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
                   ) : r.routed === true ? (
                     <AppButton variant="secondary" onClick={() => decide(r, false)}>{`Remove ${r.label}…`}</AppButton>
                   ) : null}
-                  {decision ? (
+                  {decision && !aiAdded ? (
                     <AppButton variant="ghost" onClick={() => setChoice({ type: 'clear', row: r })}>{`Remove the ${r.mode === 'manual' ? 'decision' : 'override'} for ${r.label}…`}</AppButton>
                   ) : null}
                 </div>

@@ -27,7 +27,7 @@ const PART_A = {
   'basics.successMeasure': 'Minutes per check-in.',
 };
 // Everything in Part B answered by hand except the three the AI suggests.
-const PART_B_BY_HAND = { 'route.existingService': 'yes', 'route.universityHosted': 'yes', 'route.agreement': 'no', 'route.newDesign': 'no', 'route.application': 'no', 'route.newProduct': 'no' };
+const PART_B_BY_HAND = { 'route.existingService': 'yes', 'route.universityHosted': 'yes', 'route.agreement': 'no', 'route.newDesign': 'no', 'route.application': 'no', 'route.newProduct': 'no', 'route.safety': 'no' };
 const BASE = { ...PART_A, ...PART_B_BY_HAND };
 const CHECK_STEP = 6;
 
@@ -138,8 +138,8 @@ describe('Review what we understood: routing suggestions are decided one at a ti
     await user.click(within(b).getByRole('button', { name: /Confirm the suggested answer to: .*IT work/i }));
     await waitFor(() => expect(screen.queryByText(/Confirm or change/)).toBeNull());
     expect(within(b).getByRole('status')).toHaveTextContent('All 3 suggested answers checked.');
-    // The description says "uses no patient data" and the confirmed answer is No: the check page asks once more (C2), softly.
-    await user.click(await screen.findByRole('button', { name: /^No is right for: / }));
+    // The description says "uses no patient data" and the confirmed answer is No: a negated phrase raises no check (QA M1), so Send opens.
+    expect(screen.queryByRole('button', { name: /^No is right for: / })).toBeNull();
     await waitFor(() => expect(send()).not.toHaveAttribute('aria-disabled', 'true'));
   });
 

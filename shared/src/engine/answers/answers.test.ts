@@ -250,6 +250,16 @@ describe('carriedValues', () => {
     expect(no.find((c) => c.targetId === 'sec.phi')?.suggested).toEqual({ value: false });
   });
 
+  it('a single-choice source carries yes and no through toYesNoDescribe, and nothing from unsure; the boolean case is unchanged', () => {
+    const carried = (v: unknown) => carriedValues(def, { phi: v as never }).find((c) => c.targetId === 'sec.phi');
+    expect(carried('yes')).toMatchObject({ status: 'suggested', suggested: { value: true } });
+    expect(carried('no')).toMatchObject({ status: 'suggested', suggested: { value: false } });
+    expect(carried('unsure')).toBeUndefined();
+    expect(carried(true)?.suggested).toEqual({ value: true });
+    expect(carried(false)?.suggested).toEqual({ value: false });
+    expect(carried('maybe')).toBeUndefined();
+  });
+
   it('an unconfirmed carried value is not an answer and is not routed', () => {
     const answers = { phi: true };
     expect(carriedValues(def, answers).length).toBeGreaterThan(0);

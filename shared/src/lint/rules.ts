@@ -64,6 +64,11 @@ export const LINT_RULES = {
   'outcome-question-valid': { severity: 'error', summary: 'The question marked as the decision outcome is not a single-choice question, or more than one question is marked.' },
   'cue-suggests-routing': { severity: 'error', summary: 'A cue phrase suggests an answer that does not route a domain, or no other answer is left to check.' },
   'cue-phrase-too-short': { severity: 'error', summary: 'A cue phrase is a single word, which fires too often. A cue phrase needs at least two words.' },
+  // routing adds (ARCH-ai-routing-adds 3.1)
+  'routing-adds-criteria': { severity: 'error', summary: 'A routing criterion has a repeated id, no or repeated domains, a domain that is not a first-pass computed one, text outside 1 to 240 characters, or a question its domains\' rules do not read.' },
+  'routing-adds-evidence-terms': { severity: 'error', summary: 'A routing criterion\'s evidence terms are not 1 to 40 distinct, non-empty, lower-case words or phrases.' },
+  'routing-adds-evidence-unused': { severity: 'warning', summary: 'A routing criterion has evidence terms but no other criterion requires it, so they are never read.' },
+  'routing-adds-task': { severity: 'error', summary: 'The routing-adds AI task has roles, no or unknown run-after transitions, no stages, an item limit outside 1 to 3, retrieval, or a first-pass domain without a criterion.' },
   // door requirements (ARCH-door-requirements section 9)
   'door-setting-undecided': { severity: 'error', summary: 'An active IT domain requirement still has a setting that has not been decided.' },
   'door-unknown-reference': { severity: 'error', summary: 'An IT domain requirement refers to a domain, view, stage, transition, document kind or question that does not exist.' },

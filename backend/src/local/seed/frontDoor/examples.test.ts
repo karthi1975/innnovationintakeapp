@@ -76,6 +76,20 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     for (const q of ['route.newDesign', 'route.nonPublicData', 'route.application', 'route.newProduct', 'route.usesAI', 'route.effort']) expect(ws.answers[q], q).toBeUndefined();
   });
 
+  it('answers the patient and personal information and safety questions as D-80 and D-81 describe', async () => {
+    const { deps } = await seeded();
+    const e2 = (await find(deps, 'E2')).ws.answers;
+    expect([e2['basics.involvesPHI'], e2['route.outsideParty'], e2['route.safety']]).toEqual(['yes', 'no', 'yes']);
+    const e4 = (await find(deps, 'E4')).ws.answers;
+    expect([e4['route.nonPublicData'], e4['basics.involvesPHI'], e4['route.outsideParty']]).toEqual(['yes', 'no', undefined]);
+    for (const key of ['E3', 'E4', 'E5', 'E6', 'E7'] as const) {
+      const a = (await find(deps, key)).ws.answers;
+      expect(a['route.safety'], key).toBe('no');
+    }
+    // E1's remaining answers, once finished, also say no to safety.
+    expect(E1_FINISH_ANSWERS['route.safety']).toBe('no');
+  });
+
   it('E2 has all eight reviews open and unanswered, with Innovation not routed', async () => {
     const { deps } = await seeded();
     const { ws } = await find(deps, 'E2');
@@ -269,7 +283,8 @@ describe('LOCAL_ITR_AI: AI-suggested routing answers on the IT request (IR-12)',
     expect(await itemOf(rt)).toMatchObject({ publishedVersion: 1, aiDraft: true });
     const def = await rt.deps.definitions.getPublished('itRequest');
     expect(def?.aiTasks.map((t) => t.kind)).toEqual(['prefill']);
-    expect(def?.questions.filter((q) => q.ai !== undefined)).toHaveLength(13);
+    // The 13 routing questions, and the three of D-80 and D-81 (patient or personal information, outside party, safety).
+    expect(def?.questions.filter((q) => q.ai !== undefined)).toHaveLength(16);
   });
 
   it('on: the six examples are still seeded', async () => {

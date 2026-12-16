@@ -40,6 +40,19 @@ function itemNotes(items: readonly SubmitterDoorItem[]): string[] {
   ]);
 }
 
+/** "“a”", "“a” and “b”", "“a”, “b” and “c”": the requester's own words, as they wrote them. */
+const quoted = (quotes: readonly string[]): string => {
+  const q = quotes.map((x) => `“${x}”`);
+  return q.length <= 1 ? (q[0] ?? '') : `${q.slice(0, -1).join(', ')} and ${q[q.length - 1]}`;
+};
+
+/**
+ * Why a routed domain is on the list. For a domain the AI added (D-81) it is the fixed words and the requester's own quotes, in one
+ * line: "Added automatically by AI. Your request says “…”." Only those two fields are read: never the AI's sentence or its criterion.
+ */
+const whyOf = (r: SubmitterView['routing'][number] | undefined): string | undefined =>
+  r?.addedByAi === true ? `${r.reason}${r.quotes && r.quotes.length > 0 ? ` Your request says ${quoted(r.quotes)}.` : ''}` : r?.reason;
+
 export function domainProgress({ routing, reviews, items = [] }: DomainProgressInput): { rows: DomainProgressRow[]; total: number; signed: number; notInvolved: SubmitterView['routing'] } {
   const routed = routing.filter((r) => r.routed);
   const domains = [...routed.map((r) => r.domain), ...reviews.map((r) => r.domain).filter((d) => !routed.some((r) => r.domain === d))];
@@ -48,7 +61,7 @@ export function domainProgress({ routing, reviews, items = [] }: DomainProgressI
     const review = reviews.find((x) => x.domain === domain);
     const mine = items.filter((i) => i.domain === domain);
     const started = mine.some((i) => i.state === 'inProgress' || i.state === 'complete');
-    const base = { key: domain, label: r?.label ?? review?.label ?? domain, why: r?.reason, notes: itemNotes(mine) };
+    const base = { key: domain, label: r?.label ?? review?.label ?? domain, why: whyOf(r), notes: itemNotes(mine) };
     if (review?.status === 'signedOff') {
       const when = day(review.signedOffAt);
       return { ...base, status: when ? `Signed off on ${when}` : 'Signed off', variant: 'success', signed: true, comment: review.comment, withdrawn: review.withdrawalReason };

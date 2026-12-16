@@ -53,10 +53,11 @@ describe('answerChecks (word layer, E-CHK)', () => {
     expect(run({ 't.desc': 'The patience of staff and a subcontractor.', 'q.data': 'no', 'q.deal': 'no' })).toEqual([]);
     expect(run({ 't.desc': 'Learning about machine tools.', 'q.ai': 'no' })).toEqual([]);
   });
-  it('marks a cue in a negated statement of the same sentence, and still raises it', () => {
-    const a = run({ 't.desc': 'There will be no patient data in it. We will not use artificial intelligence.', 'q.data': 'no', 'q.ai': 'no' });
-    expect(a.map((c) => [c.questionId, c.negatedNearby])).toEqual([['q.data', true], ['q.ai', true]]);
-    expect(run({ 't.desc': "We don't store employee records.", 'q.data': 'no' })[0]!.negatedNearby).toBe(true);
+  it('raises nothing for a cue inside a negated statement (QA M1); a plain sentence elsewhere still raises', () => {
+    expect(run({ 't.desc': 'There will be no patient data in it. We will not use artificial intelligence.', 'q.data': 'no', 'q.ai': 'no' })).toEqual([]);
+    expect(run({ 't.desc': "We don't store employee records.", 'q.data': 'no' })).toEqual([]);
+    const later = run({ 't.desc': 'There will be no patient data in it. Later we will use artificial intelligence.', 'q.data': 'no', 'q.ai': 'no' });
+    expect(later.map((c) => [c.questionId, c.negatedNearby])).toEqual([['q.ai', false]]);
     expect(run({ 't.desc': 'No contract exists. We use a chatbot.', 'q.ai': 'no' })[0]!.negatedNearby).toBe(false);
   });
   it('a negation in another sentence or far before the phrase does not mark it', () => {
@@ -122,13 +123,11 @@ describe('answerChecks on the IT request definition', () => {
       }
     }
   });
-  it('C22 style: a vendor tool built on machine learning, answered No (negation raises, marked)', () => {
+  it('C22 style: a vendor tool built on machine learning, answered No (the negated patient-data sentence raises nothing)', () => {
     const r = answerChecks(IT_REQUEST_DEFINITION, {
       ...base, 'strat.problem': 'The vendor scheduler uses machine learning to rank slots. It holds no patient data.',
     });
-    expect(r.map((c) => [c.questionId, c.phrase, c.negatedNearby])).toEqual([
-      [ROUTE.nonPublicData, 'patient data', true], [ROUTE.usesAI, 'machine learning', false],
-    ]);
+    expect(r.map((c) => [c.questionId, c.phrase, c.negatedNearby])).toEqual([[ROUTE.usesAI, 'machine learning', false]]);
   });
   it('no check on Yes or Unsure, none without cue text', () => {
     const t = 'A terms of use page for a generative AI tool that reads patient data.';

@@ -73,6 +73,8 @@ export function toHandler(
     try {
       const actor = await deps.authenticator.authenticate({ headers: lowerCase(event.headers) });
       if (!actor) return finish(unauthorized(), started);
+      // The system actor (`system:ai`) is never a caller: nobody may pose as it, whatever roles the token carries (ADR-RA3).
+      if (actor.oid.startsWith('system:')) return finish(unauthorized(), started);
 
       if (entry.auth !== 'any' && !entry.auth.some((r) => actor.roles.includes(r))) return finish(forbidden(), started);
 

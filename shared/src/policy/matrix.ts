@@ -45,6 +45,8 @@ const BASE_POLICY_ACTIONS = [
   'dashboard',
   'editDefinition',
   'moveDefinitionVersion',
+  /** The system job that adds IT domains after Send (ARCH-ai-routing-adds, ADR-RA3/RA9). No person holds it. */
+  'aiRoutingAdds',
 ] as const;
 
 /** Door requirements (ARCH-door-requirements section 7). */
@@ -136,6 +138,7 @@ export const MATRIX: readonly MatrixRow[] = [
   row('dashboard', 'Dashboard (D-36)', [U, F, F, Y, Y, Y, Y]),
   row('editDefinition', 'Definition editor and request-type creation (D-30)', [U, F, F, F, F, F, Y]),
   row('moveDefinitionVersion', 'Move a request to another definition version (D-28)', [U, F, F, F, F, F, W('with reason')]),
+  row('aiRoutingAdds', 'Automatic AI add of IT domains: held by no person; the system job passes its own gate (ADR-RA3), never this policy', [U, F, F, F, F, F, F]),
   // Approved sponsors.
   row('readSponsors', 'Read the active approved-sponsor list and the intake contact', [U, Y, Y, Y, Y, Y, Y]),
   row('manageSponsors', 'Add, edit, deactivate sponsors; read all sponsors and history; set the intake contact', [U, F, F, F, F, F, Y]),

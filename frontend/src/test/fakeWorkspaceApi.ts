@@ -13,6 +13,7 @@ import type { SaveAnswersRequest, TransitionAction, TransitionRequest } from '@i
 import type { TypeSummary } from '@intake/shared/api/types';
 import type {
   CarriedItem,
+  AiRoutingCheckView,
   KeptCheckView,
   MisrouteFlagView,
   QueueItem,
@@ -109,6 +110,8 @@ export interface FakeRecord {
   undoTo?: string;
   /** The checks the requester kept that are still open (the workspace view carries them when there is any). */
   keptChecks?: KeptCheckView[];
+  /** The newest AI routing check (the workspace view carries it when the AI ran). */
+  aiRoutingCheck?: AiRoutingCheckView;
   /** Further steps the server lists for this request in any stage (for example the governance steps, which the screen links to). */
   extraActions?: TransitionAction[];
 }
@@ -261,6 +264,7 @@ export class FakeWorkspaceApi {
       ...(r.assignee ? { assignee: r.assignee } : {}), assignedToMe: r.assignee?.oid === this.me.oid,
       carried: r.carried, pendingPublish: r.pending, routing: this.routing(r), misrouteFlags: r.flags, undo: r.undo,
       ...(r.keptChecks && r.keptChecks.length > 0 ? { keptChecks: r.keptChecks } : {}),
+      ...(r.aiRoutingCheck ? { aiRoutingCheck: r.aiRoutingCheck } : {}),
     };
   }
 

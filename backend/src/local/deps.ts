@@ -97,7 +97,7 @@ export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOpti
   const scanner = new SampleVirusCheck({ blobs, attachments, delayMs: virus.delayMs, switches: virus.switches });
   // Always the real endpoint. With no key it fails with `not_configured`; the AI switch only makes it fail or wait, and
   // there is no mock in the running app (D-23).
-  const inner = options.inner ?? new OpenAiHipaaClient({ secrets, baseUrl: openai.baseUrl, model: openai.model });
+  const inner = options.inner ?? new OpenAiHipaaClient({ secrets, baseUrl: openai.baseUrl, model: openai.model, ...(openai.alternateModel !== undefined ? { alternateModel: openai.alternateModel } : {}) });
   const deps: HandlerDeps = {
     authenticator: new MockAuthenticator(),
     logger: new ConsoleJsonLogger(),
@@ -124,6 +124,8 @@ export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOpti
     jobQueue: queue,
     llm: new AiFailureSwitch({ inner, controls }),
     aiResponseFormat: openai.responseFormat,
+    // The second model a task may name (`modelSetting: 'alternate'`); unset by default, so such a task fails `not_configured`.
+    ...(openai.alternateModel !== undefined ? { alternateModel: openai.alternateModel } : {}),
     sponsors: new TableSponsorRepository(table, ids),
     settings: new TableSettingsRepository(table),
     // Similar-request index (ADR-A7). The embedding client sits behind the failure switch (the existing AI control); with `embed`

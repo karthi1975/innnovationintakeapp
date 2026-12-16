@@ -63,6 +63,8 @@ export interface SeedOptions {
   itrBrief?: boolean;
   /** Front door only: publish the IT request with the combined insights for governance as version 1 (LOCAL_ITR_INSIGHTS=on). Off by default; composes with the other switches. */
   itrInsights?: boolean;
+  /** Front door only: publish the IT request with the routing-adds task and its criteria as version 1 (LOCAL_ITR_ROUTING_AI=on). Off by default; not with `itrAi`. */
+  itrRoutingAi?: boolean;
 }
 
 export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenario[] = SCENARIOS, options: SeedOptions = {}): Promise<SeedReport> {
@@ -105,7 +107,7 @@ export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenari
 
 /** The front-door profile: one request type, the approved sample sponsors, and the six example requests. No deactivated sponsor, no sample draft, no sample set-up. */
 async function runFrontDoorSeed(deps: HandlerDeps, freshStore: boolean, options: SeedOptions): Promise<SeedReport> {
-  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore }, frontDoorSeed({ ai: options.itrAi === true, checksAi: options.itrChecksAi === true, brief: options.itrBrief === true, insights: options.itrInsights === true }));
+  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore }, frontDoorSeed({ ai: options.itrAi === true, checksAi: options.itrChecksAi === true, brief: options.itrBrief === true, insights: options.itrInsights === true, routingAdds: options.itrRoutingAi === true }));
   const ran: string[] = [];
   let pastRequests = 0;
   if (freshStore) {

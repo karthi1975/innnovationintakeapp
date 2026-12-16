@@ -107,6 +107,12 @@ export interface SubmitterFollowUp {
   answer?: AnswerValue | { cannotAnswer: true };
 }
 
+/** What the requester reads about a domain the AI added (ARCH ai-routing-adds §8, ADR-RA16). */
+export const AI_ADDED_REASON = 'Added automatically by AI.';
+export const AI_ADDED_HISTORY_LABEL = 'IT domain added automatically by AI';
+/** The owner's history line when a domain was taken off after a misroute flag: names the domain only, never the staff reason. */
+export const REMOVED_HISTORY_LABEL = 'IT domain removed';
+
 export interface SubmitterView {
   id: string;
   reference?: string;
@@ -118,7 +124,8 @@ export interface SubmitterView {
   owner: { name: string };
   assignee?: { name: string };
   answers: Record<QuestionId, { value: AnswerValue; provenance?: string }>;
-  routing: { domain: DomainId; label: string; routed: boolean; reason: string }[];
+  /** `addedByAi` and `quotes` (the requester's own words, from the AI's evidence) mark a domain the AI added. Never the AI's sentence, criterion or confidence (D-81). */
+  routing: { domain: DomainId; label: string; routed: boolean; reason: string; addedByAi?: true; quotes?: string[] }[];
   resolvedMisrouteFlags: { domain: DomainId; label: string; reason: string; resolution: { kind: 'remove' | 'keep'; reason: string } }[];
   infoRequest?: {
     message: string;
@@ -234,7 +241,13 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
 
   const routing: SubmitterView['routing'] = (sub.routing?.results ?? [])
     .filter((r) => r.final !== null)
-    .map((r) => ({ domain: r.domain, label: r.domainLabel, routed: r.final === true, reason: r.finalReason }));
+    .map((r) => {
+      if (r.final === true && r.override?.source === 'ai') {
+        const quotes = (r.override.ai?.evidence ?? []).map((e) => e.quote);
+        return { domain: r.domain, label: r.domainLabel, routed: true, reason: AI_ADDED_REASON, addedByAi: true as const, ...(quotes.length > 0 ? { quotes } : {}) };
+      }
+      return { domain: r.domain, label: r.domainLabel, routed: r.final === true, reason: r.finalReason };
+    });
 
   const resolvedMisrouteFlags: SubmitterView['resolvedMisrouteFlags'] = sub.misrouteFlags.flatMap((f) =>
     f.status === 'resolved' && f.resolution ? [{ domain: f.domain, label: label(f.domain), reason: f.reason, resolution: { kind: f.resolution.kind, reason: f.resolution.reason } }] : [],
@@ -265,7 +278,8 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     };
   }
 
-  const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews.map((r) => ({
+  // A review that was closed (its domain no longer routed) is not listed: the requester reads the same IT domains as the routing list.
+  const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews.filter((r) => r.closedAt === undefined).map((r) => ({
     domain: r.domain,
     label: label(r.domain),
     status: r.status,
@@ -307,7 +321,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
         at: e.at,
         actor: hidesWho ? 'Staff' : e.actor.name,
         action: e.action,
-        label: transitionById.get(e.action)?.label ?? DOOR_EVENT_LABELS[e.action] ?? e.action,
+        label: e.action === 'routing.aiAdded' ? `${AI_ADDED_HISTORY_LABEL}${e.domain !== undefined ? `: ${label(e.domain)}` : ''}` : e.action === 'routing.removed' ? `${REMOVED_HISTORY_LABEL}${e.domain !== undefined ? `: ${label(e.domain)}` : ''}` : (transitionById.get(e.action)?.label ?? DOOR_EVENT_LABELS[e.action] ?? e.action),
         ...(e.fromStage !== undefined ? { fromStage: e.fromStage } : {}),
         ...(e.toStage !== undefined ? { toStage: e.toStage } : {}),
         ...(e.domain !== undefined ? { domain: e.domain } : {}),

@@ -29,7 +29,11 @@ export function carriedDescription(cf: NonNullable<Question['carryForward']>, ef
 export function mapCarried(map: NonNullable<Question['carryForward']>['map'], source: AnswerValue | undefined, describe = ''): AnswerValue | undefined {
   if (!isAnswered(source)) return undefined;
   if (map === 'identity') return source;
-  if (map === 'toYesNoDescribe') return typeof source === 'boolean' ? { value: source, ...(describe !== '' ? { describe } : {}) } : undefined;
+  if (map === 'toYesNoDescribe') {
+    // A boolean carries as is. A single choice carries `yes` and `no` only: `unsure` is not an answer to carry (ARCH-ai-routing-adds §2A.2).
+    const flag = typeof source === 'boolean' ? source : source === 'yes' ? true : source === 'no' ? false : undefined;
+    return flag === undefined ? undefined : { value: flag, ...(describe !== '' ? { describe } : {}) };
+  }
   const s = scalar(source);
   if (s === undefined) return undefined;
   return map.find((m) => m.when === s)?.value;

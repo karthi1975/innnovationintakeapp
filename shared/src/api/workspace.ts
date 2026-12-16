@@ -8,7 +8,7 @@
 // (`TransitionRequest` in submissions.ts); answers through PATCH .../answers.
 import type { AnswerValue, DomainId, QuestionId, StageId, TypeId, ViewId } from '../definitions/types.ts';
 import type { CarriedStatus } from '../engine/answers/types.ts';
-import type { ComputedOutcome } from '../engine/routing/types.ts';
+import type { AiDecisionProvenance, ComputedOutcome } from '../engine/routing/types.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
 import type { CountedPagedResponse } from './common.ts';
 import type { SubmissionResponse } from './submissions.ts';
@@ -124,7 +124,14 @@ export interface RoutingDecisionView {
   reason: string;
   by?: string;
   at?: IsoTimestamp;
+  /** `'ai'` when the AI added this domain (ARCH ai-routing-adds RA-8). Staff routes only. */
+  source?: 'ai';
+  /** The three-part reason of an AI add. Staff only: never in anything the requester receives (D-81). */
+  ai?: AiDecisionView;
 }
+
+/** The reason of an AI add as staff read it: the criterion in its short form. The long text the model read is never sent to a screen. */
+export type AiDecisionView = Omit<AiDecisionProvenance, 'criterionText' | 'criterionShort'> & { criterionShort: string };
 
 export interface RoutingDomainRow {
   domain: DomainId;
@@ -310,6 +317,23 @@ export interface ResolveFlagResponse {
  * GET /api/submissions/{id}/workspace: what the BA screens need beyond the request itself (`GET
  * /api/submissions/{id}` still returns the record and the steps the person may take).
  */
+/** How the newest AI routing check ended (`routing.aiChecked`). Coordinator and admin only. */
+export interface AiRoutingCheckView {
+  state: 'added' | 'none' | 'skipped' | 'failed' | 'conflict';
+  at: IsoTimestamp;
+  /** The reason code the check recorded, when it had one. */
+  reason?: string;
+  /** The domains the AI added in that check. */
+  added: { domain: DomainId; label: string }[];
+  /** Every domain that is routed now because AI added it, from this check or an earlier one. Absent on older servers. */
+  routedByAi?: { domain: DomainId; label: string }[];
+  /**
+   * The status line in plain words, for the request as it stands (not only the newest check): what AI added that is still routed,
+   * and that the newest check failed when it did. Null when there is nothing to say. Absent on older servers.
+   */
+  line?: string | null;
+}
+
 export interface WorkspaceView {
   submissionId: string;
   version: number;
@@ -329,6 +353,8 @@ export interface WorkspaceView {
    * response never carries them. Absent when there are none.
    */
   keptChecks?: KeptCheckView[];
+  /** The newest AI routing check; absent when the AI never checked this request. Staff only, never sent to the requester. */
+  aiRoutingCheck?: AiRoutingCheckView;
 }
 
 /** One check the requester kept when sending: they answered a domain-removing option although their own text holds a cue phrase. */

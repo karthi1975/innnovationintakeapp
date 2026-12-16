@@ -8,7 +8,8 @@ import type { DoorDraftPayload } from '../../ai/tasks/doorDraft.ts';
 import type { DoorDraftV2Payload } from '@intake/shared/ports/doorBrief';
 import type { PrefillPayload } from '../../ai/tasks/prefill.ts';
 
-export const actionFor = (task: AiTaskKind): PolicyAction => (task === 'prefill' ? 'aiPrefill' : task === 'domainScore' ? 'aiDomainScore' : 'aiStaffTask');
+// `routingAdds` maps to an action no role holds: whatever else is missed, it is refused (ADR-RA9).
+export const actionFor = (task: AiTaskKind): PolicyAction => (task === 'routingAdds' ? 'aiRoutingAdds' : task === 'prefill' ? 'aiPrefill' : task === 'domainScore' ? 'aiDomainScore' : 'aiStaffTask');
 
 export const epochSeconds = (iso: string): number => Math.floor(Date.parse(iso) / 1000);
 

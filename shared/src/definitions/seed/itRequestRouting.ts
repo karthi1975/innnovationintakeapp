@@ -18,11 +18,17 @@ export const ROUTE = {
   healthSystemValue: 'route.healthSystemValue',
   insideOutsideOrMarket: 'route.insideOutsideOrMarket',
   usesAI: 'route.usesAI',
+  /** Patient or personal information (the id is shared with Innovation's own question; ARCH-ai-routing-adds §2A.2). */
+  personalInfo: 'basics.involvesPHI',
+  outsideParty: 'route.outsideParty',
+  safety: 'route.safety',
   effort: 'route.effort',
 } as const;
 
 /** The ids of the domains, in the order of `DOMAINS`. */
 export const IT_REQUEST_DOMAINS = DOMAINS;
+
+const PHI = ROUTE.personalInfo;
 
 const SOURCE = 'Intake Tool Routing Requirements.docx; IT Domain Routing Rules (1).docx';
 
@@ -31,6 +37,14 @@ const answered = (id: string, label: string): Condition => ({ label, answered: {
 const yesOrUnsure = (id: string, label: string): Condition => ({ label, in: [{ answer: id }, ['yes', 'unsure']] });
 const noOrUnsure = (id: string, label: string): Condition => ({ label, in: [{ answer: id }, ['no', 'unsure']] });
 
+/** A Yes or Unsure on patient or personal information, an outside party holding it, and safety (D-80, D-81). */
+// The patient question is shown only under nonpublic data, so the rule reads that gate too: a hidden answer never routes.
+const pd: Condition = {
+  all: [yesOrUnsure(ROUTE.nonPublicData, 'Nonpublic data may be used'), yesOrUnsure(PHI, 'The request may use patient or personal information')],
+};
+const op = yesOrUnsure(ROUTE.outsideParty, 'An outside party may hold, host, process or receive the information');
+const safe = yesOrUnsure(ROUTE.safety, 'The request could affect the safety of patients or staff');
+
 const q1NoOrUnsure = noOrUnsure(ROUTE.existingService, 'The request is not entirely within an existing, approved IT service');
 
 const RULES: DomainRouting[] = [
@@ -38,18 +52,26 @@ const RULES: DomainRouting[] = [
     domain: 'security',
     mode: 'computed',
     pass: 1,
-    when: q1NoOrUnsure,
-    reason: 'The request cannot be completed entirely through an existing, approved IT service without changing it, or you were not sure.',
-    reasonNotRouted: 'The request can be completed entirely through an existing, approved IT service without changing it.',
+    when: { any: [q1NoOrUnsure, pd] },
+    reason: 'The request cannot be completed entirely through an existing, approved IT service without changing it, or it may use patient or personal information.',
+    reasonNotRouted: 'The request can be completed entirely through an existing, approved IT service without changing it, and it does not use patient or personal information.',
     source: SOURCE,
   },
   {
     domain: 'compliance',
     mode: 'computed',
     pass: 1,
-    when: { all: [q1NoOrUnsure, yesOrUnsure(ROUTE.universityHosted, 'The solution is hosted or operated by the University')] },
-    reason: 'The request is not entirely within an existing service, and the solution may be hosted or operated by the University or University of Utah Health.',
-    reasonNotRouted: 'The request is entirely within an existing service, or the solution is not hosted or operated by the University or University of Utah Health.',
+    when: {
+      any: [
+        { all: [q1NoOrUnsure, yesOrUnsure(ROUTE.universityHosted, 'The solution is hosted or operated by the University')] },
+        pd,
+        safe,
+      ],
+    },
+    reason:
+      'The request is not entirely within an existing service and may be hosted or operated by the University, or it may use patient or personal information, or it could affect the safety of patients or staff.',
+    reasonNotRouted:
+      'The request is entirely within an existing service or is not hosted or operated by the University, and it uses no patient or personal information and does not affect safety.',
     source: SOURCE,
   },
   {
@@ -57,13 +79,21 @@ const RULES: DomainRouting[] = [
     mode: 'computed',
     pass: 1,
     when: {
-      all: [
-        yesOrUnsure(ROUTE.agreement, 'A new or changed agreement is needed'),
-        yesOrUnsure(ROUTE.agreementOutsideScope, 'The request is outside the scope of an existing, approved IT service'),
+      any: [
+        {
+          all: [
+            yesOrUnsure(ROUTE.agreement, 'A new or changed agreement is needed'),
+            yesOrUnsure(ROUTE.agreementOutsideScope, 'The request is outside the scope of an existing, approved IT service'),
+          ],
+        },
+        { all: [pd, { any: [op, yesOrUnsure(ROUTE.agreement, 'A new or changed agreement is needed')] }] },
+        safe,
       ],
     },
-    reason: 'The request may need a new or changed agreement, and it may be outside the scope of an existing, approved IT service.',
-    reasonNotRouted: 'The request needs no new or changed agreement, or it is inside the scope of an existing, approved IT service.',
+    reason:
+      'The request may need a new or changed agreement outside an existing service, or patient or personal information may go to an outside party or be covered by an agreement, or it could affect the safety of patients or staff.',
+    reasonNotRouted:
+      'The request needs no new or changed agreement outside an existing service, no patient or personal information goes to an outside party, and it does not affect safety.',
     source: SOURCE,
   },
   {
@@ -146,6 +176,7 @@ const BASE: Record<string, AnswerValue> = {
   [ROUTE.application]: 'no',
   [ROUTE.newProduct]: 'no',
   [ROUTE.usesAI]: 'no',
+  [ROUTE.safety]: 'no',
   [ROUTE.effort]: 'le80',
 };
 
@@ -189,8 +220,8 @@ const EXAMPLES: RoutingExample[] = [
   example('legal-no-agreement', 'No agreement, so the scope question is hidden: nothing routed', { [ROUTE.agreementOutsideScope]: 'yes' }, []),
   example('architecture-yes', 'A new solution or design: Architecture', { [ROUTE.newDesign]: 'yes' }, ['architecture']),
   example('architecture-unsure', 'Unsure whether a new design is needed: Architecture', { [ROUTE.newDesign]: 'unsure' }, ['architecture']),
-  example('data-yes', 'Nonpublic data in a new way: Data', { [ROUTE.nonPublicData]: 'yes' }, ['data']),
-  example('data-unsure', 'Unsure about nonpublic data: Data', { [ROUTE.nonPublicData]: 'unsure' }, ['data']),
+  example('data-yes', 'Nonpublic data in a new way, no patient or personal information: Data', { [ROUTE.nonPublicData]: 'yes', [PHI]: 'no' }, ['data']),
+  example('data-unsure', 'Unsure about nonpublic data, no patient or personal information: Data', { [ROUTE.nonPublicData]: 'unsure', [PHI]: 'no' }, ['data']),
   example('applications-yes', 'An application, a new application: Applications', { [ROUTE.application]: 'yes', [ROUTE.applicationKinds]: kinds('newApp') }, ['applications']),
   example('applications-unsure', 'Unsure about an application, Unsure selected: Applications', { [ROUTE.application]: 'unsure', [ROUTE.applicationKinds]: kinds('unsure') }, ['applications']),
   example(
@@ -231,14 +262,14 @@ const EXAMPLES: RoutingExample[] = [
   example(
     'pm-two-others',
     'Two other domains (Data, AI) with 80 hours or less: Project Management by count',
-    { [ROUTE.nonPublicData]: 'yes', [ROUTE.usesAI]: 'yes' },
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'no', [ROUTE.usesAI]: 'yes' },
     ['data', 'ai', 'projectManagement'],
   ),
-  example('pm-one-other', 'One other domain (Data) with 80 hours or less: no Project Management', { [ROUTE.nonPublicData]: 'yes' }, ['data']),
+  example('pm-one-other', 'One other domain (Data) with 80 hours or less: no Project Management', { [ROUTE.nonPublicData]: 'yes', [PHI]: 'no' }, ['data']),
   example(
     'pm-innovation-counts',
     'Innovation is one of the two domains that bring in Project Management',
-    { [ROUTE.nonPublicData]: 'yes', [ROUTE.newProduct]: 'yes', [ROUTE.healthSystemValue]: 'yes', [ROUTE.insideOutsideOrMarket]: 'yes' },
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'no', [ROUTE.newProduct]: 'yes', [ROUTE.healthSystemValue]: 'yes', [ROUTE.insideOutsideOrMarket]: 'yes' },
     ['data', 'innovation', 'projectManagement'],
   ),
   example(
@@ -251,12 +282,15 @@ const EXAMPLES: RoutingExample[] = [
       [ROUTE.agreementOutsideScope]: 'unsure',
       [ROUTE.newDesign]: 'unsure',
       [ROUTE.nonPublicData]: 'unsure',
+      [PHI]: 'unsure',
+      [ROUTE.outsideParty]: 'unsure',
       [ROUTE.application]: 'unsure',
       [ROUTE.applicationKinds]: kinds('unsure'),
       [ROUTE.newProduct]: 'unsure',
       [ROUTE.healthSystemValue]: 'unsure',
       [ROUTE.insideOutsideOrMarket]: 'unsure',
       [ROUTE.usesAI]: 'unsure',
+      [ROUTE.safety]: 'unsure',
       [ROUTE.effort]: 'unsure',
     },
     ['security', 'compliance', 'legal', 'architecture', 'data', 'applications', 'innovation', 'ai', 'projectManagement'],
@@ -271,6 +305,8 @@ const EXAMPLES: RoutingExample[] = [
       [ROUTE.agreementOutsideScope]: 'unsure',
       [ROUTE.newDesign]: 'yes',
       [ROUTE.nonPublicData]: 'yes',
+      [PHI]: 'yes',
+      [ROUTE.outsideParty]: 'no',
       [ROUTE.application]: 'yes',
       [ROUTE.applicationKinds]: kinds('integration', 'universityApp'),
       [ROUTE.newProduct]: 'no',
@@ -281,7 +317,7 @@ const EXAMPLES: RoutingExample[] = [
   ),
   example(
     'vendor-translation-service',
-    'A vendor-hosted service under a new contract that sends patient text to it: Compliance is not routed',
+    'A vendor-hosted service under a new contract that sends patient text to it: Compliance is routed because patient information is used',
     {
       [ROUTE.existingService]: 'no',
       [ROUTE.universityHosted]: 'no',
@@ -289,12 +325,14 @@ const EXAMPLES: RoutingExample[] = [
       [ROUTE.agreementOutsideScope]: 'yes',
       [ROUTE.newDesign]: 'unsure',
       [ROUTE.nonPublicData]: 'yes',
+      [PHI]: 'yes',
+      [ROUTE.outsideParty]: 'yes',
       [ROUTE.application]: 'unsure',
       [ROUTE.applicationKinds]: kinds('unsure'),
       [ROUTE.usesAI]: 'unsure',
       [ROUTE.effort]: 'unsure',
     },
-    ['security', 'legal', 'architecture', 'data', 'applications', 'ai', 'projectManagement'],
+    ['security', 'compliance', 'legal', 'architecture', 'data', 'applications', 'ai', 'projectManagement'],
   ),
   example(
     'wearable-invention',
@@ -309,6 +347,50 @@ const EXAMPLES: RoutingExample[] = [
       [ROUTE.effort]: 'gt80',
     },
     ['security', 'compliance', 'architecture', 'innovation', 'projectManagement'],
+  ),
+  example(
+    'personal-yes',
+    'Patient or personal information, nothing else: Data, Security and Compliance, which brings in Project Management',
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'yes', [ROUTE.outsideParty]: 'no' },
+    ['data', 'security', 'compliance', 'projectManagement'],
+  ),
+  example(
+    'personal-unsure',
+    'Unsure about patient or personal information: Data, Security and Compliance, which brings in Project Management',
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'unsure', [ROUTE.outsideParty]: 'no' },
+    ['data', 'security', 'compliance', 'projectManagement'],
+  ),
+  example(
+    'personal-outside-party',
+    'Patient or personal information that an outside party holds: Legal as well',
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'yes', [ROUTE.outsideParty]: 'yes' },
+    ['data', 'security', 'compliance', 'legal', 'projectManagement'],
+  ),
+  example(
+    'personal-agreement-inside-scope',
+    'Patient or personal information with an agreement that stays inside an existing service: Legal as well',
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'yes', [ROUTE.outsideParty]: 'no', [ROUTE.agreement]: 'yes', [ROUTE.agreementOutsideScope]: 'no' },
+    ['data', 'security', 'compliance', 'legal', 'projectManagement'],
+  ),
+  example(
+    'personal-inside-university',
+    'Patient or personal information that stays inside University systems, with no agreement: no Legal',
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'yes', [ROUTE.outsideParty]: 'no', [ROUTE.agreement]: 'no' },
+    ['data', 'security', 'compliance', 'projectManagement'],
+  ),
+  example(
+    'personal-hidden',
+    'No nonpublic data hides the patient question, so a stale Yes (and a stale outside party Yes) routes nothing',
+    { [ROUTE.nonPublicData]: 'no', [PHI]: 'yes', [ROUTE.outsideParty]: 'yes' },
+    [],
+  ),
+  example('safety-yes', 'It could affect safety: Compliance and Legal, which brings in Project Management', { [ROUTE.safety]: 'yes' }, ['compliance', 'legal', 'projectManagement']),
+  example('safety-unsure', 'Unsure about safety: Compliance and Legal, which brings in Project Management', { [ROUTE.safety]: 'unsure' }, ['compliance', 'legal', 'projectManagement']),
+  example(
+    'safety-and-personal',
+    'Safety and personal information together: Data, Security, Compliance and Legal, each once, with Project Management',
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'yes', [ROUTE.outsideParty]: 'no', [ROUTE.safety]: 'yes' },
+    ['data', 'security', 'compliance', 'legal', 'projectManagement'],
   ),
   example(
     'override-removes-pm',
@@ -327,7 +409,7 @@ const EXAMPLES: RoutingExample[] = [
   example(
     'override-lowers-count',
     'Override: removing AI drops the count to one, so Project Management is not routed',
-    { [ROUTE.nonPublicData]: 'yes', [ROUTE.usesAI]: 'yes' },
+    { [ROUTE.nonPublicData]: 'yes', [PHI]: 'no', [ROUTE.usesAI]: 'yes' },
     ['data'],
     { overrides: { ai: false } },
   ),

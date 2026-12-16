@@ -111,6 +111,22 @@ export function describeLeaves(
 }
 
 /**
+ * The reason of a routed domain, built from the leaves that actually held (the engine's deciding leaves): one sentence each, the
+ * rule's own label for the condition and then the question and the answer given. A leaf with no label reads as the question and the
+ * answer alone; a count of other domains reads as its own sentence. Empty when no held leaf cites a question or a fact.
+ */
+export function heldClauses(leaves: readonly ExplainLeaf[], labels: ReadonlyMap<string, string>, optionLabels: OptionLabels | undefined, domainLabel: string): string {
+  const clauses = leaves
+    .filter((l) => l.result === true && l.ref !== undefined)
+    .map((l) => {
+      const said = describeLeaf(l, labels, optionLabels, { domainLabel });
+      const isCount = typeof (l.ref as { fact?: unknown }).fact === 'string';
+      return isCount || l.label === undefined ? said : `${l.label}: ${said}`;
+    });
+  return [...new Set(clauses)].map((c) => `${c}.`).join(' ');
+}
+
+/**
  * Why a routed domain was triggered (ADR-R9). Looks only at the rule's true leaves (`trace`):
  * - `alsoNeeded`: the only true leaves read a derived fact (Project Management by count);
  * - `toCheck`: every true answer leaf is an `unsure` answer;

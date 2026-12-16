@@ -720,14 +720,14 @@ describe('why a suggestion was dropped (staff log and history only)', () => {
     expect(logged).toHaveLength(1);
     const event = logged[0]!.event as { dropped?: number; droppedBy?: unknown; droppedQuestionIds?: string[] };
     expect(event.dropped).toBe(6);
-    expect(event.droppedBy).toEqual({ unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1, sponsorNotOnList: 0, instructionShaped: 0, copiedFromPast: 0, pastRef: 0 });
+    expect(event.droppedBy).toEqual({ unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1, sponsorNotOnList: 0, instructionShaped: 0, copiedFromPast: 0, pastRef: 0, unknownCriterion: 0, alreadyRouted: 0, blocked: 0, derived: 0, negated: 0, noEvidence: 0, inference: 0, duplicate: 0, overCap: 0, prerequisite: 0 });
     expect([...(event.droppedQuestionIds ?? [])].sort()).toEqual(['basics.beneficiaries', 'basics.phiDetail', 'basics.title', 'basics.usesAI', 'strat.problem']);
   });
 
   it('the staff-only ai.generated history detail carries the same; the submitter-visible job answer stays a total only', async () => {
     const { w, jobId } = await run();
     const staff = (await w.rt.deps.submissionReader.history(w.id, { staff: true })).items.find((e) => e.action === 'ai.generated');
-    expect(staff?.detail).toMatchObject({ dropped: 6, droppedBy: { unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1, sponsorNotOnList: 0, instructionShaped: 0, copiedFromPast: 0, pastRef: 0 } });
+    expect(staff?.detail).toMatchObject({ dropped: 6, droppedBy: { unknownKey: 1, shape: 1, value: 1, quote: 1, followUpHidden: 1, alreadyAnswered: 1, sponsorNotOnList: 0, instructionShaped: 0, copiedFromPast: 0, pastRef: 0, unknownCriterion: 0, alreadyRouted: 0, blocked: 0, derived: 0, negated: 0, noEvidence: 0, inference: 0, duplicate: 0, overCap: 0, prerequisite: 0 } });
     expect([...((staff?.detail?.['droppedQuestionIds'] as string[] | undefined) ?? [])].sort()).toEqual(['basics.beneficiaries', 'basics.phiDetail', 'basics.title', 'basics.usesAI', 'strat.problem']);
     const job = await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId } });
     expect(job.body).toMatchObject({ status: 'succeeded', suggestionCount: 1, dropped: 6 });
@@ -740,7 +740,7 @@ describe('why a suggestion was dropped (staff log and history only)', () => {
     await request(w);
     await w.rt.queue.idle();
     const event = w.rt.logger.events.find((e) => e.event.kind === 'aiJob')!.event as { droppedBy?: unknown; droppedQuestionIds?: string[] };
-    expect(event.droppedBy).toEqual({ unknownKey: 0, shape: 0, value: 0, quote: 0, followUpHidden: 0, alreadyAnswered: 0, sponsorNotOnList: 0, instructionShaped: 0, copiedFromPast: 0, pastRef: 0 });
+    expect(event.droppedBy).toEqual({ unknownKey: 0, shape: 0, value: 0, quote: 0, followUpHidden: 0, alreadyAnswered: 0, sponsorNotOnList: 0, instructionShaped: 0, copiedFromPast: 0, pastRef: 0, unknownCriterion: 0, alreadyRouted: 0, blocked: 0, derived: 0, negated: 0, noEvidence: 0, inference: 0, duplicate: 0, overCap: 0, prerequisite: 0 });
     expect(event.droppedQuestionIds).toEqual([]);
   });
 });

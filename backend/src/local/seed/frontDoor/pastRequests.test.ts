@@ -94,13 +94,18 @@ describe('past requests of the front-door seed (IR-A9)', () => {
     }
   });
 
-  it('P2 is signed by Security and Compliance and Architecture, and Legal has no review on it', async () => {
+  it('P2 is signed by Security, Compliance, Architecture and Legal (medication handling is a safety question, D-81)', async () => {
     const { deps } = await seeded();
     const { ws } = await pastOf(deps, 'P2');
     const signed = ws.domainReviews.filter((r) => r.status === 'signedOff').map((r) => r.domain);
-    expect(signed).toEqual(expect.arrayContaining(['security', 'compliance', 'architecture']));
-    expect(ws.domainReviews.some((r) => r.domain === 'legal')).toBe(false);
+    expect(signed).toEqual(expect.arrayContaining(['security', 'compliance', 'architecture', 'legal']));
     expect(ws.domainReviews.find((r) => r.domain === 'security')?.comment).toBeTruthy();
+  });
+
+  it('routes P3 and P4 on patient and personal information (D-80): P3 adds Legal because the reference lab sees it, P4 does not', () => {
+    expect(pastRequest('P3').routed).toEqual(['security', 'compliance', 'legal', 'architecture', 'data', 'applications', 'projectManagement']);
+    expect(pastRequest('P4').routed).toEqual(['security', 'compliance', 'data', 'ai', 'projectManagement']);
+    expect(pastRequest('P4').routed).not.toContain('legal');
   });
 
   it('P6 is withdrawn with nothing routed, P1 to P5 and P7 are decided', async () => {
@@ -127,7 +132,7 @@ describe('what the seed writes into the similar-request index (words only, no AI
     const p2 = await pastOf(deps, 'P2');
     const entry = entries.find((e) => e.id === p2.ws.id)!;
     expect(entry.access.domains).toContain('security');
-    expect(entry.access.domains).not.toContain('legal');
+    expect(entry.access.domains).toContain('legal');
     expect(entry.stage).toBe('decided');
   });
 

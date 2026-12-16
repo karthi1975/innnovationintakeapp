@@ -23,9 +23,10 @@ const NEEDS_NOTHING: Record<string, AnswerValue> = {
   'route.healthSystemValue': 'no',
   'route.insideOutsideOrMarket': 'unsure',
   'route.usesAI': 'no',
+  'route.safety': 'no',
   'route.effort': 'le80',
 };
-const DATA_AND_AI: Record<string, AnswerValue> = { ...NEEDS_NOTHING, 'route.nonPublicData': 'yes', 'route.usesAI': 'unsure' };
+const DATA_AND_AI: Record<string, AnswerValue> = { ...NEEDS_NOTHING, 'route.nonPublicData': 'yes', 'basics.involvesPHI': 'no', 'route.usesAI': 'unsure' };
 
 /** The check page of the IT request's first form, held by a small stateful wrapper, as the app holds it. */
 function Check({ initial }: { initial: Record<string, AnswerValue> }) {

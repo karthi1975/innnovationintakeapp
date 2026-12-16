@@ -21,6 +21,7 @@ import { createLocalServer, listen } from './server.ts';
 const cleanup: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   while (cleanup.length > 0) await cleanup.pop()!();
 });
@@ -190,5 +191,19 @@ describe('local wiring: a data reset reaches the running server', () => {
     await bootstrapDefinitions({ definitions: other, store: other }, { catalog: REQUEST_TYPE_CATALOG, definitions: { [changed.typeId]: changed } });
 
     expect(await helpOf()).toBe('Why we ask: this text is new after the reset.');
+  });
+});
+
+describe('the alternate model (ARCH ai-routing-adds ADR-RA13)', () => {
+  const build = () => buildLocalRuntime(loadLocalConfig({ LOCAL_DYNAMODB_ENDPOINT: 'http://127.0.0.1:8125' }), { table: new MemoryItemTable(), inner: guard().inner, envFile: '/no/such.env' });
+
+  it('is unset by default, so a task that asks for it has no model to use', () => {
+    vi.stubEnv('OPENAI_ALTERNATE_MODEL', '');
+    expect(build().deps.alternateModel).toBeUndefined();
+  });
+
+  it('is the configured OPENAI_ALTERNATE_MODEL when one is set', () => {
+    vi.stubEnv('OPENAI_ALTERNATE_MODEL', 'second-model-name');
+    expect(build().deps.alternateModel).toBe('second-model-name');
   });
 });

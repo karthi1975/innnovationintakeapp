@@ -15,6 +15,22 @@ export const MAX_ANSWER_CHECKS = 3;
 /** How many words before a cue phrase are searched for a negation word. */
 export const NEGATION_WINDOW = 5;
 
+/** Words that may stand between a cue phrase and a negator that follows it ("Patient data IS NOT used", "will never be"). */
+const AUXILIARIES: ReadonlySet<string> = new Set(['is', 'are', 'was', 'were', 'be', 'been', 'will', 'would', 'does', 'do', 'did', 'can', 'could', 'should', 'may', 'might', 'has', 'have', 'had']);
+
+/** True when a negator follows the phrase straight away, after at most two auxiliary words, in the same clause ("data is not used"). */
+function negatedAfter(words: readonly string[], from: number): boolean {
+  for (let i = from; i < words.length && i < from + 3; i++) {
+    const w = words[i]!;
+    if (NEGATORS.has(w)) return true;
+    if (!AUXILIARIES.has(w)) return false;
+  }
+  return false;
+}
+
+/** Stands for a clause boundary (comma, semicolon, colon, brackets, "but", "however") in the word list; never part of a phrase. */
+const CLAUSE_BREAK = 'xclausebreakx';
+
 export interface AnswerCheck {
   /** The routing question the requester answered. */
   readonly questionId: QuestionId;
@@ -28,7 +44,10 @@ export interface AnswerCheck {
   readonly quote: string;
   /** The text question the quote comes from. */
   readonly sourceQuestionId: QuestionId;
-  /** True when a negation word ("no", "not", "never", "without", ...) stands just before the phrase in the same sentence. */
+  /**
+   * Always false for a check the word layer raises: a phrase inside a negated clause ("no", "not", "never", "without", ... just before it,
+   * or right after it in the same clause) raises nothing (QA M1). Kept so records and screens written before that still read.
+   */
   readonly negatedNearby: boolean;
 }
 
@@ -85,10 +104,14 @@ export function splitSentences(text: string): string[] {
 interface Stemmed { readonly stem: string; readonly wordIndex: number }
 
 function sentenceWords(sentence: string): { words: string[]; tokens: Stemmed[] } {
-  const words = normalize(sentence).replace(/n't\b/g, ' not').split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '');
+  const words = normalize(sentence)
+    .replace(/n't\b/g, ' not')
+    .replace(/[,;:()]|\b(?:but|however|although|though)\b/g, ` ${CLAUSE_BREAK} `)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w !== '');
   const tokens: Stemmed[] = [];
   words.forEach((w, wordIndex) => {
-    if (!STOPWORDS.has(w)) tokens.push({ stem: stem(w), wordIndex });
+    if (w !== CLAUSE_BREAK && !STOPWORDS.has(w)) tokens.push({ stem: stem(w), wordIndex });
   });
   return { words, tokens };
 }
@@ -103,13 +126,40 @@ function matchInSentence(sentence: string, phrases: readonly { phrase: string; s
     for (let i = 0; i + stems.length <= tokens.length; i++) {
       if (!stems.every((s, k) => tokens[i + k]!.stem === s)) continue;
       const start = tokens[i]!.wordIndex;
-      const before = words.slice(Math.max(0, start - NEGATION_WINDOW), start);
-      const negated = before.some((w) => NEGATORS.has(w));
+      const end = tokens[i + stems.length - 1]!.wordIndex;
+      // The words of the same clause: up to NEGATION_WINDOW before the phrase and NEGATION_WINDOW_AFTER after it.
+      let from = start;
+      while (from > 0 && start - from < NEGATION_WINDOW && words[from - 1] !== CLAUSE_BREAK) from--;
+      const negated = words.slice(from, start).some((w) => NEGATORS.has(w)) || negatedAfter(words, end + 1);
       if (!best || stems.length > best.length) best = { phrase, length: stems.length, negated };
       break;
     }
   }
   return best;
+}
+
+/**
+ * The first of `terms` (plain words or phrases, matched whole-word and case-insensitive, plural -s ignored) that `sentence` holds outside a
+ * negated clause, by the same negation rule as the checks above ("no", "not", "never", "without"... just before it or right after it).
+ * Undefined when none does. Used for the evidence terms of a criterion (`DomainCriterion.evidenceTerms`).
+ */
+export function unnegatedTermIn(sentence: string, terms: readonly string[]): string | undefined {
+  const { words, tokens } = sentenceWords(sentence);
+  for (const term of terms) {
+    const stems = tokenize(term);
+    if (stems.length === 0) continue;
+    // Every occurrence is judged: one outside a negated clause is enough.
+    for (let i = 0; i + stems.length <= tokens.length; i++) {
+      if (!stems.every((s, k) => tokens[i + k]!.stem === s)) continue;
+      const start = tokens[i]!.wordIndex;
+      const end = tokens[i + stems.length - 1]!.wordIndex;
+      let from = start;
+      while (from > 0 && start - from < NEGATION_WINDOW && words[from - 1] !== CLAUSE_BREAK) from--;
+      const negated = words.slice(from, start).some((w) => NEGATORS.has(w)) || negatedAfter(words, end + 1);
+      if (!negated) return term;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -143,10 +193,11 @@ export function answerChecks(
       .filter((p) => p.stems.length > 0);
     for (const s of sentences) {
       const hit = matchInSentence(s.quote, phrases);
-      if (!hit) continue;
+      // A phrase in a negated clause says the thing will not happen: it is no sign that the answer is wrong (QA M1).
+      if (!hit || hit.negated) continue;
       out.push({
         questionId: q.id, answer, suggested: cues.suggests, phrase: hit.phrase,
-        quote: s.quote, sourceQuestionId: s.questionId, negatedNearby: hit.negated,
+        quote: s.quote, sourceQuestionId: s.questionId, negatedNearby: false,
       });
       break;
     }

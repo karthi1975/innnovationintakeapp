@@ -9,7 +9,8 @@ import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, loadSubmission, toAggregate } from '../submissions/access.ts';
 import type { WorkspaceDeps } from './deps.ts';
 import { buildRoutingPreview, flagView } from './preview.ts';
-import { buildConfirmation, confirmationState, currentRouting } from './routingState.ts';
+import { withAiBlocked } from './routingChange.ts';
+import { buildConfirmation, confirmationState, currentRouting, publishAfterConfirmedChange } from './routingState.ts';
 
 /** A reviewer of a routed domain tells the BA the request does not belong with them. Hidden from the submitter until resolved. */
 export async function raiseMisrouteFlag(deps: WorkspaceDeps, actor: AuthContext, id: string, domain: DomainId, input: { reason: string }): Promise<MisrouteFlagView> {
@@ -79,19 +80,24 @@ export async function resolveMisrouteFlag(deps: WorkspaceDeps, actor: AuthContex
   const decision = { routed: false, reason, by: actor.name, at: now };
   const key = rule?.mode === 'manual' ? 'manualDecisions' : 'overrides';
   const wasConfirmed = confirmationState(def, ws).state === 'confirmed';
-  let next: WorkflowSubmission = { ...ws, [key]: { ...(ws[key] ?? {}), [flag.domain]: decision }, updatedAt: now };
+  // The domain is also blocked for AI in this same write: it never adds it again (ADR-RA10).
+  let next: WorkflowSubmission = withAiBlocked({ ...ws, [key]: { ...(ws[key] ?? {}), [flag.domain]: decision }, updatedAt: now }, flag.domain);
   const routing = currentRouting(def, next);
-  // The submitter sees routing only as last confirmed (D-24). When it is confirmed, the new result is the confirmed one;
-  // otherwise only the removed domain's entry changes and every other entry stays as last stored (never an unconfirmed draft).
-  const removedEntry = routing.results.find((r) => r.domain === flag.domain);
-  const stored = ws.routing?.results ?? [];
-  const published = wasConfirmed
-    ? routing.results
-    : !removedEntry
-      ? stored
-      : stored.some((r) => r.domain === flag.domain)
-        ? stored.map((r) => (r.domain === flag.domain ? removedEntry : r))
-        : [...stored, removedEntry];
+  // The submitter sees routing only as last confirmed (D-24). When it is confirmed, the new result is the confirmed one; otherwise the removed
+  // domain and every domain its removal moves by count (Project Management) are refreshed together, and nothing else (never an unconfirmed draft).
+  const published = wasConfirmed ? routing.results : publishAfterConfirmedChange(def, next, [flag.domain]);
+  // The requester's own history says the domain was removed: no reason and no name of who removed it (the staff entry above keeps both).
+  const removedEvent: HistoryEvent = {
+    id: deps.ids.ulid(),
+    submissionId: ws.id,
+    typeId: ws.typeId,
+    at: now,
+    actor: { oid: actor.oid, name: actor.name },
+    action: 'routing.removed',
+    domain: flag.domain,
+    visibility: 'all',
+    detail: { identityVisibleToSubmitter: false },
+  };
   next = {
     ...next,
     routing: { ...(next.routing?.checkKept ? { checkKept: next.routing.checkKept } : {}), results: published, computedAt: now },
@@ -100,7 +106,7 @@ export async function resolveMisrouteFlag(deps: WorkspaceDeps, actor: AuthContex
     // The BA's own resolution keeps a confirmed routing confirmed; it never confirms other pending changes.
     ...(wasConfirmed ? { extra: { ...next.extra, routingConfirmation: buildConfirmation(def, next, { oid: actor.oid, name: actor.name }, now) } } : {}),
   };
-  const committed = await deps.submissionWriter.commit(toAggregate(next), ws.version, [event], [{ flag: resolved, expectedVersion: flag.version }]);
+  const committed = await deps.submissionWriter.commit(toAggregate(next), ws.version, [event, removedEvent], [{ flag: resolved, expectedVersion: flag.version }]);
   const saved: MisrouteFlagRecord = { ...resolved, version: flag.version + 1 };
   return {
     version: committed.version,

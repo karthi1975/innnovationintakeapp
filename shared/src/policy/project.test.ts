@@ -156,6 +156,21 @@ describe('Submitter projection: shown', () => {
     expect(Object.keys(view.routing[0]!).sort()).toEqual(['domain', 'label', 'reason', 'routed']);
   });
 
+  it('an AI-added domain carries the fixed reason and the quotes only; never the AI sentence, criterion, confidence or job (D-81)', () => {
+    const ai = { jobId: 'HIDE-JOB', criterionId: 'HIDE-CRIT-ID', criterionText: 'HIDE-CRIT-TEXT', evidence: [{ quote: 'SHOW-QUOTE-1', sourceQuestionId: 'q', sourceLabel: 'HIDE-SRC-LABEL' }, { quote: 'SHOW-QUOTE-2', sourceQuestionId: 'q', sourceLabel: 'HIDE-SRC-LABEL' }], inference: 'HIDE-INFERENCE', confidence: 'strong' as const };
+    const sub = rich({ routing: { computedAt: AT, results: [result('data', 'Data', { finalReason: 'HIDE-ENGINE-TEXT', override: { routed: true, reason: 'HIDE-OVERRIDE-REASON', by: 'AI assistant', source: 'ai', ai } })] } });
+    const v = project(sub);
+    expect(v.routing).toEqual([{ domain: 'data', label: 'Data', routed: true, reason: 'Added automatically by AI.', addedByAi: true, quotes: ['SHOW-QUOTE-1', 'SHOW-QUOTE-2'] }]);
+    expect(JSON.stringify(v)).not.toMatch(/HIDE-(JOB|CRIT|INFERENCE|SRC|ENGINE|OVERRIDE)|confidence|strong/);
+  });
+
+  it('the history label of an AI add names the domain and carries no detail', () => {
+    const v = projectForSubmitter(def, owner, { submission: rich(), history: [ev({ id: 'ai1', action: 'routing.aiAdded', domain: 'security', actor: person('AI assistant'), detail: { criterionId: 'HIDE-CRIT', confidence: 'plain' } })], attachments: [] });
+    if (!v.ok) throw new Error('not ok');
+    expect(v.view.history[0]).toMatchObject({ label: 'IT domain added automatically by AI: Security' });
+    expect(JSON.stringify(v.view.history)).not.toMatch(/HIDE-CRIT|confidence/);
+  });
+
   it('infected files are shown as blocked and never downloadable; uploads in progress are not listed', () => {
     const blocked = view.attachments.find((a) => a.id === 'a2')!;
     expect(blocked).toMatchObject({ blocked: true, downloadable: false, status: 'infected' });

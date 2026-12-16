@@ -3,12 +3,13 @@
 import type { DismissKeptCheckResponse, KeptCheckView } from '@intake/shared/api/workspace';
 import type { Definition, DomainId, Question } from '@intake/shared/definitions/types';
 import { answerChecks } from '@intake/shared/engine/checks/index';
-import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import type { CheckKept, WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { DomainError, notFound } from '../../http/domainError.ts';
 import { authorize, loadSubmission, toAggregate } from '../submissions/access.ts';
 import type { WorkspaceDeps } from './deps.ts';
 import { buildRoutingPreview } from './preview.ts';
+import { currentRouting } from './routingState.ts';
 
 const titleCase = (id: string): string => (id === '' ? id : id.charAt(0).toUpperCase() + id.slice(1));
 
@@ -35,6 +36,31 @@ function domainsToAdd(def: Definition, ws: WorkflowSubmission, actor: AuthContex
       const row = rows.find((x) => x.domain === r.domain);
       return row !== undefined && row.routed === false ? [{ id: r.domain, label: row.label }] : [];
     });
+}
+
+/** As `domainsToAdd`, from the routing engine alone (no actor): the domains whose rule reads the question and that are not routed. */
+function domainsNotRouted(def: Definition, ws: WorkflowSubmission, questionId: string): DomainId[] {
+  const results = currentRouting(def, ws).results;
+  return def.routing.rules.filter((r) => r.mode === 'computed' && readsQuestion(r.when, questionId)).flatMap((r) => (results.find((x) => x.domain === r.domain)?.final === false ? [r.domain] : []));
+}
+
+/**
+ * An automatic add closes a kept check it answers (ARCH ai-routing-adds 6.1): an open kept check whose "Add <Domain>" list held one of
+ * the `added` domains and is empty once they are routed. A kept check the add did not touch, or only part-answered, stays. Closing sets
+ * `closedByAi` and `dismissedAt`, so every reader of open kept checks already skips it. Pure: the caller writes it.
+ */
+export function closeKeptChecksAnsweredBy(def: Definition, before: WorkflowSubmission, after: WorkflowSubmission, added: readonly DomainId[], now: string): { checkKept: CheckKept[]; closed: { questionId: string; domain: DomainId }[] } | undefined {
+  const kept = before.routing?.checkKept;
+  if (!kept || kept.every((k) => k.dismissedAt !== undefined)) return undefined;
+  const closed: { questionId: string; domain: DomainId }[] = [];
+  const checkKept = kept.map((k) => {
+    if (k.dismissedAt !== undefined) return k;
+    const hit = domainsNotRouted(def, before, k.questionId).find((d) => added.includes(d));
+    if (hit === undefined || domainsNotRouted(def, after, k.questionId).length > 0) return k;
+    closed.push({ questionId: k.questionId, domain: hit });
+    return { ...k, dismissedAt: now, closedByAi: { domain: hit, at: now } };
+  });
+  return closed.length > 0 ? { checkKept, closed } : undefined;
 }
 
 /** How many kept checks on a request's stored `extra.routing` the coordinator has not dismissed. */

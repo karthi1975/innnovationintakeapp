@@ -564,10 +564,11 @@ describe('IntakeForm: the requester\'s routing summary for the IT request, throu
     'route.agreement': 'no',
     'route.newDesign': 'no',
     'route.nonPublicData': 'yes',
-    'basics.involvesPHI': false,
+    'basics.involvesPHI': 'no',
     'route.application': 'no',
     'route.newProduct': 'no',
     'route.usesAI': 'unsure',
+    'route.safety': 'no',
     'route.effort': 'le80',
   };
 
@@ -666,6 +667,7 @@ describe('IntakeForm: check these answers before sending (C2, S-A1)', () => {
     'route.healthSystemValue': 'no',
     'route.insideOutsideOrMarket': 'unsure',
     'route.usesAI': 'no',
+    'route.safety': 'no',
     'route.effort': 'le80',
   };
   const AI_QUESTION = 'Will the solution use artificial intelligence or machine learning?';

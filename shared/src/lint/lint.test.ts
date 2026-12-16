@@ -3,6 +3,7 @@ import type { Definition } from '../definitions/types.ts';
 import { LINT_RULE_IDS, lintDefinition, type LintOptions, type LintRuleId } from './index.ts';
 import { doorCases } from './doorFixtures.ts';
 import { retrievalCases } from './retrievalFixtures.ts';
+import { routingAddsCases, withValidAdds } from './routingAddsFixtures.ts';
 import { minimalDefinition } from './minimalDefinition.ts';
 
 type Mutation = (d: Definition) => void;
@@ -138,6 +139,7 @@ const cases: Case[] = [
   },
   { rule: 'id-like-label', mutate: (d) => void (q(d, 'q.cost').label = 'fact.hasAgreement') },
   { rule: 'question-not-in-view', mutate: (d) => void (d.views[1]!.questionIds = ['q.flag', 'q.fact']) },
+  { rule: 'routing-adds-evidence-unused', mutate: (d) => { withValidAdds(d); d.routing.criteria![0]!.evidenceTerms = ['patient']; } },
   { rule: 'sample-rubric', mutate: () => undefined, options: () => ({ deployed: true }) },
 ];
 
@@ -150,6 +152,18 @@ describe('lintDefinition', () => {
     const d = minimalDefinition();
     withDescribe(d, { describeFrom: 'q.detail' });
     expect(lintDefinition(d)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it('accepts a yes/no-with-description carry from a single-choice source, and still refuses a text source (ARCH-ai-routing-adds §2A.2)', () => {
+    const d = minimalDefinition();
+    withDescribe(d, {});
+    const flag = q(d, 'q.flag');
+    flag.type = 'singleChoice';
+    flag.options = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }, { id: 'unsure', label: 'Unsure' }];
+    expect(lintDefinition(d, { runRoutingExamples: () => [] }).errors.filter((e) => e.rule === 'carry-forward-incompatible')).toEqual([]);
+    flag.type = 'shortText';
+    delete flag.options;
+    expect(lintDefinition(d, { runRoutingExamples: () => [] }).errors.some((e) => e.rule === 'carry-forward-incompatible')).toBe(true);
   });
 
   it('accepts page labels and notes keyed by page groups of the view', () => {
@@ -183,7 +197,7 @@ describe('lintDefinition', () => {
   });
 
   it('has a failing fixture for every rule id', () => {
-    const covered = new Set([...cases, ...doorCases, ...retrievalCases].map((c) => c.rule));
+    const covered = new Set([...cases, ...doorCases, ...retrievalCases, ...routingAddsCases].map((c) => c.rule));
     expect(LINT_RULE_IDS.filter((r) => !covered.has(r))).toEqual([]);
   });
 

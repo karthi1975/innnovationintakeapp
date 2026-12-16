@@ -37,6 +37,7 @@ const IT = {
   'route.healthSystemValue': 'no',
   'route.insideOutsideOrMarket': 'unsure',
   'route.usesAI': 'no',
+  'route.safety': 'no',
   'route.effort': 'le80',
 };
 // No cue phrase here, so only the AI can raise a check on this question.

@@ -92,6 +92,25 @@ export function runAiRepositoryContract(name: string, make: () => Promise<Env>):
       expect(await jobs.acquireLock(SUB, 'prefill', undefined, 600, 1800, 'C')).toBe(true);
     });
 
+    it('lockOwner names the job that holds an unexpired lock, and nobody once it is released or expired', async () => {
+      expect(await jobs.lockOwner(SUB, 'routingAdds', undefined, 1000)).toBeNull();
+      expect(await jobs.acquireLock(SUB, 'routingAdds', undefined, 600, 1000, 'J-A')).toBe(true);
+      expect(await jobs.lockOwner(SUB, 'routingAdds', undefined, 1100)).toBe('J-A');
+      expect(await jobs.lockOwner(SUB, 'routingAdds', undefined, 1000 + 599)).toBe('J-A');
+      // the same rule as acquireLock: expired at the stored time, whether or not the table has deleted the item
+      expect(await jobs.lockOwner(SUB, 'routingAdds', undefined, 1000 + 600)).toBeNull();
+      // another task or domain is another lock
+      expect(await jobs.lockOwner(SUB, 'prefill', undefined, 1100)).toBeNull();
+      expect(await jobs.acquireLock(SUB, 'domainScore', 'legal', 600, 1000, 'J-B')).toBe(true);
+      expect(await jobs.lockOwner(SUB, 'domainScore', 'legal', 1100)).toBe('J-B');
+      expect(await jobs.lockOwner(SUB, 'domainScore', 'security', 1100)).toBeNull();
+      await jobs.releaseLock(SUB, 'routingAdds', undefined, 'J-A');
+      expect(await jobs.lockOwner(SUB, 'routingAdds', undefined, 1100)).toBeNull();
+      // a lock another job took after expiry names the new owner
+      expect(await jobs.acquireLock(SUB, 'routingAdds', undefined, 600, 2000, 'J-C')).toBe(true);
+      expect(await jobs.lockOwner(SUB, 'routingAdds', undefined, 2100)).toBe('J-C');
+    });
+
     it('lock: of concurrent callers exactly one wins', async () => {
       const results = await Promise.all(Array.from({ length: 6 }, () => jobs.acquireLock(SUB, 'prefill', undefined, 600, 5000, 'A')));
       expect(results.filter(Boolean)).toHaveLength(1);

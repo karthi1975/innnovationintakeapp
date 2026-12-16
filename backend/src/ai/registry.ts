@@ -10,3 +10,8 @@ export const STAFF_TASKS: readonly AiTaskKind[] = ['domainScore', 'committeeSumm
 export const isStaffTask = (kind: AiTaskKind): boolean => STAFF_TASKS.includes(kind);
 
 export const isImplemented = (kind: AiTaskKind): boolean => IMPLEMENTED_TASKS.includes(kind);
+
+/** Kinds only the system queues (after a transition). Never started through the API, whatever the role (ADR-RA9). */
+export const SYSTEM_QUEUED_TASKS: readonly AiTaskKind[] = ['routingAdds'];
+
+export const isSystemQueued = (kind: AiTaskKind): boolean => SYSTEM_QUEUED_TASKS.includes(kind);

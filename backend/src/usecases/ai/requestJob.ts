@@ -2,7 +2,7 @@
 import { MAX_NARRATIVE_LENGTH, type RequestAiJobRequest, type RequestAiJobResponse } from '@intake/shared/api/ai';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
-import { isImplemented, isStaffTask } from '../../ai/registry.ts';
+import { isImplemented, isStaffTask, isSystemQueued } from '../../ai/registry.ts';
 import { descriptionTexts } from '@intake/shared/engine/checks/index';
 import { isChecksTask } from '../../ai/tasks/aiChecks.ts';
 import { NARRATIVE_QUESTION_ID } from '../../ai/tasks/prefill.ts';
@@ -13,8 +13,10 @@ import { requestStaffTask } from './staffTask.ts';
 import { startAiJob } from './startJob.ts';
 
 export async function requestAiJob(deps: AiDeps, actor: AuthContext, id: string, input: RequestAiJobRequest): Promise<RequestAiJobResponse> {
-  const { ws, def } = await loadSubmission(deps, id);
   const { task } = input;
+  // A kind only the system queues is refused first, before any other check, for every caller (ADR-RA9). Nothing is queued or locked.
+  if (isSystemQueued(task)) throw invalid('That kind of AI help cannot be asked for.', { task: ['That kind of AI help cannot be asked for.'] });
+  const { ws, def } = await loadSubmission(deps, id);
   // A door draft is asked for from its own door route, which knows the requirement.
   if (task === 'doorDraft') throw invalid('Ask for a draft from the IT domain requirement itself.', { task: ['Ask for a draft from the IT domain requirement itself.'] });
 

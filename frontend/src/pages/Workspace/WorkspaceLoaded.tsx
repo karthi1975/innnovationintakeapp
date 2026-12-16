@@ -510,6 +510,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           <AppRoutingPanel
             addRequest={addRequest}
             routing={routing}
+            aiCheck={view.aiRoutingCheck}
             requestName={requestName}
             flaggedDomains={new Set(openFlags.map((f) => f.domain))}
             describeError={describeError}

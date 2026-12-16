@@ -71,6 +71,8 @@ export interface HandlerDeps {
   llm: LlmClient;
   /** Structured-output mode, chosen by configuration (ADR-8), never switched at run time. */
   aiResponseFormat: 'json_schema' | 'json_object';
+  /** The second configured model (OPENAI_ALTERNATE_MODEL), for a task whose `modelSetting` is `alternate`. Absent = none. */
+  alternateModel?: string;
   /** The approved-sponsor list and the intake contact (ARCH-approved-sponsors 3.1): reference data for the whole app. */
   sponsors: SponsorStore;
   settings: SettingsStore;

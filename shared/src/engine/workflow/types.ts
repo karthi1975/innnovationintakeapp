@@ -128,6 +128,8 @@ export interface CheckKept {
   quote?: string;
   /** Set when the intake coordinator has dismissed the item; the record stays. */
   dismissedAt?: IsoTimestamp;
+  /** Set when an automatic AI add closed it (ARCH ai-routing-adds 6.1); `dismissedAt` is set with it. Staff only. */
+  closedByAi?: { domain: DomainId; at: IsoTimestamp };
 }
 
 export interface RoutingSnapshot {

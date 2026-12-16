@@ -17,6 +17,7 @@
     "ai:eval-checks": "tsx scripts/ai-eval-checks.ts",
     "ai:eval-brief": "tsx scripts/ai-eval-brief.ts",
     "ai:eval-summary": "tsx scripts/ai-eval-summary.ts",
+    "ai:eval-routing-adds": "tsx scripts/ai-eval-routing-adds.ts",
     "ai:eval-similar": "tsx scripts/ai-eval-similar.ts"
   },
   "dependencies": {

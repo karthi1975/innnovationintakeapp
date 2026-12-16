@@ -28,6 +28,7 @@ export function AppPeerSignOffs({ peers, empty = 'No other IT domain is reviewin
           <span className={styles.head}>
             <span className={styles.name}>{p.label}</span>
             <AppBadge variant={REVIEW_STATUS[p.status].variant}>{REVIEW_STATUS[p.status].word}</AppBadge>
+            {p.addedByAi ? <AppBadge variant="info">Added by AI</AppBadge> : null}
           </span>
           {p.reviewer ? <p className={styles.text}>{`${p.reviewer}${whenText(p.signedOffAt) ? `, ${whenText(p.signedOffAt)}` : ''}`}</p> : null}
           {p.comment ? <p className={styles.text}>{`“${p.comment}”`}</p> : null}

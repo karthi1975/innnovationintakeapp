@@ -1,3 +1,4 @@
+import { AI_DROP_REASONS } from '@intake/shared/ports/logger';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SecretProvider } from '@intake/shared/ports/index';
 import { OpenAiHipaaClient } from '../../src/adapters/openai/OpenAiHipaaClient.ts';
@@ -63,7 +64,7 @@ describe('no prompt, narrative, response or key text in logs', () => {
     const event = w.rt.logger.events.find((e) => e.event.kind === 'aiJob')!.event as { dropped?: number; droppedBy?: Record<string, unknown>; droppedQuestionIds?: string[] };
     expect(event.dropped).toBe(6);
     expect(Object.values(event.droppedBy ?? {}).every((n) => typeof n === 'number')).toBe(true);
-    expect(Object.keys(event.droppedBy ?? {}).sort()).toEqual(['alreadyAnswered', 'copiedFromPast', 'followUpHidden', 'instructionShaped', 'pastRef', 'quote', 'shape', 'sponsorNotOnList', 'unknownKey', 'value']);
+    expect(Object.keys(event.droppedBy ?? {}).sort()).toEqual([...AI_DROP_REASONS].sort());
     for (const id of event.droppedQuestionIds ?? []) expect(id).toMatch(/^(basics|strat)\.[A-Za-z]+$/);
     const history = (await w.rt.deps.submissionReader.history(w.id, { staff: true })).items.filter((e) => e.action === 'ai.generated');
     const job = await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId: r.body.jobId } });

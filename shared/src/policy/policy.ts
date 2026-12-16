@@ -246,6 +246,9 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
       return [staff ? ok : undefined, reviewer(ctx.domain) ? ok : undefined];
     case 'rebuildIndex':
       return [admin ? ok : undefined];
+    case 'aiRoutingAdds':
+      // No person holds this action (ADR-RA3, ADR-RA9): the system job passes its own gate, never `can()`.
+      return [];
     case 'moveDefinitionVersion':
       return [admin ? (blank(ctx.reason) ? stop('REASON_REQUIRED', 'Say why you are moving this request to another version.') : ok) : undefined];
   }

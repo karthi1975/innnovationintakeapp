@@ -8,6 +8,8 @@ import { DomainError } from './domainError.ts';
 import { ok } from './responses.ts';
 import type { ManifestEntry } from './routes.manifest.ts';
 import { defineRoute, type HttpEvent } from './types.ts';
+import { MockAuthenticator, PERSONA_HEADER } from '../local/auth.ts';
+import { PERSONAS as LOCAL_PERSONAS, PAST_REQUESTER } from '../local/personas.ts';
 
 const person = (roles: string[]): AuthContext => ({ oid: `o-${roles.join('-')}`, email: 'p@example.test', name: 'P', roles });
 const PEOPLE = { sub: person(['submitter']), ba: person(['ba']), admin: person(['admin']) };
@@ -139,5 +141,42 @@ describe('toHandler pipeline', () => {
     const rt = await buildTestDeps({ people: PEOPLE });
     expect(() => toHandler(echo, rt.deps, entry({ id: 'other.route' }))).toThrow(/does not match/);
     expect(() => toHandler(echo, rt.deps)).toThrow(/not in the manifest/);
+  });
+});
+
+describe('toHandler refuses the system actor at the edge (ADR-RA3)', () => {
+  const sysPeople = { sys: { oid: 'system:ai', email: 's@example.test', name: 'AI assistant', roles: ['ba', 'admin'] } satisfies AuthContext, other: person(['system:x'].length ? ['admin'] : []), sys2: { ...person(['admin']), oid: 'system:anything' } };
+  const read = defineRoute({ id: 'test.read', run: async () => ok({ ran: true }) });
+
+  it('answers 401 on a write route and never runs it, even with staff roles', async () => {
+    const rt = await buildTestDeps({ people: sysPeople });
+    let ran = false;
+    const route = defineRoute({ id: 'test.route', run: async () => { ran = true; return ok({}); } });
+    const call = toHandler(route, rt.deps, entry());
+    for (const user of ['sys', 'sys2']) {
+      const r = await call(event(user));
+      expect(r.statusCode, user).toBe(401);
+    }
+    expect(ran).toBe(false);
+    expect((await call(event('other'))).statusCode).toBe(200);
+  });
+
+  it('answers 401 on a read route, before the role gate and the shared policy', async () => {
+    const rt = await buildTestDeps({ people: sysPeople });
+    const call = toHandler(read, rt.deps, entry({ id: 'test.read', method: 'GET', access: 'read', auth: ['admin'], authorize: 'pipeline' }));
+    expect((await call(event('sys', { httpMethod: 'GET' }))).statusCode).toBe(401);
+    expect((await call(event('other', { httpMethod: 'GET' }))).statusCode).toBe(200);
+  });
+
+  it('answers 401 when the local persona header leads to a system: oid, and no seeded persona has one', async () => {
+    const rt = await buildTestDeps();
+    const mock = new MockAuthenticator();
+    const posing = { authenticate: async (req: Parameters<MockAuthenticator['authenticate']>[0]) => { const a = await mock.authenticate(req); return a ? { ...a, oid: 'system:ai' } : null; } };
+    const hdr = { [PERSONA_HEADER]: 'sam-ortiz' };
+    const real = toHandler(read, rt.deps, entry({ id: 'test.read', method: 'GET', access: 'read' }));
+    const posed = toHandler(read, { ...rt.deps, authenticator: posing }, entry({ id: 'test.read', method: 'GET', access: 'read' }));
+    expect((await real({ ...event(undefined), httpMethod: 'GET', headers: hdr })).statusCode).toBe(200);
+    expect((await posed({ ...event(undefined), httpMethod: 'GET', headers: hdr })).statusCode).toBe(401);
+    for (const p of [...LOCAL_PERSONAS, PAST_REQUESTER]) expect(p.auth.oid.startsWith('system:'), p.id).toBe(false);
   });
 });

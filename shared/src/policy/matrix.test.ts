@@ -41,6 +41,7 @@ const TABLE: [PolicyAction, Mark[]][] = [
   ['dashboard', ['401', '403', '403', 'Y', 'Y', 'Y', 'Y']],
   ['editDefinition', ['401', '403', '403', '403', '403', '403', 'Y']],
   ['moveDefinitionVersion', ['401', '403', '403', '403', '403', '403', 'Y*']],
+  ['aiRoutingAdds', ['401', '403', '403', '403', '403', '403', '403']],
   // Similar past requests (ARCH-ai-assistance section 5); appended because the matrix lists them after the door and sponsor rows.
   ['similarRequests', ['401', '403', '403', 'Y', '403', '403', 'Y']],
   ['similarForDomain', ['401', '403', '403', 'Y', 'Y*', '403', 'Y']],
@@ -274,4 +275,17 @@ describe('Approved sponsors rows (ARCH-approved-sponsors 3.2)', () => {
       });
     }
   }
+});
+
+describe('aiRoutingAdds: the automatic add that no person holds (ADR-RA3, ADR-RA9)', () => {
+  it('is refused for every persona, whatever the context', () => {
+    for (const persona of PERSONAS) {
+      const d = can('aiRoutingAdds', ACTORS[persona], scenario('aiRoutingAdds', persona));
+      expect(d.allowed, persona).toBe(false);
+    }
+  });
+  it('is refused for a caller whose oid is system:ai and roles claim staff', () => {
+    const sys: AuthContext = { oid: 'system:ai', email: 's@example.test', name: 'AI assistant', roles: ['ba', 'admin'] };
+    expect(can('aiRoutingAdds', sys, scenario('aiRoutingAdds', 'admin')).allowed).toBe(false);
+  });
 });

@@ -18,7 +18,7 @@ const sam = person('sam-ortiz');
 const bea = person('bea-lin');
 
 // "patient" is a cue of the nonpublic-data question; the answer given is No.
-const TEXT = 'Nurses cannot see patient data when they plan the day.';
+const TEXT = 'Nurses see patient data when they plan the day.';
 const NONPUBLIC = 'route.nonPublicData';
 
 async function ready(extra: Record<string, unknown> = {}, text: string | null = TEXT) {
@@ -85,7 +85,7 @@ describe('submit with checks before Send', () => {
   });
 
   it('a check that no longer exists needs nothing: the requester changed the answer, or the text no longer mentions the phrase', async () => {
-    const changed = await ready({ [NONPUBLIC]: 'yes', 'basics.involvesPHI': false });
+    const changed = await ready({ [NONPUBLIC]: 'yes', 'basics.involvesPHI': 'no' });
     const a = await runTransition(changed.rt.deps, sam, changed.id, { transitionId: 'submit', expectedVersion: changed.version });
     expect(a.toStage).toBe('domainReview');
     expect(((await changed.rt.deps.submissionReader.load(changed.id))!.extra['routing'] as { checkKept?: unknown }).checkKept).toBeUndefined();

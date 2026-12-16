@@ -127,6 +127,7 @@ describe('round1 (Part A, Part B and their follow-ups)', () => {
       'route.newDesign',
       'route.nonPublicData',
       'basics.involvesPHI',
+      'route.outsideParty',
       'basics.phiDetail',
       'route.application',
       'route.applicationKinds',
@@ -135,6 +136,7 @@ describe('round1 (Part A, Part B and their follow-ups)', () => {
       'route.insideOutsideOrMarket',
       'route.usesAI',
       'basics.aiPurpose',
+      'route.safety',
       'route.effort',
     ]);
   });
@@ -205,7 +207,12 @@ describe('round1 (Part A, Part B and their follow-ups)', () => {
       ['basics.aiPurpose', ROUTE.usesAI],
     ];
     for (const [child, parent] of shownOnlyAfter) expect(JSON.stringify(question(child)?.visibleWhen), child).toContain(`"${parent}"`);
-    expect(question('basics.phiDetail')?.visibleWhen).toMatchObject({ isTrue: { answer: 'basics.involvesPHI' } });
+    // Patient or personal information is a yes / no / unsure question; the follow-ups show on Yes or Unsure (ARCH-ai-routing-adds §2A.2).
+    expect(question('basics.involvesPHI')).toMatchObject({ type: 'singleChoice', required: true });
+    expect(question('basics.involvesPHI')?.options?.map((o) => o.id)).toEqual(['yes', 'no', 'unsure']);
+    for (const child of ['basics.phiDetail', ROUTE.outsideParty]) {
+      expect(question(child)?.visibleWhen, child).toMatchObject({ in: [{ answer: 'basics.involvesPHI' }, ['yes', 'unsure']] });
+    }
     expect(question(ROUTE.existingService)?.visibleWhen).toBeUndefined();
   });
 
@@ -213,6 +220,51 @@ describe('round1 (Part A, Part B and their follow-ups)', () => {
     expect(def.aiTasks).toEqual([]);
     expect(def.rubrics).toEqual([]);
     expect(def.routing.rules.some((r) => r.mode === 'manual')).toBe(false);
+  });
+});
+
+describe('patient and personal information, outside party and safety questions (ARCH-ai-routing-adds §2A.2)', () => {
+  const q = (id: string) => def.questions.find((x) => x.id === id);
+  const ids = view('round1')?.questionIds ?? [];
+
+  it('asks the patient and personal information question in the new words, with an Unsure option and one line of help', () => {
+    expect(q('basics.involvesPHI')).toMatchObject({
+      label: 'Will it use patient health information or other personal information about people?',
+      caption: 'Examples: patient records, names with dates of birth, home addresses, phone numbers, staff or student ID numbers.',
+      help: 'Why we ask: patient and personal information is always reviewed by Data, Security and Compliance.',
+    });
+    expect(q('basics.phiDetail')?.label).toBe('What patient or personal information would it use, and who would see it?');
+    expect(q('basics.phiDetail')?.caption).toContain('Do not enter actual patient details');
+    expect(q('basics.phiDetail')?.visibleWhen).toMatchObject({ in: [{ answer: 'basics.involvesPHI' }, ['yes', 'unsure']] });
+  });
+
+  it('asks the outside party follow-up only when patient or personal information may be used', () => {
+    expect(q(ROUTE.outsideParty)).toMatchObject({
+      type: 'singleChoice',
+      required: true,
+      label: 'Will anyone outside the University hold, host, process or receive this information?',
+      caption: "Examples: a vendor's cloud service, a contractor, another hospital, a research partner.",
+    });
+    expect(q(ROUTE.outsideParty)?.options?.map((o) => o.id)).toEqual(['yes', 'no', 'unsure']);
+    expect(ids.indexOf(ROUTE.outsideParty)).toBeGreaterThan(ids.indexOf('basics.involvesPHI'));
+  });
+
+  it('asks the safety question always, after the AI question on the same page, with an Unsure option', () => {
+    expect(q(ROUTE.safety)).toMatchObject({
+      type: 'singleChoice',
+      required: true,
+      label: 'Could it affect the safety of patients or staff?',
+      caption: 'Examples: a device used near patients, a change to how medication or clinical alerts are handled, or physical risk to staff.',
+      help: 'Why we ask: anything that could affect safety is always reviewed by Compliance and Legal.',
+      pageGroup: q(ROUTE.usesAI)?.pageGroup,
+    });
+    expect(q(ROUTE.safety)?.visibleWhen).toBeUndefined();
+    expect(q(ROUTE.safety)?.options?.map((o) => o.id)).toEqual(['yes', 'no', 'unsure']);
+    expect(ids.indexOf(ROUTE.safety)).toBeGreaterThan(ids.indexOf(ROUTE.usesAI));
+  });
+
+  it('keeps "Do not include patient details" where it is', () => {
+    expect(q('basics.ideaNarrative')?.help).toContain('Do not include patient details.');
   });
 });
 
@@ -229,6 +281,7 @@ describe('routing rules', () => {
   it('routes the demo robot to all nine domains and an everything-Unsure request to all nine', () => {
     const unsure: Record<string, AnswerValue> = Object.fromEntries(Object.values(ROUTE).map((id) => [id, 'unsure']));
     unsure[ROUTE.applicationKinds] = { selected: ['unsure'] };
+    unsure['basics.involvesPHI'] = 'unsure';
     const all = ['security', 'compliance', 'legal', 'architecture', 'data', 'applications', 'innovation', 'ai', 'projectManagement'];
     expect(computeRouting(def, { answers: unsure }).routedDomains.sort()).toEqual([...all].sort());
   });
@@ -242,6 +295,7 @@ describe('routing rules', () => {
       [ROUTE.application]: 'no',
       [ROUTE.newProduct]: 'no',
       [ROUTE.usesAI]: 'no',
+      [ROUTE.safety]: 'no',
       [ROUTE.effort]: 'le80',
     };
     const r = computeRouting(def, { answers: none });
@@ -358,10 +412,11 @@ describe('domain question sets (§4.2, §4.3)', () => {
       [ROUTE.agreement]: 'no',
       [ROUTE.newDesign]: 'no',
       [ROUTE.nonPublicData]: 'yes',
-      'basics.involvesPHI': false,
+      'basics.involvesPHI': 'no',
       [ROUTE.application]: 'no',
       [ROUTE.newProduct]: 'no',
       [ROUTE.usesAI]: 'no',
+      [ROUTE.safety]: 'no',
       [ROUTE.effort]: 'le80',
     };
     const sub = makeSub({ stage: 'domainReview', answers, typeId: 'itRequest' });
@@ -425,6 +480,7 @@ describe('workflow', () => {
       [ROUTE.application]: 'no',
       [ROUTE.newProduct]: 'no',
       [ROUTE.usesAI]: 'no',
+      [ROUTE.safety]: 'no',
       [ROUTE.effort]: 'le80',
     };
     const r = applyTransition(def, makeSub({ typeId: 'itRequest', answers }), owner, 'submit', {}, { now: '2026-02-01T00:00:00.000Z', eventId: 'e1', reference: 'ITR-2026-0001' });
@@ -443,6 +499,7 @@ describe('workflow', () => {
       [ROUTE.application]: 'no',
       [ROUTE.newProduct]: 'no',
       [ROUTE.usesAI]: 'no',
+      [ROUTE.safety]: 'no',
       [ROUTE.effort]: 'le80',
     };
     const r = applyTransition(def, makeSub({ typeId: 'itRequest', answers }), owner, 'submit', {}, { now: '2026-02-01T00:00:00.000Z', eventId: 'e1', reference: 'ITR-2026-0002' });
@@ -486,7 +543,7 @@ describe('similar past requests and cue phrases (IR-A9)', () => {
     expect(Object.keys(before).sort()).toEqual(['aiTasks', 'doorRequirements', 'domains', 'questions', 'rubrics', 'routing', 'sections', 'typeId', 'version', 'views', 'workflow'].sort());
     expect(before.aiTasks).toEqual([]);
     expect(before.version).toBe(1);
-    expect(before.views.find((v) => v.id === 'round1')?.questionIds).toHaveLength(24);
+    expect(before.views.find((v) => v.id === 'round1')?.questionIds).toHaveLength(26);
   });
 
   it('marks the governance decision question, and only it, as the outcome', () => {

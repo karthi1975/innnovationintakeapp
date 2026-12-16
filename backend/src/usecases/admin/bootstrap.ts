@@ -71,7 +71,7 @@ export const FRONT_DOOR_CHECKS_AI_SEED: BootstrapSeed = {
  * base definition. With none it is `FRONT_DOOR_SEED`.
  */
 export function frontDoorSeed(options: ItRequestVariantOptions = {}): BootstrapSeed {
-  if (options.ai !== true && options.checksAi !== true && options.brief !== true && options.insights !== true) return FRONT_DOOR_SEED;
+  if (options.ai !== true && options.checksAi !== true && options.brief !== true && options.insights !== true && options.routingAdds !== true) return FRONT_DOOR_SEED;
   const definition = itRequestVariant(options);
   return { catalog: [IT_REQUEST_TYPE], definitions: { [definition.typeId]: definition } };
 }

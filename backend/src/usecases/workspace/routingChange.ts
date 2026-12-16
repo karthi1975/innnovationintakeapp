@@ -3,13 +3,14 @@
 import type { RoutingAddRequest, RoutingChangeResponse, RoutingClearRequest, RoutingDecideRequest, ConfirmRoutingRequest } from '@intake/shared/api/workspace';
 import type { Definition, DomainId } from '@intake/shared/definitions/types';
 import type { RoutingDecision } from '@intake/shared/engine/routing/index';
+import type { RoutingResult } from '@intake/shared/engine/routing/index';
 import { unmetReasons, type DomainReviewState, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize as authorizeAny, loadSubmission, toAggregate, type LoadedSubmission } from '../submissions/access.ts';
 import type { WorkspaceDeps } from './deps.ts';
 import { buildRoutingPreview } from './preview.ts';
-import { buildConfirmation, confirmationState, currentRouting } from './routingState.ts';
+import { buildConfirmation, confirmationState, currentRouting, publishAfterConfirmedChange, type RoutingConfirmation } from './routingState.ts';
 
 /** As `authorize`, but a refusal with one reason says it once (the message), not again as `blockedBy`. */
 const authorize: typeof authorizeAny = (action, actor, ctx) => {
@@ -22,6 +23,18 @@ const authorize: typeof authorizeAny = (action, actor, ctx) => {
 };
 
 const stale = (ws: WorkflowSubmission): DomainError => new DomainError('CONFLICT', 'This request changed since you loaded it. Reload and try again.', { currentVersion: ws.version, entity: 'submission' });
+
+/** The domains AI must never add on this request: a person took them off (ARCH ai-routing-adds 5.2, ADR-RA10). Staff-only; it only grows. */
+export const AI_BLOCKED_KEY = 'aiRoutingBlocked';
+export function aiBlockedOf(ws: Pick<WorkflowSubmission, 'extra'>): DomainId[] {
+  const list = ws.extra[AI_BLOCKED_KEY];
+  return Array.isArray(list) ? list.filter((d): d is DomainId => typeof d === 'string') : [];
+}
+/** `ws` with the domain on the blocked list, written in the same commit as the person's act that takes it off. */
+export function withAiBlocked<T extends Pick<WorkflowSubmission, 'extra'>>(ws: T, domain: DomainId): T {
+  const blocked = aiBlockedOf(ws);
+  return blocked.includes(domain) ? ws : { ...ws, extra: { ...ws.extra, [AI_BLOCKED_KEY]: [...blocked, domain] } };
+}
 
 /** Overrides replace a computed domain's result; decisions are for the manual ones (Innovation today). */
 function ruleFor(def: Definition, domain: DomainId, kind: 'override' | 'manual'): void {
@@ -54,6 +67,16 @@ async function write(deps: WorkspaceDeps, actor: AuthContext, loaded: LoadedSubm
   return { version: committed.version, routing: buildRoutingPreview(loaded.def, { ...next, version: committed.version }, actor) };
 }
 
+/**
+ * In a stage with sign-off open, the reviews follow the routing that was just confirmed: a domain routed again has its review reopened and a
+ * domain no longer routed has its review closed. Nothing is published by an override alone (D-24): the requester reads routing as last
+ * confirmed, so only the confirmation, and a flag's "remove" for its own domain, refresh the saved list.
+ */
+function syncReviews(def: Definition, ws: WorkflowSubmission, routedDomains: readonly DomainId[], now: string): DomainReviewState[] {
+  if (def.workflow.stages.find((s) => s.id === ws.stage)?.signOffOpen !== true) return ws.domainReviews;
+  return reviewsAfterAdd(ws, routedDomains, now).map((r) => (routedDomains.includes(r.domain) || r.closedAt !== undefined ? r : { ...r, closedAt: now }));
+}
+
 export async function decideRouting(deps: WorkspaceDeps, actor: AuthContext, id: string, domain: DomainId, input: RoutingDecideRequest): Promise<RoutingChangeResponse> {
   const loaded = await loadSubmission(deps, id);
   const { ws, def } = loaded;
@@ -64,7 +87,9 @@ export async function decideRouting(deps: WorkspaceDeps, actor: AuthContext, id:
   const reason = input.reason.trim();
   const decision: RoutingDecision = { routed: input.routed, reason, by: actor.name, at: now };
   const key = input.kind === 'override' ? 'overrides' : 'manualDecisions';
-  const next: WorkflowSubmission = { ...ws, [key]: { ...(ws[key] ?? {}), [domain]: decision }, updatedAt: now };
+  const decided: WorkflowSubmission = { ...ws, [key]: { ...(ws[key] ?? {}), [domain]: decision }, updatedAt: now };
+  // A domain a person takes off is never re-added by AI (ADR-RA10): the block is written in this same commit.
+  const next = input.routed ? decided : withAiBlocked(decided, domain);
   const action = input.kind === 'override' ? 'routingOverride' : 'routingDecision';
   return write(deps, actor, loaded, next, eventFor(deps, ws, actor, now, action, domain, reason, { routed: input.routed }));
 }
@@ -85,7 +110,9 @@ export async function clearRouting(deps: WorkspaceDeps, actor: AuthContext, id: 
   const now = deps.clock.now();
   const { [key]: _old, ...base } = ws;
   void _old;
-  const next: WorkflowSubmission = { ...base, ...(Object.keys(rest).length > 0 ? { [key]: rest } : {}), updatedAt: now };
+  const cleared: WorkflowSubmission = { ...base, ...(Object.keys(rest).length > 0 ? { [key]: rest } : {}), updatedAt: now };
+  // Clearing an override the AI wrote takes the domain off for good: AI does not add it again (ADR-RA10).
+  const next = removed?.source === 'ai' ? withAiBlocked(cleared, domain) : cleared;
   const action = input.kind === 'override' ? 'routingOverrideRemoved' : 'routingDecisionRemoved';
   return write(deps, actor, loaded, next, eventFor(deps, ws, actor, now, action, domain, input.reason.trim(), { routed: removed?.routed ?? null }));
 }
@@ -106,6 +133,7 @@ export async function confirmRouting(deps: WorkspaceDeps, actor: AuthContext, id
     ...ws,
     // The routing the submitter and reviewers see is the confirmed one.
     routing: { ...(ws.routing?.checkKept ? { checkKept: ws.routing.checkKept } : {}), results: routing.results, computedAt: now },
+    domainReviews: syncReviews(def, ws, routing.routedDomains, now),
     extra: { ...ws.extra, routingConfirmation: buildConfirmation(def, ws, { oid: actor.oid, name: actor.name }, now) },
     updatedAt: now,
   };
@@ -140,6 +168,72 @@ function reviewsAfterAdd(ws: WorkflowSubmission, routedDomains: readonly DomainI
   return reviews;
 }
 
+/** One domain to add: its decision, and the history entry written for it (built once the writer knows what else the add routed). */
+export interface DomainAdd {
+  domain: DomainId;
+  decision: RoutingDecision;
+  event: (ctx: { opensReview: boolean; alsoRouted: DomainId[] }) => HistoryEvent;
+}
+
+/** What the writer knows after the adds, for a caller that finishes the same commit (kept checks) or reports. */
+export interface AddContext {
+  before: RoutingResult;
+  after: RoutingResult;
+  opensReview: boolean;
+  alsoRouted: DomainId[];
+}
+
+export interface AppliedAdds extends AddContext {
+  version: number;
+  next: WorkflowSubmission;
+}
+
+/**
+ * The one add writer (ADR-RA2), shared by the coordinator's `addDomains` and the AI's `applyAiRoutingAdds`. It never authorizes: the
+ * caller has. One commit: the overrides (or manual decisions), and where the stage has `signOffOpen` the added domains' reviews, the
+ * refreshed routing the requester reads, and Project Management recounted by the routing engine (pass 2). Other domains' reviews and
+ * sign-offs are untouched. `confirmedBy` is who a still-confirmed routing stays confirmed by. `finish` may change the request and add
+ * history entries in the same commit; a stale `expectedVersion` makes the commit throw `ConflictError`.
+ */
+export async function applyDomainAdds(
+  deps: WorkspaceDeps,
+  loaded: LoadedSubmission,
+  now: string,
+  adds: readonly DomainAdd[],
+  confirmedBy: Pick<RoutingConfirmation, 'by' | 'at'>,
+  finish?: (next: WorkflowSubmission, ctx: AddContext) => { ws: WorkflowSubmission; events: HistoryEvent[] },
+): Promise<AppliedAdds> {
+  const { ws, def } = loaded;
+  const domains = adds.map((a) => a.domain);
+  const before = currentRouting(def, ws);
+  let overrides = ws.overrides;
+  let manualDecisions = ws.manualDecisions;
+  for (const { domain, decision } of adds) {
+    if (def.routing.rules.find((r) => r.domain === domain)?.mode === 'manual') manualDecisions = { ...(manualDecisions ?? {}), [domain]: decision };
+    else overrides = { ...(overrides ?? {}), [domain]: decision };
+  }
+  let next: WorkflowSubmission = { ...ws, ...(overrides ? { overrides } : {}), ...(manualDecisions ? { manualDecisions } : {}), updatedAt: now };
+  const after = currentRouting(def, next);
+  // Domains the routing engine now also routes because of the count (Project Management): said in the history, opened below.
+  const alsoRouted = after.routedDomains.filter((d) => !before.routedDomains.includes(d) && !domains.includes(d));
+  const opensReview = def.workflow.stages.find((s) => s.id === ws.stage)?.signOffOpen === true;
+  if (opensReview) {
+    const wasConfirmed = def.workflow.routingConfirmation !== 'none' && confirmationState(def, ws).state === 'confirmed';
+    next = {
+      ...next,
+      // A confirmed routing publishes its whole result; otherwise only the added domains and the count's consequence (Project Management).
+      routing: { ...(ws.routing?.checkKept ? { checkKept: ws.routing.checkKept } : {}), results: wasConfirmed ? after.results : publishAfterConfirmedChange(def, next, domains), computedAt: now },
+      domainReviews: reviewsAfterAdd(next, after.routedDomains, now),
+      ...(wasConfirmed ? { extra: { ...next.extra, routingConfirmation: buildConfirmation(def, next, confirmedBy.by, confirmedBy.at) } } : {}),
+    };
+  }
+  const ctx: AddContext = { before, after, opensReview, alsoRouted };
+  const events = adds.map((a) => a.event({ opensReview, alsoRouted }));
+  const finished = finish ? finish(next, ctx) : { ws: next, events: [] };
+  const committed = await deps.submissionWriter.commit(toAggregate(finished.ws), ws.version, [...events, ...finished.events]);
+  return { ...ctx, version: committed.version, next: finished.ws };
+}
+
 /**
  * POST /api/submissions/{id}/routing/add (D-77). Adds one or several domains with one reason, in one write: each gets its own
  * history entry with that reason. Where the request's stage is one of the definition's `routingAddStages` (the IT domains are
@@ -167,34 +261,17 @@ export async function addDomains(deps: WorkspaceDeps, actor: AuthContext, id: st
   const now = deps.clock.now();
   const reason = input.reason.trim();
   const decision: RoutingDecision = { routed: true, reason, by: actor.name, at: now };
-  let overrides = ws.overrides;
-  let manualDecisions = ws.manualDecisions;
-  for (const domain of domains) {
-    if (def.routing.rules.find((r) => r.domain === domain)?.mode === 'manual') manualDecisions = { ...(manualDecisions ?? {}), [domain]: decision };
-    else overrides = { ...(overrides ?? {}), [domain]: decision };
-  }
-  let next: WorkflowSubmission = { ...ws, ...(overrides ? { overrides } : {}), ...(manualDecisions ? { manualDecisions } : {}), updatedAt: now };
-  const after = currentRouting(def, next);
-  // Domains the routing engine now also routes because of the count (Project Management): said in the history, opened below.
-  const alsoRouted = after.routedDomains.filter((d) => !before.routedDomains.includes(d) && !domains.includes(d));
-  const reviewing = def.workflow.stages.find((s) => s.id === ws.stage)?.signOffOpen === true;
-  if (reviewing) {
-    const wasConfirmed = def.workflow.routingConfirmation !== 'none' && confirmationState(def, ws).state === 'confirmed';
-    next = {
-      ...next,
-      routing: { ...(ws.routing?.checkKept ? { checkKept: ws.routing.checkKept } : {}), results: after.results, computedAt: now },
-      domainReviews: reviewsAfterAdd(next, after.routedDomains, now),
-      ...(wasConfirmed ? { extra: { ...next.extra, routingConfirmation: buildConfirmation(def, next, { oid: actor.oid, name: actor.name }, now) } } : {}),
-    };
-  }
-  const events = domains.map((domain) =>
-    eventFor(deps, ws, actor, now, def.routing.rules.find((r) => r.domain === domain)?.mode === 'manual' ? 'routingDecision' : 'routingOverride', domain, reason, {
-      routed: true,
-      added: true,
-      ...(reviewing ? { opensReview: true } : {}),
-      ...(alsoRouted.length > 0 ? { alsoRouted } : {}),
-    }),
-  );
-  const committed = await deps.submissionWriter.commit(toAggregate(next), ws.version, events);
-  return { version: committed.version, routing: buildRoutingPreview(def, { ...next, version: committed.version }, actor) };
+  const adds: DomainAdd[] = domains.map((domain) => ({
+    domain,
+    decision,
+    event: ({ opensReview, alsoRouted }) =>
+      eventFor(deps, ws, actor, now, def.routing.rules.find((r) => r.domain === domain)?.mode === 'manual' ? 'routingDecision' : 'routingOverride', domain, reason, {
+        routed: true,
+        added: true,
+        ...(opensReview ? { opensReview: true } : {}),
+        ...(alsoRouted.length > 0 ? { alsoRouted } : {}),
+      }),
+  }));
+  const applied = await applyDomainAdds(deps, loaded, now, adds, { by: { oid: actor.oid, name: actor.name }, at: now });
+  return { version: applied.version, routing: buildRoutingPreview(def, { ...applied.next, version: applied.version }, actor) };
 }

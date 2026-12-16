@@ -24,7 +24,7 @@ export async function decideSuggestion(deps: AiDeps, actor: AuthContext, id: str
 
   const suggestion = (await deps.aiSuggestions.list(ws.id)).find((s) => s.id === sid);
   // A door draft is decided from its door route, which knows the requirement.
-  if (!suggestion || suggestion.task === 'doorDraft' || !mayAudienceSee(audience, suggestion.task)) throw notFound('That suggestion was not found.');
+  if (!suggestion || suggestion.task === 'doorDraft' || suggestion.task === 'routingAdds' || !mayAudienceSee(audience, suggestion.task)) throw notFound('That suggestion was not found.');
   const job = await deps.aiJobs.getJob(ws.id, suggestion.jobId);
 
   authorize('decideSuggestion', actor, { def, submission: ws, suggestion: suggestion.task, ...(job?.domain !== undefined ? { domain: job.domain } : {}) });

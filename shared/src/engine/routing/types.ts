@@ -8,6 +8,28 @@ export interface RoutingDecision {
   reason: string;
   by?: string;
   at?: string;
+  /** Present only on a decision the AI wrote (ARCH ai-routing-adds RA-2). Absent means a person decided it. */
+  source?: 'ai';
+  /** The three-part reason of an AI add: quotes, the AI sentence, the criterion. Only with `source: 'ai'`. */
+  ai?: AiDecisionProvenance;
+}
+
+export interface AiDecisionProvenance {
+  jobId: string;
+  criterionId: string;
+  /** What the model read (long). Kept for the record; people read `criterionShort`. */
+  criterionText: string;
+  /** What staff read as "why that routes here" (at most 90 characters). Absent on a record written before it existed. */
+  criterionShort?: string;
+  evidence: { quote: string; sourceQuestionId: QuestionId; sourceLabel: string }[];
+  /** One sentence, written by AI. */
+  inference: string;
+  confidence: 'strong' | 'plain';
+  /**
+   * How the add's prerequisite (`DomainCriterion.requires`) was met: the routing answers, a surviving add for the required criterion in the
+   * same reply, or the add's own verified words (`evidenceTerms`). Staff only; absent when the criterion requires nothing or on an older record.
+   */
+  prerequisiteBy?: 'answers' | 'add' | 'evidence';
 }
 
 /** What the engine reads from a definition: nothing else is needed. */

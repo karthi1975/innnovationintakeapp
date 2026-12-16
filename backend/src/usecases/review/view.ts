@@ -1,5 +1,5 @@
 // The review as a reviewer reads it: status, why the domain was asked, who else still has to sign, what they may do.
-import type { DomainReviewDetail, ReviewActionState, ReviewDisplayStatus, ReviewPeerView } from '@intake/shared/api/review';
+import type { AiAddedView, DomainReviewDetail, ReviewActionState, ReviewDisplayStatus, ReviewPeerView } from '@intake/shared/api/review';
 import type { DoorsInput } from '@intake/shared/engine/doors/index';
 import type { Definition, DomainId } from '@intake/shared/definitions/types';
 import { triggerKind, type TriggerKind } from '@intake/shared/engine/routing/index';
@@ -9,7 +9,7 @@ import type { AuthContext } from '@intake/shared/ports/models';
 import type { DoorScope } from '../doors/scope.ts';
 import { requirementView } from '../doors/view.ts';
 import { flagView } from '../workspace/preview.ts';
-import { currentRouting } from '../workspace/routingState.ts';
+import { currentRouting, shownCriterion } from '../workspace/routingState.ts';
 import { isRemovedReview } from './removed.ts';
 
 export const domainLabelOf = (def: Pick<Definition, 'domains'>, domain: DomainId): string => def.domains.find((d) => d.id === domain)?.label ?? domain;
@@ -31,12 +31,20 @@ export function routedReason(def: Definition, ws: WorkflowSubmission, domain: Do
  * The trigger label for the reason above: a hand change, else `triggerKind` of the computed result. Only for
  * types whose requester is not asked to confirm routing (the IT request): other types read exactly as before.
  */
-export function routedKind(def: Definition, ws: WorkflowSubmission, domain: DomainId): TriggerKind | 'changedByHand' | undefined {
+export function routedKind(def: Definition, ws: WorkflowSubmission, domain: DomainId): TriggerKind | 'changedByHand' | 'addedByAi' | undefined {
   if (def.workflow?.routingConfirmation !== 'none') return undefined;
   const result = ws.routing?.results.find((r) => r.domain === domain) ?? currentRouting(def, ws).results.find((r) => r.domain === domain);
   if (!result) return undefined;
+  if (result.override?.source === 'ai') return 'addedByAi';
   if (result.override) return 'changedByHand';
   return triggerKind(result);
+}
+
+/** The AI's three-part reason for a domain it added, for a reviewer of that domain; no criterion id, no job id. */
+function aiAddedOf(def: Definition, ws: WorkflowSubmission, domain: DomainId): AiAddedView | undefined {
+  const result = ws.routing?.results.find((r) => r.domain === domain) ?? currentRouting(def, ws).results.find((r) => r.domain === domain);
+  const ai = result?.override?.source === 'ai' ? result.override.ai : undefined;
+  return ai ? { evidence: ai.evidence.map((e) => ({ quote: e.quote, sourceQuestionId: e.sourceQuestionId, sourceLabel: e.sourceLabel })), inference: ai.inference, criterionShort: shownCriterion(def, ai), confidence: ai.confidence } : undefined;
 }
 
 const reasonsOf = (d: { allowed: true } | { allowed: false; reasons: string[] }): ReviewActionState => (d.allowed ? { allowed: true, reasons: [] } : { allowed: false, reasons: d.reasons });
@@ -66,6 +74,7 @@ type DetailActions = DomainReviewDetail['actions'];
 
 export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor: AuthContext, domain: DomainId, review: DomainReviewState, doors?: DoorScope): DomainReviewDetail {
   const routed = currentRouting(def, ws).routedDomains;
+  const addedByAi = new Set(routed.filter((d) => routedKind(def, ws, d) === 'addedByAi'));
   const peers = ws.domainReviews
     .filter((r) => routed.includes(r.domain) && !isRemovedReview(ws, r))
     .map((r): ReviewPeerView => {
@@ -74,6 +83,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
         domain: r.domain,
         label: domainLabelOf(def, r.domain),
         status,
+        ...(addedByAi.has(r.domain) ? { addedByAi: true as const } : {}),
         ...(r.status === 'signedOff' && r.signedOffBy ? { reviewer: r.signedOffBy } : {}),
         ...(r.status === 'signedOff' && r.signedOffAt ? { signedOffAt: r.signedOffAt } : {}),
         ...(r.status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
@@ -81,6 +91,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
     });
   const stage = def.workflow.stages.find((s) => s.id === ws.stage);
   const kind = routedKind(def, ws, domain);
+  const aiAdded = aiAddedOf(def, ws, domain);
   return {
     submissionId: ws.id,
     ...(ws.reference !== undefined ? { reference: ws.reference } : {}),
@@ -94,6 +105,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
     closed: review.closedAt !== undefined,
     routedReason: routedReason(def, ws, domain),
     ...(kind ? { routedKind: kind } : {}),
+    ...(aiAdded ? { aiAdded } : {}),
     openedAt: review.openedAt,
     ...(review.status === 'signedOff' && review.signedOffBy && review.signedOffAt
       ? { signedOff: { by: review.signedOffBy, at: review.signedOffAt, ...(review.comment ? { comment: review.comment } : {}) } }

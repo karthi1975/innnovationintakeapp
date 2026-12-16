@@ -20,7 +20,7 @@ runEvalCli({
   argv: process.argv.slice(2),
   env: process.env,
   secrets,
-  makeClient: (settings) => new OpenAiHipaaClient({ secrets, baseUrl: settings.baseUrl, model: settings.model }),
+  makeClient: (settings) => new OpenAiHipaaClient({ secrets, baseUrl: settings.baseUrl, model: settings.model, ...(settings.alternateModel !== undefined ? { alternateModel: settings.alternateModel } : {}) }),
   print: (line) => console.log(line),
 }).then(
   (code) => process.exit(code),

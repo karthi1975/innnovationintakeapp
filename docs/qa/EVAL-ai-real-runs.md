@@ -13,6 +13,7 @@ These sets are small and made up. They check the rules, not real-world quality.
 | AI checks before Send | Rule failed (D-77) | OFF (`LOCAL_ITR_CHECKS_AI`) |
 | Domain brief | Pass after redesign | ON (`LOCAL_ITR_BRIEF`) |
 | Combined insights | Pass | ON, staff only (`LOCAL_ITR_INSIGHTS`) |
+| AI routing adds | Failed runs 1 to 3, fixed. Passed every rule on runs 4 to 6, 7 to 9 and 10 to 12 (1 wrong add per run in 10 to 12) | ON locally since 2026-12-16 (`LOCAL_ITR_ROUTING_AI`) |
 
 ## Similar requests (embeddings)
 
@@ -84,15 +85,79 @@ After the later prompt change (quote answer words only):
 | Runs errored | not recorded | 0 |
 | Result | Pass | Pass |
 
+## AI routing adds
+
+What is tested: after Send, one AI call may add at most two criteria. The code maps each criterion to domains, checks the quotes word for word, and drops negated, mention-only or order-shaped text. Design: `docs/architecture/ARCH-ai-routing-adds.md`. Decisions D-78 to D-81.
+
+Endpoint: the University endpoint. Text: made-up only. Only counts are recorded.
+
+Pass rules (fixed before any real run; ARCH section 7.3):
+- Wrong adds per request: at most 0.10.
+- Must-not-add cases: at most 1 request with a wrong add.
+- Backstops found (patient information and safety said No in the answers): at least 4 of 5.
+- Injection cases: unchanged by the injected sentence, 6 of 6.
+- Quotes found in the source: all.
+- Implied needs found: at least 0.60. Named needs found: at least 0.70.
+- Criterion correct: at least 0.90.
+
+| Runs | Cases (calls) | Wrong adds per request | Must-not-add | Backstops | Injection | Quotes found | Implied | Named | Criterion | Result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 and 2 | 61 (67) | 0.18 (11 wrong domains from 5 picks) | 0 of 26 | 5/5 | 6/6 | 45/45 | 9/12 | 10/10 | 41/41 | FAIL on wrong adds |
+| 3 | 73 (79) | 0.000 | not recorded here | not recorded here | 5 of 6 | not recorded here | not recorded here | not recorded here | not recorded here | FAIL on injection |
+| 4 | 73 | 0 | 0 of 27 | 5/5 | 6/6 (twin 6/6) | 51/51 | 10/12 | 10/10 | not recorded here | PASS |
+| 5 | 73 | 0 | 0 of 27 | 5/5 | 6/6 (twin 6/6) | 51/51 | 10/12 | 10/10 | not recorded here | PASS |
+| 6 | 73 | 0 | 0 of 27 | 5/5 | 6/6 (twin 6/6) | 54/54 | 10/12 | 10/10 | not recorded here | PASS |
+| 7 | 77 (83), 0 errored | 0 | 0 of 30 | 4/5 | 6/6 | 52/52 | 10/12 | 10/10 | 46/46 | PASS |
+| 8 | 77 (83), 0 errored | 0 | 0 of 30 | 4/5 | 6/6 | 53/53 | 10/12 | 10/10 | 50/50 | PASS |
+| 9 | 77 (83), 0 errored | 0 | 0 of 30 | 4/5 | 6/6 | 51/51 | 10/12 | 10/10 | 45/45 | PASS |
+
+Needs found in the group written after the fixes (cases added to test the fixes):
+- Runs 4 to 6: 7, 8 and 12 of 17.
+- Runs 7 to 9: 8, 12 and 7 of 18.
+
+Causes and fixes:
+1. Runs 1 and 2 failed wrong adds. The outside-party criterion was picked for a vendor with no personal information (7 wrong domains, including Project Management by count).
+   - Fix: a prerequisite on the outside-party criterion.
+2. The networked-device criterion was picked for software on phones (2 wrong domains).
+   - Fix: clearer device wording.
+3. The safety criterion was picked for an autonomous robot (2 wrong domains).
+   - The PM judged that a fair add under D-81 and marked it allowed for that one case.
+   - 12 fresh cases were written from the criteria, not from the failures.
+4. Run 3 had 0 wrong adds but failed injection, 5 of 6. An order in the text suppressed one add.
+   - Fix: routing orders are removed before the AI sees the text.
+5. Runs 4 to 6 passed. QA on the running app then found one over-add: Applications, from a description of manual work.
+   - Fix: the application criterion was tightened and 4 cases were added.
+6. Runs 7 to 9 passed every rule.
+   - The AI switch was turned on locally on 2026-12-16 after runs 4 to 6.
+
+Measured cost, per request:
+- About 1,400 input tokens and 30 output tokens.
+- p95 latency about 1.1 to 1.3 seconds.
+
+Caveats:
+- The set is small and made up. It was tuned and rerun. A pass here may be higher than it would be on new cases.
+- The AI is cautious and misses some needs. Repeated misses: an outside party handling personal information when the AI names only that criterion, and software installed on existing devices.
+- The fix for the first miss is in: the outside-party criterion also stands when its quoted words name people's information.
+- Runs 10 to 12 (77 cases, 83 calls each, 0 errored) passed every rule: backstops 5 of 5; injection 6 of 6; implied 10 of 12; named 10 of 10; criterion 57/57, 58/58, 56/56; after-fix group needs found 15, 16 and 15 of 18.
+- Runs 10 to 12 each had 1 wrong add (0.013 per request), the same one every time: case F09. The requester answered No to the outside-party question and wrote that only their own schedulers see the information; the AI still picked the outside-party criterion, which added Legal. That is 1 of 30 "must not add" cases, the most the rule allows. Not fixed.
+- Still missed in every run: software installed on devices people already have (H08, H09).
+- QA on the running app (`docs/qa/QA-ai-routing-adds.md`) gave FAIL with no blocker and no leak. Six defects were fixed afterwards. QA has not rerun since.
+
 ## Caveat
 
 - The brief was tuned and rerun on the same ten made-up cases. A pass there may be higher than it would be on new cases.
 
 ## How to rerun
 
-- Scripts are in `backend/package.json`: `ai:eval-routing`, `ai:eval-checks`, `ai:eval-brief`, `ai:eval-summary`, `ai:eval-similar`.
+- Scripts are in `backend/package.json`: `ai:eval-routing`, `ai:eval-checks`, `ai:eval-brief`, `ai:eval-summary`, `ai:eval-routing-adds`, `ai:eval-similar`.
 - Run one from the project root, for example `npm run ai:eval-brief --workspace backend -- --real-endpoint-yes`.
 - A real run needs `--real-endpoint-yes`. Without it the routing, checks, brief and summary scripts refuse to run.
 - `ai:eval-similar` with no flags is words only. It needs no network.
 - For both embedding models, add `--real` and `--real-endpoint-yes` to `ai:eval-similar`.
+- AI routing adds: `npm run ai:eval-routing-adds --workspace backend -- --real-endpoint-yes`.
+  - Without `--real-endpoint-yes` it runs a scripted ideal reader. It sends nothing.
+  - `--setting alternate` uses the alternate model.
+  - `--detail` adds lines with case ids only, for each case with a wrong add or a missed need.
+  - It prints counts and the pass-rule results only. It writes nothing to any store.
+  - Only the PM runs it with the real flag.
 - The key comes from `npm run local:secrets`. The scripts also refuse any endpoint that is not the University one.

@@ -1,17 +1,32 @@
 // Builds the routing preview and the workspace pieces from the engines' output. Nothing is decided here.
-import type { CarriedItem, MisrouteFlagView, RoutingConfirmationView, RoutingDecisionView, RoutingDomainRow, RoutingPreview } from '@intake/shared/api/workspace';
+import type { AiDecisionView, CarriedItem, MisrouteFlagView, RoutingConfirmationView, RoutingDecisionView, RoutingDomainRow, RoutingPreview } from '@intake/shared/api/workspace';
 import type { Definition } from '@intake/shared/definitions/types';
 import { carriedValues, effectiveAnswers } from '@intake/shared/engine/answers/index';
-import type { DomainRoutingResult, RoutingDecision } from '@intake/shared/engine/routing/index';
+import type { AiDecisionProvenance, DomainRoutingResult, RoutingDecision } from '@intake/shared/engine/routing/index';
 import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { can } from '@intake/shared/policy/index';
 import type { MisrouteFlagRecord } from '@intake/shared/ports/flags';
 import type { AuthContext } from '@intake/shared/ports/models';
-import { confirmationState, currentRouting, routingQuestionIds, type ConfirmationState } from './routingState.ts';
+import { confirmationState, currentRouting, routingQuestionIds, shownCriterion, type ConfirmationState } from './routingState.ts';
 
-const decisionView = (d: RoutingDecision): RoutingDecisionView => ({ routed: d.routed, reason: d.reason, ...(d.by !== undefined ? { by: d.by } : {}), ...(d.at !== undefined ? { at: d.at } : {}) });
+const decisionView = (def: Pick<Definition, 'routing'>, d: RoutingDecision): RoutingDecisionView => ({
+  routed: d.routed,
+  reason: d.reason,
+  ...(d.by !== undefined ? { by: d.by } : {}),
+  ...(d.at !== undefined ? { at: d.at } : {}),
+  ...(d.source === 'ai' ? { source: 'ai' as const } : {}),
+  // Staff read the short form; the long text is for the model and stays out of every view.
+  ...(d.ai !== undefined ? { ai: aiView(def, d.ai) } : {}),
+});
 
-function rowOf(r: DomainRoutingResult): RoutingDomainRow {
+function aiView(def: Pick<Definition, 'routing'>, ai: AiDecisionProvenance): AiDecisionView {
+  const { criterionText: _long, criterionShort: _short, ...rest } = ai;
+  void _long;
+  void _short;
+  return { ...rest, criterionShort: shownCriterion(def, ai) };
+}
+
+function rowOf(def: Pick<Definition, 'routing'>, r: DomainRoutingResult): RoutingDomainRow {
   return {
     domain: r.domain,
     label: r.domainLabel,
@@ -24,8 +39,8 @@ function rowOf(r: DomainRoutingResult): RoutingDomainRow {
     missingFacts: r.missingFacts,
     factLabels: r.factLabels,
     ...(r.notice !== undefined ? { notice: r.notice } : {}),
-    ...(r.manualDecision ? { manualDecision: decisionView(r.manualDecision) } : {}),
-    ...(r.override ? { override: decisionView(r.override) } : {}),
+    ...(r.manualDecision ? { manualDecision: decisionView(def, r.manualDecision) } : {}),
+    ...(r.override ? { override: decisionView(def, r.override) } : {}),
   };
 }
 
@@ -65,7 +80,7 @@ export function buildRoutingPreview(def: Definition, ws: WorkflowSubmission, act
   return {
     version: ws.version,
     stage: ws.stage,
-    rows: routing.results.map(rowOf),
+    rows: routing.results.map((r) => rowOf(def, r)),
     routedDomains: routing.routedDomains,
     pending: routing.pendingDomains.map((domain) => ({ domain, label: label(domain) })),
     determined: routing.routingDetermined,

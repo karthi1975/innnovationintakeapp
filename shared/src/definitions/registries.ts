@@ -84,6 +84,17 @@ export const AI_TASK_KINDS = [
   'committeeSummary',
   'followUps',
   'doorDraft',
+  'routingAdds',
+] as const satisfies readonly AiTaskKind[];
+
+/** Kinds a person may ask for through the API. `routingAdds` runs only after a transition, never on request. */
+export const REQUESTABLE_AI_TASK_KINDS = [
+  'prefill',
+  'routingFacts',
+  'domainScore',
+  'committeeSummary',
+  'followUps',
+  'doorDraft',
 ] as const satisfies readonly AiTaskKind[];
 
 export const DOOR_REQUIREMENT_KINDS = [
