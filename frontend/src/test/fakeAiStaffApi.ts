@@ -78,6 +78,25 @@ export const draftSummary = (): NonNullable<CommitteeSummaryResponse['draft']> =
   status: 'pending',
 });
 
+/** A combined-insights draft (committeeSummary version 2): the version 1 fields plus points, differences and the domains with nothing yet. */
+export const insightsDraft = (extra: Record<string, unknown> = {}): NonNullable<CommitteeSummaryResponse['draft']> =>
+  ({
+    suggestionId: 'sg-ins-1',
+    jobId: 'j1',
+    status: 'pending',
+    version: 2,
+    text: 'Security wrote: “Only named staff can sign in.” Legal answered: “A vendor contract is needed.”',
+    quotes: ['Only named staff can sign in.', 'A vendor contract is needed.', 'We will start in March.'],
+    points: [
+      { text: 'Access is limited to named staff.', section: 'signoff:security', quote: 'Only named staff can sign in.' },
+      { text: 'A vendor contract is needed.', section: 'door:legal', quote: 'A vendor contract is needed.' },
+      { text: 'The team wants to start in March.', section: 'request', quote: 'We will start in March.' },
+    ],
+    differences: [{ text: 'Legal needs a contract before the March start.', first: { section: 'door:legal', quote: 'A vendor contract is needed.' }, second: { section: 'request', quote: 'We will start in March.' } }],
+    nothingYet: [{ domain: 'projectManagement', label: 'Project management' }],
+    ...extra,
+  }) as NonNullable<CommitteeSummaryResponse['draft']>;
+
 export const proposal = (n: number, extra: Partial<FollowUpProposalView> = {}): FollowUpProposalView => ({
   suggestionId: `sg-fu-${n}`,
   jobId: 'j1',
@@ -103,6 +122,8 @@ export class FakeAiStaffApi {
   score: DomainScoreResponse = sampleScore();
   summary: CommitteeSummaryResponse = sampleSummary();
   followUps: FollowUpsResponse = sampleFollowUps();
+  /** The draft the next committee-summary job makes (default: the version 1 draft). */
+  nextSummaryDraft?: NonNullable<CommitteeSummaryResponse['draft']>;
   /** What a job ends in. */
   outcome: JobOutcome = 'succeeded';
   /** The proposals the next follow-up job makes. */
@@ -140,7 +161,7 @@ export class FakeAiStaffApi {
 
   private finishJob(): void {
     if (this.job?.task === 'domainScore') this.score.draft = draftScore();
-    if (this.job?.task === 'committeeSummary') this.summary.draft = draftSummary();
+    if (this.job?.task === 'committeeSummary') this.summary.draft = this.nextSummaryDraft ?? draftSummary();
     if (this.job?.task === 'followUps') this.followUps.proposals = this.nextProposals;
   }
 
@@ -208,9 +229,11 @@ export class FakeAiStaffApi {
       this.stale(config, req.expectedVersion, this.summary.version);
       const d = this.summary.draft;
       if (!d || d.suggestionId !== req.suggestionId) this.fail(config, 'CONFLICT', 'That draft was already dealt with.', { currentVersion: this.summary.version });
+      const { suggestionId: _s, jobId: _j, status: _st, ...structure } = d;
+      void [_s, _j, _st];
       delete this.summary.draft;
       this.summary.version += 1;
-      if (req.decision !== 'reject') this.summary.confirmed = { text: req.decision === 'edit' ? (req.editedText ?? d.text) : d.text, confirmedBy: 'Bea Lin', confirmedAt: WHEN, edited: req.decision === 'edit' };
+      if (req.decision !== 'reject') this.summary.confirmed = { ...(req.decision === 'accept' ? structure : {}), text: req.decision === 'edit' ? (req.editedText ?? d.text) : d.text, confirmedBy: 'Bea Lin', confirmedAt: WHEN, edited: req.decision === 'edit' };
       return this.ok(config, this.summary);
     }
 

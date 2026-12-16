@@ -4,7 +4,7 @@
  * draft that has not been sent. One action per item, named for the task, with the title on every row. The
  * actions are secondary: the one primary action on Home is starting a request (D-55).
  */
-import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { SubmissionListItem } from '@intake/shared/api/submissions';
 import { useNavigate } from 'react-router';
 import { AppButton } from '../../components/common/index.ts';
@@ -47,20 +47,43 @@ const useStyles = makeStyles({
   muted: { color: brand.slateGray },
 });
 
-export function WaitingForYou({ items, resumes }: { items: readonly SubmissionListItem[]; resumes: ReadonlyMap<string, DraftResume> }) {
+/** Review work waiting in the person's IT domain queues: one row per domain with work. `loading` and `error` never read as "nothing". */
+export interface DomainWork {
+  state: 'loading' | 'error' | 'ready';
+  rows: readonly { domain: string; label: string; count: number }[];
+}
+
+export function WaitingForYou({ items, resumes, domainWork = { state: 'ready', rows: [] } }: { items: readonly SubmissionListItem[]; resumes: ReadonlyMap<string, DraftResume>; domainWork?: DomainWork }) {
   const styles = useStyles();
   const navigate = useNavigate();
   const asked = items.filter((i) => i.stage.id === 'moreInfo');
   const drafts = items.filter((i) => i.stage.id === 'draft');
   const waiting = [...asked, ...drafts];
+  const reviewRows = domainWork.rows.filter((r) => r.count > 0);
+  const total = waiting.length + reviewRows.length;
   return (
     <section aria-labelledby="waiting-heading" className={styles.region}>
       <Text as="h2" id="waiting-heading" className={styles.heading}>
-        {waiting.length === 0 ? 'Waiting for you' : `Waiting for you (${waiting.length})`}
+        Waiting for you
       </Text>
-      {waiting.length === 0 ? <Text>Nothing is waiting for you.</Text> : null}
-      {waiting.length > 0 ? (
+      {total === 0 && domainWork.state === 'ready' ? <Text>Nothing is waiting for you.</Text> : null}
+      {total === 0 && domainWork.state === 'loading' ? <Spinner size="tiny" label="Checking your review queues…" labelPosition="after" /> : null}
+      {domainWork.state === 'error' ? <Text role="alert">We could not check your review queues just now.</Text> : null}
+      {total > 0 ? (
         <ul className={styles.list}>
+          {reviewRows.map((r) => {
+            const text = `${r.count} ${r.count === 1 ? 'request is' : 'requests are'} waiting for ${r.label} review`;
+            return (
+              <li key={`review-${r.domain}`} className={styles.item}>
+                <div className={styles.text} title={text}>
+                  <span className={styles.title}>{text}</span>
+                </div>
+                <AppButton variant="secondary" className={styles.action} onClick={() => void navigate(`/domains?domain=${encodeURIComponent(r.domain)}`)}>
+                  {`Open the ${r.label} queue`}
+                </AppButton>
+              </li>
+            );
+          })}
           {asked.map((i) => (
             <li key={i.id} className={styles.item}>
               <div className={styles.text} title={`${`${i.reference ?? ''} ${i.title || 'Untitled idea'}`.trim()} ${`You have been asked questions · ${formatWhen(i.updatedAt)}`}`}>

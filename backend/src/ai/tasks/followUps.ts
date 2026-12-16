@@ -166,7 +166,7 @@ export function interpretFollowUps(json: unknown, args: { sections: readonly Sou
     kept.push({
       ...checked.fields,
       rationale,
-      evidence: quotes.map((q, i) => ({ quote: q as string, source: found[i]!.line.label })),
+      evidence: quotes.map((_q, i) => ({ quote: found[i]!.quote, source: found[i]!.line.label })),
     });
   }
   return { kept, drops };

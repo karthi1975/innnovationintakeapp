@@ -138,7 +138,19 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
       if (blank(ctx.reason)) return [stop('REASON_REQUIRED', 'Give a reason for the routing change.')];
       if (admin) return [ok];
       const routingStage = routingStageOf(ctx.def);
-      return [sub?.stage === routingStage ? ok : stop('WRONG_STAGE', `Routing can only be changed while the request is in "${routingStage}".`)];
+      const routingStageLabel = ctx.def?.workflow.stages.find((x) => x.id === routingStage)?.label ?? routingStage;
+      return [sub?.stage === routingStage ? ok : stop('WRONG_STAGE', `Routing can only be changed at the stage "${routingStageLabel}".`)];
+    }
+    case 'routingAdd': {
+      // Adding a domain: wherever routing may be changed, and in the stages the definition lists as add-only (D-77, ADR-R7).
+      if (!staff) return [];
+      if (blank(ctx.reason)) return [stop('REASON_REQUIRED', 'Give a reason for adding the domain.')];
+      if (admin) return [ok];
+      const addStages = ctx.def?.workflow.routingAddStages ?? [];
+      if (sub !== undefined && addStages.includes(sub.stage)) return [ok];
+      const routingStage = routingStageOf(ctx.def);
+      const routingStageLabel = ctx.def?.workflow.stages.find((x) => x.id === routingStage)?.label ?? routingStage;
+      return [sub?.stage === routingStage ? ok : stop('WRONG_STAGE', `Routing can only be changed at the stage "${routingStageLabel}".`)];
     }
     case 'domainQueue':
       return [staff || domainRole(ctx.domain) ? ok : undefined];

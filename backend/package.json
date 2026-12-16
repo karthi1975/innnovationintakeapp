@@ -14,6 +14,9 @@
     "test": "vitest",
     "test:run": "vitest run",
     "ai:eval-routing": "tsx scripts/ai-eval-routing.ts",
+    "ai:eval-checks": "tsx scripts/ai-eval-checks.ts",
+    "ai:eval-brief": "tsx scripts/ai-eval-brief.ts",
+    "ai:eval-summary": "tsx scripts/ai-eval-summary.ts",
     "ai:eval-similar": "tsx scripts/ai-eval-similar.ts"
   },
   "dependencies": {

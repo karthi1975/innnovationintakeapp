@@ -58,6 +58,8 @@ export interface FakeSubmission {
   noCommitteeSummary?: boolean;
   /** What each routed IT domain did, as the submitter reads it. */
   domainReviews?: SubmitterView['domainReviews'];
+  /** Which IT domains the answers routed, each with the reason, as the submitter reads them. */
+  routing?: SubmitterView['routing'];
   /** The recorded governance decision (the answers of the decision form). */
   decision?: NonNullable<SubmitterView['decision']>['answers'];
 }
@@ -210,7 +212,7 @@ export class FakeSubmissionApi {
       owner: { name: s.ownerName },
       ...(s.assigneeName ? { assignee: { name: s.assigneeName } } : {}),
       answers: Object.fromEntries(Object.entries(s.answers).map(([k, value]) => [k, { value, ...(s.provenance?.[k] ? { provenance: s.provenance[k] } : {}) }])),
-      routing: [], resolvedMisrouteFlags: [],
+      routing: s.routing ?? [], resolvedMisrouteFlags: [],
       ...(s.infoRequest
         ? {
             infoRequest: {

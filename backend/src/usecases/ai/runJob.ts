@@ -6,11 +6,14 @@ import { safeId, type MetadataEvent, type SafeId } from '@intake/shared/ports/lo
 import { isAiTaskJob, type AiJob, type AiJobStatus, type AiSuggestion } from '@intake/shared/ports/ai';
 import type { LlmRequest, LlmResponse } from '@intake/shared/ports/index';
 import { ConflictError } from '@intake/shared/ports/errors';
+import type { BriefPoint, PastComparison } from '@intake/shared/ports/doorBrief';
 import type { HistoryEvent } from '@intake/shared/ports/models';
 import type { SponsorRecord } from '@intake/shared/ports/sponsors';
 import { isStaffTask } from '../../ai/registry.ts';
-import { buildPrefillRequest, dropAlreadyAnswered, dropUnsupportedFollowUps, interpretPrefill, prefillTargets, summariseDrops } from '../../ai/tasks/prefill.ts';
-import { buildDoorDraftRequest, doorDraftConfigFor, doorDraftTargets } from '../../ai/tasks/doorDraft.ts';
+import { buildPrefillRequest, type PrefillDrop, type PrefillPayload, dropAlreadyAnswered, dropUnsupportedFollowUps, interpretPrefill, prefillTargets, summariseDrops } from '../../ai/tasks/prefill.ts';
+import { answersSectionFromSource, buildDoorDraftAnswersRequest, buildDoorDraftBriefRequest, buildDoorDraftRequest, buildDoorDraftV2Request, doorDraftConfigFor, doorDraftTargets, doorDraftV2Payloads, interpretDoorDraftAnswers, interpretDoorDraftBrief, interpretDoorDraftV2 } from '../../ai/tasks/doorDraft.ts';
+import { CHECKS_PROMPT_VERSION, checkNarrative, checkTargets, interpretChecks, isChecksTask } from '../../ai/tasks/aiChecks.ts';
+import { descriptionTexts } from '@intake/shared/engine/checks/index';
 import { suggestionId } from '../../ai/suggestionIds.ts';
 import { loadSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
@@ -34,6 +37,12 @@ const trySafe = (value: string): SafeId | undefined => {
 };
 
 type DropSummary = ReturnType<typeof summariseDrops>;
+
+/**
+ * The most a doorDraft@2 job with past requests can spend on its model calls: the two calls run one after the other, each under its own
+ * `jobBudgetMs`. (62 s each for 30 s and one retry, 124 s in all, well inside the job lock's `LOCK_TTL_SECONDS`.)
+ */
+export const doorDraftJobBudgetMs = (deadline: { attemptMs: number; retries: number }, calls: 1 | 2): number => calls * jobBudgetMs(deadline);
 
 function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succeeded' | 'failed', extra: Partial<AiJob>, drops?: DropSummary): void {
   const id = trySafe(job.id);
@@ -63,8 +72,8 @@ function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succee
 
 /** The job as stored once it ends: the text it worked on is gone. */
 function ended(job: AiJob, fields: Partial<AiJob>): AiJob {
-  const { inputText: _text, ...rest } = job;
-  void _text;
+  const { inputText: _text, pastContext: _past, ...rest } = job;
+  void [_text, _past];
   return { ...rest, ...fields };
 }
 
@@ -86,6 +95,10 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
     let result: LlmResponse;
     let payloads: unknown[];
     let drops: DropSummary;
+    // A checks run that had nothing to ask (no answer to challenge, or no description): no model call, no history line.
+    let asked = true;
+    // doorDraft@2 with past requests: the brief call failed (a code only); the answers were kept.
+    let briefErrorCode: AiErrorCode | undefined;
     // What a later job of the same task replaces: a door draft belongs to one requirement, a domain score to one domain.
     let scope: string | undefined;
     if (isStaffTask(job.task)) {
@@ -105,14 +118,75 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
       if (door && requirementId === undefined) throw new Error('door no longer asks the target view');
       // Queued while the request was in a stage that offers this help, landing after it moved on: no model call, no suggestions.
       if (!config.stages.includes(ws.stage)) throw new Error('stage no longer offers this task');
+      if (!door && isChecksTask(config)) {
+        // C2, the AI layer (IR-A16): read the request's own saved text now; the checks are tied to a hash of it. The model call and the
+        // evidence rules are the prefill ones; the result is checks (stored as a payload with no `value`), never a suggestion.
+        const answers = (await deps.submissionReader.load(job.submissionId))?.answers ?? ws.answers;
+        const targets = checkTargets(def, config, answers);
+        const blocks = descriptionTexts(def, answers);
+        if (targets.length === 0 || blocks.length === 0) {
+          asked = false;
+          request = { task: 'prefill', promptVersion: CHECKS_PROMPT_VERSION, messages: [], jsonSchema: {}, mode: deps.aiResponseFormat };
+          result = { json: null, model: '', usage: { inputTokens: 0, outputTokens: 0 }, latencyMs: 0 };
+          payloads = [];
+          drops = summariseDrops([]);
+        } else {
+          const built = buildPrefillRequest({ targets, narrative: checkNarrative(blocks), mode: deps.aiResponseFormat, promptVersion: CHECKS_PROMPT_VERSION, ...(config.intro !== undefined ? { intro: config.intro } : {}), ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
+          request = built.request;
+          result = await generateWithin(deps, request);
+          const out = interpretChecks(result.json, built.keys, def, answers);
+          payloads = out.items;
+          drops = summariseDrops(out.drops);
+        }
+        scope = undefined;
+      } else {
       const narrative = job.inputText ?? '';
-      const built = door
-        ? buildDoorDraftRequest({ targets: doorDraftTargets(def, config), source: narrative, mode: deps.aiResponseFormat })
-        : buildPrefillRequest({ targets: prefillTargets(def, config), narrative, mode: deps.aiResponseFormat, ...(config.intro !== undefined ? { intro: config.intro } : {}), ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
-      request = built.request;
-
-      result = await generateWithin(deps, request);
-      const interpreted = interpretPrefill(result.json, built.keys, narrative, built.keys.some((k) => k.question.type === 'approvedSponsor') ? await sponsorsToMatch(deps) : undefined);
+      // Version 2 of the door draft (the task config says so): the brief and the comparisons come with the answers. Version 1 is untouched.
+      const v2 = door && config.version === 2;
+      const past = job.pastContext && job.pastContext.length > 0 ? job.pastContext : undefined;
+      const targets = door ? doorDraftTargets(def, config) : [];
+      let interpreted: { kept: PrefillPayload[]; brief: BriefPoint[]; comparisons: PastComparison[]; drops: PrefillDrop[] };
+      if (v2 && past === undefined) {
+        // Direct inference (no past request): one call, answers and brief, exactly as before.
+        const built = buildDoorDraftV2Request({ targets, answers: answersSectionFromSource(narrative), mode: deps.aiResponseFormat, ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
+        request = built.request;
+        result = await generateWithin(deps, request);
+        const out = interpretDoorDraftV2(result.json, built, job.contextRefs);
+        // A drafted answer's value was checked against its question; it is an answer value.
+        interpreted = { kept: out.answers as PrefillPayload[], brief: out.brief, comparisons: out.comparisons, drops: out.drops };
+      } else if (v2 && past !== undefined) {
+        // With past requests: two calls. A (answers) never carries a past request, so past text cannot influence an answer by construction.
+        const answers = answersSectionFromSource(narrative);
+        const a = buildDoorDraftAnswersRequest({ targets, answers, mode: deps.aiResponseFormat, ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
+        request = a.request;
+        const callA = await generateWithin(deps, request); // a failure here fails the job, as for any task
+        const outA = interpretDoorDraftAnswers(callA.json, a);
+        result = callA;
+        let brief: BriefPoint[] = [];
+        let comparisons: PastComparison[] = [];
+        let briefDrops: PrefillDrop[] = [];
+        try {
+          const b = buildDoorDraftBriefRequest({ answers, past, mode: deps.aiResponseFormat, ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
+          const callB = await generateWithin(deps, b.request);
+          const outB = interpretDoorDraftBrief(callB.json, b, job.contextRefs);
+          brief = outB.brief;
+          comparisons = outB.comparisons;
+          briefDrops = outB.drops;
+          result = { ...callA, usage: { inputTokens: callA.usage.inputTokens + callB.usage.inputTokens, outputTokens: callA.usage.outputTokens + callB.usage.outputTokens }, latencyMs: callA.latencyMs + callB.latencyMs };
+        } catch (error) {
+          // The brief and the comparisons are absent; the drafted answers stand. The job succeeds and says why, as a code only.
+          briefErrorCode = error instanceof LlmError ? error.errorCode : 'unavailable';
+        }
+        interpreted = { kept: outA.answers as PrefillPayload[], brief, comparisons, drops: [...outA.drops, ...briefDrops] };
+      } else {
+        const built = door
+          ? buildDoorDraftRequest({ targets, source: narrative, mode: deps.aiResponseFormat, ...(past ? { past } : {}) })
+          : buildPrefillRequest({ targets: prefillTargets(def, config), narrative, mode: deps.aiResponseFormat, ...(config.intro !== undefined ? { intro: config.intro } : {}), ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
+        request = built.request;
+        result = await generateWithin(deps, request);
+        const out = interpretPrefill(result.json, built.keys, narrative, built.keys.some((k) => k.question.type === 'approvedSponsor') ? await sponsorsToMatch(deps) : undefined);
+        interpreted = { ...out, brief: [], comparisons: [] };
+      }
       // The person may have typed while the model worked, so "already answered" is judged on what is saved now.
       const current = (await deps.submissionReader.load(job.submissionId))?.answers ?? ws.answers;
       // A door draft is judged on the door's own answers (door questions are stored apart from the request's).
@@ -121,9 +195,13 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
       const fresh = dropAlreadyAnswered({ kept: interpreted.kept, saved });
       // A follow-up is suggested only where the person would see it (D-54), judged on the same saved answers.
       const supported = dropUnsupportedFollowUps({ kept: fresh.kept, def, saved });
-      payloads = supported.kept.map((payload) => (requirementId !== undefined ? { ...payload, requirementId } : payload));
+      payloads =
+        v2 && requirementId !== undefined
+          ? doorDraftV2Payloads({ answers: supported.kept, brief: interpreted.brief, comparisons: interpreted.comparisons }, requirementId)
+          : supported.kept.map((payload) => (requirementId !== undefined ? { ...payload, requirementId } : payload));
       drops = summariseDrops([...interpreted.drops, ...fresh.drops, ...supported.drops]);
       scope = requirementId;
+      }
     }
     const dropped = drops.total;
 
@@ -134,6 +212,7 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
       task: job.task,
       payload,
       verified: true, // an unverified quote is dropped above, never stored
+      ...(job.contextRefs !== undefined ? { contextRefs: job.contextRefs } : {}),
     }));
     await deps.aiSuggestions.putMany(suggestions);
     // A staff draft is replaced only by a newer draft: a run that kept nothing leaves the earlier one for the person to deal with.
@@ -146,8 +225,11 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
       tokensOut: result.usage.outputTokens,
       dropped,
       latencyMs: result.latencyMs,
+      ...(briefErrorCode !== undefined ? { errorCode: briefErrorCode } : {}),
     };
-    if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...meta }), 'running')) {
+    if (!asked) {
+      if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), dropped: 0 }), 'running')) emit(deps, 'info', job, 'succeeded', { dropped: 0 });
+    } else if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...meta }), 'running')) {
       emit(deps, 'info', job, 'succeeded', meta, drops);
       await recordGenerated(deps, ws, job, meta, drops);
     }

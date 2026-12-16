@@ -108,6 +108,18 @@ export const summaryOf = (s: DocumentSnapshotView): SnapshotSummary => ({
   missingSectionIds: s.missingSectionIds,
 });
 
+/** A `doorDraft@2` brief point as the suggestions route returns it (no question; `kind: 'brief'`). */
+export const briefSuggestion = (id: string, requirementId: string, text: string, quote: string, quoteLabel?: string): AiSuggestionResponse =>
+  ({ id, jobId: 'job1', task: 'doorDraft', questionId: '', requirementId, proposedValue: '', quote, status: 'pending', kind: 'brief', text, ...(quoteLabel !== undefined ? { quoteLabel } : {}) }) as unknown as AiSuggestionResponse;
+
+/** A `doorDraft@2` comparison with a past request (`kind: 'comparison'`). */
+export const comparisonSuggestion = (
+  id: string,
+  requirementId: string,
+  c: { requestId: string; point: string; quoteHere?: string; quoteThere: string; quoteHereLabel?: string; quoteThereLabel?: string },
+): AiSuggestionResponse =>
+  ({ id, jobId: 'job1', task: 'doorDraft', questionId: '', requirementId, proposedValue: '', quote: '', status: 'pending', kind: 'comparison', ...c }) as unknown as AiSuggestionResponse;
+
 export class FakeDoorsApi {
   overview: DoorsOverview;
   calls: DoorCall[] = [];

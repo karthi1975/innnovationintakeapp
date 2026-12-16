@@ -128,7 +128,7 @@ describe('Review what we understood: routing suggestions are decided one at a ti
     fake.addDraft(BASE, 'd1');
     renderApp(`/submissions/d1/edit?step=${CHECK_STEP}`);
     const b = await block();
-    const send = () => screen.getByRole('button', { name: /^Send to/ });
+    const send = () => screen.getByRole('button', { name: /^Send (the request|to )/ });
     expect(send()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText(/Confirm or change 3 suggested answers\. .* is unavailable until then\./)).toBeInTheDocument();
     await user.click(within(b).getByRole('button', { name: /Confirm the suggested answer to: .*nonpublic data/i }));

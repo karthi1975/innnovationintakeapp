@@ -13,6 +13,12 @@ export interface LocalConfig {
   seedProfile: SeedProfile;
   /** `LOCAL_ITR_AI=on`: the next reset publishes the IT request with AI-suggested routing answers (IR-12). Off by default. */
   itrAi: boolean;
+  /** `LOCAL_ITR_CHECKS_AI=on`: the next reset publishes the IT request with the AI layer of the checks before Send, and no suggested answers. Off by default. */
+  itrChecksAi: boolean;
+  /** `LOCAL_ITR_BRIEF=on`: the next reset publishes the IT request with the domain brief (door draft version 2 with similar past requests) on each IT domain's door. Off by default. Can be on with either AI switch. */
+  itrBrief: boolean;
+  /** `LOCAL_ITR_INSIGHTS=on`: the next reset publishes the IT request with the combined insights for governance (the committee summary as points by domain and where the domains differ). Off by default. Can be on with any other switch. */
+  itrInsights: boolean;
   /** `LOCAL_ITR_EMBED=on`: index jobs ask the embedding endpoint for a vector (ARCH-ai-assistance 2.3). Off by default: words-only entries, no embedding call. */
   itrEmbed: boolean;
   dynamoEndpoint: string;
@@ -44,10 +50,25 @@ export function loadLocalConfig(env: NodeJS.ProcessEnv = process.env): LocalConf
   if (itrAi !== undefined && itrAi !== '' && itrAi !== 'on' && itrAi !== 'off') {
     throw new Error(`LOCAL_ITR_AI must be on or off. "${itrAi}" is not one of them.`);
   }
+  const itrChecksAi = env['LOCAL_ITR_CHECKS_AI'];
+  if (itrChecksAi !== undefined && itrChecksAi !== '' && itrChecksAi !== 'on' && itrChecksAi !== 'off') {
+    throw new Error(`LOCAL_ITR_CHECKS_AI must be on or off. "${itrChecksAi}" is not one of them.`);
+  }
+  if (itrAi === 'on' && itrChecksAi === 'on') {
+    throw new Error('LOCAL_ITR_AI and LOCAL_ITR_CHECKS_AI cannot both be on yet: the first turns on suggested routing answers, the second only the checks before Send. Turn one of them off.');
+  }
+  const itrBrief = env['LOCAL_ITR_BRIEF'];
+  if (itrBrief !== undefined && itrBrief !== '' && itrBrief !== 'on' && itrBrief !== 'off') {
+    throw new Error(`LOCAL_ITR_BRIEF must be on or off. "${itrBrief}" is not one of them.`);
+  }
+  const itrInsights = env['LOCAL_ITR_INSIGHTS'];
+  if (itrInsights !== undefined && itrInsights !== '' && itrInsights !== 'on' && itrInsights !== 'off') {
+    throw new Error(`LOCAL_ITR_INSIGHTS must be on or off. "${itrInsights}" is not one of them.`);
+  }
   const itrEmbed = env['LOCAL_ITR_EMBED'];
   if (itrEmbed !== undefined && itrEmbed !== '' && itrEmbed !== 'on' && itrEmbed !== 'off') {
     throw new Error(`LOCAL_ITR_EMBED must be on or off. "${itrEmbed}" is not one of them.`);
   }
   const blobRoot = env['LOCAL_BLOB_ROOT'];
-  return { seedProfile, itrAi: itrAi === 'on', itrEmbed: itrEmbed === 'on', dynamoEndpoint, dynamoAllowed: allowed, stage, table: tableName(stage), host: '127.0.0.1', port, ...(blobRoot !== undefined && blobRoot !== '' ? { blobRoot } : {}) };
+  return { seedProfile, itrAi: itrAi === 'on', itrChecksAi: itrChecksAi === 'on', itrBrief: itrBrief === 'on', itrInsights: itrInsights === 'on', itrEmbed: itrEmbed === 'on', dynamoEndpoint, dynamoAllowed: allowed, stage, table: tableName(stage), host: '127.0.0.1', port, ...(blobRoot !== undefined && blobRoot !== '' ? { blobRoot } : {}) };
 }

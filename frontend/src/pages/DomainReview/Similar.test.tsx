@@ -42,6 +42,15 @@ describe('the "Past requests Security reviewed" disclosure on the domain page', 
     expect(screen.getByText('Security: signed off, “Fine with the vendor controls.”')).toBeInTheDocument();
   });
 
+  it('QA 7: with nothing found and nothing hidden it is one muted line, not a "(0)" disclosure', async () => {
+    fake.definition.retrieval = { corpora: [{ id: 'requests', kind: 'requests', audience: 'staff' }] };
+    similar.lists['security'] = similarList([]);
+    await open();
+    expect(await screen.findByText('No similar past request that Security reviewed.')).toBeInTheDocument();
+    expect(screen.queryByText(/Past requests Security reviewed/)).toBeNull();
+    expect(screen.queryByText(/\(0\)/)).toBeNull();
+  });
+
   it('is absent, and makes no call, when the definition has no retrieval corpus', async () => {
     await open();
     expect(screen.queryByText(/Past requests Security reviewed/)).toBeNull();

@@ -184,7 +184,7 @@ export function interpretDomainScore(json: unknown, args: { rubric: Rubric; doma
       label: criterion.label,
       score,
       note: note.slice(0, MAX_NOTE),
-      quote,
+      quote: found.quote,
       source: found.tag === 'documents' ? { kind: 'document', ref: found.line.ref ?? '', name: found.line.label, locator: found.line.locator ?? '' } : { kind: 'answer', label: found.line.label },
     });
   }

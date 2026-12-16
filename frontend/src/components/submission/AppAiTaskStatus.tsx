@@ -10,8 +10,11 @@ import { AppButton, AppMessageBar } from '../common/index.ts';
 export type AppAiTaskState =
   | { state: 'notStarted' }
   | { state: 'working' }
-  /** `count` still to check; `found` how many the AI produced in all (decided ones included). */
-  | { state: 'done'; count: number; found?: number }
+  /**
+   * `count` still to check; `found` how many the AI produced in all (decided ones included). `extras`, a domain page only: how many
+   * brief points and comparisons the same run produced (they are never answers); it changes what "no answers" says.
+   */
+  | { state: 'done'; count: number; found?: number; extras?: number }
   | { state: 'failed'; cause: string };
 
 export interface AppAiTaskStatusProps {
@@ -50,7 +53,11 @@ export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabe
         ? `${task.count} ${task.count === 1 ? 'suggestion is' : 'suggestions are'} ready to check.`
         : (task.found ?? 0) > 0
           ? 'All suggestions checked.'
-          : 'There was nothing to suggest.';
+          : task.extras === undefined
+            ? 'There was nothing to suggest.'
+            : task.extras > 0
+              ? "No answer could be drafted from the request's own words. The brief above is from the same run."
+              : 'The AI found nothing it could back with words from this request.';
     const title = needed !== undefined && needed > 0 ? `${lead} ${neededSentence(needed, task.count > 0)}` : lead;
     return (
       <div role="status" aria-live="polite">

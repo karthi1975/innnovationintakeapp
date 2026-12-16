@@ -12,10 +12,10 @@
  * HCI: Perceptibility (where you are, what is left), Ease (any step, one tap), Constraints (a step that needs
  * attention says so, only once the person has been there), Memory and load (one chunk per page).
  */
-import { makeStyles } from '@fluentui/react-components';
+import { makeStyles, tokens } from '@fluentui/react-components';
 import type { PagedLayout as PagedLayoutSpec, QuestionId } from '@intake/shared/definitions/types';
 import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { density } from '../../theme/density.ts';
+import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { FieldEmphasisContext } from '../fields/AppFieldFrame.tsx';
 import { hasFreeText, PhiStatement, PhiStatementContext } from '../fields/PhiCaption.tsx';
@@ -25,11 +25,12 @@ import { AppStepBar, type StepBarStep } from '../layout/AppStepBar.tsx';
 import { AppCheckAnswers } from '../renderer/AppCheckAnswers.tsx';
 import { AppErrorSummary } from '../renderer/AppErrorSummary.tsx';
 import type { LayoutContext } from '../renderer/types.ts';
-import { pagedChunks, stepLabel, stepName } from './chunking.ts';
+import { pageName, pageNote, pagedChunks } from './chunking.ts';
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.form },
   page: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, outlineStyle: 'none' },
+  note: { ...textStyle.body, color: tokens.colorNeutralForeground2, margin: 0 },
   // Continue is the one primary action and sits first, bottom-left; Back and Save and finish later follow it.
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.field, rowGap: density.gap.inline },
 });
@@ -168,12 +169,12 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
   const steps: StepBarStep[] = chunks.map((c, i) => {
     const ids = c.map((q) => q.id);
     const needs = missing.some((m) => ids.includes(m.questionId));
-    const full = stepName(c).full;
+    const { name, full } = pageName(c, layout.pageLabels);
     let state: StepBarStep['state'] = 'todo';
     if (i === idx) state = 'current';
     else if (needs && (visited.has(i) || reviewed)) state = 'attention';
     else if (!needs && (visited.has(i) || ctx.statusOf(ids).answered > 0)) state = 'done';
-    return { id: c[0]?.id ?? String(i), name: stepLabel(c), fullName: full, state, needsAttention: i === idx && needs && summaryIds !== null };
+    return { id: c[0]?.id ?? String(i), name, fullName: full, state, needsAttention: i === idx && needs && summaryIds !== null };
   });
   steps.push({
     id: 'check',
@@ -185,6 +186,7 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
   const shownErrors = summaryIds ? ctx.errorsFor(summaryIds) : [];
   const statementId = `${uid}-phi`;
   const statement = ctx.phiWarning && hasFreeText(chunk);
+  const note = pageNote(chunk, layout.pageNotes);
 
   return (
     <div className={styles.root}>
@@ -211,6 +213,7 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
           <AppErrorSummary ref={summaryRef} errors={shownErrors} onSelect={ctx.focusQuestion} />
           <PhiStatementContext.Provider value={statement ? statementId : null}>
             <div ref={pageRef} tabIndex={-1} role="group" aria-label={`Step ${idx + 1} of ${total}`} className={styles.page} onKeyDownCapture={onEnter}>
+              {note ? <p className={styles.note}>{note}</p> : null}
               {statement ? <PhiStatement id={statementId} /> : null}
               <FieldEmphasisContext.Provider value={chunk.length === 1 ? 'prominent' : 'normal'}>
                 {chunk.map((q) => (

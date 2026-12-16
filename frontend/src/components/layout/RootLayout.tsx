@@ -20,13 +20,17 @@ const ADMIN_NAV: readonly AppShellNavItem[] = [...STAFF_NAV, { to: '/admin', lab
 /** A reviewer of an IT domain gets that domain's review queue. */
 const REVIEWER_NAV: AppShellNavItem = { to: '/domains', label: 'Domain queue' };
 
+/** A domain reviewer who is not intake staff lands on the Domain queue at "/", so Home is its own address. */
+const REVIEWER_HOME_NAV: readonly AppShellNavItem[] = [{ to: '/home', label: 'Home' }];
+
 /** Route layout: the shared frame, with the platform's banner (mock-mode banner locally). */
 export function RootLayout() {
   const user = useCurrentUser();
   const me = useMe();
   const base = me.data && isAdmin(me.data.roles) ? ADMIN_NAV : me.data && isStaff(me.data.roles) ? STAFF_NAV : NAV;
   // A reviewer of an IT domain also has that domain's queue.
-  const nav = me.data && me.data.domains.length > 0 ? [...base, REVIEWER_NAV] : base;
+  // Such a person (not intake staff) starts on that queue, so their Home link goes to /home, not to "/".
+  const nav = me.data && me.data.domains.length > 0 ? [...(base === NAV ? REVIEWER_HOME_NAV : base), REVIEWER_NAV] : base;
   return (
     <AppShell banner={<PlatformBanner />} nav={nav} user={user ? { name: user.displayName, roleLabel: roleLabelOf(user) } : undefined}>
       <SponsorProvider value={{ source: sponsorService, directoryForTesting: me.data?.capabilities.sponsorDirectoryForTesting === true }}>

@@ -1,7 +1,7 @@
 /**
  * AppErrorSummary: the list of problems at the top of a page (HCI Feedback). It takes focus when it
  * appears, and each entry is a link that moves focus to the field. Messages are plain language and
- * say how to fix the problem; the same message sits beside the field.
+ * say how to fix the problem at the field; the summary links to each question by its name and does not repeat the sentence.
  */
 import { Link, makeStyles, tokens } from '@fluentui/react-components';
 import { useId, type Ref } from 'react';
@@ -14,6 +14,8 @@ export interface AppErrorSummaryProps {
   errors: readonly ErrorItem[];
   onSelect: (questionId: string) => void;
   ref?: Ref<HTMLDivElement>;
+  /** Say the sentence here, because no field on this page shows it (the check page). Default: the field says it, and this names the question only. */
+  withMessage?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -28,9 +30,11 @@ const useStyles = makeStyles({
   list: { marginBottom: 0 },
 });
 
-const text = (e: ErrorItem): string => (e.message.includes(e.label) ? e.message : `${e.label}: ${e.message}`);
+// The sentence that says what is wrong sits beside the field, once; the summary then only names the question and moves focus to it.
+// Where no field is on the page the summary says the sentence itself.
+const text = (e: ErrorItem, withMessage: boolean): string => (!withMessage ? e.label : e.message.includes(e.label) ? e.message : `${e.label}: ${e.message}`);
 
-export function AppErrorSummary({ errors, onSelect, ref }: AppErrorSummaryProps) {
+export function AppErrorSummary({ errors, onSelect, ref, withMessage = false }: AppErrorSummaryProps) {
   const styles = useStyles();
   const titleId = useId();
   if (errors.length === 0) return null;
@@ -49,7 +53,7 @@ export function AppErrorSummary({ errors, onSelect, ref }: AppErrorSummaryProps)
                 onSelect(e.questionId);
               }}
             >
-              {text(e)}
+              {text(e, withMessage)}
             </Link>
           </li>
         ))}

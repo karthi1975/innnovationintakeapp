@@ -20,6 +20,7 @@ const TABLE: [PolicyAction, Mark[]][] = [
   ['assignRequest', ['401', '403', '403', 'Y', '403', '403', 'Y']],
   ['assignOwnDomainReview', ['401', '403', '403', '403', 'Y', '403', '403']],
   ['routingOverride', ['401', '403', '403', 'Y*', '403', '403', 'Y']],
+  ['routingAdd', ['401', '403', '403', 'Y*', '403', '403', 'Y']],
   ['flagMisrouted', ['401', '403', '403', '403', 'Y', '403', '403']],
   ['resolveFlag', ['401', '403', '403', 'Y', '403', '403', 'Y']],
   ['dismissKeptCheck', ['401', '403', '403', 'Y', '403', '403', 'Y']],
@@ -78,6 +79,7 @@ function scenario(action: PolicyAction, persona: Persona): PolicyContext {
     case 'aiPrefill':
       return { ...base, submission: sub('draft') };
     case 'routingOverride':
+    case 'routingAdd':
       return { ...base, submission: sub('assessment') };
     case 'removeAttachment':
       return {
@@ -199,6 +201,23 @@ describe('Conditional cells: right role, wrong stage or missing data is a 409 wi
     expect(can('routingOverride', ba, { def: noAssessment, submission: sub('triage'), reason: 'r' }).allowed).toBe(true);
     const later = can('routingOverride', ba, { def: noAssessment, submission: sub('domainReview'), reason: 'r' });
     expect(later.allowed === false && later.code).toBe('WRONG_STAGE');
+  });
+
+  it('adding a domain (D-77): BA where routing changes and in the stages the definition lists as add-only, never elsewhere; a reason is required', () => {
+    const noAssessment = { ...def, workflow: { ...def.workflow, stages: def.workflow.stages.filter((s) => s.id !== 'assessment') } };
+    const addOnly = { ...noAssessment, workflow: { ...noAssessment.workflow, routingAddStages: ['domainReview'] } };
+    // The domain types list no add-only stage: nothing changes for them.
+    const later = can('routingAdd', ba, { def: noAssessment, submission: sub('domainReview'), reason: 'r' });
+    expect(later.allowed === false && later.code).toBe('WRONG_STAGE');
+    expect(can('routingAdd', ba, { def: noAssessment, submission: sub('triage'), reason: 'r' }).allowed).toBe(true);
+    expect(can('routingAdd', ba, { def: addOnly, submission: sub('domainReview'), reason: 'r' }).allowed).toBe(true);
+    // Add-only: the full routing change is still refused in that stage.
+    const removing = can('routingOverride', ba, { def: addOnly, submission: sub('domainReview'), reason: 'r' });
+    expect(removing.allowed === false && removing.code).toBe('WRONG_STAGE');
+    const governance = can('routingAdd', ba, { def: addOnly, submission: sub('governance'), reason: 'r' });
+    expect(governance.allowed === false && governance.code).toBe('WRONG_STAGE');
+    conflict('routingAdd', ba, { def: addOnly, submission: sub('domainReview') }, 'REASON_REQUIRED');
+    for (const who of [owner, revSec, revLegal]) expect(can('routingAdd', who, { def: addOnly, submission: sub('domainReview'), reason: 'r' })).toMatchObject({ allowed: false, code: 'FORBIDDEN' });
   });
 
   it('AI prefill: owner only in a submitter stage', () => {

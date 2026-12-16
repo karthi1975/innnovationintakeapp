@@ -21,11 +21,10 @@ describe('the submitter reads what the IT domains said and what was decided', ()
   it('shows each domain\'s comment and withdrawal reason without opening anything', async () => {
     fake.add({ id: 'a1', stage: 'domainReview', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews });
     renderApp('/submissions/a1');
-    const box = (await screen.findByText('Domain sign-offs (1)')).closest('details') as HTMLDetailsElement;
-    expect(box.open).toBe(true);
+    const box = (await screen.findByRole('heading', { name: 'IT domains working on this: 1 of 2 signed off' })).closest('section')!;
     expect(within(box).getByText('“The vendor review is attached and complete.”')).toBeInTheDocument();
-    expect(within(box).getByText('Signed')).toBeInTheDocument();
-    expect(within(box).getByText('Withdrawn: The contract changed.')).toBeInTheDocument();
+    expect(within(box).getByText(/Signed off on 2 December/)).toBeInTheDocument();
+    expect(within(box).getByText('Sign-off withdrawn: The contract changed.')).toBeInTheDocument();
   });
 
   it('shows the decision with its conditions once it is recorded', async () => {

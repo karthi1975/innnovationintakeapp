@@ -16,7 +16,7 @@ import { loadDoorScope } from '../doors/scope.ts';
 import { ownerAnswerView, ownerValueOf } from '../doors/shared.ts';
 import { audienceFor } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
-import { isDoorDraftPayload, toSuggestionResponse } from './shared.ts';
+import { isBriefItem, isDoorDraftPayload, toSuggestionResponse } from './shared.ts';
 
 const alreadyDecided = (): DomainError => new DomainError('CONFLICT', 'This suggestion was already dealt with. Reload to see the latest.', { entity: 'aiJob' });
 
@@ -27,6 +27,19 @@ export async function decideDoorSuggestion(deps: AiDeps, actor: AuthContext, id:
   const r = guardRequirement(scope, actor, rid, 'aiDoorDraft');
 
   const suggestion = (await deps.aiSuggestions.list(ws.id)).find((s) => s.id === sid);
+  // A brief point or a comparison (doorDraft version 2) is never an answer: staff may Dismiss it, and nothing else is done with it.
+  if (suggestion && isBriefItem(suggestion) && (suggestion.payload as { requirementId?: unknown }).requirementId === r.id) {
+    if (audienceFor(actor, ws) === 'submitter') throw notFound('That suggestion was not found.');
+    if (input.decision !== 'reject') throw invalid('This is a note, not an answer. It can only be dismissed.', { decision: ['A brief point or a comparison cannot be accepted or edited. Dismiss it, or ignore it.'] });
+    if (suggestion.decision !== undefined || suggestion.supersededByJobId !== undefined) throw alreadyDecided();
+    try {
+      const decided = await deps.aiSuggestions.decide(ws.id, suggestion.id, { by: actor.oid, at: deps.clock.now(), accepted: false, outcome: 'rejected' });
+      return { answerRevs: state.answers.answerRevs, answersVersion: state.answers.version, suggestion: toSuggestionResponse(decided)! };
+    } catch (error) {
+      if (error instanceof ConflictError) throw alreadyDecided();
+      throw error;
+    }
+  }
   if (!suggestion || suggestion.task !== 'doorDraft' || !isDoorDraftPayload(suggestion.payload) || suggestion.payload.requirementId !== r.id) throw notFound('That suggestion was not found.');
   const payload: DoorDraftPayload = suggestion.payload;
   const job = await deps.aiJobs.getJob(ws.id, suggestion.jobId);

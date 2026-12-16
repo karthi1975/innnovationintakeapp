@@ -18,7 +18,9 @@ import { AppPanel } from '../../reviewer/AppPanel.tsx';
 import { AppReasons } from '../../reviewer/AppReasons.tsx';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
+import { AppInsights, type AppInsightsProps } from './AppInsights.tsx';
 import { AppConfirmedSummaryText } from './AppConfirmedSummary.tsx';
+import { hasNothingToConfirm, readInsights } from './insights.ts';
 
 const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, minWidth: 0 },
@@ -31,7 +33,13 @@ const useStyles = makeStyles({
   field: { alignSelf: 'stretch' },
 });
 
-export function AppCommitteeSummary({ submissionId, requestName }: { submissionId: string; requestName: string }) {
+/**
+ * `governance`: the summary as the governance page shows it (S-A5). Only combined insights (version 2) appear as a draft there;
+ * a version 1 draft stays in the analyst's Summary tab. `signoff` and `labels` come from the page's own list of domains.
+ */
+export type AppCommitteeSummaryProps = { submissionId: string; requestName: string; governance?: boolean; /** The decision is recorded: no new draft is offered (the server refuses it too). */ decided?: boolean } & Pick<AppInsightsProps, 'signoff' | 'labels'>;
+
+export function AppCommitteeSummary({ submissionId, requestName, governance = false, decided = false, signoff, labels }: AppCommitteeSummaryProps) {
   const summary = useCommitteeSummary(submissionId);
   if (summary.isPending) return <AppPanel title="Summary for the committee">Loading the summary…</AppPanel>;
   if (summary.isError) {
@@ -48,10 +56,10 @@ export function AppCommitteeSummary({ submissionId, requestName }: { submissionI
       </AppPanel>
     );
   }
-  return <Loaded submissionId={submissionId} data={summary.data} requestName={requestName} />;
+  return <Loaded submissionId={submissionId} data={summary.data} requestName={requestName} governance={governance} decided={decided} {...(signoff ? { signoff } : {})} {...(labels ? { labels } : {})} />;
 }
 
-function Loaded({ submissionId, data, requestName }: { submissionId: string; data: CommitteeSummaryResponse; requestName: string }) {
+function Loaded({ submissionId, data, requestName, governance, decided, signoff, labels }: { submissionId: string; data: CommitteeSummaryResponse; requestName: string; governance: boolean; decided: boolean } & Pick<AppInsightsProps, 'signoff' | 'labels'>) {
   const styles = useStyles();
   const uid = useId();
   const job = useDraftJob(submissionId, { task: 'committeeSummary' }, SUMMARY_KEY(submissionId));
@@ -59,7 +67,9 @@ function Loaded({ submissionId, data, requestName }: { submissionId: string; dat
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const draft = data.draft;
+  const draft = governance && data.draft && !readInsights(data.draft) ? undefined : data.draft;
+  const insights = draft ? readInsights(draft) : undefined;
+  const insightProps = { ...(signoff ? { signoff } : {}), ...(labels ? { labels } : {}) };
   const busy = decide.isPending;
   const askBlocked = !data.request.allowed;
   const asking = job.state.kind === 'working';
@@ -81,7 +91,7 @@ function Loaded({ submissionId, data, requestName }: { submissionId: string; dat
       <div className={styles.stack}>
         {data.confirmed ? (
           <div role="group" aria-label="Confirmed summary">
-            <AppConfirmedSummaryText confirmed={data.confirmed} />
+            <AppConfirmedSummaryText confirmed={data.confirmed} {...insightProps} />
           </div>
         ) : null}
 
@@ -90,7 +100,7 @@ function Loaded({ submissionId, data, requestName }: { submissionId: string; dat
             <div className={styles.line}>
               <AppBadge variant="warning">Draft, not confirmed</AppBadge>
               <Sparkle16Regular aria-hidden />
-              <span>Drafted with AI. The submitter cannot see it until you confirm it.</span>
+              <span>{insights ? 'Drafted with AI and not checked. Nobody else sees it until you confirm it.' : 'Drafted with AI. The submitter cannot see it until you confirm it.'}</span>
             </div>
             {editing ? (
               <div className={styles.form}>
@@ -113,8 +123,8 @@ function Loaded({ submissionId, data, requestName }: { submissionId: string; dat
               </div>
             ) : (
               <>
-                <p className={styles.text}>{draft.text}</p>
-                {draft.quotes.length > 0 ? (
+                {insights ? <AppInsights insights={insights} {...insightProps} /> : <p className={styles.text}>{draft.text}</p>}
+                {!insights && draft.quotes.length > 0 ? (
                   <div className={styles.small}>
                     <span>It rests on these words from the request:</span>
                     <ul className={styles.list}>
@@ -128,9 +138,11 @@ function Loaded({ submissionId, data, requestName }: { submissionId: string; dat
                 ) : null}
                 {data.confirm.allowed ? (
                   <div className={styles.actions}>
-                    <AppButton variant="primary" disabledFocusable={busy} aria-label="Confirm the summary" onClick={() => void run({ decision: 'accept' })}>
-                      Confirm summary
-                    </AppButton>
+                    {insights && hasNothingToConfirm(insights) ? null : (
+                      <AppButton variant="primary" disabledFocusable={busy} aria-label={insights ? 'Confirm the insights' : 'Confirm the summary'} onClick={() => void run({ decision: 'accept' })}>
+                        {insights ? 'Confirm' : 'Confirm summary'}
+                      </AppButton>
+                    )}
                     <AppButton
                       variant="secondary"
                       disabledFocusable={busy}
@@ -162,16 +174,16 @@ function Loaded({ submissionId, data, requestName }: { submissionId: string; dat
           </div>
         ) : null}
 
-        {!draft ? (
+        {!draft && !(governance && decided) ? (
           <div className={styles.actions}>
-            <AppButton variant="secondary" disabledFocusable={askBlocked || asking} aria-describedby={askBlocked ? `${uid}-ask` : undefined} onClick={() => (!askBlocked && !asking ? job.start() : undefined)}>
-              {data.confirmed ? 'Draft a new committee summary with AI' : 'Draft the committee summary with AI'}
+            <AppButton variant={governance && data.confirmed ? 'ghost' : 'secondary'} disabledFocusable={askBlocked || asking} aria-describedby={askBlocked ? `${uid}-ask` : undefined} onClick={() => (!askBlocked && !asking ? job.start() : undefined)}>
+              {governance ? (data.confirmed ? 'Draft again with AI' : 'Draft insights with AI') : data.confirmed ? 'Draft a new committee summary with AI' : 'Draft the committee summary with AI'}
             </AppButton>
             {askBlocked ? <AppReasons id={`${uid}-ask`} reasons={data.request.reasons} fold={3} lead="Not yet:" /> : null}
-            {!data.confirmed ? <span className={styles.small}>The submitter reads the summary only after you confirm it.</span> : null}
+            {!data.confirmed ? <span className={styles.small}>{governance ? 'Nobody else sees the insights until you confirm them.' : 'The submitter reads the summary only after you confirm it.'}</span> : null}
           </div>
         ) : null}
-        <AppDraftJobStatus state={job.state} what="the committee summary" onRetry={job.start} none="The AI could not produce a summary from this request." />
+        <AppDraftJobStatus state={job.state} what={governance ? 'the insights' : 'the committee summary'} onRetry={job.start} none={governance ? 'The AI could not produce insights from this request.' : 'The AI could not produce a summary from this request.'} />
       </div>
     </AppPanel>
   );

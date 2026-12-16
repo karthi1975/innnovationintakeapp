@@ -392,7 +392,7 @@ The rules common to every kind:
    - Route: `PATCH /api/submissions/{id}/doors/answers {requirementId, answers, baseRevs, commit, confirmCarried?}`.
    - The server applies a write only if, for every written question, `answerRevs[q] <= baseRevs[q]`. Otherwise it returns 409 `CONFLICT` with `currentAnswers` for just those questions, and the client shows the existing `AppConflictDialog`.
    - The put is conditioned on the item `version`, with an in-use-case retry of at most 2 (re-read, re-check revisions). Two doors editing different questions never conflict.
-   - Staff writes are layered (`commit`), as D-41 does on the root. Submitter writes are not.
+   - Staff writes are layered (`commit`), as D-41 does on the root. Submitter writes are not. Staff writes are layered only where the request owner may read the content (`submitterSees: 'statusAndContent'`); where the owner can never read it, a save is final at once and there is no "Mark answered" (UX-1; the view carries `answersFinalOnSave`).
    - Validation uses `validateAnswers(def, merged)`.
 4. **Rendering.**
    - The existing `AppFormRenderer` renders the door view. It is fed the merged effective answers, and its new `contextQuestionIds` support shows each context answer with provenance.
@@ -946,5 +946,5 @@ Recorded by the PM after QA runs 1 to 4 (`docs/qa/QA-door-requirements.md`). It 
 - A requirement is **shared** when `settings.responsible` contains `submitter` and at least one staff role (`ba` or `reviewer`).
 - On a shared requirement, door answers are not layered: every save by anyone is committed at once. Per-question revisions and the 409 conflict stay. There is no private staff draft, no `staffDraft` meta and no owner-specific revision numbering for these questions.
 - Lint error `door-shared-visibility`: an active shared requirement must have `submitterSees: 'statusAndContent'`.
-- On a requirement answered only by staff, layering is unchanged (D-41). On one answered only by the submitter, nothing is layered, as before.
+- On a requirement answered only by staff, layering is unchanged (D-41) where the owner may read the content; elsewhere (`submitterSees` is `nothing` or `status`) a save is final at once (UX-1). On one answered only by the submitter, nothing is layered, as before.
 - A door question listed in the views of two requirements takes the shared rule if either requirement is shared.

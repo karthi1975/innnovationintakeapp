@@ -150,17 +150,18 @@ export function runDoorsSuite(name: string, env: Env): void {
         expect(r.body).toMatchObject({ savedQuestionIds: ['door.sec'], answerRevs: { 'door.sec': 1 }, answersVersion: 1, requirement: { requirementId: 'security.q', state: 'complete' } });
         const events = await doorEvents(w);
         expect(events.map((e) => e.action)).toEqual(['door.answersSaved']);
-        expect(events[0]).toMatchObject({ domain: 'security', visibility: 'staff', detail: { requirementId: 'security.q', changedQuestionIds: ['door.sec'], commit: false } });
+        expect(events[0]).toMatchObject({ domain: 'security', visibility: 'staff', detail: { requirementId: 'security.q', changedQuestionIds: ['door.sec'], commit: true } });
         expect(JSON.stringify(events[0])).not.toContain(SECRET_ANSWER);
         // Saving the same value again changes nothing: no revision, no event.
         const again = ok(await saveSec(w, 'dana', { 'door.sec': SECRET_ANSWER }, { 'door.sec': 1 }));
         expect(again.body).toMatchObject({ savedQuestionIds: [], answersVersion: 1 });
         expect((await doorEvents(w)).length).toBe(1);
-        // A staff save is private until committed (D-41); committing publishes it.
-        expect((await w.rt.deps.doors.load(w.id)).answers.visibleAnswers).toEqual({});
-        ok(await saveSec(w, 'dana', {}, {}, true));
+        // security.q is `status`: the owner can never read it, so a staff save is final at once (no commit step).
         expect((await w.rt.deps.doors.load(w.id)).answers.visibleAnswers['door.sec']).toMatchObject({ value: SECRET_ANSWER, by: 'Dana Cho' });
-        expect((await doorEvents(w)).map((e) => e.action)).toEqual(['door.answersSaved', 'door.answersSaved']);
+        // The staff-layered case (D-41) is `statusAndContent`: covered in doorsSharedRule.test.ts.
+        // A later commit save has nothing pending: no second event.
+        ok(await saveSec(w, 'dana', {}, {}, true));
+        expect((await doorEvents(w)).map((e) => e.action)).toEqual(['door.answersSaved']);
       });
 
       it('the owner saves their own requirement, not layered', async () => {
@@ -221,8 +222,8 @@ export function runDoorsSuite(name: string, env: Env): void {
         const mine = await saveSec(w, 'dana', { 'door.sec': 'Alpha' });
         expect(rival?.status).toBe(200);
         expect(mine.status).toBe(200);
-        // Mine (lost), the rival's, and mine again.
-        expect(w.transacts() - before).toBe(3);
+        // Mine (lost), the rival's, and mine again, then the review taken by the first saver (D-77 item 6).
+        expect(w.transacts() - before).toBe(4);
         expect((await w.rt.deps.doors.load(w.id)).answers.answers).toEqual({ 'door.sec': 'Alpha', 'door.sec2': 'Beta' });
       });
 
@@ -500,16 +501,15 @@ export function runDoorsSuite(name: string, env: Env): void {
 
       it('issues over committed values only, is out of date when they change, and each version is kept', async () => {
         const w = await world();
-        // Typed but not committed: not in the document.
-        ok(await saveSec(w, 'dana', { 'door.sec': SECRET_ANSWER }));
+        // Nothing answered yet: the section is missing from the document.
         const first = ok(await issue(w, 'dana', 'security.doc', { expectedSeq: 0 }), 201);
         expect(first.body.snapshot).toMatchObject({ seq: 1, issuedBy: 'Dana Cho', definitionVersion: 1, model: { title: 'Review of A door request', missingSectionIds: ['sec-answer'] } });
         expect(JSON.stringify(first.body.snapshot.model)).not.toContain(SECRET_ANSWER);
         expect(first.body.snapshot.model.sections.find((s: { id: string }) => s.id === 'sec-answer')).toMatchObject({ empty: true, guidance: 'Answer the security question.' });
         expect(first.body.requirement).toMatchObject({ state: 'complete', latestSnapshot: { seq: 1 } });
 
-        // Committed: out of date until issued again.
-        ok(await saveSec(w, 'dana', {}, {}, true));
+        // Saved (final at once, the owner cannot read this requirement): out of date until issued again.
+        ok(await saveSec(w, 'dana', { 'door.sec': SECRET_ANSWER }));
         expect((await requirement(w, 'security.doc')).state).toBe('outOfDate');
         const second = ok(await issue(w, 'bea', 'security.doc', { expectedSeq: 1 }), 201);
         expect(second.body.snapshot.seq).toBe(2);
@@ -593,7 +593,16 @@ export function runDoorsSuite(name: string, env: Env): void {
         ok(await waive(w, 'bea', 'security.irq', { reason: 'Not this time.', expectedVersion: 0 }));
         ok(await issue(w, 'dana', 'security.doc', { expectedSeq: 0 }), 201);
         const after = (await w.rt.deps.submissionReader.load(w.id))!;
-        expect(after).toEqual(before);
+        // The request item and the other review are untouched; the only change is that Dana's first save took the unassigned Security review (D-77 item 6).
+        const { domainReviews: afterReviews, ...afterRest } = after;
+        const { domainReviews: beforeReviews, ...beforeRest } = before;
+        expect(afterRest).toEqual(beforeRest);
+        expect(afterReviews.find((r) => r.domain === 'legal')).toEqual(beforeReviews.find((r) => r.domain === 'legal'));
+        const { assignee, version, ...securityAfter } = afterReviews.find((r) => r.domain === 'security')!;
+        const { version: securityVersionBefore, ...securityBefore } = beforeReviews.find((r) => r.domain === 'security')!;
+        expect(securityAfter).toEqual(securityBefore);
+        expect(assignee).toMatchObject({ oid: 'oid-dana', name: 'Dana Cho' });
+        expect(version).toBe((securityVersionBefore ?? 0) + 1);
         const state = await w.rt.deps.doors.load(w.id);
         expect(state.answers.version).toBe(1);
         expect(state.progress.map((p) => p.requirementId)).toEqual(['security.irq']);

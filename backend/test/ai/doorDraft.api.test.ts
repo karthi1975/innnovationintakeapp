@@ -252,15 +252,20 @@ describe('what the overview says about asking for a draft (follow-up A)', () => 
 
   it('not allowed, in words: not open yet, not responsible, not set up for this door', async () => {
     const w = await doorDraftWorld();
-    const later = await actionOf(w, 'dana', 'security.draftLater');
-    expect(later?.allowed).toBe(false);
-    expect(later?.reasons[0]).toBeTruthy();
+    expect(await actionOf(w, 'dana', 'security.draftLater')).toBeUndefined();
     expect((await w.draft('dana', 'security.draftLater')).status).toBe(409);
-    const legal = await actionOf(w, 'lena', 'legal.q');
-    expect(legal).toEqual({ allowed: false, reasons: ['AI drafting is not set up for this IT domain requirement.'] });
+    // Not set up for this door: the action is left out, so no screen offers a dead button (UX-1); the route still refuses.
+    expect(await actionOf(w, 'lena', 'legal.q')).toBeUndefined();
+    expect((await w.call('doors.aiDraft', 'lena', { params: { id: w.id, rid: 'legal.q' } })).status).toBe(409);
     const none = await doorDraftWorld({ withConfig: false });
-    expect(await actionOf(none, 'dana', REQUIREMENT)).toEqual({ allowed: false, reasons: ['AI drafting is not set up for this IT domain requirement.'] });
-    const bystander = await actionOf(w, 'dana', 'legal.q');
+    expect(await actionOf(none, 'dana', REQUIREMENT)).toBeUndefined();
+    expect((await none.draft('dana')).status).toBe(409);
+    expect(await actionOf(w, 'dana', 'legal.q')).toBeUndefined();
+  });
+
+  it('set up but blocked for this person: still there, disabled, with its reason (not hidden)', async () => {
+    const w = await doorDraftWorld({ withLegal: true });
+    const bystander = await actionOf(w, 'lena', REQUIREMENT);
     expect(bystander?.allowed).toBe(false);
     expect(bystander?.reasons.length).toBeGreaterThan(0);
   });

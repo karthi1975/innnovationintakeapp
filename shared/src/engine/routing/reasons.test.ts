@@ -126,7 +126,8 @@ describe('plain reasons (routingConfirmation none)', () => {
 
   it('says how many other domains are involved, with no fact id', () => {
     const r = get(computeRouting(plainView, { answers: both }), 'pm');
-    expect(r.reason).toContain('2 other IT domains are involved (2 or more adds PM)');
+    expect(r.reason).toContain('2 other IT domains are involved, and PM is added when 2 or more are');
+    expect(r.reason).not.toMatch(/\(\(|adds/);
     expect(r.reason).not.toMatch(/routing\.otherDomainsRouted|rule:/);
   });
 

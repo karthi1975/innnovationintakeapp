@@ -35,7 +35,8 @@ export async function listTypes(
         startable: published !== null,
         aiDraft:
           published !== null &&
-          published.aiTasks.some((t) => t.kind === "prefill") &&
+          // A prefill task that only raises checks (output "checks") offers no "describe it" mode.
+          published.aiTasks.some((t) => t.kind === "prefill" && t.output !== "checks") &&
           published.questions.some((q) => q.id === "basics.ideaNarrative"),
       };
     }),

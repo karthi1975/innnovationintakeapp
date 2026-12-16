@@ -29,6 +29,8 @@ export const retrievalCases: RetrievalCase[] = [
     },
   },
   { rule: 'retrieval-task-not-submitter', mutate: (d) => void (d.aiTasks[0]!.retrieval = { corpusId: 'requests', maxItems: 3 }) },
+  { rule: 'ai-task-version-valid', mutate: (d) => void (d.aiTasks[0]!.version = 2) },
+  { rule: 'ai-task-insights-valid', mutate: (d) => void (d.aiTasks[0]!.insights = true) },
   { rule: 'cue-suggests-routing', mutate: (d) => void (q(d, 'q.fact').cues = { phrases: ['patient data'], suggests: 'maybe' }) },
   { rule: 'cue-suggests-routing', mutate: (d) => void (q(d, 'q.fact').cues = { phrases: ['patient data'], suggests: 'no' }) },
   {

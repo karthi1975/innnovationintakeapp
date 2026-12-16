@@ -1,7 +1,7 @@
 /**
  * DomainReview (`/submissions/:id/domains/:domain`, for the reviewer of that IT domain): one request, read by
- * one domain. Top to bottom: why this domain was asked (D-48), the request's answers read-only, what this domain
- * needs (its requirements), then the sign-off with the other domains' progress and "Flag as misrouted".
+ * one domain. Top to bottom: why this domain was asked (D-48) with "Flag as misrouted" beside it, the request's answers
+ * read-only, files, past requests, what this domain needs (its requirements), then the sign-off and the other domains' progress.
  * Other domains' sign-offs are text, never controls. A sign-off that is blocked says why in the server's words.
  *
  * HCI: Gulf of evaluation (the state of each review in words), Constraints (blocked actions explain themselves),
@@ -12,6 +12,7 @@ import { Spinner, Text, makeStyles } from '@fluentui/react-components';
 import type { DomainReviewDetail } from '@intake/shared/api/review';
 import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
 import { isAnswered } from '@intake/shared/engine/answers/index';
+import { useState } from 'react';
 import { useParams } from 'react-router';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
 import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar } from '../../components/common/index.ts';
@@ -43,6 +44,9 @@ const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
 });
 
+/** The requester's page calls the answers "Your request"; the reviewer reads someone else's, so here it is "The request" (UX-6). */
+const readerTitle = (title: string): string => (title === 'Your request' ? 'The request' : title);
+
 export function DomainReview() {
   const { id = '', domain = '' } = useParams();
   const review = useReview(id, domain);
@@ -65,6 +69,8 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   const me = useMe();
   const act = useReviewActions(id, domain);
   const doors = useDoorsOverview(id);
+  // Text kept from the AI brief with "Add to my sign-off note"; the sign-off box appends it. Nothing is signed or saved by it.
+  const [addedNote, setAddedNote] = useState<{ seq: number; text: string } | undefined>();
   const requestName = detail.reference ?? (detail.title || 'this request');
   usePageTitle(`${detail.domainLabel} review: ${requestName}`);
   const state = REVIEW_STATUS[detail.status];
@@ -104,6 +110,9 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   const signedOff = detail.status === 'signedOff';
   // Once signed, the page shows the signed state: what blocked a sign-off no longer matters.
   const blocked = detail.actions.signOff.allowed || signedOff ? [] : detail.actions.signOff.reasons;
+  // The note box is there and editable while the domain's work is open and unsigned, even while sign-off is blocked (the Sign off
+  // button stays blocked); what is typed stays in the box until sign-off.
+  const noteOpen = !detail.closed && !signedOff;
 
   return (
     <div className={styles.page}>
@@ -125,10 +134,11 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
           </div>
         ) : null}
         <p className={styles.text}>{detail.routedReason || 'No reason was recorded for this routing.'}</p>
-        {signedOff ? null : (
+        {signedOff && !detail.assignee ? null : (
           <div className={styles.titleRow}>
-            <Text>{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Nobody has taken this review yet.'}</Text>
-            {detail.assignedToMe ? null : (
+            {/* The first save or the sign-off takes an unassigned review (D-77), so the line says who has it as soon as that happens. */}
+            <Text role="status">{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Nobody has taken this review yet.'}</Text>
+            {detail.assignedToMe || signedOff ? null : (
               <AppButton
                 variant="secondary"
                 aria-label={`Assign ${requestName} to me`}
@@ -151,20 +161,31 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
             </AppMessageBar>
           </div>
         ) : null}
+        <AppFlagMisrouted
+          domainLabel={detail.domainLabel}
+          requestName={requestName}
+          flags={detail.flags}
+          action={detail.actions.flagMisrouted}
+          handler={definition.workflow.routingConfirmation === 'none' ? 'intake coordinator' : 'business analyst'}
+          describeError={describeError}
+          onFlag={async (reason) => {
+            await act.flag.mutateAsync({ reason });
+          }}
+        />
       </AppPanel>
-
-      {retrievalApplies(definition, detail.domain) ? <AppSimilarRequests submissionId={id} domain={{ id: detail.domain, label: detail.domainLabel }} /> : null}
 
       <AppPanel title="The request">
         {views.length === 0 ? <span>Nothing has been answered yet.</span> : null}
         {views.map(({ view, questions }) => (
-          <AppDisclosure key={view.id} title={view.title} count={questions.length}>
+          <AppDisclosure key={view.id} title={readerTitle(view.title)} count={questions.length}>
             <AppAnswerList questions={questions} answers={answers} />
           </AppDisclosure>
         ))}
       </AppPanel>
 
       <AppFilesDisclosure submissionId={id} requestName={requestName} audienceNote="The submitter will see this file." />
+
+      {retrievalApplies(definition, detail.domain) ? <AppSimilarRequests submissionId={id} domain={{ id: detail.domain, label: detail.domainLabel }} /> : null}
 
       {requirements.length > 0 ? (
         <AppPanel title={`What ${detail.domainLabel} needs`}>
@@ -182,6 +203,9 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
               phiWarning={me.data?.capabilities.phiWarning ?? true}
               blockedReasons={blocked}
               headingLevel={3}
+              workStartsOpen={!signedOff}
+              domainLabel={detail.domainLabel}
+              {...(noteOpen ? { onAddToSignOffNote: (text: string) => setAddedNote((prev) => ({ seq: (prev?.seq ?? 0) + 1, text })) } : {})}
             />
           ) : (
             <AppDoorChecklist requirements={requirements} requestName={requestName} blockedReasons={blocked} headingLevel={3} />
@@ -202,6 +226,7 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
           signOff={detail.actions.signOff}
           withdraw={detail.actions.withdrawSignOff}
           describeError={describeError}
+          addedNote={addedNote}
           onSignOff={async (comment) => {
             await act.signOff.mutateAsync({ comment, expectedVersion: detail.version });
           }}
@@ -213,20 +238,6 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
 
       <AppPanel title="Other IT domains" aside={<span>Read only</span>}>
         <AppPeerSignOffs peers={peers} />
-      </AppPanel>
-
-      <AppPanel title="Not the right IT domain?">
-        <AppFlagMisrouted
-          domainLabel={detail.domainLabel}
-          requestName={requestName}
-          flags={detail.flags}
-          action={detail.actions.flagMisrouted}
-          handler={definition.workflow.routingConfirmation === 'none' ? 'intake coordinator' : 'business analyst'}
-          describeError={describeError}
-          onFlag={async (reason) => {
-            await act.flag.mutateAsync({ reason });
-          }}
-        />
       </AppPanel>
     </div>
   );

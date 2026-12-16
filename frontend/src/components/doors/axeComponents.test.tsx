@@ -61,4 +61,18 @@ describe('DoorWork', () => {
     await screen.findAllByText(/Data intake questions/);
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
+
+  it('does not repeat the blocked reason above the list by default (the page says it beside the blocked control)', async () => {
+    const def = withDoorView(workspaceDefinition(), 'sectioned');
+    doors = new FakeDoorsApi([requirementView({ requirementId: 'data.intake', kind: 'questions', label: 'Data intake questions', viewId: 'doorv', actions: { saveAnswers: allowed } })]);
+    doors.install();
+    const definition = { ...def, doorRequirements: [QUESTIONS_REQUIREMENT] } as unknown as DoorWorkProps['definition'];
+    renderWithProviders(
+      <DoorWork submissionId="r1" requestName="ITR-2026-0001" overview={doors.overview} definition={definition} requestAnswers={{}} blockedReasons={['Data sign-off needs: Data questions answered']} />,
+    );
+    await screen.findAllByText(/Data intake questions/);
+    expect(screen.queryByText('Not ready yet')).toBeNull();
+    expect(screen.queryByText(/Data sign-off needs/)).toBeNull();
+    expect(screen.queryByText(/ITR-2026-0001/)).toBeNull();
+  });
 });

@@ -70,12 +70,14 @@ describe('Workspace: answers the requester kept', () => {
     await open([withData]);
     await user.click(within(panel()).getByRole('button', { name: /^Add Data…/ }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(/Add Data: INN-2026-/)).toBeInTheDocument();
-    expect(writes(/routing\/data/)).toHaveLength(0);
+    // The same dialog as "Add IT domains…", with the domain the check offered already ticked.
+    expect(within(dialog).getByText(/Add IT domains: INN-2026-/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'Data' })).toBeChecked();
+    expect(writes(/routing/)).toHaveLength(0);
     await user.type(within(dialog).getByRole('textbox'), 'The description mentions patient schedules.');
     await user.click(within(dialog).getByRole('button', { name: 'Add Data' }));
-    await waitFor(() => expect(writes(/routing\/data/)).toHaveLength(1));
-    expect(writes(/routing\/data/)[0]).toMatchObject({ method: 'PUT', body: { kind: 'override', routed: true, reason: 'The description mentions patient schedules.' } });
+    await waitFor(() => expect(writes(/routing\/add/)).toHaveLength(1));
+    expect(writes(/routing\/add/)[0]).toMatchObject({ method: 'POST', body: { domains: ['data'], reason: 'The description mentions patient schedules.' } });
   });
 
   it('Dismiss writes once, removes the panel, says so politely and leaves focus beside it', async () => {

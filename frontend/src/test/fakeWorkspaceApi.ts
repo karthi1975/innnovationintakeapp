@@ -103,10 +103,14 @@ export interface FakeRecord {
   ageDays: number;
   attention: string;
   canChangeRouting: boolean;
+  /** May add a domain even when routing cannot be changed (the add-only stage). Default: as `canChangeRouting`. */
+  canAddRouting?: boolean;
   /** What Undo would restore. */
   undoTo?: string;
   /** The checks the requester kept that are still open (the workspace view carries them when there is any). */
   keptChecks?: KeptCheckView[];
+  /** Further steps the server lists for this request in any stage (for example the governance steps, which the screen links to). */
+  extraActions?: TransitionAction[];
 }
 
 export interface FakeCall {
@@ -246,7 +250,8 @@ export class FakeWorkspaceApi {
     return {
       version: r.version, stage: r.stage, rows: r.rows, routedDomains: r.rows.filter((x) => x.routed === true).map((x) => x.domain),
       pending, determined: pending.length === 0, facts: { 'routing.otherDomainsRouted': 1 }, confirmation: r.confirmation, carriedFacts: [],
-      canChange: r.canChangeRouting, ...(r.canChangeRouting ? {} : { changeBlockedReason: 'Routing can be changed only while the request is in assessment.' }),
+      canChange: r.canChangeRouting, canAdd: r.canAddRouting ?? r.canChangeRouting,
+      ...(r.canChangeRouting ? {} : { changeBlockedReason: r.canAddRouting ? 'While the IT domains review it you can add an IT domain, but not take one off. A reviewer who thinks a domain does not belong flags it, and you decide.' : 'Routing can be changed only while the request is in assessment.' }),
     };
   }
 
@@ -267,7 +272,8 @@ export class FakeWorkspaceApi {
       const reasons = r.blocked[transitionId] ?? [];
       return { transitionId, label, allowed: reasons.length === 0, reasons, reason, ...(reasons.length > 0 ? { code: 'REQUIREMENT_UNMET' as const } : {}), ...extra };
     };
-    if (!['triage', 'assessment'].includes(r.stage)) return [];
+    const extra = r.extraActions ?? [];
+    if (!['triage', 'assessment'].includes(r.stage)) return extra;
     const unconfirmed = r.confirmation.state === 'confirmed' ? [] : r.confirmation.reasons;
     const send = step('sendToDomains', 'Send to domain review', 'none', ['assessment']);
     const sendBlocked = [...(send.code === 'WRONG_STAGE' ? [] : unconfirmed), ...(r.blocked['sendToDomains'] ?? [])];
@@ -277,6 +283,7 @@ export class FakeWorkspaceApi {
       step('backToTriage', 'Back to triage', 'optional', ['assessment']),
       step('disqualify', 'Disqualify', 'required', ['triage', 'assessment'], { confirm: 'This closes the request and tells the submitter why.' }),
       send.code === 'WRONG_STAGE' ? send : { ...send, allowed: sendBlocked.length === 0, reasons: sendBlocked },
+      ...extra,
     ];
   }
 
@@ -340,7 +347,7 @@ export class FakeWorkspaceApi {
       return this.ok(config, { typeId: 'innovation', stage: { id: stage, label }, ...this.page(items, config) });
     }
 
-    const m = /^\/submissions\/([^/]+)(?:\/(assignee|workspace|answers|transitions|carried\/confirm|routing\/confirm|routing|undo|routing\/[^/]+|kept-checks\/[^/]+\/dismiss|misroute-flags\/[^/]+))?$/.exec(path);
+    const m = /^\/submissions\/([^/]+)(?:\/(assignee|workspace|answers|transitions|carried\/confirm|routing\/confirm|routing\/add|routing|undo|routing\/[^/]+|kept-checks\/[^/]+\/dismiss|misroute-flags\/[^/]+))?$/.exec(path);
     if (!m) this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);
     const r = this.records.get(decodeURIComponent(m[1] ?? ''));
     if (!r) this.fail(config, 'NOT_FOUND', 'That request was not found.');
@@ -419,6 +426,24 @@ export class FakeWorkspaceApi {
       });
       r.version += 1;
       return this.ok(config, { version: r.version, updatedAt: new Date().toISOString(), confirmedQuestionIds: req.questionIds, carried: r.carried });
+    }
+
+    if (method === 'POST' && sub === 'routing/add') {
+      const req = body as { domains: string[]; reason: string; expectedVersion: number };
+      this.stale(config, r, req.expectedVersion);
+      if (!req.reason?.trim()) this.fail(config, 'REASON_REQUIRED', 'Say why.', { fieldErrors: { reason: ['A reason is required.'] } });
+      for (const id of req.domains) {
+        const row = r.rows.find((x) => x.domain === id);
+        if (!row) this.fail(config, 'NOT_FOUND', 'No such domain.');
+        const decision = { routed: true, reason: req.reason, by: this.me.name, at: new Date().toISOString() };
+        if (row.mode === 'manual') row.manualDecision = decision;
+        else row.override = decision;
+        row.routed = true;
+        row.reason = `${row.mode === 'manual' ? 'Decided' : 'Overridden'} by ${this.me.name}: ${req.reason}`;
+      }
+      if (r.confirmation.state === 'confirmed') r.confirmation = { state: 'stale', reasons: ['Routing changed after it was confirmed. Confirm routing again.'] };
+      r.version += 1;
+      return this.ok(config, { version: r.version, routing: this.routing(r) });
     }
 
     const domain = /^routing\/([^/]+)$/.exec(sub ?? '');

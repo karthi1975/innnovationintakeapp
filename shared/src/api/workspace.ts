@@ -189,6 +189,11 @@ export interface RoutingPreview {
   /** Whether this person may change routing now, and if not why. */
   canChange: boolean;
   changeBlockedReason?: string;
+  /**
+   * Whether this person may ADD a domain now (D-77). True wherever `canChange` is, and also in a stage the definition lists as
+   * add-only (`workflow.routingAddStages`), where `canChange` is false: there the panel offers "Add IT domains…" and no remove.
+   */
+  canAdd?: boolean;
 }
 
 /**
@@ -199,6 +204,19 @@ export interface RoutingPreview {
 export interface RoutingDecideRequest {
   kind: 'override' | 'manual';
   routed: boolean;
+  reason: string;
+  expectedVersion: number;
+}
+
+/**
+ * POST /api/submissions/{id}/routing/add (D-77). Adds one or several domains with ONE reason: each becomes routed (an override for a
+ * computed domain, a decision for a manual one) and gets its own history entry carrying the same reason. In a stage the definition
+ * lists as add-only (`workflow.routingAddStages`) each added domain's review is opened in the same write and Project Management is
+ * recounted by the routing engine. A domain that is already routed, or that does not exist, refuses the whole request.
+ * The intake coordinator where routing changes or in an add-only stage; an admin any time. Nothing is removed by this route.
+ */
+export interface RoutingAddRequest {
+  domains: DomainId[];
   reason: string;
   expectedVersion: number;
 }
@@ -321,8 +339,10 @@ export interface KeptCheckView {
   answerLabel: string;
   /** The cue phrase that matched. */
   phrase: string;
-  /** The requester's own sentence holding the phrase, recomputed from the current answers; absent when it no longer recomputes. */
+  /** The requester's own sentence holding the phrase, recomputed from the current answers (an AI check: the sentence it quoted); absent when it no longer recomputes. */
   quote?: string;
+  /** Who found it: the word layer or the AI. Absent on older records (words). */
+  raisedBy?: 'words' | 'ai';
   /**
    * The domains that the other answer would have routed and that are not routed now (the rules that read this question). The
    * coordinator may add them through the routing panel. Absent or empty: nothing to offer beyond changing the routing by hand.

@@ -10,6 +10,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { border, pad, radius } from '../../components/common/styles.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { holderOf } from '../../components/submission/holder.ts';
 import { AppStatusBlock } from '../../components/submission/index.ts';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { statusTint } from '../../theme/colors.ts';
@@ -64,13 +65,13 @@ export function Sent() {
       </AppMessageBar>
     );
   }
-  const who = v.assignee?.name ?? 'The intake team';
+  const who = holderOf(v, false);
   const domainNames = routedTo ?? (reply ? [] : v.domainReviews.map((r) => r.label));
   const wentTo =
     routedTo !== undefined && routedTo.length === 0 && !reply
       ? 'No additional IT domain review is needed based on your answers. Your request went to the intake coordinator, who will tell you how it will be handled.'
       : domainNames.length > 0
-        ? `Your request was sent to ${domainNames.length} IT ${domainNames.length === 1 ? 'domain' : 'domains'}: ${domainNames.join(', ')}. Each one works on its part at the same time.`
+        ? `Your request was sent to ${domainNames.length} IT ${domainNames.length === 1 ? 'domain' : 'domains'}: ${domainNames.join(', ')}.`
         : null;
   return (
     <div className={styles.page}>

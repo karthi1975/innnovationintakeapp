@@ -1,0 +1,28 @@
+/**
+ * The one rule for "who has it now" (L2.5 consistency). Home, the Sent page and the request page all use it, so one request
+ * never reads "With the intake team" beside "With IT domains".
+ *
+ * Order: the person is waiting on you (a draft, or a request for information) says "You"; a named assignee says the name;
+ * a request whose IT domain reviews are open says "The IT domains"; anything else is with "The intake team". The words come
+ * from what the request projects (assignee, reviews), never from a request type or a stage id.
+ */
+import type { SubmitterView } from '@intake/shared/policy/project';
+
+export const HOLDER_YOU = 'You';
+export const HOLDER_DOMAINS = 'The IT domains';
+export const HOLDER_INTAKE = 'The intake team';
+
+type HolderInput = Pick<SubmitterView, 'assignee' | 'domainReviews'> & { infoRequest?: unknown };
+
+/** Who has the request now, for the request page and the Sent page. `drafting` is true while the person still holds it. */
+export function holderOf(v: HolderInput, drafting: boolean): string {
+  if (drafting || v.infoRequest) return HOLDER_YOU;
+  if (v.assignee?.name) return v.assignee.name;
+  if (v.domainReviews.some((r) => r.status !== 'signedOff')) return HOLDER_DOMAINS;
+  return HOLDER_INTAKE;
+}
+
+/** The line a list row adds for who has it: only a named person. The badge beside it already names the stage. */
+export function namedHolder(assigneeName: string | undefined): string | undefined {
+  return assigneeName ? `With ${assigneeName}` : undefined;
+}

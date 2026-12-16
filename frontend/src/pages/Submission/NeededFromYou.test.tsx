@@ -198,12 +198,12 @@ describe('SubmissionDetail: Needed from you', () => {
     ];
     doors.install();
     renderApp('/submissions/a1');
-    const card = await screen.findByRole('group', {
-      name: 'What the IT domains are doing',
-    });
-    expect(within(card).getByText('Security questionnaire')).toBeInTheDocument();
-    expect(within(card).getByText('In progress')).toBeInTheDocument();
+    // Work the person only watches is a row of the one IT domains list, not a second card.
+    const list = (await screen.findByRole('heading', { name: 'IT domains working on this' })).closest('section')!;
+    expect(await within(list).findByText('Security questionnaire')).toBeInTheDocument();
+    expect(within(list).getByText('In progress')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Needed from you' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'What the IT domains are doing' })).toBeNull();
   });
 
   it('names the door history events in plain words', async () => {

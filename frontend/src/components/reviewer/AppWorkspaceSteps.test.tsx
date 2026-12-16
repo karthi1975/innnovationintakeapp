@@ -2,6 +2,7 @@ import type { TransitionAction } from '@intake/shared/api/submissions';
 import type { Transition } from '@intake/shared/definitions/types';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { AppWorkspaceSteps } from './AppWorkspaceSteps.tsx';
 
@@ -30,5 +31,33 @@ describe('every step the server allows is offered', () => {
     show([{ transitionId: 'brandNew', label: 'Brand new step', allowed: true, reasons: [], reason: 'none' }, { transitionId: 'toGovernance', label: 'Send to governance', allowed: true, reasons: [], reason: 'none' }]);
     expect(screen.getByRole('button', { name: 'Brand new step' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /governance/ })).toBeNull();
+  });
+});
+
+describe('steps that belong to the governance screen are links to it (UX-5)', () => {
+  const act = (id: string, label: string, allowed = true): TransitionAction => ({ transitionId: id, label, allowed, reasons: [], reason: 'none' });
+  const showLinks = (actions: TransitionAction[]) =>
+    render(
+      <MemoryRouter>
+        <AppWorkspaceSteps requestName="ITR-1" governanceHref="/submissions/s1/governance" actions={actions} onRun={vi.fn()} describeError={String} onDirectError={vi.fn()} />
+      </MemoryRouter>,
+    );
+
+  it('offers "Send to governance…" as a link to the send place when that step is allowed', () => {
+    showLinks([act('toGovernance', 'Send to governance'), wrong('recordDecision', 'Record decision')]);
+    expect(screen.getByRole('link', { name: 'Send to governance…' })).toHaveAttribute('href', '/submissions/s1/governance#send');
+    expect(screen.queryByRole('link', { name: /Record the decision/ })).toBeNull();
+    expect(screen.queryByText('There is no step to take from here.')).toBeNull();
+  });
+
+  it('offers "Record the decision…" as a link to the record place', () => {
+    showLinks([act('recordDecision', 'Record decision')]);
+    expect(screen.getByRole('link', { name: 'Record the decision…' })).toHaveAttribute('href', '/submissions/s1/governance#record');
+  });
+
+  it('shows no link for a step this person may not take, and still says there is nothing to do when nothing is allowed', () => {
+    showLinks([act('toGovernance', 'Send to governance', false)]);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('There is no step to take from here.')).toBeInTheDocument();
   });
 });

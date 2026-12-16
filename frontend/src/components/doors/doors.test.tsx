@@ -44,7 +44,8 @@ describe('AppDoorChecklist: every state in words', () => {
 
   it('shows each state as text, with the server reasons, and no state by colour alone', async () => {
     const { container } = renderWithProviders(<AppDoorChecklist requirements={[hecvat, vendor, ...all]} requestName="INN-2026-0007" />);
-    for (const w of Object.values(STATE_WORDS)) expect(screen.getAllByText(w.label).length).toBeGreaterThan(0);
+    // "Not needed" requirements fold into one line (UX-2), so they have no badge of their own.
+    for (const [state, w] of Object.entries(STATE_WORDS)) if (state !== 'notApplicable') expect(screen.getAllByText(w.label).length).toBeGreaterThan(0);
     expect(screen.getByText('Opens at In domain review')).toBeInTheDocument();
     expect(screen.getByText('May be needed: Vendor involved not answered yet')).toBeInTheDocument();
     expect(await axe(container, noContrast)).toHaveNoViolations();
@@ -78,7 +79,7 @@ describe('AppDoorChecklist: every state in words', () => {
         },
       },
     });
-    renderWithProviders(<AppDoorChecklist requirements={[blocked]} requestName="INN-2026-0007" blockedReasons={['Security sign-off needs: HECVAT attached.']} />);
+    renderWithProviders(<AppDoorChecklist requirements={[blocked]} requestName="INN-2026-0007" blockedReasons={['Security sign-off needs: HECVAT attached.']} blockedSummary="top" />);
     expect(screen.getByText(/You cannot save these answers now\. Opens at In domain review\./)).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Security sign-off needs: HECVAT attached.');
   });
@@ -115,6 +116,67 @@ describe('AppDoorChecklist: every state in words', () => {
     });
     renderWithProviders(<AppDoorChecklist requirements={[r]} requestName="INN-2026-0007" />);
     expect(screen.getByText(/Waived by Bea Lin.*“No vendor\.”/)).toBeInTheDocument();
+  });
+});
+
+describe('AppDoorChecklist: says each thing once (UX-2, A4)', () => {
+  const na = (id: string, label: string) => requirementView({ requirementId: id, kind: 'questions', label, state: 'notApplicable', reason: `Not needed: ${label} is not involved`, actions: { saveAnswers: { allowed: false, reasons: ["You don't have access to do this."] } } });
+  const live = (id: string, label: string) => requirementView({ requirementId: id, kind: 'questions', label, state: 'notStarted' });
+
+  it('folds requirements that do not apply into one disclosure with their reasons, and drops the "cannot save" text', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithProviders(<AppDoorChecklist requirements={[live('a', 'Data questions'), na('b', 'Security questions'), na('c', 'Legal questions')]} />);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Data questions']);
+    const fold = screen.getByText(/^Not needed for this request \(2\)/).closest('details')!;
+    expect(fold).toHaveTextContent('Security questions, Legal questions');
+    expect(fold).not.toHaveAttribute('open');
+    await user.click(screen.getByText(/^Not needed for this request/));
+    expect(within(fold).getByText(/Not needed: Security questions is not involved/)).toBeInTheDocument();
+    expect(screen.queryByText(/You cannot save these answers now/)).toBeNull();
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+
+  it('keeps a not-needed requirement as a row where Waive is allowed', () => {
+    const r = { ...na('b', 'Security questions'), actions: { waive: allowed } };
+    renderWithProviders(<AppDoorChecklist requirements={[r]} />);
+    expect(screen.getByRole('button', { name: 'Waive Security questions' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Not needed for this request/)).toBeNull();
+  });
+
+  it('has no "For <reference>" footer', () => {
+    renderWithProviders(<AppDoorChecklist requirements={[live('a', 'Data questions')]} requestName="ITR-2026-0001" />);
+    expect(screen.queryByText(/ITR-2026-0001/)).toBeNull();
+  });
+
+  it('leaves the blocked reason to the page by default, and shows it above the list when asked', () => {
+    const reasons = ['Data sign-off needs: Data questions answered'];
+    const { unmount } = renderWithProviders(<AppDoorChecklist requirements={[live('a', 'Data questions')]} blockedReasons={reasons} />);
+    expect(screen.queryByText('Not ready yet')).toBeNull();
+    expect(screen.queryByText(/Data sign-off needs/)).toBeNull();
+    unmount();
+    renderWithProviders(<AppDoorChecklist requirements={[live('a', 'Data questions')]} blockedReasons={reasons} blockedSummary="top" />);
+    expect(screen.getByText('Not ready yet')).toBeInTheDocument();
+  });
+
+  it('keeps "Work on" open after the requirement turns complete', () => {
+    const work = () => <p>questions</p>;
+    const { container, rerender } = render(<AppDoorChecklist requirements={[live('a', 'Data questions')]} renderWork={work} />);
+    expect(container.querySelector('details')!.open).toBe(true);
+    rerender(<AppDoorChecklist requirements={[{ ...live('a', 'Data questions'), state: 'complete' }]} renderWork={work} />);
+    expect(container.querySelector('details')!.open).toBe(true);
+  });
+});
+
+describe('AppDoorChecklist: where "Work on" starts', () => {
+  const work = () => <p>questions</p>;
+  const live = (id: string, label: string) => requirementView({ requirementId: id, kind: 'questions', label, state: 'notStarted' });
+  it('a page can say it starts open for a complete requirement, and closed for one still in progress', () => {
+    const done = { ...live('a', 'Data questions'), state: 'complete' as const };
+    const open = render(<AppDoorChecklist requirements={[done]} renderWork={work} workStartsOpen />);
+    expect(open.container.querySelector('details')!.open).toBe(true);
+    open.unmount();
+    const closed = render(<AppDoorChecklist requirements={[live('a', 'Data questions')]} renderWork={work} workStartsOpen={false} />);
+    expect(closed.container.querySelector('details')!.open).toBe(false);
   });
 });
 
@@ -479,6 +541,27 @@ describe('AppDoorQuestions', () => {
     expect(screen.getByText('Your answers are private to the team until you mark them answered.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Mark answered' }));
     await waitFor(() => expect(p.onSave).toHaveBeenCalledWith({ answers: { 'dq.a': 'Admissions' }, baseRevs: { 'dq.a': 0 }, commit: true }));
+  });
+
+  it('where the owner can never read the answers (answersFinalOnSave) there is no "Mark answered": a save is final and the line says so', async () => {
+    const user = userEvent.setup();
+    const final = { ...req, answersFinalOnSave: true as const };
+    const p = props({ requirement: final, answerRevs: { 'dq.a': 1 } });
+    renderWithProviders(<AppDoorQuestions {...p} />);
+    expect(screen.queryByRole('button', { name: 'Mark answered' })).toBeNull();
+    expect(screen.queryByText(/private to the team/)).toBeNull();
+    expect(screen.getByText('Saved as you go. Only staff can read these answers.')).toBeInTheDocument();
+    await user.type(await screen.findByRole('textbox', { name: /Which tables are needed/ }), 'Admissions');
+    await user.tab();
+    await waitFor(() => expect(p.onSave).toHaveBeenCalledWith({ answers: { 'dq.a': 'Admissions' }, baseRevs: { 'dq.a': 1 } }));
+  });
+
+  it('shows no AI draft button and no reason when the server leaves aiDraft out, even with AI props', () => {
+    renderWithProviders(
+      <AppDoorQuestions {...props({ requirement: { ...req, actions: { saveAnswers: allowed } }, ai: { suggestions: [], task: { state: 'notStarted' }, onRequest: vi.fn(), onDecide: vi.fn() } })} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Draft answers with AI' })).toBeNull();
+    expect(screen.queryByText(/AI drafting is not set up/)).toBeNull();
   });
 
   it('a shared requirement shows no draft or commit affordance to staff, and never sends commit; saving is shared at once', async () => {

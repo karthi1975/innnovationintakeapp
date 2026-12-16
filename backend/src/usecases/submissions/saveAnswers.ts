@@ -10,7 +10,8 @@ import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, loadSubmission, toAggregate } from './access.ts';
 import type { SubmissionDeps } from './deps.ts';
-import { transitionActions } from './response.ts';
+import type { SuggestionStore } from '@intake/shared/ports/ai';
+import { storedChecksFor, transitionActions } from './response.ts';
 import { loadSponsorFacts, resolveSponsorAnswers, sponsorDepsOf } from './sponsorFacts.ts';
 import { TITLE_QUESTION_ID, UNTITLED } from './supported.ts';
 import type { IndexQueueParts } from '../retrieval/deps.ts';
@@ -56,7 +57,7 @@ export function titleAfter(ws: Pick<WorkflowSubmission, 'title'>, answers: Recor
   return typeof answer === 'string' && answer.trim() !== '' ? answer.trim() : UNTITLED;
 }
 
-export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts, actor: AuthContext, id: string, input: SaveAnswersInput): Promise<SaveAnswersResponse> {
+export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts & { aiSuggestions?: SuggestionStore }, actor: AuthContext, id: string, input: SaveAnswersInput): Promise<SaveAnswersResponse> {
   const { ws, def } = await loadSubmission(deps, id);
 
   // 1. Who: a stranger is refused before anything about the request is revealed.
@@ -112,7 +113,7 @@ export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts, actor:
   // "Mark answered" (commit) publishes what the BA already saved privately, even when no value differs (B1).
   const pendingToPublish = !owner && input.commit === true ? [...new Set([...view.questionIds, ...incoming.map(([q]) => q)])].filter((q) => ws.answerMeta?.[q]?.pendingPublish === true) : [];
   const facts = await loadSponsorFacts(sponsorDepsOf(deps), def);
-  if (changed.length === 0 && pendingToPublish.length === 0) return { version: ws.version, updatedAt: ws.updatedAt, savedQuestionIds: [], title: ws.title, actions: transitionActions(def, ws, actor, undefined, facts) };
+  if (changed.length === 0 && pendingToPublish.length === 0) return { version: ws.version, updatedAt: ws.updatedAt, savedQuestionIds: [], title: ws.title, actions: transitionActions(def, ws, actor, undefined, facts, await storedChecksFor(deps.aiSuggestions, def, ws)) };
 
   // The owner's own answers are not layered. Staff typing stays private until committed (D-41).
   let visibleAnswers = ws.visibleAnswers;
@@ -178,7 +179,7 @@ export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts, actor:
     const committed = await deps.submissionWriter.commit(toAggregate(next), ws.version, [event]);
     // Similar-request index (ADR-A7): an indexed field changed after Send. Best effort; a draft is never indexed.
     if (touchesIndexedFields(def, changed)) await queueIndexJob(deps, actor.oid, ws.id, def, ws.stage);
-    return { version: committed.version, updatedAt: now, savedQuestionIds: [...new Set([...changed, ...pendingToPublish])], title, actions: transitionActions(def, { ...next, version: committed.version }, actor, undefined, facts) };
+    return { version: committed.version, updatedAt: now, savedQuestionIds: [...new Set([...changed, ...pendingToPublish])], title, actions: transitionActions(def, { ...next, version: committed.version }, actor, undefined, facts, await storedChecksFor(deps.aiSuggestions, def, next)) };
   } catch (error) {
     if (error instanceof ConflictError) throw await staleError(deps, id, input.answers);
     throw error;

@@ -525,7 +525,7 @@ describe('IntakeForm and Sent: where the request went', () => {
     fake.add({ id: 'p1', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1 });
     const { router } = renderApp('/');
     await act(() => router.navigate('/submissions/p1/sent', { state: { routedTo: ['Data', 'AI', 'Project Management'] } }));
-    expect(await screen.findByText('Your request was sent to 3 IT domains: Data, AI, Project Management. Each one works on its part at the same time.')).toBeInTheDocument();
+    expect(await screen.findByText('Your request was sent to 3 IT domains: Data, AI, Project Management.')).toBeInTheDocument();
   });
 
   it('the Sent page says so when one domain is routed (singular)', async () => {
@@ -578,6 +578,57 @@ describe('IntakeForm: the requester\'s routing summary for the IT request, throu
     renderApp('/submissions/it1/edit');
     await waitFor(() => expect(document.title).toContain('Your request'));
     expect(document.title).not.toContain('Your idea');
+  });
+
+  const setUpIt = (answers: Record<string, unknown>) => {
+    fake.def = IT_REQUEST_DEFINITION;
+    fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    fake.addDraft(answers as never, 'it1');
+  };
+
+  it('names the pages by what is on them, and the check page last (UX-7)', async () => {
+    setUpIt(IT_ANSWERS);
+    renderApp('/submissions/it1/edit?step=1');
+    await screen.findByRole('textbox', { name: /name of your request/i });
+    const bar = screen.getByRole('navigation', { name: /steps/i });
+    const names = within(bar).getAllByRole('button').map((b) => (b.textContent ?? '').replace(/^\d+\s*/, '').trim());
+    expect(names.join('|')).toMatch(/Your request.*Outcome.*IT services.*Design and data.*New work, AI and effort.*Check/);
+  });
+
+  it('asks the optional narrative last on the Outcome page as "Anything else the reviewers should know?" (UX-7)', async () => {
+    setUpIt(IT_ANSWERS);
+    renderApp('/submissions/it1/edit?step=2');
+    const narrative = await screen.findByRole('textbox', { name: /Anything else the reviewers should know\?/ });
+    const boxes = screen.getAllByRole('textbox');
+    expect(boxes[boxes.length - 1]).toBe(narrative);
+    expect(screen.queryByRole('textbox', { name: /in your own words/i })).toBeNull();
+    expect(narrative).not.toBeRequired();
+  });
+
+  it('says the Unsure note once at the top of each routing page and in no question help (UX-7)', async () => {
+    setUpIt(IT_ANSWERS);
+    renderApp('/submissions/it1/edit?step=3');
+    await screen.findByRole('radiogroup', { name: /existing, approved IT service/ });
+    expect(screen.getAllByText('Choose Unsure if you do not know. A specialist will check.')).toHaveLength(1);
+    const first = screen.getByRole('group', { name: /^Step 3 of/ });
+    expect(first.firstElementChild).toHaveTextContent('Choose Unsure if you do not know. A specialist will check.');
+    // the first page has no such note
+  });
+
+  it('names no intake team on the Send button of an IT request, before or after the routing is known (UX-7)', async () => {
+    setUpIt({ ...IT_ANSWERS, 'route.usesAI': undefined, 'route.effort': undefined });
+    renderApp('/submissions/it1/review');
+    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    expect(screen.queryByRole('button', { name: /intake team/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send the request' })).toBeInTheDocument();
+  });
+
+  it('shows one line for the IT domains that cannot be shown yet, not one block per domain (UX-8)', async () => {
+    setUpIt({ ...IT_ANSWERS, 'route.effort': undefined, 'route.newProduct': undefined });
+    renderApp('/submissions/it1/review');
+    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    expect(await screen.findByText(/We cannot show \d+ IT domains? yet\. Answer the questions listed above and (they|it) will appear here\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Cannot decide yet for/)).toBeNull();
   });
 
   it('shows Data under Needed, AI under To check, and the Send button counts the routed domains', async () => {

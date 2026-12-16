@@ -8,16 +8,25 @@
  * page carries on. No score and no count of candidates left out is ever shown.
  * Colour is never the only signal: every state is words.
  */
-import { Spinner, makeStyles } from '@fluentui/react-components';
-import type { SimilarReason, SimilarRequestSummary, SimilarResponse } from '@intake/shared/api/retrieval';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNotSimilar, useSimilar } from '../../hooks/queries/useSimilar.ts';
-import { toApiFailure } from '../../services/submissionService.ts';
-import { brand } from '../../theme/colors.ts';
-import { density } from '../../theme/density.ts';
-import { AppButton, AppDisclosure, AppLink, AppMessageBar } from '../common/index.ts';
-import { AppPanel } from '../reviewer/AppPanel.tsx';
-import { AppSimilarItem, nameOf, titleLine } from './AppSimilarItem.tsx';
+import { Spinner, makeStyles } from "@fluentui/react-components";
+import type {
+  SimilarReason,
+  SimilarRequestSummary,
+  SimilarResponse,
+} from "@intake/shared/api/retrieval";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useNotSimilar, useSimilar } from "../../hooks/queries/useSimilar.ts";
+import { toApiFailure } from "../../services/submissionService.ts";
+import { brand } from "../../theme/colors.ts";
+import { density } from "../../theme/density.ts";
+import {
+  AppButton,
+  AppDisclosure,
+  AppLink,
+  AppMessageBar,
+} from "../common/index.ts";
+import { AppPanel } from "../reviewer/AppPanel.tsx";
+import { AppSimilarItem, nameOf, titleLine } from "./AppSimilarItem.tsx";
 
 export interface AppSimilarRequestsProps {
   submissionId: string;
@@ -28,31 +37,68 @@ export interface AppSimilarRequestsProps {
 }
 
 /** The plain words for a system that cannot show similar requests yet. */
-export const NOT_AVAILABLE_TEXT: Readonly<Record<SimilarReason | 'other', string>> = {
-  notSetUp: 'Similar requests are not set up for this kind of request.',
-  notTunedYet: 'Similar requests are not ready yet. The match settings have not been set.',
-  notIndexedYet: 'This request has not been added to the search yet. Check again in a few minutes.',
-  timeout: 'Similar requests are not available right now.',
-  failed: 'Similar requests are not available right now.',
-  other: 'Similar requests are not available yet.',
+export const NOT_AVAILABLE_TEXT: Readonly<
+  Record<SimilarReason | "other", string>
+> = {
+  notSetUp: "Similar requests are not set up for this kind of request.",
+  notTunedYet:
+    "Similar requests are not ready yet. The match settings have not been set.",
+  notIndexedYet:
+    "This request has not been added to the search yet. Check again in a few minutes.",
+  timeout: "Similar requests are not available right now.",
+  failed: "Similar requests are not available right now.",
+  other: "Similar requests are not available yet.",
 };
 
-export const RANKED_BY_TEXT = { words: 'Matched by words only', wordsAndMeaning: 'Matched by words and meaning (AI)' } as const;
+export const RANKED_BY_TEXT = {
+  words: "Matched on the same words",
+  wordsAndMeaning: "Matched on the same words and similar meaning (AI)",
+} as const;
 
 const useStyles = makeStyles({
-  list: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, margin: 0, padding: 0, listStyleType: 'none' },
+  list: {
+    display: "flex",
+    flexDirection: "column",
+    rowGap: density.gap.section,
+    margin: 0,
+    padding: 0,
+    listStyleType: "none",
+  },
   muted: { margin: 0, color: brand.slateGray },
   text: { margin: 0 },
-  note: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
-  hiddenRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: density.gap.inline, rowGap: density.gap.tight },
-  stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
+  note: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: density.gap.inline,
+    rowGap: density.gap.tight,
+  },
+  hiddenRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    columnGap: density.gap.inline,
+    rowGap: density.gap.tight,
+  },
+  stack: {
+    display: "flex",
+    flexDirection: "column",
+    rowGap: density.gap.inline,
+  },
 });
 
-export function AppSimilarRequests({ submissionId, domain, enabled = true }: AppSimilarRequestsProps) {
+export function AppSimilarRequests({
+  submissionId,
+  domain,
+  enabled = true,
+}: AppSimilarRequestsProps) {
   const styles = useStyles();
   const query = useSimilar(submissionId, domain?.id, enabled);
   const { hide, undo } = useNotSimilar(submissionId, domain?.id);
-  const [justHidden, setJustHidden] = useState<SimilarRequestSummary | null>(null);
+  const [justHidden, setJustHidden] = useState<SimilarRequestSummary | null>(
+    null,
+  );
   const noticeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (justHidden) noticeRef.current?.focus();
@@ -62,13 +108,20 @@ export function AppSimilarRequests({ submissionId, domain, enabled = true }: App
   // Not allowed to see it: nothing, not an error.
   if (query.isError && toApiFailure(query.error).status === 403) return null;
 
-  const openTo = (id: string): string => (domain ? `/submissions/${encodeURIComponent(id)}/domains/${encodeURIComponent(domain.id)}` : `/submissions/${encodeURIComponent(id)}/workspace`);
+  const openTo = (id: string): string =>
+    domain
+      ? `/submissions/${encodeURIComponent(id)}/domains/${encodeURIComponent(domain.id)}`
+      : `/submissions/${encodeURIComponent(id)}/workspace`;
   const data: SimilarResponse | undefined = query.data;
-  const failed = query.isError || data?.state === 'unavailable';
+  const failed = query.isError || data?.state === "unavailable";
   const retry = (
     <div className={styles.note}>
-      <span>{'Similar requests could not be loaded.'}</span>
-      <AppButton variant="secondary" disabledFocusable={query.isFetching} onClick={query.isFetching ? undefined : () => void query.refetch()}>
+      <span>{"Similar requests could not be loaded."}</span>
+      <AppButton
+        variant="secondary"
+        disabledFocusable={query.isFetching}
+        onClick={query.isFetching ? undefined : () => void query.refetch()}
+      >
         Retry
       </AppButton>
     </div>
@@ -78,24 +131,40 @@ export function AppSimilarRequests({ submissionId, domain, enabled = true }: App
   let count: number | undefined;
   let body: ReactNode;
   if (query.isPending) {
-    body = <Spinner size="tiny" label="Looking for similar requests…" labelPosition="after" />;
+    body = (
+      <Spinner
+        size="tiny"
+        label="Looking for similar requests…"
+        labelPosition="after"
+      />
+    );
   } else if (failed) {
-    note = 'Could not be loaded';
+    note = "Could not be loaded";
     body = (
       <div role="alert" className={styles.stack}>
         {retry}
         <p className={styles.muted}>The rest of this page works as usual.</p>
-        {data?.reason === 'timeout' ? <p className={styles.muted}>The search took too long.</p> : null}
+        {data?.reason === "timeout" ? (
+          <p className={styles.muted}>The search took too long.</p>
+        ) : null}
       </div>
     );
-  } else if (data?.state === 'notAvailable') {
-    note = 'Not available';
+  } else if (data?.state === "notAvailable") {
+    note = "Not available";
     body = (
       <div className={styles.stack}>
-        <p className={styles.text}>{NOT_AVAILABLE_TEXT[data.reason ?? 'other']}</p>
-        {data.reason === 'notIndexedYet' ? (
+        <p className={styles.text}>
+          {NOT_AVAILABLE_TEXT[data.reason ?? "other"]}
+        </p>
+        {data.reason === "notIndexedYet" ? (
           <div>
-            <AppButton variant="secondary" disabledFocusable={query.isFetching} onClick={query.isFetching ? undefined : () => void query.refetch()}>
+            <AppButton
+              variant="secondary"
+              disabledFocusable={query.isFetching}
+              onClick={
+                query.isFetching ? undefined : () => void query.refetch()
+              }
+            >
               Check again
             </AppButton>
           </div>
@@ -109,12 +178,21 @@ export function AppSimilarRequests({ submissionId, domain, enabled = true }: App
     body = (
       <div className={styles.stack}>
         {justHidden ? (
-          <div ref={noticeRef} tabIndex={-1} role="status" className={styles.note}>
+          <div
+            ref={noticeRef}
+            tabIndex={-1}
+            role="status"
+            className={styles.note}
+          >
             <span>{`Hidden: ${nameOf(justHidden)}.`}</span>
             <AppButton
               variant="secondary"
               disabledFocusable={undo.isPending}
-              onClick={() => undo.mutate(justHidden.id, { onSuccess: () => setJustHidden(null) })}
+              onClick={() =>
+                undo.mutate(justHidden.id, {
+                  onSuccess: () => setJustHidden(null),
+                })
+              }
             >
               Undo
             </AppButton>
@@ -140,47 +218,90 @@ export function AppSimilarRequests({ submissionId, domain, enabled = true }: App
                   busy={hide.isPending}
                   onNotSimilar={() => {
                     hide.reset();
-                    hide.mutate(item.id, { onSuccess: () => setJustHidden({ id: item.id, reference: item.reference, title: item.title, stageLabel: item.stageLabel, ...(item.outcome ? { outcome: item.outcome } : {}) }) });
+                    hide.mutate(item.id, {
+                      onSuccess: () =>
+                        setJustHidden({
+                          id: item.id,
+                          reference: item.reference,
+                          title: item.title,
+                          stageLabel: item.stageLabel,
+                          ...(item.outcome ? { outcome: item.outcome } : {}),
+                        }),
+                    });
                   }}
                 />
               </li>
             ))}
           </ul>
         )}
-        <AppDisclosure title="Show hidden" count={data.dismissed.length}>
-          {data.dismissed.length === 0 ? (
-            <p className={styles.muted}>Nothing is hidden.</p>
-          ) : (
-            <ul className={styles.list} aria-label="Hidden past requests">
-              {data.dismissed.map((d) => (
-                <li key={d.id} className={styles.hiddenRow}>
-                  <span>{`${titleLine(d)} (${d.outcome ? `${d.stageLabel}: ${d.outcome}` : d.stageLabel})`}</span>
-                  <span className={styles.note}>
-                    <AppLink to={openTo(d.id)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${nameOf(d)} (opens in a new tab)`}>
-                      Open
-                    </AppLink>
-                    <AppButton variant="ghost" aria-label={`Show again: ${nameOf(d)}`} disabledFocusable={undo.isPending} onClick={() => undo.mutate(d.id)}>
-                      Show again
-                    </AppButton>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </AppDisclosure>
+        {data.dismissed.length === 0 ? null : (
+          <AppDisclosure title="Show hidden" count={data.dismissed.length}>
+            {
+              <ul className={styles.list} aria-label="Hidden past requests">
+                {data.dismissed.map((d) => (
+                  <li key={d.id} className={styles.hiddenRow}>
+                    <span>{`${titleLine(d)} (${d.outcome ? `${d.stageLabel}: ${d.outcome}` : d.stageLabel})`}</span>
+                    <span className={styles.note}>
+                      <AppLink
+                        to={openTo(d.id)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open ${nameOf(d)} (opens in a new tab)`}
+                      >
+                        Open
+                      </AppLink>
+                      <AppButton
+                        variant="ghost"
+                        aria-label={`Show again: ${nameOf(d)}`}
+                        disabledFocusable={undo.isPending}
+                        onClick={() => undo.mutate(d.id)}
+                      >
+                        Show again
+                      </AppButton>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            }
+          </AppDisclosure>
+        )}
       </div>
     );
   }
 
+  // Nothing found and nothing hidden for an IT domain: one muted line, not a disclosure with "(0)".
+  if (
+    domain &&
+    data &&
+    data.state !== "unavailable" &&
+    data.state !== "notAvailable" &&
+    !failed &&
+    data.items.length === 0 &&
+    data.dismissed.length === 0 &&
+    !justHidden
+  ) {
+    return (
+      <p
+        className={styles.muted}
+      >{`No similar past request that ${domain.label} reviewed.`}</p>
+    );
+  }
   if (domain) {
     return (
-      <AppDisclosure title={`Past requests ${domain.label} reviewed`} count={count} note={note}>
+      <AppDisclosure
+        title={`Past requests ${domain.label} reviewed`}
+        count={count}
+        note={note}
+      >
         {body}
       </AppDisclosure>
     );
   }
   return (
-    <AppPanel title="Similar requests" aside={note ? <span className={styles.muted}>{note}</span> : undefined}>
+    <AppPanel
+      title="Similar requests"
+      aside={note ? <span className={styles.muted}>{note}</span> : undefined}
+    >
       {body}
     </AppPanel>
   );

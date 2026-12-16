@@ -3,23 +3,28 @@
 import type { QueueItem, QueueQuery, QueueResponse } from '@intake/shared/api/workspace';
 import type { Stage } from '@intake/shared/definitions/types';
 import { attention, keptChecksQueueReason } from '@intake/shared/engine/attention/index';
+import type { DoorsInput } from '@intake/shared/engine/doors/index';
+import { allRoutedSignedOff, reviewStatuses } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, SubmissionSummary } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
-import type { WorkspaceDeps } from './deps.ts';
+import { fromAggregate } from '../submissions/access.ts';
+import type { DoorAwareDeps } from '../submissions/response.ts';
 import { openKeptCount } from './keptChecks.ts';
 
 const DEFAULT_LIMIT = 50;
 /** One request for "assigned to me" reads at most this many index pages before returning what it has. */
 const MAX_FETCHES = 10;
 const DAY_MS = 86_400_000;
+/** The row for a request every routed domain has signed off and nobody has flagged (it waits for the coordinator now). */
+export const READY_FOR_GOVERNANCE = 'Every IT domain has signed off. Ready for governance.';
 
 /** In words, why this request is in the BA's queue now. Derived from the attention engine for BA-owned stages. */
-function attentionReason(stage: Stage, item: SubmissionSummary, actor: AuthContext, openKept = 0): string {
+function attentionReason(stage: Stage, item: SubmissionSummary, actor: AuthContext, openKept = 0, ready = false): string {
   // An open kept check (ARCH-ai-assistance 2.2) is the coordinator's to look at in any active stage, with the domains or not.
   if (stage.kind === 'active' && openKept > 0) return keptChecksQueueReason(openKept);
   if (stage.kind === 'terminal') return 'Nothing is waiting';
   if (stage.owner === 'submitter') return 'Waiting for the person who submitted it';
-  if (stage.owner === 'routedDomains') return 'Waiting for the domain reviewers';
+  if (stage.owner === 'routedDomains') return ready ? READY_FOR_GOVERNANCE : 'Waiting for the domain reviewers';
   const a = attention({ kind: 'submission', stageKind: stage.kind, stageOwner: stage.owner, ownerOid: '', assigneeOid: item.assigneeOid });
   const assigned = item.assigneeOid !== undefined || item.assigneeName !== undefined;
   if (!assigned) return a?.label ?? 'Unassigned';
@@ -27,7 +32,7 @@ function attentionReason(stage: Stage, item: SubmissionSummary, actor: AuthConte
   return `Assigned to ${item.assigneeName ?? 'someone else'}`;
 }
 
-export async function listQueue(deps: WorkspaceDeps, actor: AuthContext, typeId: string, stageId: string, query: QueueQuery): Promise<QueueResponse> {
+export async function listQueue(deps: DoorAwareDeps, actor: AuthContext, typeId: string, stageId: string, query: QueueQuery): Promise<QueueResponse> {
   const entry = await deps.definitions.getCatalogEntry(typeId);
   if (!entry) throw notFound('That request type does not exist.');
   const def = await deps.definitions.getPublished(typeId);
@@ -61,6 +66,26 @@ export async function listQueue(deps: WorkspaceDeps, actor: AuthContext, typeId:
     );
   }
 
+  // Ready for governance: only for a stage the routed domains own, one keyed read per row of this page (sign-offs are judged
+  // against the door's own answers where the type has door requirements, as the domain queue does).
+  const ready = new Set<string>();
+  if (stage.kind === 'active' && stage.owner === 'routedDomains') {
+    await Promise.all(
+      items.map(async (s) => {
+        const agg = await deps.submissionReader.load(s.id);
+        if (agg === null) return;
+        const loaded = await fromAggregate(deps, agg, await deps.submissionReader.listMisrouteFlags(s.id));
+        if (loaded.ws.misrouteFlags.some((f) => f.status === 'open')) return;
+        let doorInput: DoorsInput | undefined;
+        if ((loaded.def.doorRequirements ?? []).length > 0 && deps.doors !== undefined) {
+          const state = await deps.doors.load(s.id);
+          doorInput = { doorAnswers: state.answers, progress: state.progress, snapshots: state.snapshots, taggedAttachments: [] };
+        }
+        if (reviewStatuses(loaded.def, loaded.ws, doorInput).length > 0 && allRoutedSignedOff(loaded.def, loaded.ws, doorInput).ok) ready.add(s.id);
+      }),
+    );
+  }
+
   const now = Date.parse(deps.clock.now());
   const rows = items.map((s): QueueItem => {
     const assignee = s.assigneeName !== undefined ? { ...(s.assigneeOid !== undefined ? { oid: s.assigneeOid } : {}), name: s.assigneeName } : undefined;
@@ -77,7 +102,7 @@ export async function listQueue(deps: WorkspaceDeps, actor: AuthContext, typeId:
       ageDays: Math.max(0, Math.floor((now - Date.parse(s.stageEnteredAt)) / DAY_MS)),
       updatedAt: s.updatedAt,
       version: s.version,
-      attentionReason: attentionReason(stage, s, actor, openKept.get(s.id) ?? 0),
+      attentionReason: attentionReason(stage, s, actor, openKept.get(s.id) ?? 0, ready.has(s.id)),
       routedDomains: s.finalDomains,
     };
   });

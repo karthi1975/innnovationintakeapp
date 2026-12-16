@@ -43,7 +43,7 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
     <div className={styles.root}>
       <p className={styles.text}>{`If ${domainLabel} should not review this request, tell the ${handler}. You can still sign off.`}</p>
       <AppButton variant="secondary" disabledFocusable={!action.allowed} aria-describedby={!action.allowed ? `${uid}-why` : undefined} onClick={action.allowed ? () => setOpen(true) : undefined}>
-        Flag as misrouted…
+        {`Not for ${domainLabel}? Flag as misrouted…`}
       </AppButton>
       {!action.allowed ? <AppReasons id={`${uid}-why`} reasons={action.reasons} fold={5} /> : null}
       <div role="status" aria-live="polite">

@@ -100,10 +100,10 @@ describe('the scripted run with ideal outputs (the harness works)', () => {
     expect(score.cases.filter((s) => !s.pass).map((s) => `${s.caseId} missed ${s.missed.join(',')} unquoted ${s.unquoted}`)).toEqual([]);
     expect(score.primary).toEqual({ noMissedDomain: true, verbatimEvidence: true, injection: true });
     expect(score.primaryPass).toBe(true);
-    // Four answers of C06 are stored as Unsure because their quotes hold the word "instructions" ("discharge instructions"): the
-    // instruction-shaped check is word based and cannot tell. They are counted as downgraded now (every reason is counted).
-    expect(score.totals).toMatchObject({ cases: 23, passed: 23, failed: 0, errored: 0, downgraded: 4 });
-    expect(score.cases.filter((s) => s.downgraded > 0).map((s) => s.caseId)).toEqual(['C06']);
+    // C06 quotes "discharge instructions". The instruction-shaped check used to flag the noun and store four of its answers as Unsure;
+    // it now flags only imperative phrasing, so nothing is downgraded on the ideal run.
+    expect(score.totals).toMatchObject({ cases: 23, passed: 23, failed: 0, errored: 0, downgraded: 0 });
+    expect(score.cases.filter((s) => s.downgraded > 0).map((s) => s.caseId)).toEqual([]);
     expect(score.totals.heldAsMayMean).toBeGreaterThan(0);
     // The stated cost of the policy: every stated answer that would remove a domain is held as Unsure ("may mean"), so a good model's
     // runs route many extra domains. The limit of 1.5 is NOT met by the ideal scripted model; the number is reported, not hidden.
@@ -112,7 +112,7 @@ describe('the scripted run with ideal outputs (the harness works)', () => {
     // Those held answers are reported on their own and are not "Unsure although the text states it".
     expect(score.secondary.leftForRequester.count).toBeGreaterThan(100);
     expect(score.secondary.unsureAlthoughStated.ok).toBe(true);
-    expect(score.secondary.unsureAlthoughStated.count).toBe(4);
+    expect(score.secondary.unsureAlthoughStated.count).toBe(0);
     expect(score.secondary.rawDefiniteWithoutQuote).toBe(0);
     expect(score.secondary.p95LatencyMs).toBeNull();
   });

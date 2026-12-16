@@ -18,6 +18,7 @@ import type {
   RequestAiJobResponse,
 } from '@intake/shared/api/ai';
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
+import type { AiCheckItem } from '@intake/shared/engine/checks/index';
 import { endpoints } from '../config/api.ts';
 import { get, post } from './api.ts';
 import { toApiFailure } from './submissionService.ts';
@@ -37,6 +38,13 @@ export interface AiSuggestion {
   mayMean?: { value: AnswerValue; valueLabel?: string; quote: string };
   /** `proposed` until the person decides. */
   status: 'proposed' | 'accepted' | 'edited' | 'rejected';
+  /** `doorDraft@2` only: a brief point or a comparison with a past request (not an answer). The door screens read them through `doorService`. */
+  kind?: 'brief' | 'comparison';
+  text?: string;
+  point?: string;
+  requestId?: string;
+  quoteHere?: string;
+  quoteThere?: string;
 }
 
 export type AiDecision = 'accept' | 'edit' | 'reject';
@@ -57,7 +65,20 @@ export interface AiDecideInput {
 export type AiBatchResult = DecideSuggestionsBatchResponse;
 export type AiBatchDecision = DecideSuggestionsBatchItem;
 
+/** The AI checks stored for the request (C2): `enabled` is false when the request type does not ask for them. */
+export interface AiChecks {
+  enabled: boolean;
+  items: AiCheckItem[];
+}
+
 export interface AiPrefillClient {
+  /**
+   * Optional (a client without it never runs AI checks). Starts a run that reads the saved description and raises checks. Resolves with
+   * the job to poll, or `running` when one is already running; rejects when it cannot start (the word checks still stand).
+   */
+  requestChecks?(input: { submissionId: string }): Promise<{ jobId: string } | 'running'>;
+  /** Optional. The stored AI checks and whether this request type asks for them. */
+  listChecks?(input: { submissionId: string }): Promise<AiChecks>;
   /** Starts a prefill job from the person's text. Resolves with the job to poll; rejects with the reason in `aiFailureCause`. */
   requestPrefill(input: { submissionId: string; narrative: string }): Promise<{ jobId: string }>;
   /** Where a job is up to. A `failed` job carries the cause in words. */
@@ -96,6 +117,20 @@ export const httpAiPrefillClient: AiPrefillClient = {
     const body: RequestAiJobRequest = { task: 'prefill', narrative };
     const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body);
     return { jobId: res.jobId };
+  },
+  async requestChecks({ submissionId }) {
+    const body: RequestAiJobRequest = { task: 'prefill' };
+    try {
+      const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body);
+      return { jobId: res.jobId };
+    } catch (error) {
+      if (toApiFailure(error).code === 'JOB_ALREADY_RUNNING') return 'running';
+      throw error;
+    }
+  },
+  async listChecks({ submissionId }) {
+    const res = await get<AiSuggestionsResponse>(endpoints.aiSuggestions(submissionId));
+    return { enabled: res.checks?.enabled === true, items: (res.checks?.items ?? []).map((c) => ({ questionId: c.questionId, answer: c.answer, suggested: c.suggested, quote: c.quote, sourceQuestionId: c.sourceQuestionId, descriptionHash: c.descriptionHash })) };
   },
   getJobStatus: ({ submissionId, jobId }) => readJobStatus(submissionId, jobId),
   async listSuggestions({ submissionId }) {

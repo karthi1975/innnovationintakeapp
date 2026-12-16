@@ -9,9 +9,9 @@ import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 
 export const MATCHED_BY: Readonly<Record<SimilarMatchedBy, string>> = {
-  words: 'Matched by words',
-  meaning: 'Matched by meaning (AI)',
-  wordsAndMeaning: 'Matched by words and meaning (AI)',
+  words: 'Matched on the same words',
+  meaning: 'Matched on similar meaning (AI)',
+  wordsAndMeaning: 'Matched on the same words and similar meaning (AI)',
 };
 
 const quoted = (items: readonly string[]): string => items.map((t) => `“${t}”`).join(', ');

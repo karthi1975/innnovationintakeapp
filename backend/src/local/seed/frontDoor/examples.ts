@@ -17,7 +17,7 @@ import type { SeedContext, SeedScenario } from '../scenario.ts';
 import { syntheticAnswer } from '../scenarios/synthetic.ts';
 
 export type Answers = Record<string, AnswerValue>;
-export type ExampleKey = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6';
+export type ExampleKey = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'E7';
 export type ExampleOwner = 'sam-ortiz' | 'jamie-doe';
 
 /** What a later task or test needs to find an example and to check what was seeded. */
@@ -27,7 +27,7 @@ export interface ExampleSpec {
   /** Requester A is sam-ortiz, requester B is jamie-doe. */
   owner: ExampleOwner;
   /** The stage the seed leaves it in. */
-  stage: 'draft' | 'domainReview' | 'decided' | 'triage';
+  stage: 'draft' | 'domainReview' | 'decided' | 'triage' | 'governance';
   /** The domains the rules route it to (empty for a draft: nothing is routed until it is sent; see `E1_ROUTED_WHEN_SENT`). */
   routed: readonly DomainId[];
   /** The domains that have signed off. */
@@ -219,6 +219,20 @@ const E6_PART_A: PartA = {
   neededBy: 'Next month',
 };
 
+/** Equipment loan booking page: the same routing as E5 (Security, Applications, and Project Management by count). */
+const E7_PART_B: Answers = E5_PART_B;
+
+const E7_PART_A: PartA = {
+  title: 'Equipment loan booking page for the simulation lab',
+  narrative: 'Students borrow cameras and headsets from the lab by emailing the coordinator. We would like a booking page that shows what is free.',
+  sponsor: 'hannah-berg',
+  problem: 'Loan requests arrive by email, so the coordinator cannot tell what is free and double bookings happen.',
+  beneficiaries: 'Lab students and the lab coordinator.',
+  outcome: 'Students see what is free and book it without an email.',
+  success: 'Double bookings fall to none in a term.',
+  neededBy: 'Before the autumn term',
+};
+
 // ── What the seed leaves behind ──
 
 export const FRONT_DOOR_EXAMPLES: readonly ExampleSpec[] = [
@@ -237,6 +251,8 @@ export const FRONT_DOOR_EXAMPLES: readonly ExampleSpec[] = [
   { key: 'E4', title: E4_PART_A.title, owner: 'jamie-doe', stage: 'domainReview', routed: ['data', 'ai', 'projectManagement'], signed: ['data', 'ai', 'projectManagement'], reference: 'ITR-2026-0003', nextStepBy: 'bea-lin' },
   { key: 'E5', title: E5_PART_A.title, owner: 'sam-ortiz', stage: 'decided', routed: ['security', 'applications', 'projectManagement'], signed: ['security', 'applications', 'projectManagement'], reference: 'ITR-2026-0004', nextStepBy: 'sam-ortiz' },
   { key: 'E6', title: E6_PART_A.title, owner: 'jamie-doe', stage: 'triage', routed: [], signed: [], reference: 'ITR-2026-0005', nextStepBy: 'bea-lin' },
+  // E7 is made after E6 so that E1 to E6 keep their references.
+  { key: 'E7', title: E7_PART_A.title, owner: 'jamie-doe', stage: 'governance', routed: ['security', 'applications', 'projectManagement'], signed: ['security', 'applications', 'projectManagement'], reference: 'ITR-2026-0006', nextStepBy: 'bea-lin' },
 ] as const;
 
 export const frontDoorExample = (key: ExampleKey): ExampleSpec => FRONT_DOOR_EXAMPLES.find((e) => e.key === key)!;
@@ -259,6 +275,9 @@ export const reviewerPersonaOf = (domain: DomainId): string => {
   if (id === undefined) throw new Error(`no reviewer persona for domain "${domain}"`);
   return id;
 };
+
+/** The governance body E7 waits in (not yet decided). */
+export const E7_GOVERNANCE_BODY = 'eac';
 
 /** The governance body E5 was sent to, and what it decided. */
 export const E5_GOVERNANCE_BODY = 'eac';
@@ -362,6 +381,12 @@ const SIGN_COMMENTS: Partial<Record<ExampleKey, Partial<Record<DomainId, string>
     applications: 'The portal has room for the feature, and the scheduling system has a supported connection.',
     projectManagement: 'One team can deliver it in a few weeks.',
   },
+  // The planted difference: Security sets a condition on sign-in; Applications says nothing needs to change in sign-in.
+  E7: {
+    security: 'Fine to proceed only if the page uses the university sign-in. We will not accept a separate list of passwords.',
+    applications: 'The booking page can run on the existing portal as it is, and no changes to sign-in are needed.',
+    projectManagement: 'A small piece of work for one team in one term.',
+  },
 };
 
 export async function seedFrontDoorExamples(ctx: SeedContext): Promise<void> {
@@ -412,6 +437,17 @@ export async function seedFrontDoorExamples(ctx: SeedContext): Promise<void> {
   // E6: nothing is routed, so it waits with the intake coordinator.
   const e6 = await d.draft('jamie-doe', { ...partA(E6_PART_A), ...E6_PART_B });
   await d.send('jamie-doe', e6);
+  d.later(2);
+
+  // E7: signed by all three (Security sets a condition that Applications does not meet) and sent to governance, not yet decided.
+  const e7 = await d.draft('jamie-doe', { ...partA(E7_PART_A), ...E7_PART_B });
+  await d.send('jamie-doe', e7);
+  d.later(2);
+  for (const domain of ['security', 'applications', 'projectManagement'] as const) {
+    await d.answerAndSign(e7, domain, comment('E7', domain));
+    d.later(1);
+  }
+  await d.toGovernance(e7, E7_GOVERNANCE_BODY);
 }
 
 export const frontDoorScenario: SeedScenario = { name: 'frontDoorExamples', run: seedFrontDoorExamples };

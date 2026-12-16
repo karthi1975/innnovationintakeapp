@@ -39,7 +39,7 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     renderApp('/submissions/a1');
     const mine = (await screen.findByText('Your answers (7)')).closest('details') as HTMLDetailsElement;
     expect(mine.open).toBe(false);
-    for (const t of ['Which IT domains are involved, and why (0)', 'Domain sign-offs (0)', 'Scores (0)', 'Files (0)', 'History (0)']) expect(screen.getByText(t)).toBeInTheDocument();
+    for (const t of ['Scores (0)', 'Files (0)', 'History (0)']) expect(screen.getByText(t)).toBeInTheDocument();
     await user.click(screen.getByText('Your answers (7)'));
     expect(mine.open).toBe(true);
     expect(within(mine).getByText('Inpatient nurses and discharge planners.')).toBeInTheDocument();
@@ -48,13 +48,30 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     expect(screen.getByText('No confirmed score yet.')).toBeInTheDocument();
   });
 
+  it('QA 13: shows nothing about the committee summary when there is no text the owner may read', async () => {
+    fake.add({ id: 'a1', stage: 'triage', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1 });
+    renderApp('/submissions/a1');
+    await screen.findByText('Your answers (7)');
+    expect(screen.queryByText('Summary for the committee')).toBeNull();
+    expect(screen.queryByText(/not written yet/i)).toBeNull();
+  });
+
+  it('D-77: shows no empty "What the intake team recorded" disclosure, only one muted line', async () => {
+    fake.add({ id: 'a1', stage: 'triage', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1 });
+    renderApp('/submissions/a1');
+    await screen.findByText('Your answers (7)');
+    expect(screen.queryByText(/What the intake team recorded/)).toBeNull();
+    expect(screen.queryByText('Nothing yet. You see each answer here once the analyst has finished writing it.')).toBeNull();
+    expect(screen.getByText('Nothing recorded by the intake team yet.')).toBeInTheDocument();
+  });
+
   it('QA C-5: shows no Scores and no Summary for the committee when the definition has no rubric and no such task', async () => {
     fake.add({ id: 'a2', stage: 'triage', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, noScores: true, noCommitteeSummary: true });
     renderApp('/submissions/a2');
     await screen.findByText('Your answers (7)');
     expect(screen.queryByText(/^Scores/)).toBeNull();
     expect(screen.queryByText('Summary for the committee')).toBeNull();
-    expect(screen.getByText('Domain sign-offs (0)')).toBeInTheDocument();
+    expect(screen.queryByText(/Domain sign-offs/)).toBeNull();
   });
 
   it('shows the question from the analyst above everything, with the asked question linked and a button to answer', async () => {

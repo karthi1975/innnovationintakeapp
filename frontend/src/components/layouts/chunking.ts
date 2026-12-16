@@ -59,3 +59,18 @@ export function stepLabel(chunk: readonly Question[]): string {
   const { name, full } = stepName(chunk);
   return name.endsWith('…') ? full : name;
 }
+
+/** What the step bar calls a page: the view's own name for its page group when it gives one, else the first question's name. */
+export function pageName(chunk: readonly Question[], pageLabels?: Readonly<Record<string, string>>): { name: string; full: string } {
+  const group = chunk[0]?.pageGroup;
+  const given = group !== undefined ? pageLabels?.[group]?.trim() : undefined;
+  if (given) return { name: given, full: given };
+  return { name: stepLabel(chunk), full: stepName(chunk).full };
+}
+
+/** The one line the view shows at the top of a page (the note that holds for every question there), if it gives one. */
+export function pageNote(chunk: readonly Question[], pageNotes?: Readonly<Record<string, string>>): string | undefined {
+  const group = chunk[0]?.pageGroup;
+  const note = group !== undefined ? pageNotes?.[group]?.trim() : undefined;
+  return note ? note : undefined;
+}

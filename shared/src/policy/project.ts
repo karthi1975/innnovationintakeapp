@@ -48,6 +48,11 @@ export interface ProjectionInput {
   confirmedOutdated?: { summary: boolean; domains: Record<string, boolean> } | undefined;
   /** Committed values and extras a produced document reads, passed on to the door engine. */
   doorOptions?: StateOptions | undefined;
+  /**
+   * The confirmed committee summary is the combined-insights one (version 2). It quotes the domains' private answers, so the owner gets
+   * nothing of it, edited or not. The server knows which kind it is (the suggestion it was confirmed from); the projection only obeys.
+   */
+  committeeSummaryStaffOnly?: boolean | undefined;
 }
 
 /** What the request owner sees of one door requirement, as far as its `submitterSees` setting allows. */
@@ -332,8 +337,8 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     // Panels this definition has no use for (no rubric, no committee-summary task); only said where the requester routes the request.
     ...(def.workflow.routingConfirmation === 'none' && def.rubrics.length === 0 ? { noScores: true as const } : {}),
     ...(def.workflow.routingConfirmation === 'none' && !(def.aiTasks ?? []).some((t) => t.kind === 'committeeSummary') ? { noCommitteeSummary: true as const } : {}),
-    ...(sub.committeeSummary?.confirmedBy ? { committeeSummary: sub.committeeSummary.text } : {}),
-    ...(sub.committeeSummary?.confirmedBy && input.confirmedOutdated?.summary === true ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
+    ...(sub.committeeSummary?.confirmedBy && input.committeeSummaryStaffOnly !== true ? { committeeSummary: sub.committeeSummary.text } : {}),
+    ...(sub.committeeSummary?.confirmedBy && input.committeeSummaryStaffOnly !== true && input.confirmedOutdated?.summary === true ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
     ...(doors.length > 0 ? { doors } : {}),
     ...(decisionRecorded
       ? {

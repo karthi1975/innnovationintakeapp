@@ -10,8 +10,10 @@ import { asText } from './values.ts';
 export const formatDate = (_q: Question, value: unknown): string => asText(value);
 
 const pad = (n: number): string => String(n).padStart(2, '0');
-const toIso = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const fromIso = (s: string): Date | null => {
+/** The calendar day of a date in the person's own time zone, year-month-day (the same rule the date field saves with). */
+export const toIso = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** A saved year-month-day as a local date; null when it is not one. */
+export const fromIso = (s: string): Date | null => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!m) return null;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
@@ -32,10 +34,25 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground2,
   },
+  unreadable: {
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorPaletteRedForeground1,
+  },
 });
 
-export function AppDateField({ question, value, onChange, onBlur, required, error, status, anchorId }: FieldControlProps) {
+export const DATE_FORMAT_HINT = 'Type the date as year-month-day, for example 2026-03-31, or choose it from the calendar.';
+
+export interface AppDateFieldProps extends FieldControlProps {
+  /**
+   * `always` (default): the format line is shown under the field. `whenUnreadable`: for a page that already says something about
+   * the date under the field, the format line shows only after what was typed cannot be read as a date.
+   */
+  formatHint?: 'always' | 'whenUnreadable';
+}
+
+export function AppDateField({ question, value, onChange, onBlur, required, error, status, anchorId, formatHint = 'always' }: AppDateFieldProps) {
   const styles = useStyles();
+  const [unreadable, setUnreadable] = useState(false);
   const text = asText(value);
   // Enter on a typed date keeps the date and leaves the calendar closed: the calendar is a modal dialog that moves
   // focus into itself and hides the rest of the page from a screen reader, which a person who only meant "done" does not expect.
@@ -69,12 +86,22 @@ export function AppDateField({ question, value, onChange, onBlur, required, erro
             value={text ? fromIso(text) : null}
             formatDate={(d) => (d ? toIso(d) : '')}
             parseDateFromString={parseTyped}
-            onSelectDate={(d) => onChange(d ? toIso(d) : undefined)}
+            onSelectDate={(d) => {
+              setUnreadable(false);
+              onChange(d ? toIso(d) : undefined);
+            }}
+            onValidationResult={(r) => setUnreadable(r.error === 'invalid-input')}
             onBlur={onBlur}
           />
-          <div id={a.extraId} className={styles.hint}>
-            Type the date as year-month-day, for example 2026-03-31, or choose it from the calendar.
-          </div>
+          {formatHint === 'always' ? (
+            <div id={a.extraId} className={styles.hint}>
+              {DATE_FORMAT_HINT}
+            </div>
+          ) : (
+            <div id={a.extraId} className={styles.unreadable} role={unreadable ? 'alert' : undefined}>
+              {unreadable ? `That is not a date we can read. ${DATE_FORMAT_HINT}` : null}
+            </div>
+          )}
         </>
       )}
     </AppFieldFrame>

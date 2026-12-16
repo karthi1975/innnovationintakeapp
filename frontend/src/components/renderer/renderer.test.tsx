@@ -120,8 +120,11 @@ describe('errors (Feedback)', () => {
     expect(summary).toHaveFocus();
     const links = within(summary).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual(
-      expect.arrayContaining(['Answer "What is a short title for your idea?" to continue.', 'Answer "Who is the executive sponsor?" to continue.']),
+      expect.arrayContaining(['What is a short title for your idea?', 'Who is the executive sponsor?']),
     );
+    // The sentence is beside the field, once; the summary does not repeat it.
+    expect(within(summary).queryByText(/to continue/)).toBeNull();
+    expect(within(holder(container, 'q.title')).getAllByText(/to continue/)).toHaveLength(1);
     expect(within(holder(container, 'q.title')).getByText(/Error:/)).toBeInTheDocument();
     expect(within(holder(container, 'q.title')).getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
 
@@ -835,7 +838,9 @@ describe('the approved-sponsor rule (ARCH-approved-sponsors 3.2, 3.6)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     stepIs(1);
     const summary = screen.getByRole('group', { name: 'There is a problem' });
-    expect(within(summary).getByRole('link', { name: `Which approved sponsor backs this idea?: ${INACTIVE_MESSAGE}` })).toBeInTheDocument();
+    expect(within(summary).getByRole('link', { name: 'Which approved sponsor backs this idea?' })).toBeInTheDocument();
+    // The message itself is said once, beside the field.
+    expect(screen.getAllByText(INACTIVE_MESSAGE)).toHaveLength(1);
   });
 
   it('shows the message beside the field as soon as the step is shown, before Continue, without moving focus', () => {
@@ -850,7 +855,7 @@ describe('the approved-sponsor rule (ARCH-approved-sponsors 3.2, 3.6)', () => {
     const user = userEvent.setup();
     renderWithProviders(withProvider({ answers: { 'q.approved': typed, 'q.title': 'T' }, sponsorFacts: { activeIds: [], directoryAllowed: false } }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(within(screen.getByRole('group', { name: 'There is a problem' })).getByRole('link', { name: 'Which approved sponsor backs this idea?: “Maria Gomez” is not on the approved list. Choose your sponsor from the list.' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'There is a problem' })).getByRole('link', { name: 'Which approved sponsor backs this idea?' })).toBeInTheDocument();
   });
 
   it('blocks Check and send with the message', async () => {
@@ -860,6 +865,7 @@ describe('the approved-sponsor rule (ARCH-approved-sponsors 3.2, 3.6)', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toHaveAttribute('aria-disabled', 'true');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(onSubmit).not.toHaveBeenCalled();
+    // The check page has no field to carry the sentence, so the summary says it.
     expect(within(screen.getByRole('group', { name: 'There is a problem' })).getByRole('link', { name: `Which approved sponsor backs this idea?: ${INACTIVE_MESSAGE}` })).toBeInTheDocument();
   });
 

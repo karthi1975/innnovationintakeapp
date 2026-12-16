@@ -50,13 +50,15 @@ export function openKeptChecks(def: Definition, ws: WorkflowSubmission, actor: A
   const present = answerChecks(def, ws.answers);
   return kept.map((k) => {
     const q = def.questions.find((x) => x.id === k.questionId);
-    const quote = present.find((c) => c.questionId === k.questionId && c.phrase === k.phrase)?.quote;
+    // A word check's sentence is recomputed from the current answers; an AI check's quote was stored with it (the AI cannot be asked again).
+    const quote = k.raisedBy === 'ai' ? k.quote : present.find((c) => c.questionId === k.questionId && c.phrase === k.phrase)?.quote;
     const domains = domainsToAdd(def, ws, actor, k.questionId);
     return {
       questionId: k.questionId,
       questionLabel: q?.label ?? k.questionId,
       answerLabel: answerLabelOf(q, k.answer),
       phrase: k.phrase,
+      ...(k.raisedBy === 'ai' ? { raisedBy: 'ai' as const } : {}),
       ...(quote !== undefined ? { quote } : {}),
       ...(domains.length > 0 ? { domains } : {}),
     };

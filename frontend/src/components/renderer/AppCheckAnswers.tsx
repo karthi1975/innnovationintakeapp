@@ -58,7 +58,7 @@ export function AppCheckAnswers({ rows, missing, holdReason, phiWarning, onChang
       <h2 ref={headingRef} tabIndex={-1} className={styles.heading}>
         Check your answers before sending
       </h2>
-      <AppErrorSummary errors={missing} onSelect={onChange} />
+      <AppErrorSummary errors={missing} onSelect={onChange} withMessage />
       {pending.length > 0 ? (
         <section className={styles.pending} aria-labelledby={pendingId}>
           <strong id={pendingId}>{`${pending.length} AI ${pending.length === 1 ? 'suggestion is' : 'suggestions are'} still to check`}</strong>

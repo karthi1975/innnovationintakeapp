@@ -25,9 +25,11 @@ export function safeId(value: string): SafeId {
  * question; `quote`: a quote that is too long or not word for word in the person's text; `followUpHidden`: a
  * follow-up that would not be shown; `alreadyAnswered`: a question that already has a saved answer; `sponsorNotOnList`: a sponsor name that matches no
  * active sponsor on the approved list (or more than one); `instructionShaped`: a quote (or its sentence) that talks to the reader or the form
- * instead of describing the request.
+ * instead of describing the request; `copiedFromPast` (door draft with past requests): an answer or brief point whose words come from a past
+ * request and not from this one, or whose quote is found only in a past request; `pastRef`: a comparison that names a past request that
+ * was not given to the model (or is not among the job's `contextRefs`).
  */
-export const AI_DROP_REASONS = ['unknownKey', 'shape', 'value', 'quote', 'followUpHidden', 'alreadyAnswered', 'sponsorNotOnList', 'instructionShaped'] as const;
+export const AI_DROP_REASONS = ['unknownKey', 'shape', 'value', 'quote', 'followUpHidden', 'alreadyAnswered', 'sponsorNotOnList', 'instructionShaped', 'copiedFromPast', 'pastRef'] as const;
 export type AiDropReason = (typeof AI_DROP_REASONS)[number];
 /** How many suggestions were dropped for each reason. */
 export type AiDropCounts = Readonly<Record<AiDropReason, number>>;

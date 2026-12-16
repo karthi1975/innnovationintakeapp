@@ -4,16 +4,20 @@
 // each question it writes, nobody saved that question after the revision the client saw (`baseRevs`); otherwise 409
 // with the server's value for just those questions. The item put is conditioned on the item version, so two saves of
 // different questions at the same moment both succeed: the loser of the race re-reads and re-checks (at most twice).
-// Staff writes are layered (published on `commit`, D-41); the owner's are not, and neither are anyone's on a shared
-// requirement, where every save is committed at once (D-60, shared.ts). Validation is the shared answers engine's.
+// Staff writes are layered (published on `commit`, D-41) only where the request owner may read the content
+// (`submitterSees: 'statusAndContent'`); where the owner can never read it, a save is final and committed at once. The
+// owner's writes are not layered, and neither are anyone's on a shared requirement, where every save is committed at
+// once (D-60, shared.ts). Validation is the shared answers engine's.
 import type { FieldErrors } from '@intake/shared/api/common';
 import type { SaveDoorAnswersRequest, SaveDoorAnswersResponse } from '@intake/shared/api/doors';
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
 import { carriedDescription, carriedValues, effectiveAnswers, sameValue, validateAnswers } from '@intake/shared/engine/answers/index';
 import type { DoorAnswersState } from '@intake/shared/engine/doors/index';
 import type { AnswerMetaEntry, VisibleAnswer } from '@intake/shared/engine/workflow/index';
+import { submitterSeesOf } from '@intake/shared/policy/index';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
+import { autoAssignOnSave } from '../review/autoAssign.ts';
 import { audienceFor } from '../submissions/access.ts';
 import type { AiSaveMark } from '../submissions/saveAnswers.ts';
 import { requirementQuestionIds } from './committed.ts';
@@ -105,7 +109,8 @@ async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, inp
 
   const owner = audienceFor(actor, ws) === 'submitter';
   const now = deps.clock.now();
-  const pendingToPublish = !owner && input.commit === true ? [...allowed].filter((q) => cur.answerMeta[q]?.pendingPublish === true) : [];
+  const finalOnSave = submitterSeesOf(r) !== 'statusAndContent';
+  const pendingToPublish = !owner && (input.commit === true || finalOnSave) ? [...allowed].filter((q) => cur.answerMeta[q]?.pendingPublish === true) : [];
   if (changed.length === 0 && confirm.length === 0 && pendingToPublish.length === 0) {
     return { savedQuestionIds: [], ...revisionsFor(actor, scope, cur), requirement: requirementView(scope, actor, r) };
   }
@@ -130,7 +135,8 @@ async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, inp
   // A save is committed at once when the question is shared (D-60) or staff commit it; otherwise staff typing stays a
   // private draft until committed (D-41). The owner's own save is the value everyone reads.
   const shared = sharedQuestionIds(def);
-  const commitNow = (q: QuestionId): boolean => shared.has(q) || (!owner && input.commit === true);
+  // Where the owner can never read the content, there is nothing to hold back: a staff save is final (keyed on the setting, never a type id).
+  const commitNow = (q: QuestionId): boolean => shared.has(q) || (!owner && (input.commit === true || finalOnSave));
   for (const q of new Set([...changed.filter(commitNow), ...pendingToPublish])) publish(q);
   for (const q of changed) {
     if (commitNow(q)) continue;
@@ -184,11 +190,14 @@ async function attempt(deps: DoorDeps, actor: AuthContext, scope: DoorScope, inp
       changedQuestionIds: changed,
       ...(confirm.length > 0 ? { carriedQuestionIds: confirm } : {}),
       ...(pendingToPublish.length > 0 ? { publishedQuestionIds: pendingToPublish } : {}),
-      commit: input.commit === true,
+      // True when this save committed what the staff member typed (they asked to, the answers are final on save, or the question is shared).
+      commit: !owner && [...changed, ...pendingToPublish].some(commitNow),
       ...(input.ai !== undefined ? { ai: { ...input.ai } } : {}),
     },
   });
   const next = await deps.doors.putAnswers(scope.agg, { state: { answers, answerMeta: meta, visibleAnswers: visible, answerRevs, version: cur.version }, expectedVersion: cur.version }, [event]);
+  // D-77 (6): a reviewer's first save of their domain's answers takes an unassigned review (never the owner's save).
+  if (!owner) await autoAssignOnSave(deps, actor, scope, r.domain);
   const fresh = await buildScope(deps, scope, { ...state, answers: next });
   return { savedQuestionIds: saved, ...revisionsFor(actor, fresh, next), requirement: requirementView(fresh, actor, r) };
 }

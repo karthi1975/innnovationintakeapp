@@ -29,6 +29,19 @@ export interface DoorSuggestion {
   value: AnswerValue;
   quote: string;
   status: 'pending' | 'accepted' | 'edited' | 'rejected';
+  /** `doorDraft@2` only: a brief point or a comparison, not a drafted answer (it has no question and is never an answer). */
+  kind?: 'brief' | 'comparison';
+  /** Brief point: its text. `quote` is the words from this request. */
+  text?: string;
+  /** Comparison: the past request's id, the point, the words from this request (when given) and from that request. */
+  requestId?: string;
+  point?: string;
+  quoteHere?: string;
+  quoteThere?: string;
+  /** The question each quote was found under (set by the server). */
+  quoteLabel?: string;
+  quoteHereLabel?: string;
+  quoteThereLabel?: string;
 }
 
 export const doorService = {
@@ -52,20 +65,54 @@ export const doorService = {
   /** The door draft suggestions only (the generic list also holds the prefill ones). */
   draftSuggestions: async (id: string): Promise<DoorSuggestion[]> => {
     const res = await get<AiSuggestionsResponse>(endpoints.aiSuggestions(id));
-    return res.items.flatMap((s) =>
-      s.requirementId === undefined
-        ? []
-        : [
-            {
-              id: s.id,
-              requirementId: s.requirementId,
-              questionId: s.questionId,
-              value: s.editedValue ?? s.proposedValue,
-              quote: s.quote,
-              status: s.status,
-            },
-          ],
-    );
+    return res.items.flatMap((s): DoorSuggestion[] => {
+      if (s.requirementId === undefined) return [];
+      if (s.kind === 'brief') {
+        return [
+          {
+            id: s.id,
+            requirementId: s.requirementId,
+            questionId: '',
+            value: '',
+            quote: s.quote,
+            status: s.status,
+            kind: 'brief',
+            text: s.text ?? '',
+            ...(s.quoteLabel !== undefined ? { quoteLabel: s.quoteLabel } : {}),
+          },
+        ];
+      }
+      if (s.kind === 'comparison') {
+        const here = s.quoteHere;
+        return [
+          {
+            id: s.id,
+            requirementId: s.requirementId,
+            questionId: '',
+            value: '',
+            quote: '',
+            status: s.status,
+            kind: 'comparison',
+            requestId: s.requestId ?? '',
+            point: s.point ?? '',
+            quoteThere: s.quoteThere ?? '',
+            ...(here !== undefined && here !== '' ? { quoteHere: here } : {}),
+            ...(s.quoteHereLabel !== undefined ? { quoteHereLabel: s.quoteHereLabel } : {}),
+            ...(s.quoteThereLabel !== undefined ? { quoteThereLabel: s.quoteThereLabel } : {}),
+          },
+        ];
+      }
+      return [
+        {
+          id: s.id,
+          requirementId: s.requirementId,
+          questionId: s.questionId,
+          value: s.editedValue ?? s.proposedValue,
+          quote: s.quote,
+          status: s.status,
+        },
+      ];
+    });
   },
   decideSuggestion: (id: string, rid: string, sid: string, body: DecideDoorSuggestionRequest): Promise<DecideDoorSuggestionResponse> =>
     post<DecideDoorSuggestionResponse>(endpoints.doorAiDecision(id, rid, sid), body),

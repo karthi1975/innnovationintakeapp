@@ -10,19 +10,26 @@ import type { TransitionAction } from '@intake/shared/api/submissions';
 import type { Transition } from '@intake/shared/definitions/types';
 import { useId, useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppButton } from '../common/index.ts';
+import { AppButton, AppLink } from '../common/index.ts';
 import { AppPanel } from './AppPanel.tsx';
 import { AppReasonDialog } from './AppReasonDialog.tsx';
 import { AppReasons } from './AppReasons.tsx';
 
 /** The steps this screen offers, forward step first. Others the server lists (governance) belong to other screens. */
 const ORDER = ['startAssessment', 'sendToDomains', 'requestInfo', 'backToTriage', 'disqualify'] as const;
-/** Steps that need more than a reason (a governance body, the decision form) belong to the governance screen. */
+/** Steps that need more than a reason (a governance body, the decision form) belong to the governance screen: Next steps links there. */
 const OTHER_SCREENS: readonly string[] = ['toGovernance', 'recordDecision'];
+/** The link text and the place on the governance screen for each of them. */
+const GOVERNANCE_LINKS: Readonly<Record<string, { text: string; anchor: string }>> = {
+  toGovernance: { text: 'Send to governance…', anchor: 'send' },
+  recordDecision: { text: 'Record the decision…', anchor: 'record' },
+};
 const FORWARD: readonly string[] = ['startAssessment', 'sendToDomains'];
 
 export interface AppWorkspaceStepsProps {
   requestName: string;
+  /** Where the governance screen for this request lives; the steps that belong there are offered as links to it. */
+  governanceHref?: string;
   actions: readonly TransitionAction[];
   /** Further reasons a step is unavailable (routing not confirmed), by step id. */
   extraBlocked?: Readonly<Record<string, readonly string[]>>;
@@ -43,7 +50,7 @@ const useStyles = makeStyles({
 
 const reasonLabelOf = (id: string): string => (id === 'requestInfo' ? 'Your message to the submitter' : id === 'disqualify' ? 'Why is it being disqualified?' : id === 'reopen' ? 'Why is it being reopened?' : 'Reason');
 
-export function AppWorkspaceSteps({ requestName, actions, extraBlocked = {}, transitions, onRun, describeError, onDirectError }: AppWorkspaceStepsProps) {
+export function AppWorkspaceSteps({ requestName, governanceHref, actions, extraBlocked = {}, transitions, onRun, describeError, onDirectError }: AppWorkspaceStepsProps) {
   const styles = useStyles();
   const uid = useId();
   const [dialog, setDialog] = useState<TransitionAction | null>(null);
@@ -54,6 +61,7 @@ export function AppWorkspaceSteps({ requestName, actions, extraBlocked = {}, tra
   const others = actions.filter((a) => a.allowed && !(ORDER as readonly string[]).includes(a.transitionId) && !OTHER_SCREENS.includes(a.transitionId));
   const shown = [...known.filter((a) => a.transitionId !== 'disqualify'), ...others, ...known.filter((a) => a.transitionId === 'disqualify')];
   const isBlocked = (a: TransitionAction): boolean => !a.allowed || a.reasons.length > 0 || (extraBlocked[a.transitionId] ?? []).length > 0;
+  const links = governanceHref === undefined ? [] : actions.filter((a) => a.allowed && GOVERNANCE_LINKS[a.transitionId] !== undefined);
   const primaryId = [...FORWARD].reverse().find((id) => shown.some((a) => a.transitionId === id && !isBlocked(a)));
   const needsDialog = (a: TransitionAction): boolean => a.reason === 'required' || a.confirm !== undefined;
 
@@ -76,8 +84,13 @@ export function AppWorkspaceSteps({ requestName, actions, extraBlocked = {}, tra
 
   return (
     <AppPanel title="Next steps" prominent>
-      {shown.length === 0 ? <p className={styles.note}>There is no step to take from here.</p> : null}
+      {shown.length === 0 && links.length === 0 ? <p className={styles.note}>There is no step to take from here.</p> : null}
       <ul className={styles.list}>
+        {links.map((a) => (
+          <li key={a.transitionId} className={styles.item}>
+            <AppLink to={`${governanceHref}#${GOVERNANCE_LINKS[a.transitionId]!.anchor}`}>{GOVERNANCE_LINKS[a.transitionId]!.text}</AppLink>
+          </li>
+        ))}
         {shown.map((a) => {
           const reasons = [...new Set([...a.reasons, ...(extraBlocked[a.transitionId] ?? [])])];
           const blocked = isBlocked(a);

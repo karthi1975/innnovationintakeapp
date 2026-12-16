@@ -2,9 +2,10 @@
  * SubmissionDetail (`/submissions/:id`): the submitter's request page (DESIGN-intake-ux 6.4).
  * Top to bottom: any question waiting for the person (above everything), the stage strip, the status block
  * (where it is, who has it, what is next, last change), then progressive disclosure for the rest. Every
- * disclosure carries a count and is closed on arrival; an empty one says so in words.
+ * other disclosure carries a count and is closed on arrival; an empty one says so in words.
  * HCI: Gulf of evaluation, Perceptibility (stage, owner, next step always visible), Synthesizability
  * (history), Value-sensitive design (decision and reasons shown), Simplicity (details are one click away).
+ * The IT domains are ONE open list with status and reason (`AppDomainProgress`), not three places.
  */
 import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useState } from 'react';
@@ -20,6 +21,8 @@ import { AppBadge, AppButton, AppDisclosure, AppLink } from '../../components/co
 import { formatAnswer } from '../../components/fields/registry.ts';
 import { AppStageStrip } from '../../components/layout/AppStageStrip.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { AppDomainProgress } from '../../components/submission/AppDomainProgress.tsx';
+import { holderOf } from '../../components/submission/holder.ts';
 import { AppInfoRequestBanner, AppStatusBlock, formatWhen, stripItems, type StatusRow } from '../../components/submission/index.ts';
 import { AppNeededFromYou, historyLabel } from '../../components/doors/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
@@ -117,7 +120,7 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
     rows.push({ term: 'What is next', detail: v.whatHappensNext });
   } else {
     rows.push({ term: 'Where it is', detail: v.stage.label });
-    rows.push({ term: 'Who has it now', detail: drafting || info ? 'You' : (v.assignee?.name ?? 'The intake team') });
+    rows.push({ term: 'Who has it now', detail: holderOf(v, drafting) });
     rows.push({ term: 'What is next', detail: v.whatHappensNext });
   }
   if (last) rows.push({ term: 'Last change', detail: `${formatWhen(last.at)} · ${last.actor}: ${historyLabel(last.action, last.label)}${last.reason ? ` (“${last.reason}”)` : ''}` });
@@ -191,6 +194,9 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
           </dl>
         </section>
       ) : null}
+      {drafting && v.routing.length === 0 && v.domainReviews.length === 0 && (doors.data?.submitterItems ?? []).length === 0 ? null : (
+        <AppDomainProgress routing={v.routing} reviews={v.domainReviews} items={doors.data?.submitterItems} />
+      )}
       <Text>
         {!drafting && !info && !v.disqualification ? 'Nothing is needed from you right now. ' : ''}
         We do not send email. Anything we need from you appears under “Waiting for you” on the start page.
@@ -211,63 +217,21 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
           </ul>
         </AppDisclosure>
 
-        <AppDisclosure title="What the intake team recorded" count={recorded.length}>
-          {recorded.length === 0 ? (
-            <Text>Nothing yet. You see each answer here once the analyst has finished writing it.</Text>
-          ) : (
-            <>
-              <Text className={styles.small}>Written by the analyst, for the intake team.</Text>
-              <ul className={styles.list}>
-                {recorded.map((l) => (
-                  <li key={l.id} className={styles.row}>
-                    <span className={styles.label}>{l.label}</span>
-                    <span className={styles.value}>{l.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </AppDisclosure>
-
-        <AppDisclosure title="Which IT domains are involved, and why" count={v.routing.filter((r) => r.routed).length}>
-          {v.routing.length === 0 ? (
-            <Text>Not decided yet. Each domain and the reason will be listed here.</Text>
-          ) : (
+        {recorded.length > 0 ? (
+          <AppDisclosure title="What the intake team recorded" count={recorded.length}>
+            <Text className={styles.small}>Written by the analyst, for the intake team.</Text>
             <ul className={styles.list}>
-              {v.routing.map((r) => (
-                <li key={r.domain} className={styles.row}>
-                  <span className={styles.inline}>
-                    <span className={styles.label}>{r.label}</span>
-                    <AppBadge variant={r.routed ? 'info' : 'neutral'}>{r.routed ? 'Involved' : 'Not involved'}</AppBadge>
-                  </span>
-                  <span className={styles.value}>{r.reason}</span>
+              {recorded.map((l) => (
+                <li key={l.id} className={styles.row}>
+                  <span className={styles.label}>{l.label}</span>
+                  <span className={styles.value}>{l.text}</span>
                 </li>
               ))}
             </ul>
-          )}
-        </AppDisclosure>
-
-        <AppDisclosure title="Domain sign-offs" count={v.domainReviews.filter((r) => r.status === 'signedOff').length} defaultOpen={v.domainReviews.some((r) => r.comment !== undefined || r.withdrawalReason !== undefined)}>
-          {v.domainReviews.length === 0 ? (
-            <Text>No domain is reviewing this request yet.</Text>
-          ) : (
-            <ul className={styles.list}>
-              {v.domainReviews.map((r) => (
-                <li key={r.domain} className={styles.row}>
-                  <span className={styles.inline}>
-                    <span className={styles.label}>{r.label}</span>
-                    <AppBadge variant={r.status === 'signedOff' ? 'success' : r.status === 'needsReReview' ? 'warning' : 'neutral'}>
-                      {r.status === 'signedOff' ? 'Signed' : r.status === 'needsReReview' ? 'Needs another look' : 'Waiting'}
-                    </AppBadge>
-                  </span>
-                  {r.reviewer ? <span>{`${r.reviewer}${r.signedOffAt ? `, ${formatWhen(r.signedOffAt)}` : ''}`}</span> : null}
-                  {r.comment ? <span className={styles.value}>{`“${r.comment}”`}</span> : null}
-                  {r.withdrawalReason ? <span className={styles.value}>{`Withdrawn: ${r.withdrawalReason}`}</span> : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </AppDisclosure>
+          </AppDisclosure>
+        ) : drafting ? null : (
+          <Text className={styles.small}>Nothing recorded by the intake team yet.</Text>
+        )}
 
         {v.noScores ? null : (
           <AppDisclosure title="Scores" count={v.scores.length}>
@@ -288,9 +252,9 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
           </AppDisclosure>
         )}
 
-        {v.noCommitteeSummary ? null : (
-          <AppDisclosure title="Summary for the committee" note={v.committeeSummary ? undefined : 'not written yet'}>
-            <Text className={styles.value}>{v.committeeSummary ?? 'It has not been written yet.'}</Text>
+        {v.noCommitteeSummary || v.committeeSummary === undefined ? null : (
+          <AppDisclosure title="Summary for the committee">
+            <Text className={styles.value}>{v.committeeSummary}</Text>
             {v.committeeSummaryOutdatedLabel ? <AppBadge variant="warning">{v.committeeSummaryOutdatedLabel}</AppBadge> : null}
           </AppDisclosure>
         )}

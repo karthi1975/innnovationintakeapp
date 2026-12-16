@@ -19,6 +19,10 @@ export function lintWorkflow(ctx: LintContext): void {
     ctx.report('initial-not-draft', `The initial stage "${wf.initial}" must be the draft stage.`, 'workflow.initial');
   }
 
+  for (const [i, stage] of (wf.routingAddStages ?? []).entries()) {
+    if (!ctx.stageIds.has(stage)) ctx.report('unknown-stage', `The stages where a domain may be added to the routing include "${stage}", which does not exist.`, `workflow.routingAddStages[${i}]`);
+  }
+
   wf.stages.forEach((s, i) => {
     const entity = { kind: 'stage', id: s.id };
     if (s.owner !== 'routedDomains' && !ctx.isValidRole(s.owner)) {

@@ -39,6 +39,7 @@ import { route as workspaceAssign } from '../functions/workspace/assign.ts';
 import { route as workspaceConfirmCarried } from '../functions/workspace/confirmCarried.ts';
 import { route as workspaceDismissKeptCheck } from '../functions/workspace/dismissKeptCheck.ts';
 import { route as workspaceResolveFlag } from '../functions/workspace/resolveFlag.ts';
+import { route as workspaceRoutingAdd } from '../functions/workspace/routingAdd.ts';
 import { route as workspaceRoutingClear } from '../functions/workspace/routingClear.ts';
 import { route as workspaceRoutingConfirm } from '../functions/workspace/routingConfirm.ts';
 import { route as workspaceRoutingDecide } from '../functions/workspace/routingDecide.ts';
@@ -114,6 +115,7 @@ export const ROUTES: readonly Route[] = [
   workspaceRoutingPreview,
   workspaceRoutingConfirm,
   workspaceRoutingDecide,
+  workspaceRoutingAdd,
   workspaceRoutingClear,
   workspaceUndo,
   workspaceDismissKeptCheck,

@@ -43,4 +43,55 @@ describe('local config', () => {
   it('rejects an unknown LOCAL_ITR_AI value with a plain message', () => {
     expect(() => loadLocalConfig({ LOCAL_ITR_AI: 'yes' })).toThrow('LOCAL_ITR_AI must be on or off. "yes" is not one of them.');
   });
+
+  it('has the AI layer of the checks before Send off by default; LOCAL_ITR_CHECKS_AI=on switches it on, off or empty keeps it off', () => {
+    expect(loadLocalConfig({}).itrChecksAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_CHECKS_AI: '' }).itrChecksAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_CHECKS_AI: 'off' }).itrChecksAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_CHECKS_AI: 'on' }).itrChecksAi).toBe(true);
+  });
+
+  it('is separate from the suggested-answers switch: the checks can be on while suggested answers stay off', () => {
+    const c = loadLocalConfig({ LOCAL_ITR_CHECKS_AI: 'on' });
+    expect(c.itrChecksAi).toBe(true);
+    expect(c.itrAi).toBe(false);
+  });
+
+  it('rejects an unknown LOCAL_ITR_CHECKS_AI value with a plain message', () => {
+    expect(() => loadLocalConfig({ LOCAL_ITR_CHECKS_AI: 'yes' })).toThrow('LOCAL_ITR_CHECKS_AI must be on or off. "yes" is not one of them.');
+  });
+
+  it('rejects both AI switches on together, in words', () => {
+    expect(() => loadLocalConfig({ LOCAL_ITR_AI: 'on', LOCAL_ITR_CHECKS_AI: 'on' })).toThrow('cannot both be on yet');
+  });
+
+  it('has the domain brief off by default; LOCAL_ITR_BRIEF=on switches it on, off or empty keeps it off', () => {
+    expect(loadLocalConfig({}).itrBrief).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_BRIEF: '' }).itrBrief).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_BRIEF: 'off' }).itrBrief).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_BRIEF: 'on' }).itrBrief).toBe(true);
+  });
+
+  it('rejects an unknown LOCAL_ITR_BRIEF value with a plain message', () => {
+    expect(() => loadLocalConfig({ LOCAL_ITR_BRIEF: 'yes' })).toThrow('LOCAL_ITR_BRIEF must be on or off. "yes" is not one of them.');
+  });
+
+  it('composes the brief with either AI switch, and still rejects the two AI switches together', () => {
+    expect(loadLocalConfig({ LOCAL_ITR_BRIEF: 'on', LOCAL_ITR_CHECKS_AI: 'on' })).toMatchObject({ itrBrief: true, itrChecksAi: true, itrAi: false });
+    expect(loadLocalConfig({ LOCAL_ITR_BRIEF: 'on', LOCAL_ITR_AI: 'on' })).toMatchObject({ itrBrief: true, itrAi: true, itrChecksAi: false });
+    expect(() => loadLocalConfig({ LOCAL_ITR_AI: 'on', LOCAL_ITR_CHECKS_AI: 'on', LOCAL_ITR_BRIEF: 'on' })).toThrow('cannot both be on yet');
+  });
+
+  it('has the combined insights off by default; LOCAL_ITR_INSIGHTS=on switches them on, off or empty keeps them off', () => {
+    expect(loadLocalConfig({}).itrInsights).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_INSIGHTS: '' }).itrInsights).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_INSIGHTS: 'off' }).itrInsights).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_INSIGHTS: 'on' }).itrInsights).toBe(true);
+  });
+
+  it('rejects an unknown LOCAL_ITR_INSIGHTS value with a plain message, and composes with the other switches', () => {
+    expect(() => loadLocalConfig({ LOCAL_ITR_INSIGHTS: 'yes' })).toThrow('LOCAL_ITR_INSIGHTS must be on or off. "yes" is not one of them.');
+    expect(loadLocalConfig({ LOCAL_ITR_INSIGHTS: 'on', LOCAL_ITR_AI: 'on', LOCAL_ITR_BRIEF: 'on' })).toMatchObject({ itrInsights: true, itrAi: true, itrBrief: true });
+    expect(() => loadLocalConfig({ LOCAL_ITR_INSIGHTS: 'on', LOCAL_ITR_AI: 'on', LOCAL_ITR_CHECKS_AI: 'on' })).toThrow('cannot both be on yet');
+  });
 });

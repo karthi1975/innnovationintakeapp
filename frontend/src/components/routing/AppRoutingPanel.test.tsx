@@ -17,7 +17,7 @@ const base: RoutingPreview = {
   carriedFacts: [],
   canChange: true,
 };
-const props = { requestName: 'ITR-1', flaggedDomains: new Set<string>(), onDecide: async () => {}, onClear: async () => {}, onConfirm: async () => {}, describeError: String };
+const props = { requestName: 'ITR-1', flaggedDomains: new Set<string>(), onDecide: async () => {}, onAdd: async () => {}, onClear: async () => {}, onConfirm: async () => {}, describeError: String };
 
 describe('AppRoutingPanel confirmation (QA C-1)', () => {
   it('asks to confirm routing when the definition needs a confirmation (as before)', () => {

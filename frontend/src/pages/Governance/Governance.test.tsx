@@ -1,9 +1,9 @@
 import { act, configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
-import { FakeAiStaffApi } from '../../test/fakeAiStaffApi.ts';
+import { FakeAiStaffApi, insightsDraft } from '../../test/fakeAiStaffApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
@@ -38,6 +38,24 @@ describe('after the decision', () => {
     await waitFor(() => expect(screen.queryByText('No IT domain is reviewing this request.')).toBeNull());
     expect(screen.getAllByText(/Security/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Legal/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('after the decision: no new draft is offered', () => {
+  it('the page keeps the confirmed summary but offers no "Draft insights with AI" or "Draft again with AI"', async () => {
+    const ai = new FakeAiStaffApi();
+    ai.summary.confirmed = { text: 'The confirmed summary.', confirmedBy: 'Bea Lin', confirmedAt: '2026-12-05T09:00:00.000Z', edited: false };
+    ai.install();
+    try {
+      sign('security');
+      sign('legal');
+      fake.stage = 'decided';
+      await open();
+      expect(await screen.findByText('The confirmed summary.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Draft (insights|again) with AI$/ })).toBeNull();
+    } finally {
+      ai.uninstall();
+    }
   });
 });
 
@@ -116,13 +134,15 @@ describe('recording the decision', () => {
     const record = await screen.findByRole('button', { name: 'Record decision for INN-2026-0007' });
     await user.click(record);
     expect(await screen.findByText('Choose what was decided.')).toBeInTheDocument();
-    expect(screen.getByText('Enter the date of the decision.')).toBeInTheDocument();
+    // The date already holds today's date (D-77), so it is not asked for; the decision still is.
+    expect(screen.queryByText('Enter the date of the decision.')).toBeNull();
     expect(fake.writes()).toHaveLength(0);
 
     await user.click(screen.getByRole('radio', { name: 'Approved with conditions' }));
     // Reached with the keyboard, as a person who types the date would: a click would open the calendar first.
     const box = screen.getByRole('combobox', { name: /When was the decision made/ });
     act(() => box.focus());
+    await user.clear(box);
     await user.keyboard('2026-03-31{Enter}');
     await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
     expect(await screen.findByText(/Write the conditions/)).toBeInTheDocument();
@@ -145,6 +165,7 @@ describe('recording the decision', () => {
     await user.click(screen.getByRole('radio', { name: 'Approved' }));
     const box = screen.getByRole('combobox', { name: /When was the decision made/ });
     act(() => box.focus());
+    await user.clear(box);
     await user.keyboard('2026-03-31{Enter}');
     expect(screen.queryByText(/to continue\./)).toBeNull();
     expect(screen.queryByText('Not yet:')).toBeNull();
@@ -158,6 +179,101 @@ describe('recording the decision', () => {
     await open();
     await user.click(await screen.findByRole('radio', { name: 'Approved' }));
     expect(screen.queryByRole('textbox', { name: /What are the conditions/ })).toBeNull();
+  });
+});
+
+describe('the date of the decision starts as today (D-77)', () => {
+  beforeEach(() => {
+    // Only the clock: 16 December 2026, in the evening, in the machine's own time zone.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 16, 21, 30) });
+    fake.stage = 'governance';
+    fake.answers['gov.body'] = 'eac';
+    sign('security');
+    sign('legal');
+  });
+  afterEach(() => vi.useRealTimers());
+  const dateBox = () => screen.getByRole('combobox', { name: /When was the decision made/ });
+
+  it('shows today in the field and in words beside it, and nothing else is pre-filled', async () => {
+    await open();
+    await screen.findByRole('button', { name: 'Record decision for INN-2026-0007' });
+    expect(dateBox()).toHaveValue('2026-12-16');
+    expect(screen.getByText('Today, 16 December 2026. Change it if the body decided on another day.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Approved' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Approved with conditions' })).not.toBeChecked();
+    expect(screen.queryByRole('textbox', { name: /What are the conditions/ })).toBeNull();
+  });
+
+  it('has one line of help under the date, not two: no year-month-day line while the date is readable', async () => {
+    await open();
+    await screen.findByRole('button', { name: 'Record decision for INN-2026-0007' });
+    expect(screen.getByText('Today, 16 December 2026. Change it if the body decided on another day.')).toBeInTheDocument();
+    expect(screen.queryByText(/Type the date as year-month-day/)).toBeNull();
+  });
+
+  it('says how to type the date only after what was typed cannot be read', async () => {
+    const user = userEvent.setup();
+    await open();
+    await screen.findByRole('button', { name: 'Record decision for INN-2026-0007' });
+    act(() => dateBox().focus());
+    await user.clear(dateBox());
+    await user.keyboard('someday soon');
+    await user.tab();
+    expect(await screen.findByText(/That is not a date we can read\. Type the date as year-month-day, for example 2026-03-31, or choose it from the calendar\./)).toBeInTheDocument();
+  });
+
+  it('saves today when the person leaves it, in one save and one step', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(await screen.findByRole('radio', { name: 'Approved' }));
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(2));
+    expect(fake.writes()[0]).toMatchObject({ method: 'PATCH', body: { commit: true, answers: { 'gov.decision': 'approved', 'gov.date': '2026-12-16' } } });
+  });
+
+  it('keeps a past date the person types, and says it in words instead of "Today"', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(await screen.findByRole('radio', { name: 'Approved' }));
+    act(() => dateBox().focus());
+    await user.clear(dateBox());
+    await user.keyboard('2026-12-03{Enter}');
+    expect(await screen.findByText('3 December 2026')).toBeInTheDocument();
+    expect(screen.queryByText(/^Today,/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(2));
+    expect(fake.writes()[0]).toMatchObject({ body: { answers: { 'gov.date': '2026-12-03' } } });
+  });
+
+  it('keeps a future date the person types', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(await screen.findByRole('radio', { name: 'Approved' }));
+    act(() => dateBox().focus());
+    await user.clear(dateBox());
+    await user.keyboard('2027-01-10{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(2));
+    expect(fake.writes()[0]).toMatchObject({ body: { answers: { 'gov.date': '2027-01-10' } } });
+  });
+
+  it('a person who clears it is asked for it, and nothing is saved', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(await screen.findByRole('radio', { name: 'Approved' }));
+    act(() => dateBox().focus());
+    await user.clear(dateBox());
+    await user.keyboard('{Tab}');
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    expect(await screen.findByText('Enter the date of the decision.')).toBeInTheDocument();
+    expect(fake.writes()).toHaveLength(0);
+  });
+
+  it('uses the person\'s own calendar day: 23:30 local time is still the same day, not the next one in UTC', async () => {
+    vi.setSystemTime(new Date(2026, 11, 16, 23, 30));
+    await open();
+    await screen.findByRole('button', { name: 'Record decision for INN-2026-0007' });
+    expect(dateBox()).toHaveValue('2026-12-16');
   });
 });
 
@@ -199,6 +315,26 @@ describe('governance shows only confirmed scores and the confirmed summary', () 
       expect(await screen.findByText('The confirmed summary.')).toBeInTheDocument();
       expect(screen.queryByText('A draft nobody confirmed.')).toBeNull();
       expect(ai.writes()).toHaveLength(0);
+    } finally {
+      ai.uninstall();
+    }
+  });
+});
+
+describe('governance drafts and confirms the combined insights in two actions', () => {
+  it('Draft insights with AI, then Confirm: the lead confirms before anyone else sees it', async () => {
+    const ai = new FakeAiStaffApi();
+    ai.nextSummaryDraft = insightsDraft();
+    ai.install();
+    try {
+      const user = userEvent.setup();
+      renderApp('/submissions/r1/governance');
+      await user.click(await screen.findByRole('button', { name: 'Draft insights with AI' }));
+      await screen.findByText('Draft, not confirmed');
+      expect(screen.getByText('Where the domains differ')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Confirm the insights' }));
+      expect(await screen.findByText(/Confirmed by Bea Lin/)).toBeInTheDocument();
+      expect(ai.writes().map((w) => w.path)).toEqual(['/submissions/r1/ai-jobs', '/submissions/r1/committee-summary/decision']);
     } finally {
       ai.uninstall();
     }

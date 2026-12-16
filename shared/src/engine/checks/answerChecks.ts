@@ -42,10 +42,32 @@ function isSearchedText(q: Question): boolean {
 }
 
 /** The option id an answer stands for, for the two single-choice shapes; undefined otherwise. */
-function answerOptionId(q: Question, value: AnswerValue | undefined): OptionId | undefined {
+export function answerOptionId(q: Question, value: AnswerValue | undefined): OptionId | undefined {
   if (q.type === 'yesNo') return typeof value === 'boolean' ? (value ? 'yes' : 'no') : undefined;
   if (q.type === 'singleChoice') return typeof value === 'string' && value !== '' ? value : undefined;
   return undefined;
+}
+
+/** The options of a question that remove a domain: the question's `ai.negativeOptions`, else only `no`. */
+export const removingOptions = (q: Pick<Question, 'ai'>): readonly OptionId[] => q.ai?.negativeOptions ?? ['no'];
+
+/**
+ * The requester's own text answers, in question order, as the word layer reads them (hidden questions left out, blank answers
+ * left out). The AI layer reads the same list, so a quote found by either is a substring of one of these answers.
+ */
+export function descriptionTexts(
+  def: Pick<Definition, 'questions'>,
+  answers: Readonly<Record<string, AnswerValue | undefined>>,
+): { questionId: QuestionId; text: string }[] {
+  const clean: Record<string, AnswerValue> = {};
+  for (const [k, v] of Object.entries(answers)) if (v !== undefined && v !== null) clean[k] = v;
+  const effective = effectiveAnswers(def, clean);
+  const texts: { questionId: QuestionId; text: string }[] = [];
+  for (const q of def.questions) {
+    const v = effective[q.id];
+    if (isSearchedText(q) && typeof v === 'string' && v.trim() !== '') texts.push({ questionId: q.id, text: v });
+  }
+  return texts;
 }
 
 /** Split into sentences, keeping each as the exact substring of the text (trimmed). */
@@ -102,11 +124,7 @@ export function answerChecks(
   for (const [k, v] of Object.entries(answers)) if (v !== undefined && v !== null) clean[k] = v;
   const effective = effectiveAnswers(def, clean);
 
-  const texts: { questionId: QuestionId; text: string }[] = [];
-  for (const q of def.questions) {
-    const v = effective[q.id];
-    if (isSearchedText(q) && typeof v === 'string' && v.trim() !== '') texts.push({ questionId: q.id, text: v });
-  }
+  const texts = descriptionTexts(def, answers);
   if (texts.length === 0) return [];
   const sentences = texts.flatMap((t) => splitSentences(t.text).map((quote) => ({ questionId: t.questionId, quote })));
 
@@ -117,7 +135,7 @@ export function answerChecks(
     if (!cues || cues.phrases.length === 0) continue;
     const answer = answerOptionId(q, effective[q.id]);
     if (answer === undefined) continue;
-    const removing = q.ai?.negativeOptions ?? ['no'];
+    const removing = removingOptions(q);
     if (!removing.includes(answer) || removing.includes(cues.suggests) || answer === cues.suggests) continue;
 
     const phrases = cues.phrases

@@ -67,7 +67,8 @@ export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText 
   };
 
   return (
-    <Dialog open modalType="alert">
+    // Escape cancels like the Cancel button (keyboard users always have a way out); a click outside never does (alert).
+    <Dialog open modalType="alert" onOpenChange={(_, data) => { if (!data.open && !busy) onCancel(); }}>
       <DialogSurface aria-describedby={intro ? `${uid}-intro` : undefined}>
         <DialogBody>
           <DialogTitle>{title}</DialogTitle>

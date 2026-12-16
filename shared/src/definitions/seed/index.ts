@@ -17,7 +17,7 @@ export {
   domainTypeDescription,
 } from './domainTypes.ts';
 export { IT_REQUEST_DEFINITION, IT_REQUEST_QUESTIONS, IT_REQUEST_VIEWS, IT_REQUEST_WORKFLOW } from './itRequest.ts';
-export { IT_REQUEST_AI_DEFINITION, IT_REQUEST_PREFILL_TASK, IT_REQUEST_AI_INTRO, IT_REQUEST_AI_DEADLINE } from './itRequestAi.ts';
+export { IT_REQUEST_AI_DEFINITION, IT_REQUEST_PREFILL_TASK, IT_REQUEST_AI_INTRO, IT_REQUEST_AI_DEADLINE, IT_REQUEST_CHECKS_AI_DEFINITION, IT_REQUEST_CHECKS_TASK, IT_REQUEST_CHECKS_INTRO, itRequestVariant, itRequestBriefTask, withBrief, type ItRequestVariantOptions } from './itRequestAi.ts';
 export { IT_REQUEST_ROUTING, IT_REQUEST_DOMAINS, ROUTE } from './itRequestRouting.ts';
 export {
   DOMAIN_SETS,

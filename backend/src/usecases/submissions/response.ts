@@ -1,11 +1,14 @@
 // Builds the response a person receives for a request: the submitter projection for the owner, the full
 // record for staff, plus what they may edit and do next (from the workflow engine).
 import { confirmedOutdated } from '../review/confirmInputs.ts';
+import { summaryIsStaffOnly } from '../review/summaryAudience.ts';
 import type { HistoryEvent } from '@intake/shared/ports/models';
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { SubmissionResponse, TransitionAction } from '@intake/shared/api/submissions';
 import { actorHoldsRole, actorMayRun, evaluateTransition, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
-import { answerChecks } from '@intake/shared/engine/checks/index';
+import { presentChecks, type AiCheckItem } from '@intake/shared/engine/checks/index';
+import type { SuggestionStore } from '@intake/shared/ports/ai';
+import { isChecksTask, storedAiChecks } from '../../ai/tasks/aiChecks.ts';
 import { effectiveAnswers } from '@intake/shared/engine/answers/index';
 import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment } from '@intake/shared/policy/index';
 import type { Definition } from '@intake/shared/definitions/types';
@@ -23,7 +26,15 @@ import { loadSponsorFacts, sponsorBlockReasons, sponsorDepsOf } from './sponsorF
 import type { SponsorFacts } from '@intake/shared/engine/answers/index';
 
 /** The submission ports, plus the door store when the caller has it (the HTTP deps always do). */
-export type DoorAwareDeps = SubmissionDeps & { doors?: DoorStore; attachments?: AttachmentStore; attachmentConfig?: AttachmentConfig };
+export type DoorAwareDeps = SubmissionDeps & { doors?: DoorStore; attachments?: AttachmentStore; attachmentConfig?: AttachmentConfig; aiSuggestions?: SuggestionStore };
+
+/**
+ * The AI checks stored for this request that may stand (see `presentChecks`): none unless the type's prefill task asks for checks.
+ * The server never calls the AI here. Used by Send (what it enforces) and by the Send action (what it counts), so they agree.
+ */
+export async function storedChecksFor(store: SuggestionStore | undefined, def: Definition, ws: Pick<WorkflowSubmission, 'id'>): Promise<AiCheckItem[]> {
+  return isChecksTask(def.aiTasks.find((c) => c.kind === 'prefill')) && store !== undefined ? storedAiChecks(await store.list(ws.id)) : [];
+}
 
 /**
  * The request together with its door state, for the engine; `undefined` when the definition has no door requirements,
@@ -56,7 +67,7 @@ export function editableViewIds(def: Definition, ws: WorkflowSubmission, actor: 
   return (stage?.editable ?? []).filter((e) => e.roles.some((r) => actorHoldsRole(actor, r, ws))).map((e) => e.viewId);
 }
 
-export function transitionActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, doors?: DoorScope, sponsors?: SponsorFacts): TransitionAction[] {
+export function transitionActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, doors?: DoorScope, sponsors?: SponsorFacts, aiChecks: readonly AiCheckItem[] = []): TransitionAction[] {
   return def.workflow.transitions
     .filter((t) => SUPPORTED_TRANSITIONS.includes(t.id) && actorMayRun(actor, t, ws))
     .map((t): TransitionAction => {
@@ -64,8 +75,9 @@ export function transitionActions(def: Definition, ws: WorkflowSubmission, actor
       const d = evaluateTransition(def, ws, actor, t.id, { reason: 'placeholder' }, doors?.input, doors?.options);
       const extra = d.allowed ? [...extraBlockReasons(def, ws, t), ...sponsorBlockReasons(def, ws, t, sponsors)] : [];
       const allowed = d.allowed && extra.length === 0;
-      // Check before Send: the count is honest even though `allowed` is true (the server cannot know which will be kept).
-      const pending = t.id === 'submit' && allowed && def.questions.some((q) => q.cues !== undefined) ? answerChecks(def, ws.answers).length : 0;
+      // Check before Send: the count is honest even though `allowed` is true (the server cannot know which will be kept). It is the set
+      // Send enforces: the word checks plus the stored AI checks that still stand.
+      const pending = t.id === 'submit' && allowed && (def.questions.some((q) => q.cues !== undefined) || aiChecks.length > 0) ? presentChecks(def, ws.answers, aiChecks).length : 0;
       return {
         transitionId: t.id,
         label: t.label,
@@ -111,14 +123,14 @@ async function filesForOwner(deps: DoorAwareDeps, actor: AuthContext, loaded: Lo
 export async function buildResponse(deps: DoorAwareDeps, actor: AuthContext, loaded: LoadedSubmission): Promise<SubmissionResponse> {
   const { ws, def } = loaded;
   const doors = await loadDoorScopeFor(deps, loaded);
-  const base = { version: ws.version, definitionVersion: ws.definitionVersion, editableViewIds: editableViewIds(def, ws, actor), actions: transitionActions(def, ws, actor, doors, await loadSponsorFacts(sponsorDepsOf(deps), def)) };
+  const base = { version: ws.version, definitionVersion: ws.definitionVersion, editableViewIds: editableViewIds(def, ws, actor), actions: transitionActions(def, ws, actor, doors, await loadSponsorFacts(sponsorDepsOf(deps), def), await storedChecksFor(deps.aiSuggestions, def, ws)) };
   if (audienceFor(actor, ws) === 'staff') {
     const provenance = staffProvenance(def, ws);
     const outdated = await confirmedOutdated(deps, def, ws);
     return { audience: 'staff', ...base, submission: ws, ...(provenance ? { provenance } : {}), ...(outdated ? { confirmedOutdated: outdated } : {}) };
   }
   const history = await loadAllHistory(deps, ws.id, false);
-  const projected = projectForSubmitter(def, actor, { submission: ws, history, attachments: await filesForOwner(deps, actor, loaded), confirmedOutdated: await confirmedOutdated(deps, def, ws) });
+  const projected = projectForSubmitter(def, actor, { submission: ws, history, attachments: await filesForOwner(deps, actor, loaded), confirmedOutdated: await confirmedOutdated(deps, def, ws), committeeSummaryStaffOnly: await summaryIsStaffOnly(deps.aiSuggestions, ws) });
   if (!projected.ok) throw forbidden(projected.reasons[0] ?? "You can only see requests you submitted.");
   return { audience: 'submitter', ...base, view: projected.view, decisionSeen: ws.decisionSeenAt !== undefined };
 }

@@ -54,7 +54,7 @@ describe('AppAnswerChecks', () => {
     expect(screen.getByText(`Your description says “${CHECK.quote}” You answered No to “${labelOf}”. Is No right?`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `Change my answer to: ${labelOf}` })).toHaveTextContent('Change my answer');
     expect(screen.getByRole('button', { name: `No is right for: ${labelOf}` })).toHaveTextContent('No is right');
-    expect(screen.getByText('Found by: words')).toBeInTheDocument();
+    expect(screen.getByText('Found by: a keyword in the answer')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('1 check needs your answer. Send waits until each one has an answer.');
     expect(labelOf).toBe(QUESTION);
   });
@@ -94,6 +94,27 @@ describe('AppAnswerChecks', () => {
     expect(screen.getByRole('button', { name: /^No is right/ })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(screen.getByText(/You kept No/)).toBeInTheDocument();
+  });
+
+  it('an AI check says "Found by: AI" with the same wording and the same two choices', () => {
+    render(<Harness check={{ ...CHECK, raisedBy: 'ai', phrase: 'ai:route.usesAI' } as AnswerCheck} />);
+    expect(screen.getByText('Found by: AI')).toBeInTheDocument();
+    expect(screen.queryByText('Found by: a keyword in the answer')).toBeNull();
+    expect(screen.getByText(`Your description says “${CHECK.quote}” You answered No to “${labelOf}”. Is No right?`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Change my answer to: ${labelOf}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `No is right for: ${labelOf}` })).toBeInTheDocument();
+  });
+
+  it('says in a quiet line that a second check is running, or that the AI read failed, and passes axe', async () => {
+    const props = { definition: IT_REQUEST_DEFINITION, answers: ANSWERS, kept: new Set<string>(), onChange: () => undefined, onKeep: () => undefined, onUndo: () => undefined };
+    const { container, rerender } = render(<AppAnswerChecks {...props} checks={[CHECK]} aiStatus="running" />);
+    expect(screen.getByText('A second check with AI is running. You can send now; if it finds something, it will appear here.')).toBeInTheDocument();
+    expect(await axe(container, NO_COLOUR)).toHaveNoViolations();
+    rerender(<AppAnswerChecks {...props} checks={[CHECK]} aiStatus="failed" />);
+    expect(screen.getByText('We could not check with AI. The word checks still ran.')).toBeInTheDocument();
+    rerender(<AppAnswerChecks {...props} checks={[]} aiStatus="running" />);
+    expect(screen.getByRole('status')).toHaveTextContent('A second check with AI is running.');
+    expect(screen.queryByRole('heading')).toBeNull();
   });
 
   it('shows nothing when there is no check', () => {

@@ -36,6 +36,7 @@ export const endpoints = {
   carriedConfirm: (id: string) => `/submissions/${encodeURIComponent(id)}/carried/confirm`,
   routing: (id: string) => `/submissions/${encodeURIComponent(id)}/routing`,
   routingDomain: (id: string, domain: string) => `/submissions/${encodeURIComponent(id)}/routing/${encodeURIComponent(domain)}`,
+  routingAdd: (id: string) => `/submissions/${encodeURIComponent(id)}/routing/add`,
   routingConfirm: (id: string) => `/submissions/${encodeURIComponent(id)}/routing/confirm`,
   undo: (id: string) => `/submissions/${encodeURIComponent(id)}/undo`,
   keptCheckDismiss: (id: string, questionId: string) => `/submissions/${encodeURIComponent(id)}/kept-checks/${encodeURIComponent(questionId)}/dismiss`,

@@ -23,7 +23,7 @@ describe('Home: Waiting for you rows are one line each, action on the right (P2)
     fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0001', answers: { 'basics.title': 'A very long title for a request that was sent back with several questions to answer' } });
     fake.addDraft({ 'basics.title': 'Half done' }, 'd1');
     renderApp('/');
-    const waiting = await screen.findByRole('region', { name: /Waiting for you \(2\)/ });
+    const waiting = await screen.findByRole('region', { name: /^Waiting for you$/ });
     const rows = within(waiting).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -80,7 +80,7 @@ describe('Home: request types come from GET /api/types', () => {
     fake.addDraft({}, 'd1');
     renderApp('/');
     await screen.findByRole('button', { name: 'Start an Innovation request' });
-    await screen.findByRole('heading', { name: /Waiting for you \(1\)/ });
+    await screen.findByRole('heading', { name: /^Waiting for you$/ });
     const text = document.body.textContent ?? '';
     const at = (t: string) => text.indexOf(t);
     expect(at('Waiting for you')).toBeLessThan(at('Start a request'));
@@ -169,11 +169,11 @@ describe('Home: Your requests is paged, 10 to a page (D-52)', () => {
     fake.addDraft({ 'basics.title': 'Half done' }, 'd0');
     seed(12);
     renderApp('/');
-    const waiting = await screen.findByRole('region', { name: /Waiting for you \(1\)/ });
+    const waiting = await screen.findByRole('region', { name: /^Waiting for you$/ });
     const region = await screen.findByRole('region', { name: 'Your requests' });
     await user.click(await within(region).findByRole('button', { name: 'Next page of requests' }));
     await within(region).findByText(/Showing 11–13 of 13/);
-    expect(screen.getByRole('region', { name: /Waiting for you \(1\)/ })).toBe(waiting);
+    expect(screen.getByRole('region', { name: /^Waiting for you$/ })).toBe(waiting);
   });
 
   it('shows no pager for an empty list', async () => {
@@ -237,7 +237,7 @@ describe('Home: Your requests from GET /api/submissions?scope=mine', () => {
     const user = userEvent.setup();
     fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, infoRequest: { message: 'Which units?', askedQuestionIds: [], askedBy: 'Ana Shah', at: new Date().toISOString() } });
     const { router } = renderApp('/');
-    const waiting = await screen.findByRole('region', { name: /Waiting for you \(1\)/ });
+    const waiting = await screen.findByRole('region', { name: /^Waiting for you$/ });
     expect(within(waiting).getByText(/You have been asked questions/)).toBeInTheDocument();
     await user.click(within(waiting).getByRole('button', { name: /Answer the questions/ }));
     expect(router.state.location.pathname).toBe('/submissions/m1/respond');

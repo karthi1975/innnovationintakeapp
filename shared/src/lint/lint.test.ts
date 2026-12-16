@@ -40,6 +40,7 @@ const prevVersion = (change: (d: Definition) => void): LintOptions => {
 const cases: Case[] = [
   { rule: 'short-label-too-long', mutate: (d) => void (q(d, 'q.name').shortLabel = 'A short label that is far too long') },
   { rule: 'short-label-missing', mutate: (d) => void (q(d, 'q.cost').label = 'What is the total expected cost of the project?') },
+  { rule: 'page-text-unknown-group', mutate: (d) => void (loose(d)['views'][0].layout.pageLabels = { nowhere: 'Nowhere' }) },
   { rule: 'duplicate-id', mutate: (d) => d.questions.push({ ...q(d, 'q.name') }) },
   { rule: 'unknown-field-type', mutate: (d) => void (loose(d)['questions'][0].type = 'hologram') },
   { rule: 'options-mismatch', mutate: (d) => void delete q(d, 'q.tags').options },
@@ -148,6 +149,18 @@ describe('lintDefinition', () => {
   it('accepts a describeFrom that names an earlier text question (D-54)', () => {
     const d = minimalDefinition();
     withDescribe(d, { describeFrom: 'q.detail' });
+    expect(lintDefinition(d)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it('accepts page labels and notes keyed by page groups of the view', () => {
+    const d = minimalDefinition();
+    q(d, 'q.name').pageGroup = 'first';
+    q(d, 'q.cost').pageGroup = 'first';
+    const layout = d.views[0]!.layout;
+    if (layout.kind !== 'paged') throw new Error('expected a paged view');
+    layout.chunkBy = 'pageGroup';
+    layout.pageLabels = { first: 'First page' };
+    layout.pageNotes = { first: 'A note.' };
     expect(lintDefinition(d)).toEqual({ errors: [], warnings: [] });
   });
 

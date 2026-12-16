@@ -12,7 +12,7 @@ import { GOVERNANCE_VIEW_ID, INFO_RESPONSE_VIEW_ID, ROUND1_VIEW_ID } from './vie
 import { domainWorkflow } from './workflow.ts';
 
 const SOURCE = 'Intake Tool Routing Requirements.docx';
-const UNSURE_HELP = 'Choose Unsure if you do not know. A specialist will check.';
+const UNSURE_NOTE = 'Choose Unsure if you do not know. A specialist will check.';
 
 const YES_NO_UNSURE: Option[] = [
   { id: 'yes', label: 'Yes' },
@@ -56,17 +56,6 @@ const choice = (id: string, sectionId: string, pageGroup: string, q: Pick<Questi
 });
 
 const PART_A_AND_B: Question[] = [
-  {
-    id: 'basics.ideaNarrative',
-    sectionId: 'basics',
-    label: 'Describe your request in your own words.',
-    shortLabel: 'In your words',
-    help: 'Why we ask: it helps the intake team understand your request. You do not have to fill this in. Do not include patient details.',
-    type: 'longText',
-    groups: [],
-    pageGroup: 'aboutRequest',
-    source: 'ARCH-intelligent-routing §4.1',
-  },
   {
     id: 'basics.title',
     sectionId: 'basics',
@@ -153,31 +142,42 @@ const PART_A_AND_B: Question[] = [
     constraints: { maxLength: 120 },
     source: SOURCE,
   },
+  {
+    id: 'basics.ideaNarrative',
+    sectionId: 'basics',
+    label: 'Anything else the reviewers should know?',
+    shortLabel: 'Anything else',
+    help: 'You do not have to fill this in. Add anything the questions above did not cover. Do not include patient details.',
+    type: 'longText',
+    groups: [],
+    pageGroup: 'aboutOutcome',
+    source: 'ARCH-intelligent-routing §4.1',
+  },
   // ── Part B, page 1: services and agreements ──
   choice(ROUTE.existingService, 'routeServices', 'services', {
     label: 'Can this request be completed entirely through an existing, approved IT service without changing the service?',
     shortLabel: 'Existing IT service',
-    help: `Why we ask: work that needs a change to an existing service, or no existing service, gets a security review. ${UNSURE_HELP}`,
+    help: `Why we ask: work that needs a change to an existing service, or no existing service, gets a security review.`,
   }),
   choice(ROUTE.universityHosted, 'routeServices', 'services', {
     label: 'Will the solution be hosted or operated by the University or University of Utah Health?',
     shortLabel: 'Hosted by the University',
     caption: 'Examples: university servers, cloud subscriptions, virtual machines, containers, or data centers.',
-    help: `Why we ask: hosting by the University brings a compliance review. ${UNSURE_HELP}`,
+    help: `Why we ask: hosting by the University brings a compliance review.`,
     visibleWhen: { label: 'The request may not be entirely within an existing service', in: [{ answer: ROUTE.existingService }, ['no', 'unsure']] },
   }),
   choice(ROUTE.agreement, 'routeServices', 'services', {
     label: 'Will this request require a new or changed agreement?',
     shortLabel: 'New or changed agreement',
     caption: 'Examples: contract, license, subscription, terms of use, data-use agreement, business associate agreement, or memorandum of understanding.',
-    help: `Why we ask: agreements are reviewed by Legal. ${UNSURE_HELP}`,
+    help: `Why we ask: agreements are reviewed by Legal.`,
     // Cue phrases are copied word for word from the caption above, and none is a single word (D-75) (ARCH-ai-assistance §2.2).
     cues: { phrases: ['terms of use', 'data-use agreement', 'business associate agreement', 'memorandum of understanding'], suggests: 'yes' },
   }),
   choice(ROUTE.agreementOutsideScope, 'routeServices', 'services', {
     label: 'Is the request outside the scope of an existing, approved IT service?',
     shortLabel: 'Outside existing service',
-    help: `Why we ask: an agreement that stays inside an existing service is already covered. ${UNSURE_HELP}`,
+    help: `Why we ask: an agreement that stays inside an existing service is already covered.`,
     visibleWhen: whenYesOrUnsure(ROUTE.agreement, 'A new or changed agreement may be needed'),
   }),
   // ── Part B, page 2: design, data and applications ──
@@ -185,13 +185,13 @@ const PART_A_AND_B: Question[] = [
     label: 'Does this request require a new solution or a new technical design?',
     shortLabel: 'New solution or design',
     caption: 'Examples: selecting technology, designing infrastructure, or creating a new way for systems to work together.',
-    help: `Why we ask: new designs are reviewed by Architecture. ${UNSURE_HELP}`,
+    help: `Why we ask: new designs are reviewed by Architecture.`,
   }),
   choice(ROUTE.nonPublicData, 'routeDesign', 'design', {
     label: 'Will the solution read, create, change, transfer, or store nonpublic data in a new way?',
     shortLabel: 'Nonpublic data',
     caption: 'Examples: patient, employee, student, financial, research, or confidential business data.',
-    help: `Why we ask: nonpublic data is reviewed by the Data team. ${UNSURE_HELP}`,
+    help: `Why we ask: nonpublic data is reviewed by the Data team.`,
     // Two-word phrases made from the caption's own words (D-75): a single word such as "student" fires too often.
     cues: {
       phrases: ['patient data', 'employee data', 'student data', 'financial data', 'research data', 'confidential business data'],
@@ -228,14 +228,14 @@ const PART_A_AND_B: Question[] = [
   choice(ROUTE.application, 'routeDesign', 'design', {
     label: 'Does this request involve an application?',
     shortLabel: 'An application',
-    help: `Why we ask: application work is reviewed by Applications. ${UNSURE_HELP}`,
+    help: `Why we ask: application work is reviewed by Applications.`,
   }),
   {
     id: ROUTE.applicationKinds,
     sectionId: 'routeDesign',
     label: 'Which type of application work is involved? Select all that apply.',
     shortLabel: 'Type of application work',
-    help: 'Why we ask: it tells Applications what kind of work this is. Choose Unsure if you do not know.',
+    help: 'Why we ask: it tells Applications what kind of work this is.',
     type: 'multiChoice',
     options: [
       { id: 'newApp', label: 'New application' },
@@ -255,25 +255,25 @@ const PART_A_AND_B: Question[] = [
   choice(ROUTE.newProduct, 'routeNew', 'newAndEffort', {
     label: 'Is this request intended to create a new product, service, or invention?',
     shortLabel: 'New product or service',
-    help: `Why we ask: new products and inventions may be reviewed by Innovation. ${UNSURE_HELP}`,
+    help: `Why we ask: new products and inventions may be reviewed by Innovation.`,
   }),
   choice(ROUTE.healthSystemValue, 'routeNew', 'newAndEffort', {
     label: 'Could it provide value to the health system?',
     shortLabel: 'Value to health system',
-    help: `Why we ask: Innovation looks at ideas that could help the health system. ${UNSURE_HELP}`,
+    help: `Why we ask: Innovation looks at ideas that could help the health system.`,
     visibleWhen: whenYesOrUnsure(ROUTE.newProduct, 'A new product, service or invention may be intended'),
   }),
   choice(ROUTE.insideOutsideOrMarket, 'routeNew', 'newAndEffort', {
     label: 'Could it be used both inside and outside the health system or introduced into the market?',
     shortLabel: 'Outside use or market',
-    help: `Why we ask: Innovation looks at ideas that could reach beyond the health system. ${UNSURE_HELP}`,
+    help: `Why we ask: Innovation looks at ideas that could reach beyond the health system.`,
     visibleWhen: whenYesOrUnsure(ROUTE.newProduct, 'A new product, service or invention may be intended'),
   }),
   choice(ROUTE.usesAI, 'routeNew', 'newAndEffort', {
     label: 'Will the solution use artificial intelligence or machine learning?',
     shortLabel: 'Artificial intelligence',
     caption: 'Examples: generative AI, chatbots, copilots, predictive models, automated recommendations, image recognition, or natural-language processing.',
-    help: `Why we ask: AI is reviewed by the AI team. ${UNSURE_HELP}`,
+    help: `Why we ask: AI is reviewed by the AI team.`,
     // The caption's examples, plus the two terms of the label.
     cues: {
       phrases: ['generative AI', 'predictive models', 'automated recommendations', 'image recognition', 'natural-language processing', 'artificial intelligence', 'machine learning'],
@@ -296,7 +296,7 @@ const PART_A_AND_B: Question[] = [
   choice(ROUTE.effort, 'routeNew', 'newAndEffort', {
     label: 'How much total IT work do you expect this request to require?',
     shortLabel: 'IT effort',
-    help: `Why we ask: larger pieces of work are planned by Project Management. ${UNSURE_HELP}`,
+    help: `Why we ask: larger pieces of work are planned by Project Management.`,
     options: [
       { id: 'le80', label: '80 hours or less' },
       { id: 'gt80', label: 'More than 80 hours' },
@@ -331,12 +331,23 @@ export const IT_REQUEST_QUESTIONS: Question[] = [
 
 const pagedLayout = { kind: 'paged', chunkBy: 'pageGroup', outline: 'stepLabel', aiEntry: 'none' } as const;
 
+// The step bar names each page by what is on it, and the note about "Unsure" is said once at the top of each routing page
+// instead of at the end of every question's help (UX-STEP-AUDIT A11).
+const ROUND1_PAGE_LABELS: Record<string, string> = {
+  aboutRequest: 'Your request',
+  aboutOutcome: 'Outcome',
+  services: 'IT services',
+  design: 'Design and data',
+  newAndEffort: 'New work, AI and effort',
+};
+const ROUND1_PAGE_NOTES: Record<string, string> = { services: UNSURE_NOTE, design: UNSURE_NOTE, newAndEffort: UNSURE_NOTE };
+
 export const IT_REQUEST_VIEWS: View[] = [
   {
     id: ROUND1_VIEW_ID,
     title: 'Your request',
     questionIds: PART_A_AND_B.map((q) => q.id),
-    layout: { ...pagedLayout },
+    layout: { ...pagedLayout, pageLabels: ROUND1_PAGE_LABELS, pageNotes: ROUND1_PAGE_NOTES },
   },
   {
     id: INFO_RESPONSE_VIEW_ID,
@@ -370,17 +381,17 @@ function itRequestWorkflow(): WorkflowDefinition {
     return t;
   };
 
-  stage('draft').whatHappensNext = 'You can keep editing. When you send it, the answers decide which IT teams review it, and they start at once.';
+  stage('draft').whatHappensNext = 'You can keep editing. When you send it, the answers decide which IT domains review it, and they start at once.';
   Object.assign(stage('triage'), {
     label: 'With the intake coordinator',
-    whatHappensNext: 'The intake coordinator looks at your request, may ask you for more information, and decides which IT teams should review it.',
+    whatHappensNext: 'The intake coordinator looks at your request, may ask you for more information, and decides which IT domains should review it.',
     // The coordinator routes by hand with a reason; there is no round 2 form (§2.3).
     editable: [],
   });
   stage('moreInfo').whatHappensNext = 'The intake coordinator needs more information from you. Answer it to continue.';
   Object.assign(stage('domainReview'), {
     label: 'With IT domains',
-    whatHappensNext: 'Each IT team that applies answers its short question set and signs off, all at the same time.',
+    whatHappensNext: 'Each IT domain that applies answers its short question set and signs off, all at the same time.',
   });
   stage('governance').whatHappensNext = 'A governance body decides. The intake coordinator records the decision.';
 
@@ -392,7 +403,8 @@ function itRequestWorkflow(): WorkflowDefinition {
   transition('sendToDomains').requires = [{ routingDetermined: true }, { minRoutedDomains: 1 }];
   transition('backToTriage').label = 'Back to the intake coordinator';
 
-  return { ...base, routingConfirmation: 'none' };
+  // The coordinator may add a domain while the IT domains are reviewing (D-77, ADR-R7); removing stays with the misroute flag.
+  return { ...base, routingConfirmation: 'none', routingAddStages: ['domainReview'] };
 }
 
 export const IT_REQUEST_WORKFLOW: WorkflowDefinition = itRequestWorkflow();

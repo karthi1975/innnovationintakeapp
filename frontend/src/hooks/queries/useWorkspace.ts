@@ -4,8 +4,9 @@
  * answers with the new one; the page keeps one version (the autosave's) so a step never uses a stale one.
  */
 import type { SubmissionResponse, StaffSubmissionResponse, TransitionRequest } from '@intake/shared/api/submissions';
-import type { ConfirmCarriedRequest, ResolveFlagRequest, RoutingClearRequest, RoutingDecideRequest, UndoRequest, WorkspaceView } from '@intake/shared/api/workspace';
+import type { ConfirmCarriedRequest, ResolveFlagRequest, RoutingAddRequest, RoutingClearRequest, RoutingDecideRequest, UndoRequest, WorkspaceView } from '@intake/shared/api/workspace';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DOORS_QUERY_KEY } from './useDoors.ts';
 import { queueService } from '../../services/queueService.ts';
 import { routingService } from '../../services/routingService.ts';
 import { submissionService } from '../../services/submissionService.ts';
@@ -76,6 +77,14 @@ export function useWorkspaceActions(id: string) {
       await refreshSteps();
     },
   });
+  const addRouting = useMutation({
+    mutationFn: (body: RoutingAddRequest) => routingService.add(id, body),
+    onSuccess: async (res) => {
+      patchView((w) => ({ ...w, version: res.version, routing: res.routing }));
+      // A newly routed domain's IT domain needs become applicable at once.
+      await Promise.all([refreshSteps(), qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) })]);
+    },
+  });
   const clearRouting = useMutation({
     mutationFn: ({ domain, body }: { domain: string; body: RoutingClearRequest }) => routingService.clear(id, domain, body),
     onSuccess: async (res) => {
@@ -97,5 +106,5 @@ export function useWorkspaceActions(id: string) {
       await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), refreshSteps()]);
     },
   });
-  return { assignToMe, confirmCarried, step, undo, resolveFlag, dismissKeptCheck, decideRouting, clearRouting, confirmRouting, commitAnswers, reload, patchView };
+  return { assignToMe, confirmCarried, step, undo, resolveFlag, dismissKeptCheck, decideRouting, addRouting, clearRouting, confirmRouting, commitAnswers, reload, patchView };
 }

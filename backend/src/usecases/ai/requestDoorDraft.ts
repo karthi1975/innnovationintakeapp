@@ -10,7 +10,7 @@ import { projectForSubmitter } from '@intake/shared/policy/index';
 import { committedAnswers } from '../doors/committed.ts';
 import { guardRequirement } from '../doors/gate.ts';
 import { loadDoorScope } from '../doors/scope.ts';
-import type { AiDeps } from './deps.ts';
+import { chooseDoorDraftContext, type DoorDraftContextDeps, type DoorDraftContextOptions } from './doorDraftContext.ts';
 import { draftConfigOf, draftRequirementOf } from './doorDraftScope.ts';
 import { audienceFor } from '../submissions/access.ts';
 import { startAiJob } from './startJob.ts';
@@ -25,7 +25,7 @@ function ownerReadable(scope: Awaited<ReturnType<typeof loadDoorScope>>, actor: 
   return Object.fromEntries(Object.entries(projected.view.answers).map(([id, a]) => [id, a.value]));
 }
 
-export async function requestDoorDraft(deps: AiDeps, actor: AuthContext, id: string, rid: string): Promise<RequestAiJobResponse> {
+export async function requestDoorDraft(deps: DoorDraftContextDeps, actor: AuthContext, id: string, rid: string, options: DoorDraftContextOptions = {}): Promise<RequestAiJobResponse> {
   const scope = await loadDoorScope(deps, id);
   const { ws, def } = scope;
   const r = guardRequirement(scope, actor, rid, 'aiDoorDraft');
@@ -44,5 +44,7 @@ export async function requestDoorDraft(deps: AiDeps, actor: AuthContext, id: str
   const source = doorDraftSource(def, committed);
   if (source === '') throw invalid('There is nothing to draft from yet.', { requirementId: ['Answer some of the request questions first, then ask for a draft.'] });
 
-  return startAiJob(deps, actor, ws.id, 'doorDraft', r.domain, source);
+  // Retrieval or direct inference (ADR-A4), decided here by a rule in code and recorded on the job. A retrieval failure never stops the draft.
+  const context = await chooseDoorDraftContext(deps, actor, scope, config, r.domain, options);
+  return startAiJob(deps, actor, ws.id, 'doorDraft', r.domain, source, context);
 }

@@ -31,7 +31,25 @@ function aloneOnAPage(ctx: LintContext): Set<string> {
   return alone;
 }
 
+/** The keys of `pageLabels` and `pageNotes` must be page groups of the view, or the text would never show. */
+function lintPageText(ctx: LintContext): void {
+  ctx.def.views.forEach((v, i) => {
+    if (v.layout.kind !== 'paged') return;
+    const groups = new Set<string>();
+    for (const id of v.questionIds) {
+      const g = ctx.questions.get(id)?.pageGroup;
+      if (g !== undefined) groups.add(g);
+    }
+    for (const field of ['pageLabels', 'pageNotes'] as const) {
+      for (const key of Object.keys(v.layout[field] ?? {})) {
+        if (!groups.has(key)) ctx.report('page-text-unknown-group', `View ${v.id} has a ${field} entry for "${key}", but none of its questions is in the page group "${key}".`, `views[${i}].layout.${field}.${key}`, { kind: 'view', id: v.id });
+      }
+    }
+  });
+}
+
 export function lintWording(ctx: LintContext): void {
+  lintPageText(ctx);
   const alone = aloneOnAPage(ctx);
   ctx.def.questions.forEach((q, i) => {
     const entity = { kind: 'question', id: q.id };

@@ -3,7 +3,8 @@
 // of QA Re-run 3 findings N1, N2, N3 and N5, and of the runtime fail-safe for a shared requirement the owner may not read.
 import { describe, expect, it } from 'vitest';
 import { ok } from '../workspace/world.ts';
-import { ids, LEVELS, setup } from './doorsSubmitterWorld.ts';
+import { insightSections } from '../../src/usecases/ai/insightSections.ts';
+import { build, ids, LEVELS, setup } from './doorsSubmitterWorld.ts';
 
 async function world() {
   const w = await setup();
@@ -107,13 +108,15 @@ describe('the requirement views say which requirements are shared', () => {
   });
 });
 
-describe('staff-only requirement: layering is unchanged and the owner needs no revisions', () => {
-  it.each(LEVELS)('under %s the owner gets no answers, no revisions and cannot write; staff typing stays private until committed', async (sees) => {
+describe('staff-only requirement: layered only where the owner may read the content; the owner needs no revisions', () => {
+  it.each(LEVELS)('under %s the owner gets no answers, no revisions and cannot write; the owner reads staff content only under statusAndContent, once committed', async (sees) => {
     const { save, get, stored } = await world();
     const id = ids('q', sees, false);
     const field = `door.${id}`;
     ok(await save('bea', id, field, 'Zz-typing-one', 0));
-    expect((await stored()).answers.answerMeta[field]).toMatchObject({ pendingPublish: true });
+    // Where the owner can never read it a save is final at once (UX-1); where they can, it stays a private draft (D-41).
+    if (sees === 'statusAndContent') expect((await stored()).answers.answerMeta[field]).toMatchObject({ pendingPublish: true });
+    else expect((await stored()).answers.answerMeta[field]).toBeUndefined();
     let mine = await get('sam');
     expect(JSON.stringify(mine)).not.toContain('Zz-typing-one');
     expect(mine.answerRevs).toEqual({});
@@ -127,6 +130,56 @@ describe('staff-only requirement: layering is unchanged and the owner needs no r
     const item = (mine.submitterItems ?? []).find((x: { requirementId: string }) => x.requirementId === id);
     if (sees === 'statusAndContent') expect(item.content.answers[field]).toBe('Final');
     else expect(JSON.stringify(mine)).not.toContain('Final');
+  });
+
+  it.each(['nothing', 'status'] as const)('under %s a staff save without commit is committed at once, and the owner still reads none of it', async (sees) => {
+    const { save, get, stored } = await world();
+    const id = ids('q', sees, false);
+    const field = `door.${id}`;
+    ok(await save('bea', id, field, 'Zz-final-on-save', 0));
+    const state = (await stored()).answers;
+    expect(state.visibleAnswers[field]?.value).toBe('Zz-final-on-save');
+    expect(state.answerMeta[field]?.pendingPublish).toBeUndefined();
+    const mine = await get('sam');
+    expect(JSON.stringify(mine)).not.toContain('Zz-final-on-save');
+    expect(mine.answers).toEqual({});
+    expect(mine.answerRevs).toEqual({});
+    // The view tells staff there is nothing to mark; the owner is never told.
+    const staffView = (await get('bea')).requirements.find((r: { requirementId: string }) => r.requirementId === id);
+    expect(staffView.answersFinalOnSave).toBe(true);
+    const ownerView = (mine.requirements as { requirementId: string }[]).find((r) => r.requirementId === id);
+    expect(ownerView).toBeUndefined();
+  });
+
+  it('under statusAndContent a staff save without commit stays a private draft: not in visibleAnswers, and the view has no answersFinalOnSave', async () => {
+    const { save, get, stored } = await world();
+    const id = ids('q', 'statusAndContent', false);
+    const field = `door.${id}`;
+    ok(await save('bea', id, field, 'Zz-draft', 0));
+    expect((await stored()).answers.visibleAnswers[field]).toBeUndefined();
+    const staffView = (await get('bea')).requirements.find((r: { requirementId: string }) => r.requirementId === id);
+    expect(staffView).not.toHaveProperty('answersFinalOnSave');
+  });
+
+  it('governance insights get the domain\'s answers when staff only saved (never marked answered), but not a statusAndContent draft', async () => {
+    const { save, rt, agg } = await world();
+    const { def } = build();
+    const final = ids('q', 'status', false);
+    const layered = ids('q', 'statusAndContent', false);
+    ok(await save('bea', final, `door.${final}`, 'Zz-final-text', 0));
+    ok(await save('bea', layered, `door.${layered}`, 'Zz-draft-text', 0));
+    const ins = await insightSections(rt.deps as never, def, { ...agg, followUps: [], visibleAnswers: {} } as never, { sourceViewIds: [] });
+    const all = JSON.stringify(ins.sections);
+    expect(all).toContain('Zz-final-text');
+    expect(all).not.toContain('Zz-draft-text');
+  });
+
+  it('a draft typed before and still pending is published by the next save where the owner cannot read it', async () => {
+    const { save, stored } = await world();
+    const id = ids('q', 'status', false);
+    const field = `door.${id}`;
+    ok(await save('bea', id, field, 'First', 0));
+    expect((await stored()).answers.visibleAnswers[field]?.value).toBe('First');
   });
 });
 

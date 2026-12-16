@@ -103,3 +103,25 @@ describe('retrieval lint rules', () => {
     expect(rules(d)).toEqual(['unknown-question']);
   });
 });
+
+describe('ai-task-version-valid', () => {
+  it('accepts version 2 on a doorDraft task and refuses it on any other task', () => {
+    const ok = clone();
+    ok.aiTasks.push({ kind: 'doorDraft', roles: ['ba'], stages: ['domainReview'], sourceViewIds: [], targetViewId: 'door.security', domains: ['security'], version: 2 });
+    expect(lint(ok).errors.map((e) => e.rule)).not.toContain('ai-task-version-valid');
+    const bad = clone();
+    bad.aiTasks.push({ kind: 'prefill', roles: ['ba'], stages: ['draft'], sourceViewIds: ['round1'], version: 2 });
+    expect(lint(bad).errors.map((e) => e.rule)).toContain('ai-task-version-valid');
+  });
+});
+
+describe('ai-task-insights-valid', () => {
+  it('accepts insights on a committeeSummary task and refuses it on any other task', () => {
+    const ok = clone();
+    ok.aiTasks.push({ kind: 'committeeSummary', roles: ['ba'], stages: ['governance'], sourceViewIds: ['round1'], insights: true });
+    expect(lint(ok).errors.map((e) => e.rule)).not.toContain('ai-task-insights-valid');
+    const bad = clone();
+    bad.aiTasks.push({ kind: 'prefill', roles: ['ba'], stages: ['draft'], sourceViewIds: ['round1'], insights: true });
+    expect(lint(bad).errors.map((e) => e.rule)).toContain('ai-task-insights-valid');
+  });
+});

@@ -122,6 +122,10 @@ export interface CheckKept {
   /** The requester's answer they kept (an option id, e.g. 'no'). */
   answer: string;
   at: IsoTimestamp;
+  /** Who found it: the word layer (absent on older records) or the AI layer (C2, IR-A16). */
+  raisedBy?: 'words' | 'ai';
+  /** AI checks only: the requester's own sentence the AI quoted (the word layer's quote is recomputed, an AI quote cannot be). Staff only. */
+  quote?: string;
   /** Set when the intake coordinator has dismissed the item; the record stays. */
   dismissedAt?: IsoTimestamp;
 }

@@ -1,0 +1,72 @@
+/**
+ * The requester's ONE list of IT domains, as data (UX-STEP-AUDIT A7): what the request page draws and what the PDF export writes, so
+ * the two cannot drift apart. Pure: it reads only what the submitter projection sends (status and reason, never a domain's answers).
+ */
+import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/project';
+import { STATE_WORDS } from '../doors/doorWords.ts';
+import type { AppBadgeVariant } from '../common/AppBadge.tsx';
+
+export interface DomainProgressInput {
+  routing: SubmitterView['routing'];
+  reviews: SubmitterView['domainReviews'];
+  /** What the owner may read of each IT domain requirement (state and reason only for `status`). */
+  items?: readonly SubmitterDoorItem[] | undefined;
+}
+
+export interface DomainProgressRow {
+  key: string;
+  label: string;
+  status: string;
+  variant: AppBadgeVariant;
+  signed: boolean;
+  why?: string | undefined;
+  comment?: string | undefined;
+  withdrawn?: string | undefined;
+  notes: string[];
+}
+
+function day(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+function itemNotes(items: readonly SubmitterDoorItem[]): string[] {
+  return items.flatMap((i) => [
+    ...(i.content?.externalForm ? [`${i.label}: ${i.content.externalForm.status}${i.content.externalForm.reference ? `, reference ${i.content.externalForm.reference}` : ''}`] : []),
+    ...(i.content?.document ? [`${i.label}: version ${i.content.document.seq} issued.`] : []),
+  ]);
+}
+
+export function domainProgress({ routing, reviews, items = [] }: DomainProgressInput): { rows: DomainProgressRow[]; total: number; signed: number; notInvolved: SubmitterView['routing'] } {
+  const routed = routing.filter((r) => r.routed);
+  const domains = [...routed.map((r) => r.domain), ...reviews.map((r) => r.domain).filter((d) => !routed.some((r) => r.domain === d))];
+  const rows: DomainProgressRow[] = domains.map((domain) => {
+    const r = routing.find((x) => x.domain === domain);
+    const review = reviews.find((x) => x.domain === domain);
+    const mine = items.filter((i) => i.domain === domain);
+    const started = mine.some((i) => i.state === 'inProgress' || i.state === 'complete');
+    const base = { key: domain, label: r?.label ?? review?.label ?? domain, why: r?.reason, notes: itemNotes(mine) };
+    if (review?.status === 'signedOff') {
+      const when = day(review.signedOffAt);
+      return { ...base, status: when ? `Signed off on ${when}` : 'Signed off', variant: 'success', signed: true, comment: review.comment, withdrawn: review.withdrawalReason };
+    }
+    if (review?.status === 'needsReReview') return { ...base, status: 'Needs another look', variant: 'warning', signed: false, comment: review.comment, withdrawn: review.withdrawalReason };
+    return { ...base, status: started ? 'Working on it' : 'Not started', variant: started ? 'info' : 'neutral', signed: false, withdrawn: review?.withdrawalReason };
+  });
+  const total = rows.length;
+  // Door work whose IT domain is not one of the rows (for example a document the committee wants): still shown, by its own state.
+  for (const i of items) {
+    if (domains.includes(i.domain)) continue;
+    rows.push({ key: i.requirementId, label: i.label, status: STATE_WORDS[i.state].label, variant: STATE_WORDS[i.state].variant, signed: false, why: i.reason || undefined, notes: itemNotes([i]) });
+  }
+  return { rows, total, signed: rows.filter((r) => r.signed).length, notInvolved: routing.filter((r) => !r.routed && !domains.includes(r.domain)) };
+}
+
+/** The heading over the list: "IT domains working on this: 1 of 3 signed off", or just the name while nothing is routed yet. */
+export const domainProgressHeading = (total: number, signed: number): string => (total > 0 ? `IT domains working on this: ${signed} of ${total} signed off` : 'IT domains working on this');
+
+/** What the list says while no domain is routed yet. */
+export const DOMAIN_PROGRESS_EMPTY = 'Not decided yet. Each IT domain and the reason will be listed here.';

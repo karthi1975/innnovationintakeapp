@@ -8,6 +8,7 @@ import { CONFIRMED_BEFORE_CHANGE, MAX_SUMMARY_LENGTH, type CommitteeSummaryRespo
 import type { ReviewActionState } from '@intake/shared/api/review';
 import type { Definition } from '@intake/shared/definitions/types';
 import { confirmationHash, confirmedBeforeChange } from '@intake/shared/engine/workflow/index';
+import { isCommitteeInsightsPayload, type CommitteeInsightsPayload } from '@intake/shared/ports/insights';
 import { ConflictError } from '@intake/shared/ports/errors';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
@@ -21,6 +22,10 @@ import { authorize, loadSubmission, toAggregate } from '../submissions/access.ts
 
 const allowed: ReviewActionState = { allowed: true, reasons: [] };
 const blocked = (...reasons: string[]): ReviewActionState => ({ allowed: false, reasons });
+
+/** The structure of a version 2 payload, at the top level of a view; nothing for version 1. */
+const structureOf = (payload: unknown): Pick<CommitteeInsightsPayload, 'version' | 'points' | 'differences' | 'nothingYet'> | Record<string, never> =>
+  isCommitteeInsightsPayload(payload) ? { version: 2, points: [...payload.points], differences: [...payload.differences], nothingYet: [...(payload.nothingYet ?? [])] } : {};
 
 const stageNames = (def: Pick<Definition, 'workflow'>, ids: readonly string[]): string => ids.map((id) => `"${def.workflow.stages.find((s) => s.id === id)?.label ?? id}"`).join(' or ');
 
@@ -37,10 +42,12 @@ export async function getCommitteeSummary(deps: AiDeps, actor: AuthContext, id: 
   }
   const pending = newestPending(await deps.aiSuggestions.list(ws.id), 'committeeSummary');
   const payload = pending !== undefined && isCommitteeSummaryPayload(pending.payload) ? pending.payload : undefined;
-  const draft: SummaryDraftView | undefined = pending !== undefined && payload !== undefined ? { suggestionId: pending.id, jobId: pending.jobId, text: payload.text, quotes: [...payload.quotes], status: 'pending' } : undefined;
+  const draft: SummaryDraftView | undefined = pending !== undefined && payload !== undefined ? { suggestionId: pending.id, jobId: pending.jobId, text: payload.text, quotes: [...payload.quotes], ...structureOf(payload), status: 'pending' } : undefined;
 
   const cs = ws.committeeSummary;
   const outdated = cs !== undefined && cs.confirmedBy !== undefined && confirmedBeforeChange(def, ws, cs.answersHash, await summaryInputs(deps, def, ws));
+  // The structure of the confirmed summary comes from the draft that was confirmed, and only when the text was not edited.
+  const confirmedDraft = cs !== undefined && cs.confirmedBy !== undefined && cs.edited !== true && cs.suggestionId !== undefined ? (await deps.aiSuggestions.list(ws.id)).find((s) => s.id === cs.suggestionId && s.task === 'committeeSummary') : undefined;
   const confirmed: ConfirmedSummaryView | undefined =
     cs !== undefined && cs.confirmedBy !== undefined
       ? {
@@ -48,6 +55,7 @@ export async function getCommitteeSummary(deps: AiDeps, actor: AuthContext, id: 
           confirmedBy: cs.confirmedBy,
           confirmedAt: cs.confirmedAt ?? ws.updatedAt,
           edited: cs.edited === true,
+          ...structureOf(confirmedDraft?.payload),
           outdated,
           ...(outdated ? { outdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
         }

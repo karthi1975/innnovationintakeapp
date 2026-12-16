@@ -112,7 +112,6 @@ describe('the existing types are untouched', () => {
 describe('round1 (Part A, Part B and their follow-ups)', () => {
   it('holds exactly the questions of §4.1 and §3.1, in this order', () => {
     expect(view('round1')?.questionIds).toEqual([
-      'basics.ideaNarrative',
       'basics.title',
       'strat.sponsor',
       'strat.problem',
@@ -120,6 +119,7 @@ describe('round1 (Part A, Part B and their follow-ups)', () => {
       'basics.expectedOutcome',
       'basics.successMeasure',
       'basics.neededBy',
+      'basics.ideaNarrative',
       'route.existingService',
       'route.universityHosted',
       'route.agreement',
@@ -137,6 +137,36 @@ describe('round1 (Part A, Part B and their follow-ups)', () => {
       'basics.aiPurpose',
       'route.effort',
     ]);
+  });
+
+  it('asks the optional narrative last in Part A as "Anything else", under the same id (UX-7)', () => {
+    const ids = view('round1')!.questionIds;
+    expect(ids.indexOf('basics.ideaNarrative')).toBe(ids.indexOf('basics.neededBy') + 1);
+    expect(question('basics.ideaNarrative')).toMatchObject({
+      label: 'Anything else the reviewers should know?',
+      shortLabel: 'Anything else',
+      type: 'longText',
+      pageGroup: 'aboutOutcome',
+    });
+    expect(question('basics.ideaNarrative')?.required).toBeUndefined();
+  });
+
+  it('names the pages by what is on them and says the Unsure note once per routing page (UX-7)', () => {
+    const layout = view('round1')!.layout;
+    if (layout.kind !== 'paged') throw new Error('expected a paged view');
+    expect(layout.pageLabels).toEqual({
+      aboutRequest: 'Your request',
+      aboutOutcome: 'Outcome',
+      services: 'IT services',
+      design: 'Design and data',
+      newAndEffort: 'New work, AI and effort',
+    });
+    expect(layout.pageNotes).toEqual({
+      services: 'Choose Unsure if you do not know. A specialist will check.',
+      design: 'Choose Unsure if you do not know. A specialist will check.',
+      newAndEffort: 'Choose Unsure if you do not know. A specialist will check.',
+    });
+    for (const q of IT_REQUEST_QUESTIONS) expect(q.help ?? '', q.id).not.toMatch(/Choose Unsure/);
   });
 
   it('labels the approved sponsor question "Business owner"', () => {
@@ -462,5 +492,10 @@ describe('similar past requests and cue phrases (IR-A9)', () => {
   it('marks the governance decision question, and only it, as the outcome', () => {
     expect(def.questions.filter((q) => q.decisionOutcome === true).map((q) => q.id)).toEqual(['gov.decision']);
     expect(question('gov.body')?.decisionOutcome).toBeUndefined();
+  });
+  it('lets the coordinator add a domain, and only add, while the IT domains review it (D-77): the stage is data and is a stage that opens reviews', () => {
+    expect(def.workflow.routingAddStages).toEqual(['domainReview']);
+    for (const id of def.workflow.routingAddStages ?? []) expect(def.workflow.stages.find((s) => s.id === id)?.signOffOpen).toBe(true);
+    expect(lintDefinition(def, { runRoutingExamples: examplesRunner }).errors).toEqual([]);
   });
 });

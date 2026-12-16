@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -89,6 +89,22 @@ describe('IdeaStart: two ways to begin (D-51)', () => {
     await screen.findByRole('textbox', { name: /short title/i });
     expect(fake.calls.filter((c) => c.method === 'POST' && c.path === '/submissions')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Start the questions' })).not.toBeInTheDocument();
+  });
+
+  it('replaces the start page with the questions, so Back goes to where the person came from and creates no second draft', async () => {
+    fake.types = fake.types.filter((t) => t.id === 'innovation').map((t) => ({ ...t, aiDraft: false }));
+    const { router } = renderApp('/');
+    await act(async () => {
+      await router.navigate('/new/innovation');
+    });
+    await screen.findByRole('textbox', { name: /short title/i });
+    expect(router.state.historyAction).toBe('REPLACE');
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(router.state.location.pathname).not.toMatch(/^\/new\//);
+    expect(fake.calls.filter((c) => c.method === 'POST' && c.path === '/submissions')).toHaveLength(1);
   });
 
   it('a catalog with exactly one type that offers AI drafting still lets the person choose', async () => {

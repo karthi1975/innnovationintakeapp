@@ -346,20 +346,23 @@ describe('Workspace: routing (D-11, D-14, D-48)', () => {
   it('adding or removing a computed domain is an override with a required reason, and can be taken back', async () => {
     const user = userEvent.setup();
     await open({ stage: 'assessment' });
-    await user.click(screen.getByRole('button', { name: 'Add Data…' }));
+    // One button, one dialog (D-77): the domains that are not routed are listed with why, not nine buttons.
+    expect(screen.queryByRole('button', { name: 'Add Data…' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Add IT domains…' }));
     const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Data' }));
     await user.type(within(dialog).getByRole('textbox'), 'It touches the warehouse.');
     await user.click(within(dialog).getByRole('button', { name: 'Add Data' }));
-    await waitFor(() => expect(writes(/routing\/data/)).toHaveLength(1));
-    expect(writes(/routing\/data/)[0]?.body).toMatchObject({ kind: 'override', routed: true });
+    await waitFor(() => expect(writes(/routing\/add/)).toHaveLength(1));
+    expect(writes(/routing\/add/)[0]).toMatchObject({ method: 'POST', body: { domains: ['data'], reason: 'It touches the warehouse.' } });
     await user.click(await screen.findByRole('button', { name: 'Remove the override for Data…' }));
     const clear = await screen.findByRole('alertdialog');
     await user.click(within(clear).getByRole('button', { name: 'Remove the override for Data' }));
     expect(await within(clear).findByText('A reason is required.')).toBeInTheDocument();
     await user.type(within(clear).getByRole('textbox'), 'Not needed after all.');
     await user.click(within(clear).getByRole('button', { name: 'Remove the override for Data' }));
-    await waitFor(() => expect(writes(/routing\/data/)).toHaveLength(2));
-    expect(writes(/routing\/data/)[1]).toMatchObject({ method: 'DELETE', body: { kind: 'override', reason: 'Not needed after all.' } });
+    await waitFor(() => expect(writes(/routing\/data/)).toHaveLength(1));
+    expect(writes(/routing\/data/)[0]).toMatchObject({ method: 'DELETE', body: { kind: 'override', reason: 'Not needed after all.' } });
   });
 
   it('confirmed routing turns stale when an override changes it, says so, and Send to domain review is blocked with the reason until it is confirmed again', async () => {
@@ -378,8 +381,9 @@ describe('Workspace: routing (D-11, D-14, D-48)', () => {
     expect(writes(/routing\/confirm/)).toHaveLength(1);
     await waitFor(() => expect(send()).not.toHaveAttribute('aria-disabled', 'true'));
     // an answer the rules read is overridden: routing is stale
-    await user.click(screen.getByRole('button', { name: 'Add Data…' }));
-    await user.type(within(await screen.findByRole('alertdialog')).getByRole('textbox'), 'It touches the warehouse.');
+    await user.click(screen.getByRole('button', { name: 'Add IT domains…' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('checkbox', { name: 'Data' }));
+    await user.type(within(screen.getByRole('alertdialog')).getByRole('textbox'), 'It touches the warehouse.');
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Add Data' }));
     expect(await screen.findByText('Routing changed after you confirmed it.')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/Confirm routing again/);
@@ -512,8 +516,9 @@ describe('Workspace: a request that changed meanwhile (409)', () => {
     const user = userEvent.setup();
     await open({ stage: 'assessment' });
     fake.externalEdit('r1');
-    await user.click(screen.getByRole('button', { name: 'Add Data…' }));
-    await user.type(within(await screen.findByRole('alertdialog')).getByRole('textbox'), 'Because.');
+    await user.click(screen.getByRole('button', { name: 'Add IT domains…' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('checkbox', { name: 'Data' }));
+    await user.type(within(screen.getByRole('alertdialog')).getByRole('textbox'), 'Because.');
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Add Data' }));
     expect(await screen.findAllByText(/This request changed/)).not.toHaveLength(0);
   });

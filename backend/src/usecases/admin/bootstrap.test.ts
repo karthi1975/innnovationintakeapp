@@ -3,7 +3,7 @@ import { DOMAIN_TYPE_DEFINITIONS, INNOVATION_DEFINITION, IT_REQUEST_DEFINITION, 
 import { MemoryItemTable } from '../../../test/fakes/memoryItemTable.ts';
 import { SequenceIds, SteppedClock } from '../../../test/helpers/fakes.ts';
 import { TableDefinitionRepository } from '../../adapters/table/repositories/TableDefinitionRepository.ts';
-import { bootstrapDefinitions, DEFAULT_SEED, FRONT_DOOR_AI_SEED, FRONT_DOOR_SEED, SEED_ACTOR } from './bootstrap.ts';
+import { bootstrapDefinitions, DEFAULT_SEED, FRONT_DOOR_AI_SEED, FRONT_DOOR_CHECKS_AI_SEED, frontDoorSeed, FRONT_DOOR_SEED, SEED_ACTOR } from './bootstrap.ts';
 
 const repo = (): { defs: TableDefinitionRepository; table: MemoryItemTable } => {
   const table = new MemoryItemTable();
@@ -122,5 +122,45 @@ describe('FRONT_DOOR_AI_SEED', () => {
   it('leaves FRONT_DOOR_SEED without AI', () => {
     expect(FRONT_DOOR_SEED.definitions['itRequest']?.aiTasks).toEqual([]);
     expect(Object.keys(FRONT_DOOR_AI_SEED.definitions)).toEqual(['itRequest']);
+  });
+});
+
+describe('FRONT_DOOR_CHECKS_AI_SEED', () => {
+  it('publishes itRequest version 1 with a prefill task that only raises checks, and no suggested-answer settings', async () => {
+    const { defs } = repo();
+    const r = await bootstrapDefinitions({ definitions: defs, store: defs }, FRONT_DOOR_CHECKS_AI_SEED);
+    expect(r).toEqual({ catalogCreated: ['itRequest'], published: [{ typeId: 'itRequest', version: 1 }] });
+    const published = await defs.getPublished('itRequest');
+    expect(published?.aiTasks).toMatchObject([{ kind: 'prefill', output: 'checks', stages: ['draft'] }]);
+    expect(published?.questions.some((q) => q.ai?.whenNotStated !== undefined)).toBe(false);
+    expect(published?.questions.find((q) => q.id === 'route.usesAI')?.ai).toEqual({ negativeOptions: ['no'] });
+  });
+
+  it('leaves the default seed and the suggested-answers seed as they were', () => {
+    expect(FRONT_DOOR_SEED.definitions['itRequest']?.aiTasks).toEqual([]);
+    expect(FRONT_DOOR_AI_SEED.definitions['itRequest']?.aiTasks[0]).not.toHaveProperty('output');
+  });
+});
+
+describe('frontDoorSeed: the AI layers compose', () => {
+  it('with nothing on it is FRONT_DOOR_SEED, and the old seeds are the same definitions', () => {
+    expect(frontDoorSeed()).toBe(FRONT_DOOR_SEED);
+    expect(frontDoorSeed({ ai: false, checksAi: false, brief: false, insights: false })).toBe(FRONT_DOOR_SEED);
+    expect(frontDoorSeed({ insights: true }).definitions['itRequest']?.aiTasks.map((t) => t.kind)).toEqual(['committeeSummary']);
+    expect(frontDoorSeed({ ai: true }).definitions['itRequest']).toBe(FRONT_DOOR_AI_SEED.definitions['itRequest']);
+    expect(frontDoorSeed({ checksAi: true }).definitions['itRequest']).toBe(FRONT_DOOR_CHECKS_AI_SEED.definitions['itRequest']);
+  });
+
+  it.each([
+    ['brief', { brief: true }, ['doorDraft']],
+    ['AI and brief', { ai: true, brief: true }, ['prefill', 'doorDraft']],
+    ['checks and brief', { checksAi: true, brief: true }, ['prefill', 'doorDraft']],
+  ] as const)('%s: publishes itRequest version 1 with its tasks, past the publish lint', async (_name, options, kinds) => {
+    const { defs } = repo();
+    const r = await bootstrapDefinitions({ definitions: defs, store: defs }, frontDoorSeed(options));
+    expect(r).toEqual({ catalogCreated: ['itRequest'], published: [{ typeId: 'itRequest', version: 1 }] });
+    const published = await defs.getPublished('itRequest');
+    expect([...new Set(published?.aiTasks.map((t) => t.kind))]).toEqual(kinds);
+    expect(published?.aiTasks.filter((t) => t.kind === 'doorDraft' && t.version === 2 && t.retrieval?.corpusId === 'requests')).toHaveLength(9);
   });
 });

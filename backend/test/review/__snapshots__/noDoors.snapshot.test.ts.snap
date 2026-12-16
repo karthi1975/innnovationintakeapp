@@ -1638,7 +1638,11 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "at": "2026-01-05T09:01:03.000Z",
      "comment": "Fine."
     },
-    "assignedToMe": false,
+    "assignee": {
+     "oid": "oid-rae",
+     "name": "Rae Kim"
+    },
+    "assignedToMe": true,
     "peers": [
      {
       "domain": "ai",
@@ -1704,10 +1708,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "openedAt": "2026-01-05T09:00:44.000Z",
     "signedOff": {
      "by": "Lee Ortiz",
-     "at": "2026-01-05T09:01:06.000Z",
+     "at": "2026-01-05T09:01:07.000Z",
      "comment": "Fine."
     },
-    "assignedToMe": false,
+    "assignee": {
+     "oid": "oid-lee",
+     "name": "Lee Ortiz"
+    },
+    "assignedToMe": true,
     "peers": [
      {
       "domain": "ai",
@@ -1722,7 +1730,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:01:06.000Z",
+      "signedOffAt": "2026-01-05T09:01:07.000Z",
       "comment": "Fine."
      },
      {
@@ -1776,7 +1784,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "openedAt": "2026-01-05T09:00:44.000Z",
     "signedOff": {
      "by": "Dana Cho",
-     "at": "2026-01-05T09:01:09.000Z",
+     "at": "2026-01-05T09:01:11.000Z",
      "comment": "Fine."
     },
     "assignee": {
@@ -1798,7 +1806,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:01:06.000Z",
+      "signedOffAt": "2026-01-05T09:01:07.000Z",
       "comment": "Fine."
      },
      {
@@ -1806,7 +1814,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Security",
       "status": "signedOff",
       "reviewer": "Dana Cho",
-      "signedOffAt": "2026-01-05T09:01:09.000Z",
+      "signedOffAt": "2026-01-05T09:01:11.000Z",
       "comment": "Fine."
      }
     ],
@@ -1856,7 +1864,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "withdrawal": {
      "reason": "Look again.",
      "by": "Dana Cho",
-     "at": "2026-01-05T09:01:12.000Z"
+     "at": "2026-01-05T09:01:14.000Z"
     },
     "assignee": {
      "oid": "oid-dana",
@@ -1877,7 +1885,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:01:06.000Z",
+      "signedOffAt": "2026-01-05T09:01:07.000Z",
       "comment": "Fine."
      },
      {
@@ -1931,7 +1939,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "openedAt": "2026-01-05T09:00:44.000Z",
     "signedOff": {
      "by": "Dana Cho",
-     "at": "2026-01-05T09:01:15.000Z"
+     "at": "2026-01-05T09:01:17.000Z"
     },
     "assignee": {
      "oid": "oid-dana",
@@ -1952,7 +1960,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:01:06.000Z",
+      "signedOffAt": "2026-01-05T09:01:07.000Z",
       "comment": "Fine."
      },
      {
@@ -1960,7 +1968,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Security",
       "status": "signedOff",
       "reviewer": "Dana Cho",
-      "signedOffAt": "2026-01-05T09:01:15.000Z"
+      "signedOffAt": "2026-01-05T09:01:17.000Z"
      }
     ],
     "flags": [],
@@ -2091,7 +2099,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "reference": "INN-2026-0001",
      "stage": "governance",
      "previousStage": "domainReview",
-     "stageEnteredAt": "2026-01-05T09:01:18.000Z",
+     "stageEnteredAt": "2026-01-05T09:01:20.000Z",
      "submitter": {
       "oid": "oid-sam",
       "name": "Sam Ortiz",
@@ -2206,7 +2214,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      },
      "version": 12,
      "createdAt": "2026-01-05T09:00:10.000Z",
-     "updatedAt": "2026-01-05T09:01:18.000Z",
+     "updatedAt": "2026-01-05T09:01:20.000Z",
      "extra": {
       "routingConfirmation": {
        "answersHash": "8fce9564f86e8377c277611c2119828b18748ff7a989dd7c95195ba124cb69dd",
@@ -2894,6 +2902,11 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "signedOffAt": "2026-01-05T09:01:03.000Z",
        "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
        "comment": "Fine.",
+       "assignee": {
+        "oid": "oid-rae",
+        "name": "Rae Kim",
+        "at": "2026-01-05T09:01:04.000Z"
+       },
        "version": 1
       },
       {
@@ -2902,9 +2915,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "openedAt": "2026-01-05T09:00:44.000Z",
        "signedOffBy": "Lee Ortiz",
        "signedOffByOid": "oid-lee",
-       "signedOffAt": "2026-01-05T09:01:06.000Z",
+       "signedOffAt": "2026-01-05T09:01:07.000Z",
        "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
        "comment": "Fine.",
+       "assignee": {
+        "oid": "oid-lee",
+        "name": "Lee Ortiz",
+        "at": "2026-01-05T09:01:08.000Z"
+       },
        "version": 1
       },
       {
@@ -2918,7 +2936,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        },
        "signedOffBy": "Dana Cho",
        "signedOffByOid": "oid-dana",
-       "signedOffAt": "2026-01-05T09:01:15.000Z",
+       "signedOffAt": "2026-01-05T09:01:17.000Z",
        "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
        "version": 4
       }
@@ -3026,7 +3044,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     "reference": "INN-2026-0001",
     "stage": "governance",
     "previousStage": "domainReview",
-    "stageEnteredAt": "2026-01-05T09:01:18.000Z",
+    "stageEnteredAt": "2026-01-05T09:01:20.000Z",
     "submitter": {
      "oid": "oid-sam",
      "name": "Sam Ortiz",
@@ -3141,7 +3159,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
     },
     "version": 12,
     "createdAt": "2026-01-05T09:00:10.000Z",
-    "updatedAt": "2026-01-05T09:01:18.000Z",
+    "updatedAt": "2026-01-05T09:01:20.000Z",
     "extra": {
      "routingConfirmation": {
       "answersHash": "8fce9564f86e8377c277611c2119828b18748ff7a989dd7c95195ba124cb69dd",
@@ -3829,6 +3847,11 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "signedOffAt": "2026-01-05T09:01:03.000Z",
       "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
       "comment": "Fine.",
+      "assignee": {
+       "oid": "oid-rae",
+       "name": "Rae Kim",
+       "at": "2026-01-05T09:01:04.000Z"
+      },
       "version": 1
      },
      {
@@ -3837,9 +3860,14 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "openedAt": "2026-01-05T09:00:44.000Z",
       "signedOffBy": "Lee Ortiz",
       "signedOffByOid": "oid-lee",
-      "signedOffAt": "2026-01-05T09:01:06.000Z",
+      "signedOffAt": "2026-01-05T09:01:07.000Z",
       "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
       "comment": "Fine.",
+      "assignee": {
+       "oid": "oid-lee",
+       "name": "Lee Ortiz",
+       "at": "2026-01-05T09:01:08.000Z"
+      },
       "version": 1
      },
      {
@@ -3853,7 +3881,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       },
       "signedOffBy": "Dana Cho",
       "signedOffByOid": "oid-dana",
-      "signedOffAt": "2026-01-05T09:01:15.000Z",
+      "signedOffAt": "2026-01-05T09:01:17.000Z",
       "answersHash": "13877316357081e512013524dc183b978b182ca3540c096a2abdf4dfc1dec52f",
       "version": 4
      }
@@ -4276,7 +4304,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Project Management",
       "status": "signedOff",
       "reviewer": "Lee Ortiz",
-      "signedOffAt": "2026-01-05T09:01:06.000Z",
+      "signedOffAt": "2026-01-05T09:01:07.000Z",
       "comment": "Fine."
      },
      {
@@ -4284,7 +4312,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "label": "Security",
       "status": "signedOff",
       "reviewer": "Dana Cho",
-      "signedOffAt": "2026-01-05T09:01:15.000Z"
+      "signedOffAt": "2026-01-05T09:01:17.000Z"
      }
     ],
     "scores": [],
@@ -4334,33 +4362,16 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "domain": "ai"
      },
      {
-      "id": "H000000000000000000000000S",
-      "at": "2026-01-05T09:01:06.000Z",
+      "id": "H000000000000000000000000T",
+      "at": "2026-01-05T09:01:07.000Z",
       "actor": "Lee Ortiz",
       "action": "signOff",
       "label": "signOff",
       "domain": "projectManagement"
      },
      {
-      "id": "H000000000000000000000000T",
-      "at": "2026-01-05T09:01:09.000Z",
-      "actor": "Dana Cho",
-      "action": "signOff",
-      "label": "signOff",
-      "domain": "security"
-     },
-     {
-      "id": "H000000000000000000000000V",
-      "at": "2026-01-05T09:01:12.000Z",
-      "actor": "Dana Cho",
-      "action": "withdrawSignOff",
-      "label": "withdrawSignOff",
-      "domain": "security",
-      "reason": "Look again."
-     },
-     {
       "id": "H000000000000000000000000W",
-      "at": "2026-01-05T09:01:15.000Z",
+      "at": "2026-01-05T09:01:11.000Z",
       "actor": "Dana Cho",
       "action": "signOff",
       "label": "signOff",
@@ -4368,7 +4379,24 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      },
      {
       "id": "H000000000000000000000000X",
-      "at": "2026-01-05T09:01:18.000Z",
+      "at": "2026-01-05T09:01:14.000Z",
+      "actor": "Dana Cho",
+      "action": "withdrawSignOff",
+      "label": "withdrawSignOff",
+      "domain": "security",
+      "reason": "Look again."
+     },
+     {
+      "id": "H000000000000000000000000Y",
+      "at": "2026-01-05T09:01:17.000Z",
+      "actor": "Dana Cho",
+      "action": "signOff",
+      "label": "signOff",
+      "domain": "security"
+     },
+     {
+      "id": "H000000000000000000000000Z",
+      "at": "2026-01-05T09:01:20.000Z",
       "actor": "Bea Lin",
       "action": "toGovernance",
       "label": "Send to governance",

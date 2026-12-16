@@ -11,12 +11,13 @@ import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import type { PrefillDrop } from '../../ai/drops.ts';
 import { prepareDocuments } from '../../ai/documents.ts';
 import { answersSection, hasSource, type SourceSection } from '../../ai/sourceText.ts';
-import { buildCommitteeSummaryRequest, interpretCommitteeSummary } from '../../ai/tasks/committeeSummary.ts';
+import { buildCommitteeSummaryRequest, buildCommitteeSummaryV2Request, committeeSummaryVersionFor, interpretCommitteeSummary, interpretCommitteeSummaryV2 } from '../../ai/tasks/committeeSummary.ts';
 import { buildDomainScoreRequest, domainScoreConfigFor, interpretDomainScore, rubricFor } from '../../ai/tasks/domainScore.ts';
 import { buildFollowUpsRequest, interpretFollowUps } from '../../ai/tasks/followUps.ts';
 import { isRemovedReview } from '../review/removed.ts';
 import type { LoadedSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
+import { insightSections } from './insightSections.ts';
 import { startAiJob } from './startJob.ts';
 
 /** The seed's cap when a definition does not set `maxItems` (D-44), and the most a definition may ask for. */
@@ -124,6 +125,17 @@ export async function prepareStaffTask(deps: AiDeps, job: AiTaskJob, ws: Workflo
         return { payloads: out.payload ? [out.payload] : [], drops: out.drops };
       },
       scope: domain,
+    };
+  }
+  if (job.task === 'committeeSummary' && committeeSummaryVersionFor(config) === 2) {
+    // Version 2 (ADR-R8): named sections for the requester and each routed domain, every statement checked against the section it names.
+    const insight = await insightSections(deps, def, ws, config);
+    return {
+      request: buildCommitteeSummaryV2Request({ sections: insight.sections, mode, ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) }),
+      interpret: (json) => {
+        const out = interpretCommitteeSummaryV2(json, { sections: insight.sections, nothingYet: insight.nothingYet, labels: insight.labels });
+        return { payloads: out.payload ? [out.payload] : [], drops: out.drops };
+      },
     };
   }
   if (job.task === 'committeeSummary') {

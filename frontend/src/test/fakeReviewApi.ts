@@ -62,6 +62,8 @@ export class FakeReviewApi {
   definition = structuredClone(INNOVATION_DEFINITION) as typeof INNOVATION_DEFINITION;
   /** The next write on a review fails with a conflict (once). */
   conflictOnce = false;
+  /** Like the server since D-77: a sign-off on an unassigned review makes the caller its assignee (off by default). */
+  autoAssign = false;
   /** Queue rows beyond the reviews (for paging). */
   extraRows = 0;
   private previous: typeof api.defaults.adapter;
@@ -187,7 +189,7 @@ export class FakeReviewApi {
       return this.ok(config, { typeId: 'innovation', domain: { id: domain, label: LABELS[domain] ?? domain }, status, counts: { awaiting: count('awaiting'), signedOff: count('signedOff'), needsReReview: count('needsReReview') }, items: rows.slice(start, start + limit), ...(next ? { cursor: next } : {}), total: rows.length });
     }
 
-    if (method === 'GET' && /^\/submissions\/[^/]+\/doors$/.test(path)) return this.ok(config, { submissionId: this.id, audience: 'staff', requirements: [], answers: {}, answerRevs: {}, answersVersion: 0 });
+    if (method === 'GET' && /^\/submissions\/[^/]+\/doors$/.test(path)) return this.ok(config, { submissionId: this.id, audience: 'staff', requirements: this.reviews.flatMap((r) => r.requirements ?? []), answers: {}, answerRevs: {}, answersVersion: 0 });
     if (method === 'GET' && /^\/submissions\/[^/]+$/.test(path)) return this.ok(config, this.staffResponse());
 
     const rv = /^\/submissions\/([^/]+)\/domains\/([^/]+)(?:\/(assignee|sign-off|misroute-flags))?$/.exec(path);
@@ -216,6 +218,7 @@ export class FakeReviewApi {
         if (r.signOffBlocked.length > 0) this.fail(config, 'REQUIREMENT_UNMET', 'Sign-off is blocked.', { blockedBy: r.signOffBlocked });
         Object.assign(r, { status: 'signedOff', reviewer: this.me.name, signedOffAt: '2026-12-03T09:00:00.000Z', version: r.version + 1 });
         if (req.comment) r.comment = req.comment;
+        if (this.autoAssign && !r.assignee) r.assignee = { oid: this.me.oid, name: this.me.name };
         delete r.withdrawal;
         return this.ok(config, { review: this.detail(r) });
       }

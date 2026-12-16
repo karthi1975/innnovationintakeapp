@@ -12,6 +12,8 @@ import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/pro
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { formatAnswer } from '../fields/registry.ts';
+import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, type DomainProgressInput } from '../submission/domainProgress.ts';
+import { holderOf } from '../submission/holder.ts';
 import { baseDefinition, blockContent, longDate, NOT_ANSWERED, SAMPLE_NOTICE, type ExportMeta } from './pdfCommon.ts';
 
 export type ExportLine =
@@ -50,6 +52,24 @@ function answerLines(questions: readonly Question[], ids: readonly QuestionId[],
   return out;
 }
 
+/**
+ * The ONE list of IT domains, the same rows and the same heading as the request page (`domainProgress`): each IT domain with its status
+ * in words, why it was asked, its sign-off comment and any withdrawal; the domains not involved follow with their reasons.
+ */
+function domainSection(input: DomainProgressInput, undecided: readonly { label: string }[] = []): ExportSection {
+  const { rows, total, signed, notInvolved } = domainProgress(input);
+  const lines: ExportLine[] = rows.map((r) =>
+    field(
+      `${r.label}: ${r.status}`,
+      [r.why ? `Why: ${r.why}` : '', r.comment ? `“${r.comment}”` : '', r.withdrawn ? `Sign-off withdrawn: ${r.withdrawn}` : ''].filter(Boolean).join('. '),
+      r.notes.join('. ') || undefined,
+    ),
+  );
+  for (const r of notInvolved) lines.push(field(`${r.label}: Not involved`, r.reason));
+  for (const u of undecided) lines.push(field(`${u.label}: Not decided yet`, ''));
+  return { heading: domainProgressHeading(total, signed), lines: lines.length > 0 ? lines : [text(DOMAIN_PROGRESS_EMPTY)] };
+}
+
 function doorLines(items: readonly SubmitterDoorItem[], questions: readonly Question[]): ExportLine[] {
   return items.flatMap((d): ExportLine[] => {
     const lines: ExportLine[] = [field(d.label, d.reason || d.state)];
@@ -75,7 +95,7 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
   );
   const where: ExportLine[] = v.disqualification
     ? [field('Where it is', `Not going forward, ${longDate(v.disqualification.at)}`), field('Reason given', v.disqualification.reason)]
-    : [field('Where it is', v.stage.label), field('Who has it now', v.assignee?.name ?? v.owner.name)];
+    : [field('Where it is', v.stage.label), field('Who has it now', holderOf(v, v.stage.id === 'draft'))];
   where.push(field('What is next', v.whatHappensNext));
   const sections: ExportSection[] = [{ heading: 'Where your request is', lines: where }];
   if (v.decision && v.decision.fields.length > 0) {
@@ -90,22 +110,7 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
   }
   sections.push({ heading: 'Your answers', lines: mine.length > 0 ? mine : [text('You have not answered any questions yet.')] });
   sections.push({ heading: 'What the intake team recorded', lines: recorded.length > 0 ? recorded : [text('Nothing yet.')] });
-  sections.push({
-    heading: 'Which IT domains are involved, and why',
-    lines: v.routing.length > 0 ? v.routing.map((r) => field(`${r.label}: ${r.routed ? 'Involved' : 'Not involved'}`, r.reason)) : [text('Not decided yet.')],
-  });
-  sections.push({
-    heading: 'Domain sign-offs',
-    lines:
-      v.domainReviews.length > 0
-        ? v.domainReviews.map((r) =>
-            field(
-              `${r.label}: ${r.status === 'signedOff' ? 'Signed' : r.status === 'needsReReview' ? 'Needs another look' : 'Waiting'}`,
-              [r.reviewer ? `${r.reviewer}${r.signedOffAt ? `, ${longDate(r.signedOffAt)}` : ''}` : '', r.comment ? `“${r.comment}”` : '', r.withdrawalReason ? `Withdrawn: ${r.withdrawalReason}` : ''].filter(Boolean).join('. '),
-            ),
-          )
-        : [text('No domain is reviewing this request yet.')],
-  });
+  sections.push(domainSection({ routing: v.routing, reviews: v.domainReviews, items: v.doors }));
   sections.push({
     heading: 'Scores',
     lines:
@@ -115,7 +120,8 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
           )
         : [text('No confirmed score yet.')],
   });
-  sections.push({ heading: 'Summary for the committee', lines: v.committeeSummary !== undefined ? [text(v.committeeSummary), ...(v.committeeSummaryOutdatedLabel ? [text(v.committeeSummaryOutdatedLabel)] : [])] : [text('It has not been written yet.')] });
+  // Nothing about the summary unless the owner may read text of it.
+  if (v.committeeSummary !== undefined) sections.push({ heading: 'Summary for the committee', lines: [text(v.committeeSummary), ...(v.committeeSummaryOutdatedLabel ? [text(v.committeeSummaryOutdatedLabel)] : [])] });
   if (v.doors && v.doors.length > 0) sections.push({ heading: 'IT domain work', lines: doorLines(v.doors, questions) });
   sections.push({
     heading: 'Files',
@@ -161,17 +167,25 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
     { heading: 'Where it is', lines: [field('Stage', i.stageLabel), field('Assigned to', i.assignee ?? 'Not assigned'), field('Submitted by', record.submitter.name)] },
     { heading: 'What the submitter said', lines: said.length > 0 ? said : [text('The submitter has not answered anything.')] },
     { heading: 'What the intake team recorded', lines: recorded.length > 0 ? recorded : [text('Nothing yet.')] },
-    {
-      heading: 'Routing',
-      lines: i.routing.rows.length > 0 ? i.routing.rows.map((r) => field(`${r.label}: ${r.routed === true ? 'Involved' : r.routed === false ? 'Not involved' : 'Not decided yet'}`, r.reason)) : [text('Not decided yet.')],
-    },
   ];
   const domainLabel = (id: string): string => definition.domains.find((d) => d.id === id)?.label ?? id;
-  const reviews = record.domainReviews.flatMap((r): ExportLine[] => {
-    const words = r.status === 'signedOff' ? 'Signed' : r.status === 'needsReReview' ? 'Needs another look' : 'Waiting';
-    return [field(`${domainLabel(r.domain)}: ${words}`, [r.signedOffBy ?? '', r.comment ? `“${r.comment}”` : ''].filter(Boolean).join('. '))];
-  });
-  sections.push({ heading: 'Domain sign-offs', lines: reviews.length > 0 ? reviews : [text('No domain is reviewing this request yet.')] });
+  // The same single list as the request page, built by the same function from the staff record: routed rows, their reviews, not involved.
+  sections.push(
+    domainSection(
+      {
+        routing: i.routing.rows.filter((r) => r.routed !== null).map((r) => ({ domain: r.domain, label: r.label, routed: r.routed === true, reason: r.reason })),
+        reviews: record.domainReviews.map((r) => ({
+          domain: r.domain,
+          label: domainLabel(r.domain),
+          status: r.status,
+          ...(r.status === 'signedOff' && r.signedOffAt ? { signedOffAt: r.signedOffAt } : {}),
+          ...(r.status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
+          ...(r.withdrawal ? { withdrawalReason: r.withdrawal.reason } : {}),
+        })),
+      },
+      i.routing.rows.filter((r) => r.routed === null),
+    ),
+  );
   // Only what a reviewer or an analyst confirmed is ever written; a draft is not part of the record. The same as the governance page.
   const scores = record.domainReviews.flatMap((r): ExportLine[] => {
     const a = r.assessment;

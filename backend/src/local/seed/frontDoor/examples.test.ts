@@ -39,7 +39,7 @@ async function find(deps: HandlerDeps, key: ExampleKey) {
 }
 
 describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
-  it('gives one catalog entry, the sample sponsors, and six IT requests and no request of any other type', async () => {
+  it('gives one catalog entry, the sample sponsors, and seven IT requests and no request of any other type', async () => {
     const { deps, report } = await seeded();
     const catalog = await deps.definitions.listCatalog();
     expect(catalog.map((c) => [c.id, c.publishedVersion])).toEqual([['itRequest', 1]]);
@@ -50,7 +50,7 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     expect(sponsors.map((s) => s.id).sort()).toEqual(SAMPLE_SPONSORS.map((s) => s.id).sort());
     expect(sponsors.every((s) => s.active)).toBe(true);
     const all = await everyRequest(deps);
-    expect(all).toHaveLength(6);
+    expect(all).toHaveLength(7);
     expect(new Set(all.map((w) => w.typeId))).toEqual(new Set(['itRequest']));
   });
 
@@ -197,6 +197,19 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     expect(ws.domainReviews).toEqual([]);
   });
 
+  it('E7 waits in governance with three signed-off domains whose comments differ on sign-in, and E1 to E6 keep their references', async () => {
+    const { deps } = await seeded();
+    const { ws } = await find(deps, 'E7');
+    expect(ws.stage).toBe('governance');
+    expect(ws.reference).toBe('ITR-2026-0006');
+    expect(ws.answers['gov.decision']).toBeUndefined();
+    const comments = Object.fromEntries(ws.domainReviews.map((r) => [r.domain, r.comment]));
+    expect(Object.keys(comments).sort()).toEqual(['applications', 'projectManagement', 'security']);
+    expect(comments['security']).toContain('only if the page uses the university sign-in');
+    expect(comments['applications']).toContain('no changes to sign-in are needed');
+    for (const key of ['E2', 'E3', 'E4', 'E5', 'E6'] as const) expect((await find(deps, key)).ws.reference, key).toBe(frontDoorExample(key).reference);
+  });
+
   it('finishing E1 with the answers of §7.5 and sending it opens the five reviews', async () => {
     const { deps } = await seeded();
     const { ws } = await find(deps, 'E1');
@@ -205,7 +218,7 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     await runTransition(deps, sam, ws.id, { transitionId: 'submit', expectedVersion: saved.version });
     const sent = (await deps.submissionReader.load(ws.id))!;
     expect(sent.stage).toBe('domainReview');
-    expect(sent.reference).toBe('ITR-2026-0006');
+    expect(sent.reference).toBe('ITR-2026-0007');
     expect(sent.domainReviews.map((r) => r.domain).sort()).toEqual([...E1_ROUTED_WHEN_SENT].sort());
     expect(sent.domainReviews).toHaveLength(5);
   });
@@ -264,5 +277,32 @@ describe('LOCAL_ITR_AI: AI-suggested routing answers on the IT request (IR-12)',
     const report = await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrAi: true });
     expect(report.scenarios).toHaveLength(1);
     expect(await everyRequest(rt.deps)).toHaveLength(FRONT_DOOR_EXAMPLES.length);
+  });
+
+  it('brief on, with the checks layer: version 1 carries the nine door drafts after the checks task, aiDraft stays false, and the examples are seeded', async () => {
+    const rt = await buildTestDeps({ bootstrap: false, people: PEOPLE });
+    const report = await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrChecksAi: true, itrBrief: true });
+    expect(report.bootstrap.published).toEqual([{ typeId: 'itRequest', version: 1 }]);
+    expect(await itemOf(rt)).toMatchObject({ publishedVersion: 1, aiDraft: false });
+    const def = await rt.deps.definitions.getPublished('itRequest');
+    expect(def?.aiTasks.map((t) => t.kind)).toEqual(['prefill', ...Array(9).fill('doorDraft')]);
+    expect(await everyRequest(rt.deps)).toHaveLength(FRONT_DOOR_EXAMPLES.length);
+  });
+
+  it('insights on alone: one committeeSummary task with insights, and the seven examples (E7 in governance) are seeded', async () => {
+    const rt = await buildTestDeps({ bootstrap: false, people: PEOPLE });
+    await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrInsights: true });
+    const def = await rt.deps.definitions.getPublished('itRequest');
+    expect(def?.aiTasks.map((t) => [t.kind, t.insights])).toEqual([['committeeSummary', true]]);
+    expect(await everyRequest(rt.deps)).toHaveLength(FRONT_DOOR_EXAMPLES.length);
+    expect((await find(rt.deps, 'E7')).ws.stage).toBe('governance');
+  });
+
+  it('brief on alone: nine door drafts and nothing else', async () => {
+    const rt = await buildTestDeps({ bootstrap: false, people: PEOPLE });
+    await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrBrief: true });
+    const def = await rt.deps.definitions.getPublished('itRequest');
+    expect(def?.aiTasks.every((t) => t.kind === 'doorDraft' && t.version === 2)).toBe(true);
+    expect(def?.aiTasks).toHaveLength(9);
   });
 });

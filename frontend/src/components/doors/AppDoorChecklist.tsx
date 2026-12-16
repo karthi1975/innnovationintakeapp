@@ -22,16 +22,26 @@ import { KIND_WORDS, STATE_WORDS, whyNot } from './doorWords.ts';
 
 export interface AppDoorChecklistProps {
   requirements: readonly DoorRequirementView[];
-  /** The reference (or title) of the request; the waive button names it. */
-  requestName: string;
+  /** The reference (or title) of the request. The page header already names it, so the list does not repeat it. */
+  requestName?: string | undefined;
   /** The work area of one requirement. Shown inside the item while the requirement can be worked on. */
   renderWork?: ((r: DoorRequirementView) => ReactNode) | undefined;
   /** Waive or undo a waiver. Shown only where the server says the person may. */
   onWaive?: ((r: DoorRequirementView, mode: 'waive' | 'unwaive') => void) | undefined;
   /** Why a sign-off or step is blocked by these requirements, in words ("Security sign-off needs: HECVAT attached"). */
   blockedReasons?: readonly string[] | undefined;
+  /**
+   * Where `blockedReasons` is said: 'top' (a warning above the list; for a page with no sign-off control) or 'none' (the page
+   * says it once, beside the blocked control). Default 'none'.
+   */
+  blockedSummary?: 'top' | 'none' | undefined;
   /** Level of each requirement's name; pick the one that fits the page outline. */
   headingLevel?: 2 | 3 | 4 | undefined;
+  /**
+   * Whether each "Work on" section starts open. Default: open until the requirement is complete. A review page says it by its own
+   * rule (open until the review is signed off), so a complete requirement does not hide the brief and the draft button.
+   */
+  workStartsOpen?: boolean | undefined;
 }
 
 const ICONS: Record<RequirementState, ReactElement> = {
@@ -56,6 +66,7 @@ const BLOCKING_VERBS: Partial<Record<DoorActionName, string>> = {
 };
 
 const useStyles = makeStyles({
+  stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
   list: {
     margin: 0,
     paddingLeft: 0,
@@ -101,45 +112,50 @@ const useStyles = makeStyles({
   },
 });
 
-export function AppDoorChecklist({ requirements, requestName, renderWork, onWaive, blockedReasons = [], headingLevel = 2 }: AppDoorChecklistProps) {
+export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedReasons = [], blockedSummary = 'none', headingLevel = 2, workStartsOpen }: AppDoorChecklistProps) {
   const styles = useStyles();
   const Heading = `h${headingLevel}` as const;
   if (requirements.length === 0) return <p className={styles.muted}>No IT domain needs anything from this request.</p>;
+  const waivable = (r: DoorRequirementView) => r.actions.waive?.allowed === true || r.actions.unwaive?.allowed === true;
+  // A requirement that does not apply folds into one line at the end; one the person may still waive or restore stays a row.
+  const folded = requirements.filter((r) => r.state === 'notApplicable' && !waivable(r));
+  const rows = requirements.filter((r) => !folded.includes(r));
   return (
-    <div>
-      {blockedReasons.length > 0 ? (
+    <div className={styles.stack}>
+      {blockedSummary === 'top' && blockedReasons.length > 0 ? (
         <div role="status">
           <AppMessageBar intent="warning" title="Not ready yet">
             {blockedReasons.join(' ')}
           </AppMessageBar>
         </div>
       ) : null}
-      <ul className={styles.list} aria-label="What the IT domains need">
-        {requirements.map((r) => {
-          const word = STATE_WORDS[r.state];
-          const workable = WORKABLE.has(r.state) && renderWork !== undefined;
-          const blocked = (Object.keys(BLOCKING_VERBS) as DoorActionName[]).flatMap((name) => {
-            const why = whyNot(name, r.actions[name]);
-            return why ? [{ name, why }] : [];
-          });
-          const waive = r.actions.waive?.allowed === true && r.state !== 'waived';
-          const unwaive = r.actions.unwaive?.allowed === true && r.state === 'waived';
-          return (
-            <li key={r.requirementId} className={styles.item} aria-label={r.label}>
-              <div className={styles.head}>
-                <Heading className={styles.name}>{r.label}</Heading>
-                <AppBadge variant={word.variant} icon={ICONS[r.state]}>
-                  {word.label}
-                </AppBadge>
-                <span className={styles.kind}>{KIND_WORDS[r.kind]}</span>
-              </div>
-              {r.sampleSetup === true ? <AppSampleSetup openQuestions={r.openQuestions} /> : null}
-              {r.reason ? <p className={styles.line}>{r.reason}</p> : null}
-              <p className={styles.purpose}>{r.purpose}</p>
-              {r.waiver ? <p className={styles.line}>{`Waived by ${r.waiver.by}, ${formatWhen(r.waiver.at)}: “${r.waiver.reason}”`}</p> : null}
-              {r.recordedElsewhere ? <p className={styles.line}>{`Kept outside the app: ${r.recordedElsewhere.location}. Reason: “${r.recordedElsewhere.reason}”`}</p> : null}
-              {blocked.length > 0 ? (
-                <p className={styles.muted}>{`You cannot ${blocked.map((b) => BLOCKING_VERBS[b.name]).join(' or ')} now. ${[...new Set(blocked.map((b) => b.why))].join(' ')}`}</p>
+      {rows.length > 0 ? (
+        <ul className={styles.list} aria-label="What the IT domains need">
+          {rows.map((r) => {
+            const word = STATE_WORDS[r.state];
+            const workable = WORKABLE.has(r.state) && renderWork !== undefined;
+            const blocked = (Object.keys(BLOCKING_VERBS) as DoorActionName[]).flatMap((name) => {
+              const why = whyNot(name, r.actions[name]);
+              return why ? [{ name, why }] : [];
+            });
+            const waive = r.actions.waive?.allowed === true && r.state !== 'waived';
+            const unwaive = r.actions.unwaive?.allowed === true && r.state === 'waived';
+            return (
+              <li key={r.requirementId} className={styles.item} aria-label={r.label}>
+                <div className={styles.head}>
+                  <Heading className={styles.name}>{r.label}</Heading>
+                  <AppBadge variant={word.variant} icon={ICONS[r.state]}>
+                    {word.label}
+                  </AppBadge>
+                  <span className={styles.kind}>{KIND_WORDS[r.kind]}</span>
+                </div>
+                {r.sampleSetup === true ? <AppSampleSetup openQuestions={r.openQuestions} /> : null}
+                {r.reason ? <p className={styles.line}>{r.reason}</p> : null}
+                <p className={styles.purpose}>{r.purpose}</p>
+                {r.waiver ? <p className={styles.line}>{`Waived by ${r.waiver.by}, ${formatWhen(r.waiver.at)}: “${r.waiver.reason}”`}</p> : null}
+                {r.recordedElsewhere ? <p className={styles.line}>{`Kept outside the app: ${r.recordedElsewhere.location}. Reason: “${r.recordedElsewhere.reason}”`}</p> : null}
+                {blocked.length > 0 ? (
+                  <p className={styles.muted}>{`You cannot ${blocked.map((b) => BLOCKING_VERBS[b.name]).join(' or ')} now. ${[...new Set(blocked.map((b) => b.why))].join(' ')}`}</p>
               ) : null}
               {waive || unwaive ? (
                 <div className={styles.actions}>
@@ -150,15 +166,27 @@ export function AppDoorChecklist({ requirements, requestName, renderWork, onWaiv
               ) : null}
               {workable && r.kind === 'requiredDocument' ? <div className={styles.work}>{renderWork(r)}</div> : null}
               {workable && r.kind !== 'requiredDocument' ? (
-                <AppDisclosure title={`Work on ${r.label}`} defaultOpen={r.state !== 'complete'}>
+                <AppDisclosure title={`Work on ${r.label}`} defaultOpen={workStartsOpen ?? r.state !== 'complete'}>
                   <div className={styles.work}>{renderWork(r)}</div>
                 </AppDisclosure>
               ) : null}
-              <span className={styles.kind}>{`For ${requestName}`}</span>
             </li>
           );
         })}
       </ul>
+      ) : null}
+      {folded.length > 0 ? (
+        <AppDisclosure title="Not needed for this request" count={folded.length} note={folded.map((r) => r.label).join(', ')}>
+          <ul className={styles.list} aria-label="Not needed for this request">
+            {folded.map((r) => (
+              <li key={r.requirementId} className={styles.line}>
+                <strong>{r.label}</strong>
+                {r.reason ? `: ${r.reason}` : ''}
+              </li>
+            ))}
+          </ul>
+        </AppDisclosure>
+      ) : null}
     </div>
   );
 }

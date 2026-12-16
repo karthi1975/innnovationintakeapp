@@ -83,7 +83,7 @@ export function describeLeaf(
     const ref = leaf.ref as { fact?: unknown } | undefined;
     if (typeof ref?.fact === 'string' && leaf.op === 'gte' && typeof leaf.actual === 'number') {
       const n = leaf.actual;
-      return `${n} other IT ${n === 1 ? 'domain is' : 'domains are'} involved (${formatValue(leaf.operand)} or more adds ${plain.domainLabel})`;
+      return `${n} other IT ${n === 1 ? 'domain is' : 'domains are'} involved, and ${plain.domainLabel} is added when ${formatValue(leaf.operand)} or more are`;
     }
     return `${quoted} was answered ${formatValue(leaf.actual, opts)}`;
   }

@@ -90,19 +90,9 @@ export function AppRoutingSummary({ summary, onChange }: AppRoutingSummaryProps)
       {routed('To check', 'You answered Unsure, so the team will confirm', toCheck, 'check')}
       {routed('Also needed', '', alsoNeeded, 'also')}
       {waiting.length > 0 ? (
-        <section aria-labelledby={`${uid}-wait`} className={styles.group}>
-          <h3 id={`${uid}-wait`} className={styles.groupHeading}>
-            Not known yet
-          </h3>
-          <ul className={styles.list}>
-            {waiting.map((w) => (
-              <li key={w.domain} className={styles.domain}>
-                <span className={styles.name}>{w.label}</span>
-                <span>{w.reason}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <p className={styles.muted}>
+          {`We cannot show ${count(waiting.length)} yet. Answer the questions listed above and ${waiting.length === 1 ? 'it' : 'they'} will appear here.`}
+        </p>
       ) : null}
       {notNeeded.length > 0 ? (
         <AppDisclosure title="Not needed" count={notNeeded.length} note={notNeeded.map((n) => n.label).join(', ')}>

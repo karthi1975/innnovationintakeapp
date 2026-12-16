@@ -18,6 +18,7 @@ import { AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { SponsorFactsContext, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { SubmissionForm, answersOf, pageOfQuestion, resumePoint } from '../../components/submission/index.ts';
+import { useAiChecks } from '../../hooks/queries/useAiChecks.ts';
 import { useAiSuggestions, useDecideSuggestion } from '../../hooks/queries/useAiPrefill.ts';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
@@ -104,13 +105,19 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
     next.delete(checkKey(c));
     return next;
   }), []);
-  const checksState = useMemo<AnswerChecksState | null>(() => (preview ? { questions: preview, kept, keep, undo } : null), [preview, kept, keep, undo]);
-  const checkRouting = useMemo(() => (preview ? checkPageRoutingFor(preview, { questions: preview, kept }) : null), [preview, kept]);
+  // The AI layer of the checks (C2): the word checks show at once; this only adds checks a read of the description finds. It never holds Send.
+  const aiRead = useAiChecks(id, preview !== undefined);
+  const ai = useMemo<AnswerChecksState['ai']>(
+    () => (aiRead.enabled ? { items: aiRead.items, running: aiRead.running, failed: aiRead.failed, ensure: aiRead.ensure } : undefined),
+    [aiRead.enabled, aiRead.items, aiRead.running, aiRead.failed, aiRead.ensure],
+  );
+  const checksState = useMemo<AnswerChecksState | null>(() => (preview ? { questions: preview, kept, keep, undo, ai } : null), [preview, kept, keep, undo, ai]);
+  const checkRouting = useMemo(() => (preview ? checkPageRoutingFor(preview, { questions: preview, kept, ai }) : null), [preview, kept, ai]);
   /** The kept checks that still apply to these answers, in the shape the server takes with Send. */
   const keptChecksFor = useCallback(
     (answers: Parameters<typeof checksNow>[1]): KeptCheck[] =>
-      preview ? checksNow(preview, answers).filter((c) => kept.has(checkKey(c))).map((c) => ({ questionId: c.questionId, phrase: c.phrase })) : [],
-    [preview, kept],
+      preview ? checksNow(preview, answers, ai?.items).filter((c) => kept.has(checkKey(c))).map((c) => ({ questionId: c.questionId, phrase: c.phrase })) : [],
+    [preview, kept, ai],
   );
 
   if (!editable) {
@@ -123,6 +130,8 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   }
 
   const drafting = stage === 'draft';
+  // A type whose answers route at Send names its destination on the check page; until it can, the button must not promise "the intake team".
+  const sendLabel = preview ? 'Send the request' : 'Send to the intake team';
   // Where the request went, for the confirmation page: the names of the routed IT domains (none: the intake coordinator).
   const routedNames = (res: TransitionResponse): string[] | undefined => {
     if (!preview || res.submission.audience !== 'submitter') return undefined;
@@ -160,7 +169,7 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
         modeSwitch={drafting && aiEntry ? { label: 'Describe it and let AI draft the answers instead', to: `/submissions/${id}/describe` } : undefined}
         finish={
           drafting
-            ? { kind: 'transition', transitionId: 'submit', label: 'Send to the intake team', keptChecks: keptChecksFor, onDone: (res) => {
+            ? { kind: 'transition', transitionId: 'submit', label: sendLabel, keptChecks: keptChecksFor, onDone: (res) => {
                   const routedTo = routedNames(res);
                   void navigate(`/submissions/${res.submission.audience === 'submitter' ? res.submission.view.id : id}/sent`, routedTo ? { state: { routedTo } } : undefined);
                 } }

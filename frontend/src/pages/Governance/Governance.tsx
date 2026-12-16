@@ -17,8 +17,10 @@ import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useId, useState } from 'react';
 import { useParams } from 'react-router';
 import { AppConfirmedScores } from '../../components/ai/scoring/AppConfirmedScores.tsx';
-import { AppConfirmedSummary } from '../../components/ai/summary/AppConfirmedSummary.tsx';
+import { AppCommitteeSummary } from '../../components/ai/summary/AppCommitteeSummary.tsx';
+import type { SignOffState } from '../../components/ai/summary/AppInsights.tsx';
 import { AppBadge, AppButton, AppLink, AppMessageBar, AppRadioGroup } from '../../components/common/index.ts';
+import { AppDateField, fromIso, toIso } from '../../components/fields/AppDateField.tsx';
 import { fieldEntry } from '../../components/fields/registry.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
@@ -41,6 +43,9 @@ const useStyles = makeStyles({
   field: { alignSelf: 'stretch' },
   action: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignItems: 'flex-start' },
 });
+
+/** "16 December 2026": a saved year-month-day in words. Empty for text that is not a date. */
+const inWords = (iso: string): string => fromIso(iso)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) ?? '';
 
 export function Governance() {
   const { id = '' } = useParams();
@@ -90,6 +95,10 @@ function Loaded({ id, data, definition, peers }: Loaded) {
   const scoring = definition.aiTasks.filter((t) => t.kind === 'domainScore');
   const scored = peers.filter((p) => scoring.some((t) => t.domains === undefined || t.domains.includes(p.domain))).map((p) => ({ id: p.domain, label: p.label }));
   const withSummary = definition.aiTasks.some((t) => t.kind === 'committeeSummary');
+  const signoffStates: Record<string, SignOffState> = Object.fromEntries(
+    peers.map((p) => [p.domain, p.status === 'signedOff' ? { label: 'Signed off', variant: 'success' } : p.status === 'needsReReview' ? { label: 'Needs another look', variant: 'warning' } : { label: 'Waiting', variant: 'neutral' }] as const),
+  );
+  const domainLabels: Record<string, string> = Object.fromEntries(peers.map((p) => [p.domain, p.label]));
   const waiting = peers.filter((p) => p.status !== 'signedOff');
   const openFlags = sub.misrouteFlags.filter((f) => f.status === 'open');
   const holds: string[] = [
@@ -100,7 +109,13 @@ function Loaded({ id, data, definition, peers }: Loaded) {
   const [problem, setProblem] = useState<string | null>(null);
   const [body, setBody] = useState<string | undefined>(typeof sub.answers[GOVERNANCE_BODY_QUESTION_ID] === 'string' ? (sub.answers[GOVERNANCE_BODY_QUESTION_ID] as string) : undefined);
   const [bodyError, setBodyError] = useState<string | undefined>();
-  const [form, setForm] = useState<Record<string, AnswerValue | undefined>>(() => Object.fromEntries(['gov.body', 'gov.decision', 'gov.conditions', 'gov.date'].map((k) => [k, sub.answers[k]])));
+  // The date starts as today (the person's own calendar day) and can be changed; nothing else is pre-filled. What is saved is what is
+  // in the field when the person records the decision. A date saved earlier is kept as it was.
+  const [today] = useState(() => toIso(new Date()));
+  const [form, setForm] = useState<Record<string, AnswerValue | undefined>>(() => ({
+    ...Object.fromEntries(['gov.body', 'gov.decision', 'gov.conditions', 'gov.date'].map((k) => [k, sub.answers[k]])),
+    'gov.date': isAnswered(sub.answers['gov.date']) ? sub.answers['gov.date'] : today,
+  }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
 
@@ -228,9 +243,10 @@ function Loaded({ id, data, definition, peers }: Loaded) {
       </AppPanel>
 
       {scored.length > 0 ? <AppConfirmedScores submissionId={id} domains={scored} /> : null}
-      {withSummary ? <AppConfirmedSummary submissionId={id} /> : null}
+      {withSummary ? <AppCommitteeSummary governance decided={recorded} submissionId={id} requestName={requestName} signoff={signoffStates} labels={domainLabels} /> : null}
 
       {sub.stage === 'domainReview' ? (
+        <div id="send">
         <AppPanel title="Send to governance" prominent>
           {bodyQ ? (
             <>
@@ -254,15 +270,26 @@ function Loaded({ id, data, definition, peers }: Loaded) {
             {holds.length > 0 || sendTo?.allowed === false ? <AppReasons id={`${uid}-send`} reasons={holds.length > 0 ? holds : (sendTo?.reasons ?? [])} fold={5} lead="Not yet:" /> : null}
           </div>
         </AppPanel>
+        </div>
       ) : null}
 
       {sub.stage === 'governance' ? (
+        <div id="record">
         <AppPanel title="Record the decision" prominent>
           <div className={styles.form}>
             {field(bodyQ, true)}
             {field(decisionQ, true)}
             {withConditions ? field(conditionsQ, true) : null}
-            {field(dateQ, true)}
+            {dateQ ? (
+              <div key={dateQ.id} className={styles.field}>
+                <AppDateField question={dateQ} value={form[dateQ.id]} onChange={(v) => setField(dateQ.id, v)} required error={errors[dateQ.id]} phiWarning={false} formatHint="whenUnreadable" />
+              </div>
+            ) : null}
+            {typeof form['gov.date'] === 'string' && inWords(form['gov.date']) !== '' ? (
+              <Text className={styles.text} role="status">
+                {form['gov.date'] === today ? `Today, ${inWords(today)}. Change it if the body decided on another day.` : inWords(form['gov.date'])}
+              </Text>
+            ) : null}
             <div className={styles.action}>
               <AppButton
                 variant="primary"
@@ -276,6 +303,7 @@ function Loaded({ id, data, definition, peers }: Loaded) {
             </div>
           </div>
         </AppPanel>
+        </div>
       ) : null}
 
       {recorded ? (

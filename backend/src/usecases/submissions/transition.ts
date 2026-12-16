@@ -5,13 +5,15 @@ import type { TransitionRequest, TransitionResponse } from '@intake/shared/api/s
 import { GOVERNANCE_BODY_QUESTION_ID } from '@intake/shared/api/review';
 import type { Definition } from '@intake/shared/definitions/types';
 import { resolveVisibility } from '@intake/shared/engine/answers/index';
-import { answerChecks } from '@intake/shared/engine/checks/index';
+import { presentChecks } from '@intake/shared/engine/checks/index';
+import type { SuggestionStore } from '@intake/shared/ports/ai';
+import { isChecksTask } from '../../ai/tasks/aiChecks.ts';
 import { applyTransition, decisionViewIds, evaluateTransition, type CheckKept, type InfoRequest, type VisibleAnswer, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { ConflictError } from '@intake/shared/ports/errors';
 import { DomainError, invalid } from '../../http/domainError.ts';
 import { authorize, fromAggregate, loadSubmission, refusal, toAggregate } from './access.ts';
-import { buildResponse, loadDoorScopeFor, type DoorAwareDeps } from './response.ts';
+import { buildResponse, loadDoorScopeFor, storedChecksFor, type DoorAwareDeps } from './response.ts';
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
 import { loadSponsorFacts, sponsorBlockReasons, sponsorDepsOf } from './sponsorFacts.ts';
 import { extraBlockReasons } from '../workspace/guards.ts';
@@ -23,7 +25,7 @@ const MAX_NUMBER_ATTEMPTS = 25;
 
 export const formatReference = (prefix: string, year: number, sequence: number): string => `${prefix}-${year}-${String(sequence).padStart(4, '0')}`;
 
-export async function runTransition(deps: DoorAwareDeps & IndexQueueParts, actor: AuthContext, id: string, input: TransitionRequest): Promise<TransitionResponse> {
+export async function runTransition(deps: DoorAwareDeps & IndexQueueParts & { aiSuggestions?: SuggestionStore }, actor: AuthContext, id: string, input: TransitionRequest): Promise<TransitionResponse> {
   const loadedSub = await loadSubmission(deps, id);
   const { ws, def, flags } = loadedSub;
   const doors = await loadDoorScopeFor(deps, loadedSub);
@@ -62,7 +64,7 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts, actor
 
   const now = deps.clock.now();
   // Check before Send (ARCH-ai-assistance 2.2, D-74): only on `submit`, only for a definition whose questions carry cues.
-  const keptChecks = input.transitionId === 'submit' ? keptChecksFor(def, ws, input.keptChecks, now) : undefined;
+  const keptChecks = input.transitionId === 'submit' ? await keptChecksFor(deps.aiSuggestions, def, ws, input.keptChecks, now) : undefined;
   // The number is only proposed here (the one after the last handed out). The commit hands it out in the SAME transaction
   // that stores it, and only if no other request took it first, so a step that is refused or loses a race burns none.
   // If another request took the number first, the next one is proposed and the step is applied again.
@@ -121,7 +123,7 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts, actor
         actor: { oid: actor.oid, name: actor.name },
         action: 'routing.checkKept',
         visibility: 'staff',
-        detail: { questionId: k.questionId, phrase: k.phrase, raisedBy: 'words' },
+        detail: { questionId: k.questionId, phrase: k.phrase, raisedBy: k.raisedBy ?? 'words' },
       }));
       // `flagCount`: a misroute flag raised after this request was loaded (the engine checked for open flags on that state) fails the commit.
       return await deps.submissionWriter.commit(toAggregate(next), ws.version, [event, ...keptEvents], [], [], { flagCount: flags.length, ...(guard ? { reference: guard } : {}) });
@@ -151,20 +153,25 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts, actor
 }
 
 /**
- * The server's own run of the word checks on the saved answers, whatever the browser showed. Every check still present must be
- * listed in `keptChecks` (the requester kept the answer); one that no longer exists needs nothing. Returns what to store, or
- * undefined for a definition without cues (that behaves exactly as before). The quote is not stored: `answerChecks` recomputes it.
+ * The server's own run of the checks on the saved answers, whatever the browser showed: the word checks, plus the AI checks
+ * already stored for this request that still stand (same description, same answer; see `presentChecks`). The server never calls the
+ * AI here: an AI check that was not run, failed or is still running is simply not there. Every check present must be listed in
+ * `keptChecks` (the requester kept the answer); one that no longer exists needs nothing. Returns what to store, or undefined for a
+ * definition with neither cues nor AI checks (that behaves exactly as before). A word check's quote is not stored (`answerChecks`
+ * recomputes it); an AI check's quote is, because only the AI run can find it again.
  */
-function keptChecksFor(def: Definition, ws: WorkflowSubmission, listed: TransitionRequest['keptChecks'], now: string): CheckKept[] | undefined {
-  if (!def.questions.some((q) => q.cues !== undefined)) return undefined;
-  const present = answerChecks(def, ws.answers);
+async function keptChecksFor(store: SuggestionStore | undefined, def: Definition, ws: WorkflowSubmission, listed: TransitionRequest['keptChecks'], now: string): Promise<CheckKept[] | undefined> {
+  const asksAi = isChecksTask(def.aiTasks.find((c) => c.kind === 'prefill'));
+  if (!asksAi && !def.questions.some((q) => q.cues !== undefined)) return undefined;
+  const stored = await storedChecksFor(store, def, ws);
+  const present = presentChecks(def, ws.answers, stored);
   const isListed = (c: { questionId: string; phrase: string }): boolean => (listed ?? []).some((k) => k.questionId === c.questionId && k.phrase === c.phrase);
   const left = present.filter((c) => !isListed(c));
   if (left.length > 0) {
     const fieldErrors = Object.fromEntries(left.map((c) => [c.questionId, ['Change your answer, or choose to keep it.']]));
     throw new DomainError('CHECKS_UNANSWERED', left.length === 1 ? '1 answer still needs a check before you send.' : `${left.length} answers still need a check before you send.`, { fieldErrors });
   }
-  return present.map((c) => ({ questionId: c.questionId, phrase: c.phrase, answer: c.answer, at: now }));
+  return present.map((c) => ({ questionId: c.questionId, phrase: c.phrase, answer: c.answer, at: now, ...(c.raisedBy === 'ai' ? { raisedBy: 'ai' as const, quote: c.quote } : {}) }));
 }
 
 /** Writes (or clears, on a new send) the kept checks on the routing record. Staff see them; the requester's view never carries them. */

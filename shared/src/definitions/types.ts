@@ -224,6 +224,10 @@ export interface PagedLayout {
   chunkBy: 'question' | 'pageGroup';
   outline: 'stepLabel';
   aiEntry: 'none' | 'freeText';
+  /** Optional: what the step bar calls a page, by pageGroup (`chunkBy: 'pageGroup'`). Absent = the first question's short label. */
+  pageLabels?: Record<string, string>;
+  /** Optional: one line shown at the top of a page, by pageGroup, so a note that applies to every question there is said once. */
+  pageNotes?: Record<string, string>;
 }
 export interface SectionedLayout {
   kind: 'sectioned';
@@ -386,6 +390,12 @@ export interface WorkflowDefinition {
    * 'none' = no confirmation block, the rules route on their own.
    */
   routingConfirmation?: 'required' | 'none';
+  /**
+   * Stages in which the intake coordinator (and an admin) may ADD a domain to the routing, with a reason, and may do nothing else
+   * to the routing (D-77, ADR-R7). Adding opens that domain's review at once; removing and every other change stay with the
+   * stage the routing is normally changed in. Absent = no such stage.
+   */
+  routingAddStages?: StageId[];
 }
 
 // ── rubrics and AI tasks ──
@@ -429,8 +439,24 @@ export interface AiTaskConfig {
    */
   deadline?: { attemptMs: number; retries: number };
   /**
+   * prefill only (C2, IR-A16): what the run produces. Absent or 'suggestions' = proposed answers for the person to confirm (C1).
+   * 'checks' = no suggestion at all: the run reads the requester's description and keeps only answers that would ADD a domain where
+   * the requester answered one that removes a domain, as checks before Send. Lets the checks be on while suggested answers stay off.
+   */
+  output?: 'suggestions' | 'checks';
+  /**
    * Retrieval for this task (ADR-A4): the corpus to draw past items from and how many (at most 3).
    * Lint: never on a task whose roles include the submitter (rule `retrieval-task-not-submitter`).
    */
   retrieval?: { corpusId: string; maxItems: number };
+  /**
+   * doorDraft only: 2 = the domain brief (ARCH-ai-assistance 2.4): drafted answers plus a short brief and, with past requests, comparisons.
+   * Absent = version 1 (drafted answers only), exactly as before.
+   */
+  version?: 2;
+  /**
+   * committeeSummary only (ARCH-ai-assistance 2.5): true = the combined insights for governance (`committeeSummary@2`): points grouped by
+   * domain and where the domains differ, instead of one prose summary. Absent = the prose summary, exactly as before.
+   */
+  insights?: boolean;
 }

@@ -20,6 +20,8 @@ import type { AnswerValue, DomainId, OptionId, QuestionId } from '../definitions
 import type { DoorRequirement, RequirementId } from '../definitions/doors.ts';
 import type { DocumentModel, RequirementState } from '../engine/doors/types.ts';
 import type { SubmitterDoorItem } from '../policy/project.ts';
+import type { ContextMode, ContextReason } from '../ports/ai.ts';
+import type { SimilarRequestSummary } from './retrieval.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
 
 /**
@@ -44,6 +46,18 @@ export interface SnapshotSummary {
   missingSectionIds: string[];
 }
 
+/**
+ * The context the latest AI draft of a door was made from (ADR-A4). `refs` are the past requests the draft used that THIS reader may
+ * open right now (checked again on every read; the others are left out without a count, so `refs` can be shorter than what was used,
+ * or empty while `mode` is `retrieval`). Staff only: the owner never receives it. Ids, references, titles and stage words; never
+ * any text of a past request.
+ */
+export interface DraftContextView {
+  mode: ContextMode;
+  reason: ContextReason;
+  refs: SimilarRequestSummary[];
+}
+
 export interface DoorRequirementView {
   requirementId: RequirementId;
   domain: DomainId;
@@ -64,6 +78,8 @@ export interface DoorRequirementView {
   version: number;
   /** The questions of this requirement that the owner and staff both answer (D-60): saved for both at once, never a private draft. Absent when none. */
   sharedQuestionIds?: string[];
+  /** Staff saves on this requirement are final at once, because the owner can never read its content (`submitterSees` is not `statusAndContent`): there is no "Mark answered" step. Staff views only; absent otherwise. */
+  answersFinalOnSave?: true;
   /** The view of door questions this requirement asks (`questions`), and the result view of a required document. */
   viewId?: string;
   resultViewId?: string;
@@ -72,6 +88,8 @@ export interface DoorRequirementView {
   recordedElsewhere?: { location: string; reason: string; by?: string; at: IsoTimestamp };
   externalForm?: { statusId: OptionId; reference?: string; link?: string; notes?: string; by?: string; at: IsoTimestamp };
   latestSnapshot?: SnapshotSummary;
+  /** `GET /doors` only, staff only, on a requirement with an AI draft: what that draft was made from. Absent when there is no draft. */
+  draftContext?: DraftContextView;
   /** Only the actions that exist for this kind of requirement. */
   actions: Partial<Record<DoorActionName, DoorActionState>>;
 }

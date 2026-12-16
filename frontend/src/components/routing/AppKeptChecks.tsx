@@ -1,8 +1,8 @@
 /**
  * AppKeptChecks: the answers the requester kept when sending although their own description seems to say otherwise
  * (ARCH-ai-assistance 2.2). For the intake coordinator only. Each line says what the requester kept and the sentence they
- * wrote, in words; the coordinator can add the domain the other answer would have routed (the existing "Add <domain>"
- * dialog of the routing panel, with its reason), or dismiss the line. It is a prompt to look, never a verdict: nothing is
+ * wrote, in words; the coordinator can add the domain the other answer would have routed (the routing panel's "Add IT domains"
+ * dialog with that domain already ticked, and its reason; also while the IT domains review the request), or dismiss the line. It is a prompt to look, never a verdict: nothing is
  * changed until the coordinator acts.
  */
 import { makeStyles } from '@fluentui/react-components';
@@ -16,10 +16,13 @@ import { stopAfterQuote } from './AppAnswerChecks.tsx';
 
 export interface AppKeptChecksProps {
   checks: readonly KeptCheckView[];
-  /** The routing can be changed now (the routing panel says why when not). */
+  /** A domain may be added now (the routing panel says why when not): also true while the IT domains review and routing cannot otherwise change. */
   canChangeRouting: boolean;
-  /** Opens the routing panel's "Add <domain>" dialog for that domain. */
-  onAdd: (domain: string) => void;
+  /**
+   * Opens the routing panel's "Add IT domains" dialog with that domain ticked. The question id says which check offered it: when the
+   * add succeeds the screen closes that check (A10), so the coordinator does not also press Dismiss.
+   */
+  onAdd: (domain: string, questionId: string, opener: HTMLElement) => void;
   /** Moves focus to the routing panel (for a check that names no domain to add). */
   onChangeRouting: () => void;
   onDismiss: (questionId: string) => Promise<void>;
@@ -67,11 +70,12 @@ export function AppKeptChecks({ checks, canChangeRouting, onAdd, onChangeRouting
           return (
             <li key={c.questionId} className={styles.row}>
               <p className={styles.text}>{keptCheckLine(c)}</p>
+              <span className={styles.muted}>{c.raisedBy === 'ai' ? 'Found by: AI' : 'Found by: a keyword in the answer'}</span>
               <div className={styles.actions}>
                 {canChangeRouting
                   ? domains.length > 0
                     ? domains.map((d) => (
-                        <AppButton key={d.id} variant="secondary" aria-label={`Add ${d.label}…: ${c.questionLabel}`} onClick={() => onAdd(d.id)}>
+                        <AppButton key={d.id} variant="secondary" aria-label={`Add ${d.label}…: ${c.questionLabel}`} onClick={(e: React.MouseEvent<HTMLButtonElement>) => onAdd(d.id, c.questionId, e.currentTarget)}>
                           {`Add ${d.label}…`}
                         </AppButton>
                       ))

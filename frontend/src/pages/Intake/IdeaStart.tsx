@@ -65,7 +65,8 @@ export function IdeaStart() {
         onSuccess: (res) => {
           const id =
             res.audience === "submitter" ? res.view.id : res.submission.id;
-          void navigate(`/submissions/${id}/${mode}`);
+          // Replace, not push: Back from the questions must not return to this page, which would start a second draft.
+          void navigate(`/submissions/${id}/${mode}`, { replace: true });
         },
       },
     );

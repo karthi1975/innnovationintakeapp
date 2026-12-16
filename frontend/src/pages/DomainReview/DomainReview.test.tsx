@@ -41,6 +41,32 @@ describe('the review page: what the reviewer reads, in order', () => {
     expect(screen.getByText('Routed to Security: this is not an existing service scope.')).toBeInTheDocument();
   });
 
+  it('QA 3: "Work on" starts open while the review is not signed off, even when the requirement is complete', async () => {
+    fake.of('security').requirements = [requirementView({ requirementId: 'sec.hecvat', domain: 'security', kind: 'questions', label: 'HECVAT attached', state: 'complete' })];
+    await open();
+    const work = (await screen.findByText('Work on HECVAT attached')).closest('details') as HTMLDetailsElement;
+    expect(work.open).toBe(true);
+  });
+
+  it('keeps the flag beside the reason, not in a panel at the bottom, and calls the answers "The request" (UX-6)', async () => {
+    fake.definition.views[0]!.title = 'Your request';
+    const user = userEvent.setup();
+    await open();
+    const why = await screen.findByRole('region', { name: 'Why Security was asked' });
+    expect(within(why).getByRole('button', { name: 'Not for Security? Flag as misrouted…' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Not the right IT domain?' })).toBeNull();
+    expect(screen.queryByText('Your request', { exact: false })).toBeNull();
+    const request = screen.getByRole('region', { name: 'The request' });
+    expect(within(request).getByText(/^The request/, { selector: 'summary *, summary' })).toBeInTheDocument();
+    // Order: why, the request, files, what the domain needs, the sign-off, the other domains.
+    const text = document.body.textContent ?? '';
+    expect(text.indexOf('Why Security was asked')).toBeLessThan(text.indexOf('Flag as misrouted'));
+    expect(text.indexOf('Flag as misrouted')).toBeLessThan(text.indexOf('Your sign-off'));
+    expect(text.indexOf('Your sign-off')).toBeLessThan(text.indexOf('Other IT domains'));
+    await user.click(within(why).getByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
   describe('the trigger label in "Why ... was asked"', () => {
     const panel = () => screen.getByRole('region', { name: 'Why Security was asked' });
     it('says To check, with the question and Unsure, for a domain asked only because of an Unsure answer', async () => {
@@ -97,19 +123,54 @@ describe('the review page: what the reviewer reads, in order', () => {
 });
 
 describe('sign-off', () => {
-  it('needs the checkmark, then records the sign-off with the comment and the review version', async () => {
+  it('has no tick box; the button alone records the sign-off with the comment and the review version (D-77)', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(await screen.findByRole('button', { name: 'Sign off for Security' }));
-    expect(await screen.findByText('Tick the box to confirm that you have reviewed this request.')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Sign off for Security' });
+    expect(within(screen.getByRole('region', { name: 'Your sign-off' })).queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText(/I have reviewed this request and sign off/)).toBeNull();
     expect(fake.writes()).toHaveLength(0);
-    await user.click(screen.getByRole('checkbox', { name: /sign off for Security/ }));
     await user.type(screen.getByRole('textbox', { name: /Comment/ }), 'Looks fine to us.');
     await user.click(screen.getByRole('button', { name: 'Sign off for Security' }));
     await waitFor(() => expect(fake.writes()).toHaveLength(1));
     expect(fake.writes()[0]).toMatchObject({ method: 'POST', path: '/submissions/r1/domains/security/sign-off', body: { comment: 'Looks fine to us.', expectedVersion: 1 } });
     expect(await screen.findByText(/Signed off by Rae Security/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Withdraw sign-off…' })).toBeInTheDocument();
+  });
+
+  it('moves focus to the message that says it was signed and how to withdraw', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(await screen.findByRole('button', { name: 'Sign off for Security' }));
+    const message = (await screen.findByText(/Signed off by Rae Security/)).closest('[role="status"]') as HTMLElement;
+    await waitFor(() => expect(message).toHaveFocus());
+    expect(message).toHaveTextContent('You can withdraw it, with a reason, until the decision is recorded.');
+  });
+
+  it('shows who has the review as soon as the sign-off takes it, without a reload', async () => {
+    const user = userEvent.setup();
+    fake.autoAssign = true;
+    await open();
+    expect(await screen.findByText('Nobody has taken this review yet.')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Sign off for Security' }));
+    expect(await screen.findByText('Assigned to you.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Assign .* to me/ })).toBeNull();
+  });
+
+  it('keeps the keyboard order: the comment box, then the Sign off button, then (once signed) Withdraw', async () => {
+    const user = userEvent.setup();
+    await open();
+    const comment = await screen.findByRole('textbox', { name: /Comment \(optional\)/ });
+    comment.focus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Sign off for Security' })).toHaveFocus();
+  });
+
+  it('while blocked, the reason is tied to the button with aria-describedby', async () => {
+    fake.of('security').signOffBlocked = ['Security sign-off needs: HECVAT attached'];
+    await open();
+    const button = await screen.findByRole('button', { name: 'Sign off for Security' });
+    expect(button).toHaveAccessibleDescription(/Security sign-off needs: HECVAT attached/);
   });
 
   it('shows the server\'s reasons and the domain\'s requirement checklist when sign-off is blocked', async () => {
@@ -134,7 +195,6 @@ describe('sign-off', () => {
     await open();
     await screen.findByRole('button', { name: 'Sign off for Security' });
     fake.conflictOnce = true;
-    await user.click(screen.getByRole('checkbox', { name: /sign off for Security/ }));
     await user.click(screen.getByRole('button', { name: 'Sign off for Security' }));
     expect(await screen.findByText(/This review changed since you opened it/)).toBeInTheDocument();
   });
@@ -182,7 +242,7 @@ describe('Flag as misrouted', () => {
   it('sends a message to the analyst and says what happens next, not a dead end', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(await screen.findByRole('button', { name: 'Flag as misrouted…' }));
+    await user.click(await screen.findByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(/sends a message to the business analyst/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Send flag on INN-2026-0007' }));
@@ -197,7 +257,7 @@ describe('Flag as misrouted', () => {
     // signing off stays possible
     expect(screen.getByRole('button', { name: 'Sign off for Security' })).not.toHaveAttribute('aria-disabled', 'true');
     // one open flag at a time, and the button says why
-    expect(screen.getByRole('button', { name: 'Flag as misrouted…' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Not for Security? Flag as misrouted…' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText(/You already have an open flag/)).toBeInTheDocument();
   });
 
@@ -272,12 +332,14 @@ describe('after sign-off (QA C-4)', () => {
     expect(screen.queryByRole('button', { name: /Assign .* to me/ })).toBeNull();
   });
 
-  it('still shows "Not ready yet" and Assign to me before sign-off', async () => {
+  it('says the block once, and shows Assign to me, before sign-off', async () => {
     fake.of('security').signOffBlocked = ['Security sign-off needs: HECVAT attached'];
     fake.of('security').requirements = [requirementView({ requirementId: 'sec.hecvat', domain: 'security', kind: 'questions', label: 'HECVAT attached' })];
     await open();
     await screen.findByText('HECVAT attached');
-    expect(screen.getByText('Not ready yet')).toBeInTheDocument();
+    // UX-2: the block is said once, beside the sign-off button; the warning above the checklist is gone.
+    expect(screen.queryByText('Not ready yet')).toBeNull();
+    expect(screen.getAllByText(/Security sign-off needs: HECVAT attached/)).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Assign .* to me/ })).toBeInTheDocument();
   });
 });
@@ -289,7 +351,7 @@ describe('who handles a misrouted flag (QA C-3)', () => {
     fake.definition.workflow.routingConfirmation = 'none';
     await open();
     expect(await screen.findByText(/tell the intake coordinator/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Flag as misrouted…' }));
+    await user.click(screen.getByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(/sends a message to the intake coordinator/)).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox'), 'Not ours.');

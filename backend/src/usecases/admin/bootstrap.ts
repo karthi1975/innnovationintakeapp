@@ -11,6 +11,9 @@ import {
   IT_REQUEST_TYPE,
   IT_REQUEST_DEFINITION,
   IT_REQUEST_AI_DEFINITION,
+  IT_REQUEST_CHECKS_AI_DEFINITION,
+  itRequestVariant,
+  type ItRequestVariantOptions,
 } from '@intake/shared/definitions/seed/index';
 import type { Definition, RequestType, TypeId } from '@intake/shared/definitions/types';
 import { runRoutingExamples } from '@intake/shared/engine/routing/examples';
@@ -56,6 +59,22 @@ export const FRONT_DOOR_AI_SEED: BootstrapSeed = {
   catalog: [IT_REQUEST_TYPE],
   definitions: { [IT_REQUEST_AI_DEFINITION.typeId]: IT_REQUEST_AI_DEFINITION },
 };
+
+/** The front door with the AI layer of the checks before Send on and no suggested answers (IR-A16): used only when LOCAL_ITR_CHECKS_AI=on. */
+export const FRONT_DOOR_CHECKS_AI_SEED: BootstrapSeed = {
+  catalog: [IT_REQUEST_TYPE],
+  definitions: { [IT_REQUEST_CHECKS_AI_DEFINITION.typeId]: IT_REQUEST_CHECKS_AI_DEFINITION },
+};
+
+/**
+ * The front door with the chosen AI layers (LOCAL_ITR_AI, LOCAL_ITR_CHECKS_AI, LOCAL_ITR_BRIEF, LOCAL_ITR_INSIGHTS), built by composing the layers over the
+ * base definition. With none it is `FRONT_DOOR_SEED`.
+ */
+export function frontDoorSeed(options: ItRequestVariantOptions = {}): BootstrapSeed {
+  if (options.ai !== true && options.checksAi !== true && options.brief !== true && options.insights !== true) return FRONT_DOOR_SEED;
+  const definition = itRequestVariant(options);
+  return { catalog: [IT_REQUEST_TYPE], definitions: { [definition.typeId]: definition } };
+}
 
 export interface BootstrapResult {
   catalogCreated: TypeId[];

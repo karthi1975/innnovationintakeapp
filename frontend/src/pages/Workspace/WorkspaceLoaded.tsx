@@ -7,7 +7,8 @@
  *   - the rail: next steps (the one primary action), routing with reasons, and what the submitter said.
  *
  * Who sees what is said once, in the header, and on each answer: an answer is private until it is marked
- * answered, and the submitter sees only the answers that were marked (D-25, D-41).
+ * answered, and the submitter sees only the answers that were marked (D-25, D-41). That line is shown only when the
+ * person can edit something in this stage; otherwise the request's own text opens the main column (UX-5).
  * HCI: Perceptibility (stage, owner, save status, privacy), Constraints (a blocked step says why), Tolerance
  * (undo, a reason for every consequential step), Learned helplessness (a stale request says so and offers Reload).
  */
@@ -94,7 +95,9 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const [notPublished, setNotPublished] = useState<string | null>(null);
   const [tab, setTab] = useState('work');
   // Kept checks: asking the routing panel to open its "Add" dialog, and where focus goes when there is nothing to open.
-  const [addRequest, setAddRequest] = useState<{ domain: string; token: number } | null>(null);
+  const [addRequest, setAddRequest] = useState<{ domain: string; token: number; opener?: HTMLElement } | null>(null);
+  /** The kept check whose "Add <domain>" opened the dialog: when that add succeeds the check is closed in the same act (A10). */
+  const addFromCheck = useRef<{ domain: string; questionId: string } | null>(null);
   const [dismissedNote, setDismissedNote] = useState<string | null>(null);
   const routingRef = useRef<HTMLDivElement>(null);
   const doors = useDoorsOverview(id);
@@ -140,7 +143,9 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
       setProblem({ kind: 'changed' });
       return 'This request changed since you opened it. Close this and reload.';
     }
-    return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message;
+    // One sentence: the reasons, else the field's own sentence, else the message (which then says it alone).
+    const fields = f.error?.fieldErrors ? Object.values(f.error.fieldErrors).flat().join(' ') : '';
+    return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : fields || f.message;
   };
   const run = async (fn: () => Promise<void>): Promise<void> => {
     try {
@@ -227,7 +232,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
       extra.push({
         id: 'doors',
         label: 'IT domain needs',
-        note: String(doorCount),
+        note: `(${doors.data.requirements.filter((r) => r.applicable).length})`,
         panel: (
           <DoorWork
             submissionId={id}
@@ -268,7 +273,18 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
     return <AppTabs label="Request work" selected={tab} onSelect={setTab} tabs={[{ id: 'work', label: 'Answers', panel: work }, ...extra]} />;
   };
 
-  const readOnlyViews = definition.views.filter((v) => v.id !== submitterViewId && !editable.includes(v.id));
+  // A view whose questions are all door questions is never filled in here (door answers live in the doors store): leave it out.
+  const allDoor = (v: { questionIds: readonly string[] }): boolean => v.questionIds.length > 0 && v.questionIds.every((q) => byId.get(q)?.scope === 'door');
+  const readOnlyViews = definition.views.filter((v) => v.id !== submitterViewId && !editable.includes(v.id) && !allDoor(v));
+  // A view nobody has answered and nobody can fill in now is not a disclosure to open: it is named once in a line (D-77, closes O-14).
+  const viewQuestions = (v: { questionIds: readonly string[] }): Question[] => v.questionIds.map((q) => byId.get(q)).filter((q): q is Question => q !== undefined);
+  const hasAnswers = (v: { questionIds: readonly string[] }): boolean => viewQuestions(v).some((q) => isAnswered(record.answers[q.id]));
+  const filledViews = readOnlyViews.filter(hasAnswers);
+  const emptyViews = readOnlyViews.filter((v) => !hasAnswers(v));
+  const nothingEditable = !(viewId && activeView);
+  const requestText = (
+    <AppAnswerList questions={submitterQuestions} answers={record.answers} empty="The submitter has not answered anything." />
+  );
 
   return (
     <div className={styles.page}>
@@ -323,7 +339,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           typeLabel={types.data?.find((t) => t.id === definition.typeId)?.label ?? definition.typeId}
           sample={sampleData}
         />
-        <span className={styles.muted}>Your answers are saved as you go and stay private to the team until you mark them answered. The submitter sees only the answers you mark.</span>
+        {nothingEditable ? null : <span className={styles.muted}>Your answers are saved as you go and stay private to the team until you mark them answered. The submitter sees only the answers you mark.</span>}
       </div>
 
       <div role="status" aria-live="polite">
@@ -441,14 +457,22 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
               />
             </>
           ) : (
-            <AppPanel title="Answers so far">
-              <span className={styles.muted}>No answers can be changed while the request is in this stage.</span>
-              {readOnlyViews.map((v) => (
-                <AppDisclosure key={v.id} title={v.title}>
-                  <AppAnswerList questions={v.questionIds.map((q) => byId.get(q)).filter((q): q is Question => q !== undefined)} answers={record.answers} empty="Nothing was answered here." />
-                </AppDisclosure>
-              ))}
-            </AppPanel>
+            <>
+              <AppPanel title="The request">{requestText}</AppPanel>
+              {readOnlyViews.length > 0 ? (
+                <AppPanel title="Answers so far">
+                  <span className={styles.muted}>No answers can be changed while the request is in this stage.</span>
+                  {filledViews.map((v) => (
+                    <AppDisclosure key={v.id} title={v.title}>
+                      <AppAnswerList questions={viewQuestions(v)} answers={record.answers} />
+                    </AppDisclosure>
+                  ))}
+                  {emptyViews.length > 0 ? <span className={styles.muted}>{`Nothing yet in: ${emptyViews.map((v) => v.title).join(', ')}.`}</span> : null}
+                </AppPanel>
+              ) : (
+                <span className={styles.muted}>No answers can be changed while the request is in this stage.</span>
+              )}
+            </>
           )}
             </>,
           )}
@@ -457,6 +481,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
         <aside className={styles.rail} aria-label="Next steps, routing, the submitter's answers and files">
           <AppWorkspaceSteps
             requestName={requestName}
+            governanceHref={`/submissions/${id}/governance`}
             actions={submission.actions}
             extraBlocked={{ sendToDomains: routingHolds }}
             transitions={definition.workflow.transitions}
@@ -466,8 +491,11 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           />
           <AppKeptChecks
             checks={view.keptChecks ?? []}
-            canChangeRouting={routing.canChange}
-            onAdd={(domain) => setAddRequest((a) => ({ domain, token: (a?.token ?? 0) + 1 }))}
+            canChangeRouting={routing.canAdd ?? routing.canChange}
+            onAdd={(domain, questionId, opener) => {
+              addFromCheck.current = { domain, questionId };
+              setAddRequest((a) => ({ domain, token: (a?.token ?? 0) + 1, opener }));
+            }}
             onChangeRouting={() => routingRef.current?.focus()}
             describeError={describeError}
             onDismiss={async (questionId) => {
@@ -490,6 +518,24 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
               const res = await actions.decideRouting.mutateAsync({ domain, body: { kind, routed, reason, expectedVersion } });
               auto.setVersion(res.version);
             }}
+            onAdd={async (domains, reason) => {
+              const expectedVersion = await settled();
+              const res = await actions.addRouting.mutateAsync({ domains, reason, expectedVersion });
+              auto.setVersion(res.version);
+              // Adding the domain a kept check offered closes that check in the same act (A10). The add already happened and stays.
+              const from = addFromCheck.current;
+              if (from && domains.includes(from.domain)) {
+                addFromCheck.current = null;
+                const label = routing.rows.find((r) => r.domain === from.domain)?.label ?? from.domain;
+                try {
+                  await actions.dismissKeptCheck.mutateAsync(from.questionId);
+                  setDismissedNote(`${label} added. This check is closed.`);
+                } catch {
+                  setDismissedNote(`${label} added. The check could not be closed: use Dismiss beside it.`);
+                }
+                routingRef.current?.focus();
+              }
+            }}
             onClear={async (domain, kind, reason) => {
               const expectedVersion = await settled();
               const res = await actions.clearRouting.mutateAsync({ domain, body: { kind, reason, expectedVersion } });
@@ -502,9 +548,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           />
           </div>
           {retrievalApplies(definition) ? <AppSimilarRequests submissionId={id} /> : null}
-          <AppPanel title="What the submitter said">
-            <AppAnswerList questions={submitterQuestions} answers={record.answers} empty="The submitter has not answered anything." />
-          </AppPanel>
+          {nothingEditable ? null : <AppPanel title="What the submitter said">{requestText}</AppPanel>}
           <AppFilesDisclosure submissionId={id} requestName={requestName} audienceNote="The submitter will see this file." />
         </aside>
       </div>

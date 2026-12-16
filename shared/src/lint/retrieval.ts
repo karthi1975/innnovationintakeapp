@@ -63,6 +63,18 @@ export function lintRetrieval(ctx: LintContext): void {
     }
   });
 
+  def.aiTasks.forEach((t, i) => {
+    if (t.version !== undefined && t.kind !== 'doorDraft') {
+      ctx.report('ai-task-version-valid', `The AI task "${t.kind}" asks for version ${t.version}, which only the IT domain draft ("doorDraft") has. Remove the version.`, `aiTasks[${i}].version`, { kind: 'AI task', id: String(t.kind) });
+    }
+  });
+
+  def.aiTasks.forEach((t, i) => {
+    if (t.insights !== undefined && t.kind !== 'committeeSummary') {
+      ctx.report('ai-task-insights-valid', `The AI task "${t.kind}" asks for combined insights, which only the committee summary ("committeeSummary") has. Remove "insights".`, `aiTasks[${i}].insights`, { kind: 'AI task', id: String(t.kind) });
+    }
+  });
+
   const marked = def.questions.map((q, i) => ({ q, i })).filter((x) => x.q.decisionOutcome === true);
   marked.forEach(({ q, i }, n) => {
     const entity = { kind: 'question', id: q.id };

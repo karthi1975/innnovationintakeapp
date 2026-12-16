@@ -15,6 +15,7 @@
 // suggestion was already decided), 409 WOULD_OVERWRITE (accept or edit over an answer you typed, send
 // `replaceExisting: true` after asking), 409 REQUIREMENT_UNMET (that kind of AI help is not available yet).
 import type { AnswerValue, AiTaskKind, DomainId, QuestionId } from '../definitions/types.ts';
+import type { InsightDifference, InsightNothingYet, InsightPoint } from '../ports/insights.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
 import type { ReviewActionState } from './review.ts';
 
@@ -100,11 +101,49 @@ export interface AiSuggestionResponse {
   decidedAt?: IsoTimestamp;
   /** For `edited`: the value the person saved instead. */
   editedValue?: AnswerValue;
+  /**
+   * doorDraft version 2 only, staff only. Absent = a drafted answer. `brief`: a point about this request (`text`, with `quote` from
+   * this request's own words). `comparison`: a note about a past request (`requestId`, `point`, `quoteHere?` from this request,
+   * `quoteThere` from that request). Neither is an answer: `questionId` and `proposedValue` are empty, it can never be accepted or
+   * edited, and the only decision on it is `reject` (Dismiss).
+   */
+  kind?: 'brief' | 'comparison';
+  text?: string;
+  point?: string;
+  requestId?: string;
+  quoteHere?: string;
+  quoteThere?: string;
+  /** `brief` and `comparison`: the label of the question each quote was found under (set by the code). */
+  quoteLabel?: string;
+  quoteHereLabel?: string;
+  quoteThereLabel?: string;
+}
+
+/**
+ * One AI check (C2, IR-A16): the requester answered an option that removes an IT domain, and the AI found words in their own text
+ * that support an option that would ADD one. It is a prompt to look, never an answer. `descriptionHash` names the description it
+ * read (`descriptionHash` in the shared checks engine): the page and the server ignore it once the description has changed.
+ */
+export interface AiCheckResponse {
+  questionId: QuestionId;
+  answer: string;
+  suggested: string;
+  quote: string;
+  sourceQuestionId: QuestionId;
+  descriptionHash: string;
+  raisedBy: 'ai';
+}
+
+/** Present for the requester when the request type asks for AI checks (a prefill task with `output: 'checks'`); absent otherwise. */
+export interface AiChecksResponse {
+  enabled: true;
+  items: AiCheckResponse[];
 }
 
 /** Pending suggestions of the latest run, plus the ones already decided. Replaced suggestions are not listed. */
 export interface AiSuggestionsResponse {
   items: AiSuggestionResponse[];
+  checks?: AiChecksResponse;
 }
 
 // ── decide ──
@@ -328,6 +367,14 @@ export interface SummaryDraftView {
   text: string;
   /** Passages copied word for word from the request that the summary rests on. */
   quotes: string[];
+  /**
+   * Combined insights for governance (`committeeSummary@2`): `version`, `points`, `differences` and `nothingYet` sit here, at the top
+   * level, when the stored draft is version 2. Absent for version 1. `text` and `quotes` are the same as for version 1.
+   */
+  version?: 2;
+  points?: InsightPoint[];
+  differences?: InsightDifference[];
+  nothingYet?: InsightNothingYet[];
   status: 'pending';
 }
 
@@ -339,6 +386,14 @@ export interface ConfirmedSummaryView {
   /** As on `ConfirmedScoreView`. */
   outdated?: boolean;
   outdatedLabel?: string;
+  /**
+   * As on `SummaryDraftView`: present only when the confirmed text is the unedited version 2 draft. A summary the lead edited carries
+   * none of these, because the structure would no longer match the confirmed text.
+   */
+  version?: 2;
+  points?: InsightPoint[];
+  differences?: InsightDifference[];
+  nothingYet?: InsightNothingYet[];
 }
 
 export interface CommitteeSummaryResponse {

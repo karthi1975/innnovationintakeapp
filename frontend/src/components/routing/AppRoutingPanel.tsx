@@ -5,17 +5,22 @@
  * the others and says what it waited for. Adding or removing a domain asks for a reason (Dyn-5). The panel
  * says whether the routing the submitter and reviewers see is confirmed, and is stale when answers changed
  * since; the request cannot go to domain review until it is confirmed and current.
+ *
+ * Domains that are not routed are not nine buttons: one "Add IT domains…" opens a single dialog (several domains, one reason, D-77)
+ * and the domains with the reason each was not routed sit in a closed "Not routed (n)" list. While the IT domains review the request
+ * the coordinator may add but not remove (`canAdd` without `canChange`): there is no remove control.
  */
 import { makeStyles } from '@fluentui/react-components';
 import type { RoutingDomainRow, RoutingPreview } from '@intake/shared/api/workspace';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppBadge, AppButton, AppMessageBar } from '../common/index.ts';
+import { AppBadge, AppButton, AppDisclosure, AppMessageBar } from '../common/index.ts';
 import type { AppBadgeVariant } from '../common/index.ts';
 import { AppPanel } from '../reviewer/AppPanel.tsx';
 import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
 import { AppReasons } from '../reviewer/AppReasons.tsx';
+import { AppAddDomainsDialog } from './AppAddDomainsDialog.tsx';
 
 export interface AppRoutingPanelProps {
   routing: RoutingPreview;
@@ -23,14 +28,16 @@ export interface AppRoutingPanelProps {
   /** Domains with an open misroute flag (resolved at the top of the screen). */
   flaggedDomains: ReadonlySet<string>;
   onDecide: (domain: string, kind: 'override' | 'manual', routed: boolean, reason: string) => Promise<void>;
+  /** Adds the domains with one reason (one history entry each). */
+  onAdd: (domains: string[], reason: string) => Promise<void>;
   onClear: (domain: string, kind: 'override' | 'manual', reason: string) => Promise<void>;
   onConfirm: () => Promise<void>;
   describeError: (error: unknown) => string;
   /**
-   * Opens the same "Add <domain>" dialog as the button on that domain's row (used by the kept-checks panel). A new `token` asks
-   * again; the dialog opens only when the domain is on the screen and can be added.
+   * Opens the "Add IT domains" dialog with that domain ticked (used by the kept-checks panel). A new `token` asks again; the dialog
+   * opens only when the domain is on the screen and can be added.
    */
-  addRequest?: { domain: string; token: number } | null;
+  addRequest?: { domain: string; token: number; /** The button that asked: Escape and Cancel give focus back to it. */ opener?: HTMLElement } | null;
 }
 
 type Choice =
@@ -46,6 +53,7 @@ const useStyles = makeStyles({
   muted: { ...textStyle.small, color: brand.slateGray },
   actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight },
   confirm: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignItems: 'flex-start' },
+  notRouted: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
 });
 
 const rank = (r: RoutingDomainRow): number => (r.routed === null ? 0 : r.routed ? 1 : 2);
@@ -56,16 +64,22 @@ export function stateOf(r: RoutingDomainRow): { word: string; variant: AppBadgeV
   return r.mode === 'manual' ? { word: 'Needs your decision', variant: 'warning' } : { word: 'Cannot be decided yet', variant: 'warning' };
 }
 
-export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onClear, onConfirm, describeError, addRequest }: AppRoutingPanelProps) {
+export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onAdd, onClear, onConfirm, describeError, addRequest }: AppRoutingPanelProps) {
   const styles = useStyles();
   const uid = useId();
   const [choice, setChoice] = useState<Choice | null>(null);
+  const [adding, setAdding] = useState<{ preselected: readonly string[]; opener?: HTMLElement } | null>(null);
+  const addActions = useRef<HTMLDivElement>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
-  const rows = [...routing.rows].sort((a, b) => rank(a) - rank(b));
+  const mayAdd = routing.canAdd ?? routing.canChange;
+  const all = [...routing.rows].sort((a, b) => rank(a) - rank(b));
+  // Not routed: one compact list and one dialog, not a button on every row.
+  const rows = all.filter((r) => r.routed !== false);
+  const notRouted = all.filter((r) => r.routed === false);
   const { confirmation } = routing;
   const waiting = routing.pending.map((p) => `${p.label}: decision needed`);
-  const counts = `${routing.routedDomains.length} routed, ${rows.filter((r) => r.routed === false).length} not routed${routing.pending.length > 0 ? `, ${routing.pending.length} undecided` : ''}`;
+  const counts = `${routing.routedDomains.length} routed, ${notRouted.length} not routed${routing.pending.length > 0 ? `, ${routing.pending.length} undecided` : ''}`;
 
   const confirm = async (): Promise<void> => {
     setConfirming(true);
@@ -85,8 +99,14 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
   if (addRequest && addRequest.token !== handledToken) {
     setHandledToken(addRequest.token);
     const row = routing.rows.find((r) => r.domain === addRequest.domain);
-    if (row && routing.canChange && row.routed !== true) setChoice({ type: 'decide', row, routed: true });
+    if (row && mayAdd && row.routed === false) setAdding({ preselected: [addRequest.domain], ...(addRequest.opener ? { opener: addRequest.opener } : {}) });
   }
+  /** Closing the dialog hands focus back to the button that opened it (when that button is still there). */
+  const closeAdding = (): void => {
+    const opener = adding?.opener;
+    setAdding(null);
+    setTimeout(() => (opener?.isConnected ? opener : addActions.current?.querySelector('button'))?.focus(), 0);
+  };
   const changed = (r: RoutingDomainRow): RoutingDomainRow['manualDecision'] => (r.mode === 'manual' ? r.manualDecision : r.override);
 
   const dialog = (() => {
@@ -190,8 +210,6 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
                       <AppButton variant="secondary" onClick={() => decide(r, true)}>{`Route to ${r.label}…`}</AppButton>
                       <AppButton variant="secondary" onClick={() => decide(r, false)}>{`Do not route to ${r.label}…`}</AppButton>
                     </>
-                  ) : r.routed === false ? (
-                    <AppButton variant="secondary" onClick={() => decide(r, true)}>{`Add ${r.label}…`}</AppButton>
                   ) : r.routed === true ? (
                     <AppButton variant="secondary" onClick={() => decide(r, false)}>{`Remove ${r.label}…`}</AppButton>
                   ) : null}
@@ -204,6 +222,52 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
           );
         })}
       </ul>
+      {mayAdd && notRouted.length > 0 ? (
+        <div ref={addActions} className={styles.actions}>
+          <AppButton variant="secondary" onClick={() => setAdding({ preselected: [] })}>
+            Add IT domains…
+          </AppButton>
+        </div>
+      ) : null}
+      {notRouted.length > 0 ? (
+        <AppDisclosure title="Not routed" count={notRouted.length}>
+          <ul className={styles.notRouted}>
+            {notRouted.map((r) => {
+              const decision = changed(r);
+              return (
+                <li key={r.domain} className={styles.row}>
+                  <div className={styles.head}>
+                    <span className={styles.name}>{r.label}</span>
+                    {r.mode === 'manual' ? <AppBadge variant="info">Decided by hand</AppBadge> : null}
+                    {flaggedDomains.has(r.domain) ? <AppBadge variant="danger">Flagged as misrouted</AppBadge> : null}
+                  </div>
+                  {r.reason ? <p className={styles.text}>{r.reason}</p> : null}
+                  {decision ? <span className={styles.muted}>{`${r.mode === 'manual' ? 'Decided' : 'Overridden'} by ${decision.by ?? 'the analyst'}.`}</span> : null}
+                  {routing.canChange && decision ? (
+                    <div className={styles.actions}>
+                      <AppButton variant="ghost" onClick={() => setChoice({ type: 'clear', row: r })}>{`Remove the ${r.mode === 'manual' ? 'decision' : 'override'} for ${r.label}…`}</AppButton>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </AppDisclosure>
+      ) : null}
+      {adding ? (
+        <AppAddDomainsDialog
+          requestName={requestName}
+          domains={notRouted.map((r) => ({ domain: r.domain, label: r.label, reason: r.reason || r.computedReason }))}
+          preselected={adding.preselected}
+          reviewing={!routing.canChange}
+          describeError={describeError}
+          onCancel={closeAdding}
+          onAdd={async (domains, reason) => {
+            await onAdd(domains, reason);
+            closeAdding();
+          }}
+        />
+      ) : null}
       {dialog}
     </AppPanel>
   );

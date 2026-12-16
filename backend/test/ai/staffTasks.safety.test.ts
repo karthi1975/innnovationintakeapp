@@ -168,6 +168,15 @@ describe('the quote check (all tasks use it)', () => {
     expect(findQuote(sections, 'x'.repeat(401))).toBeUndefined();
   });
 
+  it('matches on the answer part only: a quote with the question label is trimmed to the answer, a label-only quote is not found', () => {
+    expect(findQuote(sections, 'What does it do?: It texts patients')).toMatchObject({ quote: 'It texts patients', quoteLabel: 'What does it do?' });
+    expect(findQuote(sections, 'what does it do? texts patients the day before')).toMatchObject({ quote: 'texts patients the day before' });
+    expect(findQuote(sections, 'texts patients')).toMatchObject({ quote: 'texts patients', quoteLabel: 'What does it do?' });
+    expect(findQuote(sections, 'What does it do?')).toBeUndefined(); // only our label
+    expect(findQuote(sections, 'What does it do?: It never texts')).toBeUndefined(); // the remainder is not in the answer
+    expect(findQuote(sections, 'Why now?: It texts patients')).toBeUndefined(); // another line's label
+  });
+
   it('a later source section (documents, D-59) can be added to the list without changing how the prompt or the check work', () => {
     const withDocs = [...sections, { tag: 'documents' as const, lines: [{ label: 'Security questionnaire', text: 'Data is encrypted at rest.' }] }];
     const text = renderSections(withDocs);

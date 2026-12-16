@@ -21,18 +21,18 @@ const coordinator = () => renderAi(<AppSimilarRequests submissionId="r1" />);
 const panel = () => screen.findByRole('region', { name: 'Similar requests' });
 
 describe('the coordinator panel (S-A2)', () => {
-  it('shows reference, title, stage and outcome, the shared phrases, and "Matched by words only"', async () => {
+  it('shows reference, title, stage and outcome, the shared phrases, and "Matched on the same words"', async () => {
     coordinator();
     const p = await panel();
     expect(await within(p).findByText('INN-2025-0001 · Past request 1')).toBeInTheDocument();
     expect(within(p).getAllByText('Decided: Approved')).toHaveLength(2);
     expect(within(p).getAllByText('Shared: “badge printers”, “check-in”')).toHaveLength(2);
-    expect(within(p).getAllByText('Matched by words')).toHaveLength(2);
-    expect(within(p).getByText('Matched by words only')).toBeInTheDocument();
+    // Two items plus the panel's own line, all in the same plain words.
+    expect(within(p).getAllByText('Matched on the same words')).toHaveLength(3);
     expect(fake.reads().map((c) => c.path)).toEqual(['/submissions/r1/similar']);
   });
 
-  it('says "Matched by words and meaning (AI)" for the list, and shows the label and both excerpts for a meaning match', async () => {
+  it('says "Matched on the same words and similar meaning (AI)" for the list, and shows the label and both excerpts for a meaning match', async () => {
     fake.lists[''] = similarList(
       [
         similarItem(4, {
@@ -45,8 +45,8 @@ describe('the coordinator panel (S-A2)', () => {
     );
     coordinator();
     const p = await panel();
-    expect(await within(p).findByText('Matched by words and meaning (AI)', { selector: 'span' })).toBeInTheDocument();
-    expect(within(p).getByText('Matched by meaning (AI)')).toBeInTheDocument();
+    expect(await within(p).findByText('Matched on the same words and similar meaning (AI)', { selector: 'span' })).toBeInTheDocument();
+    expect(within(p).getByText('Matched on similar meaning (AI)')).toBeInTheDocument();
     expect(within(p).getByText('Similar in meaning; no shared words')).toBeInTheDocument();
     expect(within(p).getByText('This request: “Weekly staffing dashboard”')).toBeInTheDocument();
     expect(within(p).getByText('That one: “Shift coverage report”')).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('the coordinator panel (S-A2)', () => {
     expect(within(p).getByText(/INN-2025-0001 · Past request 1 \(Decided: Approved\)/)).toBeInTheDocument();
     await user.click(within(p).getByRole('button', { name: 'Show again: INN-2025-0001 Past request 1' }));
     expect(await within(p).findByText('INN-2025-0001 · Past request 1')).toBeInTheDocument();
-    expect(within(p).getByText('Show hidden (0)')).toBeInTheDocument();
+    expect(within(p).queryByText(/Show hidden/)).toBeNull();
   });
 
   it('shows no separator for a request with no reference, in the list and under Show hidden', async () => {
@@ -128,8 +128,8 @@ describe('the coordinator panel (S-A2)', () => {
     fake.lists[''] = similarList([]);
     coordinator();
     expect(await screen.findByText('No similar past requests found.')).toBeInTheDocument();
-    expect(screen.getByText('Matched by words only')).toBeInTheDocument();
-    expect(screen.getByText('Show hidden (0)')).toBeInTheDocument();
+    expect(screen.getByText('Matched on the same words')).toBeInTheDocument();
+    expect(screen.queryByText(/Show hidden/)).toBeNull();
   });
 
   it.each([

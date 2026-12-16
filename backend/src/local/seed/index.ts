@@ -3,7 +3,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 // The seed runner: bootstraps the definitions, checks the personas, and (only into an empty store)
 // runs the scenario files. Safe to run on every start.
 import { rebuildIndex } from '../../usecases/retrieval/index.ts';
-import { bootstrapDefinitions, FRONT_DOOR_AI_SEED, FRONT_DOOR_SEED, type BootstrapResult } from '../../usecases/admin/bootstrap.ts';
+import { bootstrapDefinitions, frontDoorSeed, type BootstrapResult } from '../../usecases/admin/bootstrap.ts';
 import type { HandlerDeps } from '../../http/types.ts';
 import type { SeedProfile } from '../config.ts';
 import { PERSONAS, type PersonaRecord } from '../personas.ts';
@@ -57,6 +57,12 @@ export interface SeedOptions {
   profile?: SeedProfile;
   /** Front door only: publish the IT request with AI-suggested routing answers as version 1 (LOCAL_ITR_AI=on). Off by default. */
   itrAi?: boolean;
+  /** Front door only: publish the IT request with the AI layer of the checks before Send (no suggested answers) as version 1 (LOCAL_ITR_CHECKS_AI=on). Off by default. */
+  itrChecksAi?: boolean;
+  /** Front door only: publish the IT request with the domain brief on each IT domain's door as version 1 (LOCAL_ITR_BRIEF=on). Off by default; composes with either AI switch. */
+  itrBrief?: boolean;
+  /** Front door only: publish the IT request with the combined insights for governance as version 1 (LOCAL_ITR_INSIGHTS=on). Off by default; composes with the other switches. */
+  itrInsights?: boolean;
 }
 
 export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenario[] = SCENARIOS, options: SeedOptions = {}): Promise<SeedReport> {
@@ -99,7 +105,7 @@ export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenari
 
 /** The front-door profile: one request type, the approved sample sponsors, and the six example requests. No deactivated sponsor, no sample draft, no sample set-up. */
 async function runFrontDoorSeed(deps: HandlerDeps, freshStore: boolean, options: SeedOptions): Promise<SeedReport> {
-  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore }, options.itrAi === true ? FRONT_DOOR_AI_SEED : FRONT_DOOR_SEED);
+  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore }, frontDoorSeed({ ai: options.itrAi === true, checksAi: options.itrChecksAi === true, brief: options.itrBrief === true, insights: options.itrInsights === true }));
   const ran: string[] = [];
   let pastRequests = 0;
   if (freshStore) {

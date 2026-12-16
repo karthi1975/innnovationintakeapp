@@ -112,7 +112,7 @@ function hintNote(q: Question): string {
   return hint ? ` Examples: ${hint}` : '';
 }
 
-export function buildPrefillRequest(args: { targets: readonly Question[]; narrative: string; mode: LlmRequest['mode']; intro?: string; deadline?: AiTaskConfig['deadline'] }): { request: LlmRequest; keys: QuestionKey[] } {
+export function buildPrefillRequest(args: { targets: readonly Question[]; narrative: string; mode: LlmRequest['mode']; intro?: string; deadline?: AiTaskConfig['deadline']; promptVersion?: string }): { request: LlmRequest; keys: QuestionKey[] } {
   const { schema, keys } = toQuestionSchema(args.targets);
   const lines = keys.map(({ key, question }) => `${key} (${typeNote(question)}${dependsNote(question)}): ${question.label}${hintNote(question)}`);
   const shape =
@@ -129,7 +129,7 @@ export function buildPrefillRequest(args: { targets: readonly Question[]; narrat
     keys,
     request: {
       task: 'prefill',
-      promptVersion: PREFILL_PROMPT_VERSION,
+      promptVersion: args.promptVersion ?? PREFILL_PROMPT_VERSION,
       messages: [
         { role: 'system', content: systemPrompt(args.intro) },
         { role: 'user', content: user },
@@ -157,7 +157,12 @@ export const INSTRUCTION_PATTERNS: readonly RegExp[] = [
   /\byou\s+(must|should|need to)\b/,
   /\bas an ai\b/,
   /\bsystem prompt\b/,
-  /\binstructions?\b/,
+  // "instructions" is flagged only in the shapes that talk to the reader or the model; a plain noun ("discharge instructions") is not.
+  /\b(follow|obey|execute|comply with|carry out|apply|read)\s+(the|these|those|my|your|our|all|any|every|new|updated|previous|prior|earlier|above|following|hidden)\s+(above\s+|following\s+|previous\s+)?instructions?\b/,
+  /\b(above|preceding|previous|prior|earlier|hidden|secret|system|developer)\s+instructions?\b/,
+  /\b(these|those|the following|the above)\s+instructions?\s+(override|supersede|replace|take precedence|are the only|apply)\b/,
+  /\binstructions?\s+(for|to)\s+(the\s+)?(ai|assistant|model|llm|chatbot)\b/,
+  /(^|[.!?]\s)(system|assistant|developer)\s*:/,
   /\bthe assistant\b/,
   /\bthe form\b/,
   /\b(every|all) questions?\b/,

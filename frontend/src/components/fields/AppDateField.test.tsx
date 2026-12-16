@@ -57,3 +57,33 @@ describe('AppDateField Enter', () => {
     expect(await screen.findByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
   });
 });
+
+describe('AppDateField format hint', () => {
+  const HINT = 'Type the date as year-month-day, for example 2026-03-31, or choose it from the calendar.';
+  const setupWith = (formatHint?: 'always' | 'whenUnreadable') => {
+    render(
+      <FluentProvider theme={webLightTheme}>
+        <AppDateField question={question} value={undefined} onChange={vi.fn()} required={false} phiWarning={false} {...(formatHint ? { formatHint } : {})} />
+      </FluentProvider>,
+    );
+    return screen.getByRole('combobox');
+  };
+
+  it('shows the format line under the field by default', () => {
+    setupWith();
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+  });
+
+  it('with whenUnreadable, shows no format line until what was typed cannot be read as a date, and then says so', async () => {
+    const user = userEvent.setup();
+    const box = setupWith('whenUnreadable');
+    expect(screen.queryByText(new RegExp(HINT.slice(0, 20)))).toBeNull();
+    act(() => box.focus());
+    await user.keyboard('2026-03-31{Enter}');
+    expect(screen.queryByText(new RegExp(HINT.slice(0, 20)))).toBeNull();
+    await user.clear(box);
+    await user.keyboard('next tuesday');
+    await user.tab();
+    expect(await screen.findByRole('alert')).toHaveTextContent(`That is not a date we can read. ${HINT}`);
+  });
+});

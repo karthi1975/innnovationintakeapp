@@ -116,9 +116,9 @@ describe('what the seed writes into the similar-request index (words only, no AI
   it('holds one entry for each sent or withdrawn request, with terms and no vector, and calls no embedding endpoint', async () => {
     const { deps, index, embeddings, report } = await seeded();
     const entries = (await index.loadCorpus(requestCorpusKey('itRequest'))).entries;
-    // E2 to E6 (E1 is a draft) and P1 to P7.
-    expect(entries).toHaveLength(12);
-    expect(report.indexed).toBe(12);
+    // E2 to E7 (E1 is a draft) and P1 to P7.
+    expect(entries).toHaveLength(13);
+    expect(report.indexed).toBe(13);
     for (const e of entries) {
       expect(Object.keys(e.terms).length, e.id).toBeGreaterThan(0);
       expect(e.vector, e.id).toBeUndefined();
@@ -153,8 +153,8 @@ describe('what the seed writes into the similar-request index (words only, no AI
     rt.deps.retrieval = { index, embeddings, embed: true };
     const admin = PERSONAS.find((p) => p.id === 'ada-park')!.auth;
     const result = await rebuildIndex(rt.deps, admin, 'itRequest');
-    expect(result).toMatchObject({ indexed: 12, wordsOnly: 0, removed: 0 });
-    expect(embeddings.requests).toHaveLength(12);
+    expect(result).toMatchObject({ indexed: 13, wordsOnly: 0, removed: 0 });
+    expect(embeddings.requests).toHaveLength(13);
     expect((await index.loadCorpus(requestCorpusKey('itRequest'))).entries.every((e) => e.vector !== undefined)).toBe(true);
   });
 });

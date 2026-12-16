@@ -11,7 +11,7 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
 import type { Definition } from '@intake/shared/definitions/types';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
-import type { AnswerCheck } from '@intake/shared/engine/checks/index';
+import type { AnswerCheck, CheckRaisedBy } from '@intake/shared/engine/checks/index';
 import { useEffect, useId, useRef } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
@@ -20,8 +20,16 @@ import { border, pad } from '../common/styles.ts';
 import { formatAnswer } from '../fields/registry.ts';
 import { checkKey } from './CheckPageRoutingContext.ts';
 
+/** What the page says about the AI read while there is nothing more to wait for: it is running, or it failed. Never holds Send. */
+export type AiCheckStatus = 'running' | 'failed';
+
+export const AI_RUNNING_LINE = 'A second check with AI is running. You can send now; if it finds something, it will appear here.';
+export const AI_FAILED_LINE = 'We could not check with AI. The word checks still ran.';
+
 export interface AppAnswerChecksProps {
-  checks: readonly AnswerCheck[];
+  checks: readonly (AnswerCheck & { raisedBy?: CheckRaisedBy })[];
+  /** The AI read, while it runs or after it failed. */
+  aiStatus?: AiCheckStatus;
   definition: Pick<Definition, 'questions'>;
   answers: AnswerMap;
   /** Keys (`checkKey`) of the checks the person kept. */
@@ -55,7 +63,7 @@ const useStyles = makeStyles({
 /** The full stop after a closing quote, left out when the quoted sentence already ends in `.`, `!` or `?`. */
 export const stopAfterQuote = (quote: string): string => (/[.!?]$/.test(quote.trimEnd()) ? '' : '.');
 
-export function AppAnswerChecks({ checks, definition, answers, kept, onChange, onKeep, onUndo }: AppAnswerChecksProps) {
+export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, onChange, onKeep, onUndo }: AppAnswerChecksProps) {
   const styles = useStyles();
   const uid = useId();
   const doneRefs = useRef(new Map<string, HTMLElement>());
@@ -69,7 +77,14 @@ export function AppAnswerChecks({ checks, definition, answers, kept, onChange, o
     if (f.where === 'done') doneRefs.current.get(f.key)?.focus();
     else keepRefs.current.get(f.key)?.querySelector<HTMLElement>('[data-keep-choice]')?.focus();
   });
-  if (checks.length === 0) return null;
+  const aiLine = aiStatus === 'running' ? AI_RUNNING_LINE : aiStatus === 'failed' ? AI_FAILED_LINE : undefined;
+  if (checks.length === 0) {
+    return aiLine === undefined ? null : (
+      <p className={styles.muted} role="status">
+        {aiLine}
+      </p>
+    );
+  }
   const byId = new Map(definition.questions.map((q) => [q.id, q] as const));
   const left = checks.filter((c) => !kept.has(checkKey(c))).length;
 
@@ -81,6 +96,11 @@ export function AppAnswerChecks({ checks, definition, answers, kept, onChange, o
       <p className={styles.muted} role="status">
         {left === 0 ? 'Every check has your answer.' : `${left} ${left === 1 ? 'check needs' : 'checks need'} your answer. Send waits until each one has an answer.`}
       </p>
+      {aiLine !== undefined ? (
+        <p className={styles.muted} role="status">
+          {aiLine}
+        </p>
+      ) : null}
       <ul className={styles.list}>
         {checks.map((c) => {
           const q = byId.get(c.questionId);
@@ -141,7 +161,7 @@ export function AppAnswerChecks({ checks, definition, answers, kept, onChange, o
                   >
                     {`${answer} is right`}
                   </AppButton>
-                  <span className={styles.found}>Found by: words</span>
+                  <span className={styles.found}>{c.raisedBy === 'ai' ? 'Found by: AI' : 'Found by: a keyword in the answer'}</span>
                 </div>
               )}
             </li>

@@ -5,7 +5,9 @@
  *
  * Saving is per question: on leaving a box the answer is saved with the revision the person saw, so two people
  * answering different questions never clash. When someone else changed the same question, the existing
- * "Keep theirs / Keep mine" dialog opens. Staff answers stay private to the team until "Mark answered" (D-41), except
+ * "Keep theirs / Keep mine" dialog opens. Staff answers stay private to the team until "Mark answered" (D-41) where the
+ * owner may read the content (`submitterSees: 'statusAndContent'`); where the owner can never read it, a save is final
+ * and there is no "Mark answered" (`answersFinalOnSave`). Staff answers stay private as well, except
  * on a question the owner and staff both answer (`sharedQuestionIds`, even inside a staff-only requirement): that is saved
  * for both at once (D-60), so it is never marked answered.
  * AI drafts (when the IT domain has them set up) appear as suggestions to Use, Edit or Dismiss, only under a
@@ -94,8 +96,10 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   }
   const viewIds = view?.questionIds ?? [];
   const sharedIds = new Set(requirement.sharedQuestionIds ?? []);
+  /** Where the owner can never read this requirement, a save is final: there is nothing to hold back and no "Mark answered" (set by the server from `submitterSees`). */
+  const finalOnSave = requirement.answersFinalOnSave === true;
   /** The questions staff keep private until marked answered. */
-  const layeredIds = viewIds.filter((id) => !sharedIds.has(id));
+  const layeredIds = finalOnSave ? [] : viewIds.filter((id) => !sharedIds.has(id));
   const disabledWhy = whyNot('saveAnswers', requirement.actions.saveAnswers);
   const canSave = requirement.actions.saveAnswers?.allowed === true;
 
@@ -256,7 +260,8 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         suggestionSlot={suggestionSlot}
         {...(audience === 'staff' ? { embedded: true } : {})}
       />
-      {audience === 'staff' && canSave && sharedIds.size > 0 ? (
+      {audience === 'staff' && canSave && finalOnSave ? <p style={{ margin: 0 }}>Saved as you go. Only staff can read these answers.</p> : null}
+      {audience === 'staff' && canSave && !finalOnSave && sharedIds.size > 0 ? (
         <p style={{ margin: 0 }}>{layeredIds.length === 0 ? 'Answers on this requirement are' : 'Answers to some of these questions are'} shared with the person who made the request as soon as they are saved.</p>
       ) : null}
       {audience === 'staff' && canSave && layeredIds.length > 0 ? (

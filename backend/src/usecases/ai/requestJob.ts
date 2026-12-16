@@ -3,6 +3,8 @@ import { MAX_NARRATIVE_LENGTH, type RequestAiJobRequest, type RequestAiJobRespon
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
 import { isImplemented, isStaffTask } from '../../ai/registry.ts';
+import { descriptionTexts } from '@intake/shared/engine/checks/index';
+import { isChecksTask } from '../../ai/tasks/aiChecks.ts';
 import { NARRATIVE_QUESTION_ID } from '../../ai/tasks/prefill.ts';
 import { authorize, loadSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
@@ -30,6 +32,12 @@ export async function requestAiJob(deps: AiDeps, actor: AuthContext, id: string,
   }
   if (!config.stages.includes(ws.stage)) {
     throw new DomainError('WRONG_STAGE', 'AI help is not available at this stage of the request.', { blockedBy: ['AI help is not available at this stage of the request.'] });
+  }
+
+  // 3b. A prefill task that only raises checks (C2, IR-A16) reads the request's own saved text when it runs: nothing is sent with the call.
+  if (task === 'prefill' && isChecksTask(config)) {
+    if (descriptionTexts(def, ws.answers).length === 0) throw invalid('Write your description first.', { narrative: ['There is no description to check yet.'] });
+    return startAiJob(deps, actor, ws.id, task, undefined, '');
   }
 
   // 4. The text to work on (prefill).

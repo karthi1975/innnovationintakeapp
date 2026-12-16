@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { footerText, headingsOf, textOf } from '../../test/pdfText.ts';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { requirementView } from '../../test/fakeDoorsApi.ts';
+import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading } from '../submission/domainProgress.ts';
+import { HOLDER_DOMAINS, HOLDER_INTAKE, HOLDER_YOU, holderOf } from '../submission/holder.ts';
 import { requestPdfDefinition, staffRequestExport, submitterRequestExport } from './requestExport.ts';
 
 const definition = {
@@ -83,7 +85,8 @@ describe('a submitter request PDF', () => {
   it('shows without a score, summary or sign-off what the screen says instead', () => {
     const t = textFor(view({ scores: [], committeeSummary: undefined as never, domainReviews: [] }));
     expect(t).toContain('No confirmed score yet.');
-    expect(t).toContain('It has not been written yet.');
+    expect(t).not.toContain('It has not been written yet.');
+    expect(t).not.toContain('Summary for the committee');
     expect(t).not.toMatch(/Sample/);
   });
 
@@ -203,5 +206,104 @@ describe('a staff request PDF', () => {
     expect(t.match(/Confirmed before the answers changed/g)).toHaveLength(2);
     const fresh = staffRequestExport({ record, definition: def, typeLabel: 'Innovation', stageLabel: 'Governance', routing, snapshots: [], confirmedOutdated: { summary: false, domains: { security: false } } });
     expect(textOf(requestPdfDefinition(fresh, meta)).join('\n')).not.toContain('Confirmed before the answers changed');
+  });
+});
+
+// D-77 / UX-STEP-AUDIT A7, A8: the file says the IT domains once, in the page's own words, and names who has it by the page's own rule.
+describe('the PDF and the request page say the same thing', () => {
+  const routing = [
+    { domain: 'security', label: 'Security', routed: true, reason: 'It stores data.' },
+    { domain: 'legal', label: 'Legal', routed: true, reason: 'There is a contract.' },
+    { domain: 'ai', label: 'AI', routed: false, reason: 'No AI is used.' },
+  ];
+  const reviews: SubmitterView['domainReviews'] = [
+    { domain: 'security', label: 'Security', status: 'signedOff', reviewer: 'Dana Cho', signedOffAt: '2026-02-01T10:00:00.000Z', comment: 'Fine.' },
+    { domain: 'legal', label: 'Legal', status: 'awaiting', withdrawalReason: 'The contract changed.' },
+  ];
+  const sectionsOf = (v: SubmitterView) => submitterRequestExport(v, definition, 'Innovation').sections;
+
+  it('has ONE list of IT domains under the page\'s heading, and neither of the two old headings', () => {
+    const sections = sectionsOf(view({ routing, domainReviews: reviews }));
+    const heading = domainProgressHeading(2, 1);
+    expect(heading).toBe('IT domains working on this: 1 of 2 signed off');
+    expect(sections.map((s) => s.heading)).toContain(heading);
+    expect(sections.map((s) => s.heading)).not.toContain('Which IT domains are involved, and why');
+    expect(sections.map((s) => s.heading)).not.toContain('Domain sign-offs');
+    const t = textFor(view({ routing, domainReviews: reviews }));
+    expect(t).toContain('Security: Signed off on 1 February');
+    expect(t).toContain('Why: It stores data.');
+    expect(t).toContain('“Fine.”');
+    expect(t).toContain('Legal: Not started');
+    expect(t).toContain('Sign-off withdrawn: The contract changed.');
+    expect(t).toContain('AI: Not involved');
+    expect(t).toContain('No AI is used.');
+  });
+
+  it('is built by the same function as the page: the rows and the heading are the page\'s', () => {
+    const { rows, total, signed } = domainProgress({ routing, reviews });
+    const lines = sectionsOf(view({ routing, domainReviews: reviews })).find((s) => s.heading === domainProgressHeading(total, signed))!.lines;
+    for (const r of rows) expect(lines.some((l) => l.kind === 'field' && l.label === `${r.label}: ${r.status}`)).toBe(true);
+  });
+
+  it('says what the page says while nothing is routed yet', () => {
+    const sections = sectionsOf(view({ routing: [], domainReviews: [] }));
+    const s = sections.find((x) => x.heading === 'IT domains working on this')!;
+    expect(s.lines).toEqual([{ kind: 'text', text: DOMAIN_PROGRESS_EMPTY }]);
+  });
+
+  it('names who has it by the page\'s one rule: a named person, else the IT domains while any review is open, else the intake team', () => {
+    const who = (v: SubmitterView): string => {
+      const line = sectionsOf(v)[0]!.lines.find((l) => l.kind === 'field' && l.label === 'Who has it now');
+      return line?.kind === 'field' ? line.text : '';
+    };
+    const stages = view().stage;
+    expect(who(view({ stage: stages, assignee: { name: 'Bea Lin' }, domainReviews: reviews }))).toBe(holderOf(view({ assignee: { name: 'Bea Lin' }, domainReviews: reviews }), false));
+    expect(who(view({ domainReviews: reviews }))).toBe(HOLDER_DOMAINS);
+    expect(who(view({ domainReviews: [reviews[0]!] }))).toBe(HOLDER_INTAKE);
+    expect(who(view({ assignee: { name: 'Bea Lin' }, domainReviews: reviews }))).toBe('Bea Lin');
+    expect(who(view({ infoRequest: { askedQuestionIds: [], message: 'x' } as never }))).toBe(HOLDER_YOU);
+    // The old wording named the requester when nobody was assigned.
+    expect(who(view({ domainReviews: reviews }))).not.toBe('Sam Ortiz');
+  });
+
+  it('what the owner may read stays as before: nothing outside the projection reaches the list', () => {
+    const spoiled = { ...view({ routing, domainReviews: reviews }), staffNotes: 'STAFF-NOTE-SENTINEL', domainReviews: reviews.map((r) => ({ ...r, internalNote: 'INTERNAL-SENTINEL' })) } as unknown as SubmitterView;
+    expect(textFor(spoiled)).not.toContain('SENTINEL');
+  });
+
+  describe('the staff file', () => {
+    const def = {
+      questions: definition.questions,
+      domains: [{ id: 'security', label: 'Security' }, { id: 'legal', label: 'Legal' }],
+      rubrics: [],
+      views: [{ id: 'round1', title: 'Your idea', questionIds: ['basics.title'] }],
+      workflow: { stages: [{ id: 'draft', kind: 'draft', editable: [{ viewId: 'round1', roles: ['submitter'] }] }] },
+    } as unknown as Definition;
+    const record = {
+      id: 'R1',
+      reference: 'INN-2026-0007',
+      title: 'Shorter waits',
+      submitter: { oid: 'o', name: 'Sam Ortiz' },
+      answers: { 'basics.title': 'Shorter waits' },
+      domainReviews: [
+        { domain: 'security', status: 'signedOff', signedOffBy: 'Dana Cho', signedOffAt: '2026-02-01T10:00:00.000Z', comment: 'Fine.' },
+        { domain: 'legal', status: 'awaiting' },
+      ],
+    } as never;
+    const staffRows = { rows: [{ domain: 'security', label: 'Security', routed: true, reason: 'It stores data.' }, { domain: 'legal', label: 'Legal', routed: true, reason: 'There is a contract.' }, { domain: 'ai', label: 'AI', routed: false, reason: 'No AI is used.' }, { domain: 'innovation', label: 'Innovation', routed: null, reason: '' }] } as never;
+
+    it('uses the same single list (and not "Routing" plus "Domain sign-offs"), and names the domains still undecided', () => {
+      const ex = staffRequestExport({ record, definition: def, typeLabel: 'Innovation', stageLabel: 'In domain review', routing: staffRows, snapshots: [] });
+      const headings = ex.sections.map((s) => s.heading);
+      expect(headings).toContain('IT domains working on this: 1 of 2 signed off');
+      expect(headings).not.toContain('Routing');
+      expect(headings).not.toContain('Domain sign-offs');
+      const t = textOf(requestPdfDefinition(ex, meta)).join('\n');
+      expect(t).toContain('Security: Signed off on 1 February');
+      expect(t).toContain('Why: It stores data.');
+      expect(t).toContain('Legal: Not started');
+      expect(t).toContain('AI: Not involved');
+      expect(t).toContain('Innovation: Not decided yet');
+    });
   });
 });

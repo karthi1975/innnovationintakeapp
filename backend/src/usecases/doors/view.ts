@@ -1,5 +1,5 @@
 // The door overview as a person reads it: each requirement's standing and what they may do with it.
-import type { DoorActionState, DoorActionName, DoorRequirementView, DoorsOverview, SnapshotSummary } from '@intake/shared/api/doors';
+import type { DoorActionState, DoorActionName, DoorRequirementView, DoorsOverview, DraftContextView, SnapshotSummary } from '@intake/shared/api/doors';
 import type { DoorRequirement } from '@intake/shared/definitions/doors';
 import type { DocumentSnapshot } from '@intake/shared/engine/doors/index';
 import { can, projectForSubmitter, submitterSeesOf, submitterStateReason, type PolicyAction, type PolicyContext } from '@intake/shared/policy/index';
@@ -34,11 +34,12 @@ function actionsOf(scope: DoorScope, actor: AuthContext, r: DoorRequirement): Do
   const waived = statusOf(scope, r).state === 'waived';
   if (requirementViewIds(r).length > 0) out.saveAnswers = ask('saveDoorAnswers');
   if (requirementViewIds(r).length > 0) {
-    // The same order as the ai-draft route: who may ask and whether the requirement is workable, then whether the door has the help set up.
+    // Whether the door has the help set up decides if it is offered at all; who may ask and whether the requirement is workable decide if it is enabled.
     const may = ask('aiDoorDraft');
     const config = draftConfigOf(def, r);
     const setUp = config !== undefined && draftRequirementOf(def, config)?.id === r.id;
-    out.aiDraft = !may.allowed ? may : setUp ? may : { allowed: false, reasons: ['AI drafting is not set up for this IT domain requirement.'] };
+    // Not set up: the action is left out, so no screen shows a dead control (the route still refuses a request, NOT_CONFIGURED).
+    if (setUp) out.aiDraft = may;
   }
   if (r.kind === 'externalForm') out.updateExternalForm = ask('updateExternalForm');
   if (r.kind === 'producedDocument') out.issue = ask('issueDocument');
@@ -78,6 +79,7 @@ function staffRequirementView(scope: DoorScope, actor: AuthContext, r: DoorRequi
     satisfied: st.satisfied,
     version: prog?.version ?? 0,
     ...(sharedIds.length > 0 ? { sharedQuestionIds: sharedIds } : {}),
+    ...(r.kind === 'questions' && submitterSeesOf(r) !== 'statusAndContent' ? { answersFinalOnSave: true as const } : {}),
     ...(viewId !== undefined ? { viewId } : {}),
     ...(resultViewId !== undefined ? { resultViewId } : {}),
     ...(prog?.waiver ? { waiver: { reason: prog.waiver.reason, by: prog.waiver.by.name, at: prog.waiver.at } } : {}),
@@ -105,8 +107,8 @@ function staffRequirementView(scope: DoorScope, actor: AuthContext, r: DoorRequi
  * in `submitterItems`, built by the shared projection, which is the one place that decides it.
  */
 function ownerRequirementView(scope: DoorScope, actor: AuthContext, r: DoorRequirement): DoorRequirementView {
-  const { waiver: _w, recordedElsewhere: _e, externalForm: _f, latestSnapshot: _s, ...rest } = staffRequirementView(scope, actor, r);
-  void [_w, _e, _f, _s];
+  const { waiver: _w, recordedElsewhere: _e, externalForm: _f, latestSnapshot: _s, answersFinalOnSave: _a, ...rest } = staffRequirementView(scope, actor, r);
+  void [_w, _e, _f, _s, _a];
   // A shared requirement the owner may not read (lint refuses it; this is the fail-safe): they cannot answer it either.
   if (ownerCannotRead(scope.def, r)) for (const name of ['saveAnswers', 'aiDraft'] as const) if (rest.actions[name] !== undefined) rest.actions[name] = { allowed: false, reasons: [OWNER_CANNOT_READ] };
   const sees = submitterSeesOf(r);
@@ -135,7 +137,7 @@ function ownerRequirementView(scope: DoorScope, actor: AuthContext, r: DoorRequi
 const inUse = (scope: DoorScope, r: DoorRequirement): boolean => statusOf(scope, r).state !== 'inactive';
 
 /** GET /doors: what the caller may read. The caller has already passed `can('readDoors')`. */
-export function buildOverview(scope: DoorScope, actor: AuthContext): DoorsOverview {
+export function buildOverview(scope: DoorScope, actor: AuthContext, contexts: ReadonlyMap<string, DraftContextView> = new Map()): DoorsOverview {
   const { def, ws, state } = scope;
   const reqs = (def.doorRequirements ?? []).filter((r) => inUse(scope, r));
   const audience = audienceFor(actor, ws);
@@ -143,7 +145,10 @@ export function buildOverview(scope: DoorScope, actor: AuthContext): DoorsOvervi
     return {
       submissionId: ws.id,
       audience,
-      requirements: reqs.map((r) => staffRequirementView(scope, actor, r)),
+      requirements: reqs.map((r) => {
+        const draftContext = contexts.get(r.id);
+        return { ...staffRequirementView(scope, actor, r), ...(draftContext ? { draftContext } : {}) };
+      }),
       answers: state.answers.answers,
       answerRevs: state.answers.answerRevs,
       answersVersion: state.answers.version,

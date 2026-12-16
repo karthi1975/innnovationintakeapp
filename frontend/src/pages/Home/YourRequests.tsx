@@ -4,6 +4,7 @@ import { AppBadge, AppButton, AppLink, AppMessageBar, AppPagination } from '../.
 import type { AppBadgeVariant, AppPaginationProps } from '../../components/common/index.ts';
 import { border, pad, radius } from '../../components/common/styles.ts';
 import { formatWhen } from '../../components/submission/index.ts';
+import { namedHolder } from '../../components/submission/holder.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 
@@ -89,7 +90,7 @@ export function YourRequests({ state, paging }: { state: YourRequestsState; pagi
                   <AppLink to={`/submissions/${r.id}`}>{r.title || 'Untitled idea'}</AppLink>
                 </span>
                 <span className={styles.meta}>
-                  {[r.reference ?? 'Not sent yet', r.stage.id === 'draft' || r.stage.id === 'decided' ? undefined : `With ${r.assigneeName ?? 'the intake team'}`, `Changed ${formatWhen(r.updatedAt)}`]
+                  {[r.reference ?? 'Not sent yet', r.stage.id === 'draft' || r.stage.id === 'decided' ? undefined : namedHolder(r.assigneeName), `Changed ${formatWhen(r.updatedAt)}`]
                     .filter((x) => x !== undefined)
                     .join(' · ')}
                 </span>

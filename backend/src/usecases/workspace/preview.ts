@@ -61,6 +61,7 @@ export function buildRoutingPreview(def: Definition, ws: WorkflowSubmission, act
   const routingIds = new Set(routingQuestionIds(def));
   // A placeholder reason: here only the role and the stage matter, the real reason comes with the change.
   const may = can('routingOverride', actor, { def, submission: ws, reason: 'placeholder' });
+  const mayAdd = can('routingAdd', actor, { def, submission: ws, reason: 'placeholder' });
   return {
     version: ws.version,
     stage: ws.stage,
@@ -73,7 +74,14 @@ export function buildRoutingPreview(def: Definition, ws: WorkflowSubmission, act
     ...(needsNoConfirmation ? { confirmationNeeded: false as const } : {}),
     carriedFacts: carriedItems(def, ws).filter((c) => routingIds.has(c.targetId)),
     canChange: may.allowed,
-    ...(may.allowed ? {} : { changeBlockedReason: may.reasons[0] ?? "You can't change routing now." }),
+    canAdd: mayAdd.allowed,
+    ...(may.allowed
+      ? {}
+      : {
+          changeBlockedReason: mayAdd.allowed
+            ? 'While the IT domains review it you can add an IT domain, but not take one off. A reviewer who thinks a domain does not belong flags it, and you decide.'
+            : (may.reasons[0] ?? "You can't change routing now."),
+        }),
   };
 }
 

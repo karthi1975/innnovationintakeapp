@@ -156,6 +156,8 @@ describe('drafts never appear on a submitter screen', () => {
     fake.add({ id: 'a1', stage: 'governance', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1 });
     renderApp('/submissions/a1');
     expect(await screen.findByText('No confirmed score yet.')).toBeInTheDocument();
-    expect(screen.getByText('It has not been written yet.')).toBeInTheDocument();
+    // Nothing about the committee summary until the owner has text to read.
+    expect(screen.queryByText('Summary for the committee')).toBeNull();
+    expect(screen.queryByText('It has not been written yet.')).toBeNull();
   });
 });

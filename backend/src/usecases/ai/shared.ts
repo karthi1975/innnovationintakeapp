@@ -5,6 +5,7 @@ import type { PolicyAction } from '@intake/shared/policy/index';
 import type { AiSuggestion, AiTaskJob } from '@intake/shared/ports/ai';
 import type { Audience } from '../submissions/access.ts';
 import type { DoorDraftPayload } from '../../ai/tasks/doorDraft.ts';
+import type { DoorDraftV2Payload } from '@intake/shared/ports/doorBrief';
 import type { PrefillPayload } from '../../ai/tasks/prefill.ts';
 
 export const actionFor = (task: AiTaskKind): PolicyAction => (task === 'prefill' ? 'aiPrefill' : task === 'domainScore' ? 'aiDomainScore' : 'aiStaffTask');
@@ -36,9 +37,31 @@ export const isDoorDraftPayload = (p: unknown): p is DoorDraftPayload => isPrefi
 
 const isMayMean = (m: unknown): m is NonNullable<PrefillPayload['mayMean']> => typeof m === 'object' && m !== null && 'value' in m && typeof (m as { quote?: unknown }).quote === 'string';
 
+type BriefPayload = Extract<DoorDraftV2Payload, { kind: 'brief' }>;
+type ComparisonPayload = Extract<DoorDraftV2Payload, { kind: 'comparison' }>;
+const str = (v: unknown): v is string => typeof v === 'string';
+const kindOf = (p: unknown, kind: string): boolean => typeof p === 'object' && p !== null && (p as { kind?: unknown }).kind === kind && str((p as { requirementId?: unknown }).requirementId);
+
+/** A brief point of a version 2 door draft: a point about the request with its quote. It is never an answer. */
+export const isBriefPayload = (p: unknown): p is BriefPayload => kindOf(p, 'brief') && str((p as BriefPayload).text) && str((p as BriefPayload).quote);
+
+/** A comparison with a past request of a version 2 door draft. It is never an answer. */
+export const isComparisonPayload = (p: unknown): p is ComparisonPayload =>
+  kindOf(p, 'comparison') && str((p as ComparisonPayload).requestId) && str((p as ComparisonPayload).point) && str((p as ComparisonPayload).quoteThere);
+
+/** A brief point or a comparison (staff only; Dismiss is the only decision on one). */
+export const isBriefItem = (s: AiSuggestion): boolean => s.task === 'doorDraft' && (isBriefPayload(s.payload) || isComparisonPayload(s.payload));
+
 /** Null for a task whose payload this build does not present. */
 export function toSuggestionResponse(s: AiSuggestion): AiSuggestionResponse | null {
   const p = s.payload;
+  if (s.task === 'doorDraft' && (isBriefPayload(p) || isComparisonPayload(p))) {
+    const status = statusOf(s);
+    const base = { id: s.id, jobId: s.jobId, task: s.task, questionId: '', requirementId: p.requirementId, proposedValue: '', status, ...(s.decision !== undefined ? { decidedAt: s.decision.at } : {}) };
+    return 'text' in p
+      ? { ...base, quote: p.quote, kind: 'brief', text: p.text, ...(p.quoteLabel !== undefined ? { quoteLabel: p.quoteLabel } : {}) }
+      : { ...base, quote: '', kind: 'comparison', point: p.point, requestId: p.requestId, quoteThere: p.quoteThere, ...(p.quoteHere !== undefined ? { quoteHere: p.quoteHere } : {}), ...(p.quoteHereLabel !== undefined ? { quoteHereLabel: p.quoteHereLabel } : {}), ...(p.quoteThereLabel !== undefined ? { quoteThereLabel: p.quoteThereLabel } : {}) };
+  }
   if (!(s.task === 'doorDraft' ? isDoorDraftPayload(p) : s.task === 'prefill' && isPrefillPayload(p))) return null;
   const payload = p as PrefillPayload;
   const status = statusOf(s);

@@ -142,6 +142,25 @@ describe('AppRoutingSummary on the check page', () => {
     expect(screen.queryByText('Where your request will go')).toBeNull();
   });
 
+  it('says once how many domains cannot be shown yet, not one block per domain', async () => {
+    const partial = { 'route.usesAI': 'yes' } as Record<string, AnswerValue>;
+    const data = summarizeRouting(preview, partial);
+    expect(data.waiting.length).toBeGreaterThan(1);
+    renderWithProviders(<Check initial={partial} />);
+    const line = await screen.findByText(`We cannot show ${data.waiting.length} IT domains yet. Answer the questions listed above and they will appear here.`);
+    expect(line).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Not known yet/ })).toBeNull();
+    expect(screen.queryByText(/Cannot decide yet for/)).toBeNull();
+  });
+
+  it('gives the Project Management reason in plain words, with no nested brackets', async () => {
+    const plain = { ...preview, workflow: { routingConfirmation: 'none' as const } };
+    const data = summarizeRouting(plain, { ...DATA_AND_AI, 'route.newDesign': 'yes' });
+    const pm = data.alsoNeeded.find((l) => l.domain === 'projectManagement');
+    expect(pm?.reason).toMatch(/other IT domains are involved, and Project Management is added when 2 or more are/);
+    expect(pm?.reason).not.toMatch(/\(\(|adds/);
+  });
+
   it('has no axe violations and says each group in words, not colour', async () => {
     const { container } = renderWithProviders(<Check initial={DATA_AND_AI} />);
     await screen.findByRole('heading', { name: /^Needed/ });

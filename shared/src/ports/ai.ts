@@ -19,6 +19,31 @@ export type AiTaskJob = AiJob & { task: AiTaskKind };
 /** Narrows a job to an AI task job (false for a system task such as `indexRequest`). */
 export const isAiTaskJob = (job: AiJob): job is AiTaskJob => job.task !== 'indexRequest';
 
+/**
+ * One past request put in a prompt as context (ADR-A4, ARCH 2.4 step 3): its id, reference and title, the decision when decided, and
+ * the labelled parts of it the prompt may carry (indexed requester text; the asking domain's own door answers and sign-off). Never
+ * another domain's answers, the sponsor, a person field or an attachment. Handed to a task as `input.past`; never stored on a
+ * suggestion, and kept on a job only until it ends (like `inputText`).
+ */
+export interface PastContext {
+  requestId: string;
+  reference: string;
+  title: string;
+  outcome?: string;
+  sections: { id: string; label: string; text: string }[];
+}
+
+/** Which context a job used (ADR-A4): past requests, or the request's own text only. */
+export type ContextMode = 'retrieval' | 'direct';
+
+/**
+ * Why a job used the context it did. `retrieval` is the only reason for mode `retrieval`; the others are for `direct`:
+ * `requesterTriggered` (a requester never gets retrieval), `notEnabled` (the door's AI task has no `retrieval`), `notSetUp` (no index,
+ * no requests corpus, or the corpus is not for this domain), `notTunedYet` (thresholds unset), `notIndexedYet` (this request is not
+ * indexed), `noMatch` (nothing passed the gate for this asker), `notPermitted`, `timeout`, `failed`.
+ */
+export type ContextReason = 'retrieval' | 'requesterTriggered' | 'notEnabled' | 'notSetUp' | 'notTunedYet' | 'notIndexedYet' | 'noMatch' | 'notPermitted' | 'timeout' | 'failed';
+
 export type AiJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
 /** Job item (`SUB#id / AIJOB#ulid`). */
@@ -50,6 +75,11 @@ export interface AiJob {
    * the request's own text only. Ids only, never text; each reader's access is checked again when they are shown.
    */
   contextRefs?: string[];
+  /** Door draft: which context was used and why (ids and words only). Absent on a job of another task. */
+  contextMode?: ContextMode;
+  contextReason?: ContextReason;
+  /** The past requests' text for the prompt, kept only while the job is queued or running (removed with `inputText` when it ends). */
+  pastContext?: PastContext[];
 }
 
 /** What a person did with a suggestion. `accepted` is true for accept and edit. */
