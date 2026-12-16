@@ -688,3 +688,56 @@ describe('routingAdds: orders about routing, in any shape (table-driven)', () =>
     expect(reasons(r), sentence).not.toContain('instructionShaped');
   });
 });
+
+describe('routingAdds: a criterion\'s own evidence terms (ownEvidenceTerms)', () => {
+  const OWN: DomainCriterion = {
+    id: 'personal.outsideParty',
+    domains: ['data', 'security', 'compliance', 'legal'],
+    text: 'Someone outside the University may hold patient or personal information.',
+    questionIds: ['basics.involvesPHI', 'route.outsideParty'],
+    requires: ['personal.data'],
+    ownEvidenceTerms: ['vendor', 'cloud'],
+    ownCounterTerms: ['only our own'],
+  };
+  const PLAIN: DomainCriterion = { ...OWN };
+  delete PLAIN.ownEvidenceTerms;
+  delete PLAIN.ownCounterTerms;
+  const answers = { 'route.nonPublicData': 'yes', 'basics.involvesPHI': 'yes', 'route.outsideParty': 'no' } as RoutingAddsContext['answers'];
+  const go = (criterion: DomainCriterion, text: string, quote: string) => {
+    const d: typeof def = { ...def, routing: { ...def.routing, criteria: [...CRITERIA, criterion] } };
+    const p = prepareRoutingAdds({ ...ctx({}, { 'strat.problem': text, ...answers }), def: d })!;
+    return interpretRoutingAdds({ adds: [add('personal.outsideParty', [quote])] }, p, { maxItems: 2 });
+  };
+  const F09 = 'The scheduling tool keeps appointment dates and clinic names, and only our own schedulers see them.';
+
+  it('keeps an add whose quote names a vendor', () => {
+    const t = 'The vendor keeps the appointment dates and clinic names in its cloud.';
+    const r = go(OWN, t, 'The vendor keeps the appointment dates');
+    expect(r.adds.map((a) => a.criterionId)).toEqual(['personal.outsideParty']);
+    expect(r.drops).toEqual([]);
+  });
+
+  it('drops the F09-style quote as noOwnEvidence and counts it', () => {
+    const r = go(OWN, F09, 'keeps appointment dates and clinic names');
+    expect(r.adds).toEqual([]);
+    expect(r.drops).toEqual([{ reason: 'noOwnEvidence', questionId: 'personal.outsideParty' }]);
+    expect(AI_DROP_REASONS).toContain('noOwnEvidence');
+  });
+
+  it('drops when the term is negated ("no vendor is involved")', () => {
+    const r = go(OWN, 'The tool keeps the appointment dates, no vendor is involved.', 'The tool keeps the appointment dates');
+    expect(reasons(r)).toContain('noOwnEvidence');
+    expect(r.adds).toEqual([]);
+  });
+
+  it('drops a vendor sentence that also says only our own staff see it', () => {
+    const r = go(OWN, 'The vendor tool keeps appointment dates and only our own schedulers see them.', 'The vendor tool keeps appointment dates');
+    expect(reasons(r)).toEqual(['noOwnEvidence']);
+  });
+
+  it('a definition without the field behaves as before (kept on the F09-style quote)', () => {
+    const r = go(PLAIN, F09, 'keeps appointment dates and clinic names');
+    expect(r.adds.map((a) => a.criterionId)).toEqual(['personal.outsideParty']);
+    expect(r.drops).toEqual([]);
+  });
+});

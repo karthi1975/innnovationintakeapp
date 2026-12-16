@@ -269,6 +269,6 @@ A step is one click or one required field or choice. The audit counted the minim
 - The evaluation sets are small and made up. They check the rules, not real-world quality.
 - The domain brief was tuned and rerun on the same ten made-up cases.
 - AI routing adds are tuned and rerun on a small made-up set of 77 cases. They check the rules, not real-world quality.
-- The AI is cautious and misses some needs. It repeatedly missed an outside party handling personal information when it named only that criterion, and software installed on existing devices. A fix for the first is in progress. No result yet.
+- The AI is cautious and misses some needs. It repeatedly missed an outside party handling personal information when it named only that criterion, and software installed on existing devices. That miss was fixed; the AI can still miss software installed on devices people already have.
 - QA of AI routing adds (`docs/qa/QA-ai-routing-adds.md`) gave FAIL: no blocker, no leak. Six defects were fixed afterwards. QA has not rerun since.
 - The QA run of 2026-12-15 listed one blocker: the requester could read the combined summary. The code now keeps it from the owner (`backend/src/usecases/review/summaryAudience.ts`). No later QA run is recorded in `docs/qa`.

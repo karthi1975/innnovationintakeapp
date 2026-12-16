@@ -16,7 +16,7 @@ import { collectRefs } from '@intake/shared/engine/condition/analyze';
 import { descriptionTexts, NEGATION_WINDOW, splitSentences } from '@intake/shared/engine/checks/answerChecks';
 import { effectiveAnswers } from '@intake/shared/engine/answers/effective';
 import { formatAnswerText } from '@intake/shared/engine/doors/index';
-import { candidateCriteria, candidateDomains, criterionCues, evidenceConfidence, planAdds, resolvePrerequisites, routingAddsInputHash, type AddConfidence, type CandidateCriterion, type ProposedAdd, type SurvivingQuote } from '@intake/shared/engine/routingAdds/index';
+import { candidateCriteria, candidateDomains, criterionCues, evidenceConfidence, hasOwnEvidence, planAdds, resolvePrerequisites, routingAddsInputHash, type AddConfidence, type CandidateCriterion, type ProposedAdd, type QuoteInSentence, type SurvivingQuote } from '@intake/shared/engine/routingAdds/index';
 import { LlmError } from '@intake/shared/ports/errors';
 import type { LlmRequest } from '@intake/shared/ports/index';
 import { dropOf } from '../drops.ts';
@@ -192,6 +192,8 @@ const SYSTEM = [
   '- "A cart that drives itself along the inpatient hallways" meets safety.risk; "this should improve safety" alone meets nothing.',
   '- "We will buy a licence from the vendor for the room booking tool" meets legal.agreement only: no information about people is described, so not personal.outsideParty.',
   '- "Staff will install a new program on their phones" meets applications.application, not security.networkedDevice: it is software, not a new device.',
+  '- "Staff will buy and install a scheduling program on the computers and phones they already have" meets applications.application (a program is being installed); it does not meet security.networkedDevice, because no new device is added.',
+  '- "The call list is seen only by the University\'s own staff in the same office" meets nothing for personal.outsideParty: no one outside the University holds or receives the information.',
   '- "Staff re-type the same list into a shared sheet every week, and we want less typing" describes manual work and a hoped-for benefit, not a program or system: it meets nothing for applications.application.',
 ].join('\n');
 
@@ -434,6 +436,8 @@ interface Item {
   quotes: SurvivingQuote[];
   /** The surviving quotes and the sentences they sit in: where a required criterion's evidence terms are looked for. */
   sentences: string[];
+  /** Each surviving quote with its sentence (for the criterion's own evidence terms). */
+  pairs: QuoteInSentence[];
   confidence: AddConfidence;
 }
 
@@ -473,6 +477,7 @@ export function interpretRoutingAdds(json: unknown, prepared: RoutingAddsPrepare
     // Quotes.
     const surviving: SurvivingQuote[] = [];
     const sentences: string[] = [];
+    const pairs: QuoteInSentence[] = [];
     const evidence: AddEvidence[] = [];
     const seen = new Set<string>();
     (raw['evidence'] as unknown[]).forEach((q, n) => {
@@ -503,10 +508,16 @@ export function interpretRoutingAdds(json: unknown, prepared: RoutingAddsPrepare
       seen.add(key);
       surviving.push({ quote: found.quote, sentenceKey: found.sentenceKey });
       sentences.push(found.quote, found.sentence);
+      pairs.push({ quote: found.quote, sentence: found.sentence });
       evidence.push({ quote: found.quote, sourceQuestionId: found.line.questionId, sourceLabel: found.line.label });
     });
     if (evidence.length === 0) {
       drops.push(dropOf('noEvidence', id));
+      return;
+    }
+    // The criterion's own required words (`ownEvidenceTerms`), when it has them.
+    if (!hasOwnEvidence(criterion, pairs)) {
+      drops.push(dropOf('noOwnEvidence', id));
       return;
     }
     // The one-sentence reason.
@@ -516,7 +527,7 @@ export function interpretRoutingAdds(json: unknown, prepared: RoutingAddsPrepare
       return;
     }
     const confidence = evidenceConfidence(surviving, criterionCues(def.questions, criterion));
-    items.push({ index, add: { criterionId: id, criterionText: criterion.text, ...(criterion.short !== undefined ? { criterionShort: criterion.short } : {}), domains: fit.domains, evidence, inference }, quotes: surviving, sentences, confidence });
+    items.push({ index, add: { criterionId: id, criterionText: criterion.text, ...(criterion.short !== undefined ? { criterionShort: criterion.short } : {}), domains: fit.domains, evidence, inference }, quotes: surviving, sentences, pairs, confidence });
   });
 
   // Prerequisites (`requires`): an add stands only if the answers establish what it requires, the same reply carries that add too, or the add's

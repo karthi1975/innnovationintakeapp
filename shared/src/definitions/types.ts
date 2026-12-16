@@ -355,8 +355,24 @@ export interface DomainCriterion {
    * of its surviving quotes, or the sentence that quote sits in, holds a term outside a negated clause (whole words, plural -s ignored).
    * Never a bare general word ("data", "records", "information", "staff", "users"). Lint: non-empty strings, at most 40, no repeats; a warning
    * when no other criterion requires this one.
+   *
+   * Not to be confused with `ownEvidenceTerms`: `evidenceTerms` establishes THIS criterion for the criteria that require it;
+   * `ownEvidenceTerms` is what an add FOR this criterion must itself show.
    */
   evidenceTerms?: string[];
+  /**
+   * The criterion's OWN required evidence (not the same as `evidenceTerms`). Plain lower-case words or phrases. When present, an AI add for
+   * this criterion is kept only if at least one surviving quote, or the sentence it sits in, holds one of these terms outside a negated clause
+   * (whole words, plural -s ignored) and that sentence holds none of `ownCounterTerms`; otherwise it is dropped (`noOwnEvidence`).
+   * For a criterion whose subject must be named in the words (an outside party), so that a prerequisite met by the answers cannot carry it alone.
+   * Lint: same shape as `evidenceTerms` (non-empty, lower case, no repeats, at most 40).
+   */
+  ownEvidenceTerms?: string[];
+  /**
+   * Only with `ownEvidenceTerms`. Plain lower-case phrases that say the opposite ("only our own", "stays inside the university"). A quote whose
+   * sentence holds one of them (whole words, as written) is not evidence for `ownEvidenceTerms`. Lint: same shape as `evidenceTerms`.
+   */
+  ownCounterTerms?: string[];
 }
 
 // ── workflow ──

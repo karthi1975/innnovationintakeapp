@@ -6,6 +6,7 @@ import {
   criterionCues,
   establishedByAnswers,
   establishedByEvidence,
+  hasOwnEvidence,
   evidenceConfidence,
   needsAiCall,
   planAdds,
@@ -322,5 +323,34 @@ describe('criterion prerequisites: established by the add\'s own words (evidence
   it('records no way for an item whose criterion requires nothing', () => {
     const b = { criterionId: 'c.base', domains: ['a', 'b'] };
     expect(resolvePrerequisites([b], cs, {}).by.size).toBe(0);
+  });
+});
+
+describe('hasOwnEvidence (a criterion\'s own required words)', () => {
+  const own = { ownEvidenceTerms: ['vendor', 'cloud'], ownCounterTerms: ['only our own'] };
+  const q = (quote: string, sentence = quote) => [{ quote, sentence }];
+
+  it('is true when the criterion has no ownEvidenceTerms (behaves as before)', () => {
+    expect(hasOwnEvidence({}, q('anything at all here'))).toBe(true);
+    expect(hasOwnEvidence({ ownEvidenceTerms: [] }, q('anything at all here'))).toBe(true);
+  });
+
+  it('is true when the quote or its sentence holds a term', () => {
+    expect(hasOwnEvidence(own, q('The vendor keeps the patient list'))).toBe(true);
+    expect(hasOwnEvidence(own, q('keeps the patient list safe', 'The list is kept in the cloud, keeps the patient list safe.'))).toBe(true);
+  });
+
+  it('is false when no term is there, or the term is negated', () => {
+    expect(hasOwnEvidence(own, q('appointment dates and clinic names'))).toBe(false);
+    expect(hasOwnEvidence(own, q('No vendor is involved in this tool'))).toBe(false);
+    expect(hasOwnEvidence(own, [])).toBe(false);
+  });
+
+  it('is false when the sentence holds a counter term, even with a term', () => {
+    expect(hasOwnEvidence(own, q('keeps appointment dates', 'The vendor tool keeps appointment dates and only our own schedulers see them.'))).toBe(false);
+  });
+
+  it('is true when another quote carries the evidence', () => {
+    expect(hasOwnEvidence(own, [...q('only our own schedulers see them'), ...q('The vendor keeps the patient list')])).toBe(true);
   });
 });

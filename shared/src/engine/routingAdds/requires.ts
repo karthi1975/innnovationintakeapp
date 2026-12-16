@@ -100,3 +100,26 @@ export function resolvePrerequisites<T extends PrerequisiteItem>(
   }
   return { kept: valid.filter((i) => !replaced.has(i)), unmet, replaced: valid.filter((i) => replaced.has(i)), by };
 }
+
+/** One surviving quote and the sentence it sits in. */
+export interface QuoteInSentence {
+  quote: string;
+  sentence: string;
+}
+
+const plain = (t: string): string => ` ${t.toLowerCase().replace(/n't\b/g, ' not').split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '').join(' ')} `;
+
+/**
+ * True when the criterion needs no evidence of its own (no `ownEvidenceTerms`), or one surviving quote, or the sentence it sits in, holds one of
+ * the `ownEvidenceTerms` outside a negated clause while that sentence holds none of the `ownCounterTerms` (whole words, as written).
+ */
+export function hasOwnEvidence(criterion: Pick<DomainCriterion, 'ownEvidenceTerms' | 'ownCounterTerms'>, items: readonly QuoteInSentence[]): boolean {
+  const terms = criterion.ownEvidenceTerms;
+  if (!terms || terms.length === 0) return true;
+  const counters = (criterion.ownCounterTerms ?? []).map((c) => plain(c)).filter((c) => c.trim() !== '');
+  return items.some(({ quote, sentence }) => {
+    const s = plain(sentence);
+    if (counters.some((c) => s.includes(c))) return false;
+    return unnegatedTermIn(quote, terms) !== undefined || unnegatedTermIn(sentence, terms) !== undefined;
+  });
+}

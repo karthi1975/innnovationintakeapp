@@ -105,6 +105,30 @@ export function lintRoutingAdds(ctx: LintContext): void {
     }
   });
 
+  // Own evidence terms and their counter terms: the same shape as evidence terms; counter terms only mean something with own evidence terms.
+  criteria.forEach((c, i) => {
+    const entity = { kind: 'routing criterion', id: c.id };
+    for (const field of ['ownEvidenceTerms', 'ownCounterTerms'] as const) {
+      const list = c[field];
+      if (list === undefined) continue;
+      const path = `routing.criteria[${i}].${field}`;
+      if (list.length === 0 || list.length > EVIDENCE_TERMS_MAX) {
+        ctx.report('routing-adds-evidence-terms', `The routing criterion "${c.id}" has ${list.length} terms in ${field}. It needs 1 to ${EVIDENCE_TERMS_MAX}, or none.`, path, entity);
+      }
+      const seenTerms = new Set<string>();
+      list.forEach((t, j) => {
+        const tpath = `${path}[${j}]`;
+        if (typeof t !== 'string' || t.trim() === '') ctx.report('routing-adds-evidence-terms', `The routing criterion "${c.id}" has an empty term in ${field}.`, tpath, entity);
+        else if (t !== t.trim().toLowerCase()) ctx.report('routing-adds-evidence-terms', `The term "${t}" in ${field} of routing criterion "${c.id}" must be lower case with no spaces around it.`, tpath, entity);
+        else if (seenTerms.has(t)) ctx.report('routing-adds-evidence-terms', `The term "${t}" in ${field} of routing criterion "${c.id}" is repeated.`, tpath, entity);
+        seenTerms.add(t);
+      });
+    }
+    if (c.ownCounterTerms !== undefined && c.ownEvidenceTerms === undefined) {
+      ctx.report('routing-adds-evidence-terms', `The routing criterion "${c.id}" has ownCounterTerms but no ownEvidenceTerms, so they are never read.`, `routing.criteria[${i}].ownCounterTerms`, entity);
+    }
+  });
+
   const transitionIds = new Set(def.workflow.transitions.map((t) => t.id));
   const covered = new Set(criteria.flatMap((c) => c.domains));
   def.aiTasks.forEach((t, i) => {

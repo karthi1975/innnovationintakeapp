@@ -33,9 +33,10 @@ export function safeId(value: string): SafeId {
  * `derived`: none of the criterion's domains is a candidate (routed already, taken off by a person, or never addable: pass 2 or manual);
  * `negated`: a quote in a negated or mention-only sentence; `noEvidence`: no quote survived; `inference`: the one-sentence reason is empty,
  * too long, instruction-shaped or holds a link; `duplicate`: a second item for a domain another item adds; `overCap`: more adds than the cap;
- * `prerequisite`: the criterion requires another one that the request's answers do not establish and the reply does not carry.
+ * `prerequisite`: the criterion requires another one that the request's answers do not establish and the reply does not carry;
+ * `noOwnEvidence`: the criterion lists evidence terms of its own and no surviving quote (or its sentence) holds one outside a negated or inside-only sentence.
  */
-export const AI_DROP_REASONS = ['unknownKey', 'shape', 'value', 'quote', 'followUpHidden', 'alreadyAnswered', 'sponsorNotOnList', 'instructionShaped', 'copiedFromPast', 'pastRef', 'unknownCriterion', 'alreadyRouted', 'blocked', 'derived', 'negated', 'noEvidence', 'inference', 'duplicate', 'overCap', 'prerequisite'] as const;
+export const AI_DROP_REASONS = ['unknownKey', 'shape', 'value', 'quote', 'followUpHidden', 'alreadyAnswered', 'sponsorNotOnList', 'instructionShaped', 'copiedFromPast', 'pastRef', 'unknownCriterion', 'alreadyRouted', 'blocked', 'derived', 'negated', 'noEvidence', 'inference', 'duplicate', 'overCap', 'prerequisite', 'noOwnEvidence'] as const;
 export type AiDropReason = (typeof AI_DROP_REASONS)[number];
 /** How many suggestions were dropped for each reason. */
 export type AiDropCounts = Readonly<Record<AiDropReason, number>>;

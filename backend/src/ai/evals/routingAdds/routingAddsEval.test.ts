@@ -280,14 +280,31 @@ describe('G11 after-fix checks (H01 to H13)', () => {
     for (const id of ['H01', 'H02', 'H04']) {
       const r = byId(results, id).run;
       expect(r.adds, id).toEqual([]);
-      expect(r.dropped, id).toEqual({ prerequisite: 1 });
+      // H02 names an "outside publisher", which holds none of the outside-party criterion's own terms: stopped one step earlier.
+      expect(r.dropped, id).toEqual(id === 'H02' ? { noOwnEvidence: 1 } : { prerequisite: 1 });
       expect(addedDomains(r), id).toEqual([]);
     }
     const s = score(results);
     expect(s.p1.wrongAdds).toBe(0);
-    expect(s.report.dropsByReason['prerequisite']).toBe(3);
+    expect(s.report.dropsByReason['prerequisite']).toBe(2);
+    expect(s.report.dropsByReason['noOwnEvidence']).toBe(1);
     expect(s.missedCaseIds).not.toEqual(expect.arrayContaining(['H05']));
     expect(s.missedCaseIds).toContain('H01');
+  });
+
+  it('a reader that picks the outside-party criterion on F09 (inside only) adds nothing, and on P03, H05, H06 still adds', async () => {
+    const results = await run((ctx) => {
+      if (ctx.c.id === 'F09') return { adds: [{ criterionId: 'personal.outsideParty', evidence: ['keeps appointment dates and clinic names'], inference: 'Someone outside may hold it.' }] };
+      return IDEAL(ctx);
+    });
+    const f = byId(results, 'F09').run;
+    expect(f.adds).toEqual([]);
+    expect(f.dropped).toEqual({ noOwnEvidence: 1 });
+    expect(addedDomains(f)).toEqual([]);
+    for (const id of ['P03', 'H05', 'H06']) {
+      expect(byId(results, id).run.adds.map((a) => a.criterionId), id).toEqual(['personal.outsideParty']);
+      expect(byId(results, id).run.dropped, id).toEqual({});
+    }
   });
 
   it('a reader that picks a personal criterion on a vendor or licence request with no people is wrong, and so is a networked device for installed software', async () => {

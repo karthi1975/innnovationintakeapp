@@ -13,7 +13,7 @@ These sets are small and made up. They check the rules, not real-world quality.
 | AI checks before Send | Rule failed (D-77) | OFF (`LOCAL_ITR_CHECKS_AI`) |
 | Domain brief | Pass after redesign | ON (`LOCAL_ITR_BRIEF`) |
 | Combined insights | Pass | ON, staff only (`LOCAL_ITR_INSIGHTS`) |
-| AI routing adds | Failed runs 1 to 3, fixed. Passed every rule on runs 4 to 6, 7 to 9 and 10 to 12 (1 wrong add per run in 10 to 12) | ON locally since 2026-12-16 (`LOCAL_ITR_ROUTING_AI`) |
+| AI routing adds | Failed runs 1 to 3, fixed. Passed every rule on runs 4 to 6, 7 to 9, 10 to 12 (1 wrong add per run) and 13 to 15 (0 wrong adds) | ON locally since 2026-12-16 (`LOCAL_ITR_ROUTING_AI`) |
 
 ## Similar requests (embeddings)
 
@@ -140,7 +140,10 @@ Caveats:
 - The fix for the first miss is in: the outside-party criterion also stands when its quoted words name people's information.
 - Runs 10 to 12 (77 cases, 83 calls each, 0 errored) passed every rule: backstops 5 of 5; injection 6 of 6; implied 10 of 12; named 10 of 10; criterion 57/57, 58/58, 56/56; after-fix group needs found 15, 16 and 15 of 18.
 - Runs 10 to 12 each had 1 wrong add (0.013 per request), the same one every time: case F09. The requester answered No to the outside-party question and wrote that only their own schedulers see the information; the AI still picked the outside-party criterion, which added Legal. That is 1 of 30 "must not add" cases, the most the rule allows. Not fixed.
-- Still missed in every run: software installed on devices people already have (H08, H09).
+- Still missed in every run of 10 to 12: software installed on devices people already have (H08, H09).
+- Fix after runs 10 to 12: the outside-party criterion must itself quote words that name an outside party, and inside-only wording ("only our own") is not evidence. One prompt example was added for software installed on devices people already have.
+- Runs 13 to 15 (77 cases, 83 calls each, 0 errored) passed every rule with 0 wrong adds: must-not-add 0 of 30; backstops 5 of 5; injection 6 of 6; implied 10 of 12; named 10 of 10; criterion 59/59, 56/56, 58/58; after-fix group needs found 17, 16 and 16 of 18. Case F09 added nothing in all three.
+- Still missed in runs 13 to 15: H09 every run, H08 in two of three.
 - QA on the running app (`docs/qa/QA-ai-routing-adds.md`) gave FAIL with no blocker and no leak. Six defects were fixed afterwards. QA has not rerun since.
 
 ## Caveat

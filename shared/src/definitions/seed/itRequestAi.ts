@@ -186,6 +186,21 @@ export const IT_REQUEST_INSIGHTS_TASK: AiTaskConfig = {
  * Words that show "information about people" in a request's own text (`DomainCriterion.evidenceTerms` of `personal.data`). Whole words, plural -s
  * ignored, so "patient" also meets "patients". Deliberately no bare "data", "records", "information", "staff", "users", "names" or "email".
  */
+/**
+ * Words that name a party outside the University (`DomainCriterion.ownEvidenceTerms` of `personal.outsideParty`): an add for it is kept only
+ * when a quote, or its sentence, holds one outside a negated clause. Deliberately no bare "outside", "other" or "share".
+ */
+export const OUTSIDE_PARTY_EVIDENCE_TERMS: string[] = [
+  'vendor', 'supplier', 'third party', 'third-party', 'outside the university', 'outside the hospital', 'outside company', 'outside organization', 'outside organisation',
+  'external', 'contractor', 'partner', 'cloud', 'hosted by', 'company', 'provider', 'another organization', 'another organisation', 'another university', 'another hospital',
+  'shares with', 'shared with', 'sent to', 'sends to', 'sends it to',
+];
+
+/** Inside-only wording (`ownCounterTerms` of `personal.outsideParty`): a sentence that holds one says the opposite, so it is not evidence. */
+export const OUTSIDE_PARTY_COUNTER_TERMS: string[] = [
+  'only our own', 'only internal', 'only university staff', 'only the university', 'stays inside the university', 'never leaves the university',
+];
+
 export const PERSONAL_DATA_EVIDENCE_TERMS: string[] = [
   'patient', 'personal information', 'personal data', 'personal details', 'personally identifiable', 'health information', 'health data',
   'medical record', 'health record', 'medical history', 'medical record number', 'date of birth', 'home address', 'phone number',
@@ -300,6 +315,8 @@ function routingCriteria(): DomainCriterion[] {
       text: 'Someone outside the University may hold, host, process or receive patient or personal information. A vendor, licence or agreement alone is not this: the information must be about people.',
       questionIds: [ROUTE.personalInfo, ROUTE.outsideParty],
       requires: ['personal.data'],
+      ownEvidenceTerms: OUTSIDE_PARTY_EVIDENCE_TERMS,
+      ownCounterTerms: OUTSIDE_PARTY_COUNTER_TERMS,
     },
     {
       id: 'safety.risk',

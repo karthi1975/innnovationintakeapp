@@ -76,6 +76,16 @@ describe('routing-adds lint rules', () => {
     expect(r.warnings.map((w) => w.rule)).toEqual(['routing-adds-evidence-unused']);
   });
 
+  it('accepts own evidence and counter terms, and exactly 40 own evidence terms', () => {
+    const d = minimalDefinition();
+    withValidAdds(d);
+    d.routing.criteria![0]!.ownEvidenceTerms = ['vendor'];
+    d.routing.criteria![0]!.ownCounterTerms = ['only our own'];
+    expect(lint(d)).toEqual({ errors: [], warnings: [] });
+    d.routing.criteria![0]!.ownEvidenceTerms = Array.from({ length: 40 }, (_, n) => `term ${n}`);
+    expect(lint(d)).toEqual({ errors: [], warnings: [] });
+  });
+
   it.each(routingAddsCases.map((c) => [c.name, c] as const))('%s fires its rule', (_n, c) => {
     const d = minimalDefinition();
     c.mutate(d);
