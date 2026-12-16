@@ -22,6 +22,7 @@ const TABLE: [PolicyAction, Mark[]][] = [
   ['routingOverride', ['401', '403', '403', 'Y*', '403', '403', 'Y']],
   ['flagMisrouted', ['401', '403', '403', '403', 'Y', '403', '403']],
   ['resolveFlag', ['401', '403', '403', 'Y', '403', '403', 'Y']],
+  ['dismissKeptCheck', ['401', '403', '403', 'Y', '403', '403', 'Y']],
   ['stageQueue', ['401', '403', '403', 'Y', '403', '403', 'Y']],
   ['domainQueue', ['401', '403', '403', 'Y', 'Y', '403', 'Y']],
   ['signOff', ['401', '403', '403', '403', 'Y*', '403', '403']],
@@ -39,6 +40,11 @@ const TABLE: [PolicyAction, Mark[]][] = [
   ['dashboard', ['401', '403', '403', 'Y', 'Y', 'Y', 'Y']],
   ['editDefinition', ['401', '403', '403', '403', '403', '403', 'Y']],
   ['moveDefinitionVersion', ['401', '403', '403', '403', '403', '403', 'Y*']],
+  // Similar past requests (ARCH-ai-assistance section 5); appended because the matrix lists them after the door and sponsor rows.
+  ['similarRequests', ['401', '403', '403', 'Y', '403', '403', 'Y']],
+  ['similarForDomain', ['401', '403', '403', 'Y', 'Y*', '403', 'Y']],
+  ['dismissSimilar', ['401', '403', '403', 'Y', 'Y*', '403', 'Y']],
+  ['rebuildIndex', ['401', '403', '403', '403', '403', '403', 'Y']],
 ];
 
 const ACTORS: Record<Persona, AuthContext | undefined> = {

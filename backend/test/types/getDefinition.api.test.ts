@@ -129,4 +129,24 @@ describe('IT request definition for a requester', () => {
     expect(def.domains![0]).toEqual({ id: expect.any(String), label: expect.any(String) });
     expect(Object.keys(def.domains![0]!).sort()).toEqual(['id', 'label']);
   });
+
+  // The similar-requests panel shows only when the definition the browser holds has a requests corpus
+  // (frontend/src/components/similar/retrievalApplies.ts). Staff receive the definition whole.
+  it('staff (coordinator, admin, a domain reviewer) receive the IT request with its retrieval block; the requester copy does not carry it', async () => {
+    await bootstrapDefinitions({ definitions: rt.definitions, store: rt.definitions }, FRONT_DOOR_SEED);
+    const stored = (await rt.deps.definitions.getPublished('itRequest', 1))!;
+    expect(stored.retrieval?.corpora.some((c) => c.kind === 'requests')).toBe(true);
+    for (const who of ['bea', 'ada', 'dana', 'lena']) {
+      const r = await get(who, 'itRequest');
+      expect(r.status, who).toBe(200);
+      expect(r.body.audience, who).toBe('staff');
+      const def = r.body.definition as Definition;
+      expect(def.retrieval, who).toEqual(JSON.parse(JSON.stringify(stored.retrieval)));
+      expect(def.retrieval?.corpora.some((c) => c.kind === 'requests'), who).toBe(true);
+    }
+    const mine = await get('sam', 'itRequest');
+    expect(mine.body.audience).toBe('submitter');
+    expect(mine.body.definition).not.toHaveProperty('retrieval');
+    expect(JSON.stringify(mine.body)).not.toContain('"corpora"');
+  });
 });

@@ -5,6 +5,7 @@ import type { AuthContext } from '@intake/shared/ports/models';
 import { authorize, loadSubmission } from '../submissions/access.ts';
 import { loadAllHistory } from '../submissions/response.ts';
 import type { WorkspaceDeps } from './deps.ts';
+import { openKeptChecks } from './keptChecks.ts';
 import { buildRoutingPreview, carriedItems, flagView } from './preview.ts';
 import { undoAvailability } from './undo.ts';
 
@@ -19,6 +20,7 @@ export async function getWorkspaceView(deps: WorkspaceDeps, actor: AuthContext, 
   const { ws, def, flags } = await loadSubmission(deps, id);
   authorize('stageQueue', actor, {});
   const history = await loadAllHistory(deps, id, true);
+  const keptChecks = openKeptChecks(def, ws, actor);
   return {
     submissionId: ws.id,
     version: ws.version,
@@ -30,5 +32,6 @@ export async function getWorkspaceView(deps: WorkspaceDeps, actor: AuthContext, 
     routing: buildRoutingPreview(def, ws, actor),
     misrouteFlags: flags.map((f) => flagView(def, f)),
     undo: undoAvailability(def, ws, actor, history),
+    ...(keptChecks.length > 0 ? { keptChecks } : {}),
   };
 }

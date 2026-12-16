@@ -101,7 +101,8 @@ async function main(argv: string[]): Promise<number> {
     case 'prepare':
     case 'reset': {
       installNetworkGuard([config.dynamoAllowed]);
-      const runtime = buildLocalRuntime(config);
+      // Setting up and seeding never reach the embedding endpoint (the network guard here allows the database only); `local:reindex` does.
+      const runtime = buildLocalRuntime(config, { embed: false });
       if (command === 'up') {
         if (!(await isDockerRunning())) {
           console.error(DOCKER_NOT_RUNNING_MESSAGE);
@@ -125,10 +126,11 @@ async function main(argv: string[]): Promise<number> {
         say(`Reset table ${config.table} and cleared .local/blobs.`);
       }
       // The sample data is dated a few weeks back from the real clock, so it reads as recent and never lies in the future.
-      const report = await runSeed(runtime.deps, undefined, { clockStart: seedClockStart(runtime.deps.clock.now()), sampleSetup: config.seedProfile === 'classic' && process.env['LOCAL_SAMPLE_SETUP'] !== 'off', profile: config.seedProfile });
+      const report = await runSeed(runtime.deps, undefined, { clockStart: seedClockStart(runtime.deps.clock.now()), sampleSetup: config.seedProfile === 'classic' && process.env['LOCAL_SAMPLE_SETUP'] !== 'off', profile: config.seedProfile, itrAi: config.itrAi });
       const created = report.bootstrap.catalogCreated.length;
       const published = report.bootstrap.published.map((p) => `${p.typeId} v${p.version}`).join(', ') || 'none';
       say(`Seed profile: ${config.seedProfile}.`);
+      if (config.seedProfile === 'frontDoor') say(`AI-suggested routing answers: ${config.itrAi ? 'on' : 'off'}.`);
       say(`Definitions: ${created} catalog entries created, published: ${published}. Personas: ${report.personas}. Scenarios run: ${report.scenarios.length}${report.freshStore ? '' : ' (data already present, so none were added)'}.`);
       if (command === 'reset') say(RESET_SWITCHES_NOTE);
       return 0;

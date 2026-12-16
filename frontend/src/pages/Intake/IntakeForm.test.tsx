@@ -596,3 +596,119 @@ describe('IntakeForm: the requester\'s routing summary for the IT request, throu
     expect(screen.queryByRole('button', { name: 'Send to the intake team' })).toBeNull();
   });
 });
+
+describe('IntakeForm: check these answers before sending (C2, S-A1)', () => {
+  const ML = 'The vendor says it uses machine learning to rank results.';
+  const IT = {
+    'basics.title': 'Faster badge printing',
+    'strat.problem': ML,
+    'basics.beneficiaries': 'New staff and the badge office.',
+    'basics.expectedOutcome': 'Badges ready on the first day.',
+    'basics.successMeasure': 'Share of badges ready on day one.',
+    'strat.sponsor': COMPLETE_ROUND1['strat.sponsor']!,
+    'route.existingService': 'yes',
+    'route.agreement': 'no',
+    'route.newDesign': 'no',
+    'route.nonPublicData': 'no',
+    'route.application': 'no',
+    'route.newProduct': 'no',
+    'route.healthSystemValue': 'no',
+    'route.insideOutsideOrMarket': 'unsure',
+    'route.usesAI': 'no',
+    'route.effort': 'le80',
+  };
+  const AI_QUESTION = 'Will the solution use artificial intelligence or machine learning?';
+  const setUp = (answers: Record<string, unknown>) => {
+    fake.def = IT_REQUEST_DEFINITION;
+    fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    fake.addDraft(answers as never, 'it1');
+  };
+  const checkBlock = () => screen.findByRole('region', { name: 'Check these answers before you send' });
+
+  it('shows one check with the requester\'s own sentence quoted, and holds Send with the reason in words', async () => {
+    setUp(IT);
+    renderApp('/submissions/it1/review');
+    const block = await checkBlock();
+    expect(within(block).getByText(`Your description says “${ML}” You answered No to “${AI_QUESTION}”. Is No right?`)).toBeInTheDocument();
+    expect(within(block).getAllByRole('listitem')).toHaveLength(1);
+    const send = screen.getByRole('button', { name: 'Answer 1 check to send' });
+    expect(send).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('1 check above still needs your answer. Answer 1 check to send is unavailable until then.')).toBeInTheDocument();
+    await userEvent.setup().click(send);
+    expect(fake.calls.some((c) => c.path.endsWith('/transitions'))).toBe(false);
+  });
+
+  it('Change my answer goes to the question and back; after Yes the check is gone and AI is in the routing summary', async () => {
+    const user = userEvent.setup();
+    setUp(IT);
+    renderApp('/submissions/it1/review');
+    const block = await checkBlock();
+    expect(screen.queryByRole('region', { name: /^Needed/ })?.textContent ?? '').not.toContain('AI');
+    await user.click(within(block).getByRole('button', { name: `Change my answer to: ${AI_QUESTION}` }));
+    await user.click(within(await screen.findByRole('radiogroup', { name: new RegExp(AI_QUESTION.slice(0, 30)) })).getByRole('radio', { name: 'Yes' }));
+    await user.type(await screen.findByRole('textbox', { name: /What would the AI do/ }), 'Rank results.');
+    await user.click(screen.getByRole('button', { name: 'Back to check your answers' }));
+    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    expect(screen.queryByRole('region', { name: 'Check these answers before you send' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: /^Needed/ })).getByText('AI')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Send to \d+ IT domains?$/ })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('keeping the answer releases Send, and Send carries the kept check', async () => {
+    const user = userEvent.setup();
+    setUp(IT);
+    renderApp('/submissions/it1/review');
+    const block = await checkBlock();
+    await user.click(within(block).getByRole('button', { name: `No is right for: ${AI_QUESTION}` }));
+    expect(screen.getByText(`You kept No for “${AI_QUESTION}”. It stays as your answer.`)).toBeInTheDocument();
+    expect(screen.queryByText(/still needs your answer/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Send to / }));
+    await screen.findByRole('heading', { level: 1, name: 'Your request was sent' });
+    const sent = fake.calls.find((c) => c.path.endsWith('/transitions'))!;
+    expect((sent.body as { keptChecks?: unknown }).keptChecks).toEqual([{ questionId: 'route.usesAI', phrase: 'machine learning' }]);
+  });
+
+  it('says in words when the server refuses Send because a check has no answer', async () => {
+    const user = userEvent.setup();
+    setUp(IT);
+    fake.submitRefusal = { code: 'CHECKS_UNANSWERED', message: 'Answer the checks first.' };
+    renderApp('/submissions/it1/review');
+    const block = await checkBlock();
+    await user.click(within(block).getByRole('button', { name: `No is right for: ${AI_QUESTION}` }));
+    await user.click(screen.getByRole('button', { name: /^Send to / }));
+    expect(await screen.findByText(/Nothing was sent\. One or more checks on the check page have no answer yet/)).toBeInTheDocument();
+  });
+
+  it('raises no check for a Yes or Unsure answer, and a plain description sends without any', async () => {
+    setUp({ ...IT, 'route.usesAI': 'yes', 'basics.aiPurpose': 'Ranking results.' });
+    renderApp('/submissions/it1/review');
+    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    expect(screen.queryByRole('region', { name: 'Check these answers before you send' })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Send to / })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('raises no check for Unsure, and sends no keptChecks when nothing was shown', async () => {
+    const user = userEvent.setup();
+    setUp({ ...IT, 'route.usesAI': 'unsure' });
+    renderApp('/submissions/it1/review');
+    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    expect(screen.queryByRole('region', { name: 'Check these answers before you send' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Send to / }));
+    await screen.findByRole('heading', { level: 1, name: 'Your request was sent' });
+    expect(fake.calls.find((c) => c.path.endsWith('/transitions'))!.body).not.toHaveProperty('keptChecks');
+  });
+
+  it('Innovation shows no checks', async () => {
+    fake.addDraft(COMPLETE_ROUND1, 'd1');
+    renderApp('/submissions/d1/review');
+    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    expect(screen.queryByRole('region', { name: 'Check these answers before you send' })).toBeNull();
+  });
+
+  it('the check page with a check passes axe', async () => {
+    setUp(IT);
+    const { container } = renderApp('/submissions/it1/review');
+    await checkBlock();
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});

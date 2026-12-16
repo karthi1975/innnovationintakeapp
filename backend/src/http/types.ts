@@ -25,6 +25,7 @@ import type {
   SuggestionStore,
 } from '@intake/shared/ports/index';
 import type { SettingsStore, SponsorStore } from '@intake/shared/ports/sponsors';
+import type { RetrievalOptions } from '../usecases/retrieval/deps.ts';
 
 export interface HttpEvent {
   httpMethod: string;
@@ -73,6 +74,8 @@ export interface HandlerDeps {
   /** The approved-sponsor list and the intake contact (ARCH-approved-sponsors 3.1): reference data for the whole app. */
   sponsors: SponsorStore;
   settings: SettingsStore;
+  /** Similar-request index (ARCH-ai-assistance ADR-A7). Absent: nothing is indexed. */
+  retrieval?: RetrievalOptions;
 }
 
 export interface RouteContext<P = undefined, Q = undefined, B = undefined> {

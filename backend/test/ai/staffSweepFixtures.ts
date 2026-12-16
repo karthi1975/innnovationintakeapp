@@ -3,6 +3,7 @@
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { Persona } from '@intake/shared/policy/matrix';
 import type { AiJob, AiSuggestion, SubmissionAggregate } from '@intake/shared/ports/index';
+import type { AiTaskJob } from '@intake/shared/ports/ai';
 import { suggestionId } from '../../src/ai/suggestionIds.ts';
 import { makeAggregate } from '../helpers/aggregates.ts';
 import type { TestRuntime } from '../helpers/deps.ts';
@@ -24,7 +25,7 @@ const owner = { oid: SWEEP_PEOPLE.submitterOwn.oid, name: 'submitterOwn', email:
 const AT = '2026-01-05T09:00:00.000Z';
 const person = (p: AuthContext): { oid: string; name: string } => ({ oid: p.oid, name: p.name });
 
-async function put(rt: TestRuntime, agg: SubmissionAggregate, task: AiJob['task'], payload?: unknown, domain?: string) {
+async function put(rt: TestRuntime, agg: SubmissionAggregate, task: AiTaskJob['task'], payload?: unknown, domain?: string) {
   await rt.deps.submissionWriter.create(agg, []);
   if (payload === undefined) return '';
   const job: AiJob = { id: `SWEEPSTAFFJOB${agg.id.slice(-13)}`, submissionId: agg.id, task, ...(domain ? { domain } : {}), status: 'succeeded', requestedBy: 'x', createdAt: AT, finishedAt: AT, model: 'fake-model', promptVersion: `${task}@1` };

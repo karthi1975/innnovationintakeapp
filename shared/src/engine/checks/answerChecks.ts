@@ -1,0 +1,137 @@
+// C2 Check before Send: the word layer (ARCH-ai-assistance §2.2). A pure, deterministic function: no AI, no network.
+//
+// "Did I answer No to something my own description says?" A check fires only when the requester answered the option that
+// removes a domain (default `no`, or the question's `ai.negativeOptions`) AND their own text holds one of the question's cue
+// phrases (`Question.cues`, data). Never on Yes or Unsure; a check never points toward an answer that removes a domain (D-74).
+// Nothing here is keyed on a question id of any one definition.
+
+import type { AnswerValue, Definition, OptionId, Question, QuestionId } from '../../definitions/types.ts';
+import { effectiveAnswers } from '../answers/effective.ts';
+import { normalize, stem, STOPWORDS, tokenize } from '../text/index.ts';
+
+/** At most this many checks are returned (L2.4: few chunks). */
+export const MAX_ANSWER_CHECKS = 3;
+
+/** How many words before a cue phrase are searched for a negation word. */
+export const NEGATION_WINDOW = 5;
+
+export interface AnswerCheck {
+  /** The routing question the requester answered. */
+  readonly questionId: QuestionId;
+  /** The requester's answer (an option id, e.g. 'no'). */
+  readonly answer: OptionId;
+  /** What the cue points toward (the cue's `suggests`, e.g. 'yes'). */
+  readonly suggested: OptionId;
+  /** The cue phrase that matched, as written in the definition. */
+  readonly phrase: string;
+  /** The sentence of the requester's own text holding the phrase, word for word (a substring of that answer). */
+  readonly quote: string;
+  /** The text question the quote comes from. */
+  readonly sourceQuestionId: QuestionId;
+  /** True when a negation word ("no", "not", "never", "without", ...) stands just before the phrase in the same sentence. */
+  readonly negatedNearby: boolean;
+}
+
+const NEGATORS: ReadonlySet<string> = new Set(['no', 'not', 'never', 'without', 'none', 'nor', 'neither', 'cannot', 'nothing', 'non']);
+
+const TEXT_TYPES: ReadonlySet<string> = new Set(['shortText', 'longText']);
+
+/** The requester's own text questions: request scope, text type, never an excluded one. */
+function isSearchedText(q: Question): boolean {
+  return TEXT_TYPES.has(q.type) && q.scope !== 'door' && q.aiExcluded !== true;
+}
+
+/** The option id an answer stands for, for the two single-choice shapes; undefined otherwise. */
+function answerOptionId(q: Question, value: AnswerValue | undefined): OptionId | undefined {
+  if (q.type === 'yesNo') return typeof value === 'boolean' ? (value ? 'yes' : 'no') : undefined;
+  if (q.type === 'singleChoice') return typeof value === 'string' && value !== '' ? value : undefined;
+  return undefined;
+}
+
+/** Split into sentences, keeping each as the exact substring of the text (trimmed). */
+export function splitSentences(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split(/[\r\n]+/)) {
+    for (const part of line.split(/(?<=[.!?]+)\s+/u)) {
+      const s = part.trim();
+      if (/[\p{L}\p{N}]/u.test(s)) out.push(s);
+    }
+  }
+  return out;
+}
+
+interface Stemmed { readonly stem: string; readonly wordIndex: number }
+
+function sentenceWords(sentence: string): { words: string[]; tokens: Stemmed[] } {
+  const words = normalize(sentence).replace(/n't\b/g, ' not').split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '');
+  const tokens: Stemmed[] = [];
+  words.forEach((w, wordIndex) => {
+    if (!STOPWORDS.has(w)) tokens.push({ stem: stem(w), wordIndex });
+  });
+  return { words, tokens };
+}
+
+interface Hit { readonly phrase: string; readonly length: number; readonly negated: boolean }
+
+/** The best cue phrase found in a sentence (most tokens; ties: earlier in the cue list), or undefined. */
+function matchInSentence(sentence: string, phrases: readonly { phrase: string; stems: string[] }[]): Hit | undefined {
+  const { words, tokens } = sentenceWords(sentence);
+  let best: Hit | undefined;
+  for (const { phrase, stems } of phrases) {
+    for (let i = 0; i + stems.length <= tokens.length; i++) {
+      if (!stems.every((s, k) => tokens[i + k]!.stem === s)) continue;
+      const start = tokens[i]!.wordIndex;
+      const before = words.slice(Math.max(0, start - NEGATION_WINDOW), start);
+      const negated = before.some((w) => NEGATORS.has(w));
+      if (!best || stems.length > best.length) best = { phrase, length: stems.length, negated };
+      break;
+    }
+  }
+  return best;
+}
+
+/**
+ * The contradictions between the requester's routing answers and their own text, in question order, at most 3.
+ * `answers` are the working answers (hidden questions are ignored, as everywhere an answer is read).
+ */
+export function answerChecks(
+  def: Pick<Definition, 'questions'>,
+  answers: Readonly<Record<string, AnswerValue | undefined>>,
+): AnswerCheck[] {
+  const clean: Record<string, AnswerValue> = {};
+  for (const [k, v] of Object.entries(answers)) if (v !== undefined && v !== null) clean[k] = v;
+  const effective = effectiveAnswers(def, clean);
+
+  const texts: { questionId: QuestionId; text: string }[] = [];
+  for (const q of def.questions) {
+    const v = effective[q.id];
+    if (isSearchedText(q) && typeof v === 'string' && v.trim() !== '') texts.push({ questionId: q.id, text: v });
+  }
+  if (texts.length === 0) return [];
+  const sentences = texts.flatMap((t) => splitSentences(t.text).map((quote) => ({ questionId: t.questionId, quote })));
+
+  const out: AnswerCheck[] = [];
+  for (const q of def.questions) {
+    if (out.length >= MAX_ANSWER_CHECKS) break;
+    const cues = q.cues;
+    if (!cues || cues.phrases.length === 0) continue;
+    const answer = answerOptionId(q, effective[q.id]);
+    if (answer === undefined) continue;
+    const removing = q.ai?.negativeOptions ?? ['no'];
+    if (!removing.includes(answer) || removing.includes(cues.suggests) || answer === cues.suggests) continue;
+
+    const phrases = cues.phrases
+      .map((phrase) => ({ phrase, stems: tokenize(phrase) }))
+      .filter((p) => p.stems.length > 0);
+    for (const s of sentences) {
+      const hit = matchInSentence(s.quote, phrases);
+      if (!hit) continue;
+      out.push({
+        questionId: q.id, answer, suggested: cues.suggests, phrase: hit.phrase,
+        quote: s.quote, sourceQuestionId: s.questionId, negatedNearby: hit.negated,
+      });
+      break;
+    }
+  }
+  return out;
+}

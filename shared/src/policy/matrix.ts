@@ -26,6 +26,7 @@ const BASE_POLICY_ACTIONS = [
   'routingOverride',
   'flagMisrouted',
   'resolveFlag',
+  'dismissKeptCheck',
   'stageQueue',
   'domainQueue',
   'signOff',
@@ -61,8 +62,17 @@ export const DOOR_POLICY_ACTIONS = [
 ] as const;
 /** Approved sponsors (ARCH-approved-sponsors 3.2): anyone signed in reads the active list; only an admin manages it. */
 export const SPONSOR_POLICY_ACTIONS = ['readSponsors', 'manageSponsors'] as const;
-export const POLICY_ACTIONS: readonly PolicyAction[] = [...BASE_POLICY_ACTIONS, ...DOOR_POLICY_ACTIONS, ...SPONSOR_POLICY_ACTIONS];
-export type PolicyAction = (typeof BASE_POLICY_ACTIONS)[number] | (typeof DOOR_POLICY_ACTIONS)[number] | (typeof SPONSOR_POLICY_ACTIONS)[number];
+/**
+ * Similar past requests, for staff only (ARCH-ai-assistance section 5). `similarRequests` is the coordinator list on a request R,
+ * `similarForDomain` the list for one domain on R, `dismissSimilar` the "Not similar" mark, `rebuildIndex` the admin rebuild.
+ */
+export const RETRIEVAL_POLICY_ACTIONS = ['similarRequests', 'similarForDomain', 'dismissSimilar', 'rebuildIndex'] as const;
+export const POLICY_ACTIONS: readonly PolicyAction[] = [...BASE_POLICY_ACTIONS, ...DOOR_POLICY_ACTIONS, ...SPONSOR_POLICY_ACTIONS, ...RETRIEVAL_POLICY_ACTIONS];
+export type PolicyAction =
+  | (typeof BASE_POLICY_ACTIONS)[number]
+  | (typeof DOOR_POLICY_ACTIONS)[number]
+  | (typeof SPONSOR_POLICY_ACTIONS)[number]
+  | (typeof RETRIEVAL_POLICY_ACTIONS)[number];
 
 /**
  * `unauthenticated` = 401, `forbidden` = 403, `allow` = yes (with `when` if conditional: a wrong stage or
@@ -106,6 +116,7 @@ export const MATRIX: readonly MatrixRow[] = [
   row('routingOverride', 'Routing override / Innovation manual decision', [U, F, F, W('in assessment, reason required'), F, F, Y]),
   row('flagMisrouted', 'Flag as misrouted (D-37)', [U, F, F, F, Y, F, F]),
   row('resolveFlag', 'Resolve misroute flag', [U, F, F, Y, F, F, Y]),
+  row('dismissKeptCheck', 'Dismiss a check the requester kept (staff only; ARCH-ai-assistance 2.2)', [U, F, F, Y, F, F, Y]),
   row('stageQueue', 'Stage queue', [U, F, F, Y, F, F, Y]),
   row('domainQueue', 'Domain queue d', [U, F, F, Y, Y, F, Y]),
   row('signOff', 'Sign off / withdraw with reason (D-27)', [U, F, F, F, W('while signOffOpen'), F, F]),
@@ -126,6 +137,11 @@ export const MATRIX: readonly MatrixRow[] = [
   // Approved sponsors.
   row('readSponsors', 'Read the active approved-sponsor list and the intake contact', [U, Y, Y, Y, Y, Y, Y]),
   row('manageSponsors', 'Add, edit, deactivate sponsors; read all sponsors and history; set the intake contact', [U, F, F, F, F, F, Y]),
+  // Similar past requests (ARCH-ai-assistance section 5): staff only; a requester gets nothing, not even a count.
+  row('similarRequests', 'Similar past requests of a request (coordinator list)', [U, F, F, Y, F, F, Y]),
+  row('similarForDomain', 'Similar past requests for domain d on a request (items limited to reviews by d)', [U, F, F, Y, W('holds the domain and the request is routed to it'), F, Y]),
+  row('dismissSimilar', 'Mark a similar request "Not similar"', [U, F, F, Y, W('holds the domain and the request is routed to it'), F, Y]),
+  row('rebuildIndex', 'Rebuild the similar-requests index', [U, F, F, F, F, F, Y]),
   // Door requirements. "Responsible and Workable" is the ARCH section 7 definition; the owner's read follows `submitterSees`.
   row('readDoors', 'Read doors overview', [U, W('per submitterSees'), F, Y, W('review opened'), W('own review opened'), Y]),
   row('saveDoorAnswers', 'Save door answers / confirm a carried value in a door view', [U, W('responsible and workable'), F, W('responsible and workable'), W('responsible and workable'), F, W('responsible and workable')]),

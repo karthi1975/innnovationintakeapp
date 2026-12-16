@@ -21,4 +21,26 @@ describe('local config', () => {
   it('rejects an unknown seed profile with a plain message', () => {
     expect(() => loadLocalConfig({ LOCAL_SEED_PROFILE: 'demo' })).toThrow('LOCAL_SEED_PROFILE must be frontDoor or classic. "demo" is not one of them.');
   });
+
+  it('has AI-suggested routing answers off by default; LOCAL_ITR_AI=on switches them on, off or empty keeps them off', () => {
+    expect(loadLocalConfig({}).itrAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_AI: '' }).itrAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_AI: 'off' }).itrAi).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_AI: 'on' }).itrAi).toBe(true);
+  });
+
+  it('has embeddings off by default; LOCAL_ITR_EMBED=on switches them on, off or empty keeps them off', () => {
+    expect(loadLocalConfig({}).itrEmbed).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_EMBED: '' }).itrEmbed).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_EMBED: 'off' }).itrEmbed).toBe(false);
+    expect(loadLocalConfig({ LOCAL_ITR_EMBED: 'on' }).itrEmbed).toBe(true);
+  });
+
+  it('rejects an unknown LOCAL_ITR_EMBED value with a plain message', () => {
+    expect(() => loadLocalConfig({ LOCAL_ITR_EMBED: 'yes' })).toThrow('LOCAL_ITR_EMBED must be on or off. "yes" is not one of them.');
+  });
+
+  it('rejects an unknown LOCAL_ITR_AI value with a plain message', () => {
+    expect(() => loadLocalConfig({ LOCAL_ITR_AI: 'yes' })).toThrow('LOCAL_ITR_AI must be on or off. "yes" is not one of them.');
+  });
 });

@@ -26,6 +26,11 @@ export interface AppRoutingPanelProps {
   onClear: (domain: string, kind: 'override' | 'manual', reason: string) => Promise<void>;
   onConfirm: () => Promise<void>;
   describeError: (error: unknown) => string;
+  /**
+   * Opens the same "Add <domain>" dialog as the button on that domain's row (used by the kept-checks panel). A new `token` asks
+   * again; the dialog opens only when the domain is on the screen and can be added.
+   */
+  addRequest?: { domain: string; token: number } | null;
 }
 
 type Choice =
@@ -51,7 +56,7 @@ export function stateOf(r: RoutingDomainRow): { word: string; variant: AppBadgeV
   return r.mode === 'manual' ? { word: 'Needs your decision', variant: 'warning' } : { word: 'Cannot be decided yet', variant: 'warning' };
 }
 
-export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onClear, onConfirm, describeError }: AppRoutingPanelProps) {
+export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onClear, onConfirm, describeError, addRequest }: AppRoutingPanelProps) {
   const styles = useStyles();
   const uid = useId();
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -75,6 +80,13 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
   };
 
   const decide = (row: RoutingDomainRow, routed: boolean): void => setChoice({ type: 'decide', row, routed });
+  // A new request token opens the dialog once (state adjusted while rendering, not in an effect).
+  const [handledToken, setHandledToken] = useState<number | undefined>(addRequest?.token);
+  if (addRequest && addRequest.token !== handledToken) {
+    setHandledToken(addRequest.token);
+    const row = routing.rows.find((r) => r.domain === addRequest.domain);
+    if (row && routing.canChange && row.routed !== true) setChoice({ type: 'decide', row, routed: true });
+  }
   const changed = (r: RoutingDomainRow): RoutingDomainRow['manualDecision'] => (r.mode === 'manual' ? r.manualDecision : r.override);
 
   const dialog = (() => {

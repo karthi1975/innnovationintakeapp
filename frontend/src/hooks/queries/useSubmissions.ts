@@ -1,7 +1,7 @@
-import type { CreateSubmissionRequest, SaveAnswersRequest, SubmissionResponse, TransitionRequest } from '@intake/shared/api/submissions';
+import type { CreateSubmissionRequest, SaveAnswersRequest, SubmissionResponse } from '@intake/shared/api/submissions';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { submissionService } from '../../services/submissionService.ts';
+import { submissionService, type SubmitTransitionRequest } from '../../services/submissionService.ts';
 
 export const MY_SUBMISSIONS_QUERY_KEY = ['submissions', 'mine'] as const;
 export const SUBMISSION_QUERY_KEY = (id: string) => ['submissions', 'detail', id] as const;
@@ -84,7 +84,7 @@ export function useSaveAnswers(submissionId: string) {
 export function useTransition(submissionId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: TransitionRequest) => submissionService.transition(submissionId, body),
+    mutationFn: (body: SubmitTransitionRequest) => submissionService.transition(submissionId, body),
     onSuccess: async (res) => {
       qc.setQueryData<SubmissionResponse>(SUBMISSION_QUERY_KEY(submissionId), res.submission);
       await qc.invalidateQueries({ queryKey: MY_SUBMISSIONS_QUERY_KEY });

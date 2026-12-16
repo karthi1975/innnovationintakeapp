@@ -108,6 +108,8 @@ export class FakeSubmissionApi {
   def: Definition = INNOVATION_DEFINITION;
   submissions = new Map<string, FakeSubmission>();
   calls: FakeCall[] = [];
+  /** A refusal the next `submit` answers with, as the server does when a check has no answer (`CHECKS_UNANSWERED`). */
+  submitRefusal: { code: string; message: string } | undefined;
   types: TypeSummary[] = TYPES;
   me: MeResponse = {
     oid: 'sam', email: 'sam@example.org', name: 'Sam Ortiz', roles: ['submitter'], domains: [],
@@ -369,6 +371,7 @@ export class FakeSubmissionApi {
       const from = sub.stage;
       if (req.transitionId === 'submit') {
         if (from !== 'draft') this.fail(config, 'WRONG_STAGE', 'This request has already been sent.');
+        if (this.submitRefusal) this.fail(config, this.submitRefusal.code as ErrorCode, this.submitRefusal.message);
         const c = viewComplete(this.def, 'round1', sub.answers);
         if (!c.complete) this.fail(config, 'REQUIREMENT_UNMET', 'Some questions still need an answer.', { blockedBy: c.missing.map((x) => x.message) });
         sub.stage = 'triage';

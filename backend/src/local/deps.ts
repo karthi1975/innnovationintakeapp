@@ -5,7 +5,10 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 import type { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { fileURLToPath } from 'node:url';
 import { SAMPLE_CHECK_ATTACHMENT_CONFIG } from '@intake/shared/api/attachments';
-import type { LlmClient } from '@intake/shared/ports/index';
+import type { EmbeddingClient, LlmClient, RequestIndexEntry } from '@intake/shared/ports/index';
+import { OpenAiEmbeddingClient } from '../adapters/openai/OpenAiEmbeddingClient.ts';
+import { TableRetrievalIndex } from '../adapters/table/repositories/TableRetrievalIndex.ts';
+import { EmbeddingFailureSwitch } from './faults/EmbeddingFailureSwitch.ts';
 import { DiskBlobStore } from './blob/DiskBlobStore.ts';
 import { createDocumentTextExtractor } from '../adapters/documents/index.ts';
 import { createDocumentClient, createDynamoClient } from '../adapters/dynamodb/client.ts';
@@ -69,6 +72,10 @@ export interface LocalRuntimeOptions {
   envFile?: string;
   /** The real client the AI switch wraps. Default: the University endpoint client. */
   inner?: LlmClient;
+  /** The real embedding client the failure switch wraps. Default: the University endpoint client. Tests pass a fake. */
+  innerEmbeddings?: EmbeddingClient;
+  /** Whether index jobs ask for vectors (the later `LOCAL_ITR_EMBED` switch decides). Default false: words-only entries, no embedding call. */
+  embed?: boolean;
 }
 
 export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOptions = {}): LocalRuntime {
@@ -119,6 +126,13 @@ export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOpti
     aiResponseFormat: openai.responseFormat,
     sponsors: new TableSponsorRepository(table, ids),
     settings: new TableSettingsRepository(table),
+    // Similar-request index (ADR-A7). The embedding client sits behind the failure switch (the existing AI control); with `embed`
+    // false (the default) it is never called.
+    retrieval: {
+      index: new TableRetrievalIndex<RequestIndexEntry>(table),
+      embeddings: new EmbeddingFailureSwitch({ inner: options.innerEmbeddings ?? new OpenAiEmbeddingClient({ secrets, baseUrl: openai.baseUrl }), controls }),
+      embed: options.embed ?? false,
+    },
   };
   queue.attach((message) => runAiJob(deps, message));
   return { deps, admin: createDynamoClient(settings), config, definitions, blobs, controls, scanner, queue, aiKeyFound: secrets.names().includes(KEY_SECRET_NAME) };

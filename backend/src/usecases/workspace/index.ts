@@ -4,5 +4,6 @@ export { confirmCarried } from './carried.ts';
 export { decideRouting, clearRouting, confirmRouting } from './routingChange.ts';
 export { undoLastStep, undoAvailability } from './undo.ts';
 export { raiseMisrouteFlag, resolveMisrouteFlag } from './misroute.ts';
+export { dismissKeptCheck, openKeptChecks } from './keptChecks.ts';
 export { getRoutingPreview, getWorkspaceView } from './view.ts';
 export type { WorkspaceDeps } from './deps.ts';

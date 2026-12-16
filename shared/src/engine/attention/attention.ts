@@ -31,7 +31,20 @@ export type AttentionSubject =
   | { kind: 'misrouteFlag'; status: 'open' | 'resolved'; domainLabel: string; assigneeOid?: string | undefined }
   /** Pending proposals are counted on the submission root, which already targets the BA. */
   | { kind: 'followUpProposals'; count: number }
+  /**
+   * Checks the requester kept when sending (ARCH-ai-assistance 2.2, `routing.checkKept`). `open` counts the ones the intake
+   * coordinator has not dismissed. The sentence names the first one when its question label and phrase are known.
+   */
+  | { kind: 'checkKept'; stageKind: 'draft' | 'active' | 'terminal'; open: number; first?: { questionLabel: string; phrase: string } | undefined }
   | { kind: 'definitionDraft'; dirty: boolean; typeLabel: string };
+
+/** The sentence the coordinator reads for one kept check. */
+export const keptCheckSentence = (questionLabel: string, phrase: string): string =>
+  `The requester kept \u201cNo\u201d for ${questionLabel} although the description mentions \u201c${phrase}\u201d`;
+
+/** The work-queue row for a request with open kept checks (the queue shows it whatever stage the request is in). */
+export const keptChecksQueueReason = (open: number): string =>
+  open === 1 ? 'The requester kept an answer the description may contradict' : `The requester kept ${open} answers the description may contradict`;
 
 const user = (oid: string): AttentionTarget => `USER#${oid}`;
 const role = (r: string): AttentionTarget => `ROLE#${r}`;
@@ -60,6 +73,11 @@ export function attention(s: AttentionSubject): AttentionResult | null {
     }
     case 'followUpProposals':
       return null;
+    case 'checkKept': {
+      if (s.stageKind !== 'active' || s.open <= 0) return null;
+      const label = s.first !== undefined && s.open === 1 ? keptCheckSentence(s.first.questionLabel, s.first.phrase) : `The requester kept ${s.open} answers the description may contradict`;
+      return { target: role('ba'), label };
+    }
     case 'definitionDraft':
       return s.dirty ? { target: role('admin'), label: `Unpublished changes to ${s.typeLabel}` } : null;
   }

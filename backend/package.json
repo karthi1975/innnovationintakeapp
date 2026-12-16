@@ -12,7 +12,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "ai:eval-routing": "tsx scripts/ai-eval-routing.ts",
+    "ai:eval-similar": "tsx scripts/ai-eval-similar.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1188.0",

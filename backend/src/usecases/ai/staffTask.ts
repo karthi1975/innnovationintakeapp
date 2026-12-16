@@ -4,7 +4,7 @@
 import type { RequestAiJobRequest, RequestAiJobResponse } from '@intake/shared/api/ai';
 import type { AiTaskConfig, AiTaskKind, Definition, DomainId, Rubric } from '@intake/shared/definitions/types';
 import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
-import type { AiJob } from '@intake/shared/ports/ai';
+import type { AiTaskJob } from '@intake/shared/ports/ai';
 import type { LlmRequest } from '@intake/shared/ports/index';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
@@ -97,7 +97,7 @@ export interface PreparedStaffTask {
 }
 
 /** Throws a plain Error when the job can no longer run (the worker records it as a failed job); the request was valid when queued. */
-export async function prepareStaffTask(deps: AiDeps, job: AiJob, ws: WorkflowSubmission, def: Definition): Promise<PreparedStaffTask> {
+export async function prepareStaffTask(deps: AiDeps, job: AiTaskJob, ws: WorkflowSubmission, def: Definition): Promise<PreparedStaffTask> {
   const config = staffConfig(def, job.task, job.domain);
   if (!config) throw new Error('task not available');
   // Queued while the request was in a stage that offers this help, landing after it moved on: no model call, no suggestions.

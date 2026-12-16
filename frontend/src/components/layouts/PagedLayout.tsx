@@ -20,6 +20,7 @@ import { AppButton } from '../common/index.ts';
 import { FieldEmphasisContext } from '../fields/AppFieldFrame.tsx';
 import { hasFreeText, PhiStatement, PhiStatementContext } from '../fields/PhiCaption.tsx';
 import { CheckPageRoutingContext } from '../routing/CheckPageRoutingContext.ts';
+import { holdReasonFor, RoutingReviewContext } from '../routing/RoutingReviewContext.ts';
 import { AppStepBar, type StepBarStep } from '../layout/AppStepBar.tsx';
 import { AppCheckAnswers } from '../renderer/AppCheckAnswers.tsx';
 import { AppErrorSummary } from '../renderer/AppErrorSummary.tsx';
@@ -40,6 +41,7 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
   const styles = useStyles();
   const uid = useId();
   const checkExtra = useContext(CheckPageRoutingContext);
+  const routingReview = useContext(RoutingReviewContext);
   const chunks = pagedChunks(ctx.questions, layout.chunkBy);
   const total = chunks.length;
   const controlled = ctx.page !== undefined;
@@ -194,6 +196,7 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
         <AppCheckAnswers
           rows={ctx.checkRows}
           missing={missing}
+          holdReason={holdReasonFor(routingReview) ?? checkExtra?.holdReason?.(ctx.answers)}
           phiWarning={ctx.phiWarning}
           headingRef={headingRef}
           onChange={changeAnswer}

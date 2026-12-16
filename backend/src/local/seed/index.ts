@@ -2,17 +2,20 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 
 // The seed runner: bootstraps the definitions, checks the personas, and (only into an empty store)
 // runs the scenario files. Safe to run on every start.
-import { bootstrapDefinitions, FRONT_DOOR_SEED, type BootstrapResult } from '../../usecases/admin/bootstrap.ts';
+import { rebuildIndex } from '../../usecases/retrieval/index.ts';
+import { bootstrapDefinitions, FRONT_DOOR_AI_SEED, FRONT_DOOR_SEED, type BootstrapResult } from '../../usecases/admin/bootstrap.ts';
 import type { HandlerDeps } from '../../http/types.ts';
 import type { SeedProfile } from '../config.ts';
 import { PERSONAS, type PersonaRecord } from '../personas.ts';
 import { frontDoorScenario } from './frontDoor/examples.ts';
+import { PAST_REQUESTS, pastRequestsScenario } from './frontDoor/pastRequests.ts';
 import type { SeedScenario } from './scenario.ts';
 import { ensureSampleDoors } from './sampleDoors.ts';
 import { ensureSampleDraft } from './sampleDraft.ts';
 import { deactivateSampleSponsor, ensureSampleSponsors } from './sampleSponsors.ts';
 import { PATH_SCENARIOS, SCENARIOS } from './scenarios/index.ts';
 import { SteppedClock } from './steppedClock.ts';
+import { IT_REQUEST_TYPE_ID } from '@intake/shared/definitions/seed/index';
 
 export interface SeedReport {
   /** True when the catalog was empty on entry, so scenarios ran. */
@@ -24,6 +27,10 @@ export interface SeedReport {
   sampleDraftCreated: boolean;
   /** True when this run published the sample IT-domain set-up as a new Innovation version (L05). */
   sampleSetup: boolean;
+  /** Front door only: how many past requests this run added (0 on a store that already held data). */
+  pastRequests?: number;
+  /** Front door only: how many requests the similar-request index holds after this run (absent when retrieval is not wired). */
+  indexed?: number;
 }
 
 /** Persona ids and oids must be unique, or two people would share a record. */
@@ -48,6 +55,8 @@ export interface SeedOptions {
    * the sample set-up and the sample draft are not used under it.
    */
   profile?: SeedProfile;
+  /** Front door only: publish the IT request with AI-suggested routing answers as version 1 (LOCAL_ITR_AI=on). Off by default. */
+  itrAi?: boolean;
 }
 
 export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenario[] = SCENARIOS, options: SeedOptions = {}): Promise<SeedReport> {
@@ -90,13 +99,24 @@ export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenari
 
 /** The front-door profile: one request type, the approved sample sponsors, and the six example requests. No deactivated sponsor, no sample draft, no sample set-up. */
 async function runFrontDoorSeed(deps: HandlerDeps, freshStore: boolean, options: SeedOptions): Promise<SeedReport> {
-  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore }, FRONT_DOOR_SEED);
+  const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore }, options.itrAi === true ? FRONT_DOOR_AI_SEED : FRONT_DOOR_SEED);
   const ran: string[] = [];
+  let pastRequests = 0;
   if (freshStore) {
     // The sponsors have a clock of their own, as in the classic seed, so the examples start at the date they were given.
     await ensureSampleSponsors(deps, new SteppedClock(options.clockStart));
     await frontDoorScenario.run({ deps, clock: new SteppedClock(options.clockStart), personas: PERSONAS });
     ran.push(frontDoorScenario.name);
+    // The made-up past requests come last, on a clock one calendar year earlier, so the examples' references (ITR-2026-0001...) do not move.
+    await pastRequestsScenario(options.clockStart).run({ deps, clock: new SteppedClock(options.clockStart), personas: PERSONAS });
+    pastRequests = PAST_REQUESTS.length;
   }
-  return { freshStore, bootstrap, personas: PERSONAS.length, scenarios: ran, sampleDraftCreated: false, sampleSetup: false };
+  // Words-only entries (no embedding call unless the composition root asks for vectors): the queued index jobs may still be running,
+  // so the entries are also written here, in one pass, and the result does not depend on the queue. Safe to repeat.
+  let indexed: number | undefined;
+  if (freshStore && deps.retrieval) {
+    const admin = PERSONAS.find((p) => p.id === 'ada-park')!.auth;
+    indexed = (await rebuildIndex(deps, admin, IT_REQUEST_TYPE_ID)).indexed;
+  }
+  return { freshStore, bootstrap, personas: PERSONAS.length, scenarios: ran, sampleDraftCreated: false, sampleSetup: false, pastRequests, ...(indexed !== undefined ? { indexed } : {}) };
 }

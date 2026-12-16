@@ -50,6 +50,12 @@ export const PERSONAS: readonly PersonaRecord[] = [
   person('ada-park', 'Ada Park', ['admin'], 'administrator', 'IT Services'),
 ];
 
+/**
+ * The made-up "past requester" who owns the past requests of the front-door seed (ARCH-ai-assistance 2.3, IR-A9). Not in
+ * `PERSONAS` and not in any picker: nobody signs in as this person, so every list of people and every walk-through stays as it was.
+ */
+export const PAST_REQUESTER: PersonaRecord = person('past-requester', 'Pat Rivers', ['submitter'], 'owns the past requests of the sample data; not offered at sign-in', 'Facilities');
+
 export function findPersona(id: string): PersonaRecord | undefined {
   return PERSONAS.find((p) => p.id === id);
 }

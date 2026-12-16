@@ -44,6 +44,21 @@ export interface Definition {
   doorRequirements?: DoorRequirement[];
   documentKinds?: DocumentKind[];
   doorProfiles?: DoorProfile[];
+  /** Retrieval corpora (ADR-A11): what may be indexed for similar requests, and who may retrieve it. Absent = no retrieval. */
+  retrieval?: { corpora: RetrievalCorpusConfig[] };
+}
+
+/** One corpus the retrieval layer may index (ADR-A11). Documents are a later step; the requests corpus comes first. */
+export interface RetrievalCorpusConfig {
+  /** 'requests', or e.g. 'docs.security-standards' later. */
+  id: string;
+  kind: 'requests' | 'documents';
+  /** requests: the indexed text questions. Lint: text type and passes `mayReachModel` (rule `retrieval-question-allowed`). */
+  questionIds?: QuestionId[];
+  /** documents: the published set (later). */
+  documentSetId?: string;
+  /** Who may retrieve from it. */
+  audience: 'staff' | { domains: DomainId[] };
 }
 
 // Closed registries: the string unions are derived from the arrays in registries.ts.
@@ -119,6 +134,27 @@ export interface Question {
   scope?: 'request' | 'door';
   /** Never placed in any AI prompt (D-58: names of people). */
   aiExcluded?: true;
+  /**
+   * Marks the question whose answer states the decision of a decided request (for example "Approved with conditions"). Staff see it as the
+   * outcome of a past request in "Similar requests". At most one per definition, and a single-choice question (lint `outcome-question-valid`).
+   * Absent everywhere = no outcome is shown.
+   */
+  decisionOutcome?: true;
+  /**
+   * How the `prefill` task treats this question (ADR-R10). Absent = today's behaviour.
+   * `whenNotStated`: the option id stored as the suggestion (with no quote, marked not stated) when the model returns null or its
+   * answer is dropped (not a listed option, no quote, quote not in the text). Must be one of this question's option ids.
+   * `hint`: examples added to this question's line in the prompt.
+   * `negativeOptions`: the options that do not route (answering one removes a domain). A suggestion of only these is kept only when its
+   * quote holds an explicit negation; otherwise it becomes the `whenNotStated` suggestion. Absent = for a yes / no / unsure single choice, `no`.
+   */
+  ai?: { whenNotStated?: OptionId; hint?: string; negativeOptions?: OptionId[] };
+  /**
+   * Cue phrases (ADR-A8, C2 Check before Send): words in the requester's own text that suggest the answer `suggests`
+   * (an option id of this question; for a yesNo question 'yes' or 'no'). Data only; a deterministic engine reads it.
+   * Lint: `suggests` must route a domain and some other answer must not (rule `cue-suggests-routing`). Absent = no cues.
+   */
+  cues?: { phrases: string[]; suggests: OptionId };
   /** Present iff type === 'table'. 1-6 columns. */
   columns?: TableColumn[];
 }
@@ -385,4 +421,16 @@ export interface AiTaskConfig {
   domains?: DomainId[];
   /** domainScore only (D-59): document kinds the score may read. Absent = none. */
   documentKindIds?: DocumentKindId[];
+  /** prefill only (ADR-R10): replaces the first line of the system prompt. Absent = the default line, so the prompt is unchanged. */
+  intro?: string;
+  /**
+   * prefill only (ADR-R10): the model call gets `attemptMs` per attempt and `retries` more attempts after a time-out, 429 or 5xx.
+   * The job ends by attemptMs * (retries + 1) + back-off + 1250 ms at the latest (62 s for 30 s and 1). Absent = the client default.
+   */
+  deadline?: { attemptMs: number; retries: number };
+  /**
+   * Retrieval for this task (ADR-A4): the corpus to draw past items from and how many (at most 3).
+   * Lint: never on a task whose roles include the submitter (rule `retrieval-task-not-submitter`).
+   */
+  retrieval?: { corpusId: string; maxItems: number };
 }

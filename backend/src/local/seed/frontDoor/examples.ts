@@ -5,6 +5,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 // records, so every example is in a state the app can really reach. Earlier answers are filled in, so the next step needs its
 // button and little typing. Everything is made up: no real people, systems or patients. Sponsors come from the approved sample list.
 import { DOMAIN_SETS, IT_REQUEST_TYPE_ID } from '@intake/shared/definitions/seed/index';
+import { answerChecks } from '@intake/shared/engine/checks/index';
 import type { AnswerValue, DomainId, Question } from '@intake/shared/definitions/types';
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { HandlerDeps } from '../../../http/types.ts';
@@ -42,7 +43,7 @@ const sponsor = (key: SampleSponsorKey): AnswerValue => sampleSponsorAnswer(key)
 
 // ── Part A and Part B answers ──
 
-interface PartA {
+export interface PartA {
   title: string;
   narrative: string;
   sponsor: SampleSponsorKey;
@@ -53,7 +54,7 @@ interface PartA {
   neededBy: string;
 }
 
-const partA = (a: PartA): Answers => ({
+export const partA = (a: PartA): Answers => ({
   'basics.ideaNarrative': a.narrative,
   'basics.title': a.title,
   'strat.sponsor': sponsor(a.sponsor),
@@ -64,7 +65,7 @@ const partA = (a: PartA): Answers => ({
   'basics.neededBy': a.neededBy,
 });
 
-const multi = (...selected: string[]): AnswerValue => ({ selected });
+export const multi = (...selected: string[]): AnswerValue => ({ selected });
 
 /** E1: the Part B answers still open when the example is left as a draft (Q4 to Q9), as the Director's example gives them. Sending routes 5 domains. */
 export const E1_FINISH_ANSWERS: Answers = {
@@ -265,7 +266,7 @@ export const E5_CONDITIONS = 'Pilot with one advising office first, and review t
 
 // ── The driver ──
 
-class ExampleDriver {
+export class ExampleDriver {
   readonly deps: HandlerDeps;
   constructor(private readonly ctx: SeedContext) {
     this.deps = { ...ctx.deps, clock: ctx.clock };
@@ -286,7 +287,7 @@ class ExampleDriver {
   }
 
   /** A new draft of the IT request, with these answers saved as its owner. */
-  async draft(owner: ExampleOwner, answers: Answers): Promise<string> {
+  async draft(owner: string, answers: Answers): Promise<string> {
     const who = this.person(owner);
     const created = await createDraft(this.deps, who, { typeId: IT_REQUEST_TYPE_ID });
     const id = created.audience === 'submitter' ? created.view.id : created.submission.id;
@@ -294,8 +295,11 @@ class ExampleDriver {
     return id;
   }
 
-  async send(owner: ExampleOwner, id: string): Promise<void> {
-    await runTransition(this.deps, this.person(owner), id, { transitionId: 'submit', expectedVersion: await this.version(id) });
+  async send(owner: string, id: string): Promise<void> {
+    // A seeded requester who meets a check before Send keeps their answer (IR-A15), so the example carries a kept check for the coordinator.
+    const def = (await this.deps.definitions.getPublished(IT_REQUEST_TYPE_ID))!;
+    const kept = answerChecks(def, (await this.deps.submissionReader.load(id))!.answers).map((c) => ({ questionId: c.questionId, phrase: c.phrase }));
+    await runTransition(this.deps, this.person(owner), id, { transitionId: 'submit', expectedVersion: await this.version(id), ...(kept.length > 0 ? { keptChecks: kept } : {}) });
   }
 
   /** One domain's reviewer answers the required questions of its set, up to `limit` of them, and they are published. */

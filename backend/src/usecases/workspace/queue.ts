@@ -2,10 +2,11 @@
 // the stage index per page; "assigned to me" is applied to the projected assignee, never by scanning.
 import type { QueueItem, QueueQuery, QueueResponse } from '@intake/shared/api/workspace';
 import type { Stage } from '@intake/shared/definitions/types';
-import { attention } from '@intake/shared/engine/attention/index';
+import { attention, keptChecksQueueReason } from '@intake/shared/engine/attention/index';
 import type { AuthContext, SubmissionSummary } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import type { WorkspaceDeps } from './deps.ts';
+import { openKeptCount } from './keptChecks.ts';
 
 const DEFAULT_LIMIT = 50;
 /** One request for "assigned to me" reads at most this many index pages before returning what it has. */
@@ -13,7 +14,9 @@ const MAX_FETCHES = 10;
 const DAY_MS = 86_400_000;
 
 /** In words, why this request is in the BA's queue now. Derived from the attention engine for BA-owned stages. */
-function attentionReason(stage: Stage, item: SubmissionSummary, actor: AuthContext): string {
+function attentionReason(stage: Stage, item: SubmissionSummary, actor: AuthContext, openKept = 0): string {
+  // An open kept check (ARCH-ai-assistance 2.2) is the coordinator's to look at in any active stage, with the domains or not.
+  if (stage.kind === 'active' && openKept > 0) return keptChecksQueueReason(openKept);
   if (stage.kind === 'terminal') return 'Nothing is waiting';
   if (stage.owner === 'submitter') return 'Waiting for the person who submitted it';
   if (stage.owner === 'routedDomains') return 'Waiting for the domain reviewers';
@@ -45,6 +48,19 @@ export async function listQueue(deps: WorkspaceDeps, actor: AuthContext, typeId:
 
   const total = await deps.submissionReader.countByStage(typeId, stageId, mineOnly ? { assigneeOid: actor.oid } : {});
 
+  // Open kept checks live on the request itself (the index projection carries no such field), so they are read only for a
+  // definition that has check cues and only for the rows of this page of an active stage.
+  const openKept = new Map<string, number>();
+  if (stage.kind === 'active' && def.questions.some((q) => q.cues !== undefined)) {
+    await Promise.all(
+      items.map(async (s) => {
+        const agg = await deps.submissionReader.load(s.id);
+        const n = agg === null ? 0 : openKeptCount(agg.extra);
+        if (n > 0) openKept.set(s.id, n);
+      }),
+    );
+  }
+
   const now = Date.parse(deps.clock.now());
   const rows = items.map((s): QueueItem => {
     const assignee = s.assigneeName !== undefined ? { ...(s.assigneeOid !== undefined ? { oid: s.assigneeOid } : {}), name: s.assigneeName } : undefined;
@@ -61,7 +77,7 @@ export async function listQueue(deps: WorkspaceDeps, actor: AuthContext, typeId:
       ageDays: Math.max(0, Math.floor((now - Date.parse(s.stageEnteredAt)) / DAY_MS)),
       updatedAt: s.updatedAt,
       version: s.version,
-      attentionReason: attentionReason(stage, s, actor),
+      attentionReason: attentionReason(stage, s, actor, openKept.get(s.id) ?? 0),
       routedDomains: s.finalDomains,
     };
   });

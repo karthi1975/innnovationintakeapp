@@ -10,6 +10,7 @@ import {
   PUBLISH_ON_SEED,
   IT_REQUEST_TYPE,
   IT_REQUEST_DEFINITION,
+  IT_REQUEST_AI_DEFINITION,
 } from '@intake/shared/definitions/seed/index';
 import type { Definition, RequestType, TypeId } from '@intake/shared/definitions/types';
 import { runRoutingExamples } from '@intake/shared/engine/routing/examples';
@@ -48,6 +49,12 @@ export const DEFAULT_SEED: BootstrapSeed = {
 export const FRONT_DOOR_SEED: BootstrapSeed = {
   catalog: [IT_REQUEST_TYPE],
   definitions: { [IT_REQUEST_DEFINITION.typeId]: IT_REQUEST_DEFINITION },
+};
+
+/** The front door with AI-suggested routing answers on (IR-12): the same type, version 1 being the variant. Used only when LOCAL_ITR_AI=on. */
+export const FRONT_DOOR_AI_SEED: BootstrapSeed = {
+  catalog: [IT_REQUEST_TYPE],
+  definitions: { [IT_REQUEST_AI_DEFINITION.typeId]: IT_REQUEST_AI_DEFINITION },
 };
 
 export interface BootstrapResult {

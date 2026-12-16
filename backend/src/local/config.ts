@@ -11,6 +11,10 @@ const SEED_PROFILES: readonly SeedProfile[] = ['frontDoor', 'classic'];
 export interface LocalConfig {
   /** The seed profile for `prepare` and `reset`; `frontDoor` unless `LOCAL_SEED_PROFILE=classic`. */
   seedProfile: SeedProfile;
+  /** `LOCAL_ITR_AI=on`: the next reset publishes the IT request with AI-suggested routing answers (IR-12). Off by default. */
+  itrAi: boolean;
+  /** `LOCAL_ITR_EMBED=on`: index jobs ask the embedding endpoint for a vector (ARCH-ai-assistance 2.3). Off by default: words-only entries, no embedding call. */
+  itrEmbed: boolean;
   dynamoEndpoint: string;
   dynamoAllowed: AllowedEndpoint;
   stage: string;
@@ -36,6 +40,14 @@ export function loadLocalConfig(env: NodeJS.ProcessEnv = process.env): LocalConf
     throw new Error(`LOCAL_SEED_PROFILE must be frontDoor or classic. "${profile}" is not one of them.`);
   }
   const seedProfile: SeedProfile = profile === 'classic' ? 'classic' : 'frontDoor';
+  const itrAi = env['LOCAL_ITR_AI'];
+  if (itrAi !== undefined && itrAi !== '' && itrAi !== 'on' && itrAi !== 'off') {
+    throw new Error(`LOCAL_ITR_AI must be on or off. "${itrAi}" is not one of them.`);
+  }
+  const itrEmbed = env['LOCAL_ITR_EMBED'];
+  if (itrEmbed !== undefined && itrEmbed !== '' && itrEmbed !== 'on' && itrEmbed !== 'off') {
+    throw new Error(`LOCAL_ITR_EMBED must be on or off. "${itrEmbed}" is not one of them.`);
+  }
   const blobRoot = env['LOCAL_BLOB_ROOT'];
-  return { seedProfile, dynamoEndpoint, dynamoAllowed: allowed, stage, table: tableName(stage), host: '127.0.0.1', port, ...(blobRoot !== undefined && blobRoot !== '' ? { blobRoot } : {}) };
+  return { seedProfile, itrAi: itrAi === 'on', itrEmbed: itrEmbed === 'on', dynamoEndpoint, dynamoAllowed: allowed, stage, table: tableName(stage), host: '127.0.0.1', port, ...(blobRoot !== undefined && blobRoot !== '' ? { blobRoot } : {}) };
 }

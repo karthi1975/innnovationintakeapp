@@ -7,12 +7,13 @@
  * Perceptibility (save status in words), Learned helplessness (every failure has a next step).
  */
 import { makeStyles } from '@fluentui/react-components';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Definition } from '@intake/shared/definitions/types';
 import { effectiveAnswers } from '@intake/shared/engine/answers/index';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
-import { checkPageRoutingFor, CheckPageRoutingContext, summarizeRouting, type RoutingPreviewDefinition } from '../../components/routing/index.ts';
+import { AnswerChecksContext, AppRoutingSuggestions, checkKey, checkPageRoutingFor, checksNow, CheckPageRoutingContext, reviewQuestionIds, summarizeRouting, type AnswerChecksState, type RoutingPreviewDefinition } from '../../components/routing/index.ts';
+import { REVIEW_NARRATIVE_QUESTION_ID } from '../../components/routing/RoutingReviewContext.ts';
 import { AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { SponsorFactsContext, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
@@ -22,6 +23,7 @@ import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
 import type { SubmitterSubmissionResponse, TransitionResponse } from '@intake/shared/api/submissions';
+import type { KeptCheck } from '../../services/submissionService.ts';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { density } from '../../theme/density.ts';
 
@@ -93,7 +95,23 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   }, [stepInAddress, start, setSearch]);
 
   const preview = useMemo(() => (stage === 'draft' ? routingPreviewOf(definition) : undefined), [stage, definition]);
-  const checkRouting = useMemo(() => (preview ? checkPageRoutingFor(preview) : null), [preview]);
+  const reviewIds = useMemo(() => (offersAi && stage === 'draft' ? reviewQuestionIds(definition) : new Set<string>()), [offersAi, stage, definition]);
+  // The checks the person kept (C2). Kept is by question and phrase; a check that no longer applies is simply not matched.
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const keep = useCallback((c: Parameters<AnswerChecksState['keep']>[0]) => setKept((k) => new Set(k).add(checkKey(c))), []);
+  const undo = useCallback((c: Parameters<AnswerChecksState['undo']>[0]) => setKept((k) => {
+    const next = new Set(k);
+    next.delete(checkKey(c));
+    return next;
+  }), []);
+  const checksState = useMemo<AnswerChecksState | null>(() => (preview ? { questions: preview, kept, keep, undo } : null), [preview, kept, keep, undo]);
+  const checkRouting = useMemo(() => (preview ? checkPageRoutingFor(preview, { questions: preview, kept }) : null), [preview, kept]);
+  /** The kept checks that still apply to these answers, in the shape the server takes with Send. */
+  const keptChecksFor = useCallback(
+    (answers: Parameters<typeof checksNow>[1]): KeptCheck[] =>
+      preview ? checksNow(preview, answers).filter((c) => kept.has(checkKey(c))).map((c) => ({ questionId: c.questionId, phrase: c.phrase })) : [],
+    [preview, kept],
+  );
 
   if (!editable) {
     return (
@@ -112,12 +130,23 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
     const data = summarizeRouting(preview, effectiveAnswers(preview, answersOf(sent.view.answers)));
     return [...data.needed, ...data.toCheck, ...data.alsoNeeded].map((l) => l.label);
   };
-  const aiEntry = offersAi && view?.layout.kind === 'paged' && view.layout.aiEntry === 'freeText';
+  // Routing questions (`ai.whenNotStated`) take their AI suggestions in the "Review what we understood" block, one at a time,
+  // and never through the one-screen "describe it" page, which would accept them all at once. The definition decides, not the type.
+  const reviewing = reviewIds.size > 0;
+  const aiEntry = offersAi && !reviewing && view?.layout.kind === 'paged' && view.layout.aiEntry === 'freeText';
+  // The block sits on the description's page and from the first routing question on (and on the check page), not between.
+  const firstReviewId = view?.questionIds.find((q) => reviewIds.has(q));
+  const answersNow = answersOf(submission.view.answers);
+  const showReview =
+    reviewing &&
+    (page === pageOfQuestion(definition, ROUND1, answersNow, REVIEW_NARRATIVE_QUESTION_ID) ||
+      (firstReviewId !== undefined && page >= pageOfQuestion(definition, ROUND1, answersNow, firstReviewId)));
 
   return (
     <>
       <SponsorFactsContext.Provider value={sponsorFacts}>
       <CheckPageRoutingContext.Provider value={checkRouting}>
+      <AnswerChecksContext.Provider value={checksState}>
       <SubmissionForm
         submission={submission}
         definition={definition}
@@ -131,15 +160,18 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
         modeSwitch={drafting && aiEntry ? { label: 'Describe it and let AI draft the answers instead', to: `/submissions/${id}/describe` } : undefined}
         finish={
           drafting
-            ? { kind: 'transition', transitionId: 'submit', label: 'Send to the intake team', onDone: (res) => {
+            ? { kind: 'transition', transitionId: 'submit', label: 'Send to the intake team', keptChecks: keptChecksFor, onDone: (res) => {
                   const routedTo = routedNames(res);
                   void navigate(`/submissions/${res.submission.audience === 'submitter' ? res.submission.view.id : id}/sent`, routedTo ? { state: { routedTo } } : undefined);
                 } }
             : { kind: 'return', label: 'Done, back to the questions', onDone: () => void navigate(`/submissions/${id}/respond`) }
         }
         suggestions={suggestions.data ?? []}
+        reviewQuestionIds={reviewing ? reviewIds : undefined}
+        intro={showReview ? <AppRoutingSuggestions /> : undefined}
         onDecide={(input) => decide.mutateAsync(input)}
       />
+      </AnswerChecksContext.Provider>
       </CheckPageRoutingContext.Provider>
       </SponsorFactsContext.Provider>
       <div className={styles.files}>

@@ -7,3 +7,12 @@ export type { RoutingPreviewDefinition, RoutingSummaryData } from './summarizeRo
 export { CheckPageRoutingContext } from './CheckPageRoutingContext.ts';
 export type { CheckPageRouting } from './CheckPageRoutingContext.ts';
 export { checkPageRoutingFor } from './checkPageRouting.tsx';
+export { AppRoutingSuggestions } from './AppRoutingSuggestions.tsx';
+export { holdReasonFor, reviewQuestionIds, RoutingReviewContext } from './RoutingReviewContext.ts';
+export type { RoutingReview, RoutingReviewItem } from './RoutingReviewContext.ts';
+export { AppAnswerChecks } from './AppAnswerChecks.tsx';
+export type { AppAnswerChecksProps } from './AppAnswerChecks.tsx';
+export { AnswerChecksContext, checkKey, checksNow } from './CheckPageRoutingContext.ts';
+export type { AnswerChecksState } from './CheckPageRoutingContext.ts';
+export { AppKeptChecks, keptCheckLine } from './AppKeptChecks.tsx';
+export type { AppKeptChecksProps } from './AppKeptChecks.tsx';

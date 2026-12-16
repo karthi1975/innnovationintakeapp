@@ -421,3 +421,46 @@ describe('workflow', () => {
     expect(r.submission.domainReviews).toEqual([]);
   });
 });
+
+describe('similar past requests and cue phrases (IR-A9)', () => {
+  it('indexes the five text questions for staff only, and never the sponsor', () => {
+    expect(def.retrieval).toEqual({
+      corpora: [{ id: 'requests', kind: 'requests', questionIds: ['basics.title', 'strat.problem', 'basics.ideaNarrative', 'basics.beneficiaries', 'basics.expectedOutcome'], audience: 'staff' }],
+    });
+    expect(def.retrieval!.corpora[0]!.questionIds).not.toContain('strat.sponsor');
+  });
+
+  it('puts cues on three routing questions, each phrase made of words of the caption or label, none a single word, suggesting yes', () => {
+    const withCues = def.questions.filter((q) => q.cues !== undefined);
+    expect(withCues.map((q) => q.id)).toEqual([ROUTE.agreement, ROUTE.nonPublicData, ROUTE.usesAI]);
+    for (const q of withCues) {
+      expect(q.cues!.suggests).toBe('yes');
+      // Every word of every phrase is a word of the question's own caption or label, and no phrase is a single word (D-75).
+      const visible = `${q.caption ?? ''} ${q.label}`.toLowerCase();
+      for (const phrase of q.cues!.phrases) {
+        const words = phrase.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w !== '');
+        expect(words.length, `${q.id}: ${phrase}`).toBeGreaterThanOrEqual(2);
+        for (const w of words) expect(visible, `${q.id}: ${phrase} / ${w}`).toContain(w);
+      }
+    }
+    expect(question(ROUTE.nonPublicData)!.cues!.phrases).toEqual(['patient data', 'employee data', 'student data', 'financial data', 'research data', 'confidential business data']);
+    expect(question(ROUTE.newDesign)?.cues).toBeUndefined();
+    expect(question(ROUTE.universityHosted)?.cues).toBeUndefined();
+  });
+
+  it('is otherwise the definition as before: removing the two additions leaves no other change', () => {
+    const before = structuredClone(def) as Definition;
+    delete before.retrieval;
+    for (const q of before.questions) delete q.cues;
+    expect(before.questions.length).toBe(def.questions.length);
+    expect(Object.keys(before).sort()).toEqual(['aiTasks', 'doorRequirements', 'domains', 'questions', 'rubrics', 'routing', 'sections', 'typeId', 'version', 'views', 'workflow'].sort());
+    expect(before.aiTasks).toEqual([]);
+    expect(before.version).toBe(1);
+    expect(before.views.find((v) => v.id === 'round1')?.questionIds).toHaveLength(24);
+  });
+
+  it('marks the governance decision question, and only it, as the outcome', () => {
+    expect(def.questions.filter((q) => q.decisionOutcome === true).map((q) => q.id)).toEqual(['gov.decision']);
+    expect(question('gov.body')?.decisionOutcome).toBeUndefined();
+  });
+});

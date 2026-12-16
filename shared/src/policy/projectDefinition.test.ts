@@ -94,6 +94,19 @@ describe('projectDefinitionForSubmitter: routing the requester sees', () => {
     for (const q of itDef.questions) expect(q, q.id).not.toHaveProperty('source');
   });
 
+  it('a requester\'s copy keeps each question\'s cues and ai.negativeOptions, so the check page can run in the browser (C2)', () => {
+    const withNeg = structuredClone(IT);
+    const q = withNeg.questions.find((x) => x.id === 'route.usesAI')!;
+    q.ai = { negativeOptions: ['no', 'unsure'] };
+    const mine = projectDefinitionForSubmitter(withNeg);
+    const cued = IT.questions.filter((x) => x.cues !== undefined);
+    expect(cued.length).toBeGreaterThan(0);
+    for (const c of cued) expect(mine.questions.find((x) => x.id === c.id)?.cues, c.id).toEqual(c.cues);
+    expect(mine.questions.find((x) => x.id === 'route.usesAI')?.ai?.negativeOptions).toEqual(['no', 'unsure']);
+    // Innovation has none, and gains none.
+    expect(submitterDef.questions.some((x) => 'cues' in x)).toBe(false);
+  });
+
   it('every question or fact a routing rule reads is one the requester answers, or a derived fact', () => {
     const refs = [...JSON.stringify(IT.routing.rules.map((r) => (r.mode === 'computed' ? r.when : r.factIds))).matchAll(/"answer":"([^"]+)"/g)].map((m) => m[1]!);
     expect(refs.length).toBeGreaterThan(5);

@@ -55,6 +55,12 @@ export const LINT_RULES = {
   'short-label-missing': { severity: 'warning', summary: 'A question on a page of its own has a long label and no short label for the step bar.' },
   'question-not-in-view': { severity: 'warning', summary: 'A question appears in no view, so nobody can answer it.' },
   'sample-rubric': { severity: 'warning', summary: 'A sample rubric is disabled in deployed stages.' },
+  // retrieval and cues (ARCH-ai-assistance section 4.1)
+  'retrieval-question-allowed': { severity: 'error', summary: 'A retrieval corpus indexes a question that is not a text question, or one that must never reach an AI model.' },
+  'retrieval-task-not-submitter': { severity: 'error', summary: 'An AI task that a requester can run draws on retrieval, which could show them another person\'s request.' },
+  'outcome-question-valid': { severity: 'error', summary: 'The question marked as the decision outcome is not a single-choice question, or more than one question is marked.' },
+  'cue-suggests-routing': { severity: 'error', summary: 'A cue phrase suggests an answer that does not route a domain, or no other answer is left to check.' },
+  'cue-phrase-too-short': { severity: 'error', summary: 'A cue phrase is a single word, which fires too often. A cue phrase needs at least two words.' },
   // door requirements (ARCH-door-requirements section 9)
   'door-setting-undecided': { severity: 'error', summary: 'An active IT domain requirement still has a setting that has not been decided.' },
   'door-unknown-reference': { severity: 'error', summary: 'An IT domain requirement refers to a domain, view, stage, transition, document kind or question that does not exist.' },

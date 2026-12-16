@@ -58,6 +58,12 @@ export interface TransitionAction {
   reason: 'none' | 'optional' | 'required';
   /** Slip-guard text from the definition. */
   confirm?: string;
+  /**
+   * On the `submit` step only, and only when the definition has check cues: how many "check before Send" checks the saved answers
+   * raise now. `allowed` stays true because the server cannot know which of them the requester will keep; the step answers
+   * `CHECKS_UNANSWERED` (409) until each one is listed in `keptChecks` or its answer is changed. Absent when there are none.
+   */
+  pendingChecks?: number;
 }
 
 interface SubmissionResponseBase {
@@ -173,6 +179,12 @@ export interface TransitionRequest {
    * "DEC", "EAC", ...). Required then (400 otherwise). It is stored as that question's answer.
    */
   governanceBodyId?: string | undefined;
+  /**
+   * `submit` only, for a definition whose questions carry `cues` (ARCH-ai-assistance 2.2): the checks before Send the requester
+   * chose to keep as they are ("No is right"). The server recomputes the checks from the saved answers; every check still present
+   * must be listed here, or the step is refused with 409 `CHECKS_UNANSWERED`. A check that no longer exists is ignored.
+   */
+  keptChecks?: { questionId: string; phrase: string }[] | undefined;
 }
 
 export interface TransitionResponse {

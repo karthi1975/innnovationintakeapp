@@ -7,7 +7,7 @@ import { makeAggregate } from '../helpers/aggregates.ts';
 import type { TestRuntime } from '../helpers/deps.ts';
 import { SWEEP_PEOPLE, type Fixtures } from './routeSweep.ts';
 
-type Kind = 'carried' | 'assign' | 'flag' | 'ready' | 'decide' | 'clear';
+type Kind = 'carried' | 'assign' | 'flag' | 'ready' | 'decide' | 'clear' | 'kept';
 export type WorkspaceSweepWorld = Partial<Record<Persona, Record<Kind, string>>> & { flagIds: Partial<Record<Persona, string>> };
 
 const STAFF = ['ba', 'admin'] as const;
@@ -31,8 +31,9 @@ export async function workspaceSweepSetup(rt: TestRuntime): Promise<WorkspaceSwe
     const copy = (over: Partial<SubmissionAggregate>): SubmissionAggregate => base({ stage: 'assessment', previousStage: 'triage', answers: ready.answers, extra: ready.extra, ...over });
     const decideRec = copy({});
     const clearRec = copy({ extra: { ...ready.extra, overrides: { security: { routed: false, reason: 'Covered.', by: persona, at: '2026-01-05T09:00:00.000Z' } } } });
-    for (const a of [carried, assign, flag, ready, decideRec, clearRec]) await rt.deps.submissionWriter.create(a, []);
-    world[persona] = { carried: carried.id, assign: assign.id, flag: flag.id, ready: ready.id, decide: decideRec.id, clear: clearRec.id };
+    const kept = copy({ extra: { ...ready.extra, routing: { results: [], computedAt: '2026-01-05T09:00:00.000Z', checkKept: [{ questionId: 'route.usesAI', phrase: 'a made-up phrase', answer: 'no', at: '2026-01-05T09:00:00.000Z' }] } } });
+    for (const a of [carried, assign, flag, ready, decideRec, clearRec, kept]) await rt.deps.submissionWriter.create(a, []);
+    world[persona] = { carried: carried.id, assign: assign.id, flag: flag.id, ready: ready.id, decide: decideRec.id, clear: clearRec.id, kept: kept.id };
     const saved = await rt.deps.submissionWriter.putFlag(
       flag.id,
       { flag: { id: `FLAG${persona}00000000000000000001`, domain: 'security', reason: 'Not ours.', by: { oid: 'x', name: 'Rev' }, at: '2026-01-05T09:00:00.000Z', status: 'open', version: 0 }, expectedVersion: null },
@@ -57,5 +58,6 @@ export const workspaceFixtures: Fixtures<WorkspaceSweepWorld> = {
   'workspace.routingDecide': (p, w) => ({ pathParameters: { id: rec(w, p, 'decide'), domain: 'security' }, body: json({ kind: 'override', routed: true, reason: 'Because.', expectedVersion: 1 }) }),
   'workspace.routingClear': (p, w) => ({ pathParameters: { id: rec(w, p, 'clear'), domain: 'security' }, body: json({ kind: 'override', reason: 'Because.', expectedVersion: 1 }) }),
   'workspace.undo': (p, w) => ({ pathParameters: { id: rec(w, p, 'ready') }, body: json({ reason: 'Because.', expectedVersion: 1 }) }),
+  'workspace.dismissKeptCheck': (p, w) => ({ pathParameters: { id: rec(w, p, 'kept'), questionId: 'route.usesAI' } }),
   'workspace.resolveFlag': (p, w) => ({ pathParameters: { id: rec(w, p, 'flag'), fid: w.flagIds[p] ?? w.flagIds.ba! }, body: json({ resolution: 'keep', reason: 'Still needed.', expectedVersion: 1 }) }),
 };

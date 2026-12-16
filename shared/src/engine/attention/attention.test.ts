@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attention, attentionTarget, type AttentionSubject } from './index.ts';
+import { attention, attentionTarget, keptCheckSentence, type AttentionSubject } from './index.ts';
 
 type Row = [string, AttentionSubject, string | null, string?];
 
@@ -52,5 +52,19 @@ describe('attention targets (ARCH Attention list)', () => {
 
   it('a domain with a colon-free id round-trips into the role key', () => {
     expect(attentionTarget({ kind: 'domainReview', domain: 'projectManagement', domainLabel: 'PM', status: 'awaiting' })).toBe('ROLE#domain:projectManagement');
+  });
+});
+
+describe('checks the requester kept (ARCH-ai-assistance 2.2)', () => {
+  it('waits on the intake coordinator role, with the sentence naming the question and the phrase', () => {
+    const a = attention({ kind: 'checkKept', stageKind: 'active', open: 1, first: { questionLabel: '\u201cWill it use AI?\u201d', phrase: 'machine learning' } });
+    expect(a).toEqual({ target: 'ROLE#ba', label: 'The requester kept \u201cNo\u201d for \u201cWill it use AI?\u201d although the description mentions \u201cmachine learning\u201d' });
+    expect(keptCheckSentence('X', 'y')).toBe('The requester kept \u201cNo\u201d for X although the description mentions \u201cy\u201d');
+  });
+  it('says how many when more than one is open, and nothing when all are dismissed or the request is closed', () => {
+    expect(attention({ kind: 'checkKept', stageKind: 'active', open: 2 })?.label).toBe('The requester kept 2 answers the description may contradict');
+    expect(attention({ kind: 'checkKept', stageKind: 'active', open: 0 })).toBeNull();
+    expect(attention({ kind: 'checkKept', stageKind: 'terminal', open: 1 })).toBeNull();
+    expect(attention({ kind: 'checkKept', stageKind: 'draft', open: 1 })).toBeNull();
   });
 });

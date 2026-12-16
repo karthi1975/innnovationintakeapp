@@ -171,6 +171,8 @@ const PART_A_AND_B: Question[] = [
     shortLabel: 'New or changed agreement',
     caption: 'Examples: contract, license, subscription, terms of use, data-use agreement, business associate agreement, or memorandum of understanding.',
     help: `Why we ask: agreements are reviewed by Legal. ${UNSURE_HELP}`,
+    // Cue phrases are copied word for word from the caption above, and none is a single word (D-75) (ARCH-ai-assistance §2.2).
+    cues: { phrases: ['terms of use', 'data-use agreement', 'business associate agreement', 'memorandum of understanding'], suggests: 'yes' },
   }),
   choice(ROUTE.agreementOutsideScope, 'routeServices', 'services', {
     label: 'Is the request outside the scope of an existing, approved IT service?',
@@ -190,6 +192,11 @@ const PART_A_AND_B: Question[] = [
     shortLabel: 'Nonpublic data',
     caption: 'Examples: patient, employee, student, financial, research, or confidential business data.',
     help: `Why we ask: nonpublic data is reviewed by the Data team. ${UNSURE_HELP}`,
+    // Two-word phrases made from the caption's own words (D-75): a single word such as "student" fires too often.
+    cues: {
+      phrases: ['patient data', 'employee data', 'student data', 'financial data', 'research data', 'confidential business data'],
+      suggests: 'yes',
+    },
   }),
   {
     id: 'basics.involvesPHI',
@@ -267,6 +274,11 @@ const PART_A_AND_B: Question[] = [
     shortLabel: 'Artificial intelligence',
     caption: 'Examples: generative AI, chatbots, copilots, predictive models, automated recommendations, image recognition, or natural-language processing.',
     help: `Why we ask: AI is reviewed by the AI team. ${UNSURE_HELP}`,
+    // The caption's examples, plus the two terms of the label.
+    cues: {
+      phrases: ['generative AI', 'predictive models', 'automated recommendations', 'image recognition', 'natural-language processing', 'artificial intelligence', 'machine learning'],
+      suggests: 'yes',
+    },
   }),
   {
     id: 'basics.aiPurpose',
@@ -309,7 +321,9 @@ const INFO_RESPONSE: Question = {
 export const IT_REQUEST_QUESTIONS: Question[] = [
   ...PART_A_AND_B,
   INFO_RESPONSE,
-  ...structuredClone(GOVERNANCE_QUESTIONS),
+  // `gov.decision` is marked `decisionOutcome`: staff read it as the outcome of a decided request; the body question (DEC, EAC, ...) is not.
+  // Marked here, not in the shared governance questions, so every other type stays exactly as it was.
+  ...structuredClone(GOVERNANCE_QUESTIONS).map((q) => (q.id === 'gov.decision' ? { ...q, decisionOutcome: true as const } : q)),
   ...DOOR_QUESTIONS,
 ];
 
@@ -383,6 +397,9 @@ function itRequestWorkflow(): WorkflowDefinition {
 
 export const IT_REQUEST_WORKFLOW: WorkflowDefinition = itRequestWorkflow();
 
+/** The text questions whose answers are indexed for similar-request search. */
+export const IT_REQUEST_INDEXED_QUESTIONS: readonly string[] = ['basics.title', 'strat.problem', 'basics.ideaNarrative', 'basics.beneficiaries', 'basics.expectedOutcome'];
+
 export const IT_REQUEST_DEFINITION: Definition = {
   typeId: IT_REQUEST_TYPE_ID,
   version: 1,
@@ -395,4 +412,6 @@ export const IT_REQUEST_DEFINITION: Definition = {
   rubrics: [],
   aiTasks: [],
   doorRequirements: DOOR_REQUIREMENTS,
+  // Similar past requests, for staff only (ARCH-ai-assistance §2.0.3, §2.3). Not indexed: the sponsor, people, attachments, door answers.
+  retrieval: { corpora: [{ id: 'requests', kind: 'requests', questionIds: [...IT_REQUEST_INDEXED_QUESTIONS], audience: 'staff' }] },
 };

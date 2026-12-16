@@ -29,7 +29,8 @@ import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
 import type { FormDefinition } from '../../components/renderer/types.ts';
 import { AppAnswerList, AppCarriedForward, AppPanel, AppReasonDialog, AppWorkspaceSteps } from '../../components/reviewer/index.ts';
-import { AppRoutingPanel } from '../../components/routing/index.ts';
+import { AppKeptChecks, AppRoutingPanel } from '../../components/routing/index.ts';
+import { AppSimilarRequests, retrievalApplies } from '../../components/similar/index.ts';
 import { SaveProblems } from '../../components/submission/SaveProblems.tsx';
 import { MoveVersionDialog } from '../../components/admin/MoveVersionDialog.tsx';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
@@ -92,6 +93,10 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
   const [notPublished, setNotPublished] = useState<string | null>(null);
   const [tab, setTab] = useState('work');
+  // Kept checks: asking the routing panel to open its "Add" dialog, and where focus goes when there is nothing to open.
+  const [addRequest, setAddRequest] = useState<{ domain: string; token: number } | null>(null);
+  const [dismissedNote, setDismissedNote] = useState<string | null>(null);
+  const routingRef = useRef<HTMLDivElement>(null);
   const doors = useDoorsOverview(id);
   const types = useTypes();
   // Sample data: a request run under a sample rubric. Its PDFs say "Sample" in words.
@@ -322,6 +327,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
       </div>
 
       <div role="status" aria-live="polite">
+        {dismissedNote ? <span className={styles.muted}>{dismissedNote}</span> : null}
         {notPublished ? (
           <AppMessageBar intent="warning" title="Not published">
             {notPublished}
@@ -458,7 +464,23 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
             describeError={describeError}
             onDirectError={(error) => setProblem(classify(error))}
           />
+          <AppKeptChecks
+            checks={view.keptChecks ?? []}
+            canChangeRouting={routing.canChange}
+            onAdd={(domain) => setAddRequest((a) => ({ domain, token: (a?.token ?? 0) + 1 }))}
+            onChangeRouting={() => routingRef.current?.focus()}
+            describeError={describeError}
+            onDismiss={async (questionId) => {
+              const label = view.keptChecks?.find((k) => k.questionId === questionId)?.questionLabel ?? 'the answer';
+              await actions.dismissKeptCheck.mutateAsync(questionId);
+              setDismissedNote(`Dismissed: the check for \u201c${label}\u201d.`);
+              // The line is gone, and so may be the whole panel: keep keyboard focus in a stable place beside it.
+              routingRef.current?.focus();
+            }}
+          />
+          <div ref={routingRef} tabIndex={-1}>
           <AppRoutingPanel
+            addRequest={addRequest}
             routing={routing}
             requestName={requestName}
             flaggedDomains={new Set(openFlags.map((f) => f.domain))}
@@ -478,6 +500,8 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
               auto.setVersion(res.version);
             }}
           />
+          </div>
+          {retrievalApplies(definition) ? <AppSimilarRequests submissionId={id} /> : null}
           <AppPanel title="What the submitter said">
             <AppAnswerList questions={submitterQuestions} answers={record.answers} empty="The submitter has not answered anything." />
           </AppPanel>

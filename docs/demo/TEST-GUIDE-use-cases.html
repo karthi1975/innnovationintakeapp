@@ -40,12 +40,13 @@
 <h1>IT request intake: test guide</h1>
 <p class="small">Local test build. Updated 2026-12-15.</p>
 
-<p>This version has one request type, the &ldquo;IT request&rdquo;. A requester answers a few basic questions and nine routing questions. Fixed rules then pick the IT domains that must review the request, and each domain&rsquo;s team answers a short set of questions and signs off. This guide walks through that flow in the running local app. All people and requests are made up. There is no AI in this version.</p>
+<p>This version has one request type, the &ldquo;IT request&rdquo;. A requester answers a few basic questions and nine routing questions. Fixed rules then pick the IT domains that must review the request, and each domain&rsquo;s team answers a short set of questions and signs off. This guide walks through that flow in the running local app. All people and requests are made up. Nothing here uses AI to answer the routing questions. Staff can see similar past requests; that part can use AI only if you start the app as described below.</p>
 
 <h2>Before you start</h2>
 <ul>
   <li>Open <code>http://127.0.0.1:5173</code> in a browser. There is no password.</li>
   <li>In the yellow bar at the top, choose <b>Test controls</b>. Under <b>Jump to a sample path</b>, each step below (F01 to F10) has an <b>Open as &hellip;</b> link. It switches to the right person and opens the right page.</li>
+  <li>The app also holds seven made-up past requests (most with a reference ITR-2025-&hellip;) owned by a past requester who is not in the person picker. Only staff see them, on the similar-requests panels (F13 to F15).</li>
   <li>To get the six example requests back, stop and run <code>npm run local:reset</code>, then <code>npm run local</code>, then reload the page.</li>
   <li>The six examples: E1 &ldquo;Visitor badge printers for clinic check-in&rdquo; (a draft); E2 &ldquo;Medication robot for inpatient rooms&rdquo; (ITR-2026-0001, just sent, nobody has signed); E3 &ldquo;Lab results flow between two systems&rdquo; (ITR-2026-0002, Security signed, Architecture half answered); E4 &ldquo;Weekly staffing dashboard with an approved AI tool&rdquo; (ITR-2026-0003, all signed); E5 &ldquo;Student portal feature with a scheduling integration&rdquo; (ITR-2026-0004, decided); E6 &ldquo;Two more licences for the survey tool&rdquo; (ITR-2026-0005, nothing routed).</li>
 </ul>
@@ -150,6 +151,48 @@
 </ol>
 <div class="exp"><b>You should see:</b> the stage &ldquo;With the intake coordinator&rdquo;, all nine domains not routed, each with its reason. Before a domain is added, <b>Send to domain review</b> is blocked with a reason. After Add and send, the request moves to the domain stage. After Disqualify, the stage reads &ldquo;Not taken forward&rdquo;.</div></div>
 
+<div class="uc"><h4><span class="id">F11</span> Check before Send <span class="who">&middot; Sam Ortiz &middot; a new request</span></h4>
+<ol>
+<li>Start a new IT request as in F01. In the basic questions, write a description that says &ldquo;machine learning&rdquo; (for example &ldquo;A tool that uses machine learning to sort referrals&rdquo;).</li>
+<li>Answer the routing question about AI with <b>No</b>. Answer the rest as you like. Press <b>Check your answers</b>.</li>
+<li>Press <b>No is right</b>. Then press <b>Undo</b> beside the line that says you kept No.</li>
+<li>Now press <b>Change my answer</b>, change the AI answer to Yes, and return to the check page.</li>
+</ol>
+<div class="exp"><b>You should see:</b> a section &ldquo;Check these answers before you send&rdquo; with a line like &ldquo;Your description says &lsquo;machine learning&rsquo;. You answered No to &hellip;. Is No right?&rdquo; and the note &ldquo;1 check needs your answer. Send waits until each one has an answer.&rdquo; Send is blocked until you choose. After <b>No is right</b>: &ldquo;You kept No for &hellip;. It stays as your answer.&rdquo; and Send is allowed. After <b>Undo</b> the choice returns. After you change the answer to Yes, the check goes away and AI is under Needed. At most three checks show.</div></div>
+
+<div class="uc"><h4><span class="id">F12</span> The coordinator sees the kept answer <span class="who">&middot; Sam Ortiz, then Bea Lin &middot; the request you send in F11</span></h4>
+<ol>
+<li>As Sam Ortiz, do F11 again, but this time press <b>No is right</b> and leave it (do not press <b>Undo</b> and do not change the answer). Send the request.</li>
+<li>Switch to the intake coordinator, <b>Bea Lin</b>, and open the request you just sent from the work queue.</li>
+<li>Find the panel <b>Answers the requester kept</b>.</li>
+<li>Try <b>Dismiss</b> on one. If a domain button such as <b>Add &hellip;&hellip;</b> is offered, press it only if you want to add that domain.</li>
+</ol>
+<div class="exp"><b>You should see:</b> the panel with a count (&ldquo;1 to look at&rdquo;), the requester&rsquo;s words and the answer they kept. <b>Dismiss</b> removes it from the panel. Requesters never see this panel. None of the seeded examples carries a kept check, so this panel only appears on a request you send yourself. Checks fire on phrases of two or more words (for example &ldquo;machine learning&rdquo; or &ldquo;patient data&rdquo;), not on single words such as &ldquo;student&rdquo;.</div></div>
+
+<div class="uc"><h4><span class="id">F13</span> Similar past requests for a new request <span class="who">&middot; open as Bea Lin &middot; E2 &ldquo;Medication robot for inpatient rooms&rdquo;</span></h4>
+<ol>
+<li>In the <b>Routing</b> area, find the panel <b>Similar requests</b>.</li>
+<li>Read the first item. Press <b>Open</b> (it opens in a new tab).</li>
+</ol>
+<div class="exp"><b>You should see:</b> past requests such as &ldquo;Automated dispensing cabinets on two inpatient units&rdquo;, each with its reference, title, stage and decision, and a line &ldquo;Matched by words&rdquo; (or &ldquo;Matched by meaning (AI)&rdquo; or &ldquo;Matched by words and meaning (AI)&rdquo; when meaning matching is on) with the shared words or two short excerpts. The unrelated parking-garage request should not be listed. Drafts are never listed.</div></div>
+
+<div class="uc"><h4><span class="id">F14</span> A domain reviewer sees only what their domain reviewed <span class="who">&middot; open as Dana Cho (Security) then Lena Fox (Legal) &middot; E2</span></h4>
+<ol>
+<li>As Dana Cho, open the Security page for E2 and find <b>Past requests Security reviewed</b> with a number in brackets. Open it.</li>
+<li>Switch to Lena Fox and open the Legal page for E2.</li>
+</ol>
+<div class="exp"><b>You should see:</b> for Security, &ldquo;Automated dispensing cabinets on two inpatient units&rdquo; with Security&rsquo;s past sign-off and comment (the cabinets must sit on their own network segment). For Legal, nothing from that request, because Legal did not review it (the list is empty or says no similar past requests were found). The requester never sees either panel.</div></div>
+
+<div class="uc"><h4><span class="id">F15</span> Not similar, and Undo <span class="who">&middot; open as Bea Lin &middot; E2</span></h4>
+<ol>
+<li>In <b>Similar requests</b>, press <b>Not similar</b> on the first item.</li>
+<li>Press <b>Undo</b> in the notice. Press <b>Not similar</b> again, then open <b>Show hidden</b> and press <b>Show again</b>.</li>
+</ol>
+<div class="exp"><b>You should see:</b> &ldquo;Hidden: &hellip;&rdquo; with an <b>Undo</b> button, and the item gone from the list. <b>Show hidden</b> lists it (it says &ldquo;Nothing is hidden.&rdquo; when empty). Hiding is kept for your side only: a domain reviewer&rsquo;s hidden items stay separate from the coordinator&rsquo;s.</div></div>
+
+<h2>Turn on meaning matching (optional)</h2>
+<p>By default similar requests are found by words only. To add matching by meaning, start the app with <code>LOCAL_ITR_EMBED=on npm run local</code>, then in another terminal run <code>npm run local:reindex</code>. It needs the key set up with <code>npm run local:secrets</code>. Reload F13: items can now read &ldquo;Matched by meaning (AI)&rdquo;. Turn it off by starting without the setting. Routing answers are never filled in by AI.</p>
+
 <h2>Try your own</h2>
 <p>Start a new request as Sam Ortiz (F01). Use these answers for every question not named. Question 1 Yes, 3 No, 4 No, 5 No, 6 No, 7 No, 8 No, 9 80 hours or less. If the patient information question appears, answer No.</p>
 <table>
@@ -163,7 +206,9 @@
 
 <h2>Known limits</h2>
 <ul>
-  <li>There is no AI in this version.</li>
+  <li>AI never fills in routing answers. Meaning matching for similar requests is off unless you turn it on.</li>
+  <li>The check before Send looks for set phrases on three questions (agreement, nonpublic data, AI). Single words such as &ldquo;student&rdquo; fire often.</li>
+  <li>Not built yet: a domain brief, combined insights, reference documents, and similar requests for requesters.</li>
   <li>Requesters see each domain&rsquo;s status (Waiting, Signed) but not the answers the domain gave.</li>
   <li>Data you add stays until you run <code>npm run local:reset</code>, which restores the six examples.</li>
 </ul>

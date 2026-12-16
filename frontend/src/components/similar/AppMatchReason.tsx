@@ -1,0 +1,47 @@
+/**
+ * AppMatchReason: why one past request is shown (HCI dynamic rule 5: every result shows its reason). A "Matched by"
+ * line in words, then the evidence: the shared phrases, the shared uncommon words, or the two excerpts for a match
+ * in meaning. There is no score: nothing here is a number or a bar.
+ */
+import { makeStyles } from '@fluentui/react-components';
+import type { SimilarExplanation, SimilarMatchedBy } from '@intake/shared/api/retrieval';
+import { brand } from '../../theme/colors.ts';
+import { density, textStyle } from '../../theme/density.ts';
+
+export const MATCHED_BY: Readonly<Record<SimilarMatchedBy, string>> = {
+  words: 'Matched by words',
+  meaning: 'Matched by meaning (AI)',
+  wordsAndMeaning: 'Matched by words and meaning (AI)',
+};
+
+const quoted = (items: readonly string[]): string => items.map((t) => `“${t}”`).join(', ');
+
+const useStyles = makeStyles({
+  root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0 },
+  by: { margin: 0, ...textStyle.small, color: brand.slateGray },
+  text: { margin: 0, overflowWrap: 'anywhere' },
+  excerpts: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, margin: 0 },
+});
+
+export interface AppMatchReasonProps {
+  matchedBy: SimilarMatchedBy;
+  explanation: SimilarExplanation;
+}
+
+export function AppMatchReason({ matchedBy, explanation }: AppMatchReasonProps) {
+  const styles = useStyles();
+  return (
+    <div className={styles.root}>
+      <p className={styles.by}>{MATCHED_BY[matchedBy]}</p>
+      {explanation.kind === 'phrases' ? <p className={styles.text}>{`Shared: ${quoted(explanation.phrases)}`}</p> : null}
+      {explanation.kind === 'rareWords' ? <p className={styles.text}>{`Shared uncommon words: ${quoted(explanation.words)}`}</p> : null}
+      {explanation.kind === 'meaning' ? (
+        <>
+          <p className={styles.text}>{explanation.label}</p>
+          <p className={styles.text}>{`This request: “${explanation.subjectExcerpt}”`}</p>
+          <p className={styles.text}>{`That one: “${explanation.otherExcerpt}”`}</p>
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -197,3 +197,72 @@ describe('OpenAiHipaaClient.generate', () => {
     for (const marker of [FAKE_KEY, 'KEYMARKER', 'PROMPTMARKER', 'RESPONSEMARKER']) expect(text).not.toContain(marker);
   });
 });
+
+// IR-9 (ADR-R10): a per-task deadline sets the time per attempt and the retries, and a time-out is retried once.
+describe('per-task deadline', () => {
+  const DEADLINE = { attemptMs: 30_000, retries: 1 };
+  const withDeadline: LlmRequest = { ...REQUEST, deadline: DEADLINE };
+  /** A fetch that never answers and rejects with the abort reason when its signal fires (like the real one). */
+  const hangingFetch = () =>
+    vi.fn(
+      (_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+        }),
+    );
+
+  it('aborts an attempt at 30 s, retries once after the back-off, then fails with timeout (about 60.75 s, inside the 62 s budget)', async () => {
+    vi.useFakeTimers();
+    try {
+      const startedAt = Date.now();
+      const fetchFn = hangingFetch();
+      const client = new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: fetchFn });
+      const result = client.generate(withDeadline).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1); // attempt 1 aborted at 30 s
+      await vi.advanceTimersByTimeAsync(750); // back-off, then attempt 2 starts
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(fetchFn).toHaveBeenCalledTimes(2); // never a third
+      await vi.advanceTimersByTimeAsync(1);
+      const error = await result;
+      expect(error).toBeInstanceOf(LlmError);
+      expect((error as LlmError).errorCode).toBe('timeout');
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(Date.now() - startedAt).toBe(60_750);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('succeeds when the retry after a time-out answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const hang = hangingFetch();
+      const fetchFn = vi.fn((url: unknown, init?: RequestInit) => (fetchFn.mock.calls.length === 1 ? hang(url, init) : Promise.resolve(okBody())));
+      const result = new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: fetchFn as unknown as typeof fetch }).generate(withDeadline);
+      await vi.advanceTimersByTimeAsync(30_750);
+      expect((await result).json).toEqual({ ok: true });
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries a 429 or 5xx at most once with the deadline (the default client allows two retries)', async () => {
+    const fetchFn = vi.fn(async () => status(503));
+    const err = await new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: fetchFn, sleep: noSleep }).generate(withDeadline).catch((e: unknown) => e);
+    expect((err as LlmError).errorCode).toBe('unavailable');
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('without a deadline nothing changes: a time-out is not retried', async () => {
+    const slow = vi.fn(async () => {
+      throw new DOMException('timed out', 'TimeoutError');
+    });
+    const err = await new OpenAiHipaaClient({ secrets: secrets(FAKE_KEY), fetch: slow, sleep: noSleep }).generate(REQUEST).catch((e: unknown) => e);
+    expect((err as LlmError).errorCode).toBe('timeout');
+    expect(slow).toHaveBeenCalledTimes(1);
+  });
+});

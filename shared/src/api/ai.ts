@@ -88,6 +88,14 @@ export interface AiSuggestionResponse {
   proposedValue: AnswerValue;
   /** A short passage copied from the person's own text that supports the value. */
   quote: string;
+  /** Present (true) when the model did not find this in the person's words and the question asks for "Unsure: not stated" instead; the quote is then empty. */
+  notStated?: boolean;
+  /**
+   * Present when the person's words may mean an answer that would remove an IT domain: AI never suggests that, so the suggestion
+   * is Unsure and this carries the answer it may mean (`value`, in the shape of an answer; `valueLabel` when known) with the quote.
+   * The person may choose it as their own answer.
+   */
+  mayMean?: { value: AnswerValue; valueLabel?: string; quote: string };
   status: AiSuggestionStatus;
   decidedAt?: IsoTimestamp;
   /** For `edited`: the value the person saved instead. */

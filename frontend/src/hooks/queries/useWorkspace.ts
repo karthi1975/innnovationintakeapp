@@ -59,6 +59,16 @@ export function useWorkspaceActions(id: string) {
       await refreshSteps();
     },
   });
+  /** The coordinator dismisses a check the requester kept: the page follows the server's version and its list of the ones still open. */
+  const dismissKeptCheck = useMutation({
+    mutationFn: (questionId: string) => workspaceService.dismissKeptCheck(id, questionId),
+    onSuccess: (res) =>
+      patchView((w) => {
+        const { keptChecks: _old, ...rest } = w;
+        void _old;
+        return { ...rest, version: res.version, ...(res.keptChecks.length > 0 ? { keptChecks: res.keptChecks } : {}) };
+      }),
+  });
   const decideRouting = useMutation({
     mutationFn: ({ domain, body }: { domain: string; body: RoutingDecideRequest }) => routingService.decide(id, domain, body),
     onSuccess: async (res) => {
@@ -87,5 +97,5 @@ export function useWorkspaceActions(id: string) {
       await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), refreshSteps()]);
     },
   });
-  return { assignToMe, confirmCarried, step, undo, resolveFlag, decideRouting, clearRouting, confirmRouting, commitAnswers, reload, patchView };
+  return { assignToMe, confirmCarried, step, undo, resolveFlag, dismissKeptCheck, decideRouting, clearRouting, confirmRouting, commitAnswers, reload, patchView };
 }

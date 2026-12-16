@@ -3,11 +3,12 @@ import { buildTestDeps } from '../../../../test/helpers/deps.ts';
 import type { HandlerDeps } from '../../../http/types.ts';
 import { getDoors } from '../../../usecases/doors/index.ts';
 import { getDomainReview, signOff } from '../../../usecases/review/index.ts';
-import { getRoutingPreview } from '../../../usecases/workspace/index.ts';
+import { getRoutingPreview, getWorkspaceView } from '../../../usecases/workspace/index.ts';
 import { getSubmission, runTransition, saveAnswers } from '../../../usecases/submissions/index.ts';
 import { PERSONAS } from '../../personas.ts';
 import { SAMPLE_SPONSORS } from '../sampleSponsors.ts';
 import { runSeed } from '../index.ts';
+import { apiFor, PEOPLE } from '../../../../test/helpers/api.ts';
 import { E1_FINISH_ANSWERS, E1_ROUTED_WHEN_SENT, E5_CONDITIONS, FRONT_DOOR_EXAMPLES, REVIEWER_PERSONA, frontDoorExample, type ExampleKey } from './examples.ts';
 
 const seeded = async () => {
@@ -181,6 +182,14 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     expect(ws.answers['gov.body']).toBe('eac');
   });
 
+  it('no seeded example carries a kept check: "student portal" alone no longer raises one (D-75), E5 included', async () => {
+    const { deps } = await seeded();
+    for (const spec of FRONT_DOOR_EXAMPLES) {
+      const { ws } = await find(deps, spec.key);
+      expect((await getWorkspaceView(deps, person('bea-lin'), ws.id)).keptChecks, spec.key).toBeUndefined();
+    }
+  });
+
   it('E6 waits in triage with nothing routed', async () => {
     const { deps } = await seeded();
     const { ws } = await find(deps, 'E6');
@@ -224,5 +233,36 @@ describe('the classic profile is the default and is unchanged', () => {
     const report = await runSeed(rt.deps, []);
     expect(report.bootstrap.published).toHaveLength(9);
     expect((await rt.deps.definitions.listCatalog()).some((c) => c.id === 'itRequest')).toBe(false);
+  });
+});
+
+describe('LOCAL_ITR_AI: AI-suggested routing answers on the IT request (IR-12)', () => {
+  const itemOf = async (rt: Awaited<ReturnType<typeof buildTestDeps>>) => {
+    const r = await apiFor(rt.deps)('types.list', 'sam');
+    return (r.body.items as { id: string; aiDraft: boolean; publishedVersion: number | null }[]).find((t) => t.id === 'itRequest')!;
+  };
+
+  it('off (the default): version 1 has no AI task and /api/types reports aiDraft false', async () => {
+    const rt = await buildTestDeps({ bootstrap: false, people: PEOPLE });
+    await runSeed(rt.deps, undefined, { profile: 'frontDoor' });
+    expect(await itemOf(rt)).toMatchObject({ publishedVersion: 1, aiDraft: false });
+    expect((await rt.deps.definitions.getPublished('itRequest'))?.aiTasks).toEqual([]);
+  });
+
+  it('on: version 1 carries the prefill task and the ai settings, and /api/types reports aiDraft true', async () => {
+    const rt = await buildTestDeps({ bootstrap: false, people: PEOPLE });
+    const report = await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrAi: true });
+    expect(report.bootstrap.published).toEqual([{ typeId: 'itRequest', version: 1 }]);
+    expect(await itemOf(rt)).toMatchObject({ publishedVersion: 1, aiDraft: true });
+    const def = await rt.deps.definitions.getPublished('itRequest');
+    expect(def?.aiTasks.map((t) => t.kind)).toEqual(['prefill']);
+    expect(def?.questions.filter((q) => q.ai !== undefined)).toHaveLength(13);
+  });
+
+  it('on: the six examples are still seeded', async () => {
+    const rt = await buildTestDeps({ bootstrap: false });
+    const report = await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrAi: true });
+    expect(report.scenarios).toHaveLength(1);
+    expect(await everyRequest(rt.deps)).toHaveLength(FRONT_DOOR_EXAMPLES.length);
   });
 });

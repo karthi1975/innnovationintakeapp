@@ -19,6 +19,9 @@
 //   sponsor email guard   SPONSORS            EMAIL#<emailKey>      (unique email; no GSI)
 //   sponsor event         SPONSORS            EVT#<sponsorId>#<at>#<ulid>   (no GSI)
 //   intake contact        SETTINGS            INTAKE_CONTACT        (no GSI)
+//   retrieval META        SIMIDX#<corpusKey>  META                  (no GSI; corpusKey e.g. REQ#<typeId>; count, version, model)
+//   retrieval entry       SIMIDX#<corpusKey>  ENTRY#<entryId>       (no GSI; one per sent request, terms and vector, never text)
+//   "Not similar" mark    SUB#<id>            SIMNOT#<otherId>#<audience>   (no GSI; audience = coordinator | domain:<d>; ids only)
 import type { DomainId, StageId, TypeId } from '@intake/shared/definitions/types';
 import type { ItemKey } from '../ItemTable.ts';
 
@@ -63,6 +66,14 @@ export const keys = {
   sponsorEventPrefix: (sponsorId: string): string => `EVT#${sponsorId}#`,
   sponsorEvent: (sponsorId: string, at: string, ulid: string): ItemKey => ({ pk: 'SPONSORS', sk: `EVT#${sponsorId}#${at}#${ulid}` }),
   intakeContactSetting: { pk: 'SETTINGS', sk: 'INTAKE_CONTACT' } as ItemKey,
+
+  simIndexPrefix: 'SIMIDX#',
+  simIndexPk: (corpusKey: string): string => `SIMIDX#${corpusKey}`,
+  simIndexMeta: (corpusKey: string): ItemKey => ({ pk: `SIMIDX#${corpusKey}`, sk: 'META' }),
+  simIndexEntryPrefix: 'ENTRY#',
+  simIndexEntry: (corpusKey: string, entryId: string): ItemKey => ({ pk: `SIMIDX#${corpusKey}`, sk: `ENTRY#${entryId}` }),
+  simMarkPrefix: 'SIMNOT#',
+  simMark: (id: string, otherId: string, audience: string): ItemKey => ({ pk: `SUB#${id}`, sk: `SIMNOT#${otherId}#${audience}` }),
 
   // Index keys: each returns the partition and sort value of one GSI.
   byUser: (oid: string, updatedAt: string, id: string) => ({ pk: `USER#${oid}`, sk: `${updatedAt}#${id}` }),

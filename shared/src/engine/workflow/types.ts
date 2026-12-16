@@ -114,9 +114,23 @@ export interface InfoRequest {
   at: IsoTimestamp;
 }
 
+/** A check before Send the requester kept (ARCH-ai-assistance 2.2). The quote is not stored: it is recomputed from the answers. Staff only. */
+export interface CheckKept {
+  questionId: QuestionId;
+  /** The cue phrase that matched. */
+  phrase: string;
+  /** The requester's answer they kept (an option id, e.g. 'no'). */
+  answer: string;
+  at: IsoTimestamp;
+  /** Set when the intake coordinator has dismissed the item; the record stays. */
+  dismissedAt?: IsoTimestamp;
+}
+
 export interface RoutingSnapshot {
   results: DomainRoutingResult[];
   computedAt: IsoTimestamp;
+  /** The checks the requester kept when sending. Written at `submit`; never shown to the requester. */
+  checkKept?: CheckKept[];
 }
 
 /** Fields of the submission root beyond the ports' minimal aggregate. */

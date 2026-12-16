@@ -49,6 +49,11 @@ export const ROUTE_MANIFEST: readonly ManifestEntry[] = [
   { id: 'ai.decideSuggestion', method: 'POST', path: '/api/submissions/{id}/ai-suggestions/{sid}/decision', entry: 'functions/ai/decideSuggestion.lambda.ts', access: 'write', auth: 'any', action: 'decideSuggestion', authorize: 'usecase' },
   // D-53: "Accept all". The same action and rules as the single decision, many suggestions in one transaction.
   { id: 'ai.decideSuggestionsBatch', method: 'POST', path: '/api/submissions/{id}/ai-suggestions/decisions', entry: 'functions/ai/decideSuggestionsBatch.lambda.ts', access: 'write', auth: 'any', action: 'decideSuggestion', authorize: 'usecase' },
+  // Similar past requests, for staff only (ARCH-ai-assistance section 5). The use-case reads the request, then calls `can` for the list asked for.
+  { id: 'similar.list', method: 'GET', path: '/api/submissions/{id}/similar', entry: 'functions/retrieval/list.lambda.ts', access: 'read', auth: 'any', action: 'similarRequests', authorize: 'usecase' },
+  { id: 'similar.listForDomain', method: 'GET', path: '/api/submissions/{id}/similar/domains/{domain}', entry: 'functions/retrieval/listForDomain.lambda.ts', access: 'read', auth: 'any', action: 'similarForDomain', authorize: 'usecase' },
+  { id: 'similar.notSimilar', method: 'POST', path: '/api/submissions/{id}/similar/{otherId}/not-similar', entry: 'functions/retrieval/notSimilar.lambda.ts', access: 'write', auth: 'any', action: 'dismissSimilar', authorize: 'usecase' },
+  { id: 'similar.undoNotSimilar', method: 'POST', path: '/api/submissions/{id}/similar/{otherId}/not-similar/undo', entry: 'functions/retrieval/undoNotSimilar.lambda.ts', access: 'write', auth: 'any', action: 'dismissSimilar', authorize: 'usecase' },
   // T13: BA workspace. Staff only (`auth` is the first gate; the matrix row decides the rest).
   { id: 'workspace.queue', method: 'GET', path: '/api/queues/{typeId}/stages/{stage}', entry: 'functions/workspace/queue.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'stageQueue', authorize: 'pipeline' },
   { id: 'workspace.assign', method: 'PUT', path: '/api/submissions/{id}/assignee', entry: 'functions/workspace/assign.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'assignRequest', authorize: 'usecase' },
@@ -59,6 +64,7 @@ export const ROUTE_MANIFEST: readonly ManifestEntry[] = [
   { id: 'workspace.routingDecide', method: 'PUT', path: '/api/submissions/{id}/routing/{domain}', entry: 'functions/workspace/routingDecide.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'routingOverride', authorize: 'usecase' },
   { id: 'workspace.routingClear', method: 'DELETE', path: '/api/submissions/{id}/routing/{domain}', entry: 'functions/workspace/routingClear.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'routingOverride', authorize: 'usecase' },
   { id: 'workspace.undo', method: 'POST', path: '/api/submissions/{id}/undo', entry: 'functions/workspace/undo.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'undo', authorize: 'usecase' },
+  { id: 'workspace.dismissKeptCheck', method: 'POST', path: '/api/submissions/{id}/kept-checks/{questionId}/dismiss', entry: 'functions/workspace/dismissKeptCheck.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'dismissKeptCheck', authorize: 'usecase' },
   { id: 'workspace.resolveFlag', method: 'PUT', path: '/api/submissions/{id}/misroute-flags/{fid}', entry: 'functions/workspace/resolveFlag.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'resolveFlag', authorize: 'usecase' },
   // T21: domain review. `auth` is 'any' because a reviewer's role is per domain (`domain:<id>`); the use-case checks it with the matrix row.
   { id: 'review.queue', method: 'GET', path: '/api/queues/{typeId}/domains/{domain}', entry: 'functions/review/queue.lambda.ts', access: 'read', auth: 'any', action: 'domainQueue', authorize: 'usecase' },

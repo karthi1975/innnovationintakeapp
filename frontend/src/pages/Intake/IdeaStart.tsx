@@ -17,7 +17,8 @@ import {
 import { usePageTitle } from "../../components/layout/usePageTitle.ts";
 import { AppModeOption } from "../../components/submission/index.ts";
 import { useCreateSubmission } from "../../hooks/queries/useSubmissions.ts";
-import { useTypes } from "../../hooks/queries/useTypes.ts";
+import { useDefinition, useTypes } from "../../hooks/queries/useTypes.ts";
+import { reviewQuestionIds } from "../../components/routing/index.ts";
 import { toApiFailure } from "../../services/submissionService.ts";
 import { withArticle } from "../../components/layout/article.ts";
 import { Loading, LoadFailed } from "./pageState.tsx";
@@ -50,6 +51,11 @@ export function IdeaStart() {
   const types = useTypes();
   const create = useCreateSubmission();
   const type = types.data?.find((t) => t.id === typeId);
+  // A type whose questions carry routing suggestions (`ai.whenNotStated`) takes them one at a time inside the questions, so the
+  // one-screen "describe it" way in is not offered. The definition is read only for a type that offers AI drafting.
+  const definition = useDefinition(type?.aiDraft ? typeId : undefined, type?.publishedVersion ?? undefined);
+  const describeOffered = type?.aiDraft === true && !(definition.data && reviewQuestionIds(definition.data).size > 0);
+  const waitingForDefinition = type?.aiDraft === true && definition.isLoading;
   usePageTitle(type ? `Start ${withArticle(type.label)} request` : "Start a request");
 
   const begin = (mode: "describe" | "edit"): void => {
@@ -67,7 +73,7 @@ export function IdeaStart() {
 
   // One front door: when the catalog lists a single type and it has only the one way in (no AI drafting), there is
   // nothing to choose, so the draft is created and the questions open at once. Several types: the page shows as before.
-  const soleType = types.data?.length === 1 && type?.startable === true && !type.aiDraft;
+  const soleType = types.data?.length === 1 && type?.startable === true && !waitingForDefinition && !describeOffered;
   const opened = useRef(false);
   useEffect(() => {
     if (!soleType || opened.current) return;
@@ -77,7 +83,7 @@ export function IdeaStart() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [soleType]);
 
-  if (types.isPending) return <Loading what="the request types" />;
+  if (types.isPending || waitingForDefinition) return <Loading what="the request types" />;
   if (types.isError)
     return (
       <LoadFailed
@@ -107,7 +113,7 @@ export function IdeaStart() {
           {`Start ${withArticle(type.label)} request`}
         </Text>
         <p className={styles.muted}>
-          {type.aiDraft
+          {describeOffered
             ? "Choose how to begin. You can switch at any time, and your answers stay."
             : "You will answer the questions one at a time."}
         </p>
@@ -126,7 +132,7 @@ export function IdeaStart() {
       ) : null}
       {/* A choice between two ways in, so neither is the page's one primary action. A type without AI drafting offers only the form. */}
       <div className={styles.cards}>
-        {type.aiDraft ? (
+        {describeOffered ? (
           <AppModeOption title="Describe it and let AI draft the answers">
             <Text>
               Write about your idea in your own words. AI suggests answers, and

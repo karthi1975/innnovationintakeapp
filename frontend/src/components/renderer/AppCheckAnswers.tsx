@@ -14,6 +14,8 @@ import type { CheckRow, ErrorItem } from './types.ts';
 export interface AppCheckAnswersProps {
   rows: readonly CheckRow[];
   missing: readonly ErrorItem[];
+  /** A reason Send waits that is not a missing answer ("Confirm or change 3 suggested answers"). */
+  holdReason?: string | undefined;
   phiWarning: boolean;
   onChange: (questionId: string) => void;
   onSend?: (() => void) | undefined;
@@ -46,9 +48,9 @@ const useStyles = makeStyles({
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.field, rowGap: density.gap.inline },
 });
 
-export function AppCheckAnswers({ rows, missing, phiWarning, onChange, onSend, sendLabel = 'Send', onBack, onSaveForLater, headingRef }: AppCheckAnswersProps) {
+export function AppCheckAnswers({ rows, missing, holdReason, phiWarning, onChange, onSend, sendLabel = 'Send', onBack, onSaveForLater, headingRef }: AppCheckAnswersProps) {
   const styles = useStyles();
-  const blocked = missing.length > 0;
+  const blocked = missing.length > 0 || holdReason !== undefined;
   const pending = rows.filter((r) => r.suggestionPending === true);
   const pendingId = useId();
   return (
@@ -103,7 +105,8 @@ export function AppCheckAnswers({ rows, missing, phiWarning, onChange, onSend, s
             Save and finish later
           </AppButton>
         ) : null}
-        {blocked ? (
+        {holdReason !== undefined ? <span>{`${holdReason}. ${sendLabel} is unavailable until then.`}</span> : null}
+        {missing.length > 0 ? (
           <span>{`${sendLabel} is unavailable until ${missing.length === 1 ? 'one question is' : `${missing.length} questions are`} ${missing.some((m) => m.reason === 'invalid') ? 'answered correctly' : 'answered'}.`}</span>
         ) : null}
       </div>

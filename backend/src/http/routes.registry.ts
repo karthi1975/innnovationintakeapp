@@ -20,6 +20,10 @@ import { route as aiDecideSuggestionsBatch } from '../functions/ai/decideSuggest
 import { route as aiGetJob } from '../functions/ai/getJob.ts';
 import { route as aiListSuggestions } from '../functions/ai/listSuggestions.ts';
 import { route as aiRequestJob } from '../functions/ai/requestJob.ts';
+import { route as similarList } from '../functions/retrieval/list.ts';
+import { route as similarListForDomain } from '../functions/retrieval/listForDomain.ts';
+import { route as similarNotSimilar } from '../functions/retrieval/notSimilar.ts';
+import { route as similarUndoNotSimilar } from '../functions/retrieval/undoNotSimilar.ts';
 import { route as meGet } from '../functions/me/get.ts';
 import { route as typesGetDefinition } from '../functions/types/getDefinition.ts';
 import { route as typesList } from '../functions/types/list.ts';
@@ -33,6 +37,7 @@ import { route as submissionsSeen } from '../functions/submissions/seen.ts';
 import { route as submissionsTransition } from '../functions/submissions/transition.ts';
 import { route as workspaceAssign } from '../functions/workspace/assign.ts';
 import { route as workspaceConfirmCarried } from '../functions/workspace/confirmCarried.ts';
+import { route as workspaceDismissKeptCheck } from '../functions/workspace/dismissKeptCheck.ts';
 import { route as workspaceResolveFlag } from '../functions/workspace/resolveFlag.ts';
 import { route as workspaceRoutingClear } from '../functions/workspace/routingClear.ts';
 import { route as workspaceRoutingConfirm } from '../functions/workspace/routingConfirm.ts';
@@ -98,6 +103,10 @@ export const ROUTES: readonly Route[] = [
   aiListSuggestions,
   aiDecideSuggestion,
   aiDecideSuggestionsBatch,
+  similarList,
+  similarListForDomain,
+  similarNotSimilar,
+  similarUndoNotSimilar,
   workspaceQueue,
   workspaceAssign,
   workspaceView,
@@ -107,6 +116,7 @@ export const ROUTES: readonly Route[] = [
   workspaceRoutingDecide,
   workspaceRoutingClear,
   workspaceUndo,
+  workspaceDismissKeptCheck,
   workspaceResolveFlag,
   reviewQueue,
   reviewGet,

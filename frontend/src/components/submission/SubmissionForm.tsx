@@ -12,12 +12,13 @@
 import { Text, makeStyles } from '@fluentui/react-components';
 import type { SubmitterSubmissionResponse, TransitionResponse } from '@intake/shared/api/submissions';
 import type { Question, QuestionId } from '@intake/shared/definitions/types';
+import type { AnswerMap } from '@intake/shared/engine/answers/types';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useTransition } from '../../hooks/queries/useSubmissions.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import type { AiDecideInput, AiSuggestion } from '../../services/aiService.ts';
-import { toApiFailure } from '../../services/submissionService.ts';
+import { checksUnansweredMessage, toApiFailure, type KeptCheck } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppBadge, AppButton, AppMessageBar } from '../common/index.ts';
@@ -25,6 +26,7 @@ import type { AppBadgeVariant } from '../common/index.ts';
 import { formatAnswer } from '../fields/registry.ts';
 import { AppSaveStatus } from '../layout/AppSaveStatus.tsx';
 import { AppFormRenderer } from '../renderer/AppFormRenderer.tsx';
+import { reviewItems, REVIEW_NARRATIVE_QUESTION_ID, RoutingReviewContext, type RoutingReview } from '../routing/RoutingReviewContext.ts';
 import type { FormDefinition } from '../renderer/types.ts';
 import { AppAiSuggestionCard } from './AppAiSuggestionCard.tsx';
 import { LeaveGuard } from './LeaveGuard.tsx';
@@ -34,7 +36,14 @@ import { useSuggestionDecisions } from './useSuggestionDecisions.ts';
 
 export type FormFinish =
   /** Send: runs a workflow step (`submit`, `respondInfo`). */
-  | { kind: 'transition'; transitionId: string; label: string; onDone: (res: TransitionResponse) => void }
+  | {
+      kind: 'transition';
+      transitionId: string;
+      label: string;
+      onDone: (res: TransitionResponse) => void;
+      /** The checks the requester chose to keep, for these answers (C2); sent with the transition when there are any. */
+      keptChecks?: ((answers: AnswerMap) => KeptCheck[]) | undefined;
+    }
   /** Done: nothing to send; return to where the person came from (editing while a question is open). */
   | { kind: 'return'; label: string; onDone: () => void };
 
@@ -63,6 +72,11 @@ export interface SubmissionFormProps {
   /** A block above the form that stays on every page (the analyst's message). */
   intro?: ReactNode;
   suggestions?: readonly AiSuggestion[];
+  /**
+   * Questions whose suggestions are decided in one block (`RoutingReviewContext`, IR-10), one at a time, and not under the
+   * question. Absent or empty: every suggestion is a card under its question, as before.
+   */
+  reviewQuestionIds?: ReadonlySet<QuestionId> | undefined;
   /** Records a decision. Accept and edit also write the answer on the server and answer with the new version. */
   onDecide?: (input: Omit<AiDecideInput, 'submissionId'>) => Promise<{ version: number | undefined }>;
 }
@@ -78,7 +92,7 @@ const useStyles = makeStyles({
 });
 
 export function SubmissionForm(props: SubmissionFormProps) {
-  const { submission, definition, viewId, heading, titleQuestionId, finish, initialPage, page, onPageChange, homePath = '/', badge, note, modeSwitch, intro, suggestions = [], onDecide } = props;
+  const { submission, definition, viewId, heading, titleQuestionId, finish, initialPage, page, onPageChange, homePath = '/', badge, note, modeSwitch, intro, suggestions = [], reviewQuestionIds, onDecide } = props;
   const styles = useStyles();
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -109,6 +123,8 @@ export function SubmissionForm(props: SubmissionFormProps) {
     provenance,
     onDecide,
     focusQuestion: (id) => {
+      // A reviewed question is decided in the block, which keeps the person where they are.
+      if (reviewQuestionIds?.has(id)) return;
       focusRef.current = id;
       setFocusTick((t) => t + 1);
     },
@@ -124,7 +140,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
 
   const suggestionSlot = (q: Question): ReactNode => {
     const s = decisions.open.get(q.id);
-    if (!s) return null;
+    if (!s || reviewQuestionIds?.has(q.id)) return null;
     return (
       <AppAiSuggestionCard
         questionLabel={q.label}
@@ -153,11 +169,12 @@ export function SubmissionForm(props: SubmissionFormProps) {
         return;
       }
       try {
-        const res = await transition.mutateAsync({ transitionId: finish.transitionId, expectedVersion: auto.version() });
+        const kept = finish.keptChecks?.(auto.answers) ?? [];
+        const res = await transition.mutateAsync({ transitionId: finish.transitionId, expectedVersion: auto.version(), ...(kept.length > 0 ? { keptChecks: kept } : {}) });
         finish.onDone(res);
       } catch (error) {
         const f = toApiFailure(error);
-        setSendError(f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message);
+        setSendError(checksUnansweredMessage(f) ?? (f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message));
       }
     } finally {
       sending.current = false;
@@ -179,8 +196,39 @@ export function SubmissionForm(props: SubmissionFormProps) {
   };
 
   const status = auto.status;
-  const pending = decisions.open.size;
+  // The routing questions are counted in their own block, and carry no "Suggested by AI, not saved" note under the question.
+  const reviewing = reviewQuestionIds !== undefined && reviewQuestionIds.size > 0;
+  const items = reviewing
+    ? reviewItems({ definition, ids: reviewQuestionIds, suggestions, open: decisions.open, answers: auto.answers })
+    : [];
+  const review: RoutingReview | null = reviewing
+    ? {
+        submissionId: submission.view.id,
+        items,
+        pending: items.filter((i) => i.state === 'pending').length,
+        narrative: typeof auto.answers[REVIEW_NARRATIVE_QUESTION_ID] === 'string' ? auto.answers[REVIEW_NARRATIVE_QUESTION_ID] : '',
+        confirm: (item) => decisions.decide(item.suggestion, 'accept'),
+        change: async (item, value) => {
+          if (item.state === 'pending') await decisions.decide(item.suggestion, 'edit');
+          auto.change(item.question.id, value);
+        },
+        saveFirst: () => auto.flush(),
+      }
+    : null;
+  const pending = [...decisions.open.keys()].filter((id) => !reviewQuestionIds?.has(id)).length;
+  const total = decisions.total - items.length;
+  const meta = reviewing
+    ? Object.fromEntries(
+        Object.entries(decisions.meta).map(([id, m]) => {
+          if (!m || !reviewQuestionIds.has(id)) return [id, m];
+          const { suggestion: _suggestion, ...rest } = m;
+          void _suggestion;
+          return [id, rest];
+        }),
+      )
+    : decisions.meta;
   return (
+    <RoutingReviewContext.Provider value={review}>
     <div ref={rootRef} className={styles.page}>
       <div className={styles.top}>
         <div className={styles.titleRow}>
@@ -197,7 +245,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
               {modeSwitch.label}
             </AppButton>
           ) : null}
-          {pending > 0 ? <Text className={styles.muted}>{`${pending} of ${decisions.total} ${decisions.total === 1 ? 'suggestion' : 'suggestions'} still to check`}</Text> : null}
+          {pending > 0 ? <Text className={styles.muted}>{`${pending} of ${total} ${total === 1 ? 'suggestion' : 'suggestions'} still to check`}</Text> : null}
         </div>
       </div>
 
@@ -227,7 +275,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
         viewId={viewId}
         answers={auto.answers}
         fieldErrors={auto.fieldErrors}
-        meta={decisions.meta}
+        meta={meta}
         conflicts={auto.conflicts}
         onResolveConflict={auto.resolveConflict}
         onChange={auto.change}
@@ -248,5 +296,6 @@ export function SubmissionForm(props: SubmissionFormProps) {
 
       <LeaveGuard auto={auto} />
     </div>
+    </RoutingReviewContext.Provider>
   );
 }

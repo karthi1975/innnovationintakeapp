@@ -3,7 +3,7 @@
 // the job ends `succeeded` or `failed`; the request's answers are never written here.
 import { LlmError, type AiErrorCode } from '@intake/shared/ports/errors';
 import { safeId, type MetadataEvent, type SafeId } from '@intake/shared/ports/logger';
-import type { AiJob, AiJobStatus, AiSuggestion } from '@intake/shared/ports/ai';
+import { isAiTaskJob, type AiJob, type AiJobStatus, type AiSuggestion } from '@intake/shared/ports/ai';
 import type { LlmRequest, LlmResponse } from '@intake/shared/ports/index';
 import { ConflictError } from '@intake/shared/ports/errors';
 import type { HistoryEvent } from '@intake/shared/ports/models';
@@ -16,6 +16,8 @@ import { loadSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
 import { draftRequirementOf } from './doorDraftScope.ts';
 import { prepareStaffTask } from './staffTask.ts';
+import { runIndexJob } from '../retrieval/indexRequest.ts';
+import type { IndexRunDeps } from '../retrieval/deps.ts';
 
 /** The list the model's names are matched to; undefined in the test directory mode (a typed name is suggested, as for a person). */
 async function sponsorsToMatch(deps: AiDeps): Promise<SponsorRecord[] | undefined> {
@@ -66,13 +68,19 @@ function ended(job: AiJob, fields: Partial<AiJob>): AiJob {
   return { ...rest, ...fields };
 }
 
-export async function runAiJob(deps: AiDeps, message: { submissionId: string; jobId: string }): Promise<void> {
+export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, message: { submissionId: string; jobId: string }): Promise<void> {
   const job = await deps.aiJobs.getJob(message.submissionId, message.jobId);
   if (!job || job.status !== 'queued') return; // a repeat delivery, or nothing to do
 
   // Only one delivery gets queued -> running; a repeat of the message (at-least-once) stops here.
   if (!(await moveJob(deps, { ...job, status: 'running' }, 'queued'))) return;
   try {
+    // A system task (ADR-A7): the same lock, states, deadline and metadata log, but no model call, no suggestion and no history event.
+    if (!isAiTaskJob(job)) {
+      const meta = await runIndexJob(deps, job);
+      if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...meta }), 'running')) emit(deps, 'info', job, 'succeeded', meta);
+      return;
+    }
     const { ws, def } = await loadSubmission(deps, job.submissionId);
     let request: LlmRequest;
     let result: LlmResponse;
@@ -100,10 +108,10 @@ export async function runAiJob(deps: AiDeps, message: { submissionId: string; jo
       const narrative = job.inputText ?? '';
       const built = door
         ? buildDoorDraftRequest({ targets: doorDraftTargets(def, config), source: narrative, mode: deps.aiResponseFormat })
-        : buildPrefillRequest({ targets: prefillTargets(def, config), narrative, mode: deps.aiResponseFormat });
+        : buildPrefillRequest({ targets: prefillTargets(def, config), narrative, mode: deps.aiResponseFormat, ...(config.intro !== undefined ? { intro: config.intro } : {}), ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
       request = built.request;
 
-      result = await deps.llm.generate(request);
+      result = await generateWithin(deps, request);
       const interpreted = interpretPrefill(result.json, built.keys, narrative, built.keys.some((k) => k.question.type === 'approvedSponsor') ? await sponsorsToMatch(deps) : undefined);
       // The person may have typed while the model worked, so "already answered" is judged on what is saved now.
       const current = (await deps.submissionReader.load(job.submissionId))?.answers ?? ws.answers;
@@ -149,6 +157,33 @@ export async function runAiJob(deps: AiDeps, message: { submissionId: string; jo
   } finally {
     // Only this job's own lock: if it expired and another job took it, that one stays.
     await deps.aiJobs.releaseLock(job.submissionId, job.task, job.domain, job.id);
+  }
+}
+
+/** The client's back-off before a retry (OpenAiHipaaClient `BACKOFF_MS`; a test keeps the two equal through the 62 s budget). */
+const RETRY_BACKOFF_MS = 750;
+
+/**
+ * The model call under the task's own deadline (ADR-R10). The client aborts each attempt itself; this is the backstop for a client
+ * that never answers, so the job always ends by `attemptMs * (retries + 1) + back-off + 1250 ms` (62 s for 30 s and 1 retry).
+ * Without a deadline on the request the call is untouched.
+ */
+export function jobBudgetMs(deadline: { attemptMs: number; retries: number }): number {
+  return deadline.attemptMs * (deadline.retries + 1) + RETRY_BACKOFF_MS * (2 ** deadline.retries - 1) + 1250;
+}
+
+async function generateWithin(deps: AiDeps, request: LlmRequest): Promise<LlmResponse> {
+  if (request.deadline === undefined) return deps.llm.generate(request);
+  const call = deps.llm.generate(request);
+  call.catch(() => undefined); // a late failure after the deadline is not an unhandled rejection
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new LlmError('timeout')), jobBudgetMs(request.deadline!));
+  });
+  try {
+    return await Promise.race([call, late]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 

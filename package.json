@@ -27,6 +27,7 @@
     "dev:frontend": "npm run dev --workspace frontend",
     "local": "node tools/run-or-stub.mjs required T08 scripts/local.sh",
     "local:reset": "node tools/run-or-stub.mjs required T08 scripts/local-reset.sh",
+    "local:reindex": "node tools/run-or-stub.mjs required T08 scripts/local-reindex.sh",
     "local:down": "node tools/run-or-stub.mjs required T08 scripts/local-down.sh",
     "local:smoke": "node tools/run-or-stub.mjs required T08 scripts/local-smoke.sh",
     "test:contracts": "node tools/run-or-stub.mjs required T08 scripts/local-contracts.sh",

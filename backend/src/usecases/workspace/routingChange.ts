@@ -95,7 +95,7 @@ export async function confirmRouting(deps: WorkspaceDeps, actor: AuthContext, id
   const next: WorkflowSubmission = {
     ...ws,
     // The routing the submitter and reviewers see is the confirmed one.
-    routing: { results: routing.results, computedAt: now },
+    routing: { ...(ws.routing?.checkKept ? { checkKept: ws.routing.checkKept } : {}), results: routing.results, computedAt: now },
     extra: { ...ws.extra, routingConfirmation: buildConfirmation(def, ws, { oid: actor.oid, name: actor.name }, now) },
     updatedAt: now,
   };

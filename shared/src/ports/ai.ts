@@ -3,13 +3,30 @@ import type { AiTaskKind, DomainId } from '../definitions/types.ts';
 import type { AiErrorCode } from './errors.ts';
 import type { IsoTimestamp } from './models.ts';
 
+/**
+ * A system task runs on the same job runner (lock, queue, states, deadline, metadata log) but is not an AI task kind: it is not
+ * configurable in a definition, produces no suggestion and writes no history event (ADR-A7). `indexRequest` writes the similar-request
+ * index entry of one sent request.
+ */
+export type SystemTaskKind = 'indexRequest';
+
+/** What a job record, a lock and a queue message name: an AI task kind or a system task. */
+export type AiJobTask = AiTaskKind | SystemTaskKind;
+
+/** A job of an AI task kind: what suggestions, staff views and the job API deal with (a system task has none of these). */
+export type AiTaskJob = AiJob & { task: AiTaskKind };
+
+/** Narrows a job to an AI task job (false for a system task such as `indexRequest`). */
+export const isAiTaskJob = (job: AiJob): job is AiTaskJob => job.task !== 'indexRequest';
+
 export type AiJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
 /** Job item (`SUB#id / AIJOB#ulid`). */
 export interface AiJob {
   id: string;
   submissionId: string;
-  task: AiTaskKind;
+  /** An AI task kind or a system task (`indexRequest`). */
+  task: AiJobTask;
   domain?: DomainId;
   status: AiJobStatus;
   requestedBy: string;
@@ -28,6 +45,11 @@ export interface AiJob {
    * or running. The worker replaces the item without it when the job ends.
    */
   inputText?: string;
+  /**
+   * Ids of the past requests (submission ids) whose text was put in this job's prompt (ADR-A4, ADR-A9). Absent = direct inference,
+   * the request's own text only. Ids only, never text; each reader's access is checked again when they are shown.
+   */
+  contextRefs?: string[];
 }
 
 /** What a person did with a suggestion. `accepted` is true for accept and edit. */
@@ -54,6 +76,8 @@ export interface AiSuggestion {
   decision?: AiDecision;
   /** Set when a newer job replaced this one while it was still pending. */
   supersededByJobId?: string;
+  /** Same ids as the job's `contextRefs`, kept on the suggestion so a reader can be shown only the refs they may open. */
+  contextRefs?: string[];
 }
 
 /**
@@ -70,8 +94,8 @@ export interface AiJobStore {
   createJob(job: AiJob): Promise<void>;
   getJob(submissionId: string, jobId: string): Promise<AiJob | null>;
   updateJob(job: AiJob, expectedStatus: AiJobStatus): Promise<void>;
-  acquireLock(submissionId: string, task: AiTaskKind, domain: DomainId | undefined, ttlSeconds: number, nowEpochSeconds: number, owner: string): Promise<boolean>;
-  releaseLock(submissionId: string, task: AiTaskKind, domain: DomainId | undefined, owner: string): Promise<void>;
+  acquireLock(submissionId: string, task: AiJobTask, domain: DomainId | undefined, ttlSeconds: number, nowEpochSeconds: number, owner: string): Promise<boolean>;
+  releaseLock(submissionId: string, task: AiJobTask, domain: DomainId | undefined, owner: string): Promise<void>;
 }
 
 /**
@@ -115,6 +139,8 @@ export interface LlmRequest {
   messages: LlmMessage[];
   jsonSchema: Record<string, unknown>;
   mode: 'json_schema' | 'json_object';
+  /** Per-task deadline (ADR-R10). Absent = the client's own default. A time-out is retried when this is given. */
+  deadline?: { attemptMs: number; retries: number };
 }
 
 export interface LlmResponse {

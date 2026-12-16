@@ -117,6 +117,7 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
     case 'confirmCarried':
     case 'assignRequest':
     case 'resolveFlag':
+    case 'dismissKeptCheck':
     case 'stageQueue':
     case 'aiStaffTask':
     case 'editFollowUp':
@@ -226,7 +227,25 @@ function rules(action: PolicyAction, actor: AuthContext, ctx: PolicyContext): (V
       return [ok];
     case 'manageSponsors':
       return [admin ? ok : undefined];
+    case 'similarRequests':
+      return [staff ? ok : undefined];
+    case 'similarForDomain':
+    case 'dismissSimilar':
+      return [staff ? ok : undefined, reviewer(ctx.domain) ? ok : undefined];
+    case 'rebuildIndex':
+      return [admin ? ok : undefined];
     case 'moveDefinitionVersion':
       return [admin ? (blank(ctx.reason) ? stop('REASON_REQUIRED', 'Say why you are moving this request to another version.') : ok) : undefined];
   }
+}
+
+/**
+ * Whether a past request (a candidate) may be shown to the actor in a similar-requests list. The existing read rule is
+ * re-checked per candidate, so nobody sees content of a request they could not open directly. In the domain view
+ * (`domain` given) the candidate must also have an opened, non-removed review by that domain (ARCH-ai-assistance question 2a).
+ */
+export function canShowSimilarCandidate(actor: AuthContext | undefined, candidate: PolicySubmission, scope: { domain?: DomainId } = {}): boolean {
+  if (!can('readSubmission', actor, { submission: candidate }).allowed) return false;
+  if (scope.domain === undefined) return true;
+  return candidate.domainReviews.some((r) => r.domain === scope.domain && !isRemovedReview(candidate, r));
 }

@@ -3,7 +3,7 @@ import { DOMAIN_TYPE_DEFINITIONS, INNOVATION_DEFINITION, IT_REQUEST_DEFINITION, 
 import { MemoryItemTable } from '../../../test/fakes/memoryItemTable.ts';
 import { SequenceIds, SteppedClock } from '../../../test/helpers/fakes.ts';
 import { TableDefinitionRepository } from '../../adapters/table/repositories/TableDefinitionRepository.ts';
-import { bootstrapDefinitions, DEFAULT_SEED, FRONT_DOOR_SEED, SEED_ACTOR } from './bootstrap.ts';
+import { bootstrapDefinitions, DEFAULT_SEED, FRONT_DOOR_AI_SEED, FRONT_DOOR_SEED, SEED_ACTOR } from './bootstrap.ts';
 
 const repo = (): { defs: TableDefinitionRepository; table: MemoryItemTable } => {
   const table = new MemoryItemTable();
@@ -106,5 +106,21 @@ describe('FRONT_DOOR_SEED', () => {
     expect(DEFAULT_SEED.catalog).toHaveLength(9);
     expect(Object.keys(DEFAULT_SEED.definitions).sort()).toEqual(['innovation', ...PUBLISH_ON_SEED].sort());
     expect(DEFAULT_SEED.definitions['innovation']).toBe(INNOVATION_DEFINITION);
+  });
+});
+
+describe('FRONT_DOOR_AI_SEED', () => {
+  it('publishes itRequest version 1 with the prefill task and the ai settings on Part B', async () => {
+    const { defs } = repo();
+    const r = await bootstrapDefinitions({ definitions: defs, store: defs }, FRONT_DOOR_AI_SEED);
+    expect(r).toEqual({ catalogCreated: ['itRequest'], published: [{ typeId: 'itRequest', version: 1 }] });
+    const published = await defs.getPublished('itRequest');
+    expect(published?.aiTasks.map((t) => t.kind)).toEqual(['prefill']);
+    expect(published?.questions.find((q) => q.id === 'route.usesAI')?.ai).toMatchObject({ whenNotStated: 'unsure' });
+  });
+
+  it('leaves FRONT_DOOR_SEED without AI', () => {
+    expect(FRONT_DOOR_SEED.definitions['itRequest']?.aiTasks).toEqual([]);
+    expect(Object.keys(FRONT_DOOR_AI_SEED.definitions)).toEqual(['itRequest']);
   });
 });

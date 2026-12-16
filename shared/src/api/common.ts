@@ -19,6 +19,7 @@ export type ErrorCode =
   | 'NOT_CONFIGURED' // 409 the request type has no AI help of that kind set up for this door (doorDraft)
   | 'WOULD_OVERWRITE' // 409 accepting an AI suggestion over an answer the person typed, without `replaceExisting` (AI-2)
   | 'TYPE_NOT_AVAILABLE' // 409 the request type has no published version yet
+  | 'CHECKS_UNANSWERED' // 409 Send while a check before Send is neither kept nor fixed (ARCH-ai-assistance 2.2)
   | 'PAYLOAD_TOO_LARGE' // 413
   | 'UNSUPPORTED_MEDIA_TYPE' // 415
   | 'UNPROCESSABLE' // 422
@@ -91,6 +92,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, number>> = {
   NOT_CONFIGURED: 409,
   WOULD_OVERWRITE: 409,
   TYPE_NOT_AVAILABLE: 409,
+  CHECKS_UNANSWERED: 409,
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA_TYPE: 415,
   UNPROCESSABLE: 422,

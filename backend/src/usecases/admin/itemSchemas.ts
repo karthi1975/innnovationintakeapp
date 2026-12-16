@@ -40,6 +40,7 @@ const question = z.strictObject({
   source: text.optional(),
   scope: z.enum(['request', 'door']).optional(),
   aiExcluded: z.literal(true).optional(),
+  decisionOutcome: z.literal(true).optional(),
   columns: z.array(z.strictObject({ id, label: short.min(1), type: z.enum(['shortText', 'longText', 'number']), maxLength: z.number().int().optional() })).min(1).max(6).optional(),
 });
 const layout = z.discriminatedUnion('kind', [

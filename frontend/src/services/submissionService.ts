@@ -19,6 +19,16 @@ import axios from 'axios';
 import { endpoints } from '../config/api.ts';
 import { get, patch, post } from './api.ts';
 
+/**
+ * A check the requester chose to keep (C2, ARCH-ai-assistance 2.2): the routing question and the cue phrase that raised it.
+ * Sent with `submit`. Declared here because the shared `TransitionRequest` may not carry `keptChecks` yet; the two are compatible.
+ */
+export interface KeptCheck {
+  questionId: string;
+  phrase: string;
+}
+export type SubmitTransitionRequest = TransitionRequest & { keptChecks?: KeptCheck[] | undefined };
+
 export interface PageParams {
   limit: number;
   cursor?: string | undefined;
@@ -34,7 +44,7 @@ export const submissionService = {
     get<HistoryResponse>(endpoints.submissionHistory(id), { params: { limit, ...(cursor ? { cursor } : {}) } }),
   get: (id: string): Promise<SubmissionResponse> => get<SubmissionResponse>(endpoints.submission(id)),
   saveAnswers: (id: string, body: SaveAnswersRequest): Promise<SaveAnswersResponse> => patch<SaveAnswersResponse>(endpoints.submissionAnswers(id), body),
-  transition: (id: string, body: TransitionRequest): Promise<TransitionResponse> => post<TransitionResponse>(endpoints.submissionTransitions(id), body),
+  transition: (id: string, body: SubmitTransitionRequest): Promise<TransitionResponse> => post<TransitionResponse>(endpoints.submissionTransitions(id), body),
   markSeen: (id: string): Promise<SeenResponse> => post<SeenResponse>(endpoints.submissionSeen(id), {}),
 };
 
@@ -67,4 +77,10 @@ export function toApiFailure(error: unknown): ApiFailure {
     };
   }
   return { network: false, message: error instanceof Error ? error.message : 'Something went wrong.', retryable: false };
+}
+
+/** The server's refusal to send while a check has no answer (`CHECKS_UNANSWERED`), in words; undefined for any other failure. */
+export function checksUnansweredMessage(failure: ApiFailure): string | undefined {
+  if ((failure.code as string | undefined) !== 'CHECKS_UNANSWERED') return undefined;
+  return 'Nothing was sent. One or more checks on the check page have no answer yet. For each one, choose Change my answer, or keep your answer, then send again.';
 }

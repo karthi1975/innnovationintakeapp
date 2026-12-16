@@ -150,7 +150,7 @@ async function main(): Promise<void> {
   const config = loadLocalConfig();
   // Only the local DynamoDB endpoint and the pinned AI endpoint may be reached (ARCH "Network boundary").
   installNetworkGuard([config.dynamoAllowed, OPENAI_LOCAL_ENDPOINT]);
-  const { deps, blobs, controls, scanner, aiKeyFound } = buildLocalRuntime(config);
+  const { deps, blobs, controls, scanner, aiKeyFound } = buildLocalRuntime(config, { embed: config.itrEmbed });
   const server = createLocalServer({ deps, port: config.port, blobs, controls, aiKeyFound, profile: config.seedProfile });
   await listen(server, config.port, config.host);
   console.log(`Local API listening on http://${config.host}:${config.port} (table ${config.table} at ${config.dynamoEndpoint})`);

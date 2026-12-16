@@ -22,6 +22,7 @@ import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
 import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
 import { NotAvailable } from '../../components/reviewer/NotAvailable.tsx';
+import { AppSimilarRequests, retrievalApplies } from '../../components/similar/index.ts';
 import { AppPeerSignOffs, AppSignOffField, REVIEW_STATUS, ReviewFailed, whenText } from '../../components/signoff/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { useReview, useReviewActions } from '../../hooks/queries/useDomains.ts';
@@ -151,6 +152,8 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
           </div>
         ) : null}
       </AppPanel>
+
+      {retrievalApplies(definition, detail.domain) ? <AppSimilarRequests submissionId={id} domain={{ id: detail.domain, label: detail.domainLabel }} /> : null}
 
       <AppPanel title="The request">
         {views.length === 0 ? <span>Nothing has been answered yet.</span> : null}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Definition } from '../definitions/types.ts';
 import { LINT_RULE_IDS, lintDefinition, type LintOptions, type LintRuleId } from './index.ts';
 import { doorCases } from './doorFixtures.ts';
+import { retrievalCases } from './retrievalFixtures.ts';
 import { minimalDefinition } from './minimalDefinition.ts';
 
 type Mutation = (d: Definition) => void;
@@ -169,7 +170,7 @@ describe('lintDefinition', () => {
   });
 
   it('has a failing fixture for every rule id', () => {
-    const covered = new Set([...cases, ...doorCases].map((c) => c.rule));
+    const covered = new Set([...cases, ...doorCases, ...retrievalCases].map((c) => c.rule));
     expect(LINT_RULE_IDS.filter((r) => !covered.has(r))).toEqual([]);
   });
 

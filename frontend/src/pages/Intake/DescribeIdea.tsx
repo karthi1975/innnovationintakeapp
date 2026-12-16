@@ -19,7 +19,7 @@ import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions
 import { isAnswered, resolveVisibility, viewComplete } from '@intake/shared/engine/answers/index';
 import type { Question } from '@intake/shared/definitions/types';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { AppBadge, AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { FieldEmphasisContext, RequirementTagContext } from '../../components/fields/AppFieldFrame.tsx';
 import { PhiStatement, PhiStatementContext } from '../../components/fields/PhiCaption.tsx';
@@ -30,6 +30,7 @@ import { AppTwoPane } from '../../components/layout/AppTwoPane.tsx';
 import { GuidedLayout, GuidedLayoutContext } from '../../components/layouts/GuidedLayout.tsx';
 import { buildGuide, type Facts } from '../../components/layouts/guide.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { reviewQuestionIds } from '../../components/routing/index.ts';
 import { AppFormRenderer, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import type { FormDefinition } from '../../components/renderer/types.ts';
 import { AppAiFormBar } from '../../components/submission/AppAiFormBar.tsx';
@@ -235,6 +236,9 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
       </AppMessageBar>
     );
   }
+
+  // A form with routing questions takes its AI suggestions one at a time in the questions, never with "Accept all" here.
+  if (reviewQuestionIds(definition).size > 0) return <Navigate to={`/submissions/${id}/edit`} replace />;
 
   const checkAndSend = (): void => {
     if (missing.length === 0) goTo(`/submissions/${id}/review`);

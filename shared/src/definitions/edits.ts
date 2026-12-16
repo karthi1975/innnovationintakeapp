@@ -63,7 +63,7 @@ export const ID_FIELD: Readonly<Record<EditCollection, 'id' | 'domain' | 'kind'>
 /** Optional fields that `clear` may remove. Required fields are never removable, so an edit cannot break the shape. */
 export const CLEARABLE_FIELDS: Readonly<Record<EditCollection, readonly string[]>> = {
   section: ['intro'],
-  question: ['shortLabel', 'help', 'caption', 'options', 'required', 'visibleWhen', 'constraints', 'pageGroup', 'carryForward', 'source', 'columns', 'maxRows', 'aiExcluded', 'scope'],
+  question: ['shortLabel', 'help', 'caption', 'options', 'required', 'visibleWhen', 'constraints', 'pageGroup', 'carryForward', 'source', 'columns', 'maxRows', 'aiExcluded', 'decisionOutcome', 'scope'],
   view: ['contextViewIds'],
   domain: [],
   routingRule: [],

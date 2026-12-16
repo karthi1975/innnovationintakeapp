@@ -5,6 +5,7 @@ import type { HistoryEvent } from '@intake/shared/ports/models';
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { SubmissionResponse, TransitionAction } from '@intake/shared/api/submissions';
 import { actorHoldsRole, actorMayRun, evaluateTransition, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import { answerChecks } from '@intake/shared/engine/checks/index';
 import { effectiveAnswers } from '@intake/shared/engine/answers/index';
 import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment } from '@intake/shared/policy/index';
 import type { Definition } from '@intake/shared/definitions/types';
@@ -63,6 +64,8 @@ export function transitionActions(def: Definition, ws: WorkflowSubmission, actor
       const d = evaluateTransition(def, ws, actor, t.id, { reason: 'placeholder' }, doors?.input, doors?.options);
       const extra = d.allowed ? [...extraBlockReasons(def, ws, t), ...sponsorBlockReasons(def, ws, t, sponsors)] : [];
       const allowed = d.allowed && extra.length === 0;
+      // Check before Send: the count is honest even though `allowed` is true (the server cannot know which will be kept).
+      const pending = t.id === 'submit' && allowed && def.questions.some((q) => q.cues !== undefined) ? answerChecks(def, ws.answers).length : 0;
       return {
         transitionId: t.id,
         label: t.label,
@@ -71,6 +74,7 @@ export function transitionActions(def: Definition, ws: WorkflowSubmission, actor
         reasons: d.allowed ? extra : d.reasons,
         reason: t.reason,
         ...(t.confirm !== undefined ? { confirm: t.confirm } : {}),
+        ...(pending > 0 ? { pendingChecks: pending } : {}),
       };
     });
 }

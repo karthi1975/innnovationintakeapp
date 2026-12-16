@@ -306,4 +306,37 @@ export interface WorkspaceView {
   /** Open and resolved flags; nothing is hidden from the BA. */
   misrouteFlags: MisrouteFlagView[];
   undo: UndoAvailability;
+  /**
+   * The checks the requester kept that the coordinator has not dismissed (`routing.checkKept`). Staff only: a requester-facing
+   * response never carries them. Absent when there are none.
+   */
+  keptChecks?: KeptCheckView[];
+}
+
+/** One check the requester kept when sending: they answered a domain-removing option although their own text holds a cue phrase. */
+export interface KeptCheckView {
+  questionId: QuestionId;
+  questionLabel: string;
+  /** The label of the answer the requester kept (e.g. "No"). */
+  answerLabel: string;
+  /** The cue phrase that matched. */
+  phrase: string;
+  /** The requester's own sentence holding the phrase, recomputed from the current answers; absent when it no longer recomputes. */
+  quote?: string;
+  /**
+   * The domains that the other answer would have routed and that are not routed now (the rules that read this question). The
+   * coordinator may add them through the routing panel. Absent or empty: nothing to offer beyond changing the routing by hand.
+   */
+  domains?: { id: DomainId; label: string }[];
+}
+
+/** POST /api/submissions/{id}/kept-checks/{questionId}/dismiss: no body. Repeating it changes nothing. */
+export interface DismissKeptCheckResponse {
+  questionId: QuestionId;
+  /** The request's version after this call (the page keeps one version for its writes). */
+  version: number;
+  /** When it was dismissed (the first time, if it is repeated). */
+  dismissedAt: string;
+  /** The checks still open after this one. */
+  keptChecks: KeptCheckView[];
 }

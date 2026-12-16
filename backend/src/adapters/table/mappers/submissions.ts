@@ -78,8 +78,17 @@ export function summaryFromItem(item: TableItem): SubmissionSummary {
 
 // ── root ──
 
+/** How many kept checks (`extra.routing.checkKept`) the coordinator has not dismissed. */
+export function openKeptChecksOf(extra: Record<string, unknown>): number {
+  const routing = extra['routing'];
+  if (typeof routing !== 'object' || routing === null) return 0;
+  const kept = (routing as { checkKept?: unknown }).checkKept;
+  if (!Array.isArray(kept)) return 0;
+  return kept.filter((k: unknown) => typeof k === 'object' && k !== null && (k as { dismissedAt?: unknown }).dismissedAt === undefined).length;
+}
+
 export function rootItem(agg: SubmissionAggregate, stage: StageFacts): MappedItem<'submissionRoot'> {
-  const attn = attention({
+  const own = attention({
     kind: 'submission',
     stageKind: stage.kind,
     stageOwner: stage.owner,
@@ -87,6 +96,8 @@ export function rootItem(agg: SubmissionAggregate, stage: StageFacts): MappedIte
     assigneeOid: agg.assignee?.oid,
     decisionSeen: typeof agg.extra['decisionSeenAt'] === 'string',
   });
+  // A request waiting on nobody's root (it is with the domains) still waits on the coordinator when the requester kept a check.
+  const attn = own ?? attention({ kind: 'checkKept', stageKind: stage.kind, open: openKeptChecksOf(agg.extra) });
   return brand(
     'submissionRoot',
     {

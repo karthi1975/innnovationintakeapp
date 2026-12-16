@@ -5,8 +5,9 @@ import type { TransitionRequest, TransitionResponse } from '@intake/shared/api/s
 import { GOVERNANCE_BODY_QUESTION_ID } from '@intake/shared/api/review';
 import type { Definition } from '@intake/shared/definitions/types';
 import { resolveVisibility } from '@intake/shared/engine/answers/index';
-import { applyTransition, decisionViewIds, evaluateTransition, type InfoRequest, type VisibleAnswer, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
-import type { AuthContext } from '@intake/shared/ports/models';
+import { answerChecks } from '@intake/shared/engine/checks/index';
+import { applyTransition, decisionViewIds, evaluateTransition, type CheckKept, type InfoRequest, type VisibleAnswer, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { ConflictError } from '@intake/shared/ports/errors';
 import { DomainError, invalid } from '../../http/domainError.ts';
 import { authorize, fromAggregate, loadSubmission, refusal, toAggregate } from './access.ts';
@@ -14,13 +15,15 @@ import { buildResponse, loadDoorScopeFor, type DoorAwareDeps } from './response.
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
 import { loadSponsorFacts, sponsorBlockReasons, sponsorDepsOf } from './sponsorFacts.ts';
 import { extraBlockReasons } from '../workspace/guards.ts';
+import type { IndexQueueParts } from '../retrieval/deps.ts';
+import { queueIndexJob } from '../retrieval/indexRequest.ts';
 
 /** A submit proposes a reference number again when another request took it first; this bounds the retries. */
 const MAX_NUMBER_ATTEMPTS = 25;
 
 export const formatReference = (prefix: string, year: number, sequence: number): string => `${prefix}-${year}-${String(sequence).padStart(4, '0')}`;
 
-export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id: string, input: TransitionRequest): Promise<TransitionResponse> {
+export async function runTransition(deps: DoorAwareDeps & IndexQueueParts, actor: AuthContext, id: string, input: TransitionRequest): Promise<TransitionResponse> {
   const loadedSub = await loadSubmission(deps, id);
   const { ws, def, flags } = loadedSub;
   const doors = await loadDoorScopeFor(deps, loadedSub);
@@ -58,6 +61,8 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
   const governanceBodyId = input.transitionId === 'toGovernance' ? governanceBodyFor(def, input.governanceBodyId) : rejectBody(input.governanceBodyId);
 
   const now = deps.clock.now();
+  // Check before Send (ARCH-ai-assistance 2.2, D-74): only on `submit`, only for a definition whose questions carry cues.
+  const keptChecks = input.transitionId === 'submit' ? keptChecksFor(def, ws, input.keptChecks, now) : undefined;
   // The number is only proposed here (the one after the last handed out). The commit hands it out in the SAME transaction
   // that stores it, and only if no other request took it first, so a step that is refused or loses a race burns none.
   // If another request took the number first, the next one is proposed and the step is applied again.
@@ -103,10 +108,23 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
         next = { ...next, followUps: next.followUps.map((f) => (f.status === 'sent' ? { ...f, status: 'answered' as const } : f)) };
       }
 
+      if (keptChecks !== undefined) next = withKeptChecks(next, keptChecks, now);
+
       // A stale write throws ConflictError; the pipeline answers it with 409 and the current version.
       const event = governanceBodyId !== undefined ? { ...applied.event, detail: { ...applied.event.detail, governanceBodyId } } : applied.event;
+      // One staff-only entry per kept check (ARCH-ai-assistance 2.2, 4.5): question id and phrase only, never an answer or a quote.
+      const keptEvents: HistoryEvent[] = (keptChecks ?? []).map((k) => ({
+        id: deps.ids.ulid(),
+        submissionId: ws.id,
+        typeId: ws.typeId,
+        at: now,
+        actor: { oid: actor.oid, name: actor.name },
+        action: 'routing.checkKept',
+        visibility: 'staff',
+        detail: { questionId: k.questionId, phrase: k.phrase, raisedBy: 'words' },
+      }));
       // `flagCount`: a misroute flag raised after this request was loaded (the engine checked for open flags on that state) fails the commit.
-      return await deps.submissionWriter.commit(toAggregate(next), ws.version, [event], [], [], { flagCount: flags.length, ...(guard ? { reference: guard } : {}) });
+      return await deps.submissionWriter.commit(toAggregate(next), ws.version, [event, ...keptEvents], [], [], { flagCount: flags.length, ...(guard ? { reference: guard } : {}) });
     } catch (error) {
       // The root is unchanged (no `currentVersion`) but the counter moved: another request took this number first.
       if (guard !== undefined && error instanceof ConflictError && error.currentVersion === undefined && (await deps.submissionWriter.currentReferenceSequence(ws.typeId, guard.year)) >= guard.sequence) return 'numberTaken';
@@ -120,6 +138,9 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
     committedAgg = numbering ? await tryOnce(formatReference(entry!.referencePrefix, year, last + 1), { typeId: ws.typeId, year, sequence: last + 1 }) : await tryOnce(undefined, undefined);
   }
   const loaded = await fromAggregate(deps, committedAgg, flags);
+  // Similar-request index (ADR-A7): queued after the commit, never waited on and never a cause of failure. Drafts and definitions
+  // without a requests corpus queue nothing. A later stage refreshes the entry's stage and domains (the job's hash check skips the vector).
+  await queueIndexJob(deps, actor.oid, ws.id, loaded.def, loaded.ws.stage);
   return {
     transitionId: input.transitionId,
     fromStage: ws.stage,
@@ -127,6 +148,31 @@ export async function runTransition(deps: DoorAwareDeps, actor: AuthContext, id:
     ...(loaded.ws.reference !== undefined ? { reference: loaded.ws.reference } : {}),
     submission: await buildResponse(deps, actor, loaded),
   };
+}
+
+/**
+ * The server's own run of the word checks on the saved answers, whatever the browser showed. Every check still present must be
+ * listed in `keptChecks` (the requester kept the answer); one that no longer exists needs nothing. Returns what to store, or
+ * undefined for a definition without cues (that behaves exactly as before). The quote is not stored: `answerChecks` recomputes it.
+ */
+function keptChecksFor(def: Definition, ws: WorkflowSubmission, listed: TransitionRequest['keptChecks'], now: string): CheckKept[] | undefined {
+  if (!def.questions.some((q) => q.cues !== undefined)) return undefined;
+  const present = answerChecks(def, ws.answers);
+  const isListed = (c: { questionId: string; phrase: string }): boolean => (listed ?? []).some((k) => k.questionId === c.questionId && k.phrase === c.phrase);
+  const left = present.filter((c) => !isListed(c));
+  if (left.length > 0) {
+    const fieldErrors = Object.fromEntries(left.map((c) => [c.questionId, ['Change your answer, or choose to keep it.']]));
+    throw new DomainError('CHECKS_UNANSWERED', left.length === 1 ? '1 answer still needs a check before you send.' : `${left.length} answers still need a check before you send.`, { fieldErrors });
+  }
+  return present.map((c) => ({ questionId: c.questionId, phrase: c.phrase, answer: c.answer, at: now }));
+}
+
+/** Writes (or clears, on a new send) the kept checks on the routing record. Staff see them; the requester's view never carries them. */
+function withKeptChecks(ws: WorkflowSubmission, kept: CheckKept[], now: string): WorkflowSubmission {
+  if (ws.routing === undefined && kept.length === 0) return ws;
+  const { checkKept: _old, ...base } = ws.routing ?? { results: [], computedAt: now };
+  void _old;
+  return { ...ws, routing: kept.length > 0 ? { ...base, checkKept: kept } : base };
 }
 
 /** The body the BA picked, checked against the options of the governance body question (D-4). */

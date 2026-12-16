@@ -15,6 +15,7 @@ export const route = defineRoute({
       askedQuestionIds: z.array(z.string().min(1).max(100)).max(50).optional(),
       governanceBodyId: z.string().min(1).max(100).optional(),
       followUpIds: z.array(z.string().min(1).max(60)).max(20).optional(),
+      keptChecks: z.array(z.object({ questionId: z.string().min(1).max(100), phrase: z.string().min(1).max(200) })).max(10).optional(),
     }),
   },
   run: async ({ actor, deps, input }) => ok(await runTransition(deps, actor, input.params.id, input.body)),

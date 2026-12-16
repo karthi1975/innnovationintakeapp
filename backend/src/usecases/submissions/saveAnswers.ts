@@ -13,6 +13,8 @@ import type { SubmissionDeps } from './deps.ts';
 import { transitionActions } from './response.ts';
 import { loadSponsorFacts, resolveSponsorAnswers, sponsorDepsOf } from './sponsorFacts.ts';
 import { TITLE_QUESTION_ID, UNTITLED } from './supported.ts';
+import type { IndexQueueParts } from '../retrieval/deps.ts';
+import { queueIndexJob, touchesIndexedFields } from '../retrieval/indexRequest.ts';
 
 /** Set only by the AI decision use-case, never by the HTTP body: marks the saved answers as AI-sourced. */
 export interface AiSaveMark {
@@ -54,7 +56,7 @@ export function titleAfter(ws: Pick<WorkflowSubmission, 'title'>, answers: Recor
   return typeof answer === 'string' && answer.trim() !== '' ? answer.trim() : UNTITLED;
 }
 
-export async function saveAnswers(deps: SubmissionDeps, actor: AuthContext, id: string, input: SaveAnswersInput): Promise<SaveAnswersResponse> {
+export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts, actor: AuthContext, id: string, input: SaveAnswersInput): Promise<SaveAnswersResponse> {
   const { ws, def } = await loadSubmission(deps, id);
 
   // 1. Who: a stranger is refused before anything about the request is revealed.
@@ -174,6 +176,8 @@ export async function saveAnswers(deps: SubmissionDeps, actor: AuthContext, id: 
   };
   try {
     const committed = await deps.submissionWriter.commit(toAggregate(next), ws.version, [event]);
+    // Similar-request index (ADR-A7): an indexed field changed after Send. Best effort; a draft is never indexed.
+    if (touchesIndexedFields(def, changed)) await queueIndexJob(deps, actor.oid, ws.id, def, ws.stage);
     return { version: committed.version, updatedAt: now, savedQuestionIds: [...new Set([...changed, ...pendingToPublish])], title, actions: transitionActions(def, { ...next, version: committed.version }, actor, undefined, facts) };
   } catch (error) {
     if (error instanceof ConflictError) throw await staleError(deps, id, input.answers);

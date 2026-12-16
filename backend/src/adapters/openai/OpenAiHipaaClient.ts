@@ -59,7 +59,7 @@ export interface OpenAiClientOptions {
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_RETRIES = 2;
-const BACKOFF_MS = 750;
+export const BACKOFF_MS = 750;
 const MAX_OUTPUT_TOKENS = 4096;
 
 const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -116,39 +116,58 @@ export class OpenAiHipaaClient implements LlmClient {
     });
 
     const started = Date.now();
+    // A per-task deadline (ADR-R10) sets the time per attempt and the retries, and a time-out is then retried like a 429 or 5xx.
+    const attemptMs = request.deadline?.attemptMs ?? this.timeoutMs;
+    const retries = request.deadline?.retries ?? this.maxRetries;
+    const retryTimeouts = request.deadline !== undefined;
     let lastCode: AiErrorCode = 'unavailable';
-    for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
       if (attempt > 0) await this.sleep(BACKOFF_MS * 2 ** (attempt - 1));
-      let response: Response;
+      // Own timer rather than AbortSignal.timeout: the same abort, and it can be driven by fake timers in a test.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(new DOMException('The attempt timed out', 'TimeoutError')), attemptMs);
       try {
-        response = await (this.fetchFn ?? fetch)(`${this.baseUrl}/chat/completions`, {
-          method: 'POST',
-          redirect: 'error',
-          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-          body,
-          signal: AbortSignal.timeout(this.timeoutMs),
-        });
-      } catch (error) {
-        lastCode = isTimeout(error) ? 'timeout' : 'unavailable';
-        if (lastCode === 'timeout') throw new LlmError('timeout');
-        continue; // a network failure is retried like a 5xx
+        let response: Response;
+        try {
+          response = await (this.fetchFn ?? fetch)(`${this.baseUrl}/chat/completions`, {
+            method: 'POST',
+            redirect: 'error',
+            headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+            body,
+            signal: controller.signal,
+          });
+        } catch (error) {
+          lastCode = isTimeout(error) ? 'timeout' : 'unavailable';
+          if (lastCode === 'timeout' && !retryTimeouts) throw new LlmError('timeout');
+          continue; // a network failure is retried like a 5xx
+        }
+        if (response.status === 429 || response.status >= 500) {
+          lastCode = codeForStatus(response.status);
+          continue;
+        }
+        if (!response.ok) throw new LlmError(codeForStatus(response.status));
+        try {
+          return await this.parse(response, started, controller.signal);
+        } catch (error) {
+          if (retryTimeouts && error instanceof LlmError && error.errorCode === 'timeout') {
+            lastCode = 'timeout';
+            continue;
+          }
+          throw error;
+        }
+      } finally {
+        clearTimeout(timer);
       }
-      if (response.status === 429 || response.status >= 500) {
-        lastCode = codeForStatus(response.status);
-        continue;
-      }
-      if (!response.ok) throw new LlmError(codeForStatus(response.status));
-      return this.parse(response, started);
     }
     throw new LlmError(lastCode);
   }
 
-  private async parse(response: Response, started: number): Promise<LlmResponse> {
+  private async parse(response: Response, started: number, signal: AbortSignal): Promise<LlmResponse> {
     let completion: ChatCompletion;
     try {
       completion = (await response.json()) as ChatCompletion;
     } catch {
-      throw new LlmError('invalid_output');
+      throw new LlmError(signal.aborted ? 'timeout' : 'invalid_output');
     }
     const choice = completion.choices?.[0];
     const content = choice?.message?.content;

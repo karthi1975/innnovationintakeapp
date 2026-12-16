@@ -31,6 +31,10 @@ export interface AiSuggestion {
   value: AnswerValue;
   /** The words of the person's own description the suggestion was drawn from (AI-1). */
   quote: string;
+  /** The AI found nothing about this in the person's words and proposes "Unsure" (the quote is empty). */
+  notStated?: boolean;
+  /** The words may mean this answer (it would remove a domain, so AI does not suggest it): the person may choose it. */
+  mayMean?: { value: AnswerValue; valueLabel?: string; quote: string };
   /** `proposed` until the person decides. */
   status: 'proposed' | 'accepted' | 'edited' | 'rejected';
 }
@@ -96,7 +100,7 @@ export const httpAiPrefillClient: AiPrefillClient = {
   getJobStatus: ({ submissionId, jobId }) => readJobStatus(submissionId, jobId),
   async listSuggestions({ submissionId }) {
     const res = await get<AiSuggestionsResponse>(endpoints.aiSuggestions(submissionId));
-    return res.items.map((s) => ({ id: s.id, questionId: s.questionId, value: s.editedValue ?? s.proposedValue, quote: s.quote, status: STATUS[s.status] }));
+    return res.items.map((s) => ({ id: s.id, questionId: s.questionId, value: s.editedValue ?? s.proposedValue, quote: s.quote, ...(s.notStated === true ? { notStated: true } : {}), ...(s.mayMean !== undefined ? { mayMean: s.mayMean } : {}), status: STATUS[s.status] }));
   },
   async decide({ submissionId, suggestionId, decision, editedValue, expectedVersion, replaceExisting }) {
     const body: DecideSuggestionRequest = { decision, editedValue, expectedVersion, replaceExisting };

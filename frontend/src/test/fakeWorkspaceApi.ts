@@ -13,6 +13,7 @@ import type { SaveAnswersRequest, TransitionAction, TransitionRequest } from '@i
 import type { TypeSummary } from '@intake/shared/api/types';
 import type {
   CarriedItem,
+  KeptCheckView,
   MisrouteFlagView,
   QueueItem,
   RoutingDomainRow,
@@ -104,6 +105,8 @@ export interface FakeRecord {
   canChangeRouting: boolean;
   /** What Undo would restore. */
   undoTo?: string;
+  /** The checks the requester kept that are still open (the workspace view carries them when there is any). */
+  keptChecks?: KeptCheckView[];
 }
 
 export interface FakeCall {
@@ -252,6 +255,7 @@ export class FakeWorkspaceApi {
       submissionId: r.id, version: r.version, stage: { id: r.stage, label: this.stageLabel(r.stage) },
       ...(r.assignee ? { assignee: r.assignee } : {}), assignedToMe: r.assignee?.oid === this.me.oid,
       carried: r.carried, pendingPublish: r.pending, routing: this.routing(r), misrouteFlags: r.flags, undo: r.undo,
+      ...(r.keptChecks && r.keptChecks.length > 0 ? { keptChecks: r.keptChecks } : {}),
     };
   }
 
@@ -336,7 +340,7 @@ export class FakeWorkspaceApi {
       return this.ok(config, { typeId: 'innovation', stage: { id: stage, label }, ...this.page(items, config) });
     }
 
-    const m = /^\/submissions\/([^/]+)(?:\/(assignee|workspace|answers|transitions|carried\/confirm|routing\/confirm|routing|undo|routing\/[^/]+|misroute-flags\/[^/]+))?$/.exec(path);
+    const m = /^\/submissions\/([^/]+)(?:\/(assignee|workspace|answers|transitions|carried\/confirm|routing\/confirm|routing|undo|routing\/[^/]+|kept-checks\/[^/]+\/dismiss|misroute-flags\/[^/]+))?$/.exec(path);
     if (!m) this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);
     const r = this.records.get(decodeURIComponent(m[1] ?? ''));
     if (!r) this.fail(config, 'NOT_FOUND', 'That request was not found.');
@@ -485,6 +489,15 @@ export class FakeWorkspaceApi {
       const at = this.queue.findIndex((i) => i.id === r.id);
       if (at >= 0) this.queue[at] = this.queueItem(r);
       return this.ok(config, { transitionId: req.transitionId, fromStage: from, toStage: to, submission: this.staffResponse(r) });
+    }
+
+    const kept = /^kept-checks\/([^/]+)\/dismiss$/.exec(sub ?? '');
+    if (method === 'POST' && kept) {
+      const qid = decodeURIComponent(kept[1] ?? '');
+      if (!(r.keptChecks ?? []).some((k) => k.questionId === qid)) this.fail(config, 'NOT_FOUND', 'That kept check was not found.');
+      r.keptChecks = (r.keptChecks ?? []).filter((k) => k.questionId !== qid);
+      r.version += 1;
+      return this.ok(config, { questionId: qid, version: r.version, dismissedAt: '2026-01-06T09:00:00.000Z', keptChecks: r.keptChecks });
     }
 
     if (method === 'POST' && sub === 'undo') {
