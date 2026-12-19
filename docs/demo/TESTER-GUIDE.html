@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Innovation Intake test site: tester guide</title>
+<style>
+  @page { size: Letter; margin: 13mm 14mm; }
+  body { font: 10pt/1.4 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1a1a1a; font-variant-ligatures: none; max-width: 760px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 17pt; color: #8a0000; margin: 0 0 2px; }
+  h2 { font-size: 12.5pt; border-bottom: 2px solid #8a0000; padding-bottom: 2px; margin: 16px 0 6px; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 10px 0 3px; break-after: avoid; }
+  p, li { margin: 2px 0; }
+  ol, ul { margin: 3px 0; padding-left: 20px; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; }
+  th, td { border: 1px solid #c8c8c8; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #f3e9e9; }
+  td.a { width: 44%; font-weight: 600; }
+  .see { background: #eef6ee; padding: 3px 7px; margin: 3px 0; }
+  .warn { background: #fff6d9; padding: 3px 7px; margin: 3px 0; }
+  .sub { color: #555; }
+  code { font: 9pt Menlo, monospace; background: #f1f1f1; padding: 1px 3px; }
+  figure { margin: 6px 0 10px; break-inside: avoid; }
+  figure img { width: 100%; max-width: 500px; border: 1px solid #b8b8b8; display: block; }
+  figure.small img { max-width: 330px; }
+  figcaption { font-size: 8.5pt; color: #555; margin-top: 2px; }
+  .part { }
+</style>
+</head>
+<body>
+
+<h1>Innovation Intake test site: tester guide</h1>
+<p class="sub">About 20 minutes. Every screen picture in this guide was taken from the live test site on 2026-12-18 while following these exact steps.</p>
+
+<table>
+  <tr><th>Address</th><td><code>https://app-production-d334f2e9.up.railway.app</code></td></tr>
+  <tr><th>User name</th><td><code>tester</code></td></tr>
+  <tr><th>Password</th><td>Sent to you separately. It is not written in this guide.</td></tr>
+</table>
+
+<p class="warn"><b>Made-up data only.</b> This is a test site. Do not type real patient or personal information. All the people and requests on it are made up. The AI on this site is a test service, not the University's.</p>
+
+<h3>Three things to know first</h3>
+<ul>
+  <li><b>You are signed out after one hour.</b> Sign in again and you return to the same page. Your answers are saved as you type.</li>
+  <li><b>Answer exactly as written here.</b> A different answer changes which IT domains the request goes to. A sent request cannot be edited; start a new one instead.</li>
+  <li><b>Copy the long text answers from this guide.</b> If you have the PDF, check that a pasted answer has no line break in the middle.</li>
+</ul>
+
+<h2>Start: sign in and pick a person</h2>
+<ol>
+  <li>Open the address. Type the user name and password. Press <b>Sign in</b>.</li>
+</ol>
+<figure class="small"><img src="tester-guide/01-sign-in.png" alt="The sign-in page with User name and Password fields and a Sign in button"><figcaption>The sign-in page.</figcaption></figure>
+<ol start="2">
+  <li>The page <b>Pick who to be</b> opens. This is not a second sign-in. You choose a made-up person to act as, so you can see the site from each role.</li>
+  <li>To change person at any time, press <b>Switch person</b> in the yellow bar at the top.</li>
+</ol>
+<figure><img src="tester-guide/02-pick-person.png" alt="The Pick who to be page listing submitters, the intake coordinator, domain reviewers and an admin"><figcaption>Pick who to be. This guide uses Sam Ortiz, Jamie Doe, Bea Lin, Lena Fox and Dana Cho.</figcaption></figure>
+
+<div class="part">
+<h2>Part 1. Fixed rules route a request from its answers · Sam Ortiz · 5 minutes</h2>
+<p>The requester answers plain questions. Fixed rules turn the answers into IT domains. No AI is involved in this part.</p>
+<ol>
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Start an IT request</b>.</li>
+</ol>
+<figure><img src="tester-guide/03-home.png" alt="Sam Ortiz's start page with the Start an IT request button"><figcaption>Sam Ortiz's start page.</figcaption></figure>
+<ol start="2">
+  <li>Fill in the six steps. Press <b>Continue</b> at the end of each one.</li>
+</ol>
+
+<h3>Step 1: Your request</h3>
+<table>
+  <tr><td class="a">What is the name of your request?</td><td>Patient reminder texts for clinic visits</td></tr>
+  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then choose <b>Riley Chen</b> from the list.</td></tr>
+  <tr><td class="a">What business problem are you trying to solve?</td><td>Patients miss clinic visits because reminders go out by letter and arrive late.</td></tr>
+</table>
+<h3>Step 2: Outcome</h3>
+<table>
+  <tr><td class="a">Who will use or benefit from the solution?</td><td>Patients and clinic schedulers</td></tr>
+  <tr><td class="a">What outcome do you expect?</td><td>Fewer missed visits</td></tr>
+  <tr><td class="a">How will you know the project is successful?</td><td>Missed visits fall by a quarter</td></tr>
+  <tr><td class="a">The two other questions</td><td>Leave empty.</td></tr>
+</table>
+<h3>Step 3: IT services</h3>
+<table>
+  <tr><td class="a">Can this request be completed entirely through an existing, approved IT service without changing the service?</td><td>Yes</td></tr>
+  <tr><td class="a">Will this request require a new or changed agreement?</td><td>No</td></tr>
+</table>
+<h3>Step 4: Design and data</h3>
+<table>
+  <tr><td class="a">Does this request require a new solution or a new technical design?</td><td>No</td></tr>
+  <tr><td class="a">Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td>Yes. A new question appears below it.</td></tr>
+  <tr><td class="a">Will it use patient health information or other personal information about people?</td><td>Yes. Two more questions appear.</td></tr>
+  <tr><td class="a">Will anyone outside the University hold, host, process or receive this information?</td><td>Yes</td></tr>
+  <tr><td class="a">What patient or personal information would it use, and who would see it?</td><td>Patient names, phone numbers and appointment times. A texting vendor would receive them.</td></tr>
+  <tr><td class="a">Does this request involve an application?</td><td>No</td></tr>
+</table>
+<figure><img src="tester-guide/04-new-questions.png" alt="Step 4 with the patient information questions that appeared after answering Yes"><figcaption>Step 4. The patient information questions appear only when they matter. A new one is marked "New question".</figcaption></figure>
+<h3>Step 5: New work, AI and effort</h3>
+<table>
+  <tr><td class="a">Is this request intended to create a new product, service, or invention?</td><td>No</td></tr>
+  <tr><td class="a">Will the solution use artificial intelligence or machine learning?</td><td>No</td></tr>
+  <tr><td class="a">Could it affect the safety of patients or staff?</td><td>Yes</td></tr>
+  <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
+</table>
+<h3>Step 6: Check</h3>
+<p class="see"><b>You should see:</b> under "Where your request will go", the line "Based on your answers, this request needs review by 5 IT domains." Each domain lists the questions and answers that brought it in. The button at the bottom reads <b>Send to 5 IT domains</b>.</p>
+<figure><img src="tester-guide/05-rules-check.jpg" alt="The Check step showing that the request needs review by 5 IT domains"><figcaption>Step 6, before sending.</figcaption></figure>
+<ol start="3">
+  <li>Press <b>Send to 5 IT domains</b>. On the page "Your request was sent", press <b>See this request</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "With IT domains" and five domains, each with a "Why:": Security, Compliance, Legal, Data and Project Management. Project Management is there because two or more other domains are involved.</p>
+<figure><img src="tester-guide/06-rules-result.jpg" alt="The sent request showing With IT domains and the reason for each domain"><figcaption>The sent request. Your reference number will differ from the one in the picture.</figcaption></figure>
+</div>
+
+<div class="part">
+<h2>Part 2. AI adds what the answers missed · Sam Ortiz, Bea Lin, Lena Fox · 7 minutes</h2>
+<p>This requester answers "No" to everything, but their own words say otherwise. After Send, AI reads the text once and may add an IT domain. AI can add a domain. It never removes one.</p>
+<ol>
+  <li>As <b>Sam Ortiz</b>, press <b>Home</b>, then <b>Start an IT request</b>.</li>
+</ol>
+<h3>Steps 1 and 2</h3>
+<table>
+  <tr><td class="a">What is the name of your request?</td><td>Late booking predictor for clinic visits</td></tr>
+  <tr><td class="a">Business owner</td><td>Riley Chen</td></tr>
+  <tr><td class="a">What business problem are you trying to solve?</td><td>The tool is machine learning software that learns from past clinic booking records to predict which bookings will run late. The vendor will host it and wants us to accept their terms of use before we pilot it.</td></tr>
+  <tr><td class="a">Who will use or benefit from the solution?</td><td>Clinic schedulers</td></tr>
+  <tr><td class="a">What outcome do you expect?</td><td>Fewer late bookings</td></tr>
+  <tr><td class="a">How will you know the project is successful?</td><td>Late bookings fall by a quarter</td></tr>
+</table>
+<figure><img src="tester-guide/07-ai-page1.png" alt="Step 1 filled in for the late booking predictor request"><figcaption>Step 1, filled in.</figcaption></figure>
+<h3>Steps 3 to 5: every answer says nothing is needed</h3>
+<table>
+  <tr><td class="a">Can this request be completed entirely through an existing, approved IT service…?</td><td>Yes</td></tr>
+  <tr><td class="a">Will this request require a new or changed agreement?</td><td>No</td></tr>
+  <tr><td class="a">Does this request require a new solution or a new technical design?</td><td>No</td></tr>
+  <tr><td class="a">Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td>No</td></tr>
+  <tr><td class="a">Does this request involve an application?</td><td>No</td></tr>
+  <tr><td class="a">Is this request intended to create a new product, service, or invention?</td><td>No</td></tr>
+  <tr><td class="a">Will the solution use artificial intelligence or machine learning?</td><td>No</td></tr>
+  <tr><td class="a">Could it affect the safety of patients or staff?</td><td>No</td></tr>
+  <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
+</table>
+<h3>Step 6: Check</h3>
+<p class="see"><b>You should see:</b> "Check these answers before you send" with two checks. One quotes "terms of use" against the agreement answer. One quotes "machine learning" against the AI answer. Each says "Found by: a keyword in the answer". These two checks are a word match, not AI.</p>
+<figure><img src="tester-guide/08-ai-checks.jpg" alt="The Check step with two answer checks, each with Change my answer and No is right buttons"><figcaption>Step 6. The form noticed the words and asks twice.</figcaption></figure>
+<ol start="2">
+  <li>Press <b>No is right</b> on both checks. This requester insists.</li>
+  <li>Scroll down. The button reads <b>Send to the intake coordinator</b>, because the answers route no IT domain. Press it.</li>
+</ol>
+<figure><img src="tester-guide/09-ai-sent.jpg" alt="The Your request was sent page showing the request is with the intake coordinator"><figcaption>Sent. The request is with the intake coordinator.</figcaption></figure>
+<ol start="4">
+  <li>Press <b>Switch person</b> and pick <b>Bea Lin</b>, the intake coordinator. On the <b>Work queue</b>, open the request by its reference number.</li>
+</ol>
+<figure><img src="tester-guide/10-queue.jpg" alt="The intake coordinator's work queue listing the new request"><figcaption>The coordinator's work queue.</figcaption></figure>
+<p class="see"><b>You should see:</b> in the Routing box, "AI added Legal and AI after reading the request." The Legal and AI rows carry the badge "Added by AI" with the requester's own quoted words. Project Management is also routed, by count. If the AI line is not there yet, wait five seconds and reload the page.</p>
+<figure><img src="tester-guide/11-coordinator.jpg" alt="The coordinator's view of the request with the Routing box showing AI added Legal and AI"><figcaption>The coordinator's view.</figcaption></figure>
+<ol start="5">
+  <li>Open <b>Why</b> on the Legal row.</li>
+</ol>
+<p class="see"><b>You should see:</b> three parts. "The request says" is the requester's sentence, word for word. "AI's reading" ends "(written by AI)". "Why that routes here" is the fixed reason. Each AI row has a Remove button, so a person can take the add off.</p>
+<figure><img src="tester-guide/12-why.jpg" alt="The Why details for the Legal row showing the request's words, AI's reading and why that routes here"><figcaption>Why Legal was added.</figcaption></figure>
+<ol start="6">
+  <li>Scroll up. In <b>Next steps</b> press <b>Send to domain review</b>.</li>
+  <li>Switch to <b>Lena Fox</b> (Legal). On the <b>Domain queue</b>, open the request.</li>
+</ol>
+<p class="see"><b>You should see:</b> under "Why Legal was asked", the badge "Added automatically by AI" and the same three parts. The button "Not for Legal? Flag as misrouted…" lets the reviewer tell the coordinator. Do not press it.</p>
+<figure><img src="tester-guide/13-legal.jpg" alt="The Legal reviewer's page showing Added automatically by AI and the reasons"><figcaption>The Legal reviewer's view.</figcaption></figure>
+<ol start="8">
+  <li>Switch to <b>Sam Ortiz</b> and open the request from Home.</li>
+</ol>
+<p class="see"><b>You should see:</b> for Legal and AI, "Why: Added automatically by AI. Your request says…" with Sam's own words. The requester does not see the AI's sentence.</p>
+<figure><img src="tester-guide/14-requester.jpg" alt="The requester's view listing Legal, AI and Project Management with the reason for each"><figcaption>The requester's view.</figcaption></figure>
+<p class="warn"><b>If the AI adds something else, or nothing:</b> note it as feedback. The AI is cautious by design. If the line reads "AI read the request and added no IT domain.", the coordinator can add domains by hand. If it reads "AI could not check this request. It is routed by the answers alone.", the AI service could not be reached; the request still works.</p>
+</div>
+
+<div class="part">
+<h2>Part 3. AI helps a reviewer, and the reviewer signs · Dana Cho · 4 minutes</h2>
+<ol>
+  <li>Switch to <b>Dana Cho</b> (Security). On the <b>Domain queue</b>, open <b>Medication robot for inpatient rooms</b> (ITR-2026-0001).</li>
+  <li>Scroll to <b>What Security needs</b>. Open <b>Work on Security questions</b>. Press <b>Draft answers with AI</b>. Wait up to a minute.</li>
+</ol>
+<p class="see"><b>You should see:</b> a "Brief" of points, each marked "Drafted by AI, not checked" and each with a quote "From this request". Above them: "Drafted from this request only. No past request was close enough to use."</p>
+<figure><img src="tester-guide/15-brief.jpg" alt="The Security reviewer's page with AI-drafted brief points, each with Add to my sign-off note and Dismiss"><figcaption>The AI brief. Only the reviewing team sees it.</figcaption></figure>
+<ol start="3">
+  <li>Press <b>Add to my sign-off note</b> on one point. The text lands in the comment box under "Your sign-off". Nothing is signed yet.</li>
+  <li>Scroll down. <b>Sign off for Security</b> is greyed out, and the page says "Sign-off is blocked: Security sign-off needs: Security questions answered". The AI points do not answer the question for you.</li>
+  <li>In <b>What is the anticipated security risk classification?</b> type: <code>Moderate. It handles medication names and room numbers on the hospital network.</code> Click outside the box so it saves.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Sign-off is blocked" goes away and <b>Sign off for Security</b> turns red.</p>
+<figure><img src="tester-guide/16-signoff-ready.jpg" alt="The answered Security question and the active Sign off for Security button"><figcaption>The question is answered, so sign-off is allowed.</figcaption></figure>
+<ol start="6">
+  <li>Press <b>Sign off for Security</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Signed off by Dana Cho" with the date and your comment, and a "Withdraw sign-off…" button.</p>
+<figure><img src="tester-guide/17-signed-off.jpg" alt="The sign-off box showing Signed off by Dana Cho"><figcaption>Signed off.</figcaption></figure>
+<p class="warn"><b>This part works once.</b> After someone signs off, the next tester finds it already signed. To try it again, press "Withdraw sign-off…" and give a reason, or ask for the sample data to be reloaded.</p>
+
+<h2>Part 4. One requester cannot open another's request · Jamie Doe, Sam Ortiz · 2 minutes</h2>
+<ol>
+  <li>Switch to <b>Jamie Doe</b>. From Home, open <b>Equipment loan booking page for the simulation lab</b> (ITR-2026-0006). Copy the address from the browser's address bar.</li>
+  <li>Switch to <b>Sam Ortiz</b>, who does not own it. Paste the address and press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> "You do not have access to this request. You can only open requests you sent in." None of its content shows.</p>
+<figure><img src="tester-guide/18-no-access.png" alt="The message You do not have access to this request"><figcaption>Refused.</figcaption></figure>
+
+<h2>Sending feedback</h2>
+<p>For anything that looks wrong or unclear, please note:</p>
+<ul>
+  <li>the person you were acting as, and the reference number (for example ITR-2026-0007);</li>
+  <li>what you did, what you expected, and what you saw;</li>
+  <li>a screen picture if you can.</li>
+</ul>
+
+<h2>What this test site is, and is not</h2>
+<ul>
+  <li><b>It is a test copy.</b> The sign-in is one shared account. The person picker stands in for the real University sign-in, which is not connected here.</li>
+  <li><b>The data can be reloaded at any time.</b> Requests you create may disappear when it is.</li>
+  <li><b>The AI is a test service</b> (gpt-4o through a commercial provider), used with made-up text only. It is not the University's protected AI service.</li>
+  <li><b>No email is sent.</b> Anything a person needs to do appears on their start page or queue.</li>
+  <li><b>Not checked yet:</b> use with the keyboard only, and with a screen reader.</li>
+</ul>
+
+</body>
+</html>
