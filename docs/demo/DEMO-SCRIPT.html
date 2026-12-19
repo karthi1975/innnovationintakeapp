@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IT request intake: demo script</title>
+<style>
+  @page { size: Letter; margin: 13mm 14mm; }
+  body { font: 10pt/1.4 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1a1a1a; font-variant-ligatures: none; max-width: 760px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 17pt; color: #8a0000; margin: 0 0 2px; }
+  h2 { font-size: 12.5pt; border-bottom: 2px solid #8a0000; padding-bottom: 2px; margin: 16px 0 6px; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 10px 0 3px; break-after: avoid; }
+  p, li { margin: 2px 0; }
+  ol, ul { margin: 3px 0 3px 0; padding-left: 20px; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; }
+  th, td { border: 1px solid #c8c8c8; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #f3e9e9; }
+  td.a { width: 44%; font-weight: 600; }
+  .see { background: #eef6ee; padding: 3px 7px; margin: 3px 0; }
+  .say { background: #eef1f8; padding: 3px 7px; margin: 3px 0; }
+  .warn { background: #fff6d9; padding: 3px 7px; margin: 3px 0; }
+  code { font: 9pt Menlo, monospace; background: #f1f1f1; padding: 1px 3px; }
+  .part { break-inside: avoid-page; }
+  .sub { color: #555; }
+</style>
+</head>
+<body>
+<h1>IT request intake: demo script</h1>
+<p class="sub">About 15 minutes. Local build. All people, requests and data are made up. Parts 1 and 2 were each run five times on this build on 2026-12-17 with exactly these answers, and gave the result shown every time.</p>
+
+<h2>Before the demo</h2>
+<ol>
+  <li>Docker is running. In the project folder, stop the app with Ctrl-C if it is running.</li>
+  <li>Get clean sample data, then start:<br>
+    <code>LOCAL_ITR_EMBED=on LOCAL_ITR_BRIEF=on LOCAL_ITR_INSIGHTS=on LOCAL_ITR_ROUTING_AI=on npm run local:reset</code><br>
+    <code>LOCAL_ITR_EMBED=on LOCAL_ITR_BRIEF=on LOCAL_ITR_INSIGHTS=on LOCAL_ITR_ROUTING_AI=on npm run local:reindex</code><br>
+    <code>LOCAL_ITR_EMBED=on LOCAL_ITR_BRIEF=on LOCAL_ITR_INSIGHTS=on LOCAL_ITR_ROUTING_AI=on npm run local</code></li>
+  <li>Open <code>http://127.0.0.1:5173</code>. Pick a person on the first screen. Change person with <b>Switch person</b> in the yellow bar.</li>
+  <li>Keep this script open beside the browser. Copy and paste the text answers.</li>
+</ol>
+<div class="warn"><b>Two rules for practice:</b>
+<ul>
+  <li>Answer every question exactly as written, then press Send once. A different answer changes the routing, and it changes what the AI adds. A sent request cannot be edited; start a new one instead.</li>
+  <li>Copy the text answers from <code>DEMO-SCRIPT.html</code> opened in a browser tab, not from the PDF. Text copied from a PDF carries line breaks in the middle of sentences.</li>
+</ul></div>
+
+<div class="part">
+<h2>Part 1. Rules route by the answers (no AI) · Sam Ortiz · 4 minutes</h2>
+<div class="say"><b>Say:</b> "The requester answers plain questions. Fixed rules turn the answers into IT domains. Same answers, same routing."</div>
+<p>Switch to <b>Sam Ortiz</b>. Press <b>Start an IT request</b>.</p>
+
+<h3>Page 1: Your request</h3>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>What is the name of your request?</td><td class="a">Patient reminder texts for clinic visits</td></tr>
+  <tr><td>Business owner</td><td class="a">Riley Chen</td></tr>
+  <tr><td>What business problem are you trying to solve?</td><td class="a">Patients miss clinic visits because reminders go out by letter and arrive late.</td></tr>
+</table>
+<h3>Page 2: Outcome</h3>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Who will use or benefit from the solution?</td><td class="a">Patients and clinic schedulers</td></tr>
+  <tr><td>What outcome do you expect?</td><td class="a">Fewer missed visits</td></tr>
+  <tr><td>How will you know the project is successful?</td><td class="a">Missed visits fall by a quarter</td></tr>
+  <tr><td>When is the solution needed?</td><td class="a">leave empty</td></tr>
+  <tr><td>Anything else the reviewers should know?</td><td class="a">leave empty</td></tr>
+</table>
+<h3>Page 3: IT services</h3>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Can this request be completed entirely through an existing, approved IT service without changing the service?</td><td class="a">Yes</td></tr>
+  <tr><td>Will this request require a new or changed agreement?</td><td class="a">No</td></tr>
+</table>
+<h3>Page 4: Design and data</h3>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Does this request require a new solution or a new technical design?</td><td class="a">No</td></tr>
+  <tr><td>Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td class="a">Yes <span class="sub">(the next question appears)</span></td></tr>
+  <tr><td>Will it use patient health information or other personal information about people?</td><td class="a">Yes <span class="sub">(two more questions appear)</span></td></tr>
+  <tr><td>Will anyone outside the University hold, host, process or receive this information?</td><td class="a">Yes</td></tr>
+  <tr><td>What patient or personal information would it use, and who would see it?</td><td class="a">Patient names, phone numbers and appointment times. A texting vendor would receive them.</td></tr>
+  <tr><td>Does this request involve an application?</td><td class="a">No</td></tr>
+</table>
+<div class="say"><b>Say, as the questions appear:</b> "The patient question only shows when it matters. A hidden question never routes anything."</div>
+<h3>Page 5: New work, AI and effort</h3>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Is this request intended to create a new product, service, or invention?</td><td class="a">No</td></tr>
+  <tr><td>Will the solution use artificial intelligence or machine learning?</td><td class="a">No</td></tr>
+  <tr><td>Could it affect the safety of patients or staff?</td><td class="a">Yes</td></tr>
+  <tr><td>How much total IT work do you expect this request to require?</td><td class="a">80 hours or less</td></tr>
+</table>
+<h3>Page 6: Check, then Send</h3>
+<div class="see"><b>You should see:</b> no answer checks. The button reads <b>Send to 5 IT domains</b>.</div>
+<p>Press it. On the sent page, open the request.</p>
+<div class="see"><b>You should see:</b> "With IT domains", and five rows, each with a "Why:".
+<ul>
+  <li><b>Data:</b> the nonpublic data answer.</li>
+  <li><b>Security:</b> the patient or personal information answer.</li>
+  <li><b>Compliance:</b> the patient information answer and the safety answer.</li>
+  <li><b>Legal:</b> the patient information answer, the outside party answer and the safety answer.</li>
+  <li><b>Project Management:</b> "4 other IT domains are involved, and Project Management is added when 2 or more are."</li>
+</ul></div>
+<div class="say"><b>Say:</b> "Every domain shows the question and the answer that brought it in. These five came from the rules alone."</div>
+<div class="warn"><b>If a sixth row appears</b> marked "Added automatically by AI": one answer differed from this page. In practice this happened when "new solution or new technical design" was answered Yes. Say: "That row is the AI layer, which I will show next", and go on.</div>
+</div>
+
+<div class="part">
+<h2>Part 2. AI adds what the answers missed · Sam Ortiz, Bea Lin, Lena Fox · 6 minutes</h2>
+<div class="say"><b>Say:</b> "Now a requester who answers No to everything, but whose own words say otherwise."</div>
+<p>As <b>Sam Ortiz</b>, go Home and press <b>Start an IT request</b>.</p>
+<h3>Pages 1 and 2</h3>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>What is the name of your request?</td><td class="a">Late booking predictor for clinic visits</td></tr>
+  <tr><td>Business owner</td><td class="a">Riley Chen</td></tr>
+  <tr><td>What business problem are you trying to solve?</td><td class="a">The tool is machine learning software that learns from past clinic booking records to predict which bookings will run late. The vendor will host it and wants us to accept their terms of use before we pilot it.</td></tr>
+  <tr><td>Who will use or benefit from the solution?</td><td class="a">Clinic schedulers</td></tr>
+  <tr><td>What outcome do you expect?</td><td class="a">Fewer late bookings</td></tr>
+  <tr><td>How will you know the project is successful?</td><td class="a">Late bookings fall by a quarter</td></tr>
+</table>
+<h3>Pages 3 to 5: every routing answer says "nothing needed"</h3>
+<table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Can this request be completed entirely through an existing, approved IT service…?</td><td class="a">Yes</td></tr>
+  <tr><td>Will this request require a new or changed agreement?</td><td class="a">No</td></tr>
+  <tr><td>Does this request require a new solution or a new technical design?</td><td class="a">No</td></tr>
+  <tr><td>Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td class="a">No</td></tr>
+  <tr><td>Does this request involve an application?</td><td class="a">No</td></tr>
+  <tr><td>Is this request intended to create a new product, service, or invention?</td><td class="a">No</td></tr>
+  <tr><td>Will the solution use artificial intelligence or machine learning?</td><td class="a">No</td></tr>
+  <tr><td>Could it affect the safety of patients or staff?</td><td class="a">No</td></tr>
+  <tr><td>How much total IT work do you expect this request to require?</td><td class="a">80 hours or less</td></tr>
+</table>
+<h3>Page 6: Check, then Send</h3>
+<div class="see"><b>You should see:</b> two checks under "Check these answers before you send". One quotes "machine learning" against the AI answer. One quotes "terms of use" against the agreement answer. The Send button is greyed out and reads "Answer 2 checks to send". These checks are a word match, not AI.</div>
+<div class="say"><b>Say:</b> "The form noticed the words and asked twice. This requester insists the answer is No. Watch what happens after Send."</div>
+<ol>
+  <li>Press <b>No is right</b> on both checks to keep the answers.</li>
+  <li>The button reads <b>Send to the intake coordinator</b>, because the answers route no IT domain. Press it.</li>
+  <li>Switch to <b>Bea Lin</b> (intake coordinator). Open the request from the <b>Work queue</b>. If the AI line is not there yet, wait five seconds and reload.</li>
+</ol>
+<div class="see"><b>You should see:</b> "AI added Legal and AI after reading the request." The Legal and AI rows carry the badge "Added by AI" with the requester's quoted words. Open <b>Why</b> on one row: "The request says", "AI's reading:" (ends "(written by AI)"), "Why that routes here:". Each row has a remove button. Project Management is also routed, by count.</div>
+<div class="say"><b>Say:</b> "One AI call. The AI picked a reason and quoted the requester. Code checked the quote word for word and mapped the reason to the domain. AI can add, never remove, and a person can take any add off."</div>
+<ol start="4">
+  <li>In <b>Next steps</b> press <b>Send to domain review</b>.</li>
+  <li>Switch to <b>Lena Fox</b> (Legal). Open the request from the <b>Domain queue</b>.</li>
+</ol>
+<div class="see"><b>You should see:</b> under <b>Why Legal was asked</b>, "Added automatically by AI" with the same three parts, and the button "Not for Legal? Flag as misrouted…". Do not press it.</div>
+<ol start="6">
+  <li>Switch to <b>Sam Ortiz</b> and open the request.</li>
+</ol>
+<div class="see"><b>You should see:</b> for Legal and AI, "Added automatically by AI." and Sam's own quoted words. Not the AI's sentence.</div>
+<div class="warn"><b>If the AI adds something else, or nothing:</b> say so plainly. The AI is cautious by design. If the line reads "AI read the request and added no IT domain.", as Bea Lin press <b>Add IT domains…</b>, tick Legal and AI, type a reason, and press Add. That is the designed fallback. If it reads "AI could not check this request. It is routed by the answers alone.", the network could not reach the AI; the request still works.</div>
+</div>
+
+<div class="part">
+<h2>Part 3. AI helps the reviewer · Dana Cho · 3 minutes</h2>
+<ol>
+  <li>Switch to <b>Dana Cho</b> (Security). On the <b>Domain queue</b> open <b>Medication robot for inpatient rooms</b> (ITR-2026-0001).</li>
+  <li>Under <b>What Security needs</b>, open <b>Work on Security questions</b>. Press <b>Draft answers with AI</b>. Wait up to a minute.</li>
+</ol>
+<div class="see"><b>You should see:</b> points marked "Drafted by AI, not checked", each with a quote. <b>Compared with past requests</b> shows a quote from each side.</div>
+<ol start="3">
+  <li>Press <b>Add to my sign-off note</b> on one point. The text lands in the comment box. Nothing is signed.</li>
+</ol>
+<ol start="4">
+  <li>In <b>What is the anticipated security risk classification?</b> type: <b>Moderate. It handles medication names and room numbers on the hospital network.</b> Click outside the box so it saves.</li>
+</ol>
+<div class="see"><b>You should see:</b> the line "Sign-off is blocked" goes away and <b>Sign off for Security</b> becomes active. Before that it is greyed out, because the required Security question is not answered. The AI points do not fill it in.</div>
+<ol start="5">
+  <li>Press <b>Sign off for Security</b>. You should see "Signed off by Dana Cho".</li>
+</ol>
+<div class="say"><b>Say:</b> "Here the AI only drafts. The reviewer decides and signs."</div>
+</div>
+
+<div class="part">
+<h2>Part 4. Privacy · Jamie Doe, then Sam Ortiz · 2 minutes</h2>
+<ol>
+  <li>Switch to <b>Jamie Doe</b>. Open <b>Equipment loan booking page for the simulation lab</b> (ITR-2026-0006) from Home. Copy the address from the browser bar.</li>
+</ol>
+<div class="see"><b>You should see:</b> the request and one list of IT domains. No AI summary, no domain private answers, no list of similar or past requests.</div>
+<ol start="2">
+  <li>Switch to <b>Sam Ortiz</b>, who does not own it. Paste the address.</li>
+</ol>
+<div class="see"><b>You should see:</b> the request cannot be opened. None of its content shows.</div>
+</div>
+
+<h2>If asked</h2>
+<ul>
+  <li><b>What does the AI read?</b> Only this request's typed answers and twelve short criteria. No documents, no past requests, no attachments.</li>
+  <li><b>Which AI?</b> gpt-4o on the University's HIPAA endpoint. One call per sent request, about one second.</li>
+  <li><b>How was it tested?</b> 77 made-up cases, run three times in a row on the real endpoint: zero wrong adds, all six injection attempts had no effect.</li>
+  <li><b>What is not done?</b> It is a local build: no real sign-in, not deployed. A reviewer cannot yet ask for another domain from inside the app. The AI can miss new software installed on devices people already have. Keyboard-only use and screen readers are not checked.</li>
+</ul>
+<div class="part">
+<h2>Reference: the routing tables</h2>
+<h3>1. Fixed rules, from the answers (no AI)</h3>
+<p>Yes and Unsure both route. A hidden question routes nothing.</p>
+<table>
+  <tr><th style="width:24%">IT domain</th><th>Routed when</th></tr>
+  <tr><td>Security</td><td>The request is not entirely within an existing service, or patient or personal information is used.</td></tr>
+  <tr><td>Compliance</td><td>Not within an existing service and hosted by the University; or patient or personal information is used; or the safety answer is Yes.</td></tr>
+  <tr><td>Legal</td><td>A new agreement outside an existing service; or patient or personal information with an outside party or an agreement; or the safety answer is Yes.</td></tr>
+  <tr><td>Architecture</td><td>A new solution or design.</td></tr>
+  <tr><td>Data</td><td>Nonpublic data used in a new way.</td></tr>
+  <tr><td>Applications / Portfolio</td><td>An application, with a type of work chosen.</td></tr>
+  <tr><td>Innovation</td><td>A new product, with value to the health system, and use outside it or in the market (all three).</td></tr>
+  <tr><td>AI</td><td>The solution uses AI.</td></tr>
+  <tr><td>Project Management</td><td>More than 80 hours of effort (or Unsure), or two or more other domains routed.</td></tr>
+</table>
+<p>Patient or personal information that stays inside University systems, with no agreement, does not route Legal.</p>
+</div>
+<div class="part">
+<h3>2. What AI may add, from the text, after Send</h3>
+<p>AI names one of these twelve. Code maps it to the domains. At most two per request. AI never adds Project Management directly; it follows by count.</p>
+<table>
+  <tr><th>AI finds in the text</th><th style="width:34%">Adds</th></tr>
+  <tr><td>More than an existing, approved IT service is needed</td><td>Security</td></tr>
+  <tr><td>A new device will connect to University networks or systems</td><td>Security</td></tr>
+  <tr><td>The University will host or operate the solution</td><td>Compliance</td></tr>
+  <tr><td>A new or changed agreement, contract or license is needed</td><td>Legal</td></tr>
+  <tr><td>A new solution or technical design is needed</td><td>Architecture</td></tr>
+  <tr><td>Nonpublic data is used, changed or stored in a new way</td><td>Data</td></tr>
+  <tr><td>A program or system is built, bought, installed, changed or connected</td><td>Applications / Portfolio</td></tr>
+  <tr><td>A new product, service or invention that could reach the market</td><td>Innovation</td></tr>
+  <tr><td>The solution uses AI or machine learning</td><td>AI</td></tr>
+  <tr><td>Patient or other personal information is involved</td><td>Data, Security, Compliance</td></tr>
+  <tr><td>Someone outside the University may hold or receive personal information</td><td>Data, Security, Compliance, Legal</td></tr>
+  <tr><td>The change could harm a patient or a member of staff</td><td>Compliance, Legal</td></tr>
+</table>
+</div>
+</body>
+</html>
