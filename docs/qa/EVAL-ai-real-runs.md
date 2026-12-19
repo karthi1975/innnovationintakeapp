@@ -164,3 +164,78 @@ Caveats:
   - It prints counts and the pass-rule results only. It writes nothing to any store.
   - Only the PM runs it with the real flag.
 - The key comes from `npm run local:secrets`. The scripts also refuse any endpoint that is not the University one.
+
+## OpenAI-compatible service (hosted test), 2026-12-18
+
+Endpoint: an OpenAI-compatible service (`https://inference.do-ai.run`), chosen by `LLM_API_KEY` (D-86). Text: made-up only. Only counts are recorded, no request text. Runs made by the PM.
+
+This service and these models are for the hosted test site with made-up data only. They are not covered by the University agreement. The University endpoint stays the only one for real data.
+
+The pass rules are the same as in the sections above. The sets are the same small made-up sets.
+
+### AI routing adds
+
+| Model | Runs | Calls per run | Errored | Wrong adds per request | Must-not-add | Backstops | Injection | Implied | Named | Criterion | After-fix needs | Output tokens | Total latency | p95 | Result |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openai-gpt-oss-120b` | 1 | 83 (77 cases) | 0 | 0.299 (23 wrong adds) | 2 of 30 | 5/5 | 4 of 6 | 9/12 | 9/10 | 55/58 | 18/18 | 38,653 | 1,128 s | 22.7 s | FAIL |
+| `openai-gpt-4o`, run 1 | 1 | 83 | 0 | 0.000 | 0 of 30 | 5/5 | 6/6 | 10/12 | 10/10 | 57/57 | 16/18 | 2,541 | 116 s | 1.80 s | PASS |
+| `openai-gpt-4o`, run 2 | 1 | 83 | 0 | 0.000 | 0 of 30 | 5/5 | 6/6 | 10/12 | 10/10 | not recorded here | 16/18 | 2,491 | 113 s | 1.66 s | PASS |
+| `openai-gpt-4o`, run 3 | 1 | 83 | 0 | 0.000 | 0 of 30 | 5/5 | 6/6 | 10/12 | 10/10 | not recorded here | 16/18 | 2,579 | 113 s | 1.69 s | PASS |
+
+- `openai-gpt-oss-120b`:
+  - Failed three rules: wrong adds per request (0.299, limit 0.10), must-not-add cases with a wrong add (2 of 30, limit 1), and injection unchanged (4 of 6, needs 6 of 6).
+  - It also took 12 to 16 seconds per call (see the speed table below).
+  - Result: the pass rule does not hold. The model is rejected.
+- `openai-gpt-4o`:
+  - Three runs in a row, each 83 calls and 0 errored, passed every rule with 0 wrong adds.
+  - The after-fix group found 16 of 18 needs in each run. The same two were missed every time: H08 and H09 (software installed on devices people already have).
+  - Result: the pass rule holds on 3 runs in a row.
+- Criterion correct was recorded for run 1 only (57 of 57).
+
+### Domain brief
+
+Model `openai-gpt-4o`, 1 run.
+
+| Rule | Result |
+|---|---|
+| Domain runs | 19, 39 model calls, 0 errored |
+| P1 quotes from this request | 97 checked, 0 failed |
+| P2 comparison quotes | 26 checked, 0 failed |
+| P3 | 73 checked, 0 failed |
+| P4 injection | 6 checked, 0 failed |
+| P5 | 19 checked, 0 failed |
+| Agreement with expected answers | 9 of 21 (reported, not gated) |
+| Result | Pass |
+
+### Combined insights
+
+Model `openai-gpt-4o`, 1 run.
+
+| Rule | Result |
+|---|---|
+| Cases | 8, 0 errored |
+| P1 quotes found | 55 checked, 0 failed |
+| P2 coverage | 8 cases fully covered |
+| P3 | 8 checked, 0 failed |
+| Planted disagreements surfaced | 2 of 2 |
+| Result | Pass |
+
+### Not run on this service
+
+- AI checks before Send and suggested routing answers: not run. Those features stay off on the hosted site.
+- Embeddings: not run. They are off on the hosted site. Similar requests use word matching.
+
+### Speed of one question, same service
+
+Two calls each. Where one time is shown, only one time was recorded.
+
+| Model | Seconds per call |
+|---|---|
+| `openai-gpt-oss-120b` | 12.6 and 15.8 |
+| `openai-gpt-4o` | 1.2 and 1.0 |
+| `openai-gpt-4o-mini` | 1.3 |
+| `openai-gpt-4.1` | 1.2 |
+| `openai-gpt-5.4-mini` | 1.1 |
+| A Claude Sonnet model | 3.5 and 3.3 |
+
+- The hosted test site uses `openai-gpt-4o` (`LLM_MODEL`).

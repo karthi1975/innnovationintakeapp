@@ -8,7 +8,7 @@
 //
 // It prints COUNTS AND THE P1 TO P7 RESULTS ONLY: never a request text, a prompt, a reply, a quote or the key. It writes nothing to any store.
 import type { LlmClient, SecretProvider } from '@intake/shared/ports/index';
-import { KEY_SECRET_NAME, openAiSettingsFromEnv, type OpenAiSettings } from '../../../adapters/openai/OpenAiHipaaClient.ts';
+import { selectEvalProfile, type LlmProfile } from '../../../adapters/llm/llmProfile.ts';
 import { CASES, GROUP_TITLES, TOTAL_CASES } from './cases.ts';
 import { CRITERIA_SOURCE, MAX_ITEMS } from './definition.ts';
 import { formatDetail } from './detail.ts';
@@ -26,7 +26,7 @@ export interface RoutingAddsCliDeps {
   env: Readonly<Record<string, string | undefined>>;
   secrets: SecretProvider;
   /** Builds the client from the checked settings. The script gives the University endpoint client; a test gives a scripted one. */
-  makeClient: (settings: OpenAiSettings) => LlmClient;
+  makeClient: (profile: LlmProfile) => LlmClient;
   print: (line: string) => void;
 }
 
@@ -89,23 +89,18 @@ export async function runRoutingAddsCli(deps: RoutingAddsCliDeps): Promise<numbe
     return score.pass ? 0 : 1;
   }
 
-  let settings: OpenAiSettings;
-  try {
-    settings = openAiSettingsFromEnv(deps.env);
-  } catch {
-    print('Refused: the AI settings are not valid. OPENAI_BASE_URL must be unset or exactly the University HIPAA endpoint, and OPENAI_RESPONSE_FORMAT must be json_schema or json_object. Nothing was sent.');
+  const settings = await selectEvalProfile({ env: deps.env, secrets: deps.secrets, print });
+  if (settings === null) return 2;
+  if (chosen === 'alternate' && settings.kind === 'openaiCompatible') {
+    print('Refused: The OpenAI-compatible profile has one model; run with the default setting. Nothing was sent.');
     return 2;
   }
-  if (chosen === 'alternate' && settings.alternateModel === undefined) {
+  const alternateModel = settings.kind === 'university' ? settings.alternateModel : undefined;
+  if (chosen === 'alternate' && alternateModel === undefined) {
     print('Refused: the alternate setting needs OPENAI_ALTERNATE_MODEL, a model verified on the endpoint first. Nothing was sent.');
     return 2;
   }
-  const key = (await deps.secrets.get(KEY_SECRET_NAME))?.trim() ?? '';
-  if (key === '') {
-    print(`Refused: ${KEY_SECRET_NAME} is not set. Run: npm run local:secrets. Nothing was sent.`);
-    return 2;
-  }
-  const model = chosen === 'alternate' ? (settings.alternateModel as string) : settings.model;
+  const model = chosen === 'alternate' ? (alternateModel as string) : settings.model;
   const client = deps.makeClient(settings);
   const results = await runAll(client, CASES, { mode: settings.responseFormat, maxItems: MAX_ITEMS, ...(chosen === 'alternate' ? { model } : {}) });
   const score = scoreRun(results, { maxItems: MAX_ITEMS });

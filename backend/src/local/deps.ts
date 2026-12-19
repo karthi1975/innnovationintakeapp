@@ -14,7 +14,7 @@ import { createDocumentTextExtractor } from '../adapters/documents/index.ts';
 import { createDocumentClient, createDynamoClient } from '../adapters/dynamodb/client.ts';
 import { DynamoItemTable } from '../adapters/dynamodb/DynamoItemTable.ts';
 import type { ItemTable } from '../adapters/table/ItemTable.ts';
-import { KEY_SECRET_NAME, OpenAiHipaaClient, openAiSettingsFromEnv } from '../adapters/openai/OpenAiHipaaClient.ts';
+import { KEY_SECRET_NAME, OpenAiHipaaClient, openAiSettingsFromEnv, type ResponseFormat } from '../adapters/openai/OpenAiHipaaClient.ts';
 import { EnvFileProvider } from '../adapters/secrets/envFile.ts';
 import { TableAttachmentRepository } from '../adapters/table/repositories/TableAttachmentRepository.ts';
 import { TableAiJobRepository } from '../adapters/table/repositories/TableAiJobRepository.ts';
@@ -41,7 +41,9 @@ import { runAiJob } from '../usecases/ai/index.ts';
 /** Where the local run keeps uploaded files: the gitignored `.local/blobs` (never inside the source tree). */
 export const BLOB_ROOT = fileURLToPath(new URL('../../../.local/blobs', import.meta.url));
 
-const ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
+/** The gitignored `.env` the local run reads its keys from. */
+export const LOCAL_ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
+const ENV_FILE = LOCAL_ENV_FILE;
 
 export interface LocalRuntime {
   deps: HandlerDeps;
@@ -70,8 +72,13 @@ export interface LocalRuntimeOptions {
   blobRoot?: string;
   /** Default: the gitignored `.env`. */
   envFile?: string;
-  /** The real client the AI switch wraps. Default: the University endpoint client. */
+  /** The real client the AI switch wraps. Default: the `llm` client when given, else the University endpoint client. */
   inner?: LlmClient;
+  /**
+   * The AI profile chosen by `LLM_API_KEY` (ARCH-hosted-test §2.1), resolved by the entry point (`prepareLocalLlm`). Absent = the
+   * University endpoint from `OPENAI_*`, exactly as before. The alternate model is the profile's own (none for the compatible one).
+   */
+  llm?: { client: LlmClient; responseFormat: ResponseFormat; keyFound: boolean; alternateModel?: string };
   /** The real embedding client the failure switch wraps. Default: the University endpoint client. Tests pass a fake. */
   innerEmbeddings?: EmbeddingClient;
   /** Whether index jobs ask for vectors (the later `LOCAL_ITR_EMBED` switch decides). Default false: words-only entries, no embedding call. */
@@ -97,7 +104,8 @@ export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOpti
   const scanner = new SampleVirusCheck({ blobs, attachments, delayMs: virus.delayMs, switches: virus.switches });
   // Always the real endpoint. With no key it fails with `not_configured`; the AI switch only makes it fail or wait, and
   // there is no mock in the running app (D-23).
-  const inner = options.inner ?? new OpenAiHipaaClient({ secrets, baseUrl: openai.baseUrl, model: openai.model, ...(openai.alternateModel !== undefined ? { alternateModel: openai.alternateModel } : {}) });
+  const inner = options.inner ?? options.llm?.client ?? new OpenAiHipaaClient({ secrets, baseUrl: openai.baseUrl, model: openai.model, ...(openai.alternateModel !== undefined ? { alternateModel: openai.alternateModel } : {}) });
+  const alternateModel = options.llm === undefined ? openai.alternateModel : options.llm.alternateModel;
   const deps: HandlerDeps = {
     authenticator: new MockAuthenticator(),
     logger: new ConsoleJsonLogger(),
@@ -123,9 +131,9 @@ export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOpti
     aiSuggestions: new TableSuggestionRepository(table),
     jobQueue: queue,
     llm: new AiFailureSwitch({ inner, controls }),
-    aiResponseFormat: openai.responseFormat,
+    aiResponseFormat: options.llm?.responseFormat ?? openai.responseFormat,
     // The second model a task may name (`modelSetting: 'alternate'`); unset by default, so such a task fails `not_configured`.
-    ...(openai.alternateModel !== undefined ? { alternateModel: openai.alternateModel } : {}),
+    ...(alternateModel !== undefined ? { alternateModel } : {}),
     sponsors: new TableSponsorRepository(table, ids),
     settings: new TableSettingsRepository(table),
     // Similar-request index (ADR-A7). The embedding client sits behind the failure switch (the existing AI control); with `embed`
@@ -137,5 +145,5 @@ export function buildLocalRuntime(config: LocalConfig, options: LocalRuntimeOpti
     },
   };
   queue.attach((message) => runAiJob(deps, message));
-  return { deps, admin: createDynamoClient(settings), config, definitions, blobs, controls, scanner, queue, aiKeyFound: secrets.names().includes(KEY_SECRET_NAME) };
+  return { deps, admin: createDynamoClient(settings), config, definitions, blobs, controls, scanner, queue, aiKeyFound: options.llm?.keyFound ?? secrets.names().includes(KEY_SECRET_NAME) };
 }

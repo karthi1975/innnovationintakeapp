@@ -3,7 +3,7 @@
 // a reply, a quote or the key. It writes nothing to any store.
 import { IT_REQUEST_CHECKS_AI_DEFINITION } from '@intake/shared/definitions/seed/index';
 import type { LlmClient, SecretProvider } from '@intake/shared/ports/index';
-import { KEY_SECRET_NAME, openAiSettingsFromEnv, type OpenAiSettings } from '../../../adapters/openai/OpenAiHipaaClient.ts';
+import { selectEvalProfile, type LlmProfile } from '../../../adapters/llm/llmProfile.ts';
 import { CHECK_CASES } from './cases.ts';
 import { runAll } from './runner.ts';
 import { MAX_FALSE_CHECKS_NO_RAISE_SET, MAX_FALSE_CHECKS_PER_REQUEST, MIN_COSTLY_SHARE, MIN_PLANTED_RECALL, scoreRun, type ChecksScore } from './score.ts';
@@ -14,7 +14,7 @@ export interface EvalCliDeps {
   argv: readonly string[];
   env: Readonly<Record<string, string | undefined>>;
   secrets: SecretProvider;
-  makeClient: (settings: OpenAiSettings) => LlmClient;
+  makeClient: (profile: LlmProfile) => LlmClient;
   print: (line: string) => void;
 }
 
@@ -47,18 +47,8 @@ export async function runEvalCli(deps: EvalCliDeps): Promise<number> {
     print(`Refused: this sends up to ${CHECK_CASES.length * 2} made-up descriptions to the University HIPAA AI endpoint. It is a step for the PM alone. Add ${REAL_ENDPOINT_FLAG} to run it. Nothing was sent.`);
     return 2;
   }
-  let settings: OpenAiSettings;
-  try {
-    settings = openAiSettingsFromEnv(deps.env);
-  } catch {
-    print('Refused: the AI settings are not valid. OPENAI_BASE_URL must be unset or exactly the University HIPAA endpoint, and OPENAI_RESPONSE_FORMAT must be json_schema or json_object. Nothing was sent.');
-    return 2;
-  }
-  const key = (await deps.secrets.get(KEY_SECRET_NAME))?.trim() ?? '';
-  if (key === '') {
-    print(`Refused: ${KEY_SECRET_NAME} is not set. Run: npm run local:secrets. Nothing was sent.`);
-    return 2;
-  }
+  const settings = await selectEvalProfile({ env: deps.env, secrets: deps.secrets, print });
+  if (settings === null) return 2;
   const results = await runAll(deps.makeClient(settings), IT_REQUEST_CHECKS_AI_DEFINITION, CHECK_CASES, settings.responseFormat);
   const score = scoreRun(results);
   for (const line of formatReport(score, { model: settings.model, format: settings.responseFormat, cases: CHECK_CASES.length })) print(line);

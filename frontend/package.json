@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "node ../tools/run-or-stub.mjs required T09 vite.config.ts -- vite --mode mock",
     "build": "node ../tools/run-or-stub.mjs optional T09 vite.config.ts -- vite build --mode production",
+    "build:hosted": "vite build --mode hosted",
     "preview": "node ../tools/run-or-stub.mjs required T09 vite.config.ts -- vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest",

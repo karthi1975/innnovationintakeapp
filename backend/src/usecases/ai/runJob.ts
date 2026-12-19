@@ -45,7 +45,7 @@ type DropSummary = ReturnType<typeof summariseDrops>;
  */
 export const doorDraftJobBudgetMs = (deadline: { attemptMs: number; retries: number }, calls: 1 | 2): number => calls * jobBudgetMs(deadline);
 
-function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succeeded' | 'failed', extra: Partial<AiJob>, drops?: DropSummary): void {
+function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succeeded' | 'failed' | 'superseded', extra: Partial<AiJob>, drops?: DropSummary): void {
   const id = trySafe(job.id);
   if (!id) return;
   const model = extra.model !== undefined ? trySafe(extra.model) : undefined;
@@ -95,7 +95,7 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
     // the job ends `succeeded` (added, nothing to add, skipped) or `failed` (model error, invalid output, conflict), and a failure never reaches the requester.
     if (job.task === 'routingAdds') {
       const run = await runRoutingAddsJob(deps, job, generateWithin);
-      if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...run.meta }), 'running')) emit(deps, 'info', job, 'succeeded', run.meta, run.drops);
+      if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...run.meta }), 'running')) emit(deps, 'info', job, run.superseded === true ? 'superseded' : 'succeeded', run.meta, run.drops);
       return;
     }
     const { ws, def } = await loadSubmission(deps, job.submissionId);

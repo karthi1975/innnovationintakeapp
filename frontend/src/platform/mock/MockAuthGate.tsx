@@ -13,7 +13,16 @@ import { get } from '../../services/api.ts';
  * changes the whole query cache is emptied (before anything is drawn for the next person), so no nav, list or
  * request fetched for the person before is ever shown to the one after.
  */
-export function MockAuthGate({ children }: { children: ReactNode }) {
+export function MockAuthGate({
+  children,
+  banner = <MockBanner />,
+  titlePrefix = '[MOCK] ',
+}: {
+  children: ReactNode;
+  /** What to draw above the picker. The hosted site passes its own banner. */
+  banner?: ReactNode;
+  titlePrefix?: string;
+}) {
   const personaId = usePersonaStore((s) => s.personaId);
   const queryClient = useQueryClient();
   useEffect(
@@ -37,12 +46,12 @@ export function MockAuthGate({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (!personaId) document.title = '[MOCK] Pick who to be';
-  }, [personaId]);
+    if (!personaId) document.title = `${titlePrefix}Pick who to be`;
+  }, [personaId, titlePrefix]);
   if (!personaId) {
     return (
       <>
-        <MockBanner />
+        {banner}
         <PersonaPicker />
       </>
     );

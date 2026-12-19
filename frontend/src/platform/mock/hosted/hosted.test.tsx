@@ -1,0 +1,274 @@
+export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
+
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
+import { renderWithProviders } from '../../../test/renderWithProviders.tsx';
+import type { PlatformContract } from '../../types.ts';
+import { PERSONA_STORAGE_KEY, usePersonaStore } from '../personaStore.ts';
+import * as hosted from './index.ts';
+import { useHostedSession } from './sessionStore.ts';
+
+const { PlatformAuthGate, PlatformBanner } = hosted;
+const BANNER_MESSAGE = 'Made-up data only. Do not enter real patient or personal information.';
+const EXPIRED = 'You were signed out after one hour. Sign in again to continue.';
+const WRONG = 'The user name or password is not right.';
+
+type Reply = { status: number; body?: unknown };
+type Handler = (init: RequestInit | undefined) => Reply;
+let calls: { url: string; init: RequestInit | undefined }[] = [];
+let routes: Record<string, Handler> = {};
+
+const json = (r: Reply): Response =>
+  new Response(r.status === 204 ? null : JSON.stringify(r.body ?? {}), { status: r.status, headers: { 'content-type': 'application/json' } });
+
+beforeEach(() => {
+  sessionStorage.clear();
+  localStorage.clear();
+  usePersonaStore.setState({ personaId: null });
+  useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false });
+  calls = [];
+  routes = {};
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push({ url, init });
+      const h = routes[`${init?.method ?? 'GET'} ${url}`];
+      if (!h) return json({ status: 404 });
+      return json(h(init));
+    }),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const signedIn: Handler = () => ({ status: 200, body: { signedIn: true, username: 'tester-one', expiresAt: '2030-01-01T00:00:00Z' } });
+const notSignedIn: Handler = () => ({ status: 401, body: { signedIn: false } });
+
+function renderGate() {
+  return renderWithProviders(
+    <PlatformAuthGate>
+      <PlatformBanner />
+      <p>the app</p>
+    </PlatformAuthGate>,
+  );
+}
+
+describe('hosted platform: contract and hidden controls', () => {
+  it('satisfies the platform contract and has no test controls page', () => {
+    const contract: PlatformContract = hosted;
+    expect(contract.platformKind).toBe('mock');
+    expect(hosted.PlatformTestControls).toBeNull();
+    expect(hosted.platformDocumentTitle('Home')).toBe('[TEST] Home');
+  });
+});
+
+describe('hosted sign-in page', () => {
+  beforeEach(() => {
+    routes['GET /access/session'] = notSignedIn;
+  });
+
+  it('shows the TEST SITE banner with the exact message above a labelled form, and no person picker', async () => {
+    renderGate();
+    expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument();
+    const banner = screen.getByRole('region', { name: 'Test site notice' });
+    expect(within(banner).getByText('TEST SITE')).toBeInTheDocument();
+    expect(within(banner).getByText(BANNER_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText('MOCK MODE')).toBeNull();
+    expect(screen.queryByRole('link', { name: /design gallery|test controls/i })).toBeNull();
+    expect(screen.queryByText('Pick who to be')).toBeNull();
+    expect(screen.queryByText('the app')).toBeNull();
+    expect(document.title).toBe('[TEST] Sign in');
+  });
+
+  it('has real labels, no placeholders, the right autocomplete values, and passes axe', async () => {
+    const { container } = renderGate();
+    await screen.findByRole('heading', { name: /sign in/i });
+    const user = screen.getByLabelText('User name');
+    const pass = screen.getByLabelText('Password');
+    expect(user).toHaveAttribute('autocomplete', 'username');
+    expect(pass).toHaveAttribute('autocomplete', 'current-password');
+    expect(pass).toHaveAttribute('type', 'password');
+    expect(user).not.toHaveAttribute('placeholder');
+    expect(pass).not.toHaveAttribute('placeholder');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+
+  it('submits on Enter with the typed user name and password, then shows the person picker', async () => {
+    routes['POST /access/sign-in'] = () => ({ status: 204 });
+    const u = userEvent.setup();
+    renderGate();
+    await u.type(await screen.findByLabelText('User name'), 'tester-one');
+    await u.type(screen.getByLabelText('Password'), 'fake-pass-1{Enter}');
+    expect(await screen.findByRole('heading', { name: 'Pick who to be' })).toBeInTheDocument();
+    const post = calls.find((c) => c.url === '/access/sign-in');
+    expect(post?.init?.method).toBe('POST');
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ username: 'tester-one', password: 'fake-pass-1' });
+    expect(new Headers(post?.init?.headers).get('content-type')).toMatch(/application\/json/);
+  });
+
+  it('wrong credentials: one message that never says which, announced, with focus moved to it', async () => {
+    routes['POST /access/sign-in'] = () => ({ status: 401, body: { error: 'invalid' } });
+    const u = userEvent.setup();
+    renderGate();
+    await u.type(await screen.findByLabelText('User name'), 'tester-one');
+    await u.type(screen.getByLabelText('Password'), 'nope{Enter}');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(WRONG);
+    expect(alert).not.toHaveTextContent(/user name is|password is wrong|no such/i);
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(screen.queryByText('Pick who to be')).toBeNull();
+    // the typed user name is kept so the person can fix the password
+    expect(screen.getByLabelText('User name')).toHaveValue('tester-one');
+  });
+
+  it('too many tries: a plain message with the wait in minutes', async () => {
+    routes['POST /access/sign-in'] = () => ({ status: 429, body: { error: 'tooMany', retryAfterSeconds: 840 } });
+    const u = userEvent.setup();
+    renderGate();
+    await u.type(await screen.findByLabelText('User name'), 'a');
+    await u.type(screen.getByLabelText('Password'), 'b{Enter}');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Too many tries. Wait 14 minutes, then try again.');
+    await waitFor(() => expect(alert).toHaveFocus());
+  });
+
+  it('too many tries: a short wait reads as 1 minute', async () => {
+    routes['POST /access/sign-in'] = () => ({ status: 429, body: { error: 'tooMany', retryAfterSeconds: 20 } });
+    const u = userEvent.setup();
+    renderGate();
+    await u.type(await screen.findByLabelText('User name'), 'a');
+    await u.type(screen.getByLabelText('Password'), 'b{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wait 1 minute, then try again.');
+  });
+
+  it('a server that cannot be reached gives a plain message, not a crash', async () => {
+    const u = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/access/session') return json({ status: 401 });
+      throw new TypeError('network down');
+    }));
+    renderGate();
+    await u.type(await screen.findByLabelText('User name'), 'a');
+    await u.type(screen.getByLabelText('Password'), 'b{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not reach the test site/i);
+  });
+
+  it('does not ask again for a blank field and keeps the page unchanged', async () => {
+    const u = userEvent.setup();
+    renderGate();
+    await u.click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(calls.some((c) => c.url === '/access/sign-in')).toBe(false);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/enter your user name and password/i);
+  });
+});
+
+describe('hosted banner after sign-in', () => {
+  it('on a signed-in load: shows the person picker with the TEST SITE banner, the user name and Sign out of the test site', async () => {
+    routes['GET /access/session'] = signedIn;
+    renderGate();
+    expect(await screen.findByRole('heading', { name: 'Pick who to be' })).toBeInTheDocument();
+    const banner = screen.getByRole('region', { name: 'Test site notice' });
+    expect(within(banner).getByText('TEST SITE')).toBeInTheDocument();
+    expect(within(banner).getByText(BANNER_MESSAGE)).toBeInTheDocument();
+    expect(within(banner).getByText(/tester-one/)).toBeInTheDocument();
+    expect(within(banner).getByRole('button', { name: 'Sign out of the test site' })).toBeInTheDocument();
+    expect(screen.getAllByRole('region', { name: 'Test site notice' })).toHaveLength(1);
+    expect(document.title).toBe('[TEST] Pick who to be');
+  });
+
+  it('on an app page: same banner text, acting-as and Switch person stay, no gallery or test-controls link', async () => {
+    routes['GET /access/session'] = signedIn;
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    expect(await screen.findByText('the app')).toBeInTheDocument();
+    const banner = screen.getByRole('region', { name: 'Test site notice' });
+    expect(within(banner).getByText(BANNER_MESSAGE)).toBeInTheDocument();
+    expect(within(banner).getByText('Acting as Ana Shah (BA)')).toBeInTheDocument();
+    expect(within(banner).getByRole('button', { name: 'Switch person' })).toBeInTheDocument();
+    expect(within(banner).queryByRole('link')).toBeNull();
+    expect(screen.queryByText(/test controls/i)).toBeNull();
+    expect(await axe(banner, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+
+  it('Sign out posts to the server, clears the person and returns to the sign-in page without the expiry line', async () => {
+    routes['GET /access/session'] = signedIn;
+    routes['POST /access/sign-out'] = () => ({ status: 204 });
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    const u = userEvent.setup();
+    renderGate();
+    await u.click(await screen.findByRole('button', { name: 'Sign out of the test site' }));
+    expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument();
+    expect(calls.some((c) => c.url === '/access/sign-out' && c.init?.method === 'POST')).toBe(true);
+    expect(screen.queryByText(EXPIRED)).toBeNull();
+    expect(sessionStorage.getItem(PERSONA_STORAGE_KEY)).toBeNull();
+    expect(screen.queryByText('the app')).toBeNull();
+  });
+});
+
+describe('hosted signed-out redirect (expired session)', () => {
+  it('a 401 from the gate sends the person to the sign-in page with the expiry line and does NOT clear the chosen person', async () => {
+    routes['GET /access/session'] = signedIn;
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    expect(await screen.findByText('the app')).toBeInTheDocument();
+    // the session ends; the api client's 401 handler runs
+    routes['GET /access/session'] = notSignedIn;
+    hosted.handleUnauthorized();
+    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /sign in/i })).toBeInTheDocument();
+    expect(screen.queryByText('the app')).toBeNull();
+    expect(usePersonaStore.getState().personaId).toBe('ana-shah');
+    expect(screen.getByRole('region', { name: 'Test site notice' })).toHaveTextContent(BANNER_MESSAGE);
+    // nothing alarming: the line is calm, not an alert
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('after signing in again the same person is still chosen and the app returns', async () => {
+    routes['GET /access/session'] = signedIn;
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    await screen.findByText('the app');
+    routes['GET /access/session'] = notSignedIn;
+    hosted.handleUnauthorized();
+    await screen.findByText(EXPIRED);
+    routes['POST /access/sign-in'] = () => ({ status: 204 });
+    const u = userEvent.setup();
+    await u.type(screen.getByLabelText('User name'), 'tester-one');
+    await u.type(screen.getByLabelText('Password'), 'fake-pass-1{Enter}');
+    expect(await screen.findByText('the app')).toBeInTheDocument();
+    expect(screen.queryByText(EXPIRED)).toBeNull();
+    expect(usePersonaStore.getState().personaId).toBe('ana-shah');
+  });
+
+  it('a session that says not signed in on first load shows the sign-in page without the expiry line', async () => {
+    routes['GET /access/session'] = notSignedIn;
+    renderGate();
+    await screen.findByRole('heading', { name: /sign in/i });
+    expect(screen.queryByText(EXPIRED)).toBeNull();
+  });
+
+  it('a 401 while the site session is still good means the person is unknown: the person is cleared (today\'s behaviour)', async () => {
+    routes['GET /access/session'] = signedIn;
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    await screen.findByText('the app');
+    hosted.handleUnauthorized();
+    await waitFor(() => expect(usePersonaStore.getState().personaId).toBeNull());
+    expect(await screen.findByRole('heading', { name: 'Pick who to be' })).toBeInTheDocument();
+  });
+
+  it('when the session cannot be checked (network down) the person is left alone', async () => {
+    routes['GET /access/session'] = signedIn;
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    await screen.findByText('the app');
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('down'); }));
+    hosted.handleUnauthorized();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(usePersonaStore.getState().personaId).toBe('ana-shah');
+    expect(screen.getByText('the app')).toBeInTheDocument();
+  });
+});

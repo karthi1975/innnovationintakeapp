@@ -4,8 +4,9 @@
 // - The base URL must be exactly the pinned one, or the constructor throws (fail closed). No fallback provider.
 // - `redirect: 'error'`: a redirect to another host is a failure, never followed.
 // - It logs nothing and its errors carry codes only: no key, prompt, answer or response text.
-import { LlmError, type AiErrorCode } from '@intake/shared/ports/errors';
+import { LlmError } from '@intake/shared/ports/errors';
 import type { LlmClient, LlmRequest, LlmResponse, SecretProvider } from '@intake/shared/ports/index';
+import { BACKOFF_MS, postChatCompletion, usableKey } from './chatCompletionsWire.ts';
 
 /** The only endpoint the University BAA covers. */
 export const OPENAI_BASE_URL = 'https://us.api.openai.com/v1';
@@ -69,24 +70,8 @@ export interface OpenAiClientOptions {
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_RETRIES = 2;
-export const BACKOFF_MS = 750;
+export { BACKOFF_MS };
 const MAX_OUTPUT_TOKENS = 4096;
-
-const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-function codeForStatus(status: number): AiErrorCode {
-  if (status === 401 || status === 403) return 'not_configured';
-  if (status === 429) return 'rate_limited';
-  return 'unavailable';
-}
-
-const isTimeout = (e: unknown): boolean => e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
-
-interface ChatCompletion {
-  model?: unknown;
-  choices?: { finish_reason?: unknown; message?: { content?: unknown } }[];
-  usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
-}
 
 export class OpenAiHipaaClient implements LlmClient {
   private readonly baseUrl: string;
@@ -95,7 +80,7 @@ export class OpenAiHipaaClient implements LlmClient {
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
   private readonly fetchFn: typeof fetch | undefined;
-  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly sleep: ((ms: number) => Promise<void>) | undefined;
   private readonly secrets: SecretProvider;
 
   constructor(options: OpenAiClientOptions) {
@@ -108,13 +93,13 @@ export class OpenAiHipaaClient implements LlmClient {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxRetries = options.maxRetries ?? DEFAULT_RETRIES;
     this.fetchFn = options.fetch;
-    this.sleep = options.sleep ?? defaultSleep;
+    this.sleep = options.sleep;
   }
 
   async generate(request: LlmRequest): Promise<LlmResponse> {
-    const key = (await this.secrets.get(KEY_SECRET_NAME))?.trim() ?? '';
     // An empty value, or one that could not be a header value, is the same as no key.
-    if (key === '' || [...key].some((ch) => ch <= ' ' || ch === '\u007f')) throw new LlmError('not_configured');
+    const key = usableKey(await this.secrets.get(KEY_SECRET_NAME));
+    if (key === null) throw new LlmError('not_configured');
 
     // A request may name a model only if it is one of the two configured names (ARCH-ai-routing-adds 3.7); anything else is refused
     // before any network call, and the error carries a code only.
@@ -133,75 +118,17 @@ export class OpenAiHipaaClient implements LlmClient {
           : { type: 'json_object' },
     });
 
-    const started = Date.now();
     // A per-task deadline (ADR-R10) sets the time per attempt and the retries, and a time-out is then retried like a 429 or 5xx.
-    const attemptMs = request.deadline?.attemptMs ?? this.timeoutMs;
-    const retries = request.deadline?.retries ?? this.maxRetries;
-    const retryTimeouts = request.deadline !== undefined;
-    let lastCode: AiErrorCode = 'unavailable';
-    for (let attempt = 0; attempt <= retries; attempt += 1) {
-      if (attempt > 0) await this.sleep(BACKOFF_MS * 2 ** (attempt - 1));
-      // Own timer rather than AbortSignal.timeout: the same abort, and it can be driven by fake timers in a test.
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(new DOMException('The attempt timed out', 'TimeoutError')), attemptMs);
-      try {
-        let response: Response;
-        try {
-          response = await (this.fetchFn ?? fetch)(`${this.baseUrl}/chat/completions`, {
-            method: 'POST',
-            redirect: 'error',
-            headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-            body,
-            signal: controller.signal,
-          });
-        } catch (error) {
-          lastCode = isTimeout(error) ? 'timeout' : 'unavailable';
-          if (lastCode === 'timeout' && !retryTimeouts) throw new LlmError('timeout');
-          continue; // a network failure is retried like a 5xx
-        }
-        if (response.status === 429 || response.status >= 500) {
-          lastCode = codeForStatus(response.status);
-          continue;
-        }
-        if (!response.ok) throw new LlmError(codeForStatus(response.status));
-        try {
-          return await this.parse(response, started, controller.signal);
-        } catch (error) {
-          if (retryTimeouts && error instanceof LlmError && error.errorCode === 'timeout') {
-            lastCode = 'timeout';
-            continue;
-          }
-          throw error;
-        }
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-    throw new LlmError(lastCode);
-  }
-
-  private async parse(response: Response, started: number, signal: AbortSignal): Promise<LlmResponse> {
-    let completion: ChatCompletion;
-    try {
-      completion = (await response.json()) as ChatCompletion;
-    } catch {
-      throw new LlmError(signal.aborted ? 'timeout' : 'invalid_output');
-    }
-    const choice = completion.choices?.[0];
-    const content = choice?.message?.content;
-    if (choice === undefined || typeof content !== 'string' || choice.finish_reason === 'length') throw new LlmError('invalid_output');
-    let json: unknown;
-    try {
-      json = JSON.parse(content);
-    } catch {
-      throw new LlmError('invalid_output');
-    }
-    const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-    return {
-      json,
-      model: typeof completion.model === 'string' ? completion.model : this.model,
-      usage: { inputTokens: n(completion.usage?.prompt_tokens), outputTokens: n(completion.usage?.completion_tokens) },
-      latencyMs: Date.now() - started,
-    };
+    return postChatCompletion({
+      url: `${this.baseUrl}/chat/completions`,
+      key,
+      body,
+      attemptMs: request.deadline?.attemptMs ?? this.timeoutMs,
+      retries: request.deadline?.retries ?? this.maxRetries,
+      retryTimeouts: request.deadline !== undefined,
+      fallbackModel: this.model,
+      fetchFn: this.fetchFn,
+      sleep: this.sleep,
+    });
   }
 }

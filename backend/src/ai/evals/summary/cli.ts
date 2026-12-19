@@ -6,7 +6,7 @@
 // text, a prompt, a reply, a quote or the key. It writes nothing to any store.
 import type { LlmClient, SecretProvider } from '@intake/shared/ports/index';
 import { AI_DROP_REASONS } from '@intake/shared/ports/index';
-import { KEY_SECRET_NAME, openAiSettingsFromEnv, type OpenAiSettings } from '../../../adapters/openai/OpenAiHipaaClient.ts';
+import { selectEvalProfile, type LlmProfile } from '../../../adapters/llm/llmProfile.ts';
 import { CASES } from './cases.ts';
 import { runAll } from './runner.ts';
 import { scoreRun, type RuleResult, type SumScore } from './score.ts';
@@ -17,8 +17,8 @@ export interface SummaryCliDeps {
   argv: readonly string[];
   env: Readonly<Record<string, string | undefined>>;
   secrets: SecretProvider;
-  /** Builds the client from the checked settings. The script gives the University endpoint client; a test gives a scripted one. */
-  makeClient: (settings: OpenAiSettings) => LlmClient;
+  /** Builds the client from the chosen profile (University or OpenAI-compatible). The script gives the real client; a test gives a scripted one. */
+  makeClient: (profile: LlmProfile) => LlmClient;
   print: (line: string) => void;
 }
 
@@ -54,18 +54,8 @@ export async function runSummaryCli(deps: SummaryCliDeps): Promise<number> {
     print(`Refused: this sends ${CASES.length} made-up governance cases to the University HIPAA AI endpoint. It is a step for the PM alone. Add ${REAL_ENDPOINT_FLAG} to run it. Nothing was sent.`);
     return 2;
   }
-  let settings: OpenAiSettings;
-  try {
-    settings = openAiSettingsFromEnv(deps.env);
-  } catch {
-    print('Refused: the AI settings are not valid. OPENAI_BASE_URL must be unset or exactly the University HIPAA endpoint, and OPENAI_RESPONSE_FORMAT must be json_schema or json_object. Nothing was sent.');
-    return 2;
-  }
-  const key = (await deps.secrets.get(KEY_SECRET_NAME))?.trim() ?? '';
-  if (key === '') {
-    print(`Refused: ${KEY_SECRET_NAME} is not set. Run: npm run local:secrets. Nothing was sent.`);
-    return 2;
-  }
+  const settings = await selectEvalProfile({ env: deps.env, secrets: deps.secrets, print });
+  if (settings === null) return 2;
   const client = deps.makeClient(settings);
   const runs = await runAll(client, CASES, settings.responseFormat);
   const score = scoreRun(CASES, runs);

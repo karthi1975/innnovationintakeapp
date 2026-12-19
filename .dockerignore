@@ -1,0 +1,17 @@
+# Keeps secrets, documents and local data out of the hosted test image (ARCH-hosted-test 8).
+.git
+.github
+.claude
+**/node_modules
+**/dist
+**/dist-hosted
+.local
+.env
+.env.*
+secrets.enc.env
+.sops.yaml
+docs
+**/coverage
+**/*.log
+.DS_Store
+dynamodb-local-metadata.json

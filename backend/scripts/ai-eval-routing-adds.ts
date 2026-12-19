@@ -12,7 +12,7 @@
 // University endpoint and the key is set (the gitignored .env, npm run local:secrets). It prints COUNTS AND THE P1 TO P7 RESULTS ONLY:
 // never a request text, a prompt, a reply, a quote or the key. It writes nothing to any store. Put the result in docs/qa/EVAL-ai-real-runs.md.
 import { fileURLToPath } from 'node:url';
-import { OpenAiHipaaClient } from '../src/adapters/openai/OpenAiHipaaClient.ts';
+import { createLlmClient } from '../src/adapters/llm/llmProfile.ts';
 import { EnvFileProvider } from '../src/adapters/secrets/envFile.ts';
 import { runRoutingAddsCli } from '../src/ai/evals/routingAdds/cli.ts';
 
@@ -23,7 +23,7 @@ runRoutingAddsCli({
   argv: process.argv.slice(2),
   env: process.env,
   secrets,
-  makeClient: (settings) => new OpenAiHipaaClient({ secrets, baseUrl: settings.baseUrl, model: settings.model, ...(settings.alternateModel !== undefined ? { alternateModel: settings.alternateModel } : {}) }),
+  makeClient: (profile) => createLlmClient(profile, secrets),
   print: (line) => console.log(line),
 }).then(
   (code) => process.exit(code),

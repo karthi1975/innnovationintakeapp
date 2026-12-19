@@ -1,6 +1,7 @@
 export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 
 import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import type { ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router';
 import { AppButton } from '../../components/common/index.ts';
 import { brand } from '../../theme/colors.ts';
@@ -89,17 +90,39 @@ function ControlsLink({ className }: { className: string }) {
   );
 }
 
-export function MockBanner() {
+export interface MockBannerProps {
+  /** The dark chip. Default: the local words. */
+  label?: string;
+  message?: string;
+  /** Name of the region for screen readers. */
+  regionLabel?: string;
+  /** The design gallery and test controls links (a local run only). */
+  showLocalLinks?: boolean;
+  /** Extra items at the end of the band (the hosted site puts the signed-in user and Sign out here). */
+  extra?: ReactNode;
+}
+
+export function MockBanner({
+  label = 'MOCK MODE',
+  message = 'Simulated sign-in, directory and data. This computer only.',
+  regionLabel = 'Mock mode',
+  showLocalLinks = true,
+  extra,
+}: MockBannerProps = {}) {
   const styles = useStyles();
   const personaId = usePersonaStore((s) => s.personaId);
   const clear = usePersonaStore((s) => s.clear);
   const persona = findPersona(personaId);
   return (
-    <div className={styles.band} role="region" aria-label="Mock mode">
-      <Text className={styles.label}>MOCK MODE</Text>
-      <Text className={mergeClasses(styles.text, styles.grow)}>Simulated sign-in, directory and data. This computer only.</Text>
-      <GalleryLink className={styles.link} />
-      <ControlsLink className={styles.link} />
+    <div className={styles.band} role="region" aria-label={regionLabel}>
+      <Text className={styles.label}>{label}</Text>
+      <Text className={mergeClasses(styles.text, styles.grow)}>{message}</Text>
+      {showLocalLinks ? (
+        <>
+          <GalleryLink className={styles.link} />
+          <ControlsLink className={styles.link} />
+        </>
+      ) : null}
       {persona ? (
         <div className={styles.who}>
           <Text className={styles.text}>{`Acting as ${persona.displayName} (${roleLabelOf(persona)})`}</Text>
@@ -108,6 +131,7 @@ export function MockBanner() {
           </AppButton>
         </div>
       ) : null}
+      {extra}
     </div>
   );
 }

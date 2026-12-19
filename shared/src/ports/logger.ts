@@ -54,7 +54,8 @@ export type MetadataEvent =
       kind: 'aiJob';
       task: AiJobTask;
       jobId: SafeId;
-      outcome: 'succeeded' | 'failed';
+      /** `superseded`: a routing job that no longer held the lock ended quietly; a newer job covers the request. */
+      outcome: 'succeeded' | 'failed' | 'superseded';
       errorCode?: AiErrorCode;
       model?: SafeId;
       promptVersion?: SafeId;

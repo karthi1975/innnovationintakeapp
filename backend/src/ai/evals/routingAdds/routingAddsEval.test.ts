@@ -561,7 +561,7 @@ describe('the task checks the scripted wrong replies it should drop', () => {
 });
 
 describe('the command', () => {
-  const secrets = (key: string | null): SecretProvider => ({ get: async () => key });
+  const secrets = (key: string | null): SecretProvider => ({ get: async (name: string) => (name === 'OPEN_AI_API_KEY' ? key : null) });
   const make = (printed: string[], argv: string[], env: Record<string, string> = {}, key: string | null = 'a-key') => {
     const clients: ScriptedRoutingAddsClient[] = [];
     return {

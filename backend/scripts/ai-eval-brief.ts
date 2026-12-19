@@ -10,7 +10,7 @@
 // drops by reason; the five rules; totals; token counts). It never prints a prompt, a reply, a quote or the key, and it writes nothing
 // to any store. Put the result in docs/qa/.
 import { fileURLToPath } from 'node:url';
-import { OpenAiHipaaClient } from '../src/adapters/openai/OpenAiHipaaClient.ts';
+import { createLlmClient } from '../src/adapters/llm/llmProfile.ts';
 import { EnvFileProvider } from '../src/adapters/secrets/envFile.ts';
 import { runBriefCli } from '../src/ai/evals/brief/cli.ts';
 
@@ -21,7 +21,7 @@ runBriefCli({
   argv: process.argv.slice(2),
   env: process.env,
   secrets,
-  makeClient: (settings) => new OpenAiHipaaClient({ secrets, baseUrl: settings.baseUrl, model: settings.model, ...(settings.alternateModel !== undefined ? { alternateModel: settings.alternateModel } : {}) }),
+  makeClient: (profile) => createLlmClient(profile, secrets),
   print: (line) => console.log(line),
 }).then(
   (code) => process.exit(code),

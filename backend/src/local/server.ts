@@ -17,7 +17,8 @@ import { handleControlsRequest, handlePathsRequest, handleStatusRequest } from '
 import { createLocalControls, type LocalControls } from './controls/state.ts';
 import { loadLocalConfig, type SeedProfile } from './config.ts';
 import { buildLocalRuntime } from './deps.ts';
-import { installNetworkGuard, OPENAI_LOCAL_ENDPOINT } from './networkGuard.ts';
+import { describeProfile, outboundFor, prepareLocalLlm } from './llmWiring.ts';
+import { installNetworkGuard } from './networkGuard.ts';
 import { personaListing } from './personas.ts';
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -37,6 +38,8 @@ export interface LocalServerOptions {
   aiKeyFound?: boolean;
   /** Which people and which path list to offer. Default `classic` (today's lists); the local CLI passes the configured profile. */
   profile?: SeedProfile;
+  /** The `Host` values answered (DNS-rebinding guard), compared without case and without `:port`. Default: this machine only. The hosted site passes its public domain. */
+  allowedHosts?: ReadonlySet<string>;
 }
 
 function readBody(req: IncomingMessage): Promise<string | 'too-large'> {
@@ -62,7 +65,8 @@ function send(res: ServerResponse, result: HttpResult): void {
   res.end(result.body);
 }
 
-export function createLocalServer(options: LocalServerOptions): Server {
+/** The request pipeline of the local server as a listener, so the hosted server can run it behind its own gate. */
+export function createLocalRequestListener(options: LocalServerOptions): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   const manifest = options.manifest ?? ROUTE_MANIFEST;
   const routes = options.routes ?? ROUTES;
   const controls = options.controls ?? createLocalControls();
@@ -74,69 +78,73 @@ export function createLocalServer(options: LocalServerOptions): Server {
     }),
   );
 
-  return createServer((req, res) => {
-    void (async () => {
-      try {
-        // Refuse requests whose Host is not this machine (DNS-rebinding guard).
-        const hostName = (req.headers.host ?? '').replace(/:\d+$/, '');
-        if (!ALLOWED_HOSTS.has(hostName)) return send(res, errorResponse('FORBIDDEN', 'This server answers only on this machine.'));
+  const allowedHosts = options.allowedHosts ?? ALLOWED_HOSTS;
+  return async (req, res) => {
+    try {
+      // Refuse requests whose Host is not this machine (DNS-rebinding guard).
+      const hostName = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
+      if (!allowedHosts.has(hostName)) return send(res, errorResponse('FORBIDDEN', 'This server answers only on this machine.'));
 
-        const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-        const method = (req.method ?? 'GET').toUpperCase();
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      const method = (req.method ?? 'GET').toUpperCase();
 
-        if (method === 'GET' && url.pathname === '/api/local/personas') {
-          return send(res, { statusCode: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify({ items: personaListing(options.profile) }) });
-        }
-
-        if (url.pathname.startsWith('/api/local/controls')) {
-          const requestHeaders: Record<string, string | undefined> = {};
-          for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
-          const result = await handleControlsRequest(controls, options.deps.authenticator, method, url.pathname, requestHeaders, () => readBody(req));
-          if (result) return send(res, result);
-        }
-
-        if (url.pathname === '/api/local/status') {
-          const requestHeaders: Record<string, string | undefined> = {};
-          for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
-          const result = await handleStatusRequest(options.deps, options.aiKeyFound ?? false, method, url.pathname, requestHeaders);
-          if (result) return send(res, result);
-        }
-
-        if (url.pathname === '/api/local/paths') {
-          const requestHeaders: Record<string, string | undefined> = {};
-          for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
-          const result = await handlePathsRequest(options.deps, options.profile ?? 'classic', method, url.pathname, requestHeaders);
-          if (result) return send(res, result);
-        }
-
-        if (options.blobs && (await handleBlobRequest(options.blobs, req, res, url))) return;
-
-        const match = matchRoute(manifest, method, url.pathname);
-        if (!match) {
-          return send(res, pathExists(manifest, url.pathname) ? errorResponse('NOT_FOUND', 'That method is not available here.') : notFound());
-        }
-        const body = method === 'GET' ? null : await readBody(req);
-        if (body === 'too-large') return send(res, payloadTooLarge('The request is too large.'));
-
-        const headers: Record<string, string | undefined> = {};
-        for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v.join(', ') : v;
-        const event: HttpEvent = {
-          httpMethod: method,
-          path: url.pathname,
-          headers,
-          queryStringParameters: Object.fromEntries(url.searchParams),
-          pathParameters: match.params,
-          body,
-        };
-        const handler = handlers.get(match.entry.id);
-        if (!handler) return send(res, notFound());
-        return send(res, await handler(event));
-      } catch {
-        res.writeHead(500, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ error: { code: 'INTERNAL', message: 'Something went wrong on our side. Try again.' } }));
+      if (method === 'GET' && url.pathname === '/api/local/personas') {
+        return send(res, { statusCode: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify({ items: personaListing(options.profile) }) });
       }
-    })();
-  });
+
+      if (url.pathname.startsWith('/api/local/controls')) {
+        const requestHeaders: Record<string, string | undefined> = {};
+        for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
+        const result = await handleControlsRequest(controls, options.deps.authenticator, method, url.pathname, requestHeaders, () => readBody(req));
+        if (result) return send(res, result);
+      }
+
+      if (url.pathname === '/api/local/status') {
+        const requestHeaders: Record<string, string | undefined> = {};
+        for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
+        const result = await handleStatusRequest(options.deps, options.aiKeyFound ?? false, method, url.pathname, requestHeaders);
+        if (result) return send(res, result);
+      }
+
+      if (url.pathname === '/api/local/paths') {
+        const requestHeaders: Record<string, string | undefined> = {};
+        for (const [k, v] of Object.entries(req.headers)) requestHeaders[k] = Array.isArray(v) ? v.join(', ') : v;
+        const result = await handlePathsRequest(options.deps, options.profile ?? 'classic', method, url.pathname, requestHeaders);
+        if (result) return send(res, result);
+      }
+
+      if (options.blobs && (await handleBlobRequest(options.blobs, req, res, url))) return;
+
+      const match = matchRoute(manifest, method, url.pathname);
+      if (!match) {
+        return send(res, pathExists(manifest, url.pathname) ? errorResponse('NOT_FOUND', 'That method is not available here.') : notFound());
+      }
+      const body = method === 'GET' ? null : await readBody(req);
+      if (body === 'too-large') return send(res, payloadTooLarge('The request is too large.'));
+
+      const headers: Record<string, string | undefined> = {};
+      for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v.join(', ') : v;
+      const event: HttpEvent = {
+        httpMethod: method,
+        path: url.pathname,
+        headers,
+        queryStringParameters: Object.fromEntries(url.searchParams),
+        pathParameters: match.params,
+        body,
+      };
+      const handler = handlers.get(match.entry.id);
+      if (!handler) return send(res, notFound());
+      return send(res, await handler(event));
+    } catch {
+      res.writeHead(500, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { code: 'INTERNAL', message: 'Something went wrong on our side. Try again.' } }));
+    }
+  };
+}
+
+export function createLocalServer(options: LocalServerOptions): Server {
+  const listener = createLocalRequestListener(options);
+  return createServer((req, res) => void listener(req, res));
 }
 
 export function listen(server: Server, port: number, host: '127.0.0.1' = '127.0.0.1'): Promise<void> {
@@ -148,9 +156,12 @@ export function listen(server: Server, port: number, host: '127.0.0.1' = '127.0.
 
 async function main(): Promise<void> {
   const config = loadLocalConfig();
-  // Only the local DynamoDB endpoint and the pinned AI endpoint may be reached (ARCH "Network boundary").
-  installNetworkGuard([config.dynamoAllowed, OPENAI_LOCAL_ENDPOINT]);
-  const { deps, blobs, controls, scanner, aiKeyFound } = buildLocalRuntime(config, { embed: config.itrEmbed });
+  // `LLM_API_KEY` set: the OpenAI-compatible profile; not set: the University endpoint (ARCH-hosted-test §2.1).
+  const llm = await prepareLocalLlm({ embed: config.itrEmbed });
+  // Only the local DynamoDB endpoint and the active profile's one AI host may be reached (ARCH "Network boundary", §7.6).
+  installNetworkGuard(outboundFor(llm.profile, config.dynamoAllowed, true));
+  console.log(describeProfile(llm.profile));
+  const { deps, blobs, controls, scanner, aiKeyFound } = buildLocalRuntime(config, { embed: config.itrEmbed, ...llm.options });
   const server = createLocalServer({ deps, port: config.port, blobs, controls, aiKeyFound, profile: config.seedProfile });
   await listen(server, config.port, config.host);
   console.log(`Local API listening on http://${config.host}:${config.port} (table ${config.table} at ${config.dynamoEndpoint})`);

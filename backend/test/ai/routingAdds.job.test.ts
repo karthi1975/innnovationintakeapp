@@ -394,6 +394,69 @@ describe('the job: when nothing should be written', () => {
   });
 });
 
+describe('the job: a lost lock ends quietly as superseded', () => {
+  /** E1 is sent (job 1 queued, manual). While job 1's model call is open its lock is lost to a newer job (queued behind it). */
+  async function lose(reply: unknown) {
+    w = await world({ manual: true });
+    w.llm.reply = reply;
+    const { id } = await sendE1(w);
+    const def = (await w.deps.definitions.getPublished('itRequest'))!;
+    const [first] = await routingJobs(w, id);
+    const v = (await load(w, id)).version;
+    w.llm.during = async () => {
+      w.llm.during = undefined;
+      await w.deps.aiJobs.releaseLock(id, 'routingAdds', undefined, first!.id);
+      await queueRoutingAddsJob(w.deps, sam.oid, id, def, 'respondInfo');
+    };
+    const info = vi.spyOn(w.rt.logger, 'info');
+    await runAiJob(w.deps, w.pending.shift()!);
+    return { id, first: first!, v, info };
+  }
+
+  it('a newer job took the lock while the model worked: the old job writes nothing and no check, and the newer job\'s add stands', async () => {
+    const { id, first, v, info } = await lose(legalReply);
+    expect(await checkedOf(w, id)).toHaveLength(0);
+    expect((await load(w, id)).version).toBe(v);
+    expect((await load(w, id)).overrides?.['legal']).toBeUndefined();
+    expect((await routingJobs(w, id)).find((j) => j.id === first.id)).toMatchObject({ status: 'succeeded' });
+    expect(JSON.stringify(info.mock.calls)).toContain('superseded');
+    await w.runPending();
+    const checked = await checkedOf(w, id);
+    expect(checked).toHaveLength(1);
+    expect(checked[0]!.detail).toMatchObject({ outcome: 'added' });
+    expect(checked[0]!.detail?.['jobId']).not.toBe(first.id);
+    expect((await load(w, id)).overrides?.['legal']?.ai?.jobId).toBe(checked[0]!.detail?.['jobId']);
+  });
+
+  it('the same when the old job had nothing to add: no "nothing added" line over the newer job\'s state', async () => {
+    const { id } = await lose(NONE);
+    expect(await checkedOf(w, id)).toHaveLength(0);
+    w.llm.reply = legalReply;
+    await w.runPending();
+    expect(await checkedOf(w, id)).toMatchObject([{ detail: { outcome: 'added' } }]);
+  });
+
+  it('a lock that only ran out by the clock (no newer job) is taken again, and the check happens', async () => {
+    w = await world({ manual: true });
+    w.llm.reply = legalReply;
+    const { id } = await sendE1(w);
+    const [only] = await routingJobs(w, id);
+    await w.deps.aiJobs.releaseLock(id, 'routingAdds', undefined, only!.id);
+    await w.runPending();
+    expect(await checkedOf(w, id)).toMatchObject([{ detail: { outcome: 'added' } }]);
+    expect(await routingJobs(w, id)).toMatchObject([{ status: 'succeeded' }]);
+  });
+
+  it('a genuine model failure still records failed, as before', async () => {
+    w = await world({ manual: true });
+    w.llm.failWith = new LlmError('unavailable');
+    const { id } = await sendE1(w);
+    await w.runPending();
+    expect(await checkedOf(w, id)).toMatchObject([{ detail: { outcome: 'failed', errorCode: 'unavailable' } }]);
+    expect(await routingJobs(w, id)).toMatchObject([{ status: 'failed' }]);
+  });
+});
+
 describe('the job: errors and retries (the requester never sees one)', () => {
   it.each([
     ['the AI is unavailable', 'unavailable'],

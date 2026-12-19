@@ -335,7 +335,7 @@ describe('the scorer can fail', () => {
 
 describe('the real-endpoint command', () => {
   const SETTINGS_ENV = {};
-  const fakeSecrets = (key: string | null) => ({ get: async () => key });
+  const fakeSecrets = (key: string | null) => ({ get: async (name: string) => (name === 'OPEN_AI_API_KEY' ? key : null) });
   const KEY = 'sk-test-KEYMARK-9f2c';
   const make = (script: Script, sink: { built: number }) => (settings: OpenAiSettings): LlmClient => {
     sink.built += 1;

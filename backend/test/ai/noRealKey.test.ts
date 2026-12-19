@@ -12,6 +12,11 @@ describe('unit tests run without a real key and without the network', () => {
     expect(value === undefined || !REAL_LOOKING.test(value), 'unset OPEN_AI_API_KEY before running the unit tests').toBe(true);
   });
 
+  it('LLM_API_KEY is absent or obviously fake in the test process', () => {
+    const value = process.env['LLM_API_KEY'];
+    expect(value === undefined || !REAL_LOOKING.test(value), 'unset LLM_API_KEY before running the unit tests').toBe(true);
+  });
+
   it('with a key present, the client sends only to the pinned URL with redirects refused, and without a key it sends nothing', async () => {
     const real = globalThis.fetch;
     const calls: { url: string; redirect: string | undefined }[] = [];

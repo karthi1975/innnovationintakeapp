@@ -16,7 +16,7 @@ import { summariseDrops } from '../../ai/tasks/prefill.ts';
 import { buildRoutingAddsRequest, interpretRoutingAdds, prepareRoutingAdds, ROUTING_ADDS_PROMPT_VERSION, routingAddsHash, type RoutingAddsContext } from '../../ai/tasks/routingAdds.ts';
 import { loadSubmission, type LoadedSubmission } from '../submissions/access.ts';
 import { loadAllHistory } from '../submissions/response.ts';
-import { applyAiRoutingAdds, SYSTEM_AI_ACTOR, type AiRoutingAdd } from '../workspace/aiRoutingAdds.ts';
+import { applyAiRoutingAdds, LockNotHeldError, SYSTEM_AI_ACTOR, type AiRoutingAdd } from '../workspace/aiRoutingAdds.ts';
 import { aiBlockedOf } from '../workspace/routingChange.ts';
 import { currentRouting } from '../workspace/routingState.ts';
 import type { IndexQueueParts } from '../retrieval/deps.ts';
@@ -74,6 +74,8 @@ type DropSummary = ReturnType<typeof summariseDrops>;
 
 /** What the worker records on the job and in the metadata log once the job ends `succeeded`. */
 export interface RoutingAddsRun {
+  /** True when the job no longer held the lock and ended quietly: nothing was written, no check was recorded, the log says `superseded`. */
+  superseded?: true;
   meta: Partial<Pick<AiJob, 'model' | 'promptVersion' | 'tokensIn' | 'tokensOut' | 'latencyMs'>> & { dropped: number };
   drops: DropSummary;
 }
@@ -156,6 +158,18 @@ async function recordChecked(deps: AiDeps, loaded: LoadedSubmission, job: AiJob,
   }
 }
 
+/**
+ * True while this job may act on the request: it holds the lock, or the lock is free (it ran out by the clock, with no newer job)
+ * and this job takes it again. False when a newer job holds it: that job reads the request as it is now and covers it.
+ */
+async function holdsLock(deps: AiDeps, job: AiJob): Promise<boolean> {
+  const now = epochSeconds(deps.clock.now());
+  const owner = await deps.aiJobs.lockOwner(job.submissionId, TASK, undefined, now);
+  if (owner === job.id) return true;
+  if (owner !== null) return false;
+  return deps.aiJobs.acquireLock(job.submissionId, TASK, undefined, LOCK_TTL_SECONDS, now, job.id);
+}
+
 /** Raised after the third conflict: the job ends `failed` (the coordinator line "AI could not check this request"). */
 class ConflictExhausted extends Error {
   constructor() {
@@ -176,7 +190,14 @@ export async function runRoutingAddsJob(deps: AiDeps, job: AiJob, generate: Gene
   let call: { request: LlmRequest; reply: LlmResponse } | undefined;
   let hash: string | undefined;
   let recorded = false;
-  const finish = async (c: Checked): Promise<RoutingAddsRun> => {
+  // A job that lost the lock writes nothing, not even a check: the job that holds it owns the request's AI state.
+  const superseded = (): RoutingAddsRun => ({ superseded: true, drops: summariseDrops([]), meta: { dropped: 0 } });
+  const finish = async (c: Checked, wrote = false): Promise<RoutingAddsRun> => {
+    // Whatever the ending, a job that lost the lock leaves the state to the job that holds it (unless it already wrote its add).
+    if (!wrote && !(await holdsLock(deps, job))) {
+      recorded = true;
+      return superseded();
+    }
     recorded = true;
     await recordChecked(deps, loaded, job, { ...c, ...(call ? { call } : {}), ...(hash !== undefined ? { inputHash: hash } : {}) });
     const drops = c.drops ?? summariseDrops([]);
@@ -190,6 +211,10 @@ export async function runRoutingAddsJob(deps: AiDeps, job: AiJob, generate: Gene
   };
 
   try {
+    if (!(await holdsLock(deps, job))) {
+      recorded = true;
+      return superseded();
+    }
     // Only the candidates' criteria and the request text go to the model; the model name follows the task's setting (ADR-RA13).
     const model = modelFor(setting, deps.alternateModel);
     const maxItems = config.maxItems ?? DEFAULT_MAX_ITEMS;
@@ -214,19 +239,28 @@ export async function runRoutingAddsJob(deps: AiDeps, job: AiJob, generate: Gene
         domains: a.domains,
         ai: { jobId: job.id, criterionId: a.criterionId, criterionText: a.criterionText, ...(a.criterionShort !== undefined ? { criterionShort: a.criterionShort } : {}), evidence: a.evidence, inference: a.inference, confidence: a.confidence, ...(a.prerequisiteBy !== undefined ? { prerequisiteBy: a.prerequisiteBy } : {}) },
       }));
+      // The model may have taken a while: confirm the lock again before writing (a lost lock ends the job quietly).
+      if (!(await holdsLock(deps, job))) {
+        recorded = true;
+        return superseded();
+      }
       const applied = await applyAiRoutingAdds(deps, SYSTEM_AI_ACTOR, job.submissionId, { jobId: job.id, expectedVersion: loaded.ws.version, adds });
       if (applied.status === 'conflict') {
         loaded = await loadSubmission(deps, job.submissionId);
         continue;
       }
       const drops = summariseDrops([...result.drops, ...applied.dropped.map((d) => dropOf(d.reason))]);
-      if (applied.status === 'applied') return await finish({ outcome: 'added', added: applied.added, drops });
+      if (applied.status === 'applied') return await finish({ outcome: 'added', added: applied.added, drops }, true);
       return await finish({ outcome: applied.reason === 'nothingToAdd' ? 'none' : 'skipped', reason: applied.reason, drops });
     }
     recorded = true;
     await recordChecked(deps, loaded, job, { outcome: 'conflict', drops: extraDrops, ...(call ? { call } : {}), ...(hash !== undefined ? { inputHash: hash } : {}) });
     throw new ConflictExhausted();
   } catch (error) {
+    if (error instanceof LockNotHeldError && !recorded) {
+      // The lock went between the check above and the write: the same quiet ending.
+      return superseded();
+    }
     if (!recorded) {
       const errorCode: AiErrorCode = error instanceof LlmError ? error.errorCode : 'unavailable';
       await recordChecked(deps, loaded, job, { outcome: 'failed', errorCode, ...(hash !== undefined ? { inputHash: hash } : {}) });

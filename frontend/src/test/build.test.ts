@@ -56,4 +56,63 @@ describe('vite modes (ADR-5 layer 3)', () => {
       rmSync(out, { recursive: true, force: true });
     }
   });
+
+  it('aliases @platform to the hosted platform only in mode hosted, and allows a hosted build', () => {
+    expect(config({ command: 'build', mode: 'hosted' }).resolve.alias['@platform']).toMatch(/platform\/mock\/hosted\/index\.ts$/);
+    expect(config({ command: 'serve', mode: 'hosted' }).resolve.alias['@platform']).toMatch(/platform\/mock\/hosted\/index\.ts$/);
+    // Every other non-production build is still refused with today's message.
+    expect(() => config({ command: 'build', mode: 'mock' })).toThrow(/--mode production/);
+  });
+
+  it('`vite build --mode hosted` into a folder named dist-hosted shows TEST SITE, noindex, no inline script, and no production code path', { timeout: 180_000 }, () => {
+    const parent = mkdtempSync(join(tmpdir(), 'intake-hosted-'));
+    const out = join(parent, 'dist-hosted');
+    try {
+      const r = vite(['build', '--mode', 'hosted', '--outDir', out, '--emptyOutDir']);
+      expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+      const files = filesIn(out);
+      const html = readFileSync(join(out, 'index.html'), 'utf8');
+      expect(html).toMatch(/<meta name="robots" content="noindex, nofollow"\s*\/?>/);
+      expect(html).toMatch(/Content-Security-Policy/);
+      expect(/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'inline script in index.html').toBe(false);
+      const all = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+      expect(all).toContain('TEST SITE');
+      expect(all).toContain('Sign out of the test site');
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
+  it('`--mode hosted` into a folder not named dist-hosted fails', { timeout: 60_000 }, () => {
+    const parent = mkdtempSync(join(tmpdir(), 'intake-hosted-bad-'));
+    try {
+      const r = vite(['build', '--mode', 'hosted', '--outDir', join(parent, 'dist')]);
+      expect(r.status).not.toBe(0);
+      expect(`${r.stdout}${r.stderr}`).toMatch(/dist-hosted/);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
+  it('`--mode production` into a folder named dist-hosted fails', { timeout: 60_000 }, () => {
+    const parent = mkdtempSync(join(tmpdir(), 'intake-prod-bad-'));
+    try {
+      const r = vite(['build', '--mode', 'production', '--outDir', join(parent, 'dist-hosted')]);
+      expect(r.status).not.toBe(0);
+      expect(`${r.stdout}${r.stderr}`).toMatch(/dist-hosted/);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps hosted output out of git and out of lint, and the sentinel scan folders unchanged', () => {
+    const root = join(FRONTEND, '..');
+    expect(readFileSync(join(root, '.gitignore'), 'utf8')).toMatch(/^dist-hosted\/$/m);
+    expect(readFileSync(join(root, 'eslint.config.js'), 'utf8')).toContain("'**/dist-hosted/**'");
+    expect(readFileSync(join(root, 'tools/sentinel-scan.mjs'), 'utf8')).toContain(
+      "const DEFAULT_DIRS = ['frontend/dist', 'backend/dist', 'backend/.build', 'infra/cdk.out'];",
+    );
+    const scripts = (JSON.parse(readFileSync(join(FRONTEND, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts;
+    expect(scripts['build:hosted']).toBe('vite build --mode hosted');
+  });
 });

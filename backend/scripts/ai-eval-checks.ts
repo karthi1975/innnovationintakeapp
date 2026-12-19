@@ -8,7 +8,7 @@
 // the gitignored .env (npm run local:secrets). It prints COUNTS AND METRICS ONLY. It never prints a description, prompt, reply, quote
 // or the key, and it writes nothing to any store. Put the result in docs/qa/.
 import { fileURLToPath } from 'node:url';
-import { OpenAiHipaaClient } from '../src/adapters/openai/OpenAiHipaaClient.ts';
+import { createLlmClient } from '../src/adapters/llm/llmProfile.ts';
 import { EnvFileProvider } from '../src/adapters/secrets/envFile.ts';
 import { runEvalCli } from '../src/ai/evals/checks/cli.ts';
 
@@ -19,7 +19,7 @@ runEvalCli({
   argv: process.argv.slice(2),
   env: process.env,
   secrets,
-  makeClient: (settings) => new OpenAiHipaaClient({ secrets, baseUrl: settings.baseUrl, model: settings.model, ...(settings.alternateModel !== undefined ? { alternateModel: settings.alternateModel } : {}) }),
+  makeClient: (profile) => createLlmClient(profile, secrets),
   print: (line) => console.log(line),
 }).then(
   (code) => process.exit(code),

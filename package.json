@@ -36,7 +36,10 @@
     "cdk:synth": "npm run cdk:synth --workspace infra",
     "cdk:diff": "npm run cdk:diff --workspace infra",
     "deploy:dev": "node tools/run-or-stub.mjs required T34 scripts/deploy.sh dev",
-    "deploy:prod": "node tools/run-or-stub.mjs required T34 scripts/deploy.sh prod"
+    "deploy:prod": "node tools/run-or-stub.mjs required T34 scripts/deploy.sh prod",
+    "build:hosted": "npm run build:hosted --workspace frontend",
+    "start:hosted": "node --import tsx backend/src/local/hosted/server.ts",
+    "hosted:hash-password": "node --import tsx backend/src/local/hosted/hashPassword.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

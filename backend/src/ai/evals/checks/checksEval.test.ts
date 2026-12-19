@@ -84,7 +84,7 @@ describe('the scorer catches a model that breaks a rule', () => {
 });
 
 describe('the real-endpoint command', () => {
-  const fakeSecrets = (key: string | null) => ({ get: async () => key });
+  const fakeSecrets = (key: string | null) => ({ get: async (name: string) => (name === 'OPEN_AI_API_KEY' ? key : null) });
   const KEY = 'sk-test-KEYMARK-9f2c';
   const exec = async (argv: string[], opts: { env?: Record<string, string | undefined>; key?: string | null; script?: Script } = {}) => {
     const out: string[] = [];

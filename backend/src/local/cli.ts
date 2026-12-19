@@ -19,6 +19,7 @@ import { dropTable, ensureTable } from '../adapters/dynamodb/tableAdmin.ts';
 import { loadLocalConfig } from './config.ts';
 import { buildLocalRuntime } from './deps.ts';
 import { DOCKER_NOT_RUNNING_MESSAGE, REPO_ROOT, isContainerRunning, isDockerRunning, startDynamo, stopDynamo, waitForDynamo } from './docker.ts';
+import { describeProfile, outboundFor, prepareLocalLlm } from './llmWiring.ts';
 import { endpointOf, installNetworkGuard } from './networkGuard.ts';
 import { runSeed } from './seed/index.ts';
 import { seedClockStart } from './seed/steppedClock.ts';
@@ -100,9 +101,12 @@ async function main(argv: string[]): Promise<number> {
     case 'ensure-table':
     case 'prepare':
     case 'reset': {
-      installNetworkGuard([config.dynamoAllowed]);
-      // Setting up and seeding never reach the embedding endpoint (the network guard here allows the database only); `local:reindex` does.
-      const runtime = buildLocalRuntime(config, { embed: false });
+      // The profile is chosen as for the server (`LLM_API_KEY`, ARCH-hosted-test §2.1), so a bad setting stops here too. Setting up and
+      // seeding make no AI call: the network guard here allows the database only, whatever the profile.
+      const llm = await prepareLocalLlm({ embed: config.itrEmbed });
+      installNetworkGuard(outboundFor(llm.profile, config.dynamoAllowed, false));
+      const runtime = buildLocalRuntime(config, { embed: false, ...llm.options });
+      if (command === 'reset') say(describeProfile(llm.profile));
       if (command === 'up') {
         if (!(await isDockerRunning())) {
           console.error(DOCKER_NOT_RUNNING_MESSAGE);

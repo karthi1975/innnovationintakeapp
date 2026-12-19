@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ROUTE_MANIFEST } from '../http/routes.manifest.ts';
 import { buildTestDeps } from '../../test/helpers/deps.ts';
-import { createLocalServer, listen } from './server.ts';
+import { createLocalRequestListener, createLocalServer, listen } from './server.ts';
 
 let server: http.Server;
 let base = '';
@@ -108,6 +108,44 @@ describe('local server', () => {
 
     it('no manifest path starts with /api/local/, so the controls cannot be deployed', () => {
       expect(ROUTE_MANIFEST.filter((e) => e.path.startsWith('/api/local/'))).toEqual([]);
+    });
+  });
+
+  describe('allowed hosts and the shared listener', () => {
+    const statusFor = (port: number, host: string): Promise<number> =>
+      new Promise((resolve, reject) => {
+        const req = http.request({ host: '127.0.0.1', port, path: '/api/local/personas', headers: { Host: host } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+        req.on('error', reject);
+        req.end();
+      });
+
+    it('allowedHosts replaces the loopback set (case-insensitive, port ignored); the default is still loopback only', async () => {
+      const { deps } = await buildTestDeps();
+      const custom = createLocalServer({ deps, port: 0, allowedHosts: new Set(['site.example.org']) });
+      await listen(custom, 0);
+      try {
+        const port = (custom.address() as AddressInfo).port;
+        expect(await statusFor(port, 'Site.Example.org:8080')).toBe(200);
+        expect(await statusFor(port, '127.0.0.1')).toBe(403);
+        expect(await statusFor(port, 'evil.example.com')).toBe(403);
+      } finally {
+        await new Promise((r) => custom.close(r));
+      }
+    });
+
+    it('createLocalRequestListener is the same pipeline createLocalServer wraps', async () => {
+      const { deps } = await buildTestDeps();
+      const listener = createLocalRequestListener({ deps, port: 0 });
+      const wrapped = http.createServer((req, res) => void listener(req, res));
+      await listen(wrapped, 0);
+      try {
+        expect(await statusFor((wrapped.address() as AddressInfo).port, '127.0.0.1')).toBe(200);
+      } finally {
+        await new Promise((r) => wrapped.close(r));
+      }
     });
   });
 });

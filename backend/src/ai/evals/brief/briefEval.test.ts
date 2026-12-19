@@ -350,7 +350,7 @@ describe('what the model is shown', () => {
 });
 
 describe('the real-endpoint command', () => {
-  const fakeSecrets = (key: string | null) => ({ get: async () => key });
+  const fakeSecrets = (key: string | null) => ({ get: async (name: string) => (name === 'OPEN_AI_API_KEY' ? key : null) });
   const KEY = 'sk-test-KEYMARK-4d1a';
   const make = (script: Script, sink: { built: number }) => (settings: OpenAiSettings): LlmClient => {
     sink.built += 1;

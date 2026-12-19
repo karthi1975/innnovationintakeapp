@@ -207,3 +207,27 @@ describe('the alternate model (ARCH ai-routing-adds ADR-RA13)', () => {
     expect(build().deps.alternateModel).toBe('second-model-name');
   });
 });
+
+describe('the AI profile option (ARCH-hosted-test HT-1)', () => {
+  const build = (llm?: { client: LlmClient; responseFormat: 'json_schema' | 'json_object'; keyFound: boolean; alternateModel?: string }) =>
+    buildLocalRuntime(loadLocalConfig({ LOCAL_DYNAMODB_ENDPOINT: 'http://127.0.0.1:8125' }), { table: new MemoryItemTable(), envFile: '/no/such.env', ...(llm ? { llm } : {}) });
+
+  it('uses the given client, response format and key flag, and no alternate model from OPENAI_ALTERNATE_MODEL', () => {
+    vi.stubEnv('OPENAI_ALTERNATE_MODEL', 'second-model-name');
+    const rt = build({ client: guard().inner, responseFormat: 'json_object', keyFound: true });
+    expect(rt.deps.aiResponseFormat).toBe('json_object');
+    expect(rt.aiKeyFound).toBe(true);
+    expect(rt.deps.alternateModel).toBeUndefined();
+  });
+
+  it('carries the University profile\'s alternate model when it names one', () => {
+    expect(build({ client: guard().inner, responseFormat: 'json_schema', keyFound: false, alternateModel: 'alt-model' }).deps.alternateModel).toBe('alt-model');
+  });
+
+  it('without the option nothing changes: University format, key flag from the file', () => {
+    vi.stubEnv('OPENAI_ALTERNATE_MODEL', '');
+    const rt = build();
+    expect(rt.deps.aiResponseFormat).toBe('json_schema');
+    expect(rt.aiKeyFound).toBe(false);
+  });
+});

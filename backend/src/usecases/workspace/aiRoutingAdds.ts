@@ -44,6 +44,14 @@ export type AiRoutingAddsResult =
   | { status: 'conflict'; currentVersion: number | undefined };
 
 const refuse = (why: string): DomainError => new DomainError('FORBIDDEN', why);
+
+/** The job does not hold the lock (it expired or a newer job took it). Still a FORBIDDEN refusal; the job runner ends such a job as superseded, never as failed. */
+export class LockNotHeldError extends DomainError {
+  constructor() {
+    super('FORBIDDEN', 'The AI routing job does not hold the lock for this request.');
+    this.name = 'LockNotHeldError';
+  }
+}
 const epochSeconds = (iso: string): number => Math.floor(Date.parse(iso) / 1000);
 
 /**
@@ -69,7 +77,7 @@ export async function applyAiRoutingAdds(
   const job = await deps.aiJobs.getJob(id, input.jobId);
   if (!job || job.task !== TASK || job.submissionId !== id || job.status !== 'running') throw refuse('No running AI routing job for this request.');
   // THIS job must hold the lock (not just somebody): the owner is read, never probed.
-  if ((await deps.aiJobs.lockOwner(id, TASK, undefined, epochSeconds(deps.clock.now()))) !== input.jobId) throw refuse('The AI routing job does not hold the lock for this request.');
+  if ((await deps.aiJobs.lockOwner(id, TASK, undefined, epochSeconds(deps.clock.now()))) !== input.jobId) throw new LockNotHeldError();
   if (input.adds.some((a) => a.ai.jobId !== input.jobId)) throw invalid('An AI add names another job.', { adds: ['Every add must carry the running job id.'] });
 
   if (!task.stages.includes(ws.stage)) return { status: 'skipped', reason: 'stageChanged', dropped: [] };

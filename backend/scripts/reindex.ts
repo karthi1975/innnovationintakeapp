@@ -7,7 +7,8 @@ import { IT_REQUEST_TYPE_ID } from '@intake/shared/definitions/seed/index';
 import type { HandlerDeps } from '../src/http/types.ts';
 import { loadLocalConfig } from '../src/local/config.ts';
 import { buildLocalRuntime } from '../src/local/deps.ts';
-import { installNetworkGuard, OPENAI_LOCAL_ENDPOINT } from '../src/local/networkGuard.ts';
+import { describeProfile, outboundFor, prepareLocalLlm } from '../src/local/llmWiring.ts';
+import { installNetworkGuard } from '../src/local/networkGuard.ts';
 import { PERSONAS } from '../src/local/personas.ts';
 import { rebuildIndex, type RebuildIndexResult } from '../src/usecases/retrieval/index.ts';
 
@@ -29,9 +30,12 @@ export function reindexLines(result: RebuildIndexResult, embed: boolean): string
 
 async function main(): Promise<number> {
   const config = loadLocalConfig();
-  // The database always; the embedding endpoint only when the switch is on.
-  installNetworkGuard(config.itrEmbed ? [config.dynamoAllowed, OPENAI_LOCAL_ENDPOINT] : [config.dynamoAllowed]);
-  const { deps } = buildLocalRuntime(config, { embed: config.itrEmbed });
+  // With LLM_API_KEY set the embedding switch is refused (one AI host per run); otherwise as before.
+  const llm = await prepareLocalLlm({ embed: config.itrEmbed });
+  // The database always; the University embedding endpoint only when the switch is on (and so only with the University profile).
+  installNetworkGuard(outboundFor(llm.profile, config.dynamoAllowed, config.itrEmbed));
+  console.log(describeProfile(llm.profile));
+  const { deps } = buildLocalRuntime(config, { embed: config.itrEmbed, ...llm.options });
   for (const line of reindexLines(await reindexItRequest(deps), config.itrEmbed)) console.log(line);
   return 0;
 }
