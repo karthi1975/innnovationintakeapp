@@ -29,6 +29,8 @@ jobs:
       - run: npm run verify
       # Structural check only: every value is ENC[...] and sops metadata is present. Never decrypts.
       - name: secrets.enc.env is SOPS-encrypted
+        # The file is kept on the developer's disk only; the check runs where it is present.
+        if: hashFiles('secrets.enc.env') != ''
         run: npm run check:secrets-encrypted
       - name: gitleaks
         uses: gitleaks/gitleaks-action@v2

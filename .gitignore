@@ -68,3 +68,9 @@ Thumbs.db
 
 # Local run data (DynamoDB Local volume, local file store)
 .local/
+
+# Kept on disk only, never committed: University reference documents and the encrypted secrets file.
+docs/reference/*
+!docs/reference/IRQ-questions.md
+secrets.enc.env
+.sops.yaml

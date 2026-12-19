@@ -54,4 +54,4 @@ config over each one and fails if any is not rejected. Fixtures are excluded fro
 
 ## Secrets
 
-`secrets.enc.env` is SOPS-encrypted and committed; `.env` is gitignored and never committed. Never print either.
+`secrets.enc.env` is SOPS-encrypted and kept on the developer's disk; it and `.env` are gitignored and never committed. Never print either. The reference documents in `docs/reference/` are also kept on disk only, except `IRQ-questions.md`.
