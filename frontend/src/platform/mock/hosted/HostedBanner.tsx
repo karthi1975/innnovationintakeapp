@@ -8,11 +8,11 @@ import { brand } from '../../../theme/colors.ts';
 import { MockBanner } from '../MockBanner.tsx';
 import { usePersonaStore } from '../personaStore.ts';
 import { signOut } from './accessApi.ts';
-import { useHostedSession } from './sessionStore.ts';
+import { forgetSession, useHostedSession } from './sessionStore.ts';
 import { HOSTED_WORDS } from './words.ts';
 
 const useStyles = makeStyles({
-  who: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
+  who: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline, whiteSpace: 'nowrap' },
   text: { ...textStyle.small, backgroundColor: brand.wasatchSunrise, paddingLeft: density.gap.tight, paddingRight: density.gap.tight },
   button: { ...textStyle.small, minHeight: density.size.target, paddingTop: 0, paddingBottom: 0 },
 });
@@ -28,6 +28,7 @@ export function HostedBanner() {
     // The next person at this browser starts from nothing: no chosen person, no cached lists.
     usePersonaStore.getState().clear();
     queryClient.clear();
+    forgetSession();
     useHostedSession.getState().setSignedOut(false);
   };
   const extra =
@@ -39,5 +40,5 @@ export function HostedBanner() {
         </AppButton>
       </div>
     ) : null;
-  return <MockBanner label={HOSTED_WORDS.label} message={HOSTED_WORDS.message} regionLabel={HOSTED_WORDS.regionLabel} showLocalLinks={false} extra={extra} />;
+  return <MockBanner label={HOSTED_WORDS.label} message={HOSTED_WORDS.message} regionLabel={HOSTED_WORDS.regionLabel} showLocalLinks={false} extra={extra} compact showPerson={phase === 'signedIn'} />;
 }

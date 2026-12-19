@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders.tsx';
 import type { PlatformContract } from '../../types.ts';
 import { PERSONA_STORAGE_KEY, usePersonaStore } from '../personaStore.ts';
 import * as hosted from './index.ts';
-import { useHostedSession } from './sessionStore.ts';
+import { SIGNED_IN_MARK_KEY, useHostedSession } from './sessionStore.ts';
 
 const { PlatformAuthGate, PlatformBanner } = hosted;
 const BANNER_MESSAGE = 'Made-up data only. Do not enter real patient or personal information.';
@@ -270,5 +270,90 @@ describe('hosted signed-out redirect (expired session)', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(usePersonaStore.getState().personaId).toBe('ana-shah');
     expect(screen.getByText('the app')).toBeInTheDocument();
+  });
+});
+
+describe('hosted banner content per state', () => {
+  it('signed in with a person: all six items sit in one right-hand group, the message keeps its full text as a title', async () => {
+    routes['GET /access/session'] = signedIn;
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    await screen.findByText('the app');
+    const banner = screen.getByRole('region', { name: 'Test site notice' });
+    const message = within(banner).getByText(BANNER_MESSAGE);
+    expect(message).toHaveAttribute('title', BANNER_MESSAGE);
+    const group = within(banner).getByText('Acting as Ana Shah (BA)').parentElement!.parentElement!;
+    expect(within(group).getByRole('button', { name: 'Switch person' })).toBeInTheDocument();
+    expect(within(group).getByText('Signed in as tester-one')).toBeInTheDocument();
+    expect(within(group).getByRole('button', { name: 'Sign out of the test site' })).toBeInTheDocument();
+  });
+
+  it('sign-in page after the hour ended: only TEST SITE and the message; no person, no Switch person; person remembered', async () => {
+    routes['GET /access/session'] = signedIn;
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    await screen.findByText('the app');
+    routes['GET /access/session'] = notSignedIn;
+    hosted.handleUnauthorized();
+    await screen.findByText(EXPIRED);
+    const banner = screen.getByRole('region', { name: 'Test site notice' });
+    expect(within(banner).getByText('TEST SITE')).toBeInTheDocument();
+    expect(within(banner).getByText(BANNER_MESSAGE)).toBeInTheDocument();
+    expect(banner).not.toHaveTextContent(/Acting as/);
+    expect(within(banner).queryByRole('button')).toBeNull();
+    expect(usePersonaStore.getState().personaId).toBe('ana-shah');
+  });
+
+  it('a first visit shows the plain sign-in page, no person and no buttons in the banner', async () => {
+    routes['GET /access/session'] = notSignedIn;
+    renderGate();
+    await screen.findByRole('heading', { name: /sign in/i });
+    const banner = screen.getByRole('region', { name: 'Test site notice' });
+    expect(within(banner).queryByRole('button')).toBeNull();
+    expect(screen.queryByText(EXPIRED)).toBeNull();
+  });
+});
+
+describe('signed-out line on a fresh load', () => {
+  it('shows the line when a person is remembered but the cookie is no longer valid', async () => {
+    routes['GET /access/session'] = notSignedIn;
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Test site notice' })).not.toHaveTextContent(/Acting as/);
+  });
+
+  it('shows the line when only the remembered signed-in marker exists', async () => {
+    routes['GET /access/session'] = notSignedIn;
+    sessionStorage.setItem(SIGNED_IN_MARK_KEY, '1');
+    renderGate();
+    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+  });
+
+  it('signing in writes the marker; a later fresh load with an invalid cookie then shows the line', async () => {
+    routes['GET /access/session'] = notSignedIn;
+    routes['POST /access/sign-in'] = () => ({ status: 204 });
+    const u = userEvent.setup();
+    const first = renderGate();
+    await screen.findByRole('heading', { name: /sign in/i });
+    expect(screen.queryByText(EXPIRED)).toBeNull();
+    await u.type(screen.getByLabelText('User name'), 'tester-one');
+    await u.type(screen.getByLabelText('Password'), 'fake-pass-1{Enter}');
+    await waitFor(() => expect(sessionStorage.getItem(SIGNED_IN_MARK_KEY)).toBe('1'));
+    first.unmount();
+    useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false });
+    renderGate();
+    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+  });
+
+  it('a deliberate sign out clears the marker, so the next sign-in page is plain', async () => {
+    routes['GET /access/session'] = signedIn;
+    routes['POST /access/sign-out'] = () => ({ status: 204 });
+    const u = userEvent.setup();
+    renderGate();
+    await u.click(await screen.findByRole('button', { name: 'Sign out of the test site' }));
+    await screen.findByRole('heading', { name: /sign in/i });
+    expect(sessionStorage.getItem(SIGNED_IN_MARK_KEY)).toBeNull();
+    expect(screen.queryByText(EXPIRED)).toBeNull();
   });
 });

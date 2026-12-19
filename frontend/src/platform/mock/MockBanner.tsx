@@ -57,6 +57,17 @@ const useStyles = makeStyles({
     textDecorationLine: 'underline',
     ':focus-visible': { outlineWidth: tokens.strokeWidthThick, outlineStyle: 'solid', outlineColor: brand.bodyText },
   },
+  // Compact (hosted) band: tighter gaps; from 72em up the notice is one truncated line so the right-hand group stays on the line.
+  compactBand: { columnGap: density.gap.inline },
+  compactText: {
+    flexShrink: 1,
+    flexBasis: 'auto',
+    minWidth: 0,
+    '@media (min-width: 72em)': { flexBasis: 0, overflowX: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  },
+  // The person and the signed-in user: whole groups, kept together and to the right.
+  right: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', marginLeft: 'auto', columnGap: density.gap.inline },
+  nowrap: { whiteSpace: 'nowrap' },
   switch: { ...textStyle.small, minHeight: density.size.target, paddingTop: 0, paddingBottom: 0 },
 });
 
@@ -100,6 +111,10 @@ export interface MockBannerProps {
   showLocalLinks?: boolean;
   /** Extra items at the end of the band (the hosted site puts the signed-in user and Sign out here). */
   extra?: ReactNode;
+  /** Hosted layout: one line from 72em, whole groups wrapping below. The local banner leaves this off. */
+  compact?: boolean;
+  /** Show who is being acted as. Default true; the hosted sign-in page turns it off. */
+  showPerson?: boolean;
 }
 
 export function MockBanner({
@@ -108,30 +123,47 @@ export function MockBanner({
   regionLabel = 'Mock mode',
   showLocalLinks = true,
   extra,
+  compact = false,
+  showPerson = true,
 }: MockBannerProps = {}) {
   const styles = useStyles();
   const personaId = usePersonaStore((s) => s.personaId);
   const clear = usePersonaStore((s) => s.clear);
   const persona = findPersona(personaId);
+  const person =
+    persona && showPerson ? (
+      <div className={mergeClasses(styles.who, compact && styles.nowrap)}>
+        <Text className={styles.text}>{`Acting as ${persona.displayName} (${roleLabelOf(persona)})`}</Text>
+        <AppButton size="small" className={styles.switch} onClick={clear}>
+          Switch person
+        </AppButton>
+      </div>
+    ) : null;
   return (
-    <div className={styles.band} role="region" aria-label={regionLabel}>
+    <div className={mergeClasses(styles.band, compact && styles.compactBand)} role="region" aria-label={regionLabel}>
       <Text className={styles.label}>{label}</Text>
-      <Text className={mergeClasses(styles.text, styles.grow)}>{message}</Text>
+      <Text className={mergeClasses(styles.text, styles.grow, compact && styles.compactText)} title={compact ? message : undefined}>
+        {message}
+      </Text>
       {showLocalLinks ? (
         <>
           <GalleryLink className={styles.link} />
           <ControlsLink className={styles.link} />
         </>
       ) : null}
-      {persona ? (
-        <div className={styles.who}>
-          <Text className={styles.text}>{`Acting as ${persona.displayName} (${roleLabelOf(persona)})`}</Text>
-          <AppButton size="small" className={styles.switch} onClick={clear}>
-            Switch person
-          </AppButton>
-        </div>
-      ) : null}
-      {extra}
+      {compact ? (
+        person || extra ? (
+          <div className={styles.right}>
+            {person}
+            {extra}
+          </div>
+        ) : null
+      ) : (
+        <>
+          {person}
+          {extra}
+        </>
+      )}
     </div>
   );
 }

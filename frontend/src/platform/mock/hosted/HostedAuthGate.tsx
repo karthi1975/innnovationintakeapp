@@ -6,7 +6,7 @@ import { useEffect, type ReactNode } from 'react';
 import { MockAuthGate } from '../MockAuthGate.tsx';
 import { getSession } from './accessApi.ts';
 import { HostedBanner } from './HostedBanner.tsx';
-import { useHostedSession } from './sessionStore.ts';
+import { sessionWasKnown, useHostedSession } from './sessionStore.ts';
 import { SignInPage } from './SignInPage.tsx';
 import { HOSTED_WORDS } from './words.ts';
 
@@ -24,7 +24,7 @@ export function HostedAuthGate({ children }: { children: ReactNode }) {
     void getSession().then((s) => {
       if (!live) return;
       if (s.kind === 'signedIn') useHostedSession.getState().setSignedIn(s.username);
-      else useHostedSession.getState().setSignedOut(false);
+      else useHostedSession.getState().setSignedOut(sessionWasKnown());
     });
     return () => {
       live = false;
