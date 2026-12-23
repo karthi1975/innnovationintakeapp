@@ -31,7 +31,7 @@
 <body>
 
 <h1>Innovation Intake test site: tester guide</h1>
-<p class="sub">About 25 minutes. Every screen picture in this guide was taken from the live test site on 2026-12-18 while following these exact steps.</p>
+<p class="sub">About 30 minutes. Every screen picture in this guide was taken from the live test site on 2026-12-18 while following these exact steps.</p>
 
 <table>
   <tr><th>Address</th><td><code>https://app-production-d334f2e9.up.railway.app</code></td></tr>
@@ -171,7 +171,7 @@
 </ol>
 <figure><img src="tester-guide/09-ai-sent.jpg" alt="The Your request was sent page showing the request is with the intake coordinator"><figcaption>Sent. The request is with the intake coordinator.</figcaption></figure>
 <ol start="4">
-  <li>Press <b>Switch person</b> and pick <b>Bea Lin</b>, the intake coordinator. On the <b>Work queue</b>, open the request by its reference number.</li>
+  <li>Press <b>Switch person</b> and pick <b>Bea Lin</b>, the intake coordinator. On the <b>Work queue</b>, open <b>Late booking predictor for clinic visits</b>. Your reference number differs from the one in the pictures.</li>
 </ol>
 <figure><img src="tester-guide/10-queue.jpg" alt="The intake coordinator's work queue listing the new request"><figcaption>The coordinator's work queue.</figcaption></figure>
 <p class="see"><b>You should see:</b> in the Routing box, "AI added Legal and AI after reading the request." The Legal and AI rows carry the badge "Added by AI" with the requester's own quoted words. Project Management is also routed, by count. If the AI line is not there yet, wait five seconds and reload the page.</p>
@@ -225,58 +225,95 @@
 <p class="see"><b>You should see:</b> "You do not have access to this request. You can only open requests you sent in." None of its content shows.</p>
 <figure><img src="tester-guide/18-no-access.png" alt="The message You do not have access to this request"><figcaption>Refused.</figcaption></figure>
 
-<h2>Part 5. Governance: record the decision · Bea Lin, Jamie Doe · 5 minutes</h2>
-<p>After every IT domain has signed off, the intake coordinator sends the request to a governance body. The body decides outside the app. The coordinator records what was decided, and the requester then reads it. This part has no screen pictures yet.</p>
+<h2>Part 5. Governance: all four decisions, end to end · 10 minutes</h2>
+<p>After every IT domain has signed off, the intake coordinator sends the request to a governance body. The body decides outside the app. The coordinator records what was decided, and the requester then reads it. Scripts A to C each record one decision on a sample that already waits for one. Script D takes a brand-new request from the first question to its decision. This part has no screen pictures yet.</p>
 
-<h3>The four decisions</h3>
 <table>
-  <tr><th style="width:30%">Decision</th><th>Meaning</th></tr>
-  <tr><td>Approved</td><td>The request goes ahead.</td></tr>
-  <tr><td>Declined</td><td>The request does not go ahead.</td></tr>
-  <tr><td>Deferred</td><td>It will be looked at later, or kept in the backlog.</td></tr>
-  <tr><td>Needs further investigation</td><td>The governance body wants more facts before it decides.</td></tr>
+  <tr><th style="width:30%">Decision</th><th>Meaning</th><th style="width:28%">Script and request</th></tr>
+  <tr><td>Approved</td><td>The request goes ahead.</td><td>A · ITR-2026-0007</td></tr>
+  <tr><td>Declined</td><td>The request does not go ahead.</td><td>B · ITR-2026-0008</td></tr>
+  <tr><td>Deferred</td><td>It will be looked at later, or kept in the backlog.</td><td>C · ITR-2026-0006</td></tr>
+  <tr><td>Needs further investigation</td><td>The governance body wants more facts before it decides.</td><td>D · a new request</td></tr>
 </table>
-<p>All four close the request as "Decided". An admin can reopen a decided request with a reason.</p>
+<p>All four close the request as "Decided". The requester's start page shows the badge "Decided"; the decision itself is on the request page, in the section "The decision".</p>
 
-<h3>Script A: record "Needs further investigation"</h3>
+<h3>Script A: Approved · Bea Lin, then Sam Ortiz</h3>
 <ol>
-  <li>Switch to <b>Bea Lin</b>. On the <b>Work queue</b>, open <b>Equipment loan booking page for the simulation lab</b> (ITR-2026-0006). It is already "With governance".</li>
-  <li>Press the link <b>Sign-offs and governance</b>.</li>
-  <li>In the panel <b>Record the decision</b>, under "Which governance body decided?" choose <b>EAC</b>.</li>
-  <li>Under "What was the decision?" choose <b>Needs further investigation</b>. Leave the date as today.</li>
-  <li>Press <b>Record decision for ITR-2026-0006</b>.</li>
+  <li>Switch to <b>Bea Lin</b>. On the <b>Work queue</b>, choose the tab <b>With governance</b>. Press the reference <b>ITR-2026-0007</b> (Room booking screens outside conference rooms).</li>
+  <li>Press the link <b>Sign-offs and governance</b> near the top. "Next steps" says there is no step to take from here; that is expected.</li>
 </ol>
-<p class="see"><b>You should see:</b> four choices only: Approved, Declined, Deferred, Needs further investigation, with a line under them saying what the last two mean. After recording: "The decision for ITR-2026-0006 was recorded. The submitter can now read it."</p>
-<ol start="6">
-  <li>Switch to <b>Jamie Doe</b> and open the same request from Home.</li>
+<p class="see"><b>You should see:</b> the page "Governance: ITR-2026-0007", the panel "Where each IT domain stands" with every domain "Signed off" and the line "Every IT domain has signed off.", and the panel "Record the decision".</p>
+<ol start="3">
+  <li>Under "Which governance body decided?" choose <b>EAC</b>.</li>
+  <li>Under "What was the decision?" choose <b>Approved</b>. The four choices are Approved, Declined, Deferred and Needs further investigation, with a line under them that explains the last two.</li>
+  <li>Leave "When was the decision made?" as today.</li>
+  <li>Press <b>Record decision for ITR-2026-0007</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the status "Decided", and the decision "Needs further investigation" with the governance body and the date.</p>
+<p class="see"><b>You should see:</b> "The decision for ITR-2026-0007 was recorded. The submitter can now read it." The two action panels are replaced by a panel "The decision" with the three answers.</p>
+<ol start="7">
+  <li>Switch to <b>Sam Ortiz</b>. On Home, the request has the badge "Decided". Open it.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Where it is: Decided", "What is next: The decision is recorded. Nothing more happens in this system.", and the section "The decision" with the governance body EAC, the decision "Approved" and the date.</p>
 
-<h3>Script B: send a request to governance, then record "Deferred"</h3>
+<h3>Script B: Declined · Bea Lin, then Jamie Doe</h3>
 <ol>
-  <li>Switch to <b>Bea Lin</b>. Open <b>Weekly staffing dashboard with an approved AI tool</b> (ITR-2026-0003). Every IT domain has signed off, but it is still "With IT domains".</li>
-  <li>Press <b>Sign-offs and governance</b>. The page says "Every IT domain has signed off."</li>
-  <li>In the panel <b>Send to governance</b>, under "Which governance body decides?" choose <b>DEC</b>, then press the button in that panel.</li>
-  <li>The panel <b>Record the decision</b> appears. Choose <b>DEC</b>, then <b>Deferred</b>, and press <b>Record decision for ITR-2026-0003</b>.</li>
-  <li>Switch to <b>Jamie Doe</b> and open the request.</li>
+  <li>As <b>Bea Lin</b>, tab <b>With governance</b>, open <b>ITR-2026-0008</b> (Shared inbox tool for the facilities help desk), then <b>Sign-offs and governance</b>.</li>
+  <li>Choose <b>EAC</b> and <b>Declined</b>. Press <b>Record decision for ITR-2026-0008</b>.</li>
+  <li>Switch to <b>Jamie Doe</b> and open the request from Home.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Decided" and the decision "Deferred".</p>
+<p class="see"><b>You should see:</b> "Decided", and in "The decision": "Declined".</p>
 
-<h3>Script C: "Approved"</h3>
+<h3>Script C: Deferred · Bea Lin, then Jamie Doe</h3>
 <ol>
-  <li>Switch to <b>Sam Ortiz</b>. Open <b>Student portal feature with a scheduling integration</b> (ITR-2026-0004). This sample is already decided.</li>
+  <li>As <b>Bea Lin</b>, tab <b>With governance</b>, open <b>ITR-2026-0006</b> (Equipment loan booking page for the simulation lab), then <b>Sign-offs and governance</b>.</li>
+  <li>Choose <b>EAC</b> and <b>Deferred</b>. Press <b>Record decision for ITR-2026-0006</b>.</li>
+  <li>Switch to <b>Jamie Doe</b> and open the request from Home.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Decided" and the decision "Approved".</p>
+<p class="see"><b>You should see:</b> "Decided", and in "The decision": "Deferred".</p>
 
-<h3>Script D: "Declined"</h3>
-<p>Only two samples are ready for a decision, so "Declined" needs one of them. Either choose <b>Declined</b> in place of the decision in Script A or B, or run Script A or B again with "Declined" after the sample data is reloaded. The steps and the result are the same, with "Declined" shown to the requester.</p>
+<h3>Script D: Needs further investigation, from a new request to its decision · Sam Ortiz, the Data reviewer, Bea Lin</h3>
+<p>These answers route the request to one IT domain only (Data), so one reviewer signs off.</p>
+<ol>
+  <li>Switch to <b>Sam Ortiz</b>. Press <b>Start an IT request</b> and fill in the steps.</li>
+</ol>
+<table>
+  <tr><td class="a">What is the name of your request?</td><td>Shared folder for clinic supply counts</td></tr>
+  <tr><td class="a">Business owner</td><td>Riley Chen</td></tr>
+  <tr><td class="a">What business problem are you trying to solve?</td><td>Supply counts sit in separate spreadsheets and the totals are retyped every week.</td></tr>
+  <tr><td class="a">Who will use or benefit from the solution?</td><td>Clinic supply staff</td></tr>
+  <tr><td class="a">What outcome do you expect?</td><td>One shared count</td></tr>
+  <tr><td class="a">How will you know the project is successful?</td><td>No retyping of totals</td></tr>
+  <tr><td class="a">Can this request be completed entirely through an existing, approved IT service…?</td><td>Yes</td></tr>
+  <tr><td class="a">Will this request require a new or changed agreement?</td><td>No</td></tr>
+  <tr><td class="a">Does this request require a new solution or a new technical design?</td><td>No</td></tr>
+  <tr><td class="a">Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td><b>Yes</b></td></tr>
+  <tr><td class="a">Will it use patient health information or other personal information about people?</td><td><b>No</b></td></tr>
+  <tr><td class="a">Does this request involve an application?</td><td>No</td></tr>
+  <tr><td class="a">New product, AI, safety</td><td>No to all three</td></tr>
+  <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
+</table>
+<p class="see"><b>You should see:</b> on the Check step, the request needs review by one IT domain, Data. Send it, then press <b>See this request</b>: "With IT domains", 0 of 1 signed off.</p>
+<ol start="2">
+  <li>Press <b>Switch person</b> and pick the <b>Data</b> domain reviewer. On the <b>Domain queue</b>, open <b>Shared folder for clinic supply counts</b>.</li>
+  <li>In <b>What are the data requirements? (volume, latency, interoperability)</b> type: <code>Small. A few hundred rows a week, updated daily, no links to other systems.</code> Click outside the box so it saves.</li>
+  <li>Press <b>Sign off for Data</b>.</li>
+  <li>Switch to <b>Bea Lin</b>. On the <b>Work queue</b>, tab <b>With IT domains</b>, the request reads "Every IT domain has signed off. Ready for governance." Open it and press <b>Sign-offs and governance</b>.</li>
+  <li>In the panel <b>Send to governance</b>, under "Which governance body decides?" choose <b>DEC</b>. Press <b>Send to governance</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> a message that the request was sent to governance, and the panel "Record the decision".</p>
+<ol start="7">
+  <li>Choose <b>DEC</b> and <b>Needs further investigation</b>. Press the <b>Record decision for…</b> button.</li>
+  <li>Switch to <b>Sam Ortiz</b> and open the request from Home.</li>
+</ol>
+<p class="see"><b>You should see:</b> the step line Draft, With IT domains, With governance, Decided, and in "The decision": DEC, "Needs further investigation" and the date.</p>
 
-<p class="warn"><b>A decision cannot be changed once recorded.</b> Check the choice before you press the button. Each sample can be decided once per data reload.</p>
+<p class="warn"><b>If AI adds another IT domain in Script D</b> (the request then shows a domain with "Added by AI" and "Waiting for review"), "Send to governance" is blocked with "Waiting for …". Sign off as that domain's reviewer too, or note it as feedback.</p>
+<p class="warn"><b>A decision cannot be changed once recorded,</b> and a decided request leaves the coordinator's work queue. Check the choice before you press the button. Each sample can be decided once per data reload.</p>
 
 <h2>Sending feedback</h2>
 <p>For anything that looks wrong or unclear, please note:</p>
 <ul>
-  <li>the person you were acting as, and the reference number (for example ITR-2026-0007);</li>
+  <li>the person you were acting as, and the reference number (for example ITR-2026-0009);</li>
   <li>what you did, what you expected, and what you saw;</li>
   <li>a screen picture if you can.</li>
 </ul>

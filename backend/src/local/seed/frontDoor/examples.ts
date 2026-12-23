@@ -1,6 +1,6 @@
 export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 
-// The six example requests of the front-door seed profile (ARCH-intelligent-routing §7.5, ADR-R5). Each is made by driving the real
+// The nine example requests of the front-door seed profile (ARCH-intelligent-routing §7.5, ADR-R5; E8 and E9 wait for a governance decision, D-91). Each is made by driving the real
 // use-cases as the person who does the step (draft, answers, send, door answers, sign-off, governance, decision), never by writing
 // records, so every example is in a state the app can really reach. Earlier answers are filled in, so the next step needs its
 // button and little typing. Everything is made up: no real people, systems or patients. Sponsors come from the approved sample list.
@@ -17,7 +17,7 @@ import type { SeedContext, SeedScenario } from '../scenario.ts';
 import { syntheticAnswer } from '../scenarios/synthetic.ts';
 
 export type Answers = Record<string, AnswerValue>;
-export type ExampleKey = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'E7';
+export type ExampleKey = 'E1' | 'E2' | 'E3' | 'E4' | 'E5' | 'E6' | 'E7' | 'E8' | 'E9';
 export type ExampleOwner = 'sam-ortiz' | 'jamie-doe';
 
 /** What a later task or test needs to find an example and to check what was seeded. */
@@ -240,6 +240,57 @@ const E7_PART_A: PartA = {
   neededBy: 'Before the autumn term',
 };
 
+/** Room booking screens: a new design for a screen by each door, so Security (new device), Architecture, and Project Management by count. No sentence of Part A names AI, an agreement, people's information or safety. */
+const E8_PART_B: Answers = {
+  'route.existingService': 'no',
+  'route.universityHosted': 'no',
+  'route.agreement': 'no',
+  'route.newDesign': 'yes',
+  'route.nonPublicData': 'no',
+  'route.application': 'no',
+  'route.newProduct': 'no',
+  'route.usesAI': 'no',
+  'route.safety': 'no',
+  'route.effort': 'le80',
+};
+
+const E8_PART_A: PartA = {
+  title: 'Room booking screens outside conference rooms',
+  narrative: 'A small screen by the door of each conference room that shows who has booked the room and when it is free, so people can see at a glance without opening a calendar.',
+  sponsor: 'daniel-okafor',
+  problem: 'People walk to a conference room only to find it taken, and the meeting starts late while they look for another room.',
+  beneficiaries: 'Staff who hold meetings and the team that looks after the building.',
+  outcome: 'The screen by each door shows the day\'s bookings, and people go straight to a free room.',
+  success: 'Meetings that start late because of a room mix-up fall to almost none.',
+  neededBy: 'By the start of next quarter',
+};
+
+/** Shared inbox for the facilities help desk: an existing service, internal request details (nonpublic, no patient or personal information), and a feature added to the application the desk already uses. Data, Applications, and Project Management by count. */
+const E9_PART_B: Answers = {
+  'route.existingService': 'yes',
+  'route.agreement': 'no',
+  'route.newDesign': 'no',
+  'route.nonPublicData': 'yes',
+  'basics.involvesPHI': PHI_NO,
+  'route.application': 'yes',
+  'route.applicationKinds': multi('changeOrFeature'),
+  'route.newProduct': 'no',
+  'route.usesAI': 'no',
+  'route.safety': 'no',
+  'route.effort': 'le80',
+};
+
+const E9_PART_A: PartA = {
+  title: 'Shared inbox tool for the facilities help desk',
+  narrative: 'The help desk already uses the university mail service. We would like a shared inbox in it, set up so every maintenance request is seen, given to one person and marked done.',
+  sponsor: 'riley-chen',
+  problem: 'Maintenance requests sit in the mailbox of one person who is away, and nobody else sees them, so jobs are missed.',
+  beneficiaries: 'The facilities help desk team and the people who report problems in the buildings.',
+  outcome: 'Every request lands in one shared inbox, and the team can see who is handling each one.',
+  success: 'Requests that wait more than two days for a reply fall to almost none.',
+  neededBy: 'Within three months',
+};
+
 // ── What the seed leaves behind ──
 
 export const FRONT_DOOR_EXAMPLES: readonly ExampleSpec[] = [
@@ -260,6 +311,9 @@ export const FRONT_DOOR_EXAMPLES: readonly ExampleSpec[] = [
   { key: 'E6', title: E6_PART_A.title, owner: 'jamie-doe', stage: 'triage', routed: [], signed: [], reference: 'ITR-2026-0005', nextStepBy: 'bea-lin' },
   // E7 is made after E6 so that E1 to E6 keep their references.
   { key: 'E7', title: E7_PART_A.title, owner: 'jamie-doe', stage: 'governance', routed: ['security', 'applications', 'projectManagement'], signed: ['security', 'applications', 'projectManagement'], reference: 'ITR-2026-0006', nextStepBy: 'bea-lin' },
+  // E8 and E9 are made after E7 so that E1 to E7 keep their references. Like E7 they wait in governance; the coordinator records a different decision on each (D-91).
+  { key: 'E8', title: E8_PART_A.title, owner: 'sam-ortiz', stage: 'governance', routed: ['security', 'architecture', 'projectManagement'], signed: ['security', 'architecture', 'projectManagement'], reference: 'ITR-2026-0007', nextStepBy: 'bea-lin' },
+  { key: 'E9', title: E9_PART_A.title, owner: 'jamie-doe', stage: 'governance', routed: ['data', 'applications', 'projectManagement'], signed: ['data', 'applications', 'projectManagement'], reference: 'ITR-2026-0008', nextStepBy: 'bea-lin' },
 ] as const;
 
 export const frontDoorExample = (key: ExampleKey): ExampleSpec => FRONT_DOOR_EXAMPLES.find((e) => e.key === key)!;
@@ -285,6 +339,10 @@ export const reviewerPersonaOf = (domain: DomainId): string => {
 
 /** The governance body E7 waits in (not yet decided). */
 export const E7_GOVERNANCE_BODY = 'eac';
+
+/** The governance body E8 and E9 wait in (not yet decided). */
+export const E8_GOVERNANCE_BODY = 'eac';
+export const E9_GOVERNANCE_BODY = 'eac';
 
 /** The governance body E5 was sent to. It decided "Approved" (D-90: the four outcomes are Approved, Declined, Deferred and Needs further investigation). */
 export const E5_GOVERNANCE_BODY = 'eac';
@@ -393,6 +451,16 @@ const SIGN_COMMENTS: Partial<Record<ExampleKey, Partial<Record<DomainId, string>
     applications: 'The booking page can run on the existing portal as it is, and no changes to sign-in are needed.',
     projectManagement: 'A small piece of work for one team in one term.',
   },
+  E8: {
+    security: 'The screens go on their own network segment and show only room bookings, nothing else.',
+    architecture: 'A small display service that reads the existing room calendar is enough, and no new platform is needed.',
+    projectManagement: 'A small piece of work for one team, with the fitting done by the building team.',
+  },
+  E9: {
+    data: 'The inbox holds only the text of maintenance requests, and it stays inside the existing mail service.',
+    applications: 'The mail service already supports shared inboxes, so only the rules for giving each request to one person need setting up.',
+    projectManagement: 'A small piece of work for one team in a few weeks.',
+  },
 };
 
 export async function seedFrontDoorExamples(ctx: SeedContext): Promise<void> {
@@ -454,6 +522,27 @@ export async function seedFrontDoorExamples(ctx: SeedContext): Promise<void> {
     d.later(1);
   }
   await d.toGovernance(e7, E7_GOVERNANCE_BODY);
+
+  // E8: signed by all three and sent to governance, not yet decided. Owned by Sam, so a tester can read a decision as the requester of a second person.
+  const e8 = await d.draft('sam-ortiz', { ...partA(E8_PART_A), ...E8_PART_B });
+  await d.send('sam-ortiz', e8);
+  d.later(2);
+  for (const domain of ['security', 'architecture', 'projectManagement'] as const) {
+    await d.answerAndSign(e8, domain, comment('E8', domain));
+    d.later(1);
+  }
+  await d.toGovernance(e8, E8_GOVERNANCE_BODY);
+  d.later(2);
+
+  // E9: the same, owned by Jamie, with Data, Applications and Project Management.
+  const e9 = await d.draft('jamie-doe', { ...partA(E9_PART_A), ...E9_PART_B });
+  await d.send('jamie-doe', e9);
+  d.later(2);
+  for (const domain of ['data', 'applications', 'projectManagement'] as const) {
+    await d.answerAndSign(e9, domain, comment('E9', domain));
+    d.later(1);
+  }
+  await d.toGovernance(e9, E9_GOVERNANCE_BODY);
 }
 
 export const frontDoorScenario: SeedScenario = { name: 'frontDoorExamples', run: seedFrontDoorExamples };

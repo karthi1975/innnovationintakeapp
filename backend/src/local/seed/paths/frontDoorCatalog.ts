@@ -1,7 +1,7 @@
 export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 
-// The short path catalog of the front-door profile (ARCH-intelligent-routing §7.5): F01 to F10, in flow order, over the six example
-// requests. Served by `GET /api/local/paths` under `frontDoor` in place of P01 to P68 (which stay in catalog.ts for `classic`). The
+// The short path catalog of the front-door profile (ARCH-intelligent-routing §7.5): F01 to F10, in flow order, over the example
+// requests (E1 to E6). Served by `GET /api/local/paths` under `frontDoor` in place of P01 to P68 (which stay in catalog.ts for `classic`). The
 // response shape is the same. Nothing here is deployed.
 import { IT_REQUEST_TYPE_ID } from '@intake/shared/definitions/seed/index';
 import type { LocalPathDto, LocalPathsDto } from '@intake/shared/api/localControls';

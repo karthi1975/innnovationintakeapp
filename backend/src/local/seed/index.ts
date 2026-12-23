@@ -51,7 +51,7 @@ export interface SeedOptions {
   sampleSetup?: boolean;
   /**
    * `classic` (the default, so every existing caller is unchanged) seeds today's types and scenarios. `frontDoor` seeds only the
-   * IT request type, the sample sponsors and the six example requests (ARCH-intelligent-routing §7.5); the `scenarios` argument,
+   * IT request type, the sample sponsors and the nine example requests (ARCH-intelligent-routing §7.5); the `scenarios` argument,
    * the sample set-up and the sample draft are not used under it.
    */
   profile?: SeedProfile;
@@ -105,7 +105,7 @@ export async function runSeed(deps: HandlerDeps, scenarios: readonly SeedScenari
   return { freshStore, bootstrap, personas: PERSONAS.length, scenarios: ran, sampleDraftCreated, sampleSetup };
 }
 
-/** The front-door profile: one request type, the approved sample sponsors, and the six example requests. No deactivated sponsor, no sample draft, no sample set-up. */
+/** The front-door profile: one request type, the approved sample sponsors, and the nine example requests. No deactivated sponsor, no sample draft, no sample set-up. */
 async function runFrontDoorSeed(deps: HandlerDeps, freshStore: boolean, options: SeedOptions): Promise<SeedReport> {
   const bootstrap = await bootstrapDefinitions({ definitions: deps.definitions, store: deps.definitionStore }, frontDoorSeed({ ai: options.itrAi === true, checksAi: options.itrChecksAi === true, brief: options.itrBrief === true, insights: options.itrInsights === true, routingAdds: options.itrRoutingAi === true }));
   const ran: string[] = [];

@@ -39,7 +39,7 @@ async function find(deps: HandlerDeps, key: ExampleKey) {
 }
 
 describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
-  it('gives one catalog entry, the sample sponsors, and seven IT requests and no request of any other type', async () => {
+  it('gives one catalog entry, the sample sponsors, and nine IT requests and no request of any other type', async () => {
     const { deps, report } = await seeded();
     const catalog = await deps.definitions.listCatalog();
     expect(catalog.map((c) => [c.id, c.publishedVersion])).toEqual([['itRequest', 1]]);
@@ -50,7 +50,8 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     expect(sponsors.map((s) => s.id).sort()).toEqual(SAMPLE_SPONSORS.map((s) => s.id).sort());
     expect(sponsors.every((s) => s.active)).toBe(true);
     const all = await everyRequest(deps);
-    expect(all).toHaveLength(7);
+    expect(all).toHaveLength(9);
+    expect(FRONT_DOOR_EXAMPLES.map((e) => e.key)).toEqual(['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9']);
     expect(new Set(all.map((w) => w.typeId))).toEqual(new Set(['itRequest']));
   });
 
@@ -82,7 +83,7 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     expect([e2['basics.involvesPHI'], e2['route.outsideParty'], e2['route.safety']]).toEqual(['yes', 'no', 'yes']);
     const e4 = (await find(deps, 'E4')).ws.answers;
     expect([e4['route.nonPublicData'], e4['basics.involvesPHI'], e4['route.outsideParty']]).toEqual(['yes', 'no', undefined]);
-    for (const key of ['E3', 'E4', 'E5', 'E6', 'E7'] as const) {
+    for (const key of ['E3', 'E4', 'E5', 'E6', 'E7', 'E8', 'E9'] as const) {
       const a = (await find(deps, key)).ws.answers;
       expect(a['route.safety'], key).toBe('no');
     }
@@ -225,6 +226,72 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     for (const key of ['E2', 'E3', 'E4', 'E5', 'E6'] as const) expect((await find(deps, key)).ws.reference, key).toBe(frontDoorExample(key).reference);
   });
 
+  it('E8 and E9 wait in governance for a decision: owners sam-ortiz and jamie-doe, ITR-2026-0007 and 0008, every routed domain signed with a comment, no decision recorded', async () => {
+    const { deps } = await seeded();
+    const expected = {
+      E8: { owner: 'sam-ortiz', reference: 'ITR-2026-0007', title: 'Room booking screens outside conference rooms', routed: ['architecture', 'projectManagement', 'security'] },
+      E9: { owner: 'jamie-doe', reference: 'ITR-2026-0008', title: 'Shared inbox tool for the facilities help desk', routed: ['applications', 'data', 'projectManagement'] },
+    } as const;
+    for (const key of ['E8', 'E9'] as const) {
+      const want = expected[key];
+      const spec = frontDoorExample(key);
+      expect(spec, key).toMatchObject({ owner: want.owner, reference: want.reference, title: want.title, stage: 'governance', nextStepBy: 'bea-lin' });
+      expect([...spec.routed].sort(), key).toEqual([...want.routed]);
+      expect([...spec.signed].sort(), key).toEqual([...want.routed]);
+      const { ws } = await find(deps, key);
+      expect(ws.stage, key).toBe('governance');
+      expect(ws.reference, key).toBe(want.reference);
+      expect(ws.submitter.oid, key).toBe(person(want.owner).oid);
+      expect(ws.answers['gov.decision'], key).toBeUndefined();
+      expect(ws.answers['gov.date'], key).toBeUndefined();
+      expect(ws.answers['gov.body'], key).toBe('eac');
+      expect(ws.domainReviews.map((r) => r.domain).sort(), key).toEqual([...want.routed]);
+      for (const r of ws.domainReviews) {
+        expect(r.status, `${key} ${r.domain}`).toBe('signedOff');
+        expect(r.comment, `${key} ${r.domain}`).toBeTruthy();
+      }
+      // Nothing was left open: the request carries no kept check.
+      expect((await getWorkspaceView(deps, person('bea-lin'), ws.id)).keptChecks, key).toBeUndefined();
+    }
+  });
+
+  it('E1 to E7 keep their references and states when E8 and E9 are added (they are made after E7)', async () => {
+    const { deps } = await seeded();
+    const pinned = {
+      E1: [null, 'draft'],
+      E2: ['ITR-2026-0001', 'domainReview'],
+      E3: ['ITR-2026-0002', 'domainReview'],
+      E4: ['ITR-2026-0003', 'domainReview'],
+      E5: ['ITR-2026-0004', 'decided'],
+      E6: ['ITR-2026-0005', 'triage'],
+      E7: ['ITR-2026-0006', 'governance'],
+    } as const;
+    for (const [key, [reference, stage]] of Object.entries(pinned) as [ExampleKey, readonly [string | null, string]][]) {
+      const { ws } = await find(deps, key);
+      expect(ws.reference ?? null, key).toBe(reference);
+      expect(ws.stage, key).toBe(stage);
+      expect(frontDoorExample(key).reference, key).toBe(reference);
+    }
+    const { ws: e4 } = await find(deps, 'E4');
+    expect(e4.domainReviews.every((r) => r.status === 'signedOff')).toBe(true);
+    expect(e4.answers['gov.decision']).toBeUndefined();
+    expect((await find(deps, 'E5')).ws.answers['gov.decision']).toBe('approved');
+    expect((await find(deps, 'E7')).ws.answers['gov.decision']).toBeUndefined();
+  });
+
+  it('every example has its own title, and the words of E8 and E9 give the keyword checks and the AI routing nothing about AI, an agreement, patient information or safety', async () => {
+    const titles = FRONT_DOOR_EXAMPLES.map((e) => e.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    const banned = /\b(ai|machine learning|artificial|automat\w*|smart|assistant|predict\w*|vendor|supplier|contract\w*|agreement|licen[cs]e\w*|subscription|terms|patient\w*|clinical|personal|medical|health|diagnos\w*|safe\w*|harm\w*|injur\w*|hazard\w*|risk\w*|cloud|hosted|external|outside the|third|company|provider|partner|names?|phone|address\w*)\b/i;
+    const { deps } = await seeded();
+    for (const key of ['E8', 'E9'] as const) {
+      const { ws } = await find(deps, key);
+      const text = Object.values(ws.answers).filter((v): v is string => typeof v === 'string').join('\n');
+      expect(text.length, key).toBeGreaterThan(200);
+      expect(text.match(banned)?.[0], key).toBeUndefined();
+    }
+  });
+
   it('finishing E1 with the answers of §7.5 and sending it opens the five reviews', async () => {
     const { deps } = await seeded();
     const { ws } = await find(deps, 'E1');
@@ -233,7 +300,8 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     await runTransition(deps, sam, ws.id, { transitionId: 'submit', expectedVersion: saved.version });
     const sent = (await deps.submissionReader.load(ws.id))!;
     expect(sent.stage).toBe('domainReview');
-    expect(sent.reference).toBe('ITR-2026-0007');
+    // E8 and E9 hold ITR-2026-0007 and 0008, so the first request a tester sends is the ninth.
+    expect(sent.reference).toBe('ITR-2026-0009');
     expect(sent.domainReviews.map((r) => r.domain).sort()).toEqual([...E1_ROUTED_WHEN_SENT].sort());
     expect(sent.domainReviews).toHaveLength(5);
   });
@@ -288,7 +356,7 @@ describe('LOCAL_ITR_AI: AI-suggested routing answers on the IT request (IR-12)',
     expect(def?.questions.filter((q) => q.ai !== undefined)).toHaveLength(16);
   });
 
-  it('on: the six examples are still seeded', async () => {
+  it('on: the nine examples are still seeded', async () => {
     const rt = await buildTestDeps({ bootstrap: false });
     const report = await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrAi: true });
     expect(report.scenarios).toHaveLength(1);
@@ -305,7 +373,7 @@ describe('LOCAL_ITR_AI: AI-suggested routing answers on the IT request (IR-12)',
     expect(await everyRequest(rt.deps)).toHaveLength(FRONT_DOOR_EXAMPLES.length);
   });
 
-  it('insights on alone: one committeeSummary task with insights, and the seven examples (E7 in governance) are seeded', async () => {
+  it('insights on alone: one committeeSummary task with insights, and the nine examples (E7 to E9 in governance) are seeded', async () => {
     const rt = await buildTestDeps({ bootstrap: false, people: PEOPLE });
     await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrInsights: true });
     const def = await rt.deps.definitions.getPublished('itRequest');

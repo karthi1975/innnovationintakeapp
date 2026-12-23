@@ -4,7 +4,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 import { tableName } from '../adapters/table/schema.ts';
 import { endpointOf, type AllowedEndpoint } from './networkGuard.ts';
 
-/** Which sample data a reset loads: the front door (IT request and six examples) or the classic seed (ARCH-intelligent-routing ADR-R5). */
+/** Which sample data a reset loads: the front door (IT request and nine examples) or the classic seed (ARCH-intelligent-routing ADR-R5). */
 export type SeedProfile = 'frontDoor' | 'classic';
 const SEED_PROFILES: readonly SeedProfile[] = ['frontDoor', 'classic'];
 

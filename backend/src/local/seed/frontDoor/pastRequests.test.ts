@@ -25,6 +25,9 @@ const seeded = async (opts: { embed?: boolean } = {}) => {
   return { rt, deps: rt.deps, index, embeddings, report };
 };
 
+/** What the index holds after the seed: every sent example (E1 is a draft and has no reference) and every past request, withdrawn ones included. */
+const INDEXED_COUNT = FRONT_DOOR_EXAMPLES.filter((e) => e.reference !== null).length + PAST_REQUESTS.length;
+
 const corpusDef = IT_REQUEST_DEFINITION;
 const corpus = requestsCorpusOf(corpusDef)!;
 
@@ -68,7 +71,7 @@ describe('past requests of the front-door seed (IR-A9)', () => {
     expect(PAST_REQUESTS.map((p) => p.key)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']);
   });
 
-  it('keeps the examples as they were: references ITR-2026-0001 to 0005, states, and 13 people in the picker', async () => {
+  it('keeps the examples as they were: references ITR-2026-0001 to 0008, states, and 13 people in the picker', async () => {
     const { deps } = await seeded();
     for (const spec of FRONT_DOOR_EXAMPLES) {
       const ws = await exampleOf(deps, spec.key);
@@ -129,9 +132,10 @@ describe('what the seed writes into the similar-request index (words only, no AI
   it('holds one entry for each sent or withdrawn request, with terms and no vector, and calls no embedding endpoint', async () => {
     const { deps, index, embeddings, report } = await seeded();
     const entries = (await index.loadCorpus(requestCorpusKey('itRequest'))).entries;
-    // E2 to E7 (E1 is a draft) and P1 to P7.
-    expect(entries).toHaveLength(13);
-    expect(report.indexed).toBe(13);
+    // E2 to E9 (E1 is a draft) and P1 to P7.
+    expect(INDEXED_COUNT).toBe(15);
+    expect(entries).toHaveLength(INDEXED_COUNT);
+    expect(report.indexed).toBe(INDEXED_COUNT);
     for (const e of entries) {
       expect(Object.keys(e.terms).length, e.id).toBeGreaterThan(0);
       expect(e.vector, e.id).toBeUndefined();
@@ -166,8 +170,8 @@ describe('what the seed writes into the similar-request index (words only, no AI
     rt.deps.retrieval = { index, embeddings, embed: true };
     const admin = PERSONAS.find((p) => p.id === 'ada-park')!.auth;
     const result = await rebuildIndex(rt.deps, admin, 'itRequest');
-    expect(result).toMatchObject({ indexed: 13, wordsOnly: 0, removed: 0 });
-    expect(embeddings.requests).toHaveLength(13);
+    expect(result).toMatchObject({ indexed: INDEXED_COUNT, wordsOnly: 0, removed: 0 });
+    expect(embeddings.requests).toHaveLength(INDEXED_COUNT);
     expect((await index.loadCorpus(requestCorpusKey('itRequest'))).entries.every((e) => e.vector !== undefined)).toBe(true);
   });
 });
