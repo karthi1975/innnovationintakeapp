@@ -135,7 +135,7 @@ export interface Question {
   /** Never placed in any AI prompt (D-58: names of people). */
   aiExcluded?: true;
   /**
-   * Marks the question whose answer states the decision of a decided request (for example "Approved with conditions"). Staff see it as the
+   * Marks the question whose answer states the decision of a decided request (for example "Declined"). Staff see it as the
    * outcome of a past request in "Similar requests". At most one per definition, and a single-choice question (lint `outcome-question-valid`).
    * Absent everywhere = no outcome is shown.
    */

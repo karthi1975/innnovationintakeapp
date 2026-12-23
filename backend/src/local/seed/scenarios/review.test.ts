@@ -6,7 +6,7 @@ import { PERSONAS, personaOid } from '../../personas.ts';
 import { runSeed } from '../index.ts';
 import { SteppedClock } from '../steppedClock.ts';
 import { SCENARIOS } from './index.ts';
-import { REVIEW_AWAITING, REVIEW_DECIDED_CONDITIONS, REVIEW_DECIDED_DECLINED, REVIEW_FLAGGED, REVIEW_GOVERNANCE, REVIEW_SIGNED, reviewScenario } from './review.ts';
+import { REVIEW_AWAITING, REVIEW_DECIDED_APPROVED, REVIEW_DECIDED_DECLINED, REVIEW_FLAGGED, REVIEW_GOVERNANCE, REVIEW_SIGNED, reviewScenario } from './review.ts';
 
 const as = (id: string) => ({ ...PERSONAS.find((p) => p.id === id)!.auth });
 
@@ -49,19 +49,19 @@ describe('review seed scenario (T21)', () => {
     expect(JSON.stringify(sam)).not.toContain('hosted vendor product');
   });
 
-  it('puts one request at governance, one decided with conditions and one declined', async () => {
+  it('puts one request at governance, one approved and one declined', async () => {
     const { deps, byTitle } = await seeded();
     expect((await byTitle(REVIEW_GOVERNANCE.title)).stage).toBe('governance');
-    const approved = await byTitle(REVIEW_DECIDED_CONDITIONS.title);
+    const approved = await byTitle(REVIEW_DECIDED_APPROVED.title);
     const declined = await byTitle(REVIEW_DECIDED_DECLINED.title);
     expect([approved.stage, declined.stage]).toEqual(['decided', 'decided']);
     const a = (await deps.submissionReader.load(approved.id))!.answers;
-    expect(a['gov.decision']).toBe('approvedWithConditions');
-    expect(String(a['gov.conditions'])).toMatch(/Start with one clinic/);
+    expect(a['gov.decision']).toBe('approved');
+    expect(a['gov.conditions']).toBeUndefined();
     expect((await deps.submissionReader.load(declined.id))!.answers['gov.decision']).toBe('declined');
     expect((await deps.submissionReader.load((await byTitle(REVIEW_GOVERNANCE.title)).id))!.answers['gov.body']).toBe('eac');
     const view = await getSubmission(deps, as('sam-ortiz'), approved.id);
-    expect(view.audience === 'submitter' && view.view.decision?.answers['gov.decision']).toBe('approvedWithConditions');
+    expect(view.audience === 'submitter' && view.view.decision?.answers['gov.decision']).toBe('approved');
   });
 
   it('is safe to run twice', async () => {

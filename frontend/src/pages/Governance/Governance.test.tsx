@@ -23,6 +23,15 @@ afterEach(() => {
 });
 
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
+/** The line under the choices of "What was the decision?" (D-90). */
+const DECISION_HELP = 'Deferred means it will be looked at later, or kept in the backlog. Needs further investigation means the governance body wants more facts before it decides.';
+/** Types the date with the keyboard, as a person would: a click would open the calendar first. */
+const typeDate = async (user: ReturnType<typeof userEvent.setup>, iso: string) => {
+  const box = screen.getByRole('combobox', { name: /When was the decision made/ });
+  act(() => box.focus());
+  await user.clear(box);
+  await user.keyboard(`${iso}{Enter}`);
+};
 const open = async () => {
   renderApp('/submissions/r1/governance');
   return screen.findByRole('heading', { level: 1, name: /Governance: INN-2026-0007/ });
@@ -125,10 +134,22 @@ describe('recording the decision', () => {
     Object.assign(fake.of('legal'), { status: 'awaiting' });
     await open();
     expect((await screen.findAllByText('Waiting for Legal.')).length).toBeGreaterThan(0);
-    expect(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' })).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' })).toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.getAllByText(/Not yet:/).length).toBeGreaterThan(0);
   });
 
-  it('needs conditions for "Approved with conditions", then saves the form and records the decision', async () => {
+  it('offers the four outcomes in this order, with what Deferred and Needs further investigation mean under them, and no conditions field', async () => {
+    await open();
+    const group = await screen.findByRole('radiogroup', { name: /What was the decision/ });
+    expect(within(group).getAllByRole('radio').map((r) => (r as HTMLInputElement).labels?.[0]?.textContent)).toEqual(['Approved', 'Declined', 'Deferred', 'Needs further investigation']);
+    // The help line is always in view (not folded away) and is read with the choices.
+    expect(screen.getByText(DECISION_HELP)).toBeVisible();
+    expect(group).toHaveAccessibleDescription(expect.stringContaining('Deferred means it will be looked at later'));
+    expect(screen.queryByRole('textbox', { name: /conditions/i })).toBeNull();
+    expect(screen.queryByText(/conditions/i)).toBeNull();
+  });
+
+  it('records "Needs further investigation": asks for the decision first, then saves the form and records it, with no conditions asked', async () => {
     const user = userEvent.setup();
     await open();
     const record = await screen.findByRole('button', { name: 'Record decision for INN-2026-0007' });
@@ -138,23 +159,57 @@ describe('recording the decision', () => {
     expect(screen.queryByText('Enter the date of the decision.')).toBeNull();
     expect(fake.writes()).toHaveLength(0);
 
-    await user.click(screen.getByRole('radio', { name: 'Approved with conditions' }));
+    await user.click(screen.getByRole('radio', { name: 'Needs further investigation' }));
+    expect(screen.queryByText('Choose what was decided.')).toBeNull();
     // Reached with the keyboard, as a person who types the date would: a click would open the calendar first.
     const box = screen.getByRole('combobox', { name: /When was the decision made/ });
     act(() => box.focus());
     await user.clear(box);
     await user.keyboard('2026-03-31{Enter}');
-    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
-    expect(await screen.findByText(/Write the conditions/)).toBeInTheDocument();
-    expect(fake.writes()).toHaveLength(0);
-
-    await user.type(screen.getByRole('textbox', { name: /What are the conditions/ }), 'Start with one clinic.');
+    expect(screen.queryByRole('textbox', { name: /conditions/i })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
     await waitFor(() => expect(fake.writes()).toHaveLength(2));
-    expect(fake.writes()[0]).toMatchObject({ method: 'PATCH', body: { viewId: 'governanceDecision', commit: true, answers: { 'gov.body': 'eac', 'gov.decision': 'approvedWithConditions', 'gov.conditions': 'Start with one clinic.', 'gov.date': '2026-03-31' } } });
+    expect(fake.writes()[0]).toMatchObject({ method: 'PATCH', body: { viewId: 'governanceDecision', commit: true } });
+    expect((fake.writes()[0]!.body as { answers: unknown }).answers).toEqual({ 'gov.body': 'eac', 'gov.decision': 'furtherInvestigation', 'gov.date': '2026-03-31' });
     expect(fake.writes()[1]).toMatchObject({ path: '/submissions/r1/transitions', body: { transitionId: 'recordDecision' } });
     expect(await screen.findByRole('heading', { name: 'The decision' })).toBeInTheDocument();
-    expect(screen.getByText('Approved with conditions')).toBeInTheDocument();
+    const panel = screen.getByRole('heading', { name: 'The decision' }).closest('section')!;
+    expect(within(panel).getByText('Needs further investigation')).toBeInTheDocument();
+    expect(within(panel).queryByText(/conditions/i)).toBeNull();
+  });
+
+  it('records "Deferred" the same way, with the request moving to Decided', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(await screen.findByRole('radio', { name: 'Deferred' }));
+    await typeDate(user, '2026-04-02');
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(2));
+    expect((fake.writes()[0]!.body as { answers: unknown }).answers).toEqual({ 'gov.body': 'eac', 'gov.decision': 'deferred', 'gov.date': '2026-04-02' });
+    expect(fake.writes()[1]).toMatchObject({ body: { transitionId: 'recordDecision' } });
+    expect(fake.stage).toBe('decided');
+    const panel = (await screen.findByRole('heading', { name: 'The decision' })).closest('section')!;
+    expect(within(panel).getByText('Deferred')).toBeInTheDocument();
+    expect(screen.getByText('Decided')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['approved', 'Approved'],
+    ['declined', 'Declined'],
+    ['deferred', 'Deferred'],
+    ['furtherInvestigation', 'Needs further investigation'],
+  ])('records "%s" and shows it back as "%s", whichever of the four is chosen', async (id, label) => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(await screen.findByRole('radio', { name: label }));
+    await typeDate(user, '2026-03-31');
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(2));
+    expect((fake.writes()[0]!.body as { answers: unknown }).answers).toEqual({ 'gov.body': 'eac', 'gov.decision': id, 'gov.date': '2026-03-31' });
+    expect(fake.writes()[1]).toMatchObject({ path: '/submissions/r1/transitions', body: { transitionId: 'recordDecision' } });
+    const panel = (await screen.findByRole('heading', { name: 'The decision' })).closest('section')!;
+    expect(within(panel).getByText(label)).toBeInTheDocument();
+    expect(screen.queryByText(/conditions/i)).toBeNull();
   });
 
   it('lets a plain approval be recorded once the decision and date are on screen, with no stale "Answer ..." list', async () => {
@@ -173,12 +228,71 @@ describe('recording the decision', () => {
     await waitFor(() => expect(fake.writes()).toHaveLength(2));
     expect(fake.writes()[1]).toMatchObject({ body: { transitionId: 'recordDecision' } });
   });
+});
 
-  it('does not ask for conditions on a plain approval', async () => {
+describe('a request pinned to a definition stored before D-90 (still offering "Approved with conditions" and asking for its conditions)', () => {
+  // What a table seeded before the change still holds as version 1. The page reads the choices from the definition it is given.
+  const oldDefinition = () => {
+    const d = structuredClone(fake.definition);
+    const decision = d.questions.find((q) => q.id === 'gov.decision')!;
+    decision.options = [
+      { id: 'approved', label: 'Approved' },
+      { id: 'approvedWithConditions', label: 'Approved with conditions' },
+      { id: 'deferred', label: 'Deferred' },
+      { id: 'declined', label: 'Declined' },
+    ];
+    delete decision.caption;
+    const at = d.questions.findIndex((q) => q.id === 'gov.decision');
+    const when = { label: 'Approved with conditions', eq: [{ answer: 'gov.decision' }, 'approvedWithConditions'] } as never;
+    d.questions.splice(at + 1, 0, { id: 'gov.conditions', sectionId: 'gov', label: 'What are the conditions?', type: 'longText', groups: [], required: when, visibleWhen: when });
+    d.views.find((v) => v.id === 'governanceDecision')!.questionIds = ['gov.body', 'gov.decision', 'gov.conditions', 'gov.date'];
+    return d;
+  };
+  beforeEach(() => {
+    fake.stage = 'governance';
+    fake.answers['gov.body'] = 'eac';
+    sign('security');
+    sign('legal');
+    fake.definition = oldDefinition();
+  });
+
+  it('does not crash: it shows the choices that definition holds, and no conditions field', async () => {
+    await open();
+    const group = await screen.findByRole('radiogroup', { name: /What was the decision/ });
+    expect(within(group).getAllByRole('radio').map((r) => (r as HTMLInputElement).labels?.[0]?.textContent)).toEqual(['Approved', 'Approved with conditions', 'Deferred', 'Declined']);
+    expect(screen.queryByRole('textbox', { name: /conditions/i })).toBeNull();
+  });
+
+  it('still records an outcome that needs nothing more', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(await screen.findByRole('radio', { name: 'Approved' }));
-    expect(screen.queryByRole('textbox', { name: /What are the conditions/ })).toBeNull();
+    await user.click(await screen.findByRole('radio', { name: 'Declined' }));
+    await typeDate(user, '2026-03-31');
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(2));
+    expect((fake.writes()[0]!.body as { answers: unknown }).answers).toEqual({ 'gov.body': 'eac', 'gov.decision': 'declined', 'gov.date': '2026-03-31' });
+    expect(await screen.findByRole('heading', { name: 'The decision' })).toBeInTheDocument();
+  });
+
+  it('cannot record "Approved with conditions": the page has no field for the conditions, so the server\'s reason is shown, nothing is recorded, and after a reload the step stays blocked', async () => {
+    const user = userEvent.setup();
+    const first = renderApp('/submissions/r1/governance');
+    await screen.findByRole('heading', { level: 1, name: /Governance: INN-2026-0007/ });
+    await user.click(await screen.findByRole('radio', { name: 'Approved with conditions' }));
+    await typeDate(user, '2026-03-31');
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    // The answers are saved, then the step is refused because the stored definition still requires the conditions.
+    expect(await screen.findAllByText(/Answer .What are the conditions\?. to continue\./)).not.toHaveLength(0);
+    expect(await screen.findByText(/Nothing was recorded\./)).toBeInTheDocument();
+    expect(fake.stage).toBe('governance');
+    expect(screen.queryByRole('heading', { name: 'The decision' })).toBeNull();
+    // After a reload what is saved still names that outcome without its conditions: the step is blocked, with the reason, and no field can fix it.
+    first.unmount();
+    renderApp('/submissions/r1/governance');
+    const blocked = await screen.findByRole('button', { name: 'Record decision for INN-2026-0007' });
+    await waitFor(() => expect(blocked).toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.getAllByText(/Answer .What are the conditions\?. to continue\./).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('textbox', { name: /conditions/i })).toBeNull();
   });
 });
 
@@ -200,8 +314,7 @@ describe('the date of the decision starts as today (D-77)', () => {
     expect(dateBox()).toHaveValue('2026-12-16');
     expect(screen.getByText('Today, 16 December 2026. Change it if the body decided on another day.')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Approved' })).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Approved with conditions' })).not.toBeChecked();
-    expect(screen.queryByRole('textbox', { name: /What are the conditions/ })).toBeNull();
+    for (const name of ['Declined', 'Deferred', 'Needs further investigation']) expect(screen.getByRole('radio', { name })).not.toBeChecked();
   });
 
   it('has one line of help under the date, not two: no year-month-day line while the date is readable', async () => {

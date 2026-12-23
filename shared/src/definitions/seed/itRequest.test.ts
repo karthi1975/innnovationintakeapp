@@ -82,7 +82,8 @@ describe('the existing types are untouched', () => {
   const hash = (v: unknown): string => createHash('sha256').update(stable(v)).digest('hex');
 
   // SHA-256 of each existing seed object as it was before the IT request type was added. This test file imports the new
-  // modules first, so a change made to a shared object by them would show here.
+  // modules first, so a change made to a shared object by them would show here. Innovation and the eight domain types were
+  // re-pinned on 2026-12-22 for D-90 (the four governance outcomes, no conditions question); the catalog is unchanged.
   it('REQUEST_TYPE_CATALOG is the same nine types', () => {
     expect(REQUEST_TYPE_CATALOG).toHaveLength(9);
     expect(REQUEST_TYPE_CATALOG.some((t) => t.id === 'itRequest')).toBe(false);
@@ -90,19 +91,19 @@ describe('the existing types are untouched', () => {
   });
 
   it('Innovation v1 is the same', () => {
-    expect(hash(INNOVATION_DEFINITION)).toBe('9e44764da8ef2cb565fc955326433c776e82b2abdb2990020dc9741c39f6626a');
+    expect(hash(INNOVATION_DEFINITION)).toBe('b211c5d864e0795b2888f2da29b77ab01226fced320c277d182d7fc367076d1b');
   });
 
   it('the eight domain types are the same', () => {
     const expected: Record<string, string> = {
-      security: 'f21e5b8d49b7e92ef2864456d467cc7ae0a4b903476a9686d929c1b4eef250a0',
-      compliance: 'e5ba9f44e968f6c0097dce4926fa702e13d7cbd7dd9cbf2bc7b9c15a5c261503',
-      legal: 'e2ef94f8df45fffa8a63d1eb80a6c929bcf42ab2f3ff8bdca0e825f1e893b35e',
-      architecture: '90723a515034fd87ff31f51d44dd7221e1f8b6e4156e972fe187debeaae786dc',
-      edw: '89b5926b5c7e6bb3749aa8a04f5b216a7cf8e19cce970fa781dd7a92e522241a',
-      applications: 'a6ff8553cd060d9d9f97cced2717e1c6c1ccf207cffbf7e93db1ad07cc9cbb05',
-      ai: 'a9e507bb4c5b67eb369de8f2c128a0dfa28b0949175fc28ce721f3b40b2b48bc',
-      projectManagement: 'e1c645cb91e694a83bd3214d2de386d6e75d314faf58098e7893d7b3c24c3b19',
+      security: 'c29c2519f8d5017a9aa16ec00a9c37b92f032d0bdf1a63f9e743877e8bd9c674',
+      compliance: '4b60b32435e4401b8eb0a32d775fe45fb47c3825ef9d873d364f01bd6ab770d0',
+      legal: '867dad6c0bb5ccb35750f0ac8b3d040414297fdb15651d261fc7366c8a0d2b82',
+      architecture: '58d935f695e13d3f51ce839fb0a70ccbd6e26709c0f2159bbd5056428badeed1',
+      edw: '2d3666d8a7a3ec86ee3a6a640baaaf79357d0908c6185f29b74399b04fea08de',
+      applications: '4773244b2c80416d9b6840b28c9b3d1d1b9d05e8f66f5b419f6526cdafa7ba7e',
+      ai: '614b54483ac21caedac796ac43745fd60a64baf2a0b95693061b18bf46fb2915',
+      projectManagement: 'df088e3e64c32f0e46b83288af2c915645c037a9f29a85361480922ad3b33829',
     };
     expect(DOMAIN_TYPE_DEFINITIONS.map((d) => d.typeId).sort()).toEqual(Object.keys(expected).sort());
     for (const d of DOMAIN_TYPE_DEFINITIONS) expect(hash(d), d.typeId).toBe(expected[d.typeId]);

@@ -8,7 +8,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 //   REVIEW_SIGNED     in domain review, every domain signed off, the analyst can send it to governance (Jamie)
 //   REVIEW_FLAGGED    in domain review, Security signed, Compliance raised a "misrouted" flag (open, hidden from Sam), AI to sign (Sam)
 //   GOVERNANCE        in governance with the EAC picked, decision not yet recorded (Jamie)
-//   DECIDED_CONDITIONS decided "Approved with conditions", with its conditions (Sam)
+//   DECIDED_APPROVED  decided "Approved" (Sam)
 //   DECIDED_DECLINED  decided "Declined" (Jamie)
 // Safe to run twice: a request whose title already exists for that person is left alone.
 import type { AnswerValue } from '@intake/shared/definitions/types';
@@ -35,7 +35,7 @@ export const REVIEW_AWAITING: Idea = { by: 'sam-ortiz', title: 'Visitor badge pr
 export const REVIEW_SIGNED: Idea = { by: 'jamie-doe', title: 'Equipment loan tracking tool', problem: 'Loaned devices are logged on paper and often not returned on time.', description: 'A list of loaned devices with who has each one and when it is due back.' };
 export const REVIEW_FLAGGED: Idea = { by: 'sam-ortiz', title: 'Shift swap request board', problem: 'Shift swaps are arranged by group text and sometimes missed.', description: 'A board where staff post a swap and a manager approves it.' };
 export const REVIEW_GOVERNANCE: Idea = { by: 'jamie-doe', title: 'Parking permit renewal form', problem: 'Permit renewals arrive as email attachments that someone retypes.', description: 'One online form that sends the renewal to the parking office.' };
-export const REVIEW_DECIDED_CONDITIONS: Idea = { by: 'sam-ortiz', title: 'Staff recognition nomination page', problem: 'Nominations for staff recognition are collected in a shared inbox.', description: 'A page where anyone can nominate a colleague and a committee reads the list.' };
+export const REVIEW_DECIDED_APPROVED: Idea = { by: 'sam-ortiz', title: 'Staff recognition nomination page', problem: 'Nominations for staff recognition are collected in a shared inbox.', description: 'A page where anyone can nominate a colleague and a committee reads the list.' };
 export const REVIEW_DECIDED_DECLINED: Idea = { by: 'jamie-doe', title: 'Overnight printing service for forms', problem: 'Paper forms for the morning clinic are printed by hand the night before.', description: 'A service that prints the next day forms overnight and leaves them at each clinic.' };
 
 // Security (no existing service covers it), Compliance (self hosted), AI (it would use AI) are all routed.
@@ -136,11 +136,11 @@ export const reviewScenario: SeedScenario = {
       await toGovernance(id);
     }
 
-    if (await missing(REVIEW_DECIDED_CONDITIONS)) {
-      const id = await inDomainReview(REVIEW_DECIDED_CONDITIONS);
+    if (await missing(REVIEW_DECIDED_APPROVED)) {
+      const id = await inDomainReview(REVIEW_DECIDED_APPROVED);
       await signAll(id);
       await toGovernance(id);
-      await decide(id, { 'gov.decision': 'approvedWithConditions', 'gov.conditions': 'Start with one clinic and report back after three months. Nominations must not include patient details.', 'gov.date': '2026-03-31' });
+      await decide(id, { 'gov.decision': 'approved', 'gov.date': '2026-03-31' });
     }
 
     if (await missing(REVIEW_DECIDED_DECLINED)) {

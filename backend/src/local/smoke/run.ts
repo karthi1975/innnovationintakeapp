@@ -335,8 +335,8 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeReport> {
     expect(await transition(BEA, 'toGovernance', { governanceBodyId: 'eac' }), 200, 'Sending to governance');
   });
 
-  step('Bea records "Approved with conditions"', async () => {
-    const answers = { 'gov.decision': 'approvedWithConditions', 'gov.conditions': 'Made-up conditions from the smoke test: start small and report back.', 'gov.date': clock().toISOString().slice(0, 10) };
+  step('Bea records "Approved"', async () => {
+    const answers = { 'gov.decision': 'approved', 'gov.date': clock().toISOString().slice(0, 10) };
     expect(await as(BEA, 'PATCH', `/api/submissions/${id()}/answers`, { viewId: 'governanceDecision', answers, expectedVersion: await versionOf(BEA) }), 200, 'Saving the decision');
     expect(await transition(BEA, 'recordDecision'), 200, 'Recording the decision');
   });
@@ -345,8 +345,8 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeReport> {
     const read = expect(await as(SAM, 'GET', `/api/submissions/${id()}`), 200, 'Reading the decided request').body;
     if (textAt(read, 'view', 'stage', 'id') !== 'decided') fail(`the request is in "${textAt(read, 'view', 'stage', 'id')}" instead of decided.`);
     const said = textAt(read, 'view', 'decision', 'answers', 'gov.decision');
-    if (said !== 'approvedWithConditions') fail(`Sam reads the decision as ${JSON.stringify(said)} instead of "approvedWithConditions".`);
-    if ((textAt(read, 'view', 'decision', 'answers', 'gov.conditions') ?? '') === '') fail('Sam does not read the conditions of the decision.');
+    if (said !== 'approved') fail(`Sam reads the decision as ${JSON.stringify(said)} instead of "approved".`);
+    if ((textAt(read, 'view', 'decision', 'answers', 'gov.date') ?? '') === '') fail('Sam does not read the date of the decision.');
   });
 
   // ── run them, then put every switch back ──

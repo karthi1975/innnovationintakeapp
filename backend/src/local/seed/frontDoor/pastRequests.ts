@@ -20,8 +20,8 @@ export interface PastSpec {
   /** The example it pairs with, if any. */
   pairsWith: string | null;
   stage: 'decided' | 'withdrawn';
-  /** The decision label id, for a decided request. */
-  decision?: 'approved' | 'approvedWithConditions';
+  /** The decision outcome id, for a decided request (D-90: the four outcomes; the past requests use two of them). */
+  decision?: 'approved' | 'furtherInvestigation';
   /** The domains the rules route it to, all of which signed off (empty when it was withdrawn before it was sent). */
   routed: readonly DomainId[];
 }
@@ -29,7 +29,6 @@ export interface PastSpec {
 /** The person who owns every past request. */
 export const PAST_REQUESTER_ID = PAST_REQUESTER.id;
 export const PAST_GOVERNANCE_BODY = 'eac';
-export const P2_CONDITIONS = 'Keep the cabinets on a separate network segment, and review the access list after the first three months.';
 
 const PART_A: Record<PastKey, PartA> = {
   P1: {
@@ -148,12 +147,12 @@ const PART_B: Record<PastKey, Answers> = {
 
 export const PAST_REQUESTS: readonly PastSpec[] = [
   { key: 'P1', title: PART_A.P1.title, pairsWith: 'E1', stage: 'decided', decision: 'approved', routed: ['security', 'compliance', 'architecture', 'applications', 'projectManagement'] },
-  { key: 'P2', title: PART_A.P2.title, pairsWith: 'E2', stage: 'decided', decision: 'approvedWithConditions', routed: ['security', 'compliance', 'legal', 'architecture', 'projectManagement'] },
+  { key: 'P2', title: PART_A.P2.title, pairsWith: 'E2', stage: 'decided', decision: 'approved', routed: ['security', 'compliance', 'legal', 'architecture', 'projectManagement'] },
   { key: 'P3', title: PART_A.P3.title, pairsWith: 'E3', stage: 'decided', decision: 'approved', routed: ['security', 'compliance', 'legal', 'architecture', 'data', 'applications', 'projectManagement'] },
   { key: 'P4', title: PART_A.P4.title, pairsWith: 'E4', stage: 'decided', decision: 'approved', routed: ['security', 'compliance', 'data', 'ai', 'projectManagement'] },
   { key: 'P5', title: PART_A.P5.title, pairsWith: 'E5', stage: 'decided', decision: 'approved', routed: ['security', 'applications', 'projectManagement'] },
   { key: 'P6', title: PART_A.P6.title, pairsWith: 'E6', stage: 'withdrawn', routed: [] },
-  { key: 'P7', title: PART_A.P7.title, pairsWith: null, stage: 'decided', decision: 'approved', routed: ['security'] },
+  { key: 'P7', title: PART_A.P7.title, pairsWith: null, stage: 'decided', decision: 'furtherInvestigation', routed: ['security'] },
 ] as const;
 
 export const pastRequest = (key: PastKey): PastSpec => PAST_REQUESTS.find((p) => p.key === key)!;
@@ -224,9 +223,7 @@ export async function seedPastRequests(ctx: SeedContext): Promise<void> {
     }
     await d.toGovernance(id, PAST_GOVERNANCE_BODY);
     d.later(24);
-    const decided: Answers = { 'gov.decision': spec.decision!, 'gov.date': ctx.clock.now().slice(0, 10) };
-    if (spec.decision === 'approvedWithConditions') decided['gov.conditions'] = P2_CONDITIONS;
-    await d.recordDecision(id, decided);
+    await d.recordDecision(id, { 'gov.decision': spec.decision!, 'gov.date': ctx.clock.now().slice(0, 10) });
     d.later(48);
   }
 }

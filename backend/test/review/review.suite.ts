@@ -448,7 +448,7 @@ export function runReviewSuite(name: string, env: Env): void {
       });
     });
 
-    describe('recording the decision (D-34, D-49)', () => {
+    describe('recording the decision (D-34, D-90)', () => {
       async function atGovernance(w: World): Promise<string> {
         const id = await inReview(w);
         await signAll(w, id);
@@ -456,17 +456,19 @@ export function runReviewSuite(name: string, env: Env): void {
         return id;
       }
 
-      it('needs the decision form complete, naming what is missing, and conditions for "Approved with conditions"', async () => {
+      it('needs the decision form complete, naming what is missing, for every outcome', async () => {
         const w = await world();
         const id = await atGovernance(w);
         const empty = await transition(w, id, 'bea', 'recordDecision');
         expect(empty.status).toBe(409);
         expect(empty.body.error.blockedBy.join(' ')).toMatch(/decision/i);
-        ok(await saveDecision(w, id, { 'gov.decision': 'approvedWithConditions', 'gov.date': '2026-03-31' }));
-        const noConditions = await transition(w, id, 'bea', 'recordDecision');
-        expect(noConditions.status).toBe(409);
-        expect(noConditions.body.error.blockedBy.join(' ')).toMatch(/conditions/i);
-        ok(await saveDecision(w, id, { 'gov.conditions': 'Complete the security review of the vendor contract first.' }));
+        ok(await saveDecision(w, id, { 'gov.decision': 'furtherInvestigation' }));
+        const noDate = await transition(w, id, 'bea', 'recordDecision');
+        expect(noDate.status).toBe(409);
+        expect(noDate.body.error.blockedBy.join(' ')).toMatch(/When was the decision made/);
+        // No outcome asks for anything more than the body, the outcome and the date.
+        expect(noDate.body.error.blockedBy.join(' ')).not.toMatch(/conditions/i);
+        ok(await saveDecision(w, id, { 'gov.date': '2026-03-31' }));
         const decided = ok(await transition(w, id, 'bea', 'recordDecision')).body;
         expect(decided).toMatchObject({ fromStage: 'governance', toStage: 'decided' });
       });
@@ -475,20 +477,23 @@ export function runReviewSuite(name: string, env: Env): void {
         const w = await world();
         const id = await atGovernance(w);
         expect((await saveDecision(w, id, { 'gov.decision': 'maybe' })).status).toBe(400);
-        for (const d of ['approved', 'deferred', 'declined']) ok(await saveDecision(w, id, { 'gov.decision': d, 'gov.date': '2026-03-31' }));
+        for (const d of ['approved', 'declined', 'deferred', 'furtherInvestigation']) ok(await saveDecision(w, id, { 'gov.decision': d, 'gov.date': '2026-03-31' }));
         expect((await w.call('submissions.saveAnswers', 'bea', { params: { id }, body: { viewId: 'governanceDecision', answers: { 'gov.date': 'tomorrow' }, expectedVersion: await versionOf(w, id) } })).status).toBe(400);
       });
 
-      it('shows the submitter the body, decision and conditions once recorded and not before, and closes the reviews', async () => {
+      it('shows the submitter the body, decision and date once recorded and not before, and closes the reviews', async () => {
         const w = await world();
         const id = await atGovernance(w);
-        ok(await saveDecision(w, id, { 'gov.decision': 'approvedWithConditions', 'gov.conditions': 'Complete the vendor review first.', 'gov.date': '2026-03-31' }));
+        ok(await saveDecision(w, id, { 'gov.decision': 'furtherInvestigation', 'gov.date': '2026-03-31' }));
         expect((await view(w, id)).decision).toBeUndefined();
-        expect(JSON.stringify(await view(w, id))).not.toContain('vendor review');
+        expect(JSON.stringify(await view(w, id))).not.toContain('furtherInvestigation');
         ok(await transition(w, id, 'bea', 'recordDecision'));
         const v = await view(w, id);
         expect(v.stage.id).toBe('decided');
-        expect(v.decision.answers).toEqual({ 'gov.body': 'dec', 'gov.decision': 'approvedWithConditions', 'gov.conditions': 'Complete the vendor review first.', 'gov.date': '2026-03-31' });
+        expect(v.decision.answers).toEqual({ 'gov.body': 'dec', 'gov.decision': 'furtherInvestigation', 'gov.date': '2026-03-31' });
+        // The requester reads the outcome in words: the labels come with the view.
+        const decisionField = v.decision.fields.find((f: { id: string }) => f.id === 'gov.decision');
+        expect(decisionField.options.find((o: { id: string }) => o.id === 'furtherInvestigation').label).toBe('Needs further investigation');
         expect(v.domainReviews.every((r: { status: string; comment?: string }) => r.status === 'signedOff' && r.comment)).toBe(true);
         const stored = await reviewsOf(w, id);
         expect(stored.every((r) => (r as { closedAt?: string }).closedAt !== undefined)).toBe(true);
@@ -499,12 +504,23 @@ export function runReviewSuite(name: string, env: Env): void {
         expect((await signOff(w, id, 'security')).status).toBe(409);
       });
 
-      it('records "Declined" and "Deferred" without conditions', async () => {
+      it.each([
+        ['approved', 'Approved'],
+        ['declined', 'Declined'],
+        ['deferred', 'Deferred'],
+        ['furtherInvestigation', 'Needs further investigation'],
+      ])('records "%s" through the real use-cases: the request ends at Decided and the requester reads it as "%s"', async (outcome, label) => {
         const w = await world();
         const id = await atGovernance(w);
-        ok(await saveDecision(w, id, { 'gov.decision': 'declined', 'gov.date': '2026-03-31' }));
-        ok(await transition(w, id, 'bea', 'recordDecision'));
-        expect((await view(w, id)).decision.answers['gov.decision']).toBe('declined');
+        ok(await saveDecision(w, id, { 'gov.decision': outcome, 'gov.date': '2026-03-31' }));
+        const decided = ok(await transition(w, id, 'bea', 'recordDecision')).body;
+        expect(decided).toMatchObject({ transitionId: 'recordDecision', fromStage: 'governance', toStage: 'decided' });
+        expect((await w.rt.deps.submissionReader.load(id))!.stage).toBe('decided');
+        const v = await view(w, id);
+        expect(v.stage.id).toBe('decided');
+        expect(v.decision.answers['gov.decision']).toBe(outcome);
+        expect(Object.keys(v.decision.answers).sort()).toEqual(['gov.body', 'gov.date', 'gov.decision']);
+        expect(v.decision.fields.find((f: { id: string }) => f.id === 'gov.decision').options.find((o: { id: string }) => o.id === outcome).label).toBe(label);
       });
 
       it('is blocked by an open flag or a withdrawn sign-off even with the form complete', async () => {

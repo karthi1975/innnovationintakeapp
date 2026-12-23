@@ -259,26 +259,19 @@ export const GOVERNANCE_QUESTIONS: Question[] = [
     id: 'gov.decision',
     sectionId: 'gov',
     label: 'What was the decision?',
+    // The meaning of the two outcomes that are not obvious, always in view under the choices (D-90).
+    caption: 'Deferred means it will be looked at later, or kept in the backlog. Needs further investigation means the governance body wants more facts before it decides.',
     type: 'singleChoice',
+    // Four outcomes, in this order (D-90). All four end the request at "Decided"; no outcome asks for more text.
     options: [
       { id: 'approved', label: 'Approved' },
-      { id: 'approvedWithConditions', label: 'Approved with conditions' },
-      { id: 'deferred', label: 'Deferred' },
       { id: 'declined', label: 'Declined' },
+      { id: 'deferred', label: 'Deferred' },
+      { id: 'furtherInvestigation', label: 'Needs further investigation' },
     ],
     groups: [],
     required: true,
-    source: 'Director decision D-34',
-  },
-  {
-    id: 'gov.conditions',
-    sectionId: 'gov',
-    label: 'What are the conditions?',
-    type: 'longText',
-    groups: [],
-    required: { label: 'Approved with conditions', eq: [{ answer: 'gov.decision' }, 'approvedWithConditions'] },
-    visibleWhen: { label: 'Approved with conditions', eq: [{ answer: 'gov.decision' }, 'approvedWithConditions'] },
-    source: 'Director decision D-49',
+    source: 'Director decisions D-34 and D-90',
   },
   {
     id: 'gov.date',

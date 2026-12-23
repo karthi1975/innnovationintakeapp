@@ -339,6 +339,7 @@ The fifteenth is `fact.estimatedHours` (`number`, in hours).
   - `gov.decision`: singleChoice Approved / Approved with conditions / Deferred / Declined. These options are Admin-editable (D-34);
   - `gov.conditions`: longText, visible and **required** when "Approved with conditions" (D-49);
   - `gov.date`: date.
+  - **Note, 2026-12-22 (D-90):** the two lines above no longer hold. `gov.decision` now has four outcomes in this order: Approved (`approved`), Declined (`declined`), Deferred (`deferred`), Needs further investigation (`furtherInvestigation`), with a help line under the choices saying what the last two mean. "Approved with conditions" and `gov.conditions` are removed, so the decision form is `gov.body`, `gov.decision`, `gov.date`. All four outcomes end at Decided; nothing else about the workflow changed. This applies to every request type.
 
 | Stage | kind | owner | editable (view → roles) |
 |---|---|---|---|

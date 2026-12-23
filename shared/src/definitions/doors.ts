@@ -185,4 +185,4 @@ export type TemplateSource =
   | { answer: QuestionId; showLabel?: boolean }
   | { system: 'reference' | 'title' | 'typeLabel' | 'submittedAt' | 'attachments' | 'routedDomains' }
   | { committeeSummary: true }    // confirmed summary only (D-49)
-  | { governance: true };         // body, decision, conditions, date
+  | { governance: true };         // body, decision, date

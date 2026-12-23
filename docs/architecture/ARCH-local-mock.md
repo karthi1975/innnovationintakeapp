@@ -127,7 +127,7 @@ Seed files are under `backend/src/local/seed/scenarios/`. "New" rows are added b
 | All signed; withdraw a sign-off with a reason; send to governance | "Equipment loan tracking tool" (`review.ts`) | any signer; Bea |
 | Stale sign-off (answer changed after Security signed, via `backToAssessment`) | new "Lost-and-found log" | Dana, Bea |
 | Record a decision (any of the four) | "Parking permit renewal form" (`review.ts`) | Bea |
-| Decided: approved with conditions; declined | "Staff recognition nomination page"; "Overnight printing service for forms" (`review.ts`) | Sam; Jamie |
+| Decided: approved; declined (the first was "approved with conditions" before D-90, 2026-12-22) | "Staff recognition nomination page"; "Overnight printing service for forms" (`review.ts`) | Sam; Jamie |
 | Decided: approved; deferred | new "Badge reader for the supply room"; new "Meeting room booking screens" | Sam; Jamie |
 | Reopen a decided request | any decided | Ada Park |
 | Door: Data sign-off blocked until EDW is answered; HECVAT "not needed" | new "Supply reorder dashboard" (no agreement) | Dev Patel; Dana |

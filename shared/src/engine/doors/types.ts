@@ -86,7 +86,7 @@ export interface DocumentExtras {
   submittedAt?: string;
   /** Confirmed summary only (D-49). */
   committeeSummary?: string;
-  governance?: { body?: string; decision?: string; conditions?: string; date?: string };
+  governance?: { body?: string; decision?: string; date?: string };
   attachmentNames?: string[];
   routedDomains?: string[];
 }

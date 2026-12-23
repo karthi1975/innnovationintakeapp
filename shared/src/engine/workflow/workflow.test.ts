@@ -245,7 +245,9 @@ describe('sign-offs, stale hash, governance gating', () => {
     expect(evaluateTransition(def, resolved, ba, 'recordDecision').allowed).toBe(true);
   });
 
-  it('recordDecision requires conditions when "with conditions" is chosen (D-49) and closes reviews', () => {
+  // The fixture's `gov.conditions` is a made-up question that is shown, and so required, only for one made-up outcome. The seeded
+  // definitions have no such question since D-90; this proves the engine still asks for a conditional question when a definition has one.
+  it('recordDecision requires a decision-view question that a chosen outcome makes visible, and closes reviews', () => {
     const sub = routedBoth({ stage: 'governance' });
     const reviews = [signed('security', sub, 'u-sec'), signed('legal', sub, 'u-legal')];
     const noCond = { ...sub, domainReviews: reviews, answers: { ...sub.answers, ...GOV, 'gov.decision': 'conditions' } };

@@ -15,6 +15,7 @@ import type { SaveAnswersRequest, TransitionRequest } from '@intake/shared/api/s
 import type { MisrouteFlagView } from '@intake/shared/api/workspace';
 import { INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
 import type { AnswerValue } from '@intake/shared/definitions/types';
+import { viewComplete } from '@intake/shared/engine/answers/index';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { api } from '../services/api.ts';
 
@@ -129,11 +130,9 @@ export class FakeReviewApi {
   private staffResponse() {
     const waiting = this.reviews.filter((r) => r.status !== 'signedOff');
     const baseReasons = [...waiting.map((r) => `${LABELS[r.domain]} has not signed off yet.`), ...(this.flags.some((f) => f.status === 'open') ? ['A domain flagged this request as misrouted. Resolve the flag first.'] : [])];
-    // Like the real server, "record the decision" also needs the decision and its date to be SAVED, not just typed.
-    const unsaved = [
-      ...(this.answers['gov.decision'] === undefined ? ['Answer "What was the decision?" to continue.'] : []),
-      ...(this.answers['gov.date'] === undefined ? ['Answer "When was the decision made?" to continue.'] : []),
-    ];
+    // Like the real server, "record the decision" also needs the decision form of the served definition to be complete in what is SAVED,
+    // not just typed: the decision and its date, and any other question that definition makes required (an older stored one does).
+    const unsaved = viewComplete(this.definition, 'governanceDecision', this.answers).missing.filter((m) => m.questionId !== 'gov.body').map((m) => `Answer "${m.label}" to continue.`);
     const act = (transitionId: string, label: string, stages: string[]) => {
       const reasons = [...baseReasons, ...(transitionId === 'recordDecision' ? unsaved : [])];
       return stages.includes(this.stage) ? { transitionId, label, allowed: reasons.length === 0, reasons, reason: 'none' as const, ...(reasons.length > 0 ? { code: 'REQUIREMENT_UNMET' as const } : {}) } : { transitionId, label, allowed: false, code: 'WRONG_STAGE' as const, reasons: ['This step is not available in the current stage.'], reason: 'none' as const };

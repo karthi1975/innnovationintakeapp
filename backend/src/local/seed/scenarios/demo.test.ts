@@ -132,7 +132,6 @@ describe('the zero-typing demo run on Innovation', () => {
     expect(ws.answers['gov.body']).toBe('eac');
     expect(ws.answers['gov.decision']).toBe('approved');
     expect(ws.answers['gov.date']).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(ws.answers['gov.conditions']).toBeUndefined();
     expect((await getWorkspaceView(rt.deps, as('ada-park'), ws.id)).pendingPublish).toEqual([]);
     for (const who of ['ada-park', 'bea-lin']) expect(await actionOf(who, title, 'recordDecision'), who).toMatchObject({ allowed: true, reasons: [] });
     expect((await getWorkspaceView(rt.deps, as('ada-park'), ws.id)).assignedToMe).toBe(true);

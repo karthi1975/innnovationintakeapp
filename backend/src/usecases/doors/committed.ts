@@ -4,7 +4,7 @@
 import type { AnswerValue, Definition, QuestionId } from '@intake/shared/definitions/types';
 import type { DoorRequirement } from '@intake/shared/definitions/doors';
 import { formatAnswerText, type DocumentExtras, type DoorAnswersState } from '@intake/shared/engine/doors/index';
-import { GOVERNANCE_BODY_QUESTION_ID, GOVERNANCE_CONDITIONS_QUESTION_ID, GOVERNANCE_DECISION_QUESTION_ID } from '@intake/shared/api/review';
+import { GOVERNANCE_BODY_QUESTION_ID, GOVERNANCE_DECISION_QUESTION_ID } from '@intake/shared/api/review';
 import { routingOf } from '@intake/shared/engine/workflow/state';
 import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import type { HistoryEvent } from '@intake/shared/ports/models';
@@ -66,7 +66,6 @@ export function documentExtras(input: ExtrasInput): DocumentExtras {
   const decided = history.find((e) => e.action === 'recordDecision');
   const decision = text(GOVERNANCE_DECISION_QUESTION_ID);
   const body = text(GOVERNANCE_BODY_QUESTION_ID);
-  const conditions = text(GOVERNANCE_CONDITIONS_QUESTION_ID);
   const cs = ws.committeeSummary;
   const routed = routingOf(def, ws).routedDomains.map((d) => def.domains.find((x) => x.id === d)?.label ?? d);
   return {
@@ -75,7 +74,7 @@ export function documentExtras(input: ExtrasInput): DocumentExtras {
     ...(typeLabel !== undefined ? { typeLabel } : {}),
     ...(submitted ? { submittedAt: day(submitted.at) } : {}),
     ...(cs !== undefined && cs.confirmedBy !== undefined && cs.text.trim() !== '' ? { committeeSummary: cs.text } : {}),
-    ...(decision !== undefined ? { governance: { ...(body !== undefined ? { body } : {}), decision, ...(conditions !== undefined ? { conditions } : {}), ...(decided ? { date: day(decided.at) } : {}) } } : {}),
+    ...(decision !== undefined ? { governance: { ...(body !== undefined ? { body } : {}), decision, ...(decided ? { date: day(decided.at) } : {}) } } : {}),
     attachmentNames: [],
     routedDomains: routed,
   };

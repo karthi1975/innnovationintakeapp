@@ -6,7 +6,7 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 //   REVIEW_AWAITING (Sam, domain review): Security has a draft score waiting; AI's score was accepted by its reviewer; Compliance's was
 //                   edited by its reviewer. Sam sees two scores, both labelled as from a sample rubric.
 //   REVIEW_GOVERNANCE (Jamie, governance): a draft summary waits for the analyst.
-//   REVIEW_DECIDED_CONDITIONS (Sam, decided): a confirmed summary, which Sam reads.
+//   REVIEW_DECIDED_APPROVED (Sam, decided): a confirmed summary, which Sam reads.
 //   BA_TRIAGE_UNASSIGNED (Jamie, triage): three proposed follow-up questions waiting for the analyst.
 //   PAGING_ASSIGNED (Sam, triage, assigned to the analyst): two proposals; the analyst approved one, which waits to be sent with "Ask for more information" (path P11).
 // Safe to run twice: a request that already has a draft of that kind is left alone.
@@ -20,7 +20,7 @@ import type { AiDeps } from '../../../usecases/ai/deps.ts';
 import type { SeedContext, SeedScenario } from '../scenario.ts';
 import { BA_TRIAGE_UNASSIGNED } from './ba.ts';
 import { PAGING_ASSIGNED } from './paging.ts';
-import { REVIEW_AWAITING, REVIEW_DECIDED_CONDITIONS, REVIEW_GOVERNANCE } from './review.ts';
+import { REVIEW_AWAITING, REVIEW_DECIDED_APPROVED, REVIEW_GOVERNANCE } from './review.ts';
 
 const person = (ctx: SeedContext, id: string): AuthContext => {
   const p = ctx.personas.find((x) => x.id === id);
@@ -109,7 +109,7 @@ export const scoredScenario: SeedScenario = {
     const governance = await idOf('jamie-doe', REVIEW_GOVERNANCE.title);
     if (governance && !(await has(governance, 'committeeSummary'))) await addDrafts(governance, 'committeeSummary', [await summaryFor(governance)]);
 
-    const decided = await idOf('sam-ortiz', REVIEW_DECIDED_CONDITIONS.title);
+    const decided = await idOf('sam-ortiz', REVIEW_DECIDED_APPROVED.title);
     if (decided && !(await has(decided, 'committeeSummary'))) {
       // The request is already decided, past the stage where a summary is confirmed, so its confirmation is written as it would have
       // been in governance: the draft, the confirmed text on the request and the decision on the draft, in one commit.

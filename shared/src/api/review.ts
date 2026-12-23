@@ -22,10 +22,8 @@ import type { MisrouteFlagView } from './workspace.ts';
 
 /** The question that holds the governance body (D-4), answered when the BA sends the request to governance. */
 export const GOVERNANCE_BODY_QUESTION_ID = 'gov.body';
-/** The question that holds the decision (D-34). */
+/** The question that holds the decision (D-34, four outcomes since D-90). */
 export const GOVERNANCE_DECISION_QUESTION_ID = 'gov.decision';
-/** The question that holds the conditions (D-49), required when the decision is "Approved with conditions". */
-export const GOVERNANCE_CONDITIONS_QUESTION_ID = 'gov.conditions';
 
 /** What the review item stores. */
 export type ReviewStatus = 'awaiting' | 'signedOff' | 'needsReReview';

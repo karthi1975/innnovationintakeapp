@@ -46,14 +46,20 @@ describe('the submitter sees the labels of a recorded decision', () => {
   it('each decision field comes with its question label and, for a choice, its option labels', async () => {
     const w = await makeStaffWorld();
     const id = await inGovernance(w);
-    ok(await w.call('submissions.saveAnswers', 'bea', { params: { id }, body: { viewId: 'governanceDecision', answers: { 'gov.decision': 'approvedWithConditions', 'gov.conditions': 'Start small.', 'gov.date': '2026-03-31' }, expectedVersion: await versionOf(w, id) } }));
+    ok(await w.call('submissions.saveAnswers', 'bea', { params: { id }, body: { viewId: 'governanceDecision', answers: { 'gov.decision': 'furtherInvestigation', 'gov.date': '2026-03-31' }, expectedVersion: await versionOf(w, id) } }));
     ok(await w.call('submissions.transition', 'bea', { params: { id }, body: { transitionId: 'recordDecision', expectedVersion: await versionOf(w, id) } }));
     const view = ok(await w.call('submissions.get', 'sam', { params: { id } })).body.view;
-    expect(view.decision.answers['gov.decision']).toBe('approvedWithConditions');
+    expect(view.decision.answers['gov.decision']).toBe('furtherInvestigation');
     const decision = view.decision.fields.find((f: { id: string }) => f.id === 'gov.decision');
     expect(decision.label).toEqual(expect.any(String));
-    expect(decision.options.find((o: { id: string }) => o.id === 'approvedWithConditions').label).toMatch(/condition/i);
-    expect(view.decision.fields.map((f: { id: string }) => f.id)).toEqual(expect.arrayContaining(['gov.conditions', 'gov.date']));
+    expect(decision.options.map((o: { id: string; label: string }) => [o.id, o.label])).toEqual([
+      ['approved', 'Approved'],
+      ['declined', 'Declined'],
+      ['deferred', 'Deferred'],
+      ['furtherInvestigation', 'Needs further investigation'],
+    ]);
+    expect(view.decision.fields.map((f: { id: string }) => f.id)).toEqual(expect.arrayContaining(['gov.decision', 'gov.date']));
+    expect(view.decision.fields.map((f: { id: string }) => f.id)).not.toContain('gov.conditions');
     expect(view.decision.fields.every((f: { label: string }) => f.label.length > 0)).toBe(true);
   });
 });

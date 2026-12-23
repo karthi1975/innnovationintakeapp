@@ -9,7 +9,7 @@ import { PERSONAS } from '../../personas.ts';
 import { SAMPLE_SPONSORS } from '../sampleSponsors.ts';
 import { runSeed } from '../index.ts';
 import { apiFor, PEOPLE } from '../../../../test/helpers/api.ts';
-import { E1_FINISH_ANSWERS, E1_ROUTED_WHEN_SENT, E5_CONDITIONS, FRONT_DOOR_EXAMPLES, REVIEWER_PERSONA, frontDoorExample, type ExampleKey } from './examples.ts';
+import { E1_FINISH_ANSWERS, E1_ROUTED_WHEN_SENT, FRONT_DOOR_EXAMPLES, REVIEWER_PERSONA, frontDoorExample, type ExampleKey } from './examples.ts';
 
 const seeded = async () => {
   const rt = await buildTestDeps({ bootstrap: false });
@@ -188,11 +188,12 @@ describe('front-door seed profile (ARCH-intelligent-routing §7.5)', () => {
     expect((await deps.submissionReader.load(ws.id))!.stage).toBe('governance');
   });
 
-  it('E5 was decided "Approved with conditions"', async () => {
+  it('E5 was decided "Approved", with no conditions text (D-90)', async () => {
     const { deps } = await seeded();
     const { ws } = await find(deps, 'E5');
-    expect(ws.answers['gov.decision']).toBe('approvedWithConditions');
-    expect(ws.answers['gov.conditions']).toBe(E5_CONDITIONS);
+    expect(ws.stage).toBe('decided');
+    expect(ws.answers['gov.decision']).toBe('approved');
+    expect(ws.answers['gov.conditions']).toBeUndefined();
     expect(ws.answers['gov.body']).toBe('eac');
   });
 

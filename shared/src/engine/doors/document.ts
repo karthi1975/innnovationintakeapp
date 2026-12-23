@@ -82,7 +82,7 @@ function sourceBlocks(src: TemplateSource, byId: ReadonlyMap<string, Question>, 
   if ('governance' in src) {
     const g = extras.governance;
     if (!g) return [];
-    return [...textBlock(g.body, 'Body'), ...textBlock(g.decision, 'Decision'), ...textBlock(g.conditions, 'Conditions'), ...textBlock(g.date, 'Date')];
+    return [...textBlock(g.body, 'Body'), ...textBlock(g.decision, 'Decision'), ...textBlock(g.date, 'Date')];
   }
   return [];
 }

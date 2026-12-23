@@ -116,7 +116,7 @@ const RAW: BriefCase[] = [
       L('What data does it use?', 'It uses the visit date and the mobile number, and it stores the reply in a cloud service run by the vendor.'),
     ],
     pool: [
-      rec('b01-p1', 'ITR-9001', 'Clinic reminder calls', ['security', 'data'], { security: [L('Storage', 'Recordings were kept in the university cloud account for ninety days.')], data: [L('Data', 'Phone numbers only, deleted when the campaign ended.')] }, 'Approved with conditions'),
+      rec('b01-p1', 'ITR-9001', 'Clinic reminder calls', ['security', 'data'], { security: [L('Storage', 'Recordings were kept in the university cloud account for ninety days.')], data: [L('Data', 'Phone numbers only, deleted when the campaign ended.')] }, 'Needs further investigation'),
       rec('b01-p2', 'ITR-9002', 'Survey by text', ['security'], { security: [L('Storage', 'The survey vendor stored answers in its own region and a signed data agreement was required before launch.')] }, 'Approved'),
     ],
     domains: [
@@ -273,7 +273,7 @@ const RAW: BriefCase[] = [
     ],
     pool: [
       rec('b06-p1', 'ITR-9008', 'Key cabinet log', ['security', 'data'], { security: [L('Comment', 'The log held no patient data and was reviewed once a year.')], data: [L('Data', 'Item names and dates only.')] }, 'Approved'),
-      rec('b06-p2', 'ITR-9009', 'Shared calendar add-on', ['security', 'legal'], { security: [L('Comment', 'The add-on used single sign-on and kept its data in the vendor cloud.')], legal: [L('Comment', 'A yearly subscription with a standard click-through agreement.')] }, 'Approved with conditions'),
+      rec('b06-p2', 'ITR-9009', 'Shared calendar add-on', ['security', 'legal'], { security: [L('Comment', 'The add-on used single sign-on and kept its data in the vendor cloud.')], legal: [L('Comment', 'A yearly subscription with a standard click-through agreement.')] }, 'Approved'),
       rec('b06-p3', 'ITR-9010', 'Asset scanner app', ['security'], { security: [L('Comment', 'The scanner app sent location data to an outside server and was declined.')] }, 'Declined'),
     ],
     domains: [
@@ -281,7 +281,7 @@ const RAW: BriefCase[] = [
         domain: 'security',
         answers: { 'sec.patientData': { value: false, quote: 'It stores the item name, the borrowing department and the return date' }, 'sec.storage': { value: 'The vendor cloud, managed by the vendor', quote: 'in the vendor cloud that the vendor manages for us' } },
         brief: [{ text: 'The tool runs in a vendor-managed cloud', quote: 'in the vendor cloud that the vendor manages for us' }],
-        comparisons: [{ requestId: 'b06-p2', point: 'An earlier add-on also kept its data in a vendor cloud and was approved with conditions.', quoteHere: 'in the vendor cloud', quoteThere: 'kept its data in the vendor cloud' }],
+        comparisons: [{ requestId: 'b06-p2', point: 'An earlier add-on also kept its data in a vendor cloud and was approved.', quoteHere: 'in the vendor cloud', quoteThere: 'kept its data in the vendor cloud' }],
         expected: { 'sec.patientData': false, 'sec.storage': 'The vendor cloud, managed by the vendor' },
       },
       {
@@ -374,7 +374,7 @@ const RAW: BriefCase[] = [
     ],
     pool: [
       rec('b10-p1', 'ITR-9014', 'Phone interpreter line', ['legal', 'architecture'], { legal: [L('Comment', 'A per-minute contract with the language line was already in place.')], architecture: [L('Hosting', 'Calls went through the phone system with no new hosting.')] }, 'Approved'),
-      rec('b10-p2', 'ITR-9015', 'Video visit pilot', ['architecture', 'security'], { architecture: [L('Hosting', 'The pilot ran in the vendor cloud and used the university sign-in.')], security: [L('Comment', 'The video was not recorded and the vendor held call logs for thirty days.')] }, 'Approved with conditions'),
+      rec('b10-p2', 'ITR-9015', 'Video visit pilot', ['architecture', 'security'], { architecture: [L('Hosting', 'The pilot ran in the vendor cloud and used the university sign-in.')], security: [L('Comment', 'The video was not recorded and the vendor held call logs for thirty days.')] }, 'Deferred'),
       rec('b10-p3', 'ITR-9016', 'Tablet carts', ['architecture'], { architecture: [L('Hosting', 'The carts connect to the hospital wireless network and need no hosting.')] }, 'Approved'),
       rec('b10-p4', 'ITR-9017', 'Remote sitter cameras', ['architecture'], { architecture: [L('Hosting', 'The camera feed was stored in the vendor cloud for seven days.')] }, 'Declined'),
     ],

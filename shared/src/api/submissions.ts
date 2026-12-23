@@ -158,9 +158,8 @@ export interface SaveAnswersConflictBody extends ApiErrorBody {
  * `requestInfo` (a BA or admin; `reason` is the message to the submitter), the BA workspace steps, and the domain
  * review and governance steps: `backToAssessment` and `reopen` (a reason is required; reopen is admin only),
  * `toGovernance` (needs every opened review signed off on the current answers, no open misroute flag, and
- * `governanceBodyId`) and `recordDecision` (needs the governance decision form complete, including conditions for
- * "Approved with conditions", and the same two conditions again; it publishes the decision to the submitter and
- * closes the reviews). Any other step the engine would allow answers 422. Wrong role 403; wrong stage or unmet
+ * `governanceBodyId`) and `recordDecision` (needs the governance decision form complete: the body, one of the four outcomes and the
+ * date; and the same two conditions again; it publishes the decision to the submitter and closes the reviews). Any other step the engine would allow answers 422. Wrong role 403; wrong stage or unmet
  * requirement 409 with `error.blockedBy`.
  */
 export interface TransitionRequest {

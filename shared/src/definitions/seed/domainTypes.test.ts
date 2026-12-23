@@ -140,11 +140,11 @@ describe.each(TYPE_IDS)('type %s', (typeId) => {
     expect(view(d, 'round2').contextViewIds).toEqual(['round1']);
     expect(view(d, 'governanceDecision').contextViewIds).toEqual(['round1', 'round2']);
     expect(view(d, 'infoResponse').questionIds).toEqual(['info.response']);
-    expect(view(d, 'governanceDecision').questionIds).toEqual(['gov.body', 'gov.decision', 'gov.conditions', 'gov.date']);
+    expect(view(d, 'governanceDecision').questionIds).toEqual(['gov.body', 'gov.decision', 'gov.date']);
   });
 
   it('orders questions by first appearance: round 1, round 2, information response, governance', () => {
-    expect(d.questions.map((q) => q.id)).toEqual([...exp.round1, ...exp.round2, 'info.response', 'gov.body', 'gov.decision', 'gov.conditions', 'gov.date']);
+    expect(d.questions.map((q) => q.id)).toEqual([...exp.round1, ...exp.round2, 'info.response', 'gov.body', 'gov.decision', 'gov.date']);
   });
 
   it('reuses every question object from its pool, changing only scope and dropped carry-forward', () => {
@@ -340,9 +340,10 @@ describe('privacy and copyright', () => {
 });
 
 describe('Innovation is untouched', () => {
+  // Re-pinned on 2026-12-22 for D-90 (the four governance outcomes, no conditions question). Any later change shows here on purpose.
   it('INNOVATION_DEFINITION serializes exactly as before this change', () => {
     const hash = createHash('sha256').update(JSON.stringify(INNOVATION_DEFINITION)).digest('hex');
-    expect(hash).toBe('9543370f949ba26d8d569e39c13579854d63daa6c804a4ab1db0865788f49535');
+    expect(hash).toBe('eca1018af51102e1c8bba0e12b573a570e5bce0f0c13e912a8440f82b669b293');
   });
 
   it('its workflow is still built from the exported stages and transitions', () => {

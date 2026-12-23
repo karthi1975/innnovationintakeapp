@@ -7,7 +7,7 @@ import { SteppedClock } from '../steppedClock.ts';
 import { SCENARIOS } from './index.ts';
 import { BA_TRIAGE_UNASSIGNED } from './ba.ts';
 import { PAGING_ASSIGNED } from './paging.ts';
-import { REVIEW_AWAITING, REVIEW_DECIDED_CONDITIONS, REVIEW_GOVERNANCE } from './review.ts';
+import { REVIEW_AWAITING, REVIEW_DECIDED_APPROVED, REVIEW_GOVERNANCE } from './review.ts';
 
 // The seed has no model, so this scenario writes the drafts a finished job leaves and confirms some of them through the real
 // use-cases. Everything is read back through the real routes as the people who may see it.
@@ -41,7 +41,7 @@ describe('scored seed scenario (T23)', () => {
     const draft = (await call('summary.get', 'bea-lin', { params: { id: governance } })).body;
     expect(draft.draft).toMatchObject({ status: 'pending' });
     expect((await call('submissions.get', 'jamie-doe', { params: { id: governance } })).body.view.committeeSummary).toBeUndefined();
-    const decided = await idOf('sam-ortiz', REVIEW_DECIDED_CONDITIONS.title);
+    const decided = await idOf('sam-ortiz', REVIEW_DECIDED_APPROVED.title);
     const read = (await call('summary.get', 'bea-lin', { params: { id: decided } })).body;
     expect(read.confirmed).toMatchObject({ confirmedBy: 'Bea Lin', edited: false });
     expect((await call('submissions.get', 'sam-ortiz', { params: { id: decided } })).body.view.committeeSummary).toContain('The request:');

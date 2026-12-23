@@ -286,9 +286,8 @@ export const reviewerPersonaOf = (domain: DomainId): string => {
 /** The governance body E7 waits in (not yet decided). */
 export const E7_GOVERNANCE_BODY = 'eac';
 
-/** The governance body E5 was sent to, and what it decided. */
+/** The governance body E5 was sent to. It decided "Approved" (D-90: the four outcomes are Approved, Declined, Deferred and Needs further investigation). */
 export const E5_GOVERNANCE_BODY = 'eac';
-export const E5_CONDITIONS = 'Pilot with one advising office first, and review the scheduling integration with Security before the full roll-out.';
 
 // ── The driver ──
 
@@ -428,7 +427,7 @@ export async function seedFrontDoorExamples(ctx: SeedContext): Promise<void> {
   }
   d.later(2);
 
-  // E5: signed by all three, sent to governance, decided "Approved with conditions".
+  // E5: signed by all three, sent to governance, decided "Approved".
   const e5 = await d.draft('sam-ortiz', { ...partA(E5_PART_A), ...E5_PART_B });
   await d.send('sam-ortiz', e5);
   d.later(2);
@@ -438,7 +437,7 @@ export async function seedFrontDoorExamples(ctx: SeedContext): Promise<void> {
   }
   await d.toGovernance(e5, E5_GOVERNANCE_BODY);
   d.later(24);
-  await d.recordDecision(e5, { 'gov.decision': 'approvedWithConditions', 'gov.conditions': E5_CONDITIONS, 'gov.date': ctx.clock.now().slice(0, 10) });
+  await d.recordDecision(e5, { 'gov.decision': 'approved', 'gov.date': ctx.clock.now().slice(0, 10) });
   d.later(2);
 
   // E6: nothing is routed, so it waits with the intake coordinator.

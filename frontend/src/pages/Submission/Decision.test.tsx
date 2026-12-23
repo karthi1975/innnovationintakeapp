@@ -27,18 +27,29 @@ describe('the submitter reads what the IT domains said and what was decided', ()
     expect(within(box).getByText('Sign-off withdrawn: The contract changed.')).toBeInTheDocument();
   });
 
-  it('shows the decision with its conditions once it is recorded', async () => {
+  it('shows the decision once it is recorded: the body, the outcome in words and the date, and nothing about conditions', async () => {
     fake.add({
       id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews,
-      decision: { 'gov.body': 'eac', 'gov.decision': 'approvedWithConditions', 'gov.conditions': 'Start with one clinic and report back after three months.', 'gov.date': '2026-03-31' },
+      decision: { 'gov.body': 'eac', 'gov.decision': 'furtherInvestigation', 'gov.date': '2026-03-31' },
     });
     renderApp('/submissions/a1');
     const section = (await screen.findByRole('heading', { name: 'The decision' })).closest('section')!;
-    expect(within(section).getByText('Approved with conditions')).toBeInTheDocument();
-    expect(within(section).getByText('What are the conditions?')).toBeInTheDocument();
-    expect(within(section).getByText('Start with one clinic and report back after three months.')).toBeInTheDocument();
+    expect(within(section).getByText('Needs further investigation')).toBeInTheDocument();
+    expect(within(section).queryByText(/conditions/i)).toBeNull();
     expect(within(section).getByText('EAC')).toBeInTheDocument();
     expect(within(section).getByText('March 31, 2026')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['approved', 'Approved'],
+    ['declined', 'Declined'],
+    ['deferred', 'Deferred'],
+    ['furtherInvestigation', 'Needs further investigation'],
+  ])('reads the outcome "%s" as "%s"', async (id, label) => {
+    fake.add({ id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews, decision: { 'gov.body': 'dec', 'gov.decision': id, 'gov.date': '2026-03-31' } });
+    renderApp('/submissions/a1');
+    const section = (await screen.findByRole('heading', { name: 'The decision' })).closest('section')!;
+    expect(within(section).getByText(label)).toBeInTheDocument();
   });
 
   it('shows no decision section before a decision is recorded', async () => {

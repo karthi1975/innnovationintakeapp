@@ -2,8 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { carriedValues, effectiveAnswers, isAnswered, viewComplete } from '../../engine/answers/index.ts';
 import { explain, collectRefs } from '../../engine/condition/index.ts';
 import { CLOSED_FIELD_TYPES, OPERATOR_FIELD_TYPES, domainRole } from '../registries.ts';
-import type { AnswerValue, Condition, Question, Ref, Role } from '../types.ts';
-import { INNOVATION_DEFINITION as DEF, PUBLISH_ON_SEED, REQUEST_TYPE_CATALOG, ROUTING_FACT_IDS, STAGE_IDS, domainTypeDescription } from './index.ts';
+import type { AnswerValue, Condition, Definition, Question, Ref, Role } from '../types.ts';
+import {
+  DOMAIN_TYPE_DEFINITIONS,
+  INNOVATION_DEFINITION as DEF,
+  IT_REQUEST_AI_DEFINITION,
+  IT_REQUEST_CHECKS_AI_DEFINITION,
+  IT_REQUEST_DEFINITION,
+  PUBLISH_ON_SEED,
+  REQUEST_TYPE_CATALOG,
+  ROUTING_FACT_IDS,
+  STAGE_IDS,
+  domainTypeDescription,
+} from './index.ts';
 import { SOURCE_QUESTIONS } from './sourceQuestions.fixture.ts';
 
 const byId = new Map<string, Question>(DEF.questions.map((q) => [q.id, q]));
@@ -429,19 +440,47 @@ describe('workflow', () => {
   });
 });
 
-describe('governance decision (D-4, D-34, D-49)', () => {
-  it('offers the five bodies and four decisions, and requires conditions only for "Approved with conditions"', () => {
+describe('governance decision (D-4, D-34, D-90)', () => {
+  const DECISION_OPTIONS = [
+    { id: 'approved', label: 'Approved' },
+    { id: 'declined', label: 'Declined' },
+    { id: 'deferred', label: 'Deferred' },
+    { id: 'furtherInvestigation', label: 'Needs further investigation' },
+  ];
+  const DECISION_CAPTION =
+    'Deferred means it will be looked at later, or kept in the backlog. Needs further investigation means the governance body wants more facts before it decides.';
+  // Every definition the seed publishes or composes: the innovation type, the IT request type (and its AI variants) and every domain type.
+  const SEEDED: [string, Definition][] = [
+    ['innovation', DEF],
+    ['itRequest', IT_REQUEST_DEFINITION],
+    ['itRequest (AI)', IT_REQUEST_AI_DEFINITION],
+    ['itRequest (checks AI)', IT_REQUEST_CHECKS_AI_DEFINITION],
+    ...DOMAIN_TYPE_DEFINITIONS.map((d): [string, Definition] => [d.typeId, d]),
+  ];
+
+  it('offers the five bodies', () => {
     expect(byId.get('gov.body')!.options!.map((o) => o.label)).toEqual(['DEC', 'EAC', 'TISG', 'AAC', 'DG']);
-    expect(byId.get('gov.decision')!.options!.map((o) => o.label)).toEqual([
-      'Approved',
-      'Approved with conditions',
-      'Deferred',
-      'Declined',
-    ]);
-    const c = byId.get('gov.conditions')!;
-    for (const cond of [c.visibleWhen!, c.required as Condition]) {
-      expect(explain(cond, { answers: { 'gov.decision': 'approvedWithConditions' } }).result).toBe(true);
-      expect(explain(cond, { answers: { 'gov.decision': 'approved' } }).result).toBe(false);
+  });
+
+  it.each(SEEDED)('%s: the decision has exactly the four outcomes, in order, with the help line, and there is no conditions question', (_name, d) => {
+    const decision = d.questions.find((q) => q.id === 'gov.decision')!;
+    expect(decision.type).toBe('singleChoice');
+    expect(decision.options).toEqual(DECISION_OPTIONS);
+    expect(decision.caption).toBe(DECISION_CAPTION);
+    expect(decision.required).toBe(true);
+    expect(d.questions.some((q) => q.id === 'gov.conditions')).toBe(false);
+    expect(d.views.find((v) => v.id === 'governanceDecision')!.questionIds).toEqual(['gov.body', 'gov.decision', 'gov.date']);
+  });
+
+  it('the IT request type marks the decision as the outcome of a decided request, and innovation does not', () => {
+    expect(IT_REQUEST_DEFINITION.questions.find((q) => q.id === 'gov.decision')!.decisionOutcome).toBe(true);
+    expect(DEF.questions.find((q) => q.id === 'gov.decision')!.decisionOutcome).toBeUndefined();
+  });
+
+  it('a decision is complete with a body, any one of the four outcomes and a date, and needs nothing else', () => {
+    for (const o of DECISION_OPTIONS) {
+      const answers = { 'gov.body': 'dec', 'gov.decision': o.id, 'gov.date': '2026-03-31' };
+      expect(viewComplete(DEF, 'governanceDecision', answers), o.id).toEqual({ complete: true, missing: [] });
     }
   });
 });

@@ -1,8 +1,8 @@
 /**
  * Governance (`/submissions/:id/governance`, intake team only): the step after IT domain review. The analyst sends
  * the request to a governance body once every routed IT domain has signed off and no misroute flag is open, then
- * records what the body decided: body, decision, conditions (required for "Approved with conditions") and date
- * (D-4, D-34, D-49). While anything is missing the screen says exactly who or what it waits for.
+ * records what the body decided: body, decision (one of the four outcomes the definition lists, D-90) and date
+ * (D-4, D-34). While anything is missing the screen says exactly who or what it waits for.
  *
  * HCI: Constraints and Learned helplessness ("Waiting for Security and Legal", never a silent dead button),
  * Tolerance (nothing is sent until the form is whole; a failed save says nothing was recorded), Gulf of
@@ -11,7 +11,7 @@
 import { Spinner, Text, makeStyles } from '@fluentui/react-components';
 import type { ReviewPeerView } from '@intake/shared/api/review';
 import type { TransitionAction } from '@intake/shared/api/submissions';
-import { GOVERNANCE_BODY_QUESTION_ID, GOVERNANCE_CONDITIONS_QUESTION_ID, GOVERNANCE_DECISION_QUESTION_ID } from '@intake/shared/api/review';
+import { GOVERNANCE_BODY_QUESTION_ID, GOVERNANCE_DECISION_QUESTION_ID } from '@intake/shared/api/review';
 import type { AnswerValue, Question } from '@intake/shared/definitions/types';
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useId, useState } from 'react';
@@ -87,7 +87,6 @@ function Loaded({ id, data, definition, peers }: Loaded) {
   const q = (qid: string): Question | undefined => questions.get(qid);
   const bodyQ = q(GOVERNANCE_BODY_QUESTION_ID);
   const decisionQ = q(GOVERNANCE_DECISION_QUESTION_ID);
-  const conditionsQ = q(GOVERNANCE_CONDITIONS_QUESTION_ID);
   const dateQ = q('gov.date');
   const action = (tid: string): TransitionAction | undefined => data.actions.find((a) => a.transitionId === tid);
 
@@ -113,7 +112,7 @@ function Loaded({ id, data, definition, peers }: Loaded) {
   // in the field when the person records the decision. A date saved earlier is kept as it was.
   const [today] = useState(() => toIso(new Date()));
   const [form, setForm] = useState<Record<string, AnswerValue | undefined>>(() => ({
-    ...Object.fromEntries(['gov.body', 'gov.decision', 'gov.conditions', 'gov.date'].map((k) => [k, sub.answers[k]])),
+    ...Object.fromEntries(['gov.body', 'gov.decision', 'gov.date'].map((k) => [k, sub.answers[k]])),
     'gov.date': isAnswered(sub.answers['gov.date']) ? sub.answers['gov.date'] : today,
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -143,12 +142,10 @@ function Loaded({ id, data, definition, peers }: Loaded) {
     }
   };
 
-  const decisionId = typeof form['gov.decision'] === 'string' ? form['gov.decision'] : undefined;
-  const withConditions = decisionId === 'approvedWithConditions';
   const record = action('recordDecision');
   // The server only sees SAVED answers, so before the click it asks to "Answer X" for the questions typed on this screen.
   // Those are this form's own checks (it names what is missing when pressed, then saves and records), not blockers.
-  const formLabels = new Set([bodyQ, decisionQ, conditionsQ, dateQ].flatMap((x) => (x ? [x.label] : [])));
+  const formLabels = new Set([bodyQ, decisionQ, dateQ].flatMap((x) => (x ? [x.label] : [])));
   const isFormAnswerReason = (reason: string): boolean => {
     const m = /^Answer\s+["'\u201c](.+?)["'\u201d]\s+to continue\.?$/.exec(reason.trim());
     return m?.[1] !== undefined && formLabels.has(m[1]);
@@ -161,7 +158,6 @@ function Loaded({ id, data, definition, peers }: Loaded) {
     const next: Record<string, string> = {};
     if (!isAnswered(form['gov.body'])) next['gov.body'] = 'Choose which governance body decided.';
     if (!isAnswered(form['gov.decision'])) next['gov.decision'] = 'Choose what was decided.';
-    if (withConditions && !isAnswered(form['gov.conditions'])) next['gov.conditions'] = 'Write the conditions. They are required when the decision is “Approved with conditions”.';
     if (!isAnswered(form['gov.date'])) next['gov.date'] = 'Enter the date of the decision.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -169,7 +165,6 @@ function Loaded({ id, data, definition, peers }: Loaded) {
       const answers: Record<string, AnswerValue | null> = {
         'gov.body': form['gov.body'] as AnswerValue,
         'gov.decision': form['gov.decision'] as AnswerValue,
-        'gov.conditions': withConditions ? (form['gov.conditions'] as AnswerValue) : null,
         'gov.date': form['gov.date'] as AnswerValue,
       };
       const saved = await act.save.mutateAsync({ viewId: view?.id ?? 'governanceDecision', answers, commit: true, expectedVersion: data.version });
@@ -199,7 +194,7 @@ function Loaded({ id, data, definition, peers }: Loaded) {
   };
 
   const recorded = sub.stage === 'decided' || stage?.kind === 'terminal';
-  const govQuestions = [bodyQ, decisionQ, conditionsQ, dateQ].filter((x): x is Question => x !== undefined);
+  const govQuestions = [bodyQ, decisionQ, dateQ].filter((x): x is Question => x !== undefined);
   const stageWord = stage?.label ?? sub.stage;
 
   return (
@@ -279,7 +274,6 @@ function Loaded({ id, data, definition, peers }: Loaded) {
           <div className={styles.form}>
             {field(bodyQ, true)}
             {field(decisionQ, true)}
-            {withConditions ? field(conditionsQ, true) : null}
             {dateQ ? (
               <div key={dateQ.id} className={styles.field}>
                 <AppDateField question={dateQ} value={form[dateQ.id]} onChange={(v) => setField(dateQ.id, v)} required error={errors[dateQ.id]} phiWarning={false} formatHint="whenUnreadable" />
@@ -299,7 +293,7 @@ function Loaded({ id, data, definition, peers }: Loaded) {
               >
                 {`Record decision for ${requestName}`}
               </AppButton>
-              {recordBlocked ? <AppReasons id={`${uid}-record`} reasons={holds.length > 0 ? holds : recordReasons} fold={5} lead="Not yet:" /> : <Text>The submitter reads the decision and its conditions as soon as you record it.</Text>}
+              {recordBlocked ? <AppReasons id={`${uid}-record`} reasons={holds.length > 0 ? holds : recordReasons} fold={5} lead="Not yet:" /> : <Text>The submitter reads the decision as soon as you record it.</Text>}
             </div>
           </div>
         </AppPanel>

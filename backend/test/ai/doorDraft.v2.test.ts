@@ -35,7 +35,7 @@ const past1: DoorBriefPastContext = {
   requestId: 'sub-past-1',
   reference: 'ITR-0101',
   title: 'Appointment reminder text service',
-  outcome: 'Approved with conditions',
+  outcome: 'Needs further investigation',
   sections: [{ id: 'req', label: 'What will it do?', text: `Send reminders to patients. ${PAST_SENTENCE}.` }],
 };
 const past2: DoorBriefPastContext = { requestId: 'sub-past-2', reference: 'ITR-0102', title: 'Ward rota tool', sections: [{ id: 'req', label: 'What will it do?', text: 'Show the weekly rota on a screen.' }] };
@@ -395,7 +395,7 @@ describe('the rendering of past sections', () => {
     const big: DoorBriefPastContext = { ...past1, sections: Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, label: `L${i}`, text: 'y'.repeat(800) })) };
     const [s] = pastSections([big]);
     expect(s!.lines[0]).toEqual({ label: 'Title', text: 'Appointment reminder text service', textOnly: true });
-    expect(s!.lines[1]).toEqual({ label: 'Outcome', text: 'Approved with conditions', textOnly: true });
+    expect(s!.lines[1]).toEqual({ label: 'Outcome', text: 'Needs further investigation', textOnly: true });
     expect(s!.lines.reduce((n, l) => n + l.label.length + l.text.length + 3, 0)).toBeLessThanOrEqual(3100);
     expect(renderSections([s!])).toMatch(/^<past id="P1">\nTitle: /);
   });

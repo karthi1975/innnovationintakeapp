@@ -112,8 +112,16 @@ describe('past requests of the front-door seed (IR-A9)', () => {
     const { deps } = await seeded();
     expect((await pastOf(deps, 'P6')).ws.domainReviews).toEqual([]);
     expect(PAST_REQUESTS.filter((p) => p.stage === 'withdrawn').map((p) => p.key)).toEqual(['P6']);
-    expect((await pastOf(deps, 'P2')).ws.answers['gov.decision']).toBe('approvedWithConditions');
+    expect((await pastOf(deps, 'P2')).ws.answers['gov.decision']).toBe('approved');
     expect((await pastOf(deps, 'P1')).ws.answers['gov.decision']).toBe('approved');
+  });
+
+  it('P7 (paired with no example) was decided "Needs further investigation", and no past request has conditions text (D-90)', async () => {
+    const { deps } = await seeded();
+    expect(pastRequest('P7').decision).toBe('furtherInvestigation');
+    expect((await pastOf(deps, 'P7')).ws.answers['gov.decision']).toBe('furtherInvestigation');
+    expect((await pastOf(deps, 'P7')).ws.stage).toBe('decided');
+    for (const spec of PAST_REQUESTS.filter((p) => p.stage === 'decided')) expect((await pastOf(deps, spec.key)).ws.answers['gov.conditions'], spec.key).toBeUndefined();
   });
 });
 
@@ -218,7 +226,7 @@ describe('the Similar requests list for the coordinator, through the use-case (w
     const p2 = await pastOf(deps, 'P2');
     const item = res.items.find((i) => i.id === p2.ws.id)!;
     expect(p2.ws.answers['gov.body']).toBeDefined();
-    expect(item.outcome).toBe('Approved with conditions');
+    expect(item.outcome).toBe('Approved');
     expect(item.outcome).not.toBe('EAC');
   });
 
@@ -254,7 +262,7 @@ describe('the Similar requests list for the coordinator, through the use-case (w
     const p2 = await pastOf(deps, 'P2');
     const def = structuredClone(IT_REQUEST_DEFINITION);
     const withMarker = { ws: p2.ws, def } as unknown as Parameters<typeof outcomeOf>[0];
-    expect(outcomeOf(withMarker)).toBe('Approved with conditions');
+    expect(outcomeOf(withMarker)).toBe('Approved');
     for (const q of def.questions) delete q.decisionOutcome;
     expect(outcomeOf(withMarker)).toBeUndefined();
   });

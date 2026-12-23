@@ -58,7 +58,7 @@ async function entriesOf(index: RetrievalIndexStore<RequestIndexEntry>, corpusKe
 
 /**
  * The decision, in words, of a decided request: the label of the answer to the question the definition marks as the decision
- * (`decisionOutcome`, for example "Approved with conditions"). Nothing when no question is marked or it is not answered.
+ * (`decisionOutcome`, for example "Needs further investigation"). Nothing when no question is marked or it is not answered.
  */
 export function outcomeOf({ ws, def }: LoadedSubmission): string | undefined {
   if (def.workflow.stages.find((s) => s.id === ws.stage)?.kind !== 'terminal') return undefined;

@@ -11,7 +11,7 @@ import { DEMO_CONFIRM_ROUTING, DEMO_START_ASSESSMENT, DEMO_TO_GOVERNANCE } from 
 import { DOMAIN_OF_TYPE, DOMAIN_REQUESTS, type DomainIdea } from '../scenarios/domainTypes.ts';
 import { PAGING_ASSIGNED, SAM_EXTRA } from '../scenarios/paging.ts';
 import { PATH_DRAFT_SPONSOR_GONE, PATH_REQUESTS } from '../scenarios/paths.ts';
-import { REVIEW_AWAITING, REVIEW_DECIDED_CONDITIONS, REVIEW_DECIDED_DECLINED, REVIEW_FLAGGED, REVIEW_GOVERNANCE, REVIEW_SIGNED } from '../scenarios/review.ts';
+import { REVIEW_AWAITING, REVIEW_DECIDED_APPROVED, REVIEW_DECIDED_DECLINED, REVIEW_FLAGGED, REVIEW_GOVERNANCE, REVIEW_SIGNED } from '../scenarios/review.ts';
 import { JAMIE_AI_DRAFT, SAM_DRAFT, SAM_MORE_INFO, SAM_TRIAGE } from '../scenarios/submitter.ts';
 
 type Screen = 'home' | 'newRequest' | 'edit' | 'respond' | 'detail' | 'workspace' | 'governance' | 'domain' | 'domainQueue' | 'admin' | 'sponsors' | 'controls';
@@ -78,11 +78,11 @@ export const PATH_CATALOG: readonly PathSpec[] = [
   { id: 'P18', title: 'Withdraw a sign-off with a reason, or send an all-signed request to governance', persona: 'bea-lin', screen: 'workspace', request: jamie(REVIEW_SIGNED.title) },
   { id: 'P19', title: 'Record a governance decision', persona: 'bea-lin', screen: 'governance', request: jamie(REVIEW_GOVERNANCE.title) },
   { id: 'P20', title: 'Review again after answers changed since Security signed', persona: 'reviewer-security', screen: 'domain', domain: 'security', request: jamie(PATH_REQUESTS.staleSignOff.title) },
-  { id: 'P21', title: 'Read a decision: approved with conditions', persona: 'sam-ortiz', screen: 'detail', request: sam(REVIEW_DECIDED_CONDITIONS.title) },
+  { id: 'P21', title: 'Read a decision: approved', persona: 'sam-ortiz', screen: 'detail', request: sam(REVIEW_DECIDED_APPROVED.title) },
   { id: 'P22', title: 'Read a decision: declined', persona: 'jamie-doe', screen: 'detail', request: jamie(REVIEW_DECIDED_DECLINED.title) },
   { id: 'P23', title: 'Read a decision: approved', persona: 'sam-ortiz', screen: 'detail', request: sam(PATH_REQUESTS.approved.title) },
   { id: 'P24', title: 'Read a decision: deferred', persona: 'jamie-doe', screen: 'detail', request: jamie(PATH_REQUESTS.deferred.title) },
-  { id: 'P25', title: 'Reopen a decided request', persona: 'ada-park', screen: 'workspace', request: sam(REVIEW_DECIDED_CONDITIONS.title) },
+  { id: 'P25', title: 'Reopen a decided request', persona: 'ada-park', screen: 'workspace', request: sam(REVIEW_DECIDED_APPROVED.title) },
   { id: 'P26', title: 'Track the Security questionnaire (IRQ) after the decision', persona: 'reviewer-security', screen: 'domain', domain: 'security', request: sam(PATH_REQUESTS.approved.title) },
   { id: 'P27', title: 'Security sign-off blocked until the questionnaire (IRQ) is completed; copy answers across', persona: 'reviewer-security', screen: 'domain', domain: 'security', request: sam(PATH_REQUESTS.noAgreement.title), note: 'There is no agreement, so the HECVAT shows as not needed.' },
   { id: 'P28', title: 'Answer the Data (EDW) intake questions and sign off', persona: 'reviewer-data', screen: 'domain', domain: 'data', request: sam(PATH_REQUESTS.noAgreement.title), note: 'Whether the customer is internal or external is already answered. Two required questions are left.' },
