@@ -25,8 +25,8 @@
 | M1 motion parts | Done and committed |
 | M2 motion on the review page | Done and committed (`2fd837c`) |
 | Sent page, moment 11 | Done and committed |
-| S9 and T19 browser checks | Running on `2fd837c` |
-| Independent review of wave 1 | Running on `2fd837c` |
+| S9 and T19 browser checks | Done: 125 of 125 in one run on `070b132` |
+| Independent review of wave 1 | PASS on `070b132`, three small things left (`docs/qa/QA-wave1.md`) |
 | All others | Not started |
 
 ## Titles and motion (D-98)

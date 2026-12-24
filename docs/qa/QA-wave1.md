@@ -111,3 +111,26 @@ Still right: every other step of Parts 2, 3 and 5, and all of Parts 1 and 4.
 Nearby: going back to a list, by link or by the browser, selects the opened row and puts focus on it. Data made by the live version still reads the same except for the changes above.
 
 Two small notes, neither blocks: after leaving a request by the menu, the next visit to the queue also puts focus on the old row, on the test site even after switching to another person who also has that request (`frontend/src/hooks/openedRow.ts`, never cleared by other pages or by the switch); and "Nothing changed. It changed while you were looking" contradicts itself: "You did not get it. Somebody changed it first." is clearer (`pages/Queue/Queue.tsx`, `pages/DomainQueue/DomainQueue.tsx`).
+
+## Release candidate: the way back to the queues (2026-12-24, `070b132`)
+
+**Verdict: PASS. Safe to go live: yes.** Looked at in the hosted build and a real Chrome.
+
+Found at `79c68a8`, checked again at `070b132`:
+
+| Found | Now |
+|---|---|
+| A press on another row in the first 0.2 to 0.3 seconds after "‹ Work queue" or "‹ Domain queue" was overwritten by the old row | FIXED. 210 fast presses, arrow keys and titles from 0 ms, both queues, link and browser button, also with a processor slowed four times: all right |
+| After more than five minutes on a request, the work queue selected the first row | FIXED. After 5.5 minutes the opened row is selected and has focus, by link and by browser button |
+| The person's own step took the row off while focus was on the strong button, which then meant another request | FIXED in both queues. The next row is selected and focus goes to its title, not to the button. With no row left, focus goes to "Nothing needs you right now." |
+| The requester's PDF showed the decision's date as "2026-12-24" | FIXED. "December 24, 2026" in the requester's and the coordinator's PDF |
+
+Random ways back (pointer, keys, slow answers, no waiting): 220, with 1,697 checks right and 0 wrong. Also right: a first visit with a late list (focus is not taken), switching the person (the former person's row is never drawn), a link with `?sel=`, a reload, two tabs. The tester guide, walked by script: 293 right, 0 wrong.
+
+**Left, small, does not block:**
+
+1. Where a press on a link gives it no focus (Safari on a Mac works so; imitated in Chrome, not tried in Safari): select one row, press the title of another, go back with the browser button, and the first one is selected. The row, the preview and the button agree. Cause: `?sel=` in the address wins over the row opened (`components/queue/useQueueSelection.ts`). Let the opened row win, or write `sel` when a row is opened.
+2. Pressing "Only mine" on or off forgets the chosen row and selects the first one. Focus stays on "Only mine".
+3. After browser forward and back again, or after a reload, the row is right but has no focus.
+
+Not tried: a reviewer with two IT domains, lists long enough to have pages, Safari, a screen reader.
