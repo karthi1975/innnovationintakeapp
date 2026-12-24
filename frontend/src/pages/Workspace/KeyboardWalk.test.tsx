@@ -1,12 +1,9 @@
-import { configure, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-// Dialogs and a long form render slowly when the whole suite runs at once: wait longer, never poll for less.
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeWorkspaceApi;
 beforeEach(() => {

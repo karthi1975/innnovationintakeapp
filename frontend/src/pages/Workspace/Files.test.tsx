@@ -1,5 +1,5 @@
 /** Files in the analyst workspace: a Files area in the side column that tells the analyst the submitter will see the file (T26). */
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -8,7 +8,6 @@ import { FakeAttachmentsApi, SAM } from '../../test/fakeAttachmentsApi.ts';
 import { FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
-configure({ asyncUtilTimeout: 4000 });
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 let fake: FakeWorkspaceApi;
 let files: FakeAttachmentsApi;

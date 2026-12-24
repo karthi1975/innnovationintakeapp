@@ -115,7 +115,7 @@ describe('Guided AI intake: one-line description', () => {
     await user.type(screen.getByRole('textbox', { name: /Who would benefit/i }), 'Inpatient nurses.');
     await user.click(await screen.findByRole('combobox'));
     await user.keyboard('Maria');
-    await user.click(await screen.findByRole('option', {}, { timeout: 3000 }));
+    await user.click(await screen.findByRole('option'));
     expect(sendButton()).toHaveAttribute('aria-disabled', 'true');
     expect(reasonText()).toBe('Check and send is unavailable until 2 questions are answered: AI, Patient information.');
 

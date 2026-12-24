@@ -1,14 +1,11 @@
 import type { Question } from '@intake/shared/definitions/types';
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { ANA, FakeWorkspaceApi, type FakeRecord } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-// Dialogs and a long form render slowly when the whole suite runs at once: wait longer, never poll for less.
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeWorkspaceApi;
 beforeEach(() => {
@@ -386,7 +383,7 @@ describe('Workspace: routing (D-11, D-14, D-48)', () => {
     await user.type(within(screen.getByRole('alertdialog')).getByRole('textbox'), 'It touches the warehouse.');
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Add Data' }));
     expect(await screen.findByText('Routing changed after you confirmed it.')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(/Confirm routing again/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Confirm routing again/);
     expect(send()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getAllByText(/Confirm routing again/).length).toBeGreaterThan(1);
     await user.click(send());

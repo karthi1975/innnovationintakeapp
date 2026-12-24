@@ -3,14 +3,12 @@
  * checked by the analyst", each answerable or "I can't answer this". Drafts (unconfirmed scores or summary, questions
  * not sent) never reach a submitter screen: the page reads only the submitter's own view.
  */
-import { configure, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeSubmissionApi;
 beforeEach(() => {

@@ -1,4 +1,4 @@
-import { configure, act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -10,9 +10,6 @@ import { resetOpened } from '../../hooks/openedRow.ts';
 import { recordStep, resetSteps } from '../../hooks/stepRecord.ts';
 import { submissionService } from '../../services/submissionService.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-// Dialogs and a long form render slowly when the whole suite runs at once: wait longer, never poll for less.
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeWorkspaceApi;
 beforeEach(() => {
@@ -639,7 +636,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     await user.click(await open('3'));
     await screen.findByText(/^Submitted by /);
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 4000 });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     const row = await open('3');
     await waitFor(() => expect(row).toHaveAttribute('aria-current', 'true'));
     await waitFor(() => expect(row).toHaveFocus());

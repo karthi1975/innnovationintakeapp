@@ -1,7 +1,7 @@
 // The coordinator's panel "Answers the requester kept" in the workspace: shown only when there is a kept check, the words of each line,
 // Add <domain> through the routing panel's own dialog (with its reason), Dismiss, the keyboard, and axe. The server is the in-test fake.
 import type { KeptCheckView } from '@intake/shared/api/workspace';
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -9,8 +9,6 @@ import { keptCheckLine } from '../../components/routing/AppKeptChecks.tsx';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeWorkspaceApi, type FakeRecord } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeWorkspaceApi;
 beforeEach(() => {

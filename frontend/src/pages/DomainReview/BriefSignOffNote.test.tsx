@@ -1,15 +1,13 @@
 // "Add to my sign-off note" on the domain page: the brief's text goes into the sign-off comment box for the reviewer to edit.
 // It never ticks the box, signs off or saves (ARCH-ai-assistance 2.4 C4, screen S-A4).
 // The quoted words must be in the request on the page, or Add is unavailable (ADR-E10), so the quotes below are words of the fake request's answer.
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { briefSuggestion, comparisonSuggestion, FakeDoorsApi, requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 const allowed = { allowed: true, reasons: [] };
 let fake: FakeReviewApi;

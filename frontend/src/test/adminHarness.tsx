@@ -1,13 +1,10 @@
 /** Test support for the admin screens: installs the fake admin API, signs in as the administrator and opens the editor. */
-import { configure, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach } from 'vitest';
 import { usePersonaStore } from '../platform/mock/personaStore.ts';
 import { FakeAdminApi } from './fakeAdminApi.ts';
 import { renderApp } from './renderApp.tsx';
-
-// Dialogs and the editor render slowly when the whole suite runs at once: wait longer, never poll for less.
-configure({ asyncUtilTimeout: 4000 });
 
 export const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 
@@ -34,6 +31,8 @@ export async function openEditor(fake: FakeAdminApi, search = ''): Promise<Retur
 }
 
 export const nav = () => screen.getByRole('navigation', { name: 'Areas of the definition' });
+/** The same, after a dialog closed: the page becomes readable again up to 250 ms later (Fluent's focus tools do that on a timer). */
+export const navAgain = () => screen.findByRole('navigation', { name: 'Areas of the definition' });
 export const editorRegion = () => screen.getByRole('region', { name: 'Editor' });
 export const railPanel = (name: 'Preview' | 'Checks' | 'Changes') => screen.getByRole('tabpanel', { name: new RegExp(`^${name}`) });
 
@@ -43,7 +42,7 @@ export async function selectQuestion(user: ReturnType<typeof userEvent.setup>, l
 }
 
 export async function chooseTab(user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> {
-  await user.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
+  await user.click(await screen.findByRole('tab', { name: new RegExp(`^${name}`) }));
 }
 
 /** Change a native list by its label. */

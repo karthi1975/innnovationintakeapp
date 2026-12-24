@@ -1,5 +1,5 @@
 /** A failed re-read of the reviewer's page keeps the page and the typed note; access refused or a missing request removes it. */
-import { act, configure, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
@@ -7,7 +7,6 @@ import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { failGets, reread } from '../../test/rereads.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
-configure({ asyncUtilTimeout: 4000 });
 let fake: FakeReviewApi;
 let undo: (() => void) | undefined;
 beforeEach(() => {

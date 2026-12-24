@@ -50,7 +50,7 @@ describe('table field', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Remove row 1?')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Keep row' }));
-    expect(screen.getByRole('textbox', { name: 'Row 1, Indicator' })).toHaveValue('Wait time');
+    expect(await screen.findByRole('textbox', { name: 'Row 1, Indicator' })).toHaveValue('Wait time');
     screen.getByRole('button', { name: 'Remove row 1' }).focus();
     await user.keyboard('{Enter}');
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove row 1' }));

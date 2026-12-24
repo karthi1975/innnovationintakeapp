@@ -1,15 +1,13 @@
 // D-77: "Add IT domains…" (one dialog, several domains, one reason) replaces one "Add <Domain>…" button per domain, and the coordinator
 // may add (never remove) while the IT domains review the request. The server is the in-test fake.
 import type { KeptCheckView, RoutingDomainRow } from '@intake/shared/api/workspace';
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeWorkspaceApi, type FakeRecord } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeWorkspaceApi;
 beforeEach(() => {
@@ -33,7 +31,7 @@ const rows = (fakeApi: FakeWorkspaceApi): RoutingDomainRow[] => [
 ];
 const open = async (extra: Partial<FakeRecord> = {}) => {
   fake.add({ id: 'r1', stage: 'triage', rows: rows(fake), confirmation: { state: 'confirmed', by: 'Bea Lin', at: '2026-01-05T09:00:00.000Z', reasons: [] }, ...extra });
-  const app = renderApp('/submissions/r1/workspace', { keepFocusTools: true });
+  const app = renderApp('/submissions/r1/workspace');
   await screen.findByRole('heading', { level: 1, name: /INN-2026-/ });
   return app;
 };

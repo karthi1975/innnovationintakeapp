@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { SessionBehindContext } from '../../hooks/useAutosaveSession.ts';
 import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
+import { KeepFocusToolsAlive } from './AppDialog.tsx';
 import { utahHealthTheme } from '../../theme/utahHealthTheme.ts';
 import { AppSectionBoundary } from './AppSectionBoundary.tsx';
 
@@ -25,6 +26,7 @@ function Page() {
 
 const tree = (behind: boolean) => (
   <FluentProvider theme={utahHealthTheme}>
+    <KeepFocusToolsAlive />
     <SessionBehindContext.Provider value={behind}>
       <Page />
     </SessionBehindContext.Provider>
@@ -54,7 +56,7 @@ describe('AppDialog after it closes', () => {
     await screen.findByRole('alertdialog');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    await waitFor(() => expect(opener).toHaveFocus(), { timeout: 2000 });
+    await waitFor(() => expect(opener).toHaveFocus());
     expect(opener.closest('[aria-hidden="true"]')).toBeNull();
     await act(async () => undefined);
   });
@@ -95,13 +97,14 @@ describe('AppDialog after a confirm that removes the button that opened it', () 
     }
     render(
       <FluentProvider theme={utahHealthTheme}>
+        <KeepFocusToolsAlive />
         <Gone />
       </FluentProvider>,
     );
     await user.click(screen.getByRole('button', { name: 'Disqualify' }));
     await user.type(await screen.findByRole('textbox', { name: /why/i }), 'Because');
     await user.click(screen.getByRole('button', { name: 'Disqualify INN-1' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Request INN-1' })).toHaveFocus(), { timeout: 2500 })
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Request INN-1' })).toHaveFocus())
   });
 });
 
@@ -113,6 +116,7 @@ describe('AppSectionBoundary', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     render(
       <FluentProvider theme={utahHealthTheme}>
+        <KeepFocusToolsAlive />
         <p>the rest of the page</p>
         <AppSectionBoundary what="The suggestion">
           <Bad />

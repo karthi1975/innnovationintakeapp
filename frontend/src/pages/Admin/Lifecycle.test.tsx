@@ -2,7 +2,7 @@ import type { LintIssue } from '@intake/shared/lint/index';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { chooseTab, editorRegion, nav, openEditor, railPanel, selectQuestion, installFakeAdmin } from '../../test/adminHarness.tsx';
+import { chooseTab, editorRegion, nav, navAgain, openEditor, railPanel, selectQuestion, installFakeAdmin } from '../../test/adminHarness.tsx';
 
 const { fake } = installFakeAdmin();
 type User = ReturnType<typeof userEvent.setup>;
@@ -210,7 +210,7 @@ describe('Discard the draft: it names the number of changes lost', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Discard 1 change' }));
     expect(await screen.findByText('The draft of Innovation was discarded.')).toBeInTheDocument();
     expect(fake().calls.filter((c) => c.path.endsWith('/discard'))).toHaveLength(1);
-    expect(within(nav()).getByRole('button', { name: /What will it cost\?/ })).toBeInTheDocument();
+    expect(within(await navAgain()).getByRole('button', { name: /What will it cost\?/ })).toBeInTheDocument();
   });
 
   it('Keep editing leaves everything as it was', async () => {
@@ -234,8 +234,6 @@ describe('Two administrators: conflicts name who and offer the choice (Learned h
     const help = within(editorRegion()).getByRole('textbox', { name: /Why we ask/ });
     await user.type(help, 'Why we ask: budget.');
     await user.tab();
-    const bar = await screen.findByRole('alert', { name: '' }).catch(() => null);
-    void bar;
     expect(await screen.findByText('question "q.cost" was changed by someone else.')).toBeInTheDocument();
     expect(screen.getByText(/Bea Lin changed question "q.cost" while you were editing it/)).toBeInTheDocument();
     expect(fake().edits()[0]).toMatchObject({ baseRevision: 1 });

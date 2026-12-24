@@ -2,7 +2,7 @@
  * The analyst's workspace never loses typed work and never overwrites a colleague's answer unseen
  * (review findings W4, W5, W12, W14). The fakes return copies, as a server does.
  */
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
@@ -20,8 +20,6 @@ import { FakeDoorsApi, QUESTIONS_REQUIREMENT, requirementView, withDoorView } fr
 import { FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 import { api } from '../../services/api.ts';
-
-configure({ asyncUtilTimeout: 4000 });
 
 const allowed = { allowed: true, reasons: [] };
 const ANSWERS = { 'basics.title': 'T', 'strat.problem': 'P', 'basics.usesAI': true, 'fit.value': 'First wording' };

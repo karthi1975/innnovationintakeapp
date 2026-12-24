@@ -1,5 +1,5 @@
 /** "Export to PDF" in the analyst's workspace: the staff record with the latest issued snapshot, the audit call first. */
-import { configure, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { audits, exportLog, harness, renderedText, resetExportHarness, saved } from '../../test/exportHarness.ts';
@@ -12,8 +12,6 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeDoorsApi, QUESTIONS_REQUIREMENT, requirementView, summaryOf, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeWorkspaceApi;
 let doors: FakeDoorsApi | undefined;

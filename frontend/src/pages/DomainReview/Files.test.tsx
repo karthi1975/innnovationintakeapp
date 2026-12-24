@@ -1,5 +1,5 @@
 /** Files on the reviewer's page: the files of the request, and adding one during review (T26). */
-import { configure, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -8,7 +8,6 @@ import { FakeAttachmentsApi, SAM } from '../../test/fakeAttachmentsApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
-configure({ asyncUtilTimeout: 4000 });
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 let fake: FakeReviewApi;
 let files: FakeAttachmentsApi;

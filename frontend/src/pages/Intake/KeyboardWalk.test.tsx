@@ -53,7 +53,7 @@ describe('Keyboard only: start, answer, check, send (Equity)', () => {
     await screen.findByRole('combobox');
     await tabTo(user, () => screen.queryByRole('combobox') ?? undefined);
     await user.keyboard('Maria');
-    await screen.findByRole('option', {}, { timeout: 3000 });
+    await screen.findByRole('option');
     await user.keyboard('{ArrowDown}{Enter}');
     await tabTo(user, button('Continue'));
     await user.keyboard('{Enter}');
@@ -87,7 +87,7 @@ describe('Keyboard only: start, answer, check, send (Equity)', () => {
     const sent = [...fake.submissions.values()][0];
     expect(sent?.stage).toBe('triage');
     expect(sent?.answers['basics.title']).toBe('Bedside checklist');
-  }, 30_000);
+  });
 });
 
 describe('Keyboard only: describe it, let AI draft, accept all, answer the rest, check, send (D-53)', () => {
@@ -132,7 +132,7 @@ describe('Keyboard only: describe it, let AI draft, accept all, answer the rest,
     // the sponsor: the directory combobox, by keyboard
     await tabTo(user, () => screen.queryByRole('combobox') ?? undefined);
     await user.keyboard('Maria');
-    await screen.findByRole('option', {}, { timeout: 3000 });
+    await screen.findByRole('option');
     await user.keyboard('{ArrowDown}{Enter}');
 
     // the two yes/no questions: arrow to No
@@ -160,5 +160,5 @@ describe('Keyboard only: describe it, let AI draft, accept all, answer the rest,
     expect(sent?.answers['basics.ideaNarrative']).toBe('Nurses type the same discharge steps into three places.');
     // every filled answer says it came from a suggestion
     expect(sent?.provenance?.['basics.title']).toBe('Suggested by AI, accepted by you');
-  }, 40_000);
+  });
 });

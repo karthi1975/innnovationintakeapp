@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -8,8 +8,6 @@ import { rulesFor } from '../../test/cssOf.ts';
 import { briefSuggestion, FakeDoorsApi, requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeReviewApi;
 beforeEach(() => {
@@ -313,7 +311,7 @@ describe('withdrawing a sign-off', () => {
     await waitFor(() => expect(fake.writes()).toHaveLength(1));
     expect(fake.writes()[0]).toMatchObject({ method: 'DELETE', path: '/submissions/r1/domains/security/sign-off', body: { reason: 'The HECVAT was out of date.', expectedVersion: 1 } });
     expect(await screen.findByText(/Withdrawn by Rae Security/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign off for Security' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Sign off for Security' })).toBeInTheDocument();
   });
 
   it('is not offered once the decision is recorded', async () => {
@@ -341,7 +339,7 @@ describe('Flag as misrouted', () => {
     expect(await screen.findByText(/Sent to the business analyst/)).toBeInTheDocument();
     expect(await screen.findByText('Open: waiting for the analyst')).toBeInTheDocument();
     // signing off stays possible
-    expect(screen.getByRole('button', { name: 'Sign off for Security' })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(await screen.findByRole('button', { name: 'Sign off for Security' })).not.toHaveAttribute('aria-disabled', 'true');
     // one open flag at a time, and the button says why
     expect(screen.getByRole('button', { name: 'Not for Security? Flag as misrouted…' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText(/You already have an open flag/)).toBeInTheDocument();

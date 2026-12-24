@@ -25,17 +25,10 @@ export function renderApp(
     ai = httpAiPrefillClient,
     debounceMs = 5,
     retryDelaysMs = [5, 5, 5],
-    keepFocusTools = false,
   }: {
     ai?: AiPrefillClient;
     debounceMs?: number;
     retryDelaysMs?: readonly number[];
-    /**
-     * Mounts `KeepFocusToolsAlive` as the real app does. Off by default on purpose: in jsdom it makes Tabster stall Tab
-     * (about ten keyboard tests fail; the same component is fine in real Chrome, where Tab and Shift+Tab walk every stop
-     * with and without it). Turn it on only where the F6 symptom matters: a dialog closes and the page must be readable again.
-     */
-    keepFocusTools?: boolean;
   } = {},
 ): RenderedApp {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -46,7 +39,8 @@ export function renderApp(
         <AutosaveTimingContext.Provider value={{ debounceMs, retryDelaysMs }}>
           <AiPrefillClientContext.Provider value={ai}>
             <AiPollContext.Provider value={10}>
-              {keepFocusTools ? <KeepFocusToolsAlive /> : null}
+              {/* As in AppProviders. Without it a page can stay aria-hidden after its dialog closes, if the closing is slow. */}
+              <KeepFocusToolsAlive />
               <RouterProvider router={router} />
             </AiPollContext.Provider>
           </AiPrefillClientContext.Provider>

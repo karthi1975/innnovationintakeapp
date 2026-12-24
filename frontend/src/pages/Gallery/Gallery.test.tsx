@@ -80,7 +80,7 @@ describe('Gallery field section (T10)', () => {
     await user.click(screen.getByRole('button', { name: 'Simulate the directory being down' }));
     const card = screen.getByRole('group', { name: 'Person field and the directory' });
     await user.type(within(card).getByRole('combobox'), 'mar');
-    expect(await within(card).findByText('You can carry on: enter the person yourself.', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(await within(card).findByText('You can carry on: enter the person yourself.')).toBeInTheDocument();
     await user.type(within(card).getByRole('textbox', { name: 'Name' }), 'Pat Quill');
     expect(within(card).getByText('Not checked against the directory.')).toBeInTheDocument();
   });

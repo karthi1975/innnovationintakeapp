@@ -3,6 +3,7 @@ import type { Question } from '@intake/shared/definitions/types';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { KeepFocusToolsAlive } from '../common/AppDialog.tsx';
 import { AppDateField } from './AppDateField.tsx';
 
 const question: Question = { id: 'q.when', sectionId: 's1', label: 'When was the decision made?', type: 'date', groups: [] };
@@ -10,6 +11,7 @@ const question: Question = { id: 'q.when', sectionId: 's1', label: 'When was the
 function setup(onChange = vi.fn()) {
   render(
     <FluentProvider theme={webLightTheme}>
+      <KeepFocusToolsAlive />
       <AppDateField question={question} value={undefined} onChange={onChange} required={false} phiWarning={false} />
     </FluentProvider>,
   );
@@ -53,7 +55,7 @@ describe('AppDateField Enter', () => {
     expect(await screen.findByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await user.click(within(box.parentElement!).getByRole('button'));
+    await user.click(await within(box.parentElement!).findByRole('button'));
     expect(await screen.findByRole('dialog', { name: 'Calendar' })).toBeInTheDocument();
   });
 });

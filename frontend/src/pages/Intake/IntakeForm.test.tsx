@@ -81,7 +81,7 @@ describe('IntakeForm: Form mode, one question per page', () => {
   it('shows "Not saved. Trying again…" with the count, keeps the answer, and recovers', async () => {
     const user = userEvent.setup();
     fake.addDraft({}, 'd1');
-    renderApp('/submissions/d1/edit', { retryDelaysMs: [150, 150, 150] });
+    renderApp('/submissions/d1/edit', { retryDelaysMs: [1000, 1000, 1000] });
     fake.failSaves = 2;
     await user.type(await titleBox(), 'Kept');
     expect(await screen.findByText(/Not saved\. Trying again… \(1 of 3\)/)).toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('IntakeForm: Form mode, one question per page', () => {
     fake.failSaves = Infinity;
     await user.type(await titleBox(), 'Still here');
     await user.tab();
-    await screen.findByRole('button', { name: 'Try again' }, { timeout: 10_000 });
+    await screen.findByRole('button', { name: 'Try again' });
     expect(screen.getByText(/Not saved\. We could not reach the server\./)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     // Continue did not move on: still question 1, answer still in the box
@@ -113,7 +113,7 @@ describe('IntakeForm: Form mode, one question per page', () => {
     expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('Still here');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(currentStep()).toHaveAccessibleName(/^Step 2: /));
-  }, 30_000);
+  });
 
   it('warns before the browser leaves the page, and in-app, while an answer is unsaved', async () => {
     const user = userEvent.setup();
@@ -195,7 +195,7 @@ describe('IntakeForm: version conflict (409 with currentAnswers)', () => {
     await user.clear(box);
     await user.type(box, 'My title');
     await user.tab();
-    const dialog = await screen.findByRole('alertdialog', {}, { timeout: 10_000 });
+    const dialog = await screen.findByRole('alertdialog');
     return { user, dialog };
   }
 
@@ -211,7 +211,7 @@ describe('IntakeForm: version conflict (409 with currentAnswers)', () => {
     await user.click(screen.getByRole('button', { name: 'Keep mine' }));
     await waitFor(() => expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('My title'));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByRole('textbox', { name: /short title/i })).toHaveValue('My title');
+    expect(await screen.findByRole('textbox', { name: /short title/i })).toHaveValue('My title');
   });
 
   it('Keep theirs puts their answer in the box and sends nothing more', async () => {
@@ -219,7 +219,7 @@ describe('IntakeForm: version conflict (409 with currentAnswers)', () => {
     const before = fake.patches().length;
     await user.click(screen.getByRole('button', { name: 'Keep theirs' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByRole('textbox', { name: /short title/i })).toHaveValue('Their title');
+    expect(await screen.findByRole('textbox', { name: /short title/i })).toHaveValue('Their title');
     await new Promise((r) => setTimeout(r, 50));
     expect(fake.patches()).toHaveLength(before);
     expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('Their title');
