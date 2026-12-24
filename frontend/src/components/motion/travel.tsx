@@ -1,0 +1,126 @@
+/**
+ * The travelling title (moment 1), on React's `<ViewTransition>`. (The moving row, moment 2, is in rows.tsx and does not use it:
+ * Chrome does not hit-test an element a view transition has captured, so a button inside a moving row would not work while it
+ * moved.)
+ * - Only the title travels. The page itself does not cross-fade, and clicks keep working (see `MotionStyles`).
+ * - One name, one element: the name is made from the request's id, and is switched on only for the row that was opened
+ *   (and for the heading it lands on). Everything else has the name switched off (`"none"`), so two elements never share a live name.
+ * - Only a person's own action starts one: `useTravel` wraps it in `startTransition`. Data that arrives from
+ *   TanStack Query is a plain update, which never starts a view transition.
+ * - Reduced motion, or a browser without view transitions, runs the action at once with no transition.
+ */
+import { makeStaticStyles, makeStyles, mergeClasses } from '@fluentui/react-components';
+import { cloneElement, startTransition, useCallback, useSyncExternalStore, ViewTransition, type ReactElement } from 'react';
+import { flushSync } from 'react-dom';
+import { css, curve, viewClass } from '../../theme/motion.ts';
+import { useReducedMotion } from './useReducedMotion.ts';
+
+// ── which request was opened last ──
+let lastOpened: string | null = null;
+const listeners = new Set<() => void>();
+const setLastOpened = (id: string | null): void => {
+  if (lastOpened === id) return;
+  lastOpened = id;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void): (() => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+/** The id of the request whose title last travelled: the row to meet when the person goes back. */
+export function useLastOpened(): string | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => lastOpened,
+    () => null,
+  );
+}
+/** For tests. */
+export function resetTravel(): void {
+  setLastOpened(null);
+}
+
+const supportsViewTransitions = (): boolean => typeof document !== 'undefined' && 'startViewTransition' in document;
+
+/**
+ * True while a title or a row is still moving. A second press then applies at once and starts no second movement: React would hold the
+ * second transition until the first one ended, and a button never waits on a movement.
+ */
+function moving(): boolean {
+  return (
+    typeof document.getAnimations === 'function' &&
+    document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition'))
+  );
+}
+
+/**
+ * Open a request so its title travels: `go(id, () => navigate(...))`. The row and the heading are named before the page changes,
+ * then the change runs as a transition. With reduced motion, or no browser support, it just runs.
+ */
+export function useTravel(): (id: string, run: () => void) => void {
+  const reduced = useReducedMotion();
+  return useCallback(
+    (id, run) => {
+      if (reduced || !supportsViewTransitions() || moving()) {
+        setLastOpened(id);
+        run();
+        return;
+      }
+      flushSync(() => setLastOpened(id));
+      startTransition(run);
+    },
+    [reduced],
+  );
+}
+
+const NONE = 'none';
+
+export interface AppTravelTitleProps {
+  /** The request's id. */
+  id: string;
+  /** The heading on the request's page: always named. A list row is named only while it is the one that was opened. */
+  heading?: boolean | undefined;
+  /** One element that takes a `className`: the title (a link or a heading). It is shrunk to its words, so what travels is the title and not the width of its line. */
+  children: ReactElement<{ className?: string | undefined }>;
+}
+
+const useTitleStyles = makeStyles({ fit: { width: 'fit-content', maxWidth: '100%' } });
+
+/** Wraps the one element that holds a request's title. */
+export function AppTravelTitle({ id, heading = false, children }: AppTravelTitleProps) {
+  const styles = useTitleStyles();
+  const last = useLastOpened();
+  const reduced = useReducedMotion();
+  // Named only for the title that was opened, and never with reduced motion: then React starts no view transition at all.
+  const travel = (heading || last === id) && !reduced ? viewClass.travel : NONE;
+  return (
+    <ViewTransition name={`request-${id}`} default={NONE} share={travel} enter={NONE} exit={NONE} update={NONE}>
+      {cloneElement(children, { className: mergeClasses(styles.fit, children.props.className) })}
+    </ViewTransition>
+  );
+}
+
+/**
+ * The style sheet of a view transition. The page (the "root" picture) is not cross-faded: the old one is not shown and the new one
+ * stands at once, so only the named titles and rows travel. The whole layer lets clicks through, so a button works at every moment.
+ * Reduced motion switches every pseudo-element animation off.
+ */
+export const VIEW_TRANSITION_CSS = `
+::view-transition-group(root) { animation: none; }
+::view-transition-old(root) { animation: none; opacity: 0; }
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*.${viewClass.travel}) { animation-duration: ${css.travel}; animation-timing-function: ${curve.move}; }
+::view-transition-old(*.${viewClass.travel}), ::view-transition-new(*.${viewClass.travel}) { animation-duration: ${css.travel}; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+`;
+
+const useStaticStyles = makeStaticStyles(VIEW_TRANSITION_CSS);
+
+/** Draw once, high in the app: the page's own cross-fade is switched off and the transitions get their time. */
+export function MotionStyles(): null {
+  useStaticStyles();
+  return null;
+}

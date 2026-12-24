@@ -7,6 +7,7 @@ import { makeStyles, tokens } from '@fluentui/react-components';
 import { useEffect, useRef } from 'react';
 import { statusTint } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
+import { AppFold } from '../motion/AppFold.tsx';
 import { AppStateMark } from '../progress/AppStateMark.tsx';
 import { AppInlineButton } from './AppInlineButton.tsx';
 import { radius } from './styles.ts';
@@ -44,22 +45,25 @@ export function AppDoneNote({ text, undo, focus = false, id }: AppDoneNoteProps)
   useEffect(() => {
     if (focus) ref.current?.focus();
   }, [focus]);
+  // Moment 8: the note opens where the step was (160 ms; nothing at all with reduced motion).
   return (
-    <div ref={ref} id={id} className={styles.note} {...(focus ? { tabIndex: -1 } : { role: 'status' })}>
-      <span className={styles.mark}>
-        <AppStateMark state="signedOff" />
-      </span>
-      <span>
-        {text}
-        {undo ? (
-          <>
-            {' '}
-            <AppInlineButton className={styles.undo} onClick={undo.onUndo}>
-              {undo.label}
-            </AppInlineButton>
-          </>
-        ) : null}
-      </span>
-    </div>
+    <AppFold open appear moment="note">
+      <div ref={ref} id={id} className={styles.note} {...(focus ? { tabIndex: -1 } : { role: 'status' })}>
+        <span className={styles.mark}>
+          <AppStateMark state="signedOff" />
+        </span>
+        <span>
+          {text}
+          {undo ? (
+            <>
+              {' '}
+              <AppInlineButton className={styles.undo} onClick={undo.onUndo}>
+                {undo.label}
+              </AppInlineButton>
+            </>
+          ) : null}
+        </span>
+      </div>
+    </AppFold>
   );
 }

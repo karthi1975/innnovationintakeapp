@@ -72,12 +72,12 @@ Moment 11 is the one memorable moment. It shows the real domains of that request
 
 ## How it is built
 
-- **No new library.** Fluent's own motion parts (`createPresenceComponent`, `Collapse`, `Fade`) for things that open in place. React's `<ViewTransition>` (React 19.3) for moments 1 and 2. React Router's own `viewTransition` option is deprecated and is not used.
+- **No new library.** Fluent's own motion parts (`createPresenceComponent`, `Collapse`, `Fade`) for things that open in place. React's `<ViewTransition>` (React 19.3) for moment 1. Moment 2 slides the real row with `transform`, because a button inside a row could not be pressed while a view transition held it (measured in Chrome). React Router's own `viewTransition` option is deprecated and is not used.
 - **One place for times and curves:** `frontend/src/theme/motion.ts`. No other file has a time or a curve. Coming in slows down at the end, leaving is shorter.
 - **Only the title travels.** The rest of the page has no transition of its own. While it runs, clicks still work.
 - **One name, one element.** Two elements with the same transition name at once is an error. The name comes from the request's id and is given only to the row that was pressed.
 - **The title is there at once.** It comes from the list already read, never from the address or browser storage. If it is not known yet, the page simply opens.
-- **Data that arrives** updates without a transition. Only a person's own action starts one.
+- **Data that arrives** updates without a transition. Only a person's own action starts one. A second press during a movement applies at once and starts no second one.
 - **Reduced motion:** nothing travels, slides or draws. Changes are immediate. One test turns it on and finds no running animation on any page.
 - **Old browsers** get the change without the movement.
 - Movement uses only `transform` and `opacity`, except a fold's height and an edge's colour.
