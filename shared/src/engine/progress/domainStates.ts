@@ -14,10 +14,10 @@ export interface DomainState {
 }
 
 /**
- * The door-requirement states that mean the domain has saved an answer to its questions. This is the rule the requester's own list uses
- * today (`started` in `frontend/src/components/submission/domainProgress.ts`, line 63), written once here.
+ * Whether one door requirement means somebody has worked on it: it is in progress, or it is complete and something was saved. A requirement
+ * that is complete only because every question is optional, with nothing saved, is not work. The one rule for staff and requester alike.
  */
-export const WORKING_STATES: ReadonlySet<RequirementState> = new Set<RequirementState>(['inProgress', 'complete']);
+export const isWorking = (i: { state: RequirementState; touched?: boolean | undefined }): boolean => i.state === 'inProgress' || (i.state === 'complete' && i.touched === true);
 
 export interface DomainStatesInput {
   /** The IT domains on the request now, in the order to show them. A domain not listed (removed) is left out, whatever is stored for it. */
@@ -27,7 +27,7 @@ export interface DomainStatesInput {
   /** What the sign-off hash of a domain is on the answers now. Without it a sign-off is never `again` by itself. */
   currentHash?: ((domain: DomainId) => string | undefined) | undefined;
   /** The state of each door requirement, per domain. Absent for a type with no domain questions: `working` is then never shown. */
-  items?: readonly { domain: DomainId; state: RequirementState }[] | undefined;
+  items?: readonly { domain: DomainId; state: RequirementState; touched?: boolean | undefined }[] | undefined;
   /** Used as `since` for a domain with no review yet (when the domains were asked). */
   since: string;
 }
@@ -42,7 +42,7 @@ export function domainStates(input: DomainStatesInput): DomainState[] {
       const changed = review.answersHash !== undefined && now !== undefined && review.answersHash !== now;
       return { domain, label, state: changed ? 'again' : 'signedOff', since: review.signedOffAt ?? since };
     }
-    const working = (input.items ?? []).some((i) => i.domain === domain && WORKING_STATES.has(i.state));
+    const working = (input.items ?? []).some((i) => i.domain === domain && isWorking(i));
     return { domain, label, state: working ? 'working' : 'waiting', since };
   });
 }

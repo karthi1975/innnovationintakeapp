@@ -88,6 +88,8 @@ interface Progressed {
   complete: boolean;
   /** Not complete, and something has been done. */
   started: boolean;
+  /** Something was saved, whether or not it is complete. */
+  touched: boolean;
   outOfDate: boolean;
 }
 
@@ -96,15 +98,15 @@ function progressOf(c: Ctx, r: DoorRequirement, opts: StateOptions): Progressed 
   switch (r.kind) {
     case 'questions': {
       const complete = viewIsComplete(c, r.viewId);
-      return { complete, started: !complete && viewStarted(c, r.viewId), outOfDate: false };
+      return { complete, started: !complete && viewStarted(c, r.viewId), touched: viewStarted(c, r.viewId), outOfDate: false };
     }
     case 'producedDocument': {
       const snap = latestSnapshot(c.doors.snapshots, r.id);
-      if (!snap) return { complete: false, started: false, outOfDate: false };
+      if (!snap) return { complete: false, started: false, touched: false, outOfDate: false };
       const committed = opts.committed ?? c.stored;
       const current = documentSourceHash(c.def, committed, opts.extras ?? defaultExtras(c.sub), r.template);
       const same = snap.sourceHash === current;
-      return { complete: same, started: !same, outOfDate: !same };
+      return { complete: same, started: !same, touched: true, outOfDate: !same };
     }
     case 'requiredDocument': {
       const tagged = c.doors.taggedAttachments.filter((a) => a.documentKindId === r.documentKindId);
@@ -113,13 +115,13 @@ function progressOf(c: Ctx, r: DoorRequirement, opts: StateOptions): Progressed 
       const resultOk = r.resultViewId === undefined || viewIsComplete(c, r.resultViewId);
       const complete = enough && resultOk;
       const started = tagged.length > 0 || prog?.recordedElsewhere !== undefined || (r.resultViewId !== undefined && viewStarted(c, r.resultViewId));
-      return { complete, started: !complete && started, outOfDate: false };
+      return { complete, started: !complete && started, touched: started, outOfDate: false };
     }
     case 'externalForm': {
       const ef = prog?.externalForm;
-      if (!ef) return { complete: false, started: false, outOfDate: false };
+      if (!ef) return { complete: false, started: false, touched: false, outOfDate: false };
       const complete = r.completeStatusIds.includes(ef.statusId);
-      return { complete, started: !complete && ef.statusId !== r.statusOptions[0]?.id, outOfDate: false };
+      return { complete, started: !complete && ef.statusId !== r.statusOptions[0]?.id, touched: true, outOfDate: false };
     }
   }
 }
@@ -127,8 +129,8 @@ function progressOf(c: Ctx, r: DoorRequirement, opts: StateOptions): Progressed 
 function statusIn(c: Ctx, r: DoorRequirement, opts: StateOptions): RequirementStatus {
   const base = { requirementId: r.id, domain: r.domain };
   const a = applicabilityIn(c, r);
-  if (a === 'inactive') return { ...base, state: 'inactive', applicable: false, complete: false, satisfied: false, reason: 'Not in use.' };
-  if (a === 'notApplicable') return { ...base, state: 'notApplicable', applicable: false, complete: false, satisfied: false, reason: 'Not needed for this request.' };
+  if (a === 'inactive') return { ...base, state: 'inactive', applicable: false, complete: false, satisfied: false, reason: 'Not in use.', touched: false };
+  if (a === 'notApplicable') return { ...base, state: 'notApplicable', applicable: false, complete: false, satisfied: false, reason: 'Not needed for this request.', touched: false };
   const p = progressOf(c, r, opts);
   const prog = c.doors.progress.find((x) => x.requirementId === r.id);
   const mk = (state: RequirementState, reason: string): RequirementStatus => ({
@@ -138,6 +140,7 @@ function statusIn(c: Ctx, r: DoorRequirement, opts: StateOptions): RequirementSt
     complete: p.complete,
     satisfied: p.complete || prog?.waiver !== undefined,
     reason,
+    touched: p.touched,
   });
   if (prog?.waiver !== undefined) return mk('waived', `Waived: ${prog.waiver.reason}`);
   if (a === 'mayApply') {

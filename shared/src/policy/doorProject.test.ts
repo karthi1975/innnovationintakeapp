@@ -37,6 +37,19 @@ describe('Submitter projection of door work follows submitterSees', () => {
     expect(text(v)).not.toMatch(/SHOW-COMMITTED|HIDE-/);
   });
 
+  it('a complete item with nothing saved says so (nothingSaved), and one with something saved does not', () => {
+    const base = mkDef([secQuestions({ submitterSees: 'status' })]);
+    const optional = { ...base, questions: base.questions.map((q) => (q.scope === 'door' ? { ...q, required: false } : q)) };
+    const view = (doors: DoorsInput) => {
+      const r = projectForSubmitter(optional, owner, { submission: inReview(false), history: [], attachments: [], doors });
+      if (!r.ok) throw new Error(r.reasons.join());
+      return r.view.doors?.[0];
+    };
+    expect(view(mkDoors({}, {}))).toMatchObject({ state: 'complete', nothingSaved: true });
+    expect(view(staffTyped())).toMatchObject({ state: 'complete' });
+    expect(view(staffTyped())).not.toHaveProperty('nothingSaved');
+  });
+
   it('statusAndContent: committed values only, never a staff working value', () => {
     const v = project([secQuestions({ submitterSees: 'statusAndContent', responsible: ['ba'] })], committed());
     expect(v.doors?.[0]?.content).toEqual({ answers: { 'door.sec': 'SHOW-COMMITTED-VALUE' } });

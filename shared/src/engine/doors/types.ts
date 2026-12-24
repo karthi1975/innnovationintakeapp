@@ -104,6 +104,8 @@ export interface RequirementStatus {
   satisfied: boolean;
   /** Plain words for the state, e.g. "Opens at In domain review". Empty when none is needed. */
   reason: string;
+  /** Somebody saved something for it (an answer, a file, a recorded result, an issued document). A requirement can be `complete` with nothing saved when every question is optional. */
+  touched: boolean;
 }
 
 export interface StateOptions {

@@ -50,6 +50,15 @@ describe('AppDomainProgress: one list of IT domains', () => {
     expect(screen.queryByText('Data questions')).toBeNull();
   });
 
+  it('does not say Working on it for a complete item with nothing saved (every question optional)', () => {
+    const item = { requirementId: 'data.q', domain: 'data', label: 'Data questions', state: 'complete' as const, reason: '' };
+    const { unmount } = render(<AppDomainProgress routing={routing} reviews={[]} items={[{ ...item, nothingSaved: true }]} />);
+    expect(screen.queryByText('Working on it')).toBeNull();
+    unmount();
+    render(<AppDomainProgress routing={routing} reviews={[]} items={[item]} />);
+    expect(screen.getByText('Working on it')).toBeInTheDocument();
+  });
+
   it('names each domain once; domains that are not involved wait in a closed disclosure with their reason', () => {
     render(<AppDomainProgress routing={routing} reviews={[]} />);
     expect(screen.getAllByText('Data')).toHaveLength(1);

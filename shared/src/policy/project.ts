@@ -62,6 +62,8 @@ export interface SubmitterDoorItem {
   domain: DomainId;
   label: string;
   state: RequirementState;
+  /** Set only on a `complete` item with nothing saved (every question optional and untouched): that is not work yet. Absent otherwise. */
+  nothingSaved?: true;
   /** Plain words for the state; empty when none is needed. */
   reason: string;
   /** `statusAndContent` only, and only committed values. */
@@ -441,7 +443,7 @@ function projectDoors(def: ProjectionDef, sub: WorkflowSubmission, input: Projec
     if (sees === 'nothing') continue;
     const st = states.find((x) => x.requirementId === r.id);
     if (!st || st.state === 'inactive' || st.state === 'notApplicable') continue;
-    const item: SubmitterDoorItem = { requirementId: r.id, domain: r.domain, label: r.label, state: st.state, reason: submitterStateReason(st.state, st.reason, sees) };
+    const item: SubmitterDoorItem = { requirementId: r.id, domain: r.domain, label: r.label, state: st.state, ...(st.state === 'complete' && !st.touched ? { nothingSaved: true as const } : {}), reason: submitterStateReason(st.state, st.reason, sees) };
     if (sees === 'statusAndContent') {
       const content: NonNullable<SubmitterDoorItem['content']> = {};
       const own = r.settings.responsible?.length === 1 && r.settings.responsible[0] === 'submitter';

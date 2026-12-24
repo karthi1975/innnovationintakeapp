@@ -74,7 +74,7 @@ export function domainStatesFor(def: Definition, ws: WorkflowSubmission, doors: 
     domains: routed.map((r) => ({ domain: r.domain, label: r.domainLabel })),
     reviews: ws.domainReviews.map((r) => ({ domain: r.domain, status: r.status, openedAt: r.openedAt, signedOffAt: r.signedOffAt, answersHash: r.answersHash })),
     currentHash: (domain) => signOffHash(def, ws, domain, doors),
-    items: doors === undefined ? undefined : requirementStates(def, ws, doors).map((s) => ({ domain: s.domain, state: s.state })),
+    items: doors === undefined ? undefined : requirementStates(def, ws, doors).map((s) => ({ domain: s.domain, state: s.state, touched: s.touched })),
     since: ws.stageEnteredAt,
   });
   if (!staff) return states;

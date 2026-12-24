@@ -127,6 +127,16 @@ describe('requirementStates: questions', () => {
     expect(stateOf(d2, sub(), emptyDoors({}, { 'door.scope': 'x' }), 'security.edw')).toBe('inProgress');
     expect(stateOf(d, sub(), emptyDoors({}, { 'door.scope': 'x' }), 'security.edw')).toBe('complete');
   });
+  it('touched says whether anything was saved, so a requirement complete only because every question is optional is not touched', () => {
+    const optional = mkDef([{ ...edw, viewId: 'door.opt' } as DoorRequirement]);
+    optional.questions.push(dq('door.o', 'longText', { required: false }));
+    optional.views.push(view('door.opt', ['door.o']));
+    const untouched = requirementStates(optional, sub(), emptyDoors())[0]!;
+    expect(untouched).toMatchObject({ state: 'complete', touched: false });
+    expect(requirementStates(optional, sub(), emptyDoors({}, { 'door.o': 'x' }))[0]).toMatchObject({ state: 'complete', touched: true });
+    expect(requirementStates(d, sub(), emptyDoors())[0]!.touched).toBe(false);
+    expect(requirementStates(d, sub(), emptyDoors({}, { 'door.scope': 'x' }))[0]!.touched).toBe(true);
+  });
   it('notOpenYet names the stage; complete beats it', () => {
     const s = sub({ stage: 'assessment' });
     const st = requirementStates(d, s, emptyDoors())[0]!;

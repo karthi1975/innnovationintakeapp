@@ -1,6 +1,6 @@
 // S1 (ARCH-all-screens ADR-S2): one shape of progress for every screen. Pure: no access rule lives here.
 import { describe, expect, it } from 'vitest';
-import { domainStates, domainStatesSentence, WORKING_STATES } from './domainStates.ts';
+import { domainStates, domainStatesSentence, isWorking } from './domainStates.ts';
 
 const A = '2026-12-01T09:00:00.000Z';
 const B = '2026-12-02T09:00:00.000Z';
@@ -25,13 +25,19 @@ describe('domainStates', () => {
     expect(domainStates({ ...base, reviews: [{ domain: 'legal', status: 'awaiting', openedAt: B }] }).find((s) => s.domain === 'legal')).toMatchObject({ state: 'waiting', since: B });
   });
 
-  it('is working only when a domain answer is saved (in progress or complete), the rule the requester sees today', () => {
+  it('is working only when somebody saved something: in progress, or complete with something saved', () => {
     const reviews = [{ domain: 'security', status: 'awaiting' as const, openedAt: A }];
-    const state = (s: string) => domainStates({ ...base, reviews, items: [{ domain: 'security', state: s as never }] }).find((x) => x.domain === 'security')!.state;
+    const state = (s: string, touched?: boolean) =>
+      domainStates({ ...base, reviews, items: [{ domain: 'security', state: s as never, ...(touched === undefined ? {} : { touched }) }] }).find((x) => x.domain === 'security')!.state;
     expect(state('inProgress')).toBe('working');
-    expect(state('complete')).toBe('working');
-    for (const s of ['notStarted', 'mayApply', 'notOpenYet', 'outOfDate', 'waived', 'inactive', 'notApplicable']) expect(state(s), s).toBe('waiting');
-    expect([...WORKING_STATES].sort()).toEqual(['complete', 'inProgress']);
+    expect(state('complete', true)).toBe('working');
+    // Complete only because every question is optional and nothing was saved: nobody has worked on it.
+    expect(state('complete', false)).toBe('waiting');
+    expect(state('complete')).toBe('waiting');
+    for (const s of ['notStarted', 'mayApply', 'notOpenYet', 'outOfDate', 'waived', 'inactive', 'notApplicable']) expect(state(s, true), s).toBe('waiting');
+    expect(isWorking({ state: 'inProgress' })).toBe(true);
+    expect(isWorking({ state: 'complete', touched: true })).toBe(true);
+    expect(isWorking({ state: 'complete', touched: false })).toBe(false);
   });
 
   it('a type with no domain questions never shows working', () => {
