@@ -32,7 +32,12 @@ const recordDecision = { transitionId: 'recordDecision', label: 'Record decision
 /** A door-scope question and a view of only door questions, as the IT request has for each domain. */
 function addDoorView(): void {
   fake.definition.questions.push({ id: 'door.q1', sectionId: 'basics', label: 'A domain question', type: 'longText', required: false, scope: 'door' } as never);
-  fake.definition.views.push({ id: 'door.data', title: 'Data questions', questionIds: ['door.q1'], layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: [], density: 'compact', aiEntry: 'none' } } as never);
+  fake.definition.views.push({
+    id: 'door.data',
+    title: 'Data questions',
+    questionIds: ['door.q1'],
+    layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: [], density: 'compact', aiEntry: 'none' },
+  } as never);
 }
 
 const open = async (partial: Partial<FakeRecord>) => {
@@ -46,9 +51,31 @@ const open = async (partial: Partial<FakeRecord>) => {
 function addGovernanceStage(): void {
   const d = fake.definition;
   d.questions.push({ id: 'gov.outcome', sectionId: 'basics', label: 'What is the decision outcome?', type: 'longText', groups: [], required: true } as never);
-  d.views.push({ id: 'decision', title: 'Decision', questionIds: ['gov.outcome'], layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: [], density: 'compact', aiEntry: 'none' } } as never);
-  d.workflow.stages.push({ id: 'governance', label: 'With governance', kind: 'active', owner: 'ba', whatHappensNext: '', queue: true, signOffOpen: true, editable: [{ viewId: 'decision', roles: ['ba', 'admin'] }] } as never);
-  d.workflow.transitions.push({ id: 'recordDecision', label: 'Record decision', from: ['governance'], to: 'decided', roles: ['ba', 'admin'], requires: [{ viewComplete: 'decision' }], reason: 'none' } as never);
+  d.views.push({
+    id: 'decision',
+    title: 'Decision',
+    questionIds: ['gov.outcome'],
+    layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: [], density: 'compact', aiEntry: 'none' },
+  } as never);
+  d.workflow.stages.push({
+    id: 'governance',
+    label: 'With governance',
+    kind: 'active',
+    owner: 'ba',
+    whatHappensNext: '',
+    queue: true,
+    signOffOpen: true,
+    editable: [{ viewId: 'decision', roles: ['ba', 'admin'] }],
+  } as never);
+  d.workflow.transitions.push({
+    id: 'recordDecision',
+    label: 'Record decision',
+    from: ['governance'],
+    to: 'decided',
+    roles: ['ba', 'admin'],
+    requires: [{ viewComplete: 'decision' }],
+    reason: 'none',
+  } as never);
 }
 
 describe('With governance: the decision is recorded on its own page (Part 5)', () => {
@@ -182,7 +209,12 @@ describe('who may see and do these things', () => {
     for (const roles of [['submitter'], ['submitter', 'domain:data']]) {
       const persona = roles.join('-');
       fake.me = { ...fake.me, roles };
-      fake.add({ id: `p-${persona}`, stage: 'domainReview', extraActions: [toGovernance], keptChecks: [{ questionId: 'fit.data', questionLabel: 'Q', answerLabel: 'No', phrase: 'p', domains: [{ id: 'data', label: 'Data' }] }] });
+      fake.add({
+        id: `p-${persona}`,
+        stage: 'domainReview',
+        extraActions: [toGovernance],
+        keptChecks: [{ questionId: 'fit.data', questionLabel: 'Q', answerLabel: 'No', phrase: 'p', domains: [{ id: 'data', label: 'Data' }] }],
+      });
       const { unmount } = renderApp(`/submissions/p-${persona}/workspace`, {});
       await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
       await new Promise((r) => setTimeout(r, 50));

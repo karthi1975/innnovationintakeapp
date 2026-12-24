@@ -1,5 +1,5 @@
 import type { AnswerValue, Question } from '@intake/shared/definitions/types';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -125,12 +125,55 @@ function Page({ onOther }: { onOther?: () => void }) {
       <AppDetailsCorner hint="2 similar requests">
         <h3>Similar requests</h3>
         <p>Request A</p>
-        <button type="button" onClick={onOther}>Export PDF</button>
+        <button type="button" onClick={onOther}>
+          Export PDF
+        </button>
       </AppDetailsCorner>
       <button type="button">After</button>
     </div>
   );
 }
+
+describe('AppAnswerList pairs and the toggle slot (the coordinator page)', () => {
+  const YES = q('q.yes', 'Is it hosted by the University?', 'Hosted');
+  const answers = { ...ANSWERS, 'q.yes': 'Yes' };
+
+  it('with `pairs`, a short answer sits beside its question and a long one stays under it', () => {
+    render(<AppAnswerList questions={[PROBLEM, YES]} answers={answers} pairs />);
+    expect(screen.getByText('Yes').closest('div')).toHaveAttribute('data-pair', 'true');
+    expect(screen.getByText(ANSWERS['q.problem'] as string).closest('div')).not.toHaveAttribute('data-pair');
+  });
+
+  it('without `pairs`, nothing is a pair (as before)', () => {
+    render(<AppAnswerList questions={[PROBLEM, YES]} answers={answers} />);
+    expect(screen.getByText('Yes').closest('div')).not.toHaveAttribute('data-pair');
+  });
+
+  it('`toggleSlot`: the button is drawn in the slot the page gives, not above the list', async () => {
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    render(<AppRequestPane groups={GROUPS} answers={ANSWERS} heading="The request" toggleSlot={slot} />);
+    expect(within(slot).getByRole('button', { name: 'Show full questions' })).toBeInTheDocument();
+    slot.remove();
+  });
+});
+
+describe('AppDetailsCorner: quiet, with a mark', () => {
+  it('the name still starts with "Details"; the mark is said in words and only drawn when asked for', () => {
+    const { unmount } = renderWithProviders(
+      <AppDetailsCorner quiet mark>
+        x
+      </AppDetailsCorner>,
+    );
+    const button = screen.getByRole('button', { name: /^Details/ });
+    expect(button.textContent).toMatch(/Details, worth a look/);
+    expect(button.dataset['variant']).toBe('ghost');
+    expect(button.querySelector('svg')).not.toBeNull();
+    unmount();
+    renderWithProviders(<AppDetailsCorner>x</AppDetailsCorner>);
+    expect(screen.getByRole('button', { name: 'Details' }).querySelector('svg')).toBeNull();
+  });
+});
 
 describe('AppDetailsCorner: closed by what is inside it', () => {
   it('a function as children gets `close(then)`: the box goes first, then `then` runs, and nothing is open by then', async () => {
@@ -139,7 +182,14 @@ describe('AppDetailsCorner: closed by what is inside it', () => {
     renderWithProviders(
       <AppDetailsCorner>
         {({ close }) => (
-          <button type="button" onClick={() => close(() => { seen = document.querySelector('[role="dialog"]') !== null; })}>
+          <button
+            type="button"
+            onClick={() =>
+              close(() => {
+                seen = document.querySelector('[role="dialog"]') !== null;
+              })
+            }
+          >
             Move away
           </button>
         )}

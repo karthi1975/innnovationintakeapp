@@ -14,6 +14,7 @@ const event = (id: string, action: string, over: Record<string, unknown> = {}) =
   visibility: 'all',
   ...over,
 });
+const WORDS = { stageLabel: (id: string) => (id === 'assessment' ? 'Being assessed' : id), domainLabel: (id: string) => id };
 afterEach(() => vi.restoreAllMocks());
 
 describe('StaffHistory: who did what, when', () => {
@@ -23,16 +24,19 @@ describe('StaffHistory: who did what, when', () => {
       total: 2,
       items: [event('1', 'submit'), event('2', 'transition', { toStage: 'assessment', reason: 'Looks complete.' })],
     } as never);
-    renderWithProviders(<StaffHistory id="r1" />);
+    renderWithProviders(<StaffHistory id="r1" words={WORDS} />);
     const items = await screen.findAllByRole('listitem');
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent('Bea Lin');
+    expect(items[0]).toHaveTextContent('Submit');
+    expect(items[1]).toHaveTextContent('Moved to Being assessed');
+    expect(items[1]).not.toHaveTextContent('transition');
     expect(items[1]).toHaveTextContent('Looks complete.');
   });
 
   it('says when nothing has happened, and says so plainly when the read fails', async () => {
     vi.spyOn(submissionService, 'history').mockResolvedValue({ audience: 'staff', total: 0, items: [] } as never);
-    renderWithProviders(<StaffHistory id="r1" />);
+    renderWithProviders(<StaffHistory id="r1" words={WORDS} />);
     expect(await screen.findByText('Nothing has happened yet.')).toBeInTheDocument();
   });
 });

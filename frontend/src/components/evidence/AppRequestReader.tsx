@@ -52,6 +52,8 @@ export interface AppRequestReaderProps {
   empty?: string | undefined;
   /** Opt in: short question names (see `AppAnswerList`). Absent: the full questions, as always. */
   short?: boolean | undefined;
+  /** Opt in: short answers sit beside their question (see `AppAnswerList`). */
+  pairs?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
@@ -63,7 +65,7 @@ const useStyles = makeStyles({
 /** Delay before the line is set, so a line equal to the last one is still announced. */
 const ANNOUNCE_DELAY_MS = 30;
 
-export function AppRequestReader({ groups, answers, titleFor, heading, empty = 'Nothing has been answered yet.', short }: AppRequestReaderProps) {
+export function AppRequestReader({ groups, answers, titleFor, heading, empty = 'Nothing has been answered yet.', short, pairs }: AppRequestReaderProps) {
   const styles = useStyles();
   const twoPanes = useMediaQuery(mediaQuery.desk);
   const evidence = useEvidence();
@@ -113,9 +115,7 @@ export function AppRequestReader({ groups, answers, titleFor, heading, empty = '
     };
   }, [active]);
 
-  const shown = groups
-    .map((g) => ({ group: g, count: g.questions.filter((q) => isAnswered(answers[q.id])).length }))
-    .filter((g) => g.count > 0);
+  const shown = groups.map((g) => ({ group: g, count: g.questions.filter((q) => isAnswered(answers[q.id])).length })).filter((g) => g.count > 0);
   const single = shown.length === 1 && heading !== undefined && (titleFor ?? ((t: string) => t))((shown[0] as (typeof shown)[number]).group.title) === heading;
 
   return (
@@ -130,7 +130,13 @@ export function AppRequestReader({ groups, answers, titleFor, heading, empty = '
           bare={twoPanes && single}
           defaultOpen={twoPanes}
         >
-          <AppAnswerList questions={group.questions} answers={answers} short={short} marked={marked !== null && group.questions.some((q) => q.id === marked.questionId) ? marked : null} />
+          <AppAnswerList
+            questions={group.questions}
+            answers={answers}
+            short={short}
+            pairs={pairs}
+            marked={marked !== null && group.questions.some((q) => q.id === marked.questionId) ? marked : null}
+          />
         </AppDisclosure>
       ))}
       <p ref={liveRef} className={styles.live} role="status" aria-live="polite" />

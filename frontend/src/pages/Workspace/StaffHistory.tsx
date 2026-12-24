@@ -8,6 +8,7 @@ import { AppDetailsSection } from '../../components/request/index.ts';
 import { formatWhen } from '../../components/submission/index.ts';
 import { HISTORY_PAGE_SIZE, useSubmissionHistory } from '../../hooks/queries/useSubmissions.ts';
 import { useCursorPages } from '../../hooks/useCursorPages.ts';
+import { historyWords, type HistoryWordsContext } from './historyWords.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 
@@ -18,10 +19,7 @@ const useStyles = makeStyles({
   value: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
 });
 
-/** The action in words: "submit" and "transition" are the server's names, not what a person would say. */
-const words = (action: string, toStage?: string): string => (toStage ? `Moved to ${toStage}` : action.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase()));
-
-export function StaffHistory({ id }: { id: string }) {
+export function StaffHistory({ id, words }: { id: string; words: HistoryWordsContext }) {
   const styles = useStyles();
   const pages = useCursorPages();
   const history = useSubmissionHistory(id, pages.cursor, true);
@@ -45,7 +43,7 @@ export function StaffHistory({ id }: { id: string }) {
         <ol className={styles.list}>
           {data.items.map((h) => (
             <li key={h.id} className={styles.row}>
-              <span>{words(h.action, h.toStage)}</span>
+              <span>{historyWords(h, words)}</span>
               <span className={styles.small}>{`${formatWhen(h.at)} · ${h.actor.name}`}</span>
               {h.reason ? <span className={styles.value}>{`“${h.reason}”`}</span> : null}
             </li>

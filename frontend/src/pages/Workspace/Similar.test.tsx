@@ -55,14 +55,15 @@ describe('the Similar requests panel on the coordinator workspace', () => {
     similar.refuse = { code: 'FORBIDDEN' };
     await open();
     await openDetails();
-    await waitFor(() => expect(similar.reads()).toHaveLength(1));
+    // The page reads once at load for the mark on "Details"; opening the box reads again.
+    await waitFor(() => expect(similar.reads().length).toBeGreaterThanOrEqual(1));
     expect(screen.queryByRole('region', { name: 'Similar requests' })).toBeNull();
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
   });
 
   it('keeps the page working when the panel is unavailable', async () => {
     allow();
-    similar.failNextRead = true;
+    similar.failReads = true;
     await open();
     await openDetails();
     expect(await screen.findByText('Similar requests could not be loaded.')).toBeInTheDocument();

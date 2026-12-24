@@ -28,7 +28,6 @@ export type Problem = { kind: 'changed' } | { kind: 'error'; title: string; text
 export type OpenStep = { kind: 'none' } | { kind: 'routing'; step: RoutingStep } | { kind: 'foot'; key: string };
 const NONE: OpenStep = { kind: 'none' };
 
-
 export interface DeskInput {
   submission: StaffSubmissionResponse;
   view: WorkspaceView;

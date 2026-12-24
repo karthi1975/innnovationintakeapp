@@ -69,11 +69,7 @@ function WorkspaceFor({ id }: { id: string }) {
   const [reloads, setReloads] = useState(0);
   const [lastStep, setLastStep] = useState<string | null>(null);
 
-  const reads = judgeReads([
-    { what: 'this request', query: submission },
-    { what: 'this request', query: view },
-    ...(staff ? [{ what: 'the questions', query: definition }] : []),
-  ]);
+  const reads = judgeReads([{ what: 'this request', query: submission }, { what: 'this request', query: view }, ...(staff ? [{ what: 'the questions', query: definition }] : [])]);
   if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
   if (reads.state === 'failed') return <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
   if (reads.state === 'loading') return <Loading id={id} />;

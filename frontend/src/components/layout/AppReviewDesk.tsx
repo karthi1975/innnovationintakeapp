@@ -3,7 +3,7 @@
  * column. It owns no data and no state.
  *
  *   From 1024 x 660: the request (2/5) and the work (3/5) each scroll on their own, and the sign-off area is fixed under the work pane,
- *   at most 40% of the window tall, scrolling inside itself beyond that. The page is as tall as the window under the header.
+ *   at most 30% of the window tall, scrolling inside itself beyond that. The page is as tall as the window under the header.
  *   Smaller, or zoomed: one column in this order: request, work, sign-off. Nothing scrolls inside anything and nothing is fixed.
  *
  * It is built on `AppTwoPane`, which draws the same React tree in both layouts (only CSS and tab stops change), so a box that someone
@@ -42,6 +42,8 @@ export interface AppReviewDeskProps {
   workHeadingUnseen?: boolean;
   /** Opt in: the request pane's heading is not seen (a list whose page title already says it) and stays the region's name. */
   startHeadingUnseen?: boolean;
+  /** Opt in: a small thing at the right end of the request pane's heading. */
+  requestAside?: ReactNode;
 }
 
 const useStyles = makeStyles({
@@ -51,11 +53,39 @@ const useStyles = makeStyles({
   frameFill: { [media.desk]: { height: 'auto', flex: '1 1 auto', minHeight: 0 } },
 });
 
-export function AppReviewDesk({ requestHeading, requestBody, workHeading, workBody, signOff, fill = false, sheet = false, workHeadingUnseen = false, startHeadingUnseen = false, split, startFooter }: AppReviewDeskProps) {
+export function AppReviewDesk({
+  requestHeading,
+  requestBody,
+  workHeading,
+  workBody,
+  signOff,
+  fill = false,
+  sheet = false,
+  workHeadingUnseen = false,
+  startHeadingUnseen = false,
+  split,
+  startFooter,
+  requestAside,
+}: AppReviewDeskProps) {
   const styles = useStyles();
   return (
     <div className={mergeClasses(styles.frame, fill && styles.frameFill)}>
-      <AppTwoPane tall keepPlace capEndFooter sheet={sheet} endHeadingUnseen={workHeadingUnseen} startHeadingUnseen={startHeadingUnseen} {...(split !== undefined ? { split } : {})} {...(startFooter !== undefined ? { startFooter } : {})} startHeading={requestHeading} startBody={requestBody} endHeading={workHeading} endBody={workBody} endFooter={signOff} />
+      <AppTwoPane
+        tall
+        keepPlace
+        capEndFooter
+        sheet={sheet}
+        endHeadingUnseen={workHeadingUnseen}
+        startHeadingUnseen={startHeadingUnseen}
+        {...(split !== undefined ? { split } : {})}
+        {...(startFooter !== undefined ? { startFooter } : {})}
+        {...(requestAside !== undefined ? { startAside: requestAside } : {})}
+        startHeading={requestHeading}
+        startBody={requestBody}
+        endHeading={workHeading}
+        endBody={workBody}
+        endFooter={signOff}
+      />
     </div>
   );
 }

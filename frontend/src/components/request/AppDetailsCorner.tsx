@@ -17,6 +17,7 @@ import { useCallback, useState, type ReactNode, type Ref } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { AppButton } from '../common/AppButton.tsx';
+import { MARK } from '../progress/AppStateMark.tsx';
 import { AppDialog } from '../common/AppDialog.tsx';
 
 /** What a function given as children may do: shut the box, and run something once it is gone (a dialog that must not open over this one). */
@@ -31,6 +32,10 @@ export interface AppDetailsCornerProps {
   buttonRef?: Ref<HTMLButtonElement> | undefined;
   /** Short words after "Details" on the button ("2 similar requests"), so the person knows what is inside before opening. */
   hint?: string | undefined;
+  /** Opt in: a quiet button (no frame), as the approved pages have it. */
+  quiet?: boolean | undefined;
+  /** A mark beside "Details" when something inside wants a look (similar requests, for example). A screen reader hears ", worth a look". */
+  mark?: boolean | undefined;
   /** The button and the box's name. Default "Details". */
   label?: string | undefined;
 }
@@ -38,6 +43,7 @@ export interface AppDetailsCornerProps {
 const useStyles = makeStyles({
   hint: { ...textStyle.small, color: brand.slateGray, marginLeft: density.gap.inline },
   said: { ...visuallyHidden },
+  mark: { verticalAlign: 'middle', marginRight: density.gap.tight },
   content: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, minWidth: 0 },
   section: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, minWidth: 0 },
   sectionTitle: { ...textStyle.small, fontWeight: 600, color: brand.slateGray, margin: 0 },
@@ -54,7 +60,7 @@ export function AppDetailsSection({ title, children }: { title: string; children
   );
 }
 
-export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef }: AppDetailsCornerProps) {
+export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef, quiet = false, mark = false }: AppDetailsCornerProps) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const close = useCallback((then?: () => void) => {
@@ -70,8 +76,16 @@ export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef 
   }, []);
   return (
     <>
-      <AppButton {...(buttonRef === undefined ? {} : { ref: buttonRef as never })} variant="secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <AppButton {...(buttonRef === undefined ? {} : { ref: buttonRef as never })} variant={quiet ? 'ghost' : 'secondary'} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {mark ? (
+          <>
+            <svg aria-hidden="true" focusable="false" width={14} height={14} viewBox="0 0 14 14" className={styles.mark}>
+              <path d="M7 1l6 6-6 6-6-6z" fill="none" stroke={MARK.again} strokeWidth={2} />
+            </svg>{' '}
+          </>
+        ) : null}
         {label}
+        {mark ? <span className={styles.said}>, worth a look</span> : null}
         {hint === undefined ? null : (
           <>
             <span className={styles.said}>, </span>

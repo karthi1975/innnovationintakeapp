@@ -142,17 +142,20 @@ describe('order and shape', () => {
     expect(body).not.toContainElement(screen.getByRole('textbox', { name: 'Note' }));
   });
 
-  it('the sign-off area is fixed under the work pane, at most 40% of the window tall, and scrolls inside itself', () => {
+  it('the sign-off area is fixed under the work pane, at most 30% of the window tall (before its padding) (so the panes keep about half at 1024x660), and scrolls inside itself', () => {
     renderWithProviders(desk());
     const area = screen.getByRole('textbox', { name: 'Note' }).closest('[data-pane-footer]') as HTMLElement;
     expect(area).not.toBeNull();
-    expect(has(area, 'max-height', '40d?vh', DESK)).toBe(true);
+    expect(has(area, 'max-height', '30d?vh', DESK)).toBe(true);
     expect(has(area, 'overflow-y', 'auto', DESK)).toBe(true);
     expect(rulesFor(area).some((r) => !DESK.test(r.media) && /max-height|overflow/.test(r.css))).toBe(false);
   });
 
   it('passes axe in both layouts', async () => {
-    for (const [w, h] of [[1440, 900], [390, 800]] as const) {
+    for (const [w, h] of [
+      [1440, 900],
+      [390, 800],
+    ] as const) {
       window_(w, h);
       const { container, unmount } = renderWithProviders(desk());
       expect(await axe(container, noContrast)).toHaveNoViolations();
@@ -270,11 +273,19 @@ describe('quieter shells are opt-in and change no other page', () => {
   const borderOf = (el: Element) => rulesFor(el).some((r) => /border-top-width:\s*(var\(--strokeWidthThin\)|1px)/i.test(r.css) || /border-top-style:\s*solid/.test(r.css));
 
   it('AppPanel flat has no border and its aside follows the title; the default is unchanged', () => {
-    const { rerender, container } = render(<AppPanel title="Why Security was asked" aside={<span>Needed</span>}>text</AppPanel>);
+    const { rerender, container } = render(
+      <AppPanel title="Why Security was asked" aside={<span>Needed</span>}>
+        text
+      </AppPanel>,
+    );
     const plain = container.querySelector('section')!;
     expect(borderOf(plain)).toBe(true);
     expect(rulesFor(plain.firstElementChild!).some((r) => /justify-content:\s*space-between/.test(r.css))).toBe(true);
-    rerender(<AppPanel flat title="Why Security was asked" aside={<span>Needed</span>}>text</AppPanel>);
+    rerender(
+      <AppPanel flat title="Why Security was asked" aside={<span>Needed</span>}>
+        text
+      </AppPanel>,
+    );
     const flat = container.querySelector('section')!;
     expect(rulesFor(flat).some((r) => /border-top-width:\s*0/.test(r.css))).toBe(true);
     expect(rulesFor(flat.firstElementChild!).some((r) => /justify-content:\s*space-between/.test(r.css))).toBe(false);
@@ -283,9 +294,17 @@ describe('quieter shells are opt-in and change no other page', () => {
   it('AppDisclosure quiet has no border; bare is held open with its line hidden but still in the page', () => {
     const { container, rerender } = render(<AppDisclosure title="Work on Security">inside</AppDisclosure>);
     expect(rulesFor(container.querySelector('details')!).some((r) => /border-top-width:\s*0/.test(r.css))).toBe(false);
-    rerender(<AppDisclosure quiet title="Work on Security">inside</AppDisclosure>);
+    rerender(
+      <AppDisclosure quiet title="Work on Security">
+        inside
+      </AppDisclosure>,
+    );
     expect(rulesFor(container.querySelector('details')!).some((r) => /border-top-width:\s*0/.test(r.css))).toBe(true);
-    rerender(<AppDisclosure bare title="Work on Security">inside</AppDisclosure>);
+    rerender(
+      <AppDisclosure bare title="Work on Security">
+        inside
+      </AppDisclosure>,
+    );
     const d = container.querySelector('details')!;
     expect(d.open).toBe(true);
     const summary = d.querySelector('summary')!;

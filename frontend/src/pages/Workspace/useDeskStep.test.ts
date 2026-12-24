@@ -196,6 +196,8 @@ describe('deskStep: domain review', () => {
     );
     expect(s.available).toBe(false);
     expect(s.sentence).toBe('Waiting for Security and 2 others, 5 days.');
+    // The sentence says it; the server's nine "not signed off" reasons would only say it again.
+    expect(s.reasons).toEqual([]);
   });
 
   it('two domains, one day, and today', () => {

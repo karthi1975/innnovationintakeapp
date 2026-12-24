@@ -24,7 +24,18 @@ afterEach(() => {
 
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const notRouted = (domain: string, label: string): RoutingDomainRow =>
-  ({ domain, label, mode: 'computed', pass: 1, computed: 'notRouted', computedReason: `Not routed to ${label}: nothing in the answers points to it.`, routed: false, reason: `Not routed to ${label}: nothing in the answers points to it.`, missingFacts: [], factLabels: [] }) as RoutingDomainRow;
+  ({
+    domain,
+    label,
+    mode: 'computed',
+    pass: 1,
+    computed: 'notRouted',
+    computedReason: `Not routed to ${label}: nothing in the answers points to it.`,
+    routed: false,
+    reason: `Not routed to ${label}: nothing in the answers points to it.`,
+    missingFacts: [],
+    factLabels: [],
+  }) as RoutingDomainRow;
 /** Security and Project Management routed; Innovation decided by hand (not routed); Data, Legal and AI not routed. */
 const rows = (fakeApi: FakeWorkspaceApi): RoutingDomainRow[] => [
   ...fakeApi.sampleRows().map((r) => (r.domain === 'data' ? notRouted('data', 'Data') : r.domain === 'innovation' ? { ...r, routed: false, reason: 'You decided not to route it.' } : r)),
@@ -48,7 +59,12 @@ describe('the routing panel: one button and a short list instead of one button p
     expect(panel.queryAllByRole('button', { name: /^Add [A-Z][A-Za-z ]+…$/ }).filter((b) => b.textContent !== 'Add IT domains…')).toHaveLength(0);
     const list = panel.getByText('Not routed (4)').closest('details')!;
     expect(list).not.toHaveAttribute('open');
-    const expected: [string, string][] = [['Data', 'Not routed to Data: nothing in the answers points to it.'], ['Legal', 'Not routed to Legal: nothing in the answers points to it.'], ['AI', 'Not routed to AI: nothing in the answers points to it.'], ['Innovation', 'You decided not to route it.']];
+    const expected: [string, string][] = [
+      ['Data', 'Not routed to Data: nothing in the answers points to it.'],
+      ['Legal', 'Not routed to Legal: nothing in the answers points to it.'],
+      ['AI', 'Not routed to AI: nothing in the answers points to it.'],
+      ['Innovation', 'You decided not to route it.'],
+    ];
     for (const [name, why] of expected) {
       const item = within(list).getByText(name).closest('li')!;
       expect(within(item).getByText(why)).toBeInTheDocument();
@@ -121,7 +137,14 @@ describe('the routing panel: one button and a short list instead of one button p
 });
 
 describe('while the IT domains review the request: add only', () => {
-  const kept: KeptCheckView = { questionId: 'fit.data', questionLabel: 'Will it use non-public data in a new way?', answerLabel: 'No', phrase: 'patient', quote: 'Nurses cannot see patient schedules when they plan the day.', domains: [{ id: 'data', label: 'Data' }] };
+  const kept: KeptCheckView = {
+    questionId: 'fit.data',
+    questionLabel: 'Will it use non-public data in a new way?',
+    answerLabel: 'No',
+    phrase: 'patient',
+    quote: 'Nurses cannot see patient schedules when they plan the day.',
+    domains: [{ id: 'data', label: 'Data' }],
+  };
   const reviewing = { stage: 'domainReview', canChangeRouting: false, canAddRouting: true } satisfies Partial<FakeRecord>;
 
   it('shows "Add IT domains…" and no remove control, and says in words why', async () => {
@@ -161,7 +184,7 @@ describe('while the IT domains review the request: add only', () => {
     expect(await screen.findByText('Added Data. This check is closed.')).toBeInTheDocument();
   });
 
-  it('QA 2: Escape on the dialog opened from a kept check gives focus back to that check\'s button, not the panel\'s', async () => {
+  it("QA 2: Escape on the dialog opened from a kept check gives focus back to that check's button, not the panel's", async () => {
     const user = userEvent.setup();
     await open({ ...reviewing, keptChecks: [kept] });
     const check = screen.getByRole('region', { name: 'The answer and the text disagree' });

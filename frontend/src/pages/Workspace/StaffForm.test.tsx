@@ -80,12 +80,19 @@ describe('StaffForm: a stage with a form', () => {
 });
 
 describe('StaffForm: a stage nobody edits', () => {
-  it('says why there is no form; shows the views that have answers, folded; names the empty ones once', () => {
-    const q2 = definition.views.find((v) => v.id === 'round2');
+  it('draws nothing when nothing is in it: no empty card, no "No answers can be changed"', () => {
+    renderWithProviders(<Harness viewId={undefined} editable={[]} stored={{}} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Answers so far' })).toBeNull();
+    expect(screen.queryByText(/No answers can be changed/)).toBeNull();
+  });
+
+  it('with answers in it, says why there is no form, shows the views that have answers, folded, and names the empty ones once', () => {
     const stored: Record<string, AnswerValue> = {};
-    for (const id of (q2?.questionIds ?? []).slice(0, 1)) stored[id] = 'An answer.';
+    for (const q of definition.questions) if (q.scope !== 'door') stored[q.id] = 'An answer.';
     renderWithProviders(<Harness viewId={undefined} editable={[]} stored={stored} />);
     expect(screen.queryByText(/stay private to the team/)).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Answers so far' })).toBeInTheDocument();
     expect(screen.getByText('No answers can be changed while the request is in this stage.')).toBeInTheDocument();
   });
 });

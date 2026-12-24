@@ -75,7 +75,18 @@ const NOT_HERE: readonly string[] = ['toGovernance', 'recordDecision', 'submit',
 const join = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] as string}`);
 const sentenceOf = (text: string): string => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 
-const none = (over: Partial<DeskStep> = {}): DeskStep => ({ kind: 'none', action: null, available: false, sentence: null, records: null, reasons: [], needsBody: false, quiet: [], other: [], ...over });
+const none = (over: Partial<DeskStep> = {}): DeskStep => ({
+  kind: 'none',
+  action: null,
+  available: false,
+  sentence: null,
+  records: null,
+  reasons: [],
+  needsBody: false,
+  quiet: [],
+  other: [],
+  ...over,
+});
 
 export function deskStep(input: DeskStepInput): DeskStep {
   const { actions, view, now = new Date() } = input;
@@ -115,6 +126,7 @@ export function deskStep(input: DeskStepInput): DeskStep {
     } else if (id === 'toGovernance' && openDomains.length > 0) {
       const oldest = openDomains.reduce((a, b) => (Date.parse(a.since) <= Date.parse(b.since) ? a : b));
       sentence = `Waiting for ${openNames(openDomains)}, ${daysWords(oldest.since, now)}.`;
+      reasons.length = 0;
     } else if (!strong.allowed || strong.reasons.length > 0) {
       const [first, ...rest] = strong.reasons;
       sentence = first === undefined ? 'It cannot be taken yet.' : rest.length === 0 ? sentenceOf(first) : `${sentenceOf(first)} And ${rest.length} more.`;
@@ -138,7 +150,13 @@ export function deskStep(input: DeskStepInput): DeskStep {
   if (record) {
     // Unmet answers of the decision form are asked for on the governance page: they do not mean this person is blocked.
     const reasons = record.code === 'REQUIREMENT_UNMET' ? [] : [...record.reasons];
-    const sentence = openFlag ? `First, decide about ${openFlag.domainLabel}.` : !record.allowed && record.code !== 'REQUIREMENT_UNMET' ? (reasons[0] ? sentenceOf(reasons[0]) : 'It cannot be taken yet.') : null;
+    const sentence = openFlag
+      ? `First, decide about ${openFlag.domainLabel}.`
+      : !record.allowed && record.code !== 'REQUIREMENT_UNMET'
+        ? reasons[0]
+          ? sentenceOf(reasons[0])
+          : 'It cannot be taken yet.'
+        : null;
     return { kind: 'link', action: record, available: sentence === null, sentence, records: null, reasons, needsBody: false, ...common };
   }
 

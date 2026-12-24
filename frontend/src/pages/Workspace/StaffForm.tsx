@@ -21,7 +21,7 @@ import { useMemo } from 'react';
 import { AppButton, AppDisclosure } from '../../components/common/index.ts';
 import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
 import type { FormDefinition } from '../../components/renderer/types.ts';
-import { AppAnswerList, AppCarriedForward, AppPanel } from '../../components/reviewer/index.ts';
+import { AppAnswerList, AppCarriedForward } from '../../components/reviewer/index.ts';
 import { SaveProblems } from '../../components/submission/SaveProblems.tsx';
 import type { useAutosave } from '../../hooks/useAutosave.ts';
 import { brand } from '../../theme/colors.ts';
@@ -57,12 +57,33 @@ const useStyles = makeStyles({
   muted: { color: brand.slateGray },
   tabs: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, margin: 0, padding: 0, listStyleType: 'none' },
   note: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.section, rowGap: density.gap.tight },
+  heading: { ...textStyle.heading, margin: 0 },
   footer: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, ...textStyle.small, color: brand.slateGray },
 });
 
-export function StaffForm({ definition, answers, editable, viewId, onView, auto, carried, carriedBusy, onConfirmCarried, facts, phiWarning, isPrivate, visiblePending, markBusy, onMark, onTyped }: StaffFormProps) {
+export function StaffForm({
+  definition,
+  answers,
+  editable,
+  viewId,
+  onView,
+  auto,
+  carried,
+  carriedBusy,
+  onConfirmCarried,
+  facts,
+  phiWarning,
+  isPrivate,
+  visiblePending,
+  markBusy,
+  onMark,
+  onTyped,
+}: StaffFormProps) {
   const styles = useStyles();
-  const formDefinition = useMemo<FormDefinition>(() => ({ sections: definition.sections, questions: definition.questions, views: definition.views.map((v) => ({ ...v, contextViewIds: [] })) }), [definition]);
+  const formDefinition = useMemo<FormDefinition>(
+    () => ({ sections: definition.sections, questions: definition.questions, views: definition.views.map((v) => ({ ...v, contextViewIds: [] })) }),
+    [definition],
+  );
   const byId = useMemo(() => new Map(definition.questions.map((q) => [q.id, q] as const)), [definition.questions]);
   const activeView = definition.views.find((v) => v.id === viewId);
   const submitterViewId = definition.workflow.stages.find((s) => s.kind === 'draft')?.editable[0]?.viewId;
@@ -91,22 +112,19 @@ export function StaffForm({ definition, answers, editable, viewId, onView, auto,
     const hasAnswers = (v: { questionIds: readonly string[] }): boolean => questionsOf(v).some((q) => isAnswered(answers[q.id]));
     const filled = views.filter(hasAnswers);
     const empty = views.filter((v) => !hasAnswers(v));
+    // Nothing is said when nothing is in it: an empty card, or "No answers can be changed", tells the coordinator nothing here.
+    if (filled.length === 0) return null;
     return (
-      <div className={styles.root}>
-        {views.length > 0 ? (
-          <AppPanel title="Answers so far">
-            <span className={styles.muted}>No answers can be changed while the request is in this stage.</span>
-            {filled.map((v) => (
-              <AppDisclosure key={v.id} title={v.title}>
-                <AppAnswerList questions={questionsOf(v)} answers={answers} />
-              </AppDisclosure>
-            ))}
-            {empty.length > 0 ? <span className={styles.muted}>{`Nothing yet in: ${empty.map((v) => v.title).join(', ')}.`}</span> : null}
-          </AppPanel>
-        ) : (
-          <span className={styles.muted}>No answers can be changed while the request is in this stage.</span>
-        )}
-      </div>
+      <section className={styles.root} aria-label="Answers so far">
+        <h2 className={styles.heading}>Answers so far</h2>
+        <span className={styles.muted}>No answers can be changed while the request is in this stage.</span>
+        {filled.map((v) => (
+          <AppDisclosure key={v.id} title={v.title}>
+            <AppAnswerList questions={questionsOf(v)} answers={answers} />
+          </AppDisclosure>
+        ))}
+        {empty.length > 0 ? <span className={styles.muted}>{`Nothing yet in: ${empty.map((v) => v.title).join(', ')}.`}</span> : null}
+      </section>
     );
   }
 

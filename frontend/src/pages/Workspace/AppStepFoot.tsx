@@ -19,7 +19,7 @@ import { makeStyles } from '@fluentui/react-components';
 import type { TransitionAction } from '@intake/shared/api/submissions';
 import type { UndoAvailability } from '@intake/shared/api/workspace';
 import type { Transition } from '@intake/shared/definitions/types';
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { AppButton, AppButtonLink, AppRadioGroup } from '../../components/common/index.ts';
 import { AppReasons, AppReasonStep } from '../../components/reviewer/index.ts';
 import { density, textStyle } from '../../theme/density.ts';
@@ -111,12 +111,25 @@ export function AppStepFoot({
 }: AppStepFootProps) {
   const styles = useStyles();
   const uid = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const spec = (a: TransitionAction): Transition | undefined => transitions?.find((t) => t.id === a.transitionId);
   const strong = step.action;
   const sayId = `${uid}-say`;
   const said = step.available ? step.records : step.sentence;
   const opened = (a: TransitionAction): boolean => open === stepKey(a.transitionId);
   const quietOpen = [...step.quiet, ...(strong && step.kind === 'step' && needsReason(strong) ? [strong] : [])].find(opened);
+  // While a step is open it is the only thing in the foot: the foot is short, so the panes above it keep their height.
+  const stepOpen = quietOpen !== undefined || open === 'undo';
+  // When the step is closed again, the cursor goes back to the button that opened it (that button was not drawn while the step was open).
+  const lastOpen = useRef('none');
+  useEffect(() => {
+    if (open !== 'none') lastOpen.current = open;
+    else if (lastOpen.current !== 'none') {
+      const back = lastOpen.current;
+      lastOpen.current = 'none';
+      rootRef.current?.querySelector<HTMLElement>(`[data-opener="${back}"]`)?.focus();
+    }
+  }, [open]);
   const press = (a: TransitionAction): void => {
     if (needsReason(a)) onOpen(stepKey(a.transitionId));
     else if (a.transitionId === 'toGovernance' && body !== undefined) void onRun(a, undefined, { governanceBodyId: body }).catch((e: unknown) => onError?.(e));
@@ -124,66 +137,71 @@ export function AppStepFoot({
   };
 
   return (
-    <div className={styles.foot} role="group" aria-label="Next step" data-steps>
-      {step.kind === 'step' && step.needsBody ? (
-        <AppRadioGroup label="Which governance body decides?" options={bodies.map((b) => ({ value: b.id, label: b.label }))} value={body} onChange={onBody} layout="horizontal" />
-      ) : null}
-      <div className={styles.row}>
-        {strong && step.kind === 'step' ? (
-          <AppButton
-            variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'}
-            disabledFocusable={!step.available}
-            aria-describedby={said ? sayId : undefined}
-            onClick={step.available ? () => press(strong) : undefined}
-          >
-            {needsReason(strong) ? `${strong.label}…` : strong.label}
-          </AppButton>
-        ) : null}
-        {strong && step.kind === 'link' ? (
-          step.available ? (
-            <AppButtonLink variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'} to={governanceHref} aria-describedby={said ? sayId : undefined}>
-              {strong.label}
-            </AppButtonLink>
-          ) : (
-            <AppButton variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'} disabledFocusable aria-describedby={said ? sayId : undefined}>
-              {strong.label}
-            </AppButton>
-          )
-        ) : null}
-        {said ? (
-          <p id={sayId} className={styles.sentence}>
-            {said}
-          </p>
-        ) : null}
-      </div>
-      {!step.available && step.reasons.length > 1 ? <AppReasons reasons={step.reasons} fold={0} /> : null}
-
-      <div className={styles.row}>
-        {step.quiet.map((a) => {
-          const blocked = !a.allowed;
-          const why = `${uid}-why-${a.transitionId}`;
-          return (
-            <span key={a.transitionId}>
+    <div ref={rootRef} className={styles.foot} role="group" aria-label="Next step">
+      {stepOpen ? null : (
+        <>
+          {step.kind === 'step' && step.needsBody ? (
+            <AppRadioGroup label="Which governance body decides?" options={bodies.map((b) => ({ value: b.id, label: b.label }))} value={body} onChange={onBody} layout="horizontal" />
+          ) : null}
+          <div className={styles.row}>
+            {strong && step.kind === 'step' ? (
               <AppButton
-                variant={a.transitionId === 'disqualify' ? 'dangerQuiet' : 'secondary'}
-                disabledFocusable={blocked}
-                aria-describedby={blocked ? why : undefined}
-                onClick={blocked ? undefined : () => onOpen(stepKey(a.transitionId))}
+                data-opener={stepKey(strong.transitionId)}
+                variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'}
+                disabledFocusable={!step.available}
+                aria-describedby={said ? sayId : undefined}
+                onClick={step.available ? () => press(strong) : undefined}
               >
-                {`${a.label}…`}
+                {needsReason(strong) ? `${strong.label}…` : strong.label}
               </AppButton>
-              {blocked ? <AppReasons id={why} reasons={a.reasons} /> : null}
-            </span>
-          );
-        })}
-        {undo.available ? (
-          <AppButton variant="ghost" onClick={() => onOpen('undo')}>
-            {`Undo “${undo.label ?? 'last step'}”…`}
-          </AppButton>
-        ) : null}
-      </div>
-      {!undo.available && lastStep && undo.reasons.length > 0 ? <p className={styles.muted}>{`You took the step “${lastStep}”. ${undo.reasons.join(' ')}`}</p> : null}
+            ) : null}
+            {strong && step.kind === 'link' ? (
+              step.available ? (
+                <AppButtonLink variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'} to={governanceHref} aria-describedby={said ? sayId : undefined}>
+                  {strong.label}
+                </AppButtonLink>
+              ) : (
+                <AppButton variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'} disabledFocusable aria-describedby={said ? sayId : undefined}>
+                  {strong.label}
+                </AppButton>
+              )
+            ) : null}
+            {said ? (
+              <p id={sayId} className={styles.sentence}>
+                {said}
+              </p>
+            ) : null}
+          </div>
+          {!step.available && step.reasons.length > 1 ? <AppReasons reasons={step.reasons} fold={0} /> : null}
 
+          <div className={styles.row}>
+            {step.quiet.map((a) => {
+              const blocked = !a.allowed;
+              const why = `${uid}-why-${a.transitionId}`;
+              return (
+                <span key={a.transitionId}>
+                  <AppButton
+                    data-opener={stepKey(a.transitionId)}
+                    variant={a.transitionId === 'disqualify' ? 'ghost' : 'secondary'}
+                    disabledFocusable={blocked}
+                    aria-describedby={blocked ? why : undefined}
+                    onClick={blocked ? undefined : () => onOpen(stepKey(a.transitionId))}
+                  >
+                    {`${a.label}…`}
+                  </AppButton>
+                  {blocked ? <AppReasons id={why} reasons={a.reasons} /> : null}
+                </span>
+              );
+            })}
+            {undo.available ? (
+              <AppButton variant="ghost" onClick={() => onOpen('undo')}>
+                {`Undo “${undo.label ?? 'last step'}”…`}
+              </AppButton>
+            ) : null}
+          </div>
+          {!undo.available && lastStep && undo.reasons.length > 0 ? <p className={styles.muted}>{`You took the step “${lastStep}”. ${undo.reasons.join(' ')}`}</p> : null}
+        </>
+      )}
       {quietOpen ? (
         <AppReasonStep
           key={quietOpen.transitionId}

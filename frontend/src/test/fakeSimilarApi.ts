@@ -43,6 +43,8 @@ export class FakeSimilarApi {
   refuse?: { code: ErrorCode };
   /** Fail the next read once. */
   failNextRead = false;
+  /** Every read fails (the page reads once for the mark on "Details", and again when the box is opened). */
+  failReads = false;
   /** Fail the next write once. */
   failNextWrite = false;
   private previous: typeof api.defaults.adapter;
@@ -83,6 +85,7 @@ export class FakeSimilarApi {
 
     if (read && method === 'GET') {
       if (this.refuse) this.fail(config, this.refuse.code, 'Refused.');
+      if (this.failReads) throw new Error('The similar requests could not be read.');
       if (this.failNextRead) {
         this.failNextRead = false;
         throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});

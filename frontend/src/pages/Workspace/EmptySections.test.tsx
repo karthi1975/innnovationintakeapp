@@ -30,7 +30,11 @@ const panel = () => screen.getByRole('region', { name: 'Answers so far' });
 
 describe('Answers so far: empty sections are named in one line, not shown as disclosures', () => {
   it('shows the section that has answers, and one muted line naming the ones that have nothing', async () => {
-    await open({ stage: 'domainReview', canChangeRouting: false, answers: { 'basics.title': 'Bedside discharge checklist', 'strat.problem': 'Nurses re-enter steps.', 'fit.value': 'Saves nurse time.' } });
+    await open({
+      stage: 'domainReview',
+      canChangeRouting: false,
+      answers: { 'basics.title': 'Bedside discharge checklist', 'strat.problem': 'Nurses re-enter steps.', 'fit.value': 'Saves nurse time.' },
+    });
     expect(within(panel()).getByText('Round 2: qualify')).toBeInTheDocument();
     expect(within(panel()).getByText('Saves nurse time.')).toBeInTheDocument();
     expect(within(panel()).getByText('Nothing yet in: Round 3: assess.')).toBeInTheDocument();
@@ -38,10 +42,10 @@ describe('Answers so far: empty sections are named in one line, not shown as dis
     expect(within(panel()).queryByText(/Nothing was answered here/)).toBeNull();
   });
 
-  it('names several empty sections in one line, in the order of the definition, and shows no "(0)"', async () => {
+  it('draws nothing when no section has an answer (the approved design leaves the empty card and its line out), and shows no "(0)"', async () => {
     const { container } = await open({ stage: 'domainReview', canChangeRouting: false });
-    expect(within(panel()).getByText('Nothing yet in: Round 2: qualify, Round 3: assess.')).toBeInTheDocument();
-    expect(panel().querySelectorAll('details')).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: 'Answers so far' })).toBeNull();
+    expect(screen.queryByText(/Nothing yet in:/)).toBeNull();
     expect(screen.queryByText(/\(0\)/)).toBeNull();
     expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
   });

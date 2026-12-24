@@ -24,17 +24,39 @@ afterEach(() => {
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const QUOTE = 'the vendor will host it and wants us to accept their terms';
 const legalByAi: RoutingDomainRow = {
-  domain: 'legal', label: 'Legal', mode: 'computed', pass: 1, computed: 'notRouted', computedReason: 'Not routed to Legal.', routed: true, reason: 'Added automatically by AI.', missingFacts: [], factLabels: [],
+  domain: 'legal',
+  label: 'Legal',
+  mode: 'computed',
+  pass: 1,
+  computed: 'notRouted',
+  computedReason: 'Not routed to Legal.',
+  routed: true,
+  reason: 'Added automatically by AI.',
+  missingFacts: [],
+  factLabels: [],
   override: {
-    routed: true, reason: 'Added automatically by AI.', by: 'AI assistant', source: 'ai',
-    ai: { jobId: 'j1', criterionId: 'legal.agreement', criterionShort: 'A new agreement is needed outside an existing service.', evidence: [{ quote: QUOTE, sourceQuestionId: 'strat.problem', sourceLabel: 'What problem does this solve?' }], inference: 'The vendor terms need a legal read.', confidence: 'plain' },
+    routed: true,
+    reason: 'Added automatically by AI.',
+    by: 'AI assistant',
+    source: 'ai',
+    ai: {
+      jobId: 'j1',
+      criterionId: 'legal.agreement',
+      criterionShort: 'A new agreement is needed outside an existing service.',
+      evidence: [{ quote: QUOTE, sourceQuestionId: 'strat.problem', sourceLabel: 'What problem does this solve?' }],
+      inference: 'The vendor terms need a legal read.',
+      confidence: 'plain',
+    },
   },
 };
 const check = (state: AiRoutingCheckView['state'], added: AiRoutingCheckView['added'] = []): AiRoutingCheckView => ({ state, at: '2026-12-16T10:00:00.000Z', added });
 const open = async (extra: Partial<FakeRecord> = {}, withAi = true) => {
   fake.add({
-    id: 'r1', stage: 'triage', rows: withAi ? [...fake.sampleRows().map((r) => (r.routed === null ? { ...r, routed: false } : r)), legalByAi] : fake.sampleRows().map((r) => (r.routed === null ? { ...r, routed: false } : r)),
-    confirmation: { state: 'confirmed', by: 'Bea Lin', at: '2026-01-05T09:00:00.000Z', reasons: [] }, ...extra,
+    id: 'r1',
+    stage: 'triage',
+    rows: withAi ? [...fake.sampleRows().map((r) => (r.routed === null ? { ...r, routed: false } : r)), legalByAi] : fake.sampleRows().map((r) => (r.routed === null ? { ...r, routed: false } : r)),
+    confirmation: { state: 'confirmed', by: 'Bea Lin', at: '2026-01-05T09:00:00.000Z', reasons: [] },
+    ...extra,
   });
   const app = renderApp('/submissions/r1/workspace', {});
   await screen.findByRole('heading', { level: 1, name: /INN-2026-/ });

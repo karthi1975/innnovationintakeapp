@@ -513,7 +513,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     work();
     renderApp('/');
     await user.click(await open('3'));
-    await screen.findByText(/^Submitted by /);
+    await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     const letGo = asked();
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
     await waitFor(() => expect(linkOf('3')).toHaveAttribute('aria-current', 'true'));
@@ -535,7 +535,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     work();
     renderApp('/');
     await user.click(await open('3'));
-    await screen.findByText(/^Submitted by /);
+    await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
     const other = await open('2');
     // at once: the list has just been drawn, nothing has settled
@@ -554,7 +554,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     work();
     const { client } = renderApp('/');
     await user.click(await open('3'));
-    await screen.findByText(/^Submitted by /);
+    await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     client.removeQueries({ queryKey: ['queue'] });
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
     const row = await open('3');
@@ -607,7 +607,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     work();
     renderApp('/');
     await user.click(await open('3'));
-    await screen.findByText(/^Submitted by /);
+    await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
     await waitFor(() => expect(linkOf('3')).toHaveFocus());
     await new Promise((r) => setTimeout(r, 300));
@@ -622,7 +622,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     work();
     renderApp('/');
     await user.click(await open('3'));
-    await screen.findByText(/^Submitted by /);
+    await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     await user.click(screen.getByRole('link', { name: 'My requests' }));
     await screen.findByRole('heading', { level: 1, name: /Welcome/ });
     await user.click(screen.getByRole('link', { name: 'Work queue' }));
@@ -637,7 +637,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     work();
     const { router } = renderApp('/');
     await user.click(await open('3'));
-    await screen.findByText(/^Submitted by /);
+    await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 4000 });
     const row = await open('3');
@@ -666,7 +666,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     const rec = fake.records.get('t1')!;
     await submissionService.transition('t1', { transitionId: 'startAssessment', expectedVersion: rec.version });
     rec.work = { why: { kind: 'waitingGovernance', body: 'EAC' }, group: 'waiting' };
-    await screen.findByText(/^Submitted by /);
+    await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Needs you 1' })).toBeInTheDocument());
     const row = await open('2');
@@ -682,7 +682,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     fake.records.delete('t1');
     fake.queue.splice(fake.queue.findIndex((i) => i.id === 't1'), 1);
     recordStep('t1', 99);
-    await screen.findByText(/^Submitted by /);
+    await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
     const next = await open('3');
     await waitFor(() => expect(next).toHaveAttribute('aria-current', 'true'));

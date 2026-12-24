@@ -54,7 +54,11 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
   const reviewing = definition.workflow.routingAddStages?.includes(view.stage.id) === true;
   const confirms = routing.confirmationNeeded !== false;
   const openFlags = view.misrouteFlags.filter((f) => f.status === 'open');
-  const deciders = useMemo(() => decidingAnswers(definition, record.answers), [definition, record.answers]);
+  // A pressable reason says the short name of the question ("Existing IT service: No"), as the request pane does (ADR-S4).
+  const deciders = useMemo(() => {
+    const short = new Map(definition.questions.map((q) => [q.id, q.shortLabel] as const));
+    return decidingAnswers(definition, record.answers).map((d) => ({ ...d, answers: d.answers.map((a) => ({ ...a, label: short.get(a.questionId) ?? a.label })) }));
+  }, [definition, record.answers]);
 
   // A press on a reason: in two panes the words are marked in the request on the left; in one column they are said under the line.
   const answerOf = (questionId: string) => requestText?.answers.find((a) => a.questionId === questionId);
@@ -74,17 +78,11 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
 
   const noteText = d.done?.text ?? stepDone;
   const rows = routing.rows;
-  const heading = rows.some((r) => r.routed !== false) ? 'IT domains' : view.stage.id === 'triage' ? 'Who should review it?' : 'IT domains';
+  // "Who should review it?" is drawn by the add line itself when nobody is routed; a second heading would only say it again.
+  const heading = rows.some((r) => r.routed === true || r.routed === null) ? 'IT domains' : null;
 
   return (
     <div className={styles.pane}>
-      <div role="status" aria-live="polite">
-        {d.notPublished ? (
-          <AppMessageBar intent="warning" title="Not published">
-            {d.notPublished}
-          </AppMessageBar>
-        ) : null}
-      </div>
       {d.refused ? (
         <p className={styles.muted} role="status">
           Send or cancel the open step first. What you wrote in it is kept.
@@ -109,23 +107,21 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
         </div>
       ) : null}
 
-      <div data-steps>
-        <AppSettleFirst
-          {...press}
-          checks={view.keptChecks ?? []}
-          flags={openFlags}
-          addable={routing.canAdd ?? routing.canChange}
-          reviewing={reviewing}
-          requesterName={requester}
-          step={d.routingStep}
-          onStep={d.setRoutingStep}
-          onAdd={async (domains, reason) => d.add(domains, reason)}
-          onDismiss={d.dismissCheck}
-          onResolveFlag={d.resolveFlag}
-          onDone={(text) => d.setDone(d.addedWords(text))}
-          describeError={d.describeError}
-        />
-      </div>
+      <AppSettleFirst
+        {...press}
+        checks={view.keptChecks ?? []}
+        flags={openFlags}
+        addable={routing.canAdd ?? routing.canChange}
+        reviewing={reviewing}
+        requesterName={requester}
+        step={d.routingStep}
+        onStep={d.setRoutingStep}
+        onAdd={async (domains, reason) => d.add(domains, reason)}
+        onDismiss={d.dismissCheck}
+        onResolveFlag={d.resolveFlag}
+        onDone={(text) => d.setDone(d.addedWords(text))}
+        describeError={d.describeError}
+      />
 
       <StaffForm
         definition={definition}
@@ -160,8 +156,8 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
             onConfirm={d.confirmRouting}
           />
         ) : (
-          <section className={styles.group} aria-label="IT domains" data-steps>
-            <h2 className={styles.heading}>{heading}</h2>
+          <section className={styles.group} aria-label={heading ?? 'Who should review it?'}>
+            {heading ? <h2 className={styles.heading}>{heading}</h2> : null}
             {view.aiRoutingCheck?.line ? <p className={styles.muted}>{view.aiRoutingCheck.line}</p> : null}
             <AppDomainRoutes
               {...press}
@@ -208,6 +204,13 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
           d.onStep('Request more information');
         }}
       />
+      <div role="status" aria-live="polite">
+        {d.notPublished ? (
+          <AppMessageBar intent="warning" title="Not published">
+            {d.notPublished}
+          </AppMessageBar>
+        ) : null}
+      </div>
     </div>
   );
 }

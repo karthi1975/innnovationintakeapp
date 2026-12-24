@@ -42,7 +42,7 @@ export function WorkFolds({ submission, view, definition, requestName, onSendFol
   const needed = doors.data?.requirements.filter((r) => r.applicable).length ?? 0;
   return (
     <>
-      {doors.data && doors.data.requirements.length > 0 ? (
+      {doors.data && needed > 0 ? (
         <Lazy title="What the IT domains need" count={needed}>
           <DoorWork
             submissionId={id}

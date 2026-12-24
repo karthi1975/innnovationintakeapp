@@ -176,20 +176,20 @@ describe('AppStepFoot: a step with a reason opens in place', () => {
     await screen.findByRole('textbox', { name: /Why is it being disqualified/ });
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onRun).not.toHaveBeenCalled();
-    expect(opener).toHaveFocus();
-    await userEvent.click(opener);
+    // The step was alone in the foot, so the opener is drawn again: the cursor is on it.
+    expect(screen.getByRole('button', { name: 'Disqualify…' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Disqualify…' }));
     await screen.findByRole('textbox');
     await userEvent.keyboard('{Escape}');
-    expect(opener).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Disqualify…' })).toHaveFocus();
   });
 
-  it('only one is open at a time', async () => {
-    renderWithProviders(<Foot />);
-    await userEvent.click(screen.getByRole('button', { name: 'Request more information…' }));
-    await screen.findByRole('textbox', { name: /Your message/ });
-    await userEvent.click(screen.getByRole('button', { name: 'Disqualify…' }));
-    expect(await screen.findByRole('textbox', { name: /Why is it being disqualified/ })).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: /Your message/ })).toBeNull();
+  it('an open step is alone in the foot: one box, and the other buttons wait until it is closed', async () => {
+    renderWithProviders(<Foot open="step:requestInfo" />);
+    expect(await screen.findByRole('textbox', { name: /Your message/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Disqualify…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start assessment' })).toBeNull();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
   });
 
   it('a failed step keeps the words and says so in the step', async () => {

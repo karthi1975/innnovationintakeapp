@@ -35,7 +35,7 @@ export interface AppTwoPaneProps {
    * Static for the life of the component (it adds one wrapper element around the pane's content).
    */
   keepPlace?: boolean;
-  /** Opt in: in two panes the end footer is at most 40% of the window tall and scrolls inside itself beyond that. */
+  /** Opt in: in two panes the end footer is at most 30% of the window tall and scrolls inside itself beyond that. */
   capEndFooter?: boolean;
   /**
    * Opt in: the end pane is one white sheet with a thin edge on the page's own tint, and the first pane has no box at all (the two sides no
@@ -51,6 +51,8 @@ export interface AppTwoPaneProps {
   startFooter?: ReactNode;
   /** Opt in: the first pane's heading is not seen (the page already says what the list is) and stays the region's name. */
   startHeadingUnseen?: boolean;
+  /** Opt in: a small thing at the right end of the request pane's heading (a quiet toggle). */
+  startAside?: ReactNode;
   /** Opt in: the end pane's heading is not seen (a page title already says it) and stays the region's name. */
   endHeadingUnseen?: boolean;
 }
@@ -99,6 +101,7 @@ const useStyles = makeStyles({
   paneDesk: paneAt(media.desk),
   heading: { ...textStyle.heading },
   unseen: { ...visuallyHidden },
+  headRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', columnGap: density.gap.inline },
   // The end pane as one sheet: white, a thin quiet edge, its body and footer padded inside it (so the scroll bar is at the sheet's edge).
   sheet: { ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), backgroundColor: brand.white, rowGap: '0', overflow: 'hidden' },
   sheetBody: { ...pad(density.pad.cardV, density.pad.cardH) },
@@ -111,7 +114,13 @@ const useStyles = makeStyles({
   keepsPlace: { overflowAnchor: 'none' },
   footerCapDesk: footerCapAt(media.desk),
   focusable: {
-    ':focus-visible': { outlineStyle: 'solid', outlineWidth: density.size.ring, outlineColor: brand.slateGray, outlineOffset: `calc(-1 * ${density.size.ring})`, borderRadius: tokens.borderRadiusMedium },
+    ':focus-visible': {
+      outlineStyle: 'solid',
+      outlineWidth: density.size.ring,
+      outlineColor: brand.slateGray,
+      outlineOffset: `calc(-1 * ${density.size.ring})`,
+      borderRadius: tokens.borderRadiusMedium,
+    },
   },
 });
 
@@ -157,7 +166,23 @@ function useKeepsPlace(body: RefObject<HTMLElement | null>, inner: RefObject<HTM
   }, [body, inner, active]);
 }
 
-export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, endBody, endFooter, tall = false, keepPlace = false, capEndFooter = false, sheet = false, endHeadingUnseen = false, startHeadingUnseen = false, split = 2, startFooter }: AppTwoPaneProps) {
+export function AppTwoPane({
+  startHeading,
+  startBody,
+  endHeading,
+  endHeader,
+  endBody,
+  endFooter,
+  tall = false,
+  keepPlace = false,
+  capEndFooter = false,
+  sheet = false,
+  endHeadingUnseen = false,
+  startHeadingUnseen = false,
+  split = 2,
+  startFooter,
+  startAside,
+}: AppTwoPaneProps) {
   const s = useStyles();
   const twoPane = useMediaQuery(tall ? mediaQuery.desk : mediaQuery.twoPane);
   const startId = useId();
@@ -174,9 +199,18 @@ export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, end
   return (
     <div className={mergeClasses(s.root, rootAtKey)}>
       <section className={mergeClasses(s.pane, paneAtKey)} aria-labelledby={startId}>
-        <h2 id={startId} className={mergeClasses(s.heading, s.fixed, startHeadingUnseen && s.unseen)}>
-          {startHeading}
-        </h2>
+        {startAside ? (
+          <div className={mergeClasses(s.fixed, s.headRow)}>
+            <h2 id={startId} className={mergeClasses(s.heading, startHeadingUnseen && s.unseen)}>
+              {startHeading}
+            </h2>
+            {startAside}
+          </div>
+        ) : (
+          <h2 id={startId} className={mergeClasses(s.heading, s.fixed, startHeadingUnseen && s.unseen)}>
+            {startHeading}
+          </h2>
+        )}
         <div
           ref={startBodyRef}
           className={mergeClasses(s.body, bodyAtKey, keepPlace && s.keepsPlace, twoPane && startScrolls && s.focusable)}

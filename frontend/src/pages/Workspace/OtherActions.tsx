@@ -48,44 +48,42 @@ export function OtherActions({ steps, transitions, submitterName, stageId, gover
   if (steps.length === 0 && !showGovernance && onMove === undefined && children === undefined) return null;
   return (
     <AppDetailsSection title="Other actions">
-      <div data-steps>
-        <div className={styles.list}>
-          {showGovernance ? <AppLink to={governanceHref}>Sign-offs and governance</AppLink> : null}
-          {steps.map((a) => (
-            <AppButton key={a.transitionId} variant="secondary" onClick={() => (needsReason(a) ? onOpen(stepKey(a.transitionId)) : void onRun(a, undefined).catch((e: unknown) => onError?.(e)))}>
-              {needsReason(a) ? `${a.label}…` : a.label}
-            </AppButton>
-          ))}
-          {onMove ? (
-            <AppButton variant="secondary" onClick={onMove}>
-              Move to another version…
-            </AppButton>
-          ) : null}
-          {children}
-        </div>
-        {active ? (
-          <AppReasonStep
-            key={active.transitionId}
-            open
-            label={reasonLabelFor(active, submitterName)}
-            sentence={[
-              active.confirm,
-              stepSentence(
-                active,
-                transitions?.find((t) => t.id === active.transitionId),
-                submitterName,
-              ),
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            button={active.label}
-            reasonOptional={active.reason !== 'required'}
-            onConfirm={(reason) => onRun(active, reason === '' ? undefined : reason)}
-            onCancel={() => onOpen('none')}
-            describeError={describeError}
-          />
+      <div className={styles.list}>
+        {showGovernance ? <AppLink to={governanceHref}>Sign-offs and governance</AppLink> : null}
+        {steps.map((a) => (
+          <AppButton key={a.transitionId} variant="secondary" onClick={() => (needsReason(a) ? onOpen(stepKey(a.transitionId)) : void onRun(a, undefined).catch((e: unknown) => onError?.(e)))}>
+            {needsReason(a) ? `${a.label}…` : a.label}
+          </AppButton>
+        ))}
+        {onMove ? (
+          <AppButton variant="secondary" onClick={onMove}>
+            Move to another version…
+          </AppButton>
         ) : null}
+        {children}
       </div>
+      {active ? (
+        <AppReasonStep
+          key={active.transitionId}
+          open
+          label={reasonLabelFor(active, submitterName)}
+          sentence={[
+            active.confirm,
+            stepSentence(
+              active,
+              transitions?.find((t) => t.id === active.transitionId),
+              submitterName,
+            ),
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          button={active.label}
+          reasonOptional={active.reason !== 'required'}
+          onConfirm={(reason) => onRun(active, reason === '' ? undefined : reason)}
+          onCancel={() => onOpen('none')}
+          describeError={describeError}
+        />
+      ) : null}
     </AppDetailsSection>
   );
 }

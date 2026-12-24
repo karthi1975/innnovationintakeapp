@@ -12,6 +12,7 @@
 import { makeStyles } from '@fluentui/react-components';
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { density } from '../../theme/density.ts';
 import { AppButton } from '../common/AppButton.tsx';
 import { AppRequestReader, type AppRequestReaderProps } from '../evidence/AppRequestReader.tsx';
@@ -20,6 +21,8 @@ import { scrollParent } from '../evidence/paneScroll.ts';
 export interface AppRequestPaneProps extends Omit<AppRequestReaderProps, 'short'> {
   /** Start with the short questions (default) or the full ones. */
   startShort?: boolean | undefined;
+  /** Opt in: draw the toggle in this element (the page's heading row) instead of above the list. */
+  toggleSlot?: HTMLElement | null | undefined;
 }
 
 const useStyles = makeStyles({
@@ -37,7 +40,7 @@ function topRow(root: HTMLElement, box: HTMLElement): { id: string; offset: numb
   return null;
 }
 
-export function AppRequestPane({ startShort = true, ...reader }: AppRequestPaneProps) {
+export function AppRequestPane({ startShort = true, toggleSlot, ...reader }: AppRequestPaneProps) {
   const styles = useStyles();
   const [short, setShort] = useState(startShort);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -65,15 +68,14 @@ export function AppRequestPane({ startShort = true, ...reader }: AppRequestPaneP
 
   // A button that changes nothing must not exist: it is drawn only when a question that is drawn has a different short name.
   const differs = reader.groups.some((g) => g.questions.some((qn) => isAnswered(reader.answers[qn.id]) && qn.shortLabel !== undefined && qn.shortLabel !== qn.label));
+  const button = (
+    <AppButton variant="ghost" onClick={toggle}>
+      {short ? 'Show full questions' : 'Show short questions'}
+    </AppButton>
+  );
   return (
     <div className={styles.root} ref={rootRef}>
-      {differs ? (
-        <div className={styles.bar}>
-          <AppButton variant="ghost" onClick={toggle}>
-            {short ? 'Show full questions' : 'Show short questions'}
-          </AppButton>
-        </div>
-      ) : null}
+      {differs ? toggleSlot ? createPortal(button, toggleSlot) : <div className={styles.bar}>{button}</div> : null}
       <AppRequestReader {...reader} short={differs ? short : undefined} />
     </div>
   );

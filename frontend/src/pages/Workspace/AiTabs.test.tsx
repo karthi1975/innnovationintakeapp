@@ -92,3 +92,19 @@ describe('sending approved follow-ups is the "Request more information" step', (
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 });
+
+describe('a fold that is closed again keeps what was typed in it', () => {
+  it('the message typed in the Follow-ups fold is still there when the fold is opened again', async () => {
+    const user = userEvent.setup();
+    turnOn('followUps', ['triage']);
+    ai.followUps.followUps = [{ id: 'fu.1', label: 'Who owns the data?', type: 'longText', status: 'approved', editedByAnalyst: false, approvedBy: 'Bea Lin', approvedAt: '2026-12-05T09:00:00.000Z' }];
+    await open('triage');
+    const fold = (await screen.findAllByText(/^Follow-ups$/))[0]!;
+    await user.click(fold);
+    await user.click(within(await screen.findByRole('group', { name: 'Approved question: Who owns the data?' })).getByRole('checkbox'));
+    await user.type(screen.getByRole('textbox', { name: /Message to the submitter/ }), 'Two more details, please.');
+    await user.click(fold);
+    await user.click(fold);
+    expect(screen.getByRole('textbox', { name: /Message to the submitter/ })).toHaveValue('Two more details, please.');
+  });
+});

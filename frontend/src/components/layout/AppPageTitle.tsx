@@ -18,7 +18,7 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { transition } from '../../theme/motion.ts';
 import { border as edge, surface, text as ink } from '../../theme/semantic.ts';
 import { AppLink } from '../common/AppLink.tsx';
@@ -47,6 +47,8 @@ export interface AppPageTitleProps {
   wrapTitle?: ((title: ReactNode) => ReactNode) | undefined;
   /** Default true. `false` leaves out the line that stays. */
   stay?: boolean | undefined;
+  /** Opt in: the number is not seen in the heading (the page says it in its own line) but stays in the heading's name for a screen reader. */
+  numberUnseen?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
@@ -54,6 +56,7 @@ const useStyles = makeStyles({
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight, minWidth: 0 },
   title: { ...textStyle.pageTitle, overflowWrap: 'anywhere', minWidth: 0 },
   focusable: { outlineStyle: 'none' },
+  unseen: { ...visuallyHidden },
   number: { color: ink.muted, fontWeight: tokens.fontWeightRegular },
   line: { ...textStyle.body, margin: 0, color: ink.muted },
   stay: {
@@ -96,7 +99,7 @@ const headerHeight = (): number => document.querySelector('header')?.getBounding
 const noSubscription = (): (() => void) => () => undefined;
 const slotOf = (): Element | null => document.querySelector('[data-stay-slot]');
 
-export function AppPageTitle({ title, number, line, badge, back, travelId, focus = false, wrapTitle, stay = true }: AppPageTitleProps) {
+export function AppPageTitle({ title, number, line, badge, back, travelId, focus = false, wrapTitle, stay = true, numberUnseen = false }: AppPageTitleProps) {
   const styles = useStyles();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const stayRef = useRef<HTMLDivElement>(null);
@@ -166,12 +169,7 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
     words
   );
   const stayLine = stay ? (
-    <div
-      ref={stayRef}
-      aria-hidden="true"
-      data-stay={shown ? 'shown' : 'hidden'}
-      className={mergeClasses(styles.stay, slot === null && styles.stayLoose, shown && styles.stayShown)}
-    >
+    <div ref={stayRef} aria-hidden="true" data-stay={shown ? 'shown' : 'hidden'} className={mergeClasses(styles.stay, slot === null && styles.stayLoose, shown && styles.stayShown)}>
       <div className={styles.stayInner}>
         {number ? <span className={styles.stayNumber}>{number}</span> : null}
         {number ? ' ' : null}
@@ -186,7 +184,7 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
       {back ? <AppLink to={back.to} onClick={back.onClick}>{`\u2039 ${back.label}`}</AppLink> : null}
       <div className={styles.row}>
         <h1 ref={headingRef} className={mergeClasses(styles.title, focus && styles.focusable)} {...(focus ? { tabIndex: -1 } : {})}>
-          {number ? <span className={styles.number}>{number}</span> : null}
+          {number ? <span className={numberUnseen ? styles.unseen : styles.number}>{number}</span> : null}
           {number ? ' ' : null}
           {wrapTitle ? wrapTitle(traveling) : traveling}
         </h1>

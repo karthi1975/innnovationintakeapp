@@ -15,7 +15,8 @@ const useStyles = makeStyles({
   button: {
     display: 'inline',
     font: 'inherit',
-    fontWeight: tokens.fontWeightSemibold,
+    fontWeight: tokens.fontWeightRegular,
+    textAlign: 'start',
     color: action.quiet,
     backgroundColor: 'transparent',
     cursor: 'pointer',

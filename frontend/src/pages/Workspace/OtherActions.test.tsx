@@ -13,13 +13,26 @@ import { OtherActions, type OtherActionsProps } from './OtherActions.tsx';
 const act = (transitionId: string, over: Partial<TransitionAction> = {}): TransitionAction => ({ transitionId, label: transitionId, allowed: true, reasons: [], reason: 'none', ...over });
 const BACK = act('backToTriage', { label: 'Back to the intake coordinator', reason: 'required' });
 const REOPEN = act('reopen', { label: 'Reopen', reason: 'required' });
-const SPECS = [{ id: 'backToTriage', reasonVisibleToSubmitter: true, undoable: false }, { id: 'reopen', reasonVisibleToSubmitter: true, undoable: false }] as unknown as Transition[];
+const SPECS = [
+  { id: 'backToTriage', reasonVisibleToSubmitter: true, undoable: false },
+  { id: 'reopen', reasonVisibleToSubmitter: true, undoable: false },
+] as unknown as Transition[];
 
 function Corner(over: Partial<OtherActionsProps> = {}) {
   const [open, setOpen] = useState('none');
   return (
     <AppDetailsCorner>
-      <OtherActions steps={[BACK]} transitions={SPECS} submitterName="Sam Ortiz" stageId="domainReview" governanceHref="/submissions/s1/governance" open={open} onOpen={setOpen} onRun={vi.fn(async () => undefined)} {...over} />
+      <OtherActions
+        steps={[BACK]}
+        transitions={SPECS}
+        submitterName="Sam Ortiz"
+        stageId="domainReview"
+        governanceHref="/submissions/s1/governance"
+        open={open}
+        onOpen={setOpen}
+        onRun={vi.fn(async () => undefined)}
+        {...over}
+      />
     </AppDetailsCorner>
   );
 }
@@ -29,7 +42,7 @@ const openCorner = async (): Promise<void> => {
 };
 
 describe('OtherActions: the corner box', () => {
-  it('lists the steps that are not the foot\'s, and a step with a reason opens in place with the sentence of the workflow', async () => {
+  it("lists the steps that are not the foot's, and a step with a reason opens in place with the sentence of the workflow", async () => {
     const onRun = vi.fn(async () => undefined);
     renderWithProviders(<Corner onRun={onRun} />);
     await openCorner();

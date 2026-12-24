@@ -16,7 +16,7 @@ import type { WorkspaceView } from '@intake/shared/api/workspace';
 import type { Definition, Question } from '@intake/shared/definitions/types';
 import { useMemo, useRef, useState } from 'react';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
-import { AppBadge, AppButton, AppSectionBoundary } from '../../components/common/index.ts';
+import { AppInlineButton, AppSectionBoundary } from '../../components/common/index.ts';
 import { AppRequestPane, AppDetailsCorner } from '../../components/request/index.ts';
 import { AppReviewDesk } from '../../components/layout/index.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
@@ -25,9 +25,9 @@ import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { MoveVersionDialog } from '../../components/admin/MoveVersionDialog.tsx';
 import { AppStaffRequestExport } from '../../components/export/index.ts';
 import { EvidenceProvider, RequestTextProvider, requestAnswers } from '../../components/evidence/index.ts';
-import { AppDomainBars } from '../../components/progress/index.ts';
-import { countsOf } from '../../components/queue/waitWords.ts';
 import { AppSimilarRequests, retrievalApplies } from '../../components/similar/index.ts';
+import { dayWords } from '../../components/common/dates.ts';
+import { useSimilar } from '../../hooks/queries/useSimilar.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { isAdmin } from '../../hooks/queries/useMe.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
@@ -78,13 +78,19 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const doors = useDoorsOverview(id);
   const detailsRef = useRef<HTMLButtonElement>(null);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [toggleSlot, setToggleSlot] = useState<HTMLElement | null>(null);
   const sampleData = definition.rubrics.some((r) => r.status === 'sample');
   const assignedName = view.assignee?.name;
+  const sent = dayWords(record.createdAt);
+  const similar = useSimilar(id, undefined, retrievalApplies(definition));
+  const similarWorthALook = (similar.data?.items.length ?? 0) > 0;
 
   // The request on the left: what the submitter said (the stage's own form is on the right).
   const byId = useMemo(() => new Map(definition.questions.map((q) => [q.id, q] as const)), [definition.questions]);
   const submitterViewId = definition.workflow.stages.find((s) => s.kind === 'draft')?.editable[0]?.viewId;
-  const submitterQuestions = (definition.views.find((v) => v.id === submitterViewId)?.questionIds ?? []).map((q) => byId.get(q)).filter((q): q is Question => q !== undefined);
+  const submitterQuestions = (definition.views.find((v) => v.id === submitterViewId)?.questionIds ?? [])
+    .map((q) => byId.get(q))
+    .filter((q): q is Question => q !== undefined && !(record.title !== '' && record.answers[q.id] === record.title));
   const found = useMemo(() => requestAnswers(submitterQuestions, record.answers), [submitterQuestions, record.answers]);
 
   const bodyQuestion = definition.questions.find((q) => q.id === 'gov.body');
@@ -107,69 +113,78 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
             <AppPageTitle
               title={record.title || 'Untitled idea'}
               number={record.reference}
+              numberUnseen
+              line={
+                <>
+                  {record.reference ? `${record.reference} \u00B7 ` : ''}
+                  {`${record.submitter.name}${sent ? `, ${sent}` : ''} \u00B7 `}
+                  <span>{view.stage.label}</span>
+                  {' \u00B7 '}
+                  {assignedName ? (
+                    <span>{view.assignedToMe ? 'Assigned to you' : `Assigned to ${assignedName}`}</span>
+                  ) : (
+                    <AppInlineButton aria-label={`Assign to me, ${requestName}`} aria-disabled={d.actions.assignToMe.isPending || undefined} onClick={() => void d.assignToMe()}>
+                      Assign to me
+                    </AppInlineButton>
+                  )}
+                  {d.auto.status.kind === 'idle' ? null : (
+                    <>
+                      {' \u00B7 '}
+                      <AppSaveStatus status={d.auto.status} onRetry={d.auto.retry} />
+                    </>
+                  )}
+                </>
+              }
               badge={
-                <span className={styles.badges}>
-                  <AppBadge variant="info">{view.stage.label}</AppBadge>
-                  {view.domains && view.domains.length > 0 ? <AppDomainBars counts={countsOf(view.domains)} /> : null}
+                <span className={styles.push}>
+                  <AppDetailsCorner buttonRef={detailsRef} quiet mark={similarWorthALook}>
+                    {({ close }) => (
+                      <>
+                        {retrievalApplies(definition) ? <AppSimilarRequests submissionId={id} compact /> : null}
+                        <AppFilesDisclosure submissionId={id} requestName={requestName} audienceNote="The submitter will see this file." />
+                        <OtherActions
+                          steps={step.other}
+                          transitions={definition.workflow.transitions}
+                          submitterName={record.submitter.name}
+                          stageId={view.stage.id}
+                          governanceHref={`/submissions/${id}/governance`}
+                          open={d.footKey}
+                          onOpen={d.setFootKey}
+                          onRun={async (a, reason) => {
+                            await d.runStep(a, reason);
+                            d.setFootKey('none');
+                          }}
+                          onError={d.stepFailed}
+                          describeError={d.describeError}
+                          onMove={me.data && isAdmin(me.data.roles) ? () => close(() => setMoveOpen(true)) : undefined}
+                        >
+                          <AppStaffRequestExport
+                            submission={d.exported}
+                            definition={definition}
+                            stageLabel={view.stage.label}
+                            assignee={assignedName}
+                            routing={view.routing}
+                            doors={doors.data}
+                            typeLabel={types.data?.find((t) => t.id === definition.typeId)?.label ?? definition.typeId}
+                            sample={sampleData}
+                          />
+                        </OtherActions>
+                        <StaffHistory
+                          id={id}
+                          words={{
+                            stageLabel: (sid) => definition.workflow.stages.find((x) => x.id === sid)?.label ?? sid,
+                            domainLabel: (did) => view.routing.rows.find((r) => r.domain === did)?.label ?? did,
+                          }}
+                        />
+                      </>
+                    )}
+                  </AppDetailsCorner>
                 </span>
               }
               back={{ to: '/', label: 'Work queue', onClick: backToQueue }}
               travelId={id}
               focus={lastStep === null}
             />
-            <div className={styles.line}>
-              <span>
-                {assignedName ? (view.assignedToMe ? 'Assigned to you' : `Assigned to ${assignedName}`) : 'Not assigned'}
-                {view.assignedToMe ? null : (
-                  <>
-                    {' '}
-                    <AppButton variant="ghost" aria-label={`Assign to me, ${requestName}`} disabledFocusable={d.actions.assignToMe.isPending} onClick={() => void d.assignToMe()}>
-                      Assign to me
-                    </AppButton>
-                  </>
-                )}
-              </span>
-              <span className={styles.muted}>{`Submitted by ${record.submitter.name}`}</span>
-              {d.auto.status.kind === 'idle' ? null : <AppSaveStatus status={d.auto.status} onRetry={d.auto.retry} />}
-              <span className={styles.push}>
-                <AppDetailsCorner buttonRef={detailsRef}>
-                  {({ close }) => (
-                    <>
-                      {retrievalApplies(definition) ? <AppSimilarRequests submissionId={id} compact /> : null}
-                      <AppFilesDisclosure submissionId={id} requestName={requestName} audienceNote="The submitter will see this file." />
-                      <OtherActions
-                        steps={step.other}
-                        transitions={definition.workflow.transitions}
-                        submitterName={record.submitter.name}
-                        stageId={view.stage.id}
-                        governanceHref={`/submissions/${id}/governance`}
-                        open={d.footKey}
-                        onOpen={d.setFootKey}
-                        onRun={async (a, reason) => {
-                          await d.runStep(a, reason);
-                          d.setFootKey('none');
-                        }}
-                        onError={d.stepFailed}
-                        describeError={d.describeError}
-                        onMove={me.data && isAdmin(me.data.roles) ? () => close(() => setMoveOpen(true)) : undefined}
-                      >
-                        <AppStaffRequestExport
-                          submission={d.exported}
-                          definition={definition}
-                          stageLabel={view.stage.label}
-                          assignee={assignedName}
-                          routing={view.routing}
-                          doors={doors.data}
-                          typeLabel={types.data?.find((t) => t.id === definition.typeId)?.label ?? definition.typeId}
-                          sample={sampleData}
-                        />
-                      </OtherActions>
-                      <StaffHistory id={id} />
-                    </>
-                  )}
-                </AppDetailsCorner>
-              </span>
-            </div>
           </div>
 
           <AppReviewDesk
@@ -178,13 +193,17 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
             workHeadingUnseen
             split={2}
             requestHeading="The request"
+            requestAside={<span ref={setToggleSlot} />}
             requestBody={
               <AppSectionBoundary what="The request">
                 <AppRequestPane
                   groups={[{ id: submitterViewId ?? 'request', title: 'Your request', questions: submitterQuestions }]}
                   answers={record.answers}
+                  titleFor={() => 'The request'}
                   heading="The request"
                   empty="The submitter has not answered anything."
+                  pairs
+                  toggleSlot={toggleSlot}
                 />
               </AppSectionBoundary>
             }

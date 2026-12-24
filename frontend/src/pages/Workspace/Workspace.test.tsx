@@ -42,13 +42,15 @@ describe('Workspace: header, privacy and what the submitter said', () => {
     seed({ assignee: ANA });
     await open();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('INN-2026-0001 Bedside discharge checklist');
+    // The line under the title says it once: number, who sent it, stage, who has it.
+    expect(screen.getByText(/INN-2026-0001 · Sam Ortiz/)).toBeInTheDocument();
     expect(screen.getByText('With a business analyst')).toBeInTheDocument();
     expect(screen.getByText('Assigned to Ana Shah')).toBeInTheDocument();
     expect(screen.getAllByText(/stay private to the team until you mark them answered/)).toHaveLength(1);
     expect(screen.getAllByText(/Do not enter patient details/)).toHaveLength(1);
   });
 
-  it('shows the submitter\'s round 1 answers read-only beside the work', async () => {
+  it("shows the submitter's round 1 answers read-only beside the work", async () => {
     await open();
     const panel = screen.getByRole('region', { name: 'The request' });
     expect(within(panel).getByText('Nurses re-enter the same steps in three systems.')).toBeInTheDocument();
@@ -58,7 +60,8 @@ describe('Workspace: header, privacy and what the submitter said', () => {
   it('Assign to me in the header is one request and says who has it', async () => {
     const user = userEvent.setup();
     await open();
-    expect(screen.getByText(/Not assigned/)).toBeInTheDocument();
+    // The line offers "Assign to me" while nobody has it; "Not assigned" is no longer said besides it.
+    expect(screen.queryByText(/Not assigned/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Assign to me, INN-2026-0001' }));
     expect(await screen.findByText('Assigned to you')).toBeInTheDocument();
     expect(writes(/assignee/)).toHaveLength(1);
@@ -94,7 +97,14 @@ describe('Workspace: questions and sections appear and hide as the definition sa
   it('is driven by the definition: a condition added to the definition in the test reveals a question nothing in the app knows about', async () => {
     const user = userEvent.setup();
     const extra: Question = { id: 'fit.hours', sectionId: 'fit', label: 'How many hours?', type: 'number', groups: [2] };
-    const ward: Question = { id: 'fit.ward', sectionId: 'fit', label: 'Which ward will carry the extra load?', type: 'shortText', groups: [2], visibleWhen: { label: 'The effort is large', gt: [{ answer: 'fit.hours' }, 80] } };
+    const ward: Question = {
+      id: 'fit.ward',
+      sectionId: 'fit',
+      label: 'Which ward will carry the extra load?',
+      type: 'shortText',
+      groups: [2],
+      visibleWhen: { label: 'The effort is large', gt: [{ answer: 'fit.hours' }, 80] },
+    };
     fake.definition.questions.push(extra, ward);
     fake.definition.views.find((v) => v.id === 'round2')!.questionIds.push('fit.hours', 'fit.ward');
     await open();
@@ -188,7 +198,7 @@ describe('Workspace: an answer is private until it is marked answered (D-25, D-4
   });
 });
 
-describe('Workspace: the analyst\'s steps', () => {
+describe("Workspace: the analyst's steps", () => {
   it('asks the submitter for more information: a message is required, then one request carries it', async () => {
     const user = userEvent.setup();
     await open();
@@ -230,7 +240,7 @@ describe('Workspace: the analyst\'s steps', () => {
     expect(writes(/transitions/)).toHaveLength(0);
   });
 
-  it('start assessment is blocked with the server\'s reasons folded behind a count, and goes ahead when allowed', async () => {
+  it("start assessment is blocked with the server's reasons folded behind a count, and goes ahead when allowed", async () => {
     const user = userEvent.setup();
     await open({ blocked: { startAssessment: ['Answer "A" to continue.', 'Answer "B" to continue.', 'Answer "C" to continue.'] } });
     const start = screen.getByRole('button', { name: 'Start assessment' });
@@ -252,7 +262,10 @@ describe('Workspace: the analyst\'s steps', () => {
 
 describe('Workspace: next steps show only what can apply here, with one primary (W1)', () => {
   const stepPanel = () => screen.getByRole('group', { name: 'Next step' });
-  const primaries = () => within(stepPanel()).getAllByRole('button').filter((b) => b.dataset['variant'] === 'primary');
+  const primaries = () =>
+    within(stepPanel())
+      .getAllByRole('button')
+      .filter((b) => b.dataset['variant'] === 'primary');
   const confirmed = { state: 'confirmed', reasons: [] } as unknown as FakeRecord['confirmation'];
   /** Routing confirmed and decided for every domain, so "Send to domain review" is available. */
   const readyToSend = (): Partial<FakeRecord> => ({ stage: 'assessment', confirmation: confirmed, rows: fake.sampleRows().map((r) => (r.routed === null ? { ...r, routed: false } : r)) });
@@ -446,7 +459,15 @@ describe('Workspace: undo my last step (D-26)', () => {
 });
 
 describe('Workspace: misroute flags (D-46)', () => {
-  const flag = () => ({ id: 'f1', domain: 'security', domainLabel: 'Security', reason: 'Uses only public data.', by: { oid: 'rae', name: 'Rae Kim' }, at: '2026-01-06T09:00:00.000Z', status: 'open' as const });
+  const flag = () => ({
+    id: 'f1',
+    domain: 'security',
+    domainLabel: 'Security',
+    reason: 'Uses only public data.',
+    by: { oid: 'rae', name: 'Rae Kim' },
+    at: '2026-01-06T09:00:00.000Z',
+    status: 'open' as const,
+  });
 
   it('shows an open flag at the top; keeping or removing needs a reason; resolving takes it off the screen', async () => {
     const user = userEvent.setup();
@@ -483,7 +504,7 @@ describe('Workspace: misroute flags (D-46)', () => {
 });
 
 describe('Workspace: a request that changed meanwhile (409)', () => {
-  it('an answer save that finds someone else\'s newer answer opens Keep theirs / Keep mine', async () => {
+  it("an answer save that finds someone else's newer answer opens Keep theirs / Keep mine", async () => {
     const user = userEvent.setup();
     // typing is saved only when the box loses focus, so the conflict shows the whole of what was typed
     await open({}, 'r1', { debounceMs: 60_000 });
@@ -528,9 +549,10 @@ describe('Workspace: a request that changed meanwhile (409)', () => {
 });
 
 describe('Workspace: other stages', () => {
-  it('a stage nobody edits shows the answers read-only and says why there is no form', async () => {
+  it('a stage nobody edits shows no form and no empty card; with answers in it, it says why they cannot be changed', async () => {
     await open({ stage: 'domainReview', canChangeRouting: false });
-    expect(screen.getByText('No answers can be changed while the request is in this stage.')).toBeInTheDocument();
+    // Nothing is in the stage's views here, so nothing is drawn (the approved design leaves out the empty card and its sentence).
+    expect(screen.queryByText('No answers can be changed while the request is in this stage.')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
@@ -569,7 +591,11 @@ describe('an administrator can move one request to another version', () => {
     expect(await within(dialog).findByText('Choose a version.')).toBeInTheDocument();
     expect(within(dialog).getByText('Give a reason.')).toBeInTheDocument();
     expect(fake.writes().filter((c) => c.path.includes('definition-upgrade'))).toHaveLength(0);
-    expect(within(within(dialog).getByRole('combobox', { name: 'Move to' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose a version', 'Version 3 (latest)', 'Version 2']);
+    expect(
+      within(within(dialog).getByRole('combobox', { name: 'Move to' }))
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Choose a version', 'Version 3 (latest)', 'Version 2']);
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Move to' }), '3');
     await user.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Needs the new questions');
     await user.click(within(dialog).getByRole('button', { name: 'Move request' }));

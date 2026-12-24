@@ -20,17 +20,23 @@ export interface AppAnswerListProps {
    */
   /** Opt in: name each answer by the question's `shortLabel` (the full question where it has none). Absent: the full question, as always. */
   short?: boolean | undefined;
+  /** Opt in: an answer of a few words sits beside its question (two columns); a long one stays under its question. Absent: always under, as before. */
+  pairs?: boolean | undefined;
   marked?: { questionId: string; text: string; range: QuoteRange | 'whole' } | null | undefined;
 }
+
+/** The most characters an answer may have to sit beside its question ("Yes", "Unsure", "2 types"). */
+const PAIR_MAX = 16;
 
 const useStyles = makeStyles({
   list: { margin: 0, display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
   term: { ...textStyle.small, color: brand.slateGray },
   value: { margin: 0, ...textStyle.body, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: density.width.measure },
+  pair: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', columnGap: density.gap.section, alignItems: 'baseline' },
   muted: { color: brand.slateGray, ...textStyle.body },
 });
 
-export function AppAnswerList({ questions, answers, empty = 'Nothing has been answered.', marked, short }: AppAnswerListProps) {
+export function AppAnswerList({ questions, answers, empty = 'Nothing has been answered.', marked, short, pairs }: AppAnswerListProps) {
   const styles = useStyles();
   const rows = questions.filter((q) => isAnswered(answers[q.id]));
   if (rows.length === 0) return <span className={styles.muted}>{empty}</span>;
@@ -38,8 +44,9 @@ export function AppAnswerList({ questions, answers, empty = 'Nothing has been an
     <dl className={styles.list}>
       {rows.map((q) => {
         const text = formatAnswer(q, answers[q.id] as AnswerValue);
+        const pair = pairs === true && text.length <= PAIR_MAX && !text.includes('\n');
         return (
-          <div key={q.id} {...(marked === undefined ? {} : { 'data-question-id': q.id })}>
+          <div key={q.id} className={pair ? styles.pair : undefined} {...(pair ? { 'data-pair': 'true' } : {})} {...(marked === undefined ? {} : { 'data-question-id': q.id })}>
             <dt className={styles.term}>{short === true ? (q.shortLabel ?? q.label) : q.label}</dt>
             <dd className={styles.value}>
               {marked === undefined ? text : <AppMarkedText text={text} range={marked !== null && marked.questionId === q.id && marked.text === text ? marked.range : null} on />}

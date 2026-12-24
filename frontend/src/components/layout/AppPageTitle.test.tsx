@@ -31,8 +31,16 @@ class FakeObserver {
 }
 
 /** The heading scrolled up out of view, or back into it. */
-const scrollHeading = (out: boolean) =>
-  act(() => observers.forEach((o) => o.callback([{ isIntersecting: !out, boundingClientRect: { top: out ? -200 : 100, bottom: out ? -160 : 140 } }])));
+const scrollHeading = (out: boolean) => act(() => observers.forEach((o) => o.callback([{ isIntersecting: !out, boundingClientRect: { top: out ? -200 : 100, bottom: out ? -160 : 140 } }])));
+
+describe('AppPageTitle: the number kept out of sight', () => {
+  it('numberUnseen: the heading shows the title, and its name still starts with the number', () => {
+    show({ number: 'ITR-2026-0001', numberUnseen: true });
+    const h = screen.getByRole('heading', { level: 1 });
+    expect(h).toHaveAccessibleName(/^ITR-2026-0001 Medication robot/);
+    expect(has(within(h).getByText('ITR-2026-0001'), 'position', 'absolute')).toBe(true);
+  });
+});
 
 const TITLE = 'Medication robot for inpatient rooms';
 const show = (props: Partial<AppPageTitleProps> = {}) => renderWithProviders(<AppPageTitle title={TITLE} {...props} />);
@@ -117,13 +125,7 @@ describe('AppPageTitle: the heading', () => {
   it('has no axe violations, with everything given', async () => {
     const { container } = renderWithProviders(
       <main>
-        <AppPageTitle
-          title={TITLE}
-          number="ITR-2026-0004"
-          line="Waiting for Security"
-          badge={<AppBadge variant="info">With governance</AppBadge>}
-          back={{ to: '/', label: 'Work queue' }}
-        />
+        <AppPageTitle title={TITLE} number="ITR-2026-0004" line="Waiting for Security" badge={<AppBadge variant="info">With governance</AppBadge>} back={{ to: '/', label: 'Work queue' }} />
       </main>,
     );
     scrollHeading(true);

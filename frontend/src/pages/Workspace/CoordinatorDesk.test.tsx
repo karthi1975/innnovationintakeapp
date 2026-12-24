@@ -31,24 +31,37 @@ const open = async (extra: Partial<FakeRecord> = {}) => {
 const foot = () => screen.getByRole('group', { name: 'Next step' });
 const toGovernance = { transitionId: 'toGovernance', label: 'Send to governance', allowed: true, reasons: [], reason: 'none' as const };
 
+const kept = {
+  questionId: 'fit.data',
+  questionLabel: 'Will it use non-public data in a new way?',
+  answerLabel: 'No',
+  phrase: 'patient',
+  quote: 'Nurses cannot see patient schedules when they plan the day.',
+  domains: [{ id: 'data', label: 'Data' }],
+};
+const withKept = () => {
+  const rows = fake.sampleRows().map((r) => (r.routed === null ? { ...r, routed: false } : r));
+  return open({ stage: 'assessment', rows, confirmation: { state: 'confirmed', reasons: [] } as never, keptChecks: [kept] as never });
+};
+
 describe('the one open step', () => {
   it('another step cannot be opened while a reason is typed; it says why and keeps the words', async () => {
     const user = userEvent.setup();
-    await open();
+    await withKept();
     await user.click(screen.getByRole('button', { name: 'Request more information…' }));
     await user.type(within(foot()).getByRole('textbox', { name: /Your message to/ }), 'Which unit would use it?');
-    await user.click(screen.getByRole('button', { name: /^Disqualify/ }));
+    await user.click(screen.getByRole('button', { name: 'Add Data…' }));
     expect(await screen.findByText('Send or cancel the open step first. What you wrote in it is kept.')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: /Why is it being disqualified/ })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /Why should Data review it/ })).toBeNull();
     expect(within(foot()).getByRole('textbox', { name: /Your message to/ })).toHaveValue('Which unit would use it?');
   });
 
   it('with nothing typed, opening another step closes the first: never two boxes', async () => {
     const user = userEvent.setup();
-    await open();
+    await withKept();
     await user.click(screen.getByRole('button', { name: 'Request more information…' }));
-    await user.click(screen.getByRole('button', { name: /^Disqualify/ }));
-    expect(await screen.findByRole('textbox', { name: /Why is it being disqualified/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add Data…' }));
+    expect(await screen.findByRole('textbox', { name: /Why should Data review it/ })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Your message to/ })).toBeNull();
   });
 });
@@ -114,6 +127,19 @@ describe('no IT domain is needed', () => {
     await open({ stage: 'assessment', rows, confirmation: { state: 'confirmed', reasons: [] } as never });
     expect(within(foot()).getByRole('button', { name: 'Request more information…' })).not.toHaveAttribute('aria-disabled', 'true');
     expect(within(foot()).getByRole('button', { name: /^Disqualify/ })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('the server routes another domain as well', () => {
+  it('after an add, the note says which other domain joined ("Project Management joins too")', async () => {
+    const user = userEvent.setup();
+    const rows = fake.sampleRows().map((r) => ({ ...r, routed: r.domain === 'projectManagement' ? false : r.routed === null ? false : r.routed }));
+    await open({ stage: 'assessment', rows, noConfirmationNeeded: true, joinOnAdd: 'projectManagement', confirmation: { state: 'confirmed', reasons: [] } as never });
+    await user.click(screen.getByRole('button', { name: /^Data$/ }));
+    await user.type(await screen.findByRole('textbox', { name: /Why should .*review it\?/ }), 'It touches the warehouse.');
+    await user.click(screen.getByRole('button', { name: 'Add Data' }));
+    expect(await screen.findByText(/Project Management joins too\./)).toBeInTheDocument();
+    expect(writes(/routing\/add/)[0]?.body).toMatchObject({ domains: ['data'] });
   });
 });
 

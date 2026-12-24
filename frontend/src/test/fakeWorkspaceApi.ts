@@ -61,8 +61,20 @@ export function workspaceDefinition(): Definition {
     ],
     views: [
       { id: 'round1', title: 'Your idea', questionIds: ['basics.title', 'strat.problem', 'basics.usesAI'], layout: { kind: 'paged', chunkBy: 'question', outline: 'stepLabel', aiEntry: 'none' } },
-      { id: 'round2', title: 'Round 2: qualify', questionIds: ['fit.value', 'fit.phi', 'risk.ai', 'aiGov.how'], contextViewIds: ['round1'], layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: ['earlierAnswers', 'routing'], density: 'compact', aiEntry: 'inline' } },
-      { id: 'round3', title: 'Round 3: assess', questionIds: ['cost.capex'], contextViewIds: ['round1', 'round2'], layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: ['earlierAnswers'], density: 'compact', aiEntry: 'none' } },
+      {
+        id: 'round2',
+        title: 'Round 2: qualify',
+        questionIds: ['fit.value', 'fit.phi', 'risk.ai', 'aiGov.how'],
+        contextViewIds: ['round1'],
+        layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: ['earlierAnswers', 'routing'], density: 'compact', aiEntry: 'inline' },
+      },
+      {
+        id: 'round3',
+        title: 'Round 3: assess',
+        questionIds: ['cost.capex'],
+        contextViewIds: ['round1', 'round2'],
+        layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: ['earlierAnswers'], density: 'compact', aiEntry: 'none' },
+      },
     ],
     domains: [],
     routing: { rules: [], derivedFacts: [], examples: [] },
@@ -111,6 +123,8 @@ export interface FakeRecord {
   canAddRouting?: boolean;
   /** The server's answer when the requester's answers settled the routing and nobody has to confirm it (`confirmationNeeded: false`). */
   noConfirmationNeeded?: boolean;
+  /** A domain that the server routes as well once another one is added (Project Management at two or more), as the real rule does. */
+  joinOnAdd?: string;
   /** What Undo would restore. */
   undoTo?: string;
   /** The checks the requester kept that are still open (the workspace view carries them when there is any). */
@@ -130,12 +144,58 @@ export interface FakeCall {
   params?: Record<string, unknown>;
 }
 
-const sectionedRows = (): RoutingDomainRow[] => [
-  { domain: 'security', label: 'Security', mode: 'computed', pass: 1, computed: 'routed', computedReason: 'Routed to Security: this is not an existing service scope.', routed: true, reason: 'Routed to Security: this is not an existing service scope.', missingFacts: [], factLabels: [] },
-  { domain: 'data', label: 'Data', mode: 'computed', pass: 1, computed: 'notRouted', computedReason: 'Not routed to Data: no new access to non-public data.', routed: false, reason: 'Not routed to Data: no new access to non-public data.', missingFacts: [], factLabels: [] },
-  { domain: 'innovation', label: 'Innovation', mode: 'manual', pass: 1, computed: 'undetermined', computedReason: '', routed: null, reason: '', missingFacts: [], factLabels: ['New product invention', 'Has health system value'], notice: 'Rule not yet confirmed. The app does not decide this domain; you do.' },
-  { domain: 'projectManagement', label: 'Project Management', mode: 'computed', pass: 2, computed: 'routed', computedReason: 'Routed to Project Management: 1 other domain routed so far; estimated hours: 90 (rule: more than 80).', routed: true, reason: 'Routed to Project Management: 1 other domain routed so far; estimated hours: 90 (rule: more than 80).', missingFacts: [], factLabels: [] },
-] as unknown as RoutingDomainRow[];
+const sectionedRows = (): RoutingDomainRow[] =>
+  [
+    {
+      domain: 'security',
+      label: 'Security',
+      mode: 'computed',
+      pass: 1,
+      computed: 'routed',
+      computedReason: 'Routed to Security: this is not an existing service scope.',
+      routed: true,
+      reason: 'Routed to Security: this is not an existing service scope.',
+      missingFacts: [],
+      factLabels: [],
+    },
+    {
+      domain: 'data',
+      label: 'Data',
+      mode: 'computed',
+      pass: 1,
+      computed: 'notRouted',
+      computedReason: 'Not routed to Data: no new access to non-public data.',
+      routed: false,
+      reason: 'Not routed to Data: no new access to non-public data.',
+      missingFacts: [],
+      factLabels: [],
+    },
+    {
+      domain: 'innovation',
+      label: 'Innovation',
+      mode: 'manual',
+      pass: 1,
+      computed: 'undetermined',
+      computedReason: '',
+      routed: null,
+      reason: '',
+      missingFacts: [],
+      factLabels: ['New product invention', 'Has health system value'],
+      notice: 'Rule not yet confirmed. The app does not decide this domain; you do.',
+    },
+    {
+      domain: 'projectManagement',
+      label: 'Project Management',
+      mode: 'computed',
+      pass: 2,
+      computed: 'routed',
+      computedReason: 'Routed to Project Management: 1 other domain routed so far; estimated hours: 90 (rule: more than 80).',
+      routed: true,
+      reason: 'Routed to Project Management: 1 other domain routed so far; estimated hours: 90 (rule: more than 80).',
+      missingFacts: [],
+      factLabels: [],
+    },
+  ] as unknown as RoutingDomainRow[];
 
 export class FakeWorkspaceApi {
   records = new Map<string, FakeRecord>();
@@ -149,7 +209,11 @@ export class FakeWorkspaceApi {
   upgradeRefusal: { status: 422 | 409; message: string; blockedBy?: string[] } | null = null;
   retiredOnUpgrade: string[] = [];
   me: MeResponse = {
-    oid: BEA.oid, email: 'bea@example.org', name: BEA.name, roles: ['ba'], domains: [],
+    oid: BEA.oid,
+    email: 'bea@example.org',
+    name: BEA.name,
+    roles: ['ba'],
+    domains: [],
     capabilities: { scoringAvailable: false, attachmentsAvailable: false, phiWarning: true },
   };
   types: TypeSummary[] = [{ id: 'innovation', label: 'Innovation', description: '', referencePrefix: 'INN', order: 1, publishedVersion: 1, startable: true, aiDraft: true }];
@@ -188,11 +252,22 @@ export class FakeWorkspaceApi {
   /** A request in the stage, with a queue row to match. */
   add(partial: Partial<FakeRecord> & { id: string }): FakeRecord {
     const r: FakeRecord = {
-      version: 3, stage: 'triage', reference: `INN-2026-${String(this.nextId++).padStart(4, '0')}`, title: 'Bedside discharge checklist', submitterName: 'Sam Ortiz',
+      version: 3,
+      stage: 'triage',
+      reference: `INN-2026-${String(this.nextId++).padStart(4, '0')}`,
+      title: 'Bedside discharge checklist',
+      submitterName: 'Sam Ortiz',
       answers: { 'basics.title': 'Bedside discharge checklist', 'strat.problem': 'Nurses re-enter the same steps in three systems.', 'basics.usesAI': true },
-      pending: [], carried: [], rows: sectionedRows(),
+      pending: [],
+      carried: [],
+      rows: sectionedRows(),
       confirmation: { state: 'notConfirmed', reasons: ['Routing has not been confirmed yet. Confirm routing before sending the request to domain review.'] },
-      flags: [], undo: { available: false, reasons: [] }, blocked: {}, ageDays: 3, attention: 'Unassigned', canChangeRouting: true,
+      flags: [],
+      undo: { available: false, reasons: [] },
+      blocked: {},
+      ageDays: 3,
+      attention: 'Unassigned',
+      canChangeRouting: true,
       ...partial,
     };
     this.records.set(r.id, r);
@@ -209,8 +284,16 @@ export class FakeWorkspaceApi {
   carriedItem(targetId: string, suggested: AnswerValue, extra: Partial<CarriedItem> = {}): CarriedItem {
     const target = this.definition.questions.find((x) => x.id === targetId);
     return {
-      targetId, targetLabel: target?.label ?? targetId, viewId: 'round2', sourceId: 'basics.usesAI', sourceLabel: 'Do you expect this idea to use artificial intelligence?',
-      sourceValue: true, status: 'suggested', suggested, note: 'Carried from the submitter. Confirm it or change it.', ...extra,
+      targetId,
+      targetLabel: target?.label ?? targetId,
+      viewId: 'round2',
+      sourceId: 'basics.usesAI',
+      sourceLabel: 'Do you expect this idea to use artificial intelligence?',
+      sourceValue: true,
+      status: 'suggested',
+      suggested,
+      note: 'Carried from the submitter. Confirm it or change it.',
+      ...extra,
     };
   }
 
@@ -248,12 +331,19 @@ export class FakeWorkspaceApi {
 
   private queueItem(r: FakeRecord): QueueItem & { version: number } {
     return {
-      id: r.id, typeId: 'innovation', reference: r.reference, title: r.title, submitterName: r.submitterName,
+      id: r.id,
+      typeId: 'innovation',
+      reference: r.reference,
+      title: r.title,
+      submitterName: r.submitterName,
       stage: { id: r.stage, label: this.stageLabel(r.stage) },
       ...(r.assignee ? { assignee: r.assignee } : {}),
       assignedToMe: r.assignee?.oid === this.me.oid,
-      stageEnteredAt: '2026-01-05T09:00:00.000Z', ageDays: r.ageDays, updatedAt: '2026-01-05T09:00:00.000Z',
-      attentionReason: r.assignee ? (r.assignee.oid === this.me.oid ? 'Waiting for you' : `Assigned to ${r.assignee.name}`) : r.attention, routedDomains: [],
+      stageEnteredAt: '2026-01-05T09:00:00.000Z',
+      ageDays: r.ageDays,
+      updatedAt: '2026-01-05T09:00:00.000Z',
+      attentionReason: r.assignee ? (r.assignee.oid === this.me.oid ? 'Waiting for you' : `Assigned to ${r.assignee.name}`) : r.attention,
+      routedDomains: [],
       version: r.version,
     };
   }
@@ -265,7 +355,15 @@ export class FakeWorkspaceApi {
     return [...this.records.values()]
       .filter((r) => queued.has(r.stage) && (!mine || r.assignee?.oid === this.me.oid))
       .map((r): WorkItem => {
-        const base = r.work ?? (r.stage === 'triage' ? { why: { kind: 'chooseReviewers', answered: false } as WorkReason } : r.stage === 'moreInfo' ? { why: { kind: 'waitingRequester' } as WorkReason, group: 'waiting' as const } : r.stage === 'assessment' ? { why: { kind: 'assessment' } as WorkReason } : { why: { kind: 'waitingDomains' } as WorkReason, group: 'waiting' as const });
+        const base =
+          r.work ??
+          (r.stage === 'triage'
+            ? { why: { kind: 'chooseReviewers', answered: false } as WorkReason }
+            : r.stage === 'moreInfo'
+              ? { why: { kind: 'waitingRequester' } as WorkReason, group: 'waiting' as const }
+              : r.stage === 'assessment'
+                ? { why: { kind: 'assessment' } as WorkReason }
+                : { why: { kind: 'waitingDomains' } as WorkReason, group: 'waiting' as const });
         const group = base.group ?? (base.why.kind.startsWith('waiting') ? 'waiting' : 'needsYou');
         return { ...this.queueItem(r), group, why: base.why, since: new Date(Date.now() - r.ageDays * day).toISOString(), ...(base.domains ? { domains: base.domains } : {}) };
       })
@@ -288,19 +386,40 @@ export class FakeWorkspaceApi {
   private routing(r: FakeRecord): RoutingPreview {
     const pending = r.rows.filter((x) => x.routed === null).map((x) => ({ domain: x.domain, label: x.label }));
     return {
-      version: r.version, stage: r.stage, rows: r.rows, routedDomains: r.rows.filter((x) => x.routed === true).map((x) => x.domain),
-      pending, determined: pending.length === 0, facts: { 'routing.otherDomainsRouted': 1 }, confirmation: r.confirmation, carriedFacts: [],
-      canChange: r.canChangeRouting, canAdd: r.canAddRouting ?? r.canChangeRouting,
+      version: r.version,
+      stage: r.stage,
+      rows: r.rows,
+      routedDomains: r.rows.filter((x) => x.routed === true).map((x) => x.domain),
+      pending,
+      determined: pending.length === 0,
+      facts: { 'routing.otherDomainsRouted': 1 },
+      confirmation: r.confirmation,
+      carriedFacts: [],
+      canChange: r.canChangeRouting,
+      canAdd: r.canAddRouting ?? r.canChangeRouting,
       ...(r.noConfirmationNeeded ? { confirmationNeeded: false as const } : {}),
-      ...(r.canChangeRouting ? {} : { changeBlockedReason: r.canAddRouting ? 'While the IT domains review it you can add an IT domain, but not take one off. A reviewer who thinks a domain does not belong flags it, and you decide.' : 'Routing can be changed only while the request is in assessment.' }),
+      ...(r.canChangeRouting
+        ? {}
+        : {
+            changeBlockedReason: r.canAddRouting
+              ? 'While the IT domains review it you can add an IT domain, but not take one off. A reviewer who thinks a domain does not belong flags it, and you decide.'
+              : 'Routing can be changed only while the request is in assessment.',
+          }),
     };
   }
 
   private workspace(r: FakeRecord): WorkspaceView {
     return {
-      submissionId: r.id, version: r.version, stage: { id: r.stage, label: this.stageLabel(r.stage) },
-      ...(r.assignee ? { assignee: r.assignee } : {}), assignedToMe: r.assignee?.oid === this.me.oid,
-      carried: r.carried, pendingPublish: r.pending, routing: this.routing(r), misrouteFlags: r.flags, undo: r.undo,
+      submissionId: r.id,
+      version: r.version,
+      stage: { id: r.stage, label: this.stageLabel(r.stage) },
+      ...(r.assignee ? { assignee: r.assignee } : {}),
+      assignedToMe: r.assignee?.oid === this.me.oid,
+      carried: r.carried,
+      pendingPublish: r.pending,
+      routing: this.routing(r),
+      misrouteFlags: r.flags,
+      undo: r.undo,
       ...(r.keptChecks && r.keptChecks.length > 0 ? { keptChecks: r.keptChecks } : {}),
       ...(r.aiRoutingCheck ? { aiRoutingCheck: r.aiRoutingCheck } : {}),
     };
@@ -310,7 +429,16 @@ export class FakeWorkspaceApi {
   private actions(r: FakeRecord): TransitionAction[] {
     const inStage = (stages: string[]): boolean => stages.includes(r.stage);
     const step = (transitionId: string, label: string, reason: TransitionAction['reason'], stages: string[], extra: Partial<TransitionAction> = {}): TransitionAction => {
-      if (!inStage(stages)) return { transitionId, label, allowed: false, code: 'WRONG_STAGE', reasons: ['This step is not available in the current stage.'], reason, ...(extra.confirm ? { confirm: extra.confirm } : {}) };
+      if (!inStage(stages))
+        return {
+          transitionId,
+          label,
+          allowed: false,
+          code: 'WRONG_STAGE',
+          reasons: ['This step is not available in the current stage.'],
+          reason,
+          ...(extra.confirm ? { confirm: extra.confirm } : {}),
+        };
       const reasons = r.blocked[transitionId] ?? [];
       return { transitionId, label, allowed: reasons.length === 0, reasons, reason, ...(reasons.length > 0 ? { code: 'REQUIREMENT_UNMET' as const } : {}), ...extra };
     };
@@ -332,11 +460,28 @@ export class FakeWorkspaceApi {
   private staffResponse(r: FakeRecord) {
     const editable = this.definition.workflow.stages.find((s) => s.id === r.stage)?.editable.map((e) => e.viewId) ?? [];
     return {
-      audience: 'staff', version: r.version, definitionVersion: 1, editableViewIds: editable, actions: this.actions(r),
+      audience: 'staff',
+      version: r.version,
+      definitionVersion: 1,
+      editableViewIds: editable,
+      actions: this.actions(r),
       submission: {
-        id: r.id, typeId: 'innovation', definitionVersion: 1, reference: r.reference, stage: r.stage, title: r.title, version: r.version,
-        submitter: { oid: 'sam-oid', name: r.submitterName, email: 'sam@example.org' }, ...(r.assignee ? { assignee: r.assignee } : {}),
-        answers: r.answers, visibleAnswers: {}, answerMeta: {}, followUps: [], misrouteFlags: r.flags, domainReviews: [], extra: {},
+        id: r.id,
+        typeId: 'innovation',
+        definitionVersion: 1,
+        reference: r.reference,
+        stage: r.stage,
+        title: r.title,
+        version: r.version,
+        submitter: { oid: 'sam-oid', name: r.submitterName, email: 'sam@example.org' },
+        ...(r.assignee ? { assignee: r.assignee } : {}),
+        answers: r.answers,
+        visibleAnswers: {},
+        answerMeta: {},
+        followUps: [],
+        misrouteFlags: r.flags,
+        domainReviews: [],
+        extra: {},
       },
     };
   }
@@ -362,7 +507,10 @@ export class FakeWorkspaceApi {
     if (method === 'GET' && path === '/types') return this.ok(config, { items: this.types });
     if (method === 'GET' && /^\/types\/[^/]+\/definitions\/\d+$/.test(path)) return this.ok(config, { typeId: 'innovation', version: 1, audience: 'staff', definition: this.definition });
     if (method === 'GET' && /^\/admin\/types\/[^/]+\/versions$/.test(path)) {
-      return this.ok(config, { typeId: 'innovation', items: this.publishedVersions.map((v, i) => ({ version: v, publishedBy: 'Ada Park', publishedAt: '2026-01-01T00:00:00.000Z', notes: '', isLatest: i === 0 })) });
+      return this.ok(config, {
+        typeId: 'innovation',
+        items: this.publishedVersions.map((v, i) => ({ version: v, publishedBy: 'Ada Park', publishedAt: '2026-01-01T00:00:00.000Z', notes: '', isLatest: i === 0 })),
+      });
     }
     const up = /^\/admin\/submissions\/([^/]+)\/definition-upgrade$/.exec(path);
     if (method === 'POST' && up) {
@@ -403,7 +551,10 @@ export class FakeWorkspaceApi {
       return this.ok(config, { typeId: 'innovation', stage: { id: stage, label }, ...this.page(items, config) });
     }
 
-    const m = /^\/submissions\/([^/]+)(?:\/(assignee|workspace|answers|transitions|carried\/confirm|routing\/confirm|routing\/add|routing|undo|routing\/[^/]+|kept-checks\/[^/]+\/dismiss|misroute-flags\/[^/]+))?$/.exec(path);
+    const m =
+      /^\/submissions\/([^/]+)(?:\/(assignee|workspace|answers|transitions|carried\/confirm|routing\/confirm|routing\/add|routing|undo|routing\/[^/]+|kept-checks\/[^/]+\/dismiss|misroute-flags\/[^/]+))?$/.exec(
+        path,
+      );
     if (!m) this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);
     const r = this.records.get(decodeURIComponent(m[1] ?? ''));
     if (!r) this.fail(config, 'NOT_FOUND', 'That request was not found.');
@@ -466,8 +617,14 @@ export class FakeWorkspaceApi {
       for (const [id, value] of Object.entries(req.answers)) {
         const cur = r.answers[id];
         if (value === null) {
-          if (cur !== undefined) { delete r.answers[id]; saved.push(id); }
-        } else if (!sameValue(cur, value)) { r.answers[id] = value; saved.push(id); }
+          if (cur !== undefined) {
+            delete r.answers[id];
+            saved.push(id);
+          }
+        } else if (!sameValue(cur, value)) {
+          r.answers[id] = value;
+          saved.push(id);
+        }
         if (saved.includes(id) && req.commit !== true && !r.pending.includes(id)) r.pending.push(id);
       }
       // The contract: a commit publishes what was typed (and anything of this view still private).
@@ -502,6 +659,11 @@ export class FakeWorkspaceApi {
         else row.override = decision;
         row.routed = true;
         row.reason = `${row.mode === 'manual' ? 'Decided' : 'Overridden'} by ${this.me.name}: ${req.reason}`;
+      }
+      const joins = r.joinOnAdd ? r.rows.find((x) => x.domain === r.joinOnAdd && x.routed !== true) : undefined;
+      if (joins) {
+        joins.routed = true;
+        joins.reason = 'Routed to Project Management: 2 other domains routed.';
       }
       if (r.confirmation.state === 'confirmed') r.confirmation = { state: 'stale', reasons: ['Routing changed after it was confirmed. Confirm routing again.'] };
       r.version += 1;
@@ -553,7 +715,10 @@ export class FakeWorkspaceApi {
       f.resolution = { kind: req.resolution, reason: req.reason, by: BEA, at: new Date().toISOString() };
       if (req.resolution === 'remove') {
         const row = r.rows.find((x) => x.domain === f.domain);
-        if (row) { row.routed = false; row.reason = `Overridden by ${this.me.name}: ${req.reason}`; }
+        if (row) {
+          row.routed = false;
+          row.reason = `Overridden by ${this.me.name}: ${req.reason}`;
+        }
       }
       r.version += 1;
       return this.ok(config, { version: r.version, flag: f, routing: this.routing(r) });
@@ -567,7 +732,9 @@ export class FakeWorkspaceApi {
       if (!action.allowed) this.fail(config, 'REQUIREMENT_UNMET', 'This step is not allowed yet.', { blockedBy: action.reasons });
       if (action.reason === 'required' && !req.reason?.trim()) this.fail(config, 'REASON_REQUIRED', 'A reason is required.', { blockedBy: ['A reason is required.'] });
       const from = r.stage;
-      const to = ({ requestInfo: 'moreInfo', startAssessment: 'assessment', backToTriage: 'triage', disqualify: 'disqualified', sendToDomains: 'domainReview' } as Record<string, string>)[req.transitionId] ?? from;
+      const to =
+        ({ requestInfo: 'moreInfo', startAssessment: 'assessment', backToTriage: 'triage', disqualify: 'disqualified', sendToDomains: 'domainReview' } as Record<string, string>)[req.transitionId] ??
+        from;
       r.stage = to;
       r.version += 1;
       const undoable = ['requestInfo', 'startAssessment', 'disqualify'].includes(req.transitionId);
@@ -601,4 +768,3 @@ export class FakeWorkspaceApi {
     return this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);
   }
 }
-

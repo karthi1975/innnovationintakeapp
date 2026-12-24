@@ -85,7 +85,12 @@ describe('Keyboard only: the analyst takes a request from the queue to domain re
     await press(user, button('Send to domain review'));
     await waitFor(() => expect(fake.records.get('r1')?.stage).toBe('domainReview'));
     // Typing is saved in as many private saves as the pauses made; exactly one save marks it answered.
-    expect(fake.writes().filter((c) => c.method !== 'PATCH').map((c) => `${c.method} ${c.path}`)).toEqual([
+    expect(
+      fake
+        .writes()
+        .filter((c) => c.method !== 'PATCH')
+        .map((c) => `${c.method} ${c.path}`),
+    ).toEqual([
       'PUT /submissions/r1/assignee',
       'POST /submissions/r1/carried/confirm',
       'POST /submissions/r1/transitions',
