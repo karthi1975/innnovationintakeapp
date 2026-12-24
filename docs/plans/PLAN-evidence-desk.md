@@ -1,0 +1,35 @@
+# PLAN-evidence-desk
+
+> From `docs/architecture/ARCH-evidence-desk.md`. Its "Task breakdown" holds each task's goal, owned files, acceptance criterion and the T19 checks. This plan sets order and status only.
+> Approved: D-92 (direction), D-93 (this page). Picture of the result: `docs/architecture/WIREFRAME-evidence-desk.html`.
+
+## Rules for this build
+
+- Starts only after the 2026-12-23 bug fixes are committed. Work happens on its own branch, one commit per task.
+- Each builder writes the failing test first and edits only the files its task owns.
+- An existing test that breaks and is not named in the task is a defect, not a test to change.
+- Only the IT domain review page gets a new layout. Other screens get the colours, font, solid edges and white warnings only.
+
+## Waves
+
+| Wave | Tasks | In parallel? | Ends when |
+|---|---|---|---|
+| 0 | Bug fixes committed | | The Director approves the commit |
+| 1 | T1 (browser tool and baseline). T6, T7 then T8, T21 | T1, T6, T7 and T21 share no file. T8 waits for T7 | Baseline numbers written; `npm run verify` passes |
+| 2 | T3, T4, T5, T17a, in this order | No | **STOP: the Director looks at the Gallery samples** |
+| 3 | T9, T11, T16, T20 | Yes | All pass |
+| 4 | T10, T12, T14, T15; then T13 | T12 before T13 | All pass |
+| 5 | T18 and T17b, then T19 | T18 beside T17b | All 21 browser checks pass |
+| 6 | Independent QA | | PASS, then **STOP: the Director approves the page** |
+
+## Status
+
+| Task | Status |
+|---|---|
+| T2 | Done with the bug fixes, not committed |
+| All others | Not started |
+
+## After this page
+
+1. "Stop" for AI drafts, with undo for Dismiss (D-93, ADR-E6).
+2. The other screens, in the order of `docs/design/APPROACH-ui-innovation.md` section 7.

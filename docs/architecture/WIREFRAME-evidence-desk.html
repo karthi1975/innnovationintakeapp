@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock-up: Evidence desk, IT domain review (D-92)</title>
+<!--
+  A clickable design aid for docs/design/APPROACH-ui-innovation.md, concept A. Not app code.
+  The request and the people are the app's made-up samples. Nothing is saved or sent, and no network request is made.
+  It shows only what the first release builds: docs/architecture/ARCH-evidence-desk.md, ADR-E1 to E11.
+  Colours: ADR-E1. Sizes: theme/density.ts (4 px grid; type 20, 16, 14, 12).
+-->
+<style>
+  :root {
+    /* Section 6.2. Each colour has one meaning. */
+    --surface-page: #F5F7F7;
+    --surface-card: #FFFFFF;
+    --text-primary: #1A1A1A;
+    --text-muted: #5A6872;
+    --border-quiet: #E2E6E6;
+    --brand: #BE0000;
+    --brand-hover: #A00000;
+    --action-quiet: #1F4A50; --action-hover: #16363A;
+    --danger: #890000;
+    --evidence-mark: #FFE9A8;
+    --ai-edge: #5A6872;
+    --ai-surface: #EEF1F2;
+    --ai-text: #3B4650;
+    /* The badge colours the app has today (theme/colors.ts, statusTint). */
+    --neutral-bg: #E2E6E6; --neutral-fg: #1A1A1A; --neutral-line: #5A6872;
+    --success-bg: #E3F4DA; --success-fg: #1E4A0F; --success-line: #3E7F22;
+    --warning-bg: #FFFFFF; --warning-fg: #5C4000; --warning-line: #B47B00;
+    --info-bg: #DDEBED; --info-fg: #1F4A50; --info-line: #4F868E;
+    /* Three moments move: the pane, the mark, the edge. */
+    --move: 180ms;
+  }
+  @media (prefers-reduced-motion: reduce) { :root { --move: 0ms; } }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--surface-page); color: var(--text-primary);
+    font: 14px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+  h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  button, textarea, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .num { font-variant-numeric: tabular-nums; }
+  .small { font-size: 12px; line-height: 16px; color: var(--text-muted); }
+  .muted { color: var(--text-muted); }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :focus-visible { outline: 2px solid var(--action-quiet); outline-offset: 2px; border-radius: 4px; }
+
+  /* ---------- Mock-up controls: dark and floating, so they are not taken for the design and take none of its height ---------- */
+  .mock { position: fixed; z-index: 40; right: 16px; bottom: 12px; font-size: 12px; line-height: 16px; }
+  .mock > summary { display: inline-flex; min-height: 28px; padding: 5px 10px; background: #1A1A1A; color: #FFFFFF; border: 1px solid #FFFFFF; border-radius: 4px; white-space: nowrap; }
+  .mock-panel { position: absolute; right: 0; bottom: calc(100% + 6px); width: min(400px, calc(100vw - 32px)); padding: 12px; background: #1A1A1A; color: #FFFFFF; border: 1px solid #FFFFFF; border-radius: 6px; display: flex; flex-direction: column; gap: 12px; }
+  .mock-panel :focus-visible { outline-color: #FFFFFF; }
+  .mock-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mock button { background: #1A1A1A; color: #FFFFFF; border: 1px solid #8A9298; border-radius: 4px; padding: 5px 10px; min-height: 28px; cursor: pointer; }
+  .mock button:hover { background: #3A3F43; }
+  .mock button[aria-pressed="true"] { background: #FFFFFF; border-color: #FFFFFF; color: #1A1A1A; }
+  .mock-say { position: fixed; z-index: 40; left: 16px; bottom: 48px; max-width: min(360px, calc(100vw - 32px)); font-size: 12px; line-height: 16px; background: #1A1A1A; color: #FFFFFF; padding: 8px 12px; border: 1px solid #FFFFFF; border-radius: 4px; }
+  @media (max-width: 1023px), (max-height: 599px) { html { scroll-padding-bottom: 52px; } body { padding-bottom: 52px; } }
+  @media (min-width: 1024px) and (min-height: 600px) {
+    /* In the empty middle of the header, where it covers nothing. */
+    .mock { left: 50%; right: auto; transform: translateX(-50%); top: 11px; bottom: auto; }
+    .mock-panel { top: calc(100% + 6px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
+    .mock-say { left: 50%; transform: translateX(-50%); top: 48px; bottom: auto; }
+  }
+
+  @media (min-width: 1024px) and (max-width: 1199px) and (min-height: 600px) { .mock { left: 63%; } }
+
+  /* ---------- The app's header, as it is today ---------- */
+  .skip { position: absolute; left: 12px; top: 8px; transform: translateY(-400%); background: #FFFFFF; color: var(--text-primary); padding: 8px 16px; z-index: 30; }
+  .skip:focus { transform: none; }
+  .app-header { background: var(--surface-card); border-top: 2px solid var(--brand); border-bottom: 1px solid var(--border-quiet); }
+  .app-header-in { display: flex; align-items: center; gap: 4px 16px; min-height: 45px; padding: 0 16px; max-width: 1320px; margin: 0 auto; }
+  .logo { height: 28px; width: auto; display: block; }
+  .product { font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; border-left: 1px solid var(--border-quiet); padding: 4px 0 4px 8px; margin-left: -8px; }
+  .app-nav { display: flex; gap: 4px; flex: 1; }
+  .app-nav a { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; color: var(--text-primary); text-decoration: none; }
+  .app-nav a:hover { text-decoration: underline; }
+  .who { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+
+  .badge { display: inline-block; font-size: 12px; line-height: 16px; font-weight: 600; padding: 1px 6px; border: 1px solid var(--neutral-line); border-radius: 4px; background: var(--neutral-bg); color: var(--neutral-fg); white-space: nowrap; }
+  .badge.info { background: var(--info-bg); color: var(--info-fg); border-color: var(--info-line); }
+  .badge.ok { background: var(--success-bg); color: var(--success-fg); border-color: var(--success-line); }
+
+  /* ---------- Controls ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--text-muted); border-radius: 4px; background: #FFFFFF; color: var(--text-primary); font-weight: 600; cursor: pointer; text-align: center; }
+  .btn:hover { background: var(--text-muted); color: #FFFFFF; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #FFFFFF; }
+  .btn.primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+  .btn.danger { border-color: var(--danger); color: var(--danger); }
+  .btn.danger:hover { background: var(--danger); color: #FFFFFF; }
+  .btn[aria-disabled="true"], .btn[aria-disabled="true"]:hover { background: var(--surface-page); border-color: var(--border-quiet); color: var(--text-muted); cursor: not-allowed; }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--action-quiet); padding: 5px 8px; }
+  .btn.quiet:hover { background: var(--border-quiet); color: var(--action-hover); }
+  .btn.quiet[aria-disabled="true"], .btn.quiet[aria-disabled="true"]:hover { background: var(--surface-page); border-color: var(--border-quiet); color: var(--text-muted); }
+  .btn svg { flex: none; }
+  .link { display: inline-flex; align-items: center; color: var(--action-quiet); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; padding: 2px 0; min-height: 24px; cursor: pointer; text-align: left; }
+  .link:hover { color: var(--action-hover); text-decoration-thickness: 2px; }
+  textarea { display: block; width: 100%; padding: 7px 11px; border: 1px solid var(--text-muted); border-radius: 4px; background: #FFFFFF; resize: vertical; }
+
+  /* ---------- Title ---------- */
+  .title { padding: 12px 16px; max-width: 1320px; margin: 0 auto; }
+  .title .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .title h1 { font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+
+  /* ---------- One column (the default: narrow, short or zoomed). Nothing scrolls inside anything. ---------- */
+  .pane-in { padding: 12px 16px; }
+  h2 { font-size: 16px; line-height: 22px; font-weight: 600; }
+  h3, h4 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .request { border-top: 1px solid var(--border-quiet); }
+  .review { background: var(--surface-card); border-top: 1px solid var(--border-quiet); }
+  .review-body > .pane-in { padding-bottom: 24px; display: flex; flex-direction: column; gap: 24px; }
+  .dock { background: var(--surface-card); border-top: 1px solid var(--border-quiet); }
+
+  /* ---------- The request ---------- */
+  summary { cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 600; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary svg { flex: none; transition: transform var(--move) ease-out; }
+  details[open] > summary svg { transform: rotate(90deg); }
+  .group { padding: 8px 0; }
+  .group:first-child { padding-top: 4px; }
+  .qa { padding: 8px 0 0; }
+  .qa dt { font-size: 12px; line-height: 16px; color: var(--text-muted); }
+  .qa dd { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 680px; }
+  .file { padding: 8px 0; }
+
+  /* Yellow with an underline = the requester's own words. Used for nothing else. */
+  .ev { background-color: transparent; color: inherit; text-decoration: underline 2px transparent; text-underline-offset: 3px; text-decoration-skip-ink: none; transition: background-color var(--move) ease-out, text-decoration-color var(--move) ease-out; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .ev.on { background-color: var(--evidence-mark); text-decoration-color: var(--text-primary); color: var(--text-primary); }
+
+  /* ---------- The review ---------- */
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .q-label { font-weight: 600; }
+  .q-label small { font-size: 12px; font-weight: 400; }
+  .ask { display: flex; align-items: center; gap: 4px 8px; }
+  .ask .btn { flex: none; margin-left: -8px; }
+  .ask .say { flex: 1; min-width: 0; }
+  .ask .say.warn { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 3px 11px; background: var(--warning-bg); color: var(--warning-fg); border: 1px solid var(--warning-line); border-radius: 4px; }
+  .ask .say.warn .btn { margin-left: 0; }
+  .people [data-outside] { margin-left: -8px; }
+  .why-list { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 4px 20px; max-width: 700px; }
+  #why-fold > summary { min-height: 28px; color: var(--action-quiet); }
+  #why-fold > summary:hover { color: var(--action-hover); }
+
+  /* Dotted edge = AI wrote it and nobody has checked it. Solid edge = a person kept it. */
+  .cards { display: flex; flex-direction: column; gap: 8px; }
+  .card { position: relative; padding: 8px 12px; border: 2px dotted var(--ai-edge); border-radius: 4px; background: var(--ai-surface); color: var(--ai-text); transition: background-color var(--move) ease-out; }
+  .card::after { content: ""; position: absolute; inset: -2px; border: 2px solid var(--ai-edge); border-radius: 4px; opacity: 0; transition: opacity var(--move) ease-out; pointer-events: none; }
+  .card.kept { background: var(--surface-card); }
+  .card.kept::after { opacity: 1; }
+  .card .state, .card .from { font-size: 12px; line-height: 16px; }
+  .card .state { font-weight: 600; padding-bottom: 4px; }
+  .card .quote { padding-bottom: 4px; color: var(--text-primary); font-weight: 600; max-width: 680px; }
+  .card .reading { max-width: 680px; }
+  .card .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-top: 8px; }
+  .card .show { margin-left: -8px; }
+  /* Both labels sit in one grid cell, so the button is always as wide as the longer one and nothing beside it moves. */
+  .both { display: grid; text-align: left; }
+  .both > span { grid-area: 1 / 1; }
+  .both > [aria-hidden] { visibility: hidden; }
+  .card .after { flex: 1 1 220px; font-size: 12px; line-height: 16px; }
+  .card .after:empty { display: none; }
+  .words { scroll-margin-bottom: 16px; padding-bottom: 8px; color: var(--text-primary); max-width: 680px; }
+  .words p:first-child { font-size: 12px; line-height: 16px; color: var(--ai-text); }
+  .chev { transition: transform var(--move) ease-out; }
+  [aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .peers { display: flex; flex-direction: column; gap: 8px; }
+
+  /* ---------- Sign-off ---------- */
+  .sign { display: grid; gap: 12px 24px; }
+  .sign h2 { padding-bottom: 2px; }
+  .sign label { display: block; padding-bottom: 4px; }
+  .sign .record { display: flex; flex-direction: column; gap: 8px; }
+  .sign .go { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .reasons { padding-left: 24px; list-style: disc; }
+
+  /* ---------- Two panes (AppTwoPane): 2/5 and 3/5, from 1024 x 600 ---------- */
+  .two-only { display: none; }
+  @media (min-width: 1024px) and (min-height: 600px) {
+    .two-only { display: block; }
+    #request-group > summary { display: none; }
+    html, body { height: 100%; }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+    .app-header { flex: none; }
+    main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .title { flex: none; width: 100%; }
+    .desk { --page: min(100%, 1320px); flex: 1; min-height: 0; display: grid; grid-template-columns: calc((100% - var(--page)) / 2 + var(--page) * 0.4) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); border-top: 1px solid var(--border-quiet); }
+    .request, .review { border-top: 0; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+    .review { border-left: 1px solid var(--border-quiet); }
+    .request-body, .review-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; }
+    .request-body:focus-visible, .review-body:focus-visible { outline-offset: -2px; }
+    .request .pane-in { max-width: 528px; margin-left: auto; padding-bottom: 40px; }
+    .review .pane-in { max-width: 792px; }
+    .dock { flex: none; max-height: 40vh; overflow-y: auto; box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.06); position: relative; }
+    /* Room for the longest record line is kept from the start, so neither the button nor the question above ever moves. */
+    .sign .record { min-height: 124px; justify-content: flex-end; }
+  }
+  @media (min-width: 720px) {
+    .sign { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+  @media (max-width: 719px) {
+    .ask { flex-direction: column; align-items: stretch; }
+    .ask > .btn { align-self: flex-start; }
+    .card .after { flex-basis: 100%; }
+    .app-header-in { flex-wrap: wrap; padding: 6px 16px 2px; }
+    .app-nav { order: 3; flex-basis: 100%; margin-left: -12px; }
+    .who { margin-left: auto; }
+    .who .badge { display: none; }
+  }
+
+  /* ---------- Before / after ---------- */
+  dialog { border: 0; border-radius: 6px; padding: 0; width: min(880px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); color: var(--text-primary); background: #FFFFFF; }
+  dialog::backdrop { background: rgba(26, 26, 26, 0.6); }
+  .ba-head { display: flex; align-items: center; gap: 16px; background: #1A1A1A; color: #FFFFFF; padding: 8px 16px; position: sticky; top: 0; }
+  .ba-head :focus-visible { outline-color: #FFFFFF; }
+  .ba-head button { margin-left: auto; background: #1A1A1A; color: #FFFFFF; border: 1px solid #8A9298; border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+  .ba-body { padding: 16px; }
+  .ba { width: 100%; border-collapse: collapse; }
+  .ba th, .ba td { text-align: left; vertical-align: top; padding: 10px 16px 10px 0; border-top: 1px solid var(--border-quiet); }
+  .ba thead th { border-top: 0; padding-top: 0; }
+  .ba tbody th { width: 22%; font-weight: 600; }
+  .ba td { width: 39%; }
+  .ba td:first-of-type { color: var(--text-muted); }
+  @media (max-width: 719px) {
+    .ba thead { display: none; }
+    .ba, .ba tbody, .ba tr, .ba th, .ba td { display: block; width: auto !important; }
+    .ba tr { border-top: 1px solid var(--border-quiet); padding: 10px 0; }
+    .ba th, .ba td { border: 0; padding: 2px 0; }
+    .ba td::before { content: attr(data-k) ": "; font-weight: 600; }
+  }
+</style>
+</head>
+<body>
+
+<details class="mock" id="mock">
+  <summary>Mock-up:&nbsp;<span id="mock-state"></span></summary>
+  <div class="mock-panel" role="group" aria-label="Mock-up controls">
+    <div class="mock-row" id="states" role="group" aria-label="State to show"></div>
+    <div class="mock-row"><button type="button" id="restart">Start over</button><button type="button" id="ba-open">Before / after</button></div>
+    <p><strong>Not in this release:</strong> stopping a draft, undo, marking on hover, routing reasons that open their answers, jump links, other screens’ layouts, dark mode.</p>
+  </div>
+</details>
+<p class="mock-say" id="mock-say" role="status" hidden></p>
+
+<a class="skip" href="#main">Skip to main content</a>
+
+<header class="app-header">
+  <div class="app-header-in">
+    <svg class="logo" role="img" aria-label="University of Utah Health" viewBox="0 0 582.38 152.91"><g fill="#BE0000" transform="translate(-100.63 -225.96)"><path d="M362.78 255.43v71.77h-13.43v-29.68h-28.76v29.69h-13.23v-71.78h13.23v30.11h28.75v-30.11zM382.58 255.43H427v11.88h-31.19V286h27.29v11.77h-27.29v17.6H428v11.88h-45.42zM484.56 309.81h-26.77l-6.56 17.4h-14.17l26.88-71.77h14.38l26.88 71.77h-14.07zm-22.29-11.67h17.92l-9.06-27.4zM517 255.43h13.3v59.9H558v11.88h-41zM559 255.43h53.86v12.19H592.7v59.59h-13.44v-59.59H559zM683 255.43v71.77h-13.42v-29.68h-28.75v29.69H627.6v-71.78h13.23v30.11h28.75v-30.11z"/><path d="M322.24 369.41v-17.1h4.07v17.1a9.35 9.35 0 0 1-9.69 9.46c-5.24 0-9.73-3.72-9.73-9.46v-17.1H311v17.1a5.62 5.62 0 0 0 11.25 0zM352.53 378.49h-3.76l-11.25-18.73v18.73h-4v-26.18h3.88l11.13 18.58v-18.58h4zM359.1 352.31h4v26.18h-4zM372.33 352.31l5.59 19.45 5.62-19.45h4.18l-7.9 26.18h-3.76l-7.94-26.18zM392.39 352.31h15.77V356h-11.74v7.75h10.26v3.68h-10.26v7.33h12.12v3.69h-16.15zM433 378.49h-4.9l-6.53-9.61h-2.81v9.61h-4.06v-26.18h10.22c5.62 0 8 4.14 8 8.32 0 3.84-1.94 7.56-6.76 8.09zM418.76 356v9.16h5.85c2.93 0 4.1-2.32 4.1-4.56s-1.14-4.6-4-4.6zM442.44 370.89c.08 2.13 2.09 4.29 5.21 4.29s4.67-1.67 4.94-3.57c.15-2.43-1.71-3.69-4.14-4.26l-3.31-.83c-5.62-1.52-6.5-4.71-6.5-7 0-4.48 4-7.48 8.62-7.48 4.83 0 8.51 3 8.51 7.75h-4c0-2.39-1.86-4-4.56-4-2.39 0-4.52 1.44-4.52 3.61 0 1 .38 2.62 3.5 3.42l3.34.87c5.28 1.41 7.48 4.37 7.07 8.13-.38 4.1-3.91 7-8.93 7-5.43 0-9.23-3.72-9.23-8zM461.85 352.31h4v26.18h-4zM470.48 352.31H490v3.76h-7.7v22.42h-4.1v-22.41h-7.71zM502.44 378.49v-12l-10-14.17h4.83l7.22 10.41 7.29-10.41h4.83l-10.07 14.21v12zM542.07 352a13.43 13.43 0 1 1-13.22 13.45A13.27 13.27 0 0 1 542.07 352zm0 22.91a9.48 9.48 0 1 0-9.19-9.46 9.27 9.27 0 0 0 9.19 9.47zM560.43 352.31H576V356h-11.55v7.75h9.12v3.68h-9.12v11h-4zM605.49 369.41v-17.1h4.07v17.1a9.35 9.35 0 0 1-9.69 9.46c-5.24 0-9.73-3.72-9.73-9.46v-17.1h4.1v17.1a5.62 5.62 0 0 0 11.25 0zM614.76 352.31h19.53v3.76h-7.71v22.42h-4.1v-22.41h-7.71zM651.51 372h-10.56l-2.51 6.54h-4.29l9.85-26.23h4.37l9.88 26.18H654zm-9.2-3.61h7.83l-3.91-11zM683 352.31v26.18h-4.1v-11.17h-11.81v11.17h-4v-26.18h4v11.32h11.82v-11.32z"/><path d="M229.91 290.82c2.31-2.19 5-5.29 8.17-7.83M253.55 339.34v9.07l-16.1 16c-22.88-45.34 3.42-64.19 16.1-82.77v21.14l-3-2.87a2.84 2.84 0 0 0-4 .13 2.84 2.84 0 0 0 0 4l7 6.64v7.75l-14.45-.68a2.86 2.86 0 0 0-3 2.72 2.86 2.86 0 0 0 2.62 3.06l14.82.69v8.56L237.78 339a3 3 0 0 0-1.67 3.91 3 3 0 0 0 3.83 1.84l13.59-5.45z"/><path d="M241.19 234.62l4.13 4.41a1.75 1.75 0 0 0 2.46.19 1.75 1.75 0 0 0 .08-2.47l-4.69-5a29.18 29.18 0 0 1 5.64-5.76h20.05v46h-10.31c2-6.37 1.42-13.21-4.15-21.46 15.33 38.33-64.1 37.11-29.72 126.29l-1.8 2.1h-76.26L116 348.41v-76.46h-15.37V226h76.47v46h-15.34v60.93h46v-60.98h-15.34V226h49.3c-16.1 12-25.93 43.08-11.82 64.85 2.31-2.19 5-5.29 8.17-7.83a33 33 0 0 1-3.38-7.8l16.53-6.4a1.88 1.88 0 0 0 1.1-2.41 1.88 1.88 0 0 0-2.41-1.1l-16.09 6.23a46.61 46.61 0 0 1-.61-11.81l16.19-.5a1.85 1.85 0 0 0 1.82-1.87 1.85 1.85 0 0 0-1.91-1.78l-15.72.48a57.57 57.57 0 0 1 2.41-10.39l11.16 3.66a1.81 1.81 0 0 0 2.32-1.07 1.81 1.81 0 0 0-1.14-2.28l-11.11-3.65a50.1 50.1 0 0 1 3.96-7.71z"/></g></svg>
+    <span class="product">Innovation Intake</span>
+    <nav class="app-nav" aria-label="Main">
+      <a href="#home" data-outside="Home">Home</a>
+      <a href="#queue" data-outside="Domain queue">Domain queue</a>
+    </nav>
+    <div class="who"><span>Dana Cho</span> <span class="badge">Domain reviewer</span></div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <div class="title">
+    <a class="link" href="#queue" data-outside="Domain queue">‹ Domain queue</a>
+    <div class="head"><h1><span class="num">ITR-2026-0001</span> Medication robot for inpatient rooms</h1> <span class="badge" id="status-badge">Waiting for review</span></div>
+    <p>Security review · With IT domains · asked on <span class="num">December 18, 2026</span></p>
+  </div>
+
+  <div class="desk">
+    <!-- 2/5: what the requester said. Grey, because it is read only. -->
+    <section class="request" aria-labelledby="request-h">
+      <div class="request-body" id="request-body"><div class="pane-in">
+        <h2 id="request-h" class="two-only">The request</h2>
+        <details id="request-group"><summary><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="num">The request (24)</span></summary><div id="answers"></div></details>
+        <details><summary><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="num">Files (2)</span></summary>
+          <ul aria-label="Files on ITR-2026-0001">
+            <li class="file"><div class="line"><strong>robot-overview.pdf</strong><span class="badge ok">Ready: no virus found</span></div><p class="small num">240 KB · Sam Ortiz, December 18, 2026</p>
+              <div class="line" style="padding-top:4px"><button type="button" class="btn" data-outside="Download" aria-label="Download robot-overview.pdf">Download</button></div></li>
+            <li class="file"><div class="line"><strong>network-notes.pdf</strong><span class="badge ok">Ready: no virus found</span></div><p class="small num">84 KB · Dana Cho (you), December 19, 2026</p>
+              <div class="line" style="padding-top:4px"><button type="button" class="btn" data-outside="Download" aria-label="Download network-notes.pdf">Download</button><button type="button" class="btn danger" data-outside="Remove" aria-label="Remove network-notes.pdf">Remove…</button></div></li>
+          </ul></details>
+        <div id="past" style="padding-top:8px"></div>
+      </div></div>
+    </section>
+
+    <!-- 3/5: the reviewer's work. White, because it is where you act. -->
+    <section class="review" aria-labelledby="review-h">
+      <h2 class="sr" id="review-h">Security review</h2>
+      <div class="review-body" id="review-body"><div class="pane-in">
+
+        <section class="stack" aria-labelledby="why-h" style="gap:4px">
+          <div class="line"><h2 id="why-h">Why Security was asked</h2><span class="badge">Needed</span></div>
+          <details id="why-fold"><summary><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="num">Read the reasons (3)</span></summary>
+            <ul class="why-list">
+              <li>The request is not entirely within an existing, approved IT service: "Can this request be completed entirely through an existing, approved IT service without changing the service?" was answered No.</li>
+              <li>Nonpublic data may be used: "Will the solution read, create, change, transfer, or store nonpublic data in a new way?" was answered Yes.</li>
+              <li>The request may use patient or personal information: "Will it use patient health information or other personal information about people?" was answered Yes.</li>
+            </ul></details>
+          <div class="line people"><span role="status" id="assignee"></span><button type="button" class="btn quiet" id="assign" aria-label="Assign to me: ITR-2026-0001">Assign to me</button><button type="button" class="btn quiet" data-outside="Flag as misrouted">Not for Security? Flag as misrouted…</button></div>
+        </section>
+
+        <section class="stack" aria-labelledby="needs-h">
+          <div class="line"><h2 id="needs-h">What Security needs</h2><span class="badge" id="work-badge"></span></div>
+          <div id="ai-run" class="ask"></div>
+          <div id="q-block"><label class="q-label" for="risk">What is the anticipated security risk classification? <small>(required)</small></label>
+            <textarea id="risk" rows="4" aria-describedby="risk-hint" required style="margin-top:4px"></textarea>
+            <p class="small" id="risk-hint" style="padding-top:4px">Do not enter patient details.</p></div>
+          <div id="answer-draft" hidden></div>
+          <p>Saved when you leave the box. Only staff can read these answers.</p>
+          <p class="muted">The one question Security needs from a request routed to it, beyond what the requester has already told us.</p>
+          <section class="stack" id="brief" aria-label="Brief" style="padding-top:8px" hidden></section>
+        </section>
+
+        <section class="stack" aria-labelledby="peers-h">
+          <div class="line" style="justify-content:space-between"><h2 id="peers-h">Other IT domains</h2><span>Read only</span></div>
+          <ul class="peers" id="peers"></ul>
+        </section>
+      </div></div>
+
+      <section class="dock" id="dock" aria-labelledby="sign-h"><div class="pane-in" id="sign"></div></section>
+    </section>
+  </div>
+</main>
+
+<p class="sr" role="status" aria-live="polite" id="live"></p>
+
+<dialog id="ba" aria-labelledby="ba-h">
+  <div class="ba-head"><h2 id="ba-h">Before / after: five changes</h2><button type="button" id="ba-close">Close</button></div>
+  <div class="ba-body">
+    <table class="ba">
+      <thead><tr><th scope="col">What changes</th><th scope="col">Today</th><th scope="col">In this mock-up</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1. Checking an AI claim</th><td data-k="Today">The request is folded shut higher up the page. You scroll up, open it, find the answer and scroll back.</td><td data-k="Mock-up">The request stays open on the left. One press shows the exact words, marked in yellow.</td></tr>
+        <tr><th scope="row">2. How loud the AI is</th><td data-k="Today">The AI’s sentence is bold on blue-green. The requester’s words are smaller, underneath.</td><td data-k="Mock-up">The requester’s words come first. AI’s reading follows in regular weight. A dotted edge and the words “AI draft, not checked” stay until you add it to your note.</td></tr>
+        <tr><th scope="row">3. What red means</th><td data-k="Today">Links, quiet buttons and the main button are all red.</td><td data-k="Mock-up">Red is only for the brand and the main button. Links and quiet buttons are dark teal.</td></tr>
+        <tr><th scope="row">4. Boxes and space</th><td data-k="Today">An AI point sits four boxes deep. The right side of the page is empty.</td><td data-k="Mock-up">An AI point sits two boxes deep at most, its own edge included. The request fills the empty space, and the question is on screen when the page opens.</td></tr>
+        <tr><th scope="row">5. Signing off</th><td data-k="Today">The button comes after everything else, at the bottom of the page.</td><td data-k="Mock-up">Note and button are always in view on a desktop. The page says exactly what is recorded, or why you cannot sign yet.</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="padding-top:12px">The same: who can see what, how many steps it takes, and that only a person signs off. The request and the people here are made up.</p>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const twoPane = matchMedia('(min-width: 1024px) and (min-height: 600px)');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const SIGNED_ON = 'December 23, 2026';
+
+  /* ---------- Sample data: the app's own made-up request (backend seed, example E2) ---------- */
+
+  const RISK_ANSWER = 'Moderate. It handles medication names and room numbers on the hospital network.';
+  const PROBLEM = 'Nurses walk long distances to fetch medications, which takes time away from patients.';
+  const PROBLEM_CHANGED = 'Fetching medications takes nurses away from patients several times in every shift.';
+
+  // Headings are the form's own page names. The form's "Your request" reads "About the request" to a reviewer.
+  const GROUPS = [
+    { id: 'about', label: 'About the request', items: [
+      ['title', 'What is the name of your request?', 'Medication robot for inpatient rooms'],
+      ['owner', 'Business owner', 'Marcus Lee, Director of Pharmacy'],
+      ['problem', 'What business problem are you trying to solve?', PROBLEM],
+    ] },
+    { id: 'outcome', label: 'Outcome', items: [
+      ['who', 'Who will use or benefit from the solution?', 'Inpatient nurses and the patients they care for.'],
+      ['outcome', 'What outcome do you expect?', 'Scheduled medications reach the room on time and nurses spend more time at the bedside.'],
+      ['success', 'How will you know the project is successful?', 'Nurse walking time per shift falls by a quarter, and late medications fall to near zero.'],
+      ['when', 'When is the solution needed?', 'Pilot on one unit by autumn'],
+      ['else', 'Anything else the reviewers should know?', 'We want a robot that carries scheduled medications to inpatient rooms. The hospital would operate the robots, and we would buy them, not invent them.'],
+    ] },
+    { id: 'services', label: 'IT services', items: [
+      ['existing', 'Can this request be completed entirely through an existing, approved IT service without changing the service?', 'No'],
+      ['hosted', 'Will the solution be hosted or operated by the University or University of Utah Health?', 'Yes'],
+      ['agreement', 'Will this request require a new or changed agreement?', 'Unsure'],
+      ['scope', 'Is the request outside the scope of an existing, approved IT service?', 'Unsure'],
+    ] },
+    { id: 'design', label: 'Design and data', items: [
+      ['design', 'Does this request require a new solution or a new technical design?', 'Yes'],
+      ['nonpublic', 'Will the solution read, create, change, transfer, or store nonpublic data in a new way?', 'Yes'],
+      ['personal', 'Will it use patient health information or other personal information about people?', 'Yes'],
+      ['outside', 'Will anyone outside the University hold, host, process or receive this information?', 'No'],
+      ['phi', 'What patient or personal information would it use, and who would see it?', 'Medication names and room numbers; only the nurse on the unit and the pharmacy would see them.'],
+      ['app', 'Does this request involve an application?', 'Yes'],
+      ['kinds', 'Which type of application work is involved? Select all that apply.', 'Integration between systems, University or University of Utah Health application'],
+    ] },
+    { id: 'new', label: 'New work, AI and effort', items: [
+      ['product', 'Is this request intended to create a new product, service, or invention?', 'No'],
+      ['ai', 'Will the solution use artificial intelligence or machine learning?', 'Yes'],
+      ['aiwhat', 'What would the AI do in this request?', 'It would suggest the order of rounds from the medication schedule.'],
+      ['safety', 'Could it affect the safety of patients or staff?', 'Yes'],
+      ['effort', 'How much total IT work do you expect this request to require?', 'Unsure'],
+    ] },
+  ];
+
+  const POINTS = [
+    { id: 'p1', q: 'problem', quote: 'Nurses walk long distances to fetch medications', reading: 'The request aims to reduce nurse walking time by using a medication robot.' },
+    { id: 'p2', q: 'phi', quote: 'only the nurse on the unit and the pharmacy would see them', reading: 'Two groups of staff would see which medication goes to which room.' },
+    { id: 'p3', q: 'aiwhat', quote: 'suggest the order of rounds from the medication schedule', reading: 'The AI part would read the medication schedule to plan the rounds.' },
+    { id: 'p4', q: 'outcome', quote: 'Scheduled medications reach the room on time and nurses spend more time at the bedside.', reading: 'The goal is timely medication delivery and increased nurse-patient interaction.' },
+  ];
+
+  // A drafted answer waiting for a decision, and one past request the reviewer may open. Only in the "Drafted answer waiting" state.
+  const DRAFTED = { id: 'd1', q: 'else', quote: 'The hospital would operate the robots', reading: 'Moderate. The robots would run inside the hospital, and hospital staff would operate them.' };
+  const PAST = { name: 'INN-2026-0003 Badge printers', line: 'INN-2026-0003 · Badge printers (Decision: Approved)', point: 'Both put a new device on the hospital network.', there: 'The printers connect to the hospital network.', thereQ: 'What business problem are you trying to solve?' };
+
+  const STATES = [
+    ['normal', 'Normal'], ['drafted', 'Drafted answer waiting'], ['off', 'AI off'], ['drafting', 'Drafting'], ['partial', 'Partial result'],
+    ['gone', 'Words no longer in the request'], ['error', 'Error'], ['signed', 'Signed off'],
+  ];
+
+  /* ---------- Small helpers ---------- */
+
+  const el = (tag, props = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === false) continue;
+      if (k === 'class') n.className = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    n.append(...kids.flat().filter((k) => k !== null && k !== undefined));
+    return n;
+  };
+  const icon = (d, cls) => {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    for (const [k, v] of Object.entries({ width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true', class: cls })) s.setAttribute(k, v);
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    for (const [k, v] of Object.entries({ d, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5' })) p.setAttribute(k, v);
+    s.append(p);
+    return s;
+  };
+  const say = (text) => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = text; }, 30); };
+  const btn = (label, cls, onclick, name) => el('button', { type: 'button', class: `btn ${cls}`.trim(), onclick, 'aria-label': name }, label);
+
+  let model;
+  const question = (id) => GROUPS.flatMap((g) => g.items).find((i) => i[0] === id);
+  const answerOf = (id) => (id === 'problem' && model.gone ? PROBLEM_CHANGED : question(id)[2]);
+
+  /** The text with the quoted words in a <mark>, which looks like plain text until it is switched on. */
+  const withMark = (text, p, on = false) => {
+    const at = p ? text.indexOf(p.quote) : -1;
+    if (at < 0) return [text];
+    return [text.slice(0, at), el(on ? 'mark' : 'span', { class: on ? 'ev on' : 'ev', 'data-ev': p.id }, p.quote), text.slice(at + p.quote.length)];
+  };
+
+  /* ---------- The request ---------- */
+
+  function drawRequest() {
+    $('answers').replaceChildren(...GROUPS.map((g) => el('section', { class: 'group', 'aria-labelledby': `g-${g.id}` },
+      el('h3', { id: `g-${g.id}` }, g.label),
+      el('dl', {}, ...g.items.map(([id, label]) => el('div', { class: 'qa', id: `a-${id}` },
+        el('dt', {}, label), el('dd', {}, ...withMark(answerOf(id), [...POINTS, DRAFTED].find((p) => p.q === id)))))))));
+  }
+
+  /* ---------- From a claim to the words it rests on ---------- */
+
+  let active = null;
+  function mark(id) {
+    active = id;
+    for (const s of document.querySelectorAll('.request [data-ev]')) {
+      const on = s.dataset.ev === id;
+      s.classList.toggle('on', on);
+      if (on) s.setAttribute('role', 'mark'); else s.removeAttribute('role');
+    }
+    for (const b of document.querySelectorAll('.show[data-for]')) {
+      const on = b.dataset.for === id;
+      const [show, shown] = b.querySelectorAll('.both > span');
+      if (on) show.setAttribute('aria-hidden', 'true'); else show.removeAttribute('aria-hidden');
+      if (on) shown.removeAttribute('aria-hidden'); else shown.setAttribute('aria-hidden', 'true');
+      b.setAttribute('aria-label', `${on ? 'Shown' : 'Show'} in the request: ${b.dataset.q}`);
+    }
+  }
+
+  let frame = 0;
+  function movePane(top) {
+    const box = $('request-body');
+    const from = box.scrollTop;
+    const to = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight));
+    cancelAnimationFrame(frame);
+    if (calm.matches || Math.abs(to - from) < 1) { box.scrollTop = to; return; }
+    const start = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, Math.max(0, now - start) / 180);
+      box.scrollTop = from + (to - from) * (1 - (1 - k) ** 3);
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+  /** Moves only the request pane, and only when the answer is not already in clear view. */
+  function bringIntoView(row) {
+    const box = $('request-body');
+    const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (top >= 8 && top + row.offsetHeight <= box.clientHeight - 8) return;
+    movePane(box.scrollTop + top - Math.round(box.clientHeight * 0.3));
+  }
+
+  /** Two panes: move and mark. One column: open the words under the button. Returns the button, then the place it opens. */
+  function evidence(p) {
+    const q = question(p.q)[1];
+    if (twoPane.matches) {
+      return [el('button', { type: 'button', class: 'btn quiet show', 'data-for': p.id, 'data-q': q, 'aria-label': `Show in the request: ${q}`, onclick: () => {
+        $('request-group').open = true;
+        mark(p.id);
+        bringIntoView($(`a-${p.q}`));
+        say(`Marked in the request, under “${q}”. ${answerOf(p.q).slice(0, 300)}`);
+      } }, icon('M7.5 2l-4 4 4 4', 'arrow'), el('span', { class: 'both' }, el('span', {}, 'Show in the request'), el('span', { 'aria-hidden': 'true' }, 'Shown in the request')))];
+    }
+    const box = el('div', { class: 'words', id: `w-${p.id}`, hidden: true }, el('p', {}, q), el('p', {}, ...withMark(answerOf(p.q), p, true)));
+    const b = el('button', { type: 'button', class: 'btn quiet show', 'aria-label': `Show in the request: ${q}`, 'aria-expanded': 'false', 'aria-controls': `w-${p.id}`, onclick: () => {
+      box.hidden = !box.hidden;
+      b.setAttribute('aria-expanded', String(!box.hidden));
+      if (!box.hidden) box.scrollIntoView({ block: 'nearest' });
+    } }, 'Show in the request', icon('M2 4l4 4 4-4', 'chev'));
+    return [b, box];
+  }
+
+  /* ---------- The draft: its button and status above the question, the brief below it ---------- */
+
+  let timers = []; // the draft and the save; both end when the mock-up changes state
+  const stopTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+  function drawRun() {
+    const working = model.phase === 'working';
+    const run = btn('Draft answers with AI', 'quiet', () => { if (model.phase !== 'working') runDraft(); });
+    if (working) run.setAttribute('aria-disabled', 'true');
+    $('ai-run').hidden = model.phase === 'off';
+    $('ai-run').replaceChildren(run, {
+      working: () => el('p', { class: 'say', role: 'status' }, 'Working… reading your description. This can take a minute.'),
+      done: () => el('p', { class: 'say', role: 'status' }, model.drafted === 'waiting' ? '1 suggestion is ready to check.' : model.drafted ? 'All suggestions checked.' : 'No answer could be drafted from the request’s own words. The brief below is from the same run.'),
+      failed: () => el('div', { class: 'say warn', role: 'alert' }, el('span', { style: 'flex:1 1 240px' }, 'Suggestions could not be produced. The AI service took too long to answer. Nothing you typed has changed.'), btn('Try again', 'quiet', runDraft)),
+      off: () => '',
+    }[model.phase]());
+    drawAnswerDraft();
+  }
+
+  /** A drafted answer goes under the box, so the box never moves. Use and Edit fill the box; only a person's answer counts. */
+  function drawAnswerDraft() {
+    const box = $('answer-draft');
+    box.hidden = model.phase !== 'done' || model.drafted !== 'waiting';
+    if (box.hidden) { box.replaceChildren(); return; }
+    const p = DRAFTED;
+    const name = 'What is the anticipated security risk classification?';
+    const done = (how) => {
+      model.drafted = how;
+      if (active === p.id) mark(null);
+      if (how !== 'dismissed') $('risk').value = p.reading;
+      drawRun();
+      $('risk').focus();
+      if (how === 'used') save();
+    };
+    const [show, words] = evidence(p);
+    box.replaceChildren(el('div', { class: 'card', id: 'c-d1', role: 'group', 'aria-label': `AI draft for: ${name}` },
+      el('p', { class: 'state' }, 'AI draft, not checked'),
+      el('p', { class: 'from' }, `From this request, for “${question(p.q)[1]}”:`),
+      el('p', { class: 'quote' }, `“${p.quote}”`),
+      ...(words ? [show, words] : []),
+      el('p', { class: 'reading' }, `AI’s reading: ${p.reading}`),
+      el('div', { class: 'actions' }, ...(words ? [] : [show]), btn('Use', '', () => done('used'), `Use suggestion for ${name}`), btn('Edit', '', () => done('edited'), `Edit suggestion for ${name}`), btn('Dismiss', 'quiet', () => done('dismissed'), `Dismiss suggestion for ${name}`))));
+    mark(active);
+  }
+
+  function drawBrief() {
+    const box = $('brief');
+    box.hidden = model.phase !== 'done';
+    if (box.hidden) { box.replaceChildren(); return; }
+    const shown = model.points.filter((p) => p.status !== 'dismissed');
+    box.replaceChildren(
+      el('p', { class: 'small' }, ...(model.past ? ['Drafted from this request and past requests Security reviewed. You can open: ', el('a', { class: 'link', href: '#past', 'data-outside': 'Open a past request' }, PAST.name)] : ['Drafted from this request only. No past request was close enough to use.'])),
+      ...(model.partial ? [el('p', {}, '2 AI points were left out because the words they quoted could not be found.')] : []),
+      el('h3', { id: 'brief-h', tabindex: '-1' }, 'Brief'),
+      el('p', { class: 'small', id: 'who-reads' }, 'Drafted by AI from this request. Nobody has checked it. Only your team sees it, unless you add a point to your sign-off note.'),
+      shown.length ? el('ul', { class: 'cards' }, ...shown.map(drawPoint)) : el('p', { class: 'small' }, 'You dismissed every point in the brief.'),
+      ...(model.past ? [drawComparison()] : []));
+    mark(active);
+  }
+
+  /** The note never names the other request: the person who made this one can read the comment. */
+  function drawComparison() {
+    const after = el('span', { class: 'after', role: 'status' }, model.compared ? 'Added. Check it before you sign: it is about another request, and the person who made this one can read your comment.' : '');
+    const card = el('div', { class: `card${model.compared ? ' kept' : ''}`, id: 'c-past', role: 'group', 'aria-label': `AI comparison with ${PAST.name}` },
+      el('p', { class: 'state' }, model.compared ? 'Added to your sign-off note' : 'AI draft, not checked'), el('p', { class: 'q-label' }, PAST.line),
+      el('p', { class: 'from' }, `From that request, for “${PAST.thereQ}”:`), el('p', { class: 'quote' }, `“${PAST.there}”`), el('p', { class: 'reading' }, `AI’s reading: ${PAST.point}`));
+    const add = btn('Add to my sign-off note', '', () => {
+      if (model.compared) return;
+      model.compared = true;
+      addToNote(`Compared with a past request: ${PAST.point}`);
+      kept(card, add, after, 'Added. Check it before you sign: it is about another request, and the person who made this one can read your comment.');
+    }, `Add to my sign-off note: comparison with ${PAST.name}`);
+    if (model.compared) add.setAttribute('aria-disabled', 'true');
+    card.append(el('div', { class: 'actions' }, el('a', { class: 'link', href: '#past', 'data-outside': 'Open a past request' }, 'Open'), ...(model.signed ? [] : [add]), after));
+    return el('details', { open: model.compared === true }, el('summary', {}, icon('M4 2l4 4-4 4', ''), el('span', {}, 'Compared with past requests (1)')), card);
+  }
+  function addToNote(text) {
+    const old = model.note.replace(/\s+$/, '');
+    setNote(old === '' ? text : `${old}\n${text}`);
+  }
+  function kept(card, add, after, words) {
+    card.classList.add('kept');
+    card.querySelector('.state').textContent = 'Added to your sign-off note';
+    add.setAttribute('aria-disabled', 'true');
+    after.textContent = words;
+  }
+
+  function runDraft() {
+    mark(null);
+    model.phase = 'working';
+    drawRun(); drawBrief();
+    timers.push(setTimeout(() => {
+      Object.assign(model, { phase: 'done', partial: false, gone: false, drafted: '', past: false, compared: false, points: POINTS.map((p) => ({ ...p, status: 'open' })) });
+      drawPast(); drawRequest(); drawRun(); drawBrief(); showState('normal');
+    }, 2400));
+  }
+
+  const ADDED = 'Added. The person who made the request can read your comment once you sign off.';
+  function drawPoint(p) {
+    const gone = model.gone && p.q === 'problem';
+    const isKept = p.status === 'kept';
+    const [show, words] = gone ? [] : evidence(p);
+    const after = el('span', { class: 'after', role: 'status', id: `after-${p.id}` }, isKept && !model.signed ? ADDED : gone ? 'These words are no longer in the request, so this point cannot be added.' : '');
+    const card = el('div', { class: `card${isKept ? ' kept' : ''}`, id: `c-${p.id}`, role: 'group', 'aria-label': `AI brief point: ${p.reading}` },
+      el('p', { class: 'state' }, isKept ? 'Added to your sign-off note' : 'AI draft, not checked'),
+      el('p', { class: 'from' }, `From this request, for “${question(p.q)[1]}”:`),
+      el('p', { class: 'quote' }, `“${p.quote}”`),
+      ...(words ? [show, words] : []),
+      el('p', { class: 'reading' }, `AI’s reading: ${p.reading}`));
+    const add = btn('Add to my sign-off note', '', () => {
+      if (p.status === 'kept' || gone) return;
+      p.status = 'kept';
+      addToNote(p.reading);
+      kept(card, add, after, ADDED);
+    }, `Add to my sign-off note: ${p.reading}`);
+    add.dataset.add = '';
+    add.setAttribute('aria-describedby', gone ? `after-${p.id}` : 'who-reads');
+    if (isKept || gone) add.setAttribute('aria-disabled', 'true');
+    const dismiss = btn('Dismiss', 'quiet', () => {
+      p.status = 'dismissed';
+      if (active === p.id) active = null;
+      drawBrief();
+      $('brief-h').focus();
+    }, `Dismiss brief point: ${p.reading}`);
+    card.append(el('div', { class: 'actions' }, ...(show && !words ? [show] : []), ...(gone ? [btn('Draft again', '', runDraft)] : []), ...(model.signed ? [] : [add]), dismiss, after));
+    return el('li', {}, card);
+  }
+
+  /* ---------- The note and the sign-off ---------- */
+
+  function setNote(text) {
+    model.note = text;
+    const box = $('note');
+    if (box) { box.value = text; box.scrollTop = box.scrollHeight; }
+    drawRecord();
+  }
+  function drawSign() {
+    if (model.signed) {
+      $('sign').replaceChildren(el('h2', { id: 'sign-h' }, 'Your sign-off'),
+        el('div', { id: 'signed-line', tabindex: '-1', role: 'status' },
+          el('p', { class: 'num' }, `Signed off by Dana Cho on ${SIGNED_ON}.${model.note.trim() ? ` Comment: “${model.note.trim()}”` : ''}`),
+          el('p', { class: 'small' }, 'You can withdraw it, with a reason, until the decision is recorded.')),
+        el('div', { style: 'padding-top:8px' }, el('button', { type: 'button', class: 'btn', 'data-outside': 'Withdraw sign-off' }, 'Withdraw sign-off…')));
+      return;
+    }
+    const note = el('textarea', { id: 'note', rows: '2', oninput: () => { model.note = note.value; drawRecord(); } });
+    note.value = model.note;
+    $('sign').replaceChildren(el('div', { class: 'sign' },
+      el('div', {}, el('h2', { id: 'sign-h' }, 'Your sign-off'), el('label', { for: 'note' }, 'Comment (optional). The submitter can read it.'), note),
+      el('div', { class: 'record' }, el('div', { id: 'record' }),
+        el('div', { class: 'go' }, el('button', { type: 'button', class: 'btn primary', id: 'sign-off', 'aria-describedby': 'record', onclick: signOff }, 'Sign off for Security'),
+          el('span', { id: 'can-sign', role: 'status' })))));
+    drawRecord();
+  }
+  /** Beside the button: exactly what pressing it records, or why it cannot be pressed. */
+  function drawRecord() {
+    if (model.signed || !$('record')) return;
+    const ready = model.saved;
+    $('sign-off').setAttribute('aria-disabled', String(!ready));
+    $('can-sign').textContent = ready ? 'You can sign off now.' : '';
+    $('record').replaceChildren(...(ready
+      ? [el('p', { class: 'num' }, el('strong', {}, 'You are recording: '), 'ITR-2026-0001 signed off for Security, by Dana Cho, today.'), ...(model.note.trim() ? [el('p', { style: 'padding-top:4px' }, 'Your comment goes with it, and the person who made the request can read it.')] : [])]
+      : [el('p', { class: 'small' }, 'Sign-off is blocked:'), el('ul', { class: 'reasons small' }, el('li', {}, 'Security sign-off needs: Security questions answered'))]));
+  }
+  function signOff() {
+    if (!model.saved) return;
+    model.signed = true;
+    drawBrief(); drawBadges(); drawSign(); showState('signed');
+    $('signed-line').focus({ preventScroll: twoPane.matches });
+  }
+  function drawBadges() {
+    $('status-badge').textContent = model.signed ? 'Signed off' : 'Waiting for review';
+    $('status-badge').classList.toggle('ok', model.signed);
+    $('work-badge').textContent = model.saved ? 'Complete' : 'Not started';
+    $('work-badge').className = `badge${model.saved ? ' ok' : ''}`;
+    $('assignee').textContent = model.mine ? 'Assigned to you.' : 'Nobody has taken this review yet.';
+    $('assign').hidden = model.mine;
+  }
+
+  // As today: the answer is saved on leaving the box, and only then can the review be signed. The first save takes the review.
+  function save() {
+    const saved = $('risk').value.trim() !== '';
+    if (saved === model.saved || model.signed) return;
+    timers.push(setTimeout(() => {
+      model.saved = saved;
+      model.mine = model.mine || saved;
+      // As in the app, a drafted answer is offered only while the question has none.
+      if (saved && model.drafted === 'waiting') { model.drafted = 'answered'; drawRun(); }
+      drawBadges(); drawRecord();
+    }, 400));
+  }
+  $('risk').addEventListener('blur', save);
+  function drawPast() {
+    $('past').replaceChildren(model.past
+      ? el('details', {}, el('summary', {}, icon('M4 2l4 4-4 4', ''), el('span', {}, 'Past requests Security reviewed (1)')), el('p', { class: 'file' }, el('a', { class: 'link', href: '#past', 'data-outside': 'Open a past request' }, PAST.name)))
+      : el('p', { class: 'muted' }, 'No similar past request that Security reviewed.'));
+  }
+  $('assign').addEventListener('click', () => { model.mine = true; drawBadges(); });
+  $('peers').append(...['AI', 'Applications / Portfolio', 'Architecture', 'Compliance', 'Data', 'Innovation', 'Legal', 'Project Management'].map((d) =>
+    el('li', { class: 'line' }, el('strong', {}, d), el('span', { class: 'badge' }, 'Waiting for review'), d === 'Innovation' ? el('span', { class: 'badge info' }, 'Added by AI') : null)));
+
+  /* ---------- Mock-up controls ---------- */
+
+  function showState(name) {
+    for (const b of $('states').children) b.setAttribute('aria-pressed', String(b.dataset.state === name));
+    $('mock-state').textContent = STATES.find((s) => s[0] === name)[1];
+  }
+  function apply(name) {
+    stopTimers();
+    active = null;
+    const signed = name === 'signed';
+    model = {
+      phase: { off: 'off', drafting: 'working', error: 'failed' }[name] ?? 'done',
+      drafted: name === 'drafted' ? 'waiting' : '', past: name === 'drafted', compared: false,
+      partial: name === 'partial', gone: name === 'gone', signed, saved: signed, mine: signed, note: signed ? POINTS[0].reading : '',
+      points: POINTS.slice(0, name === 'partial' ? 2 : 4).map((p, i) => ({ ...p, status: signed && i === 0 ? 'kept' : 'open' })),
+    };
+    $('risk').value = signed ? RISK_ANSWER : '';
+    $('request-group').open = twoPane.matches;
+    $('why-fold').open = false;
+    drawPast(); drawRequest(); drawRun(); drawBrief(); drawSign(); drawBadges(); showState(name); focusable();
+    window.scrollTo(0, 0);
+    $('request-body').scrollTop = 0;
+    $('review-body').scrollTop = 0;
+    // The brief is below the first screen, so a state that lives there is brought into view.
+    if (name === 'partial' || name === 'gone') $('brief').scrollIntoView();
+    if (!twoPane.matches && ['drafting', 'error', 'drafted'].includes(name)) $('needs-h').scrollIntoView();
+    if (signed && !twoPane.matches) $('dock').scrollIntoView();
+  }
+  /** A pane that scrolls on its own can be reached and scrolled from the keyboard. */
+  function focusable() {
+    for (const [id, label] of [['request-body', 'request-h'], ['review-body', 'review-h']]) {
+      const n = $(id);
+      if (twoPane.matches) { n.tabIndex = 0; n.setAttribute('role', 'group'); n.setAttribute('aria-labelledby', label); }
+      else { n.removeAttribute('tabindex'); n.removeAttribute('role'); n.removeAttribute('aria-labelledby'); }
+    }
+  }
+  const choose = (name) => { $('mock').open = false; $('mock').firstElementChild.focus({ preventScroll: true }); apply(name); };
+  for (const [id, label] of STATES) $('states').append(el('button', { type: 'button', 'data-state': id, onclick: () => choose(id) }, label));
+  $('restart').addEventListener('click', () => choose('normal'));
+  $('ba-open').addEventListener('click', () => $('ba').showModal());
+  $('ba-close').addEventListener('click', () => $('ba').close());
+
+  let hush;
+  document.addEventListener('click', (e) => {
+    const target = e.target.closest('[data-outside]');
+    if (!target) return;
+    e.preventDefault();
+    $('mock-say').hidden = false;
+    $('mock-say').textContent = `${target.dataset.outside}: works as it does today, so it is not part of this mock-up.`;
+    clearTimeout(hush);
+    hush = setTimeout(() => { $('mock-say').hidden = true; }, 6000);
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('ba').open) { $('mock').open = false; mark(null); } });
+  twoPane.addEventListener('change', () => { active = null; $('request-group').open = twoPane.matches; mark(null); drawAnswerDraft(); drawBrief(); focusable(); });
+
+  apply('normal');
+})();
+</script>
+</body>
+</html>
