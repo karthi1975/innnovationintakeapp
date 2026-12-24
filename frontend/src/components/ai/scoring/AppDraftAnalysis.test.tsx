@@ -1,9 +1,10 @@
-import { configure, screen, waitFor } from '@testing-library/react';
+import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { draftScore, FakeAiStaffApi } from '../../../test/fakeAiStaffApi.ts';
 import { renderAi } from '../../../test/renderAi.tsx';
+import { EvidenceProvider, RequestTextProvider, useEvidence } from '../../evidence/index.ts';
 import { AppDraftAnalysis } from './AppDraftAnalysis.tsx';
 
 configure({ asyncUtilTimeout: 4000 });
@@ -228,6 +229,76 @@ describe('accessibility', () => {
     expect(await axe(container, noContrast)).toHaveNoViolations();
     await user.click(screen.getByRole('button', { name: 'Confirm the score for Security' }));
     await screen.findByText(/Confirmed by Rae Security/);
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});
+
+describe('each rating shows the words it rests on (ADR-E3)', () => {
+  const ANSWERS = [{ questionId: 'q.problem', label: 'The problem', text: 'Today. We store nothing about patients. Ever.' }];
+  function ActiveProbe() {
+    const ev = useEvidence();
+    return <p data-testid="active">{ev?.active ? `${ev.active.claimId}|${ev.active.label}|${ev.active.quote}` : 'none'}</p>;
+  }
+  const onPage = (answers = ANSWERS) =>
+    renderAi(
+      <main>
+        <RequestTextProvider answers={answers}>
+          <EvidenceProvider>
+            <ActiveProbe />
+            <AppDraftAnalysis submissionId="r1" domain="security" requestName="INN-2026-0007" />
+          </EvidenceProvider>
+        </RequestTextProvider>
+      </main>,
+    );
+
+  it('a rating from an answer has "Show in the request"; a rating from a file names the file and the place and has no link', async () => {
+    const user = userEvent.setup();
+    onPage();
+    await draftNow(user);
+    const list = screen.getByRole('list', { name: 'Draft score by criterion' });
+    const [fromAnswer, fromFile] = Array.from(list.querySelectorAll('li'));
+    expect(within(fromAnswer!).getByRole('button', { name: 'Show in the request: The problem' })).toBeInTheDocument();
+    expect(within(fromFile!).queryByRole('button')).toBeNull();
+    expect(fromFile).toHaveTextContent('From HECVAT file 1, page 2:');
+    expect(fromFile).toHaveTextContent('Only named staff can sign in.');
+    expect(within(list).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('one press marks that rating\'s words, and confirming still works as before', async () => {
+    const user = userEvent.setup();
+    onPage();
+    await draftNow(user);
+    await user.click(screen.getByRole('button', { name: 'Show in the request: The problem' }));
+    expect(screen.getByTestId('active')).toHaveTextContent(/\|The problem\|We store nothing about patients\.$/);
+    await user.click(screen.getByRole('button', { name: 'Confirm the score for Security' }));
+    await waitFor(() => expect(fake.writes().some((c) => c.path.endsWith('/score/decision'))).toBe(true));
+    expect(fake.writes().find((c) => c.path.endsWith('/score/decision'))).toMatchObject({ body: { suggestionId: 'sg-score-1', decision: 'accept', expectedVersion: 3 } });
+    expect(await screen.findByText(/Confirmed by Rae Security/)).toBeInTheDocument();
+  });
+
+  it('says once that the words are no longer in the request, and draws no button, when the answer changed', async () => {
+    const user = userEvent.setup();
+    onPage([{ questionId: 'q.problem', label: 'The problem', text: 'A different answer now.' }]);
+    await draftNow(user);
+    expect(screen.getByText('These words are no longer in the request.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show in the request/ })).toBeNull();
+  });
+
+  it('draws no icon on the draft, and no control outside the two providers', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    const group = screen.getByRole('group', { name: 'Draft score for Security' });
+    expect(group.querySelector('svg')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Show in the request/ })).toBeNull();
+  });
+
+  it('has no axe violations as a draft with the links, and with the words gone', async () => {
+    const user = userEvent.setup();
+    const { container } = onPage();
+    await draftNow(user);
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Show in the request: The problem' }));
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 });

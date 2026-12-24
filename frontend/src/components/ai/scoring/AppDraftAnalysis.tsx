@@ -5,10 +5,11 @@
  * of the request it rests on, and what the AI did not rate. The reviewer confirms, edits or rejects; the analyst may
  * ask for a draft and read it but not confirm (the server's reason is shown). While the rubric is a sample, a SAMPLE
  * banner says so on everything. If the AI is unavailable the screen says so in words and keeps what was there.
+ * A rating from an answer has "Show in the request" (ADR-E3, only where the page has the request beside it); a rating from a file names the
+ * file and the place and has no link. No icon: the badge and the words say it is a draft.
  * HCI: Perceptibility (draft vs confirmed in words), Constraints (a blocked button says why), Tolerance (reject, edit).
  */
 import { makeStyles } from '@fluentui/react-components';
-import { Sparkle16Regular } from '@fluentui/react-icons';
 import type { DomainScoreResponse } from '@intake/shared/api/ai';
 import { useId, useState } from 'react';
 import { useDomainScore, useDraftJob, SCORE_KEY, useScoreDecision } from '../../../hooks/queries/useAiStaff.ts';
@@ -19,6 +20,7 @@ import { fieldEntry } from '../../fields/registry.ts';
 import { AppBadge, AppButton, AppMessageBar } from '../../common/index.ts';
 import { AppPanel } from '../../reviewer/AppPanel.tsx';
 import { AppReasons } from '../../reviewer/AppReasons.tsx';
+import { AppEvidenceLink } from '../../evidence/index.ts';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
 import { AppConfirmedScore } from './AppConfirmedScore.tsx';
@@ -126,7 +128,6 @@ function Loaded({ submissionId, domain, data, requestName }: { submissionId: str
           <div className={styles.draft} role="group" aria-label={`Draft score for ${label}`}>
             <div className={styles.line}>
               <AppBadge variant="warning">Draft, not confirmed</AppBadge>
-              <Sparkle16Regular aria-hidden />
               <span>Drafted with AI. It is a score only after a reviewer of {label} confirms it.</span>
             </div>
             <div className={styles.line}>
@@ -145,6 +146,10 @@ function Loaded({ submissionId, domain, data, requestName }: { submissionId: str
                       {c.source?.kind === 'document' ? `From ${c.source.name}, ${c.source.locator}: ` : `From the request${c.source?.kind === 'answer' ? `: ${c.source.label}` : ''}: `}
                       <q>{c.quote}</q>
                     </div>
+                    {/* A rating from a file keeps "From <file>, <place>" in words and has no link: the file is not in the request pane. */}
+                    {c.source?.kind === 'document' ? null : (
+                      <AppEvidenceLink claimId={`${uid}-${c.id}`} quote={c.quote} label={c.source?.kind === 'answer' ? c.source.label : undefined} goneText="These words are no longer in the request." />
+                    )}
                   </li>
                 ))}
               </ul>
