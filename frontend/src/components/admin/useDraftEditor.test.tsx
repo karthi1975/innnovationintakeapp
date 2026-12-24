@@ -29,6 +29,10 @@ const label = (id: string, label: string) => ({ op: 'update', collection: 'quest
 const labelOf = (id: string): string | undefined => fake.draftOf().definition.questions.find((q) => q.id === id)?.label;
 const idle = () => new Promise((r) => setTimeout(r, 50));
 
+function isEditTo(c: { url?: string; data?: string }, id: string): boolean {
+  return /draft\/edits$/.test(c.url ?? '') && String(c.data ?? '').includes(`"${id}"`);
+}
+
 describe('unsaved edits', () => {
   it('two failed edits are both replayed by Try again, and the line stays Not saved until then', async () => {
     const { result } = await open();
@@ -245,7 +249,7 @@ describe('unsaved edits', () => {
       fake.otherAdminEdit(label('q.size', 'From the other window'), 'Ada Park');
       act(() => result.current.retry());
       await waitFor(() => expect(result.current.conflict?.entity).toBe('question:q.size'));
-      expect(result.current.conflict?.message).toMatch(/You changed .* again/);
+      expect(result.current.conflict?.message).toMatch(/You changed .* in another window/);
       expect(labelOf('q.size')).toBe('From the other window');
     });
 
@@ -289,5 +293,176 @@ describe('unsaved edits', () => {
       expect(result.current.problem).toMatch(/could not read the latest draft/);
       expect(result.current.conflict).not.toBeNull();
     });
+  });
+});
+
+describe('round 3: judged against the item as the person saw it', () => {
+  const viewIds = (): string[] => fake.draftOf().definition.views.find((v) => v.id === 'v2')!.questionIds;
+  const reorder = (ids: string[]) => ({ op: 'viewReorderQuestions', viewId: 'v2', questionIds: ids }) as const;
+
+  it('S1: after a failed save, removing the same item and Try again finishes both with no false conflict', async () => {
+    const { result } = await open();
+    fake.failEdits = 1;
+    await act(async () => { await result.current.send(label('q.notes', 'Changed')); });
+    await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.notes' }); });
+    act(() => result.current.retry());
+    await new Promise((r) => setTimeout(r, 400));
+    expect(result.current.conflict).toBeNull();
+    expect(result.current.status?.kind).toBe('saved');
+    expect(labelOf('q.notes')).toBeUndefined();
+  });
+
+  it('S1: after a failed save, reordering the same view again and Try again finishes both', async () => {
+    const { result } = await open();
+    const ids = [...viewIds()];
+    const a = [...ids];
+    [a[a.length - 1], a[a.length - 2]] = [a[a.length - 2]!, a[a.length - 1]!];
+    const b = [...a].reverse();
+    fake.failEdits = 1;
+    await act(async () => { await result.current.send(reorder(a)); });
+    await act(async () => { await result.current.send(reorder(b)); });
+    act(() => result.current.retry());
+    await new Promise((r) => setTimeout(r, 400));
+    expect(result.current.conflict).toBeNull();
+    expect(result.current.status?.kind).toBe('saved');
+    expect(viewIds()).toEqual(b);
+  });
+
+  it('S2: a quick edit made after a reply that reports someone else\'s change is still a conflict', async () => {
+    const { result } = await open();
+    const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
+    api.defaults.adapter = ((c: { url?: string; data?: string }) => (isEditTo(c, 'q.size') ? new Promise((r) => setTimeout(r, 120)).then(() => real(c as never)) : real(c as never))) as never;
+    fake.otherAdminEdit(label('q.size', 'Theirs'));
+    await act(async () => {
+      const first = result.current.send(label('q.cost', 'Cost first'));
+      const second = result.current.send(label('q.size', 'Second'));
+      await first; // its reply reports their change to q.size; the screen still shows the old text (the second is on its way)
+      const third = result.current.send(label('q.size', 'Third'));
+      await Promise.all([second, third]);
+    });
+    expect(labelOf('q.size')).toBe('Theirs');
+    expect(result.current.conflict?.entity).toBe('question:q.size');
+  });
+
+  it('S4: a conflict with your own earlier change says "You", not your name as if someone else', async () => {
+    const { result } = await open();
+    fake.otherAdminEdit(label('q.size', 'From another window'), 'Ada Park');
+    await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+    expect(result.current.conflict?.message).toMatch(/^You changed/);
+  });
+});
+
+/** A small seeded generator, so a failing run can be repeated. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+describe('random sequences: two administrators, edits, removals, reorders, failed and lost replies', () => {
+  const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+  it.each(SEEDS)('seed %i: nothing foreign is overwritten unseen, no conflict names only you, and the editor ends settled', async (seed) => {
+    const rand = rng(seed);
+    const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
+    const { result } = await open();
+    const items = ['q.size', 'q.cost', 'q.notes'];
+    const violations: string[] = [];
+    const screenAtSend = new Map<string, string | undefined>();
+    const explicit = new Set<string>();
+    let lostNext = false;
+    const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
+    api.defaults.adapter = ((c: { url?: string; data?: string }) => {
+      if (/draft\/edits$/.test(c.url ?? '')) {
+        const body = JSON.parse(String(c.data)) as { baseRevision: number; edit: { op: string; id?: string; set?: { label?: string } } };
+        const value = body.edit.set?.label;
+        if (body.edit.op === 'update' && value !== undefined && !explicit.has(value) && fake.failEdits === 0) {
+          const d = fake.draftOf();
+          const entry = d.entityRevs[`question:${body.edit.id}`];
+          const now = d.definition.questions.find((q) => q.id === body.edit.id)?.label;
+          if (entry && entry.by === 'Bea Lin' && entry.rev <= body.baseRevision && now !== screenAtSend.get(value)) violations.push(`${value} overwrote ${now} (screen showed ${screenAtSend.get(value)})`);
+        }
+        if (lostNext) {
+          lostNext = false;
+          return real(c as never).then(() => { throw new AxiosError('Network Error', 'ERR_NETWORK', c as never); });
+        }
+      }
+      return real(c as never);
+    }) as never;
+
+    const live: Promise<unknown>[] = [];
+    let n = 0;
+    const mine = async (quick: boolean): Promise<void> => {
+      const id = pick(items);
+      if (!result.current.definition.questions.some((q) => q.id === id)) return;
+      const value = `M${(n += 1)}`;
+      screenAtSend.set(value, result.current.definition.questions.find((q) => q.id === id)?.label);
+      const p = result.current.send(label(id, value));
+      if (quick) live.push(p);
+      else await act(async () => { await p; });
+    };
+    const answerConflict = async (): Promise<void> => {
+      const c = result.current.conflict;
+      if (!c) return;
+      expect(c.message.startsWith('You changed') || c.message.startsWith('Ada Park')).toBe(false);
+      const choice = pick(['dismiss', 'theirs', 'mine']);
+      if (choice === 'mine') {
+        const v = (c.mine as { set?: { label?: string } }).set?.label;
+        if (v) explicit.add(v);
+        await act(async () => { await result.current.reapplyMine(); });
+      } else if (choice === 'theirs') await act(async () => { await result.current.seeTheirs(); });
+      else act(() => result.current.dismissConflict());
+    };
+
+    for (let step = 0; step < 14; step += 1) {
+      const op = Math.floor(rand() * 10);
+      if (op <= 1) await mine(false);
+      else if (op === 2) await mine(true);
+      else if (op === 3) {
+        const id = pick(items);
+        if (fake.draftOf().definition.questions.some((q) => q.id === id)) fake.otherAdminEdit(label(id, `B${(n += 1)}`));
+      } else if (op === 4) fake.failEdits = 1;
+      else if (op === 5) lostNext = true;
+      else if (op === 6) {
+        if (result.current.definition.questions.some((q) => q.id === 'q.notes')) await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.notes' }); });
+      } else if (op === 7) {
+        const ids = [...(result.current.definition.views.find((v) => v.id === 'v2')?.questionIds ?? [])];
+        if (ids.length > 1) {
+          const i = Math.floor(rand() * (ids.length - 1));
+          [ids[i], ids[i + 1]] = [ids[i + 1]!, ids[i]!];
+          await act(async () => { await result.current.send({ op: 'viewReorderQuestions', viewId: 'v2', questionIds: ids }); });
+        }
+      } else if (op === 8) act(() => result.current.retry());
+      else await answerConflict();
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    await act(async () => { await Promise.all(live); });
+
+    // The network works now: answer every conflict and try again until nothing is left.
+    fake.failEdits = 0;
+    lostNext = false;
+    for (let round = 0; round < 12; round += 1) {
+      await new Promise((r) => setTimeout(r, 60));
+      if (result.current.conflict) {
+        expect(result.current.conflict.message.startsWith('You changed') || result.current.conflict.message.startsWith('Ada Park')).toBe(false);
+        act(() => result.current.dismissConflict());
+        continue;
+      }
+      if (result.current.status?.kind === 'failed') {
+        act(() => result.current.retry());
+        continue;
+      }
+      if (result.current.status?.kind === 'saving') continue;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+    expect(violations).toEqual([]);
+    expect(result.current.conflict).toBeNull();
+    expect(result.current.status?.kind).not.toBe('failed');
+    expect(result.current.status?.kind).not.toBe('saving');
   });
 });

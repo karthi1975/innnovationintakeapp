@@ -55,6 +55,10 @@ export interface DraftEditor {
   setLintFromServer: (lint: AdminLintResponse) => void;
 }
 
+/** The server names who changed the item; when that is the person themselves, say "You". */
+const inYourWords = (message: string, self: string | undefined): string =>
+  self !== undefined && message.startsWith(`${self} changed`) ? message.replace(`${self} changed`, 'You changed').replace('while you were editing it', 'in another window or an earlier save') : message;
+
 const clock = (): string => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /**
@@ -115,6 +119,10 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const held = useRef<Held[]>([]);
   const entityRevsRef = useRef(initial.entityRevs);
   const retrying = useRef(false);
+  /** What the screen shows: the revision, and each item's revision there. Edits are judged against this, not against what replies carried. */
+  const screen = useRef({ rev: initial.revision, revs: initial.entityRevs as DraftView['entityRevs'] });
+  /** The revision of each item as this editor last saved it. Its own saves are never a conflict for it. */
+  const ownRev = useRef<Record<string, number>>({});
   const seqCounter = useRef(0);
 
   const commit = useCallback((list: Held[]): void => {
@@ -143,6 +151,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       // An older read that arrives after a newer save must never be put back on screen.
       if (draft.revision < rev.current) return;
       keepCache(draft);
+      screen.current = { rev: draft.revision, revs: draft.entityRevs };
       local.current = draft.definition;
       confirmed.current = draft.definition;
       rev.current = draft.revision;
@@ -166,6 +175,24 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
 
   const isMine = useCallback((by: string): boolean => self === undefined || by === self, [self]);
 
+  /**
+   * Did the server keep this edit although its reply never came? Yes when the item is newer than the person saw (and
+   * newer than this editor's own saves) and already holds what the edit says. That write was theirs, so it is not
+   * a conflict for the next edit of the item.
+   */
+  const savedAlready = useCallback(
+    (h: Held, definition: Definition, revs: DraftView['entityRevs']): boolean => {
+      const key = entityKeyOf(h.edit);
+      const cur = revs[key];
+      if (!cur || cur.rev <= Math.max(h.base, ownRev.current[key] ?? 0) || !isMine(cur.by)) return false;
+      const again = applyEdit(definition, h.edit);
+      const done = (again.ok && JSON.stringify(again.definition) === JSON.stringify(definition)) || (!again.ok && again.code === 'DUPLICATE' && h.edit.op === 'add') || (!again.ok && again.code === 'NOT_FOUND' && h.edit.op === 'remove');
+      if (done) ownRev.current[key] = cur.rev;
+      return done;
+    },
+    [isMine],
+  );
+
   const post = useCallback(
     async (first: DefinitionEdit, firstSeq: number, seenAtStart: number, forcedBase?: number): Promise<boolean> => {
       let edit = first;
@@ -173,7 +200,17 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       let seen = seenAtStart;
       // An earlier failed edit of the same item is replaced by this newer one, folded together so nothing is lost.
       const key = entityKeyOf(edit);
-      const same = held.current.filter((h) => h.kind === 'failed' && h.seq < firstSeq && entityKeyOf(h.edit) === key);
+      const olderFailed = () => held.current.filter((h) => h.kind === 'failed' && h.seq < firstSeq && entityKeyOf(h.edit) === key);
+      if (olderFailed().length > 0) {
+        // A failed edit of this item may have been saved after all (its reply was lost): ask before folding.
+        try {
+          const fresh = (await adminService.getDraft(typeId)).draft;
+          if (fresh) commit(held.current.filter((h) => !(olderFailed().includes(h) && savedAlready(h, fresh.definition, fresh.entityRevs))));
+        } catch {
+          // Cannot ask: fold as it is.
+        }
+      }
+      const same = olderFailed();
       let blocked = false;
       if (same.length > 0) {
         let acc: DefinitionEdit | null = same[0]!.edit;
@@ -189,11 +226,9 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
           blocked = true;
         }
       }
-      // One rule: an edit is judged against the item as the person saw it. Only a change by someone else after that
-      // keeps the old base; the person's own saves of the item are theirs to build on.
-      const cur = entityRevsRef.current[key];
-      const othersChanged = cur !== undefined && cur.rev > seen && !isMine(cur.by);
-      const sentBase = forcedBase ?? (othersChanged ? seen : rev.current);
+      // One rule: an edit is judged against its item as the person saw it, or as this editor last saved it, whichever
+      // is newer. A change by anyone else after that is a conflict the server reports.
+      const sentBase = forcedBase ?? Math.max(seen, ownRev.current[key] ?? 0);
       const fail = (kind: 'failed' | 'conflict', extra: Partial<Held>): false => {
         pending.current -= 1;
         local.current = confirmed.current;
@@ -217,6 +252,9 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         entityRevsRef.current = res.draft.entityRevs;
         setServerLint(res.lint);
         keepCache(res.draft);
+        const written = res.draft.entityRevs[res.entity];
+        if (written) ownRev.current[res.entity] = written.rev;
+        screen.current = pending.current === 0 ? { rev: res.draft.revision, revs: res.draft.entityRevs } : { rev: screen.current.rev, revs: written ? { ...screen.current.revs, [res.entity]: written } : screen.current.revs };
         refresh(clock());
         const others = Object.entries(res.draft.entityRevs).filter(([k, r]) => k !== res.entity && r.rev > sentBase && r.by !== (self ?? res.draft.updatedBy));
         if (others.length > 0) {
@@ -227,7 +265,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       } catch (error) {
         const f = toApiFailure(error);
         if (f.status === 409 && f.error?.entity !== undefined) {
-          return fail('conflict', { message: f.message, currentRevision: f.error.currentVersion, theirsShown: false });
+          return fail('conflict', { message: inYourWords(f.message, self), currentRevision: f.error.currentVersion, theirsShown: false });
         }
         if (f.status !== undefined && f.status < 500 && f.status !== 429 && f.status !== 408 && f.status !== 401) {
           fail('failed', {});
@@ -240,7 +278,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         return fail('failed', {});
       }
     },
-    [typeId, self, keepCache, commit, refresh, isMine],
+    [typeId, self, keepCache, commit, refresh, savedAlready],
   );
 
   const send = useCallback(
@@ -264,7 +302,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       setStatus(held.current.some((h) => h.kind === 'failed') ? { kind: 'failed' } : { kind: 'saving' });
       pending.current += 1;
       const seq = opts.seq ?? ++seqCounter.current;
-      const seen = opts.seen ?? entityRevsRef.current[entityKeyOf(edit)]?.rev ?? rev.current;
+      const seen = opts.seen ?? screen.current.revs[entityKeyOf(edit)]?.rev ?? screen.current.rev;
       const run = chain.current.then(() => post(edit, seq, seen, opts.base));
       chain.current = run;
       return run;
@@ -296,26 +334,17 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       }
       let sentAny = false;
       for (const seq of order) {
+        await chain.current; // edits already on their way may fold this one in first
         const h = held.current.find((x) => x.seq === seq && x.kind === 'failed');
         if (!h) continue; // saved, folded into a newer edit, or discarded since
         const key = entityKeyOf(h.edit);
-        const cur = entityRevsRef.current[key];
         const rest = held.current.filter((x) => x !== h);
-        const again = applyEdit(confirmed.current, h.edit);
-        // Already as the edit wants it, though the reply never came: nothing to send.
-        const done = (again.ok && JSON.stringify(again.definition) === JSON.stringify(confirmed.current)) || (!again.ok && again.code === 'DUPLICATE' && h.edit.op === 'add') || (!again.ok && again.code === 'NOT_FOUND' && h.edit.op === 'remove');
-        if (cur && cur.rev > h.base) {
-          // The item is newer than the one the person saw. Only if it already holds this very edit was it saved.
-          if (done && isMine(cur.by)) {
-            commit(rest);
-            continue;
-          }
-          const message = isMine(cur.by)
-            ? `You changed ${describeEntityKey(key)} again (perhaps in another window) while this change was waiting. Your change was not saved.`
-            : `${cur.by} changed ${describeEntityKey(key)} while you were working. Your change was not saved.`;
-          commit([...rest, { ...h, kind: 'conflict', message, theirsShown: false }]);
+        if (savedAlready(h, confirmed.current, entityRevsRef.current)) {
+          commit(rest);
           continue;
         }
+        const again = applyEdit(confirmed.current, h.edit);
+        const done = !again.ok && again.code === 'NOT_FOUND' && h.edit.op === 'remove';
         if (done && h.edit.op === 'remove') {
           commit(rest);
           setNotice(`${describeEntityKey(key)} was already removed.`);
@@ -329,7 +358,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     } finally {
       retrying.current = false;
     }
-  }, [commit, freshen, send, refresh, isMine]);
+  }, [commit, freshen, send, refresh, savedAlready]);
 
   const first = heldList.find((h) => h.kind === 'conflict');
 
