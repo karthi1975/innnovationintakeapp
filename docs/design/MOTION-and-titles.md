@@ -41,7 +41,7 @@ Moment 11 is the one memorable moment. It shows the real domains of that request
 
 ## Never
 
-- Loops, except moment 10. Confetti, bouncing, parallax, hover lift, letters typed one by one, sections that slide up as the page loads.
+- Loops, except moment 10 and the small turning ring while a page is first read (it stands still with reduced motion). Confetti, bouncing, parallax, hover lift, letters typed one by one, sections that slide up as the page loads.
 - A counter that runs up to a number, or a progress bar for work whose progress we do not know.
 - A row that moves because of somebody else while a person is reading. Say "2 new. Show them." instead.
 - A wait. A button works during every movement, and the next step never waits for one to end.
