@@ -12,3 +12,6 @@ export { AppTwoPane } from './AppTwoPane.tsx';
 export type { AppTwoPaneProps } from './AppTwoPane.tsx';
 export { AppReviewDesk } from './AppReviewDesk.tsx';
 export type { AppReviewDeskProps } from './AppReviewDesk.tsx';
+export { AppPageTitle } from './AppPageTitle.tsx';
+export type { AppPageTitleProps } from './AppPageTitle.tsx';
+export { usePageTitle, type PageTitle } from './usePageTitle.ts';
