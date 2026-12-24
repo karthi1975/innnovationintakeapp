@@ -41,6 +41,21 @@ const open = async (extra: Partial<FakeRecord> = {}, withAi = true) => {
   return app;
 };
 
+describe('the line about who routed a request that needs no confirmation (Part 5)', () => {
+  it('says the requester\'s answers routed it when no domain was added by the AI', async () => {
+    await open({ noConfirmationNeeded: true }, false);
+    const panel = await screen.findByRole('region', { name: 'Routing' });
+    expect(within(panel).getByText('The requester\'s answers routed this request. Nobody has to confirm it.')).toBeInTheDocument();
+  });
+
+  it('names the domain the AI added, so the line is true in both cases', async () => {
+    await open({ noConfirmationNeeded: true, aiRoutingCheck: check('added', [{ domain: 'legal', label: 'Legal' }]) });
+    const panel = await screen.findByRole('region', { name: 'Routing' });
+    expect(within(panel).getByText('The requester\'s answers routed this request, and the AI added Legal. Nobody has to confirm it.')).toBeInTheDocument();
+    expect(within(panel).queryByText('The requester\'s answers routed this request. Nobody has to confirm it.')).toBeNull();
+  });
+});
+
 describe('the routing panel when the AI added a domain', () => {
   it('shows the status line, the marked row and its reason on the page, with no second click to see the reason', async () => {
     const { container } = await open({ aiRoutingCheck: check('added', [{ domain: 'legal', label: 'Legal' }]) });

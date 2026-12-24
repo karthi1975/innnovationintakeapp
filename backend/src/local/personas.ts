@@ -64,8 +64,8 @@ export function findPersona(id: string): PersonaRecord | undefined {
 const FRONT_DOOR_HINTS: Record<string, string> = {
   'sam-ortiz': 'Requester A: has a draft, a request with the IT domains, and a decided one',
   'jamie-doe': 'Requester B: has requests with the domains, one ready for governance, and one waiting with the coordinator',
-  'bea-lin': 'Intake coordinator: exceptions only',
-  'ada-park': 'Admin: records governance decisions and manages request types',
+  'bea-lin': 'Intake coordinator: handles exceptions, sends requests to governance, records the decision',
+  'ada-park': 'Admin: manages request types and questions',
 };
 
 /** The people the mock sign-in offers under a profile. `classic` is every persona, unchanged. */

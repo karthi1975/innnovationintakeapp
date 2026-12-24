@@ -24,7 +24,7 @@ describe('front-door personas', () => {
       'reviewer-security', 'reviewer-compliance', 'reviewer-legal', 'reviewer-architecture', 'reviewer-data', 'reviewer-applications-portfolio', 'reviewer-innovation', 'reviewer-ai', 'reviewer-project-management',
       'ada-park',
     ]);
-    expect(list.find((p) => p.id === 'bea-lin')?.hint).toBe('Intake coordinator: exceptions only');
+    expect(list.find((p) => p.id === 'bea-lin')?.hint).toBe('Intake coordinator: handles exceptions, sends requests to governance, records the decision');
     expect(list.find((p) => p.id === 'reviewer-data')?.hint).toBe('Data team: answers and signs off');
     expect(list.find((p) => p.id === 'reviewer-applications-portfolio')?.hint).toBe('Applications / Portfolio team: answers and signs off');
     expect(list.filter((p) => p.roles.some((r) => r.startsWith('domain:')))).toHaveLength(9);

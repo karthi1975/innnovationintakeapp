@@ -36,7 +36,8 @@ const useStyles = makeStyles({
   title: { ...textStyle.pageTitle },
   nav: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, margin: 0, padding: 0, listStyleType: 'none' },
   current: { fontWeight: tokens.fontWeightSemibold, ...border(brand.red), backgroundColor: brand.white },
-  count: { color: brand.slateGray, marginLeft: density.gap.tight },
+  count: { color: 'inherit', marginLeft: density.gap.tight },
+  linkTitle: { display: 'block', color: brand.bodyText, fontWeight: tokens.fontWeightRegular, textDecorationLine: 'none' },
   scroller: { overflowX: 'auto', ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), backgroundColor: brand.white },
   table: { width: '100%', borderCollapse: 'collapse', ...textStyle.body },
   caption: { ...visuallyHidden },
@@ -196,8 +197,7 @@ export function DomainQueue() {
               <caption className={styles.caption}>{`Requests routed to ${list.data.domain.label}: ${STATUSES.find((s) => s.id === status)?.label ?? ''}`}</caption>
               <thead>
                 <tr>
-                  <th scope="col" className={styles.th}>Reference</th>
-                  <th scope="col" className={styles.th}>Title</th>
+                  <th scope="col" className={styles.th}>Request</th>
                   <th scope="col" className={styles.th}>Submitter</th>
                   <th scope="col" className={styles.th}>Waiting</th>
                   <th scope="col" className={styles.th}>Why it is here</th>
@@ -214,10 +214,11 @@ export function DomainQueue() {
                   const name = item.reference ?? item.title;
                   return (
                     <tr key={item.id}>
-                      <td className={styles.td}>
-                        <AppLink to={`/submissions/${item.id}/domains/${item.domain}`}>{item.reference ?? 'Not sent yet'}</AppLink>
+                      <td className={mergeClasses(styles.td, styles.titleCell)}>
+                        <AppLink to={`/submissions/${item.id}/domains/${item.domain}`}>
+                          {item.reference ?? 'Not sent yet'} <span className={styles.linkTitle}>{item.title || 'Untitled idea'}</span>
+                        </AppLink>
                       </td>
-                      <td className={mergeClasses(styles.td, styles.titleCell)}>{item.title || 'Untitled idea'}</td>
                       <td className={styles.td}>{item.submitterName}</td>
                       <td className={styles.td}>{ageWords(item.ageDays)}</td>
                       <td className={mergeClasses(styles.td, styles.reasonCell)}>{item.routedReason || <span className={styles.muted}>No reason recorded</span>}</td>

@@ -55,6 +55,19 @@ describe('steps that belong to the governance screen are links to it (UX-5)', ()
     expect(screen.getByRole('link', { name: 'Record the decision…' })).toHaveAttribute('href', '/submissions/s1/governance#record');
   });
 
+  it('offers "Record the decision…" while the decision answers are not saved yet: unmet answers are not a block on the person', () => {
+    const unmet: TransitionAction = { transitionId: 'recordDecision', label: 'Record decision', allowed: false, code: 'REQUIREMENT_UNMET', reasons: ['Answer "What is the decision?" to continue.'], reason: 'none' };
+    showLinks([unmet]);
+    expect(screen.getByRole('link', { name: 'Record the decision…' })).toHaveAttribute('href', '/submissions/s1/governance#record');
+    expect(screen.queryByText('There is no step to take from here.')).toBeNull();
+  });
+
+  it('does not offer it to someone whose role may not record it, or in another stage', () => {
+    showLinks([{ transitionId: 'recordDecision', label: 'Record decision', allowed: false, code: 'WRONG_ROLE', reasons: ['Not your role.'], reason: 'none' }]);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('There is no step to take from here.')).toBeInTheDocument();
+  });
+
   it('shows no link for a step this person may not take, and still says there is nothing to do when nothing is allowed', () => {
     showLinks([act('toGovernance', 'Send to governance', false)]);
     expect(screen.queryByRole('link')).toBeNull();

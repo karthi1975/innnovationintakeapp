@@ -30,7 +30,9 @@ const useStyles = makeStyles({
   nav: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, margin: 0, padding: 0, listStyleType: 'none' },
   stage: { fontWeight: tokens.fontWeightRegular },
   stageCurrent: { fontWeight: tokens.fontWeightSemibold, ...border(brand.red), backgroundColor: brand.white },
-  count: { color: brand.slateGray, marginLeft: density.gap.tight },
+  // The colour of the button it sits in, so it stays readable when the button is hovered or current.
+  count: { color: 'inherit', marginLeft: density.gap.tight },
+  linkTitle: { display: 'block', color: brand.bodyText, fontWeight: tokens.fontWeightRegular, textDecorationLine: 'none' },
   scroller: { overflowX: 'auto', ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), backgroundColor: brand.white },
   table: { width: '100%', borderCollapse: 'collapse', ...textStyle.body },
   caption: { ...visuallyHidden },
@@ -202,10 +204,7 @@ export function Queue() {
               <thead>
                 <tr>
                   <th scope="col" className={styles.th}>
-                    Reference
-                  </th>
-                  <th scope="col" className={styles.th}>
-                    Title
+                    Request
                   </th>
                   <th scope="col" className={styles.th}>
                     Submitter
@@ -230,10 +229,11 @@ export function Queue() {
                   const name = item.reference ?? item.title;
                   return (
                     <tr key={item.id}>
-                      <td className={styles.td}>
-                        <AppLink to={`/submissions/${item.id}/workspace`}>{item.reference ?? 'Not sent yet'}</AppLink>
+                      <td className={mergeClasses(styles.td, styles.titleCell)}>
+                        <AppLink to={`/submissions/${item.id}/workspace`}>
+                          {item.reference ?? 'Not sent yet'} <span className={styles.linkTitle}>{item.title || 'Untitled idea'}</span>
+                        </AppLink>
                       </td>
-                      <td className={mergeClasses(styles.td, styles.titleCell)}>{item.title || 'Untitled idea'}</td>
                       <td className={styles.td}>{item.submitterName}</td>
                       <td className={styles.td}>
                         <span title={sinceText(item.stageEnteredAt)}>{ageWords(item.ageDays)}</span>

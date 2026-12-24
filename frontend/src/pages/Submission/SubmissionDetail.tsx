@@ -23,6 +23,7 @@ import { AppStageStrip } from '../../components/layout/AppStageStrip.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppDomainProgress } from '../../components/submission/AppDomainProgress.tsx';
 import { holderOf } from '../../components/submission/holder.ts';
+import { stageVariant } from '../../components/submission/stageVariant.ts';
 import { AppInfoRequestBanner, AppStatusBlock, formatWhen, stripItems, type StatusRow } from '../../components/submission/index.ts';
 import { AppNeededFromYou, historyLabel } from '../../components/doors/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
@@ -152,7 +153,7 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
           <Text as="h1" className={styles.title}>
             {v.title || 'Untitled idea'}
           </Text>
-          <AppBadge variant={drafting ? 'neutral' : v.stage.id === 'moreInfo' ? 'warning' : 'info'}>{drafting ? 'Draft, not sent' : v.stage.label}</AppBadge>
+          <AppBadge variant={stageVariant(v.stage.id)}>{drafting ? 'Draft, not sent' : v.stage.label}</AppBadge>
         </div>
         {v.reference ? <Text className={styles.sub}>{`${v.reference} · ${typeLabel}`}</Text> : null}
         {drafting ? null : <AppSubmitterRequestExport view={v} definition={definition} typeLabel={typeLabel} />}
@@ -242,7 +243,7 @@ function Detail({ submission, definition, definitionLoading, typeLabel }: { subm
               ))}
             </ul>
           </AppDisclosure>
-        ) : drafting ? null : (
+        ) : drafting || decision.length > 0 ? null : (
           <Text className={styles.small}>Nothing recorded by the intake team yet.</Text>
         )}
 

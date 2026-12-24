@@ -85,8 +85,9 @@ export function useReviewActions(id: string, domain: string) {
 /** The analyst's governance steps: send to governance, save the decision, record it. */
 export function useGovernanceActions(id: string) {
   const qc = useQueryClient();
+  // The insights button's reasons depend on the stage ('ai' 'summary', as SUMMARY_KEY in useAiStaff), so they are read again too.
   const reload = async (): Promise<void> => {
-    await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }), qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), qc.invalidateQueries({ queryKey: ['review', id] })]);
+    await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }), qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), qc.invalidateQueries({ queryKey: ['review', id] }), qc.invalidateQueries({ queryKey: ['ai', 'summary', id] })]);
   };
   return {
     send: useMutation({ mutationFn: (body: TransitionRequest) => submissionService.transition(id, body), onSuccess: reload }),

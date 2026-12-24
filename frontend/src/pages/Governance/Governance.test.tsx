@@ -120,6 +120,24 @@ describe('governance is blocked until every IT domain has signed', () => {
     expect(fake.writes()[0]).toMatchObject({ path: '/submissions/r1/transitions', body: { transitionId: 'toGovernance', governanceBodyId: 'eac', expectedVersion: 5 } });
     expect(await screen.findByRole('heading', { name: 'Record the decision' })).toBeInTheDocument();
   });
+
+  it('carries the body chosen in "Send to governance" into "Record the decision": chosen, changeable, and the outcome never pre-chosen', async () => {
+    const user = userEvent.setup();
+    sign('security');
+    sign('legal');
+    await open();
+    await user.click(await screen.findByRole('radio', { name: 'EAC' }));
+    await user.click(screen.getByRole('button', { name: 'Send to governance' }));
+    await screen.findByRole('heading', { name: 'Record the decision' });
+    const record = screen.getByRole('heading', { name: 'Record the decision' }).closest('section')!;
+    expect(within(record).getByRole('radio', { name: 'EAC' })).toBeChecked();
+    const outcomes = within(record).getAllByRole('radio').filter((r) => !['EAC', 'DEC'].includes((r as HTMLInputElement).labels?.[0]?.textContent ?? ''));
+    expect(outcomes.length).toBeGreaterThan(0);
+    expect(outcomes.every((r) => !(r as HTMLInputElement).checked)).toBe(true);
+    await user.click(within(record).getByRole('radio', { name: 'DEC' }));
+    expect(within(record).getByRole('radio', { name: 'DEC' })).toBeChecked();
+    expect(within(record).getByRole('radio', { name: 'EAC' })).not.toBeChecked();
+  });
 });
 
 describe('recording the decision', () => {
@@ -428,6 +446,30 @@ describe('governance shows only confirmed scores and the confirmed summary', () 
       expect(await screen.findByText('The confirmed summary.')).toBeInTheDocument();
       expect(screen.queryByText('A draft nobody confirmed.')).toBeNull();
       expect(ai.writes()).toHaveLength(0);
+    } finally {
+      ai.uninstall();
+    }
+  });
+});
+
+describe('after "Send to governance" the insights button is read again', () => {
+  it('drops its "Not yet" reason without a reload', async () => {
+    const ai = new FakeAiStaffApi();
+    ai.summary.request = { allowed: false, reasons: ['The request is not with governance yet.'] };
+    ai.install();
+    try {
+      const user = userEvent.setup();
+      sign('security');
+      sign('legal');
+      renderApp('/submissions/r1/governance');
+      expect(await screen.findByText('The request is not with governance yet.')).toBeInTheDocument();
+      // The server now allows it: the page must ask again after the send.
+      ai.summary.request = { allowed: true, reasons: [] };
+      await user.click(await screen.findByRole('radio', { name: 'EAC' }));
+      await user.click(screen.getByRole('button', { name: 'Send to governance' }));
+      await screen.findByRole('heading', { name: 'Record the decision' });
+      await waitFor(() => expect(screen.queryByText('The request is not with governance yet.')).toBeNull());
+      expect(screen.getByRole('button', { name: 'Draft insights with AI' })).not.toHaveAttribute('aria-disabled', 'true');
     } finally {
       ai.uninstall();
     }

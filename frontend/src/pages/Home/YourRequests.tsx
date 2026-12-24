@@ -1,9 +1,10 @@
 import { Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { SubmissionListItem } from '@intake/shared/api/submissions';
 import { AppBadge, AppButton, AppLink, AppMessageBar, AppPagination } from '../../components/common/index.ts';
-import type { AppBadgeVariant, AppPaginationProps } from '../../components/common/index.ts';
+import type { AppPaginationProps } from '../../components/common/index.ts';
 import { border, pad, radius } from '../../components/common/styles.ts';
 import { formatWhen } from '../../components/submission/index.ts';
+import { stageVariant } from '../../components/submission/stageVariant.ts';
 import { namedHolder } from '../../components/submission/holder.ts';
 import { brand } from '../../theme/colors.ts';
 import { border as edge } from '../../theme/semantic.ts';
@@ -49,14 +50,6 @@ const useStyles = makeStyles({
   meta: { ...textStyle.small, color: brand.slateGray },
 });
 
-function variantOf(stageId: string): AppBadgeVariant {
-  if (stageId === 'draft') return 'neutral';
-  if (stageId === 'moreInfo') return 'warning';
-  if (stageId === 'decided') return 'success';
-  if (stageId === 'disqualified' || stageId === 'withdrawn') return 'danger';
-  return 'info';
-}
-
 /** The "Your requests" region: always present, with a loading, error, empty and list state, each in words. */
 export function YourRequests({ state, paging }: { state: YourRequestsState; paging?: YourRequestsPaging }) {
   const styles = useStyles();
@@ -95,7 +88,7 @@ export function YourRequests({ state, paging }: { state: YourRequestsState; pagi
                     .filter((x) => x !== undefined)
                     .join(' · ')}
                 </span>
-                <AppBadge variant={variantOf(r.stage.id)}>{r.stage.label}</AppBadge>
+                <AppBadge variant={stageVariant(r.stage.id)}>{r.stage.label}</AppBadge>
               </li>
             ))}
           </ul>

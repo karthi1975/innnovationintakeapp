@@ -61,7 +61,10 @@ export function AppWorkspaceSteps({ requestName, governanceHref, actions, extraB
   const others = actions.filter((a) => a.allowed && !(ORDER as readonly string[]).includes(a.transitionId) && !OTHER_SCREENS.includes(a.transitionId));
   const shown = [...known.filter((a) => a.transitionId !== 'disqualify'), ...others, ...known.filter((a) => a.transitionId === 'disqualify')];
   const isBlocked = (a: TransitionAction): boolean => !a.allowed || a.reasons.length > 0 || (extraBlocked[a.transitionId] ?? []).length > 0;
-  const links = governanceHref === undefined ? [] : actions.filter((a) => a.allowed && GOVERNANCE_LINKS[a.transitionId] !== undefined);
+  // Recording a decision is the next step for whoever may take it, also while the decision answers are not saved yet:
+  // unmet answers (REQUIREMENT_UNMET) are asked for on the governance screen and do not mean this person is blocked.
+  const offered = (a: TransitionAction): boolean => a.allowed || (a.transitionId === 'recordDecision' && a.code === 'REQUIREMENT_UNMET');
+  const links = governanceHref === undefined ? [] : actions.filter((a) => offered(a) && GOVERNANCE_LINKS[a.transitionId] !== undefined);
   const primaryId = [...FORWARD].reverse().find((id) => shown.some((a) => a.transitionId === id && !isBlocked(a)));
   const needsDialog = (a: TransitionAction): boolean => a.reason === 'required' || a.confirm !== undefined;
 
