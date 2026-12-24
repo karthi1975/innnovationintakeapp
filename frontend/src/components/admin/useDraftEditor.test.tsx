@@ -23,7 +23,7 @@ async function open() {
   const initial: DraftView = (await adminService.getDraft('innovation')).draft!;
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return renderHook(() => useDraftEditor('innovation', initial, 'Ada Park'), { wrapper });
+  return { ...renderHook(() => useDraftEditor('innovation', initial, 'Ada Park'), { wrapper }), client };
 }
 const label = (id: string, label: string) => ({ op: 'update', collection: 'question', id, set: { label } }) as const;
 const labelOf = (id: string): string | undefined => fake.draftOf().definition.questions.find((q) => q.id === id)?.label;
@@ -349,6 +349,64 @@ describe('round 3: judged against the item as the person saw it', () => {
     fake.otherAdminEdit(label('q.size', 'From another window'), 'Ada Park');
     await act(async () => { await result.current.send(label('q.size', 'Mine')); });
     expect(result.current.conflict?.message).toMatch(/^You changed/);
+  });
+});
+
+describe('an edit sent after a reply arrived and before React has drawn it', () => {
+  /** Runs `run` once in that gap: the first time the draft in the cache is replaced and `ready` says so. */
+  const inTheGap = (client: QueryClient, ready: () => boolean, run: () => void): { ran: () => boolean; stop: () => void } => {
+    let done = false;
+    const stop = client.getQueryCache().subscribe(() => {
+      if (done || !ready()) return;
+      done = true;
+      queueMicrotask(run);
+    });
+    return { ran: () => done, stop };
+  };
+  const costOnScreen = (r: { current: ReturnType<typeof useDraftEditor> }) => r.current.definition.questions.find((q) => q.id === 'q.cost')?.label;
+
+  it('is judged against the text still on screen: a change by someone else in that reply is a conflict, never overwritten', async () => {
+    const { result, client } = await open();
+    fake.failEdits = 1;
+    await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+    fake.otherAdminEdit(label('q.cost', 'BEA'), 'Bea Lin');
+    let seen: string | undefined;
+    let sent: Promise<boolean> | undefined;
+    const gap = inTheGap(client, () => true, () => {
+      seen = costOnScreen(result);
+      sent = result.current.send(label('q.cost', 'MINE'));
+    });
+    result.current.retry(); // reads the newest draft, which holds Bea's text
+    await waitFor(() => expect(sent).toBeDefined());
+    gap.stop();
+    await act(async () => { await sent; });
+    expect(seen).toBe('What will it cost?'); // Bea's text was not drawn yet
+    expect(labelOf('q.cost')).toBe('BEA');
+    expect(result.current.conflict?.message).toMatch(/^Bea Lin changed/);
+  });
+
+  it('two quick edits of the same item by the same person are never a conflict with themselves', async () => {
+    const { result, client } = await open();
+    let second: Promise<boolean> | undefined;
+    const gap = inTheGap(client, () => labelOf('q.cost') === 'First', () => {
+      second = result.current.send(label('q.cost', 'Second'));
+    });
+    const first = result.current.send(label('q.cost', 'First'));
+    await waitFor(() => expect(second).toBeDefined());
+    gap.stop();
+    await act(async () => { await Promise.all([first, second]); });
+    expect(await second).toBe(true);
+    expect(labelOf('q.cost')).toBe('Second');
+    expect(result.current.conflict).toBeNull();
+    expect(result.current.status?.kind).toBe('saved');
+  });
+
+  it('an edit made while another is on its way keeps its own item\'s revision, though the first reply brings a newer one', async () => {
+    const { result } = await open();
+    fake.otherAdminEdit(label('q.cost', 'BEA'), 'Bea Lin');
+    await act(async () => { await Promise.all([result.current.send(label('q.size', 'Mine')), result.current.send(label('q.cost', 'MINE'))]); });
+    expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['Mine', 'BEA']);
+    expect(result.current.conflict?.message).toMatch(/^Bea Lin changed/);
   });
 });
 

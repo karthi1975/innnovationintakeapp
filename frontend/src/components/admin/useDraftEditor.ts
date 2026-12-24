@@ -10,7 +10,7 @@ import type { AdminLintResponse, DraftView } from '@intake/shared/api/admin';
 import { applyEdit, describeEntityKey, entityKeyOf, ID_FIELD, type DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { Definition } from '@intake/shared/definitions/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ADMIN_DRAFT_KEY } from '../../hooks/queries/useAdmin.ts';
 import { adminService } from '../../services/adminService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -120,7 +120,12 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const entityRevsRef = useRef(initial.entityRevs);
   const retrying = useRef(false);
   /** What the screen shows: the revision, and each item's revision there. Edits are judged against this, not against what replies carried. */
-  const screen = useRef({ rev: initial.revision, revs: initial.entityRevs as DraftView['entityRevs'] });
+  const [shown, setShown] = useState({ rev: initial.revision, revs: initial.entityRevs as DraftView['entityRevs'] });
+  const screen = useRef(shown);
+  // Only once it is drawn: an edit sent between a reply and the next drawing was made against the old text.
+  useLayoutEffect(() => {
+    screen.current = shown;
+  }, [shown]);
   /** The revision of each item as this editor last saved it. Its own saves are never a conflict for it. */
   const ownRev = useRef<Record<string, number>>({});
   const seqCounter = useRef(0);
@@ -151,7 +156,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       // An older read that arrives after a newer save must never be put back on screen.
       if (draft.revision < rev.current) return;
       keepCache(draft);
-      screen.current = { rev: draft.revision, revs: draft.entityRevs };
+      setShown({ rev: draft.revision, revs: draft.entityRevs });
       local.current = draft.definition;
       confirmed.current = draft.definition;
       rev.current = draft.revision;
@@ -254,7 +259,8 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         keepCache(res.draft);
         const written = res.draft.entityRevs[res.entity];
         if (written) ownRev.current[res.entity] = written.rev;
-        screen.current = pending.current === 0 ? { rev: res.draft.revision, revs: res.draft.entityRevs } : { rev: screen.current.rev, revs: written ? { ...screen.current.revs, [res.entity]: written } : screen.current.revs };
+        if (pending.current === 0) setShown({ rev: res.draft.revision, revs: res.draft.entityRevs });
+        else if (written) setShown((now) => ({ rev: now.rev, revs: { ...now.revs, [res.entity]: written } }));
         refresh(clock());
         const others = Object.entries(res.draft.entityRevs).filter(([k, r]) => k !== res.entity && r.rev > sentBase && r.by !== (self ?? res.draft.updatedBy));
         if (others.length > 0) {
