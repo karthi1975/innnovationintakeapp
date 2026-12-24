@@ -33,19 +33,70 @@ export async function listDomainQueue(deps: DoorAwareDeps, actor: AuthContext, t
 
   const defs = new Map<number, Definition>();
   const now = Date.parse(deps.clock.now());
+  // A sign-off the domain's own door answers or files have outdated since is "needs another look", though nothing stored says so (a door write is
+  // not a write of the request). Judged here, only when something is signed off, and only for the two reads it changes: the `awaiting` read
+  // (the default, and the one that is read most) stays one query and three counts, and its `counts` are the stored ones.
+  const stale = (status !== 'awaiting' && counts.signedOff > 0 ? await staleSignOffs(deps, actor, typeId, domain, current, defs, now) : []);
+  const staleIds = new Set(stale.map((r) => r.id));
+  counts.signedOff -= stale.length;
+  counts.needsReReview += stale.length;
   const items: DomainQueueItem[] = [];
   let dropped = false;
   for (const s of page.items) {
+    if (status === 'signedOff' && staleIds.has(s.id)) continue;
     const row = await rowFor(deps, actor, s, domain, defs, now);
     if (row) items.push(row);
     else dropped = true;
   }
+  // They join the first page of the needs-another-look read (which can then hold more than `limit`: at most the requests still open).
+  if (status === 'needsReReview' && query.cursor === undefined) items.unshift(...stale);
   // A leftover open review of a domain that is no longer routed (an older send did not close it) is stored under its status key, so the
   // key counts it. Once one is seen the tab counts are made exact by reading each status in full; the rare path, and it ends when the request is next saved.
   if (dropped) {
     for (const st of REVIEW_STATUSES) counts[st] = await exactCount(deps, actor, typeId, domain, st, defs, now);
+    counts.signedOff -= stale.length;
+    counts.needsReReview += stale.length;
   }
   return { items, total: counts[status], ...(page.cursor ? { cursor: page.cursor } : {}), typeId, domain: { id: domain, label: domainLabelOf(current, domain) }, status, counts };
+}
+
+/** The stages in which a sign-off still counts: the IT domains' own stage, and governance. Later stages are decided, and earlier ones send the request again. */
+const holdsSignOffs = (s: Definition['workflow']['stages'][number]): boolean => s.kind === 'active' && (s.owner === 'routedDomains' || s.id === 'governance');
+
+/**
+ * Signed-off reviews of this domain on requests still in domain review or governance whose sign-off is out of date. Cost: one key read per 100
+ * open requests of the type in those stages, the same for this domain's two open buckets (to leave out what is not signed off), and one load
+ * per signed-off open request (and its door read for a type with door requirements). Nothing is read when nothing is signed off.
+ */
+async function staleSignOffs(deps: DoorAwareDeps, actor: AuthContext, typeId: string, domain: DomainId, current: Definition, defs: Map<number, Definition>, now: number): Promise<DomainQueueItem[]> {
+  const all = async (read: (cursor: string | undefined) => Promise<{ items: SubmissionSummary[]; cursor?: string | undefined }>): Promise<SubmissionSummary[]> => {
+    const out: SubmissionSummary[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await read(cursor);
+      out.push(...page.items);
+      cursor = page.cursor;
+    } while (cursor);
+    return out;
+  };
+  const open = new Set<string>();
+  for (const st of current.workflow.stages.filter(holdsSignOffs)) {
+    for (const s of await all((cursor) => deps.submissionReader.listByStage(typeId, st.id, { limit: 100, ...(cursor ? { cursor } : {}) }))) if (s.finalDomains.length === 0 || s.finalDomains.includes(domain)) open.add(s.id);
+  }
+  if (open.size === 0) return [];
+  for (const st of ['awaiting', 'needsReReview'] as const) {
+    for (const s of await all((cursor) => deps.submissionReader.listByDomain(typeId, domain, st, { limit: 100, ...(cursor ? { cursor } : {}) }))) open.delete(s.id);
+  }
+  const rows: DomainQueueItem[] = [];
+  for (const id of open) {
+    const agg = await deps.submissionReader.load(id);
+    const review = agg?.domainReviews.find((r) => r.domain === domain);
+    // A sign-off with no stored hash cannot be judged: it stays where it is.
+    if (!agg || review?.status !== 'signedOff' || review.answersHash === undefined) continue;
+    const row = await rowFor(deps, actor, { id, typeId, stage: agg.stage } as SubmissionSummary, domain, defs, now);
+    if (row?.reviewStatus === 'stale') rows.push(row);
+  }
+  return rows.sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
 }
 
 async function exactCount(deps: DoorAwareDeps, actor: AuthContext, typeId: string, domain: DomainId, status: ReviewStatus, defs: Map<number, Definition>, now: number): Promise<number> {

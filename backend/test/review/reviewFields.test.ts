@@ -10,7 +10,7 @@ import { PERSONAS } from '../../src/local/personas.ts';
 import { frontDoorExample } from '../../src/local/seed/frontDoor/examples.ts';
 import { loadReviewForRead } from '../../src/usecases/review/gate.ts';
 import { buildReviewDetail } from '../../src/usecases/review/view.ts';
-import { makeDoorRequest, PEOPLE_DOORS, TYPE_ID } from '../contracts/doors.world.ts';
+import { makeDoorRequest, makeDoorWorld, PEOPLE_DOORS, TYPE_ID } from '../contracts/doors.world.ts';
 import { apiFor, type ApiResult } from '../helpers/api.ts';
 import { buildTestDeps, type TestRuntime } from '../helpers/deps.ts';
 import { ok, type World } from '../workspace/world.ts';
@@ -276,5 +276,15 @@ describe('domains on the domain queue row', () => {
     expect(await stateOf('security')).toBe('working');
     expect(await stateOf('legal')).toBe('waiting');
     vi.restoreAllMocks();
+  });
+
+  it('a domain whose questions are all optional and untouched is waiting, not working', async () => {
+    // In this type `security.own`, `security.all` and `legal.q` have only optional questions: complete from the start, with nothing saved.
+    const w = await makeDoorWorld();
+    const rows = ok(await w.call('review.queue', 'lena', { params: { typeId: TYPE_ID, domain: 'legal' } })).body.items as { id: string; domains?: { domain: string; state: string }[] }[];
+    const states = Object.fromEntries(rows.find((r) => r.id === w.id)!.domains!.map((d) => [d.domain, d.state]));
+    expect(states).toEqual({ security: 'waiting', legal: 'waiting' });
+    const view = ok(await w.call('workspace.view', 'bea', { params: { id: w.id } })).body;
+    expect(view.domains.map((d: { state: string }) => d.state)).toEqual(['waiting', 'waiting']);
   });
 });
