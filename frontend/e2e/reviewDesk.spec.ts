@@ -25,6 +25,58 @@ const overflowY = (page: Page, region: string) =>
 const columns = (page: Page) =>
   page.getByRole('region', { name: 'The request' }).evaluate((el) => getComputedStyle(el.parentElement!).gridTemplateColumns.split(' ').length);
 
+interface Edges {
+  top: number;
+  bottom: number;
+  height: number;
+}
+interface DeskGeometry {
+  /** The window's height. Read, never typed in, so the checks hold at any window. */
+  win: number;
+  /** The desk: the frame that is as tall as the window under whatever chrome is above it. */
+  desk: Edges;
+  /** The work pane's scrolling body. */
+  pane: Edges;
+  /** The sign-off area under it. */
+  area: Edges;
+  /** The space the desk puts between the pane and the area. */
+  gap: number;
+}
+
+/** Where the desk, the work pane and the sign-off area are right now. Nothing here assumes how much chrome is above the desk. */
+const geometry = (page: Page): Promise<DeskGeometry> =>
+  page.evaluate(() => {
+    const edges = (el: Element): Edges => {
+      const b = el.getBoundingClientRect();
+      return { top: b.top, bottom: b.bottom, height: b.height };
+    };
+    const work = document.querySelector('[data-testid="signoff"]')!.parentElement!.parentElement!;
+    const desk = work.parentElement!.parentElement!;
+    return {
+      win: window.innerHeight,
+      desk: edges(desk),
+      pane: edges(work.querySelector('[data-pane-body]')!),
+      area: edges(document.querySelector('[data-testid="signoff"]')!.parentElement!),
+      gap: parseFloat(getComputedStyle(work).rowGap) || 0,
+    };
+  });
+
+/**
+ * What "fixed under the work pane, at most 40% of the window" means, as a list of what is wrong (empty when it holds):
+ * the area's bottom edge is the desk's bottom edge, it is at most 40% of the window, and the work pane takes all the room above it.
+ * No pixel position is written down: the chrome above the desk (test-version bar, header) changes, and the desk with it.
+ */
+const signOffProblems = (g: DeskGeometry): string[] => {
+  const problems: string[] = [];
+  if (Math.abs(g.area.bottom - g.desk.bottom) > 1) problems.push(`the sign-off area ends at ${g.area.bottom}, not at the desk's bottom edge ${g.desk.bottom}`);
+  if (g.area.height > g.win * 0.4 + 1) problems.push(`the sign-off area is ${g.area.height} px, more than 40% of the window (${g.win * 0.4} px)`);
+  if (g.pane.bottom > g.area.top + 1) problems.push('the work pane runs under the sign-off area');
+  const room = g.desk.bottom - g.area.height - g.gap - g.pane.top;
+  if (g.pane.height < room - 1) problems.push(`the work pane is ${g.pane.height} px but has ${room} px of room above the area`);
+  if (g.pane.height <= 0) problems.push('the work pane has no room');
+  return problems;
+};
+
 test.describe('review desk', () => {
   test.beforeAll(() => mkdirSync(SHOTS, { recursive: true }));
 
@@ -44,8 +96,9 @@ test.describe('review desk', () => {
     // the window itself no longer scrolls: the panes do
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
     // and Tab visits the work pane, then the box, and the sign-off area is reachable after the questions
+    // press Tab until the note is reached (a stop added to the page must not break this), and fail if it never is
     const order: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 40 && !order.includes('Note'); i++) {
       await page.keyboard.press('Tab');
       order.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? ''));
     }
@@ -64,14 +117,34 @@ test.describe('review desk', () => {
     const area = page.getByTestId('signoff').locator('xpath=..');
     const { height, scrollHeight, clientHeight, overflow } = await area.evaluate((el) => ({ height: el.getBoundingClientRect().height, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, overflow: getComputedStyle(el).overflowY }));
     expect(overflow).toBe('auto');
-    expect(height).toBeLessThanOrEqual(900 * 0.4 + 1);
+    expect(height).toBeLessThanOrEqual((await page.evaluate(() => window.innerHeight)) * 0.4 + 1);
     expect(scrollHeight).toBeGreaterThan(clientHeight);
-    // it sits at the bottom of the window and the work pane above it still has room
-    const a = await box(page, 'signoff');
-    expect(a.y).toBeGreaterThan(900 * 0.5);
-    const work = await page.getByRole('region', { name: 'Security review' }).locator('[data-pane-body]').boundingBox();
-    expect(work!.height).toBeGreaterThan(150);
+    // it sits at the bottom of the desk and the work pane above it keeps its room
+    expect(signOffProblems(await geometry(page))).toEqual([]);
     await page.screenshot({ path: `${SHOTS}review-desk-1440.png` });
+  });
+
+  test('the sign-off check itself fails when the area is not at the bottom, or is taller than 40%, or squeezes the work pane', async ({ page }) => {
+    await open(page, 1440, 900);
+    await page.evaluate(() => window.deskSignOff(2000));
+    const area = page.getByTestId('signoff').locator('xpath=..');
+    expect(signOffProblems(await geometry(page))).toEqual([]);
+
+    // not at the bottom: the area is lifted 40 px
+    await area.evaluate((el) => ((el as HTMLElement).style.transform = 'translateY(-40px)'));
+    expect(signOffProblems(await geometry(page)).join('|')).toContain("not at the desk's bottom edge");
+    await area.evaluate((el) => ((el as HTMLElement).style.transform = ''));
+
+    // taller than 40%: the cap is taken off and the area made 60% of the window
+    await area.evaluate((el) => {
+      (el as HTMLElement).style.maxHeight = 'none';
+      (el as HTMLElement).style.height = '60vh';
+    });
+    const tall = signOffProblems(await geometry(page));
+    expect(tall.join('|')).toContain('more than 40% of the window');
+    // and the work pane lost its room: its body is squeezed too
+    await page.getByRole('region', { name: 'Security review' }).locator('[data-pane-body]').evaluate((el) => ((el as HTMLElement).style.maxHeight = '40px'));
+    expect(signOffProblems(await geometry(page)).join('|')).toContain('of room above the area');
   });
 
   test('the pane scrolls by the amount that grew above the box in use, so the box stays still', async ({ page }) => {
