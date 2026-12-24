@@ -91,7 +91,7 @@ Still right: every other step of Parts 2, 3 and 5, and all of Parts 1 and 4.
 
 ## Recheck of D1 to D12 (2026-12-24, `2e8d396`)
 
-**Verdict: PASS. Safe to go live: yes.** Each defect was looked at again with its own steps, in the hosted build and a real Chrome. Not covered: what follows `2e8d396` (focus ring and one gap in the queue row, "Take over from {name}" on the review page).
+**Verdict: PASS. Safe to go live: yes.** Each defect was looked at again with its own steps, in the hosted build and a real Chrome. What followed was looked at in `bbe3639`: the focus ring no longer touches the words below the title, the gap above the first group is normal, and the review page says "Take over from Mo Tanaka", then "Taken over from Mo Tanaka."
 
 | Id | Result | What was seen |
 |---|---|---|
@@ -108,6 +108,6 @@ Still right: every other step of Parts 2, 3 and 5, and all of Parts 1 and 4.
 | D11 | FIXED | Focus goes to the changed request, or to the first heading when none is left |
 | D12 | FIXED | "Needs another look" in the queue, the badge and the message |
 
-Nearby: going back to a list, by link or by the browser, selects the opened row and puts focus on it; switching the person keeps nothing. Data made by the live version still reads the same except for the changes above.
+Nearby: going back to a list, by link or by the browser, selects the opened row and puts focus on it. Data made by the live version still reads the same except for the changes above.
 
-Two small notes, neither blocks: after leaving a request by the menu, the next visit to the queue also puts focus on the old row (`frontend/src/hooks/openedRow.ts`, never cleared by other pages); and "Nothing changed. It changed while you were looking" contradicts itself: "You did not get it. Somebody changed it first." is clearer (`pages/Queue/Queue.tsx`, `pages/DomainQueue/DomainQueue.tsx`).
+Two small notes, neither blocks: after leaving a request by the menu, the next visit to the queue also puts focus on the old row, on the test site even after switching to another person who also has that request (`frontend/src/hooks/openedRow.ts`, never cleared by other pages or by the switch); and "Nothing changed. It changed while you were looking" contradicts itself: "You did not get it. Somebody changed it first." is clearer (`pages/Queue/Queue.tsx`, `pages/DomainQueue/DomainQueue.tsx`).
