@@ -277,7 +277,6 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                 </>
               }
             />
-
             {moveOpen ? (
               <MoveVersionDialog
                 submissionId={id}

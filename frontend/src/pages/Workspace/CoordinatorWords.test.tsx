@@ -185,3 +185,51 @@ describe('G10: after Assign to me the cursor stays on the page line', () => {
     expect(await screen.findByText('Assigned to you')).toHaveFocus();
   });
 });
+
+describe('another domain or another way is another step (round 5, point 1)', () => {
+  it('with words in "Remove Security…", pressing Remove on another domain is refused and Security\'s box stays open', async () => {
+    const user = userEvent.setup();
+    await assessment();
+    await user.click(screen.getByRole('button', { name: 'Remove Security…' }));
+    await user.type(screen.getByRole('textbox', { name: /Why should Security not review it/ }), 'Not hosted here.');
+    await user.click(screen.getByRole('button', { name: 'Remove Project Management…' }));
+    expect(await screen.findByText(REFUSED)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Why should Security not review it/ })).toHaveValue('Not hosted here.');
+    expect(screen.queryByRole('textbox', { name: /Why should Project Management not review it/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Send to/ }));
+    expect(writes(/transitions/)).toHaveLength(0);
+  });
+
+  it('with the first domain taken out of the add choice, its words are not lost unseen: sending is refused', async () => {
+    const user = userEvent.setup();
+    await assessment();
+    await user.click(screen.getByRole('button', { name: 'Data' }));
+    await user.type(screen.getByRole('textbox', { name: /Why should Data review it/ }), 'For Data.');
+    await user.click(screen.getByRole('button', { name: 'Innovation' }));
+    await user.click(screen.getByRole('button', { name: 'Data' }));
+    expect(screen.getByRole('textbox', { name: /Why should Innovation review it/ })).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: /^Send to/ }));
+    expect(await screen.findByText(REFUSED)).toBeInTheDocument();
+    expect(writes(/transitions/)).toHaveLength(0);
+  });
+});
+
+describe('G4c: words added while Reload is slow', () => {
+  it('are all there after it', async () => {
+    const user = userEvent.setup();
+    await assessment();
+    await user.click(screen.getByRole('button', { name: 'Request more information…' }));
+    await user.type(message(), 'Before. ');
+    fake.externalEdit('r1');
+    await user.click(within(foot()).getByRole('button', { name: 'Request more information' }));
+    const reload = await screen.findByRole('button', { name: 'Reload' });
+    let release = (): void => undefined;
+    fake.hold = new Promise<void>((r) => (release = r));
+    await user.click(reload);
+    await user.type(message(), 'Added while it loads.');
+    release();
+    fake.hold = null;
+    await waitFor(() => expect(message()).toHaveValue('Before. Added while it loads.'));
+    expect(writes(/transitions/)).toHaveLength(1);
+  });
+});

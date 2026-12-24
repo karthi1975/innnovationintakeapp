@@ -19,13 +19,12 @@ import type { StepWords } from '../../components/reviewer/index.ts';
 import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
+import { NONE, sameStep, type OpenStep } from './openStep.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 
 export type Problem = { kind: 'changed' } | { kind: 'error'; title: string; text: string };
-/** The one open step: the routing parts' own value, or the foot's key (`step:<id>` or `undo`), or nothing. */
-export type OpenStep = { kind: 'none' } | { kind: 'routing'; step: RoutingStep } | { kind: 'foot'; key: string };
-const NONE: OpenStep = { kind: 'none' };
+export type { OpenStep };
 
 export interface DeskInput {
   /** The words of the page's steps, held by the page above: they outlive a reload. */
@@ -63,6 +62,11 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const auto = useAutosave({ submissionId: id, viewId: viewId ?? '', definition, initialAnswers: record.answers, initialVersion: submission.version, readCurrent });
   // An answer that did not save asks before leaving the page. It is not a step.
   useUnsaved('answer', auto.unsaved > 0 || auto.hasUnsaved(), Math.max(auto.unsaved, 1));
+  // Words in any step, also one left behind when the choice changed, are said before leaving.
+  useUnsaved(
+    'reason',
+    useSyncExternalStore(words.subscribe, () => words.hasTyped()),
+  );
   // Autosave follows the version only for this page's own writes (the server refuses with 409 when anyone else changed the request).
   const followDismiss = (version: number): void => {
     if (version === auto.version() + 1) auto.setVersion(version);
@@ -99,8 +103,6 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   };
 
   // ── the one open step ──
-  const sameStep = (a: OpenStep, b: OpenStep): boolean =>
-    a.kind === 'routing' && b.kind === 'routing' ? a.step.kind === b.step.kind : a.kind === 'foot' && b.kind === 'foot' ? a.key === b.key : a.kind === b.kind;
   const openStep = (next: OpenStep): void => {
     if (next.kind !== 'none' && open.kind !== 'none' && !sameStep(open, next) && reasonTyped()) {
       setRefused((n) => n + 1);

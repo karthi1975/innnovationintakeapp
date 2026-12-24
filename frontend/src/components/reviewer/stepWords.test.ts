@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { StepWords } from './stepWords.ts';
 
 describe('StepWords: the one place the words of every open step live', () => {
-  it('keeps words per key, and only a step that is open and has words counts as "typed"', () => {
+  it('keeps words per key, and a key with words counts as "typed" whether its step is open or not', () => {
     const w = new StepWords();
-    w.set('foot:requestInfo', 'A message');
     expect(w.hasTyped()).toBe(false);
+    w.set('foot:requestInfo', 'A message');
+    expect(w.hasTyped()).toBe(true);
     w.setOpen('foot:requestInfo', true);
     expect(w.hasTyped()).toBe(true);
     w.set('foot:requestInfo', '   ');
@@ -17,9 +18,9 @@ describe('StepWords: the one place the words of every open step live', () => {
     w.setOpen('k', true);
     w.set('k', 'Words');
     w.setOpen('k', false);
-    expect(w.hasTyped()).toBe(false);
     expect(w.get('k')).toBe('Words');
     w.delete('k');
+    expect(w.hasTyped()).toBe(false);
     expect(w.get('k')).toBe('');
   });
 

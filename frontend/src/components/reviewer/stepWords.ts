@@ -45,9 +45,12 @@ export class StepWords<Place = unknown> {
     else this.open.delete(key);
     this.tell();
   }
-  /** A step is open and has words in it. */
+  /**
+   * Some step has words in it, open or not. Words left under another key (the first domain of an add was taken out) count too: they are
+   * not lost unseen, nothing is sent and the leave warning speaks while they stand. Cancel, or choosing that domain again, clears them.
+   */
   hasTyped(): boolean {
-    return [...this.open].some((k) => this.get(k).trim() !== '');
+    return [...this.words.values()].some((t) => t.trim() !== '');
   }
   /** The page is about to start again: remember which steps were open with words. */
   markReload(): void {
