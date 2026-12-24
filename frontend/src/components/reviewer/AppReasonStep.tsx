@@ -53,6 +53,8 @@ export interface AppReasonStepProps {
   unsavedName?: string | undefined;
   /** Where focus goes back to on Cancel and Escape. Default: whatever had focus when it opened (the button that opened it). */
   opener?: RefObject<HTMLElement | null> | undefined;
+  /** Names this step and what it is about ("decide:legal:false"): words kept across a Reload go back only to the same key, and words typed for another key are not shown here. */
+  keepKey?: string | undefined;
   /** Resolves when it is done (the page closes the step); a rejection's message is shown in the step and the words are kept. */
   onConfirm: (reason: string) => Promise<void> | void;
   onCancel: () => void;
@@ -80,6 +82,7 @@ export function AppReasonStep({
   extra,
   unsavedName = 'reason',
   opener,
+  keepKey,
   onConfirm,
   onCancel,
   describeError,
@@ -90,7 +93,8 @@ export function AppReasonStep({
   const returnTo = useRef<HTMLElement | null>(null);
   const keeper = useStepText();
   // A step that opens after a reload starts with the words typed before it (taken once).
-  const [reason, setReason] = useState(() => (open ? (keeper?.take() ?? '') : ''));
+  const [reason, setReason] = useState(() => (open && keepKey !== undefined ? (keeper?.take(keepKey) ?? '') : ''));
+  const [openedFor, setOpenedFor] = useState<string | undefined>(open ? keepKey : undefined);
   const sending = useRef(false);
   const goRef = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -100,8 +104,11 @@ export function AppReasonStep({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      const back = keeper?.take();
+      // Words typed for another choice (another domain, another way) are not carried into this one.
+      const back = keepKey === undefined ? undefined : keeper?.take(keepKey);
       if (back !== undefined) setReason(back);
+      else if (keepKey !== openedFor) setReason('');
+      setOpenedFor(keepKey);
       setFailure(null);
       setBusy(false);
     }
@@ -140,7 +147,7 @@ export function AppReasonStep({
       await onConfirm(reason.trim());
       setReason('');
     } catch (error) {
-      keeper?.fail(reason.trim());
+      if (keepKey !== undefined) keeper?.fail(reason.trim(), keepKey);
       setFailure(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
     } finally {
       sending.current = false;

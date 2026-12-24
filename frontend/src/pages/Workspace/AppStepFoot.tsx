@@ -210,13 +210,16 @@ export function AppStepFoot({
               </AppButton>
             ) : null}
           </div>
-          {!undo.available && lastStep && undo.reasons.length > 0 ? <p className={styles.muted}>{lastStep.endsWith('(undone)') ? undo.reasons.join(' ') : `You took the step “${lastStep}”. ${undo.reasons.join(' ')}`}</p> : null}
+          {!undo.available && lastStep && undo.reasons.length > 0 ? (
+            <p className={styles.muted}>{lastStep.endsWith('(undone)') ? undo.reasons.join(' ') : `You took the step “${lastStep}”. ${undo.reasons.join(' ')}`}</p>
+          ) : null}
         </>
       )}
       {quietOpen ? (
         <AppReasonStep
           key={quietOpen.transitionId}
           open
+          keepKey={`foot:${stepKey(quietOpen.transitionId)}`}
           label={reasonLabelFor(quietOpen, submitterName)}
           sentence={[quietOpen.confirm, stepSentence(quietOpen, spec(quietOpen), submitterName)].filter(Boolean).join(' ')}
           button={quietOpen.label}
@@ -232,6 +235,7 @@ export function AppStepFoot({
       {open === 'undo' ? (
         <AppReasonStep
           open
+          keepKey="foot:undo"
           label="Why are you undoing it?"
           sentence={`Puts the request back. ${submitterName} sees that it was undone, and your reason. The history keeps both.`}
           button={`Undo ${undo.label ?? 'last step'}`}

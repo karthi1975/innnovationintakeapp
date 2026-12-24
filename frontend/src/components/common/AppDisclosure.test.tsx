@@ -164,4 +164,18 @@ describe('AppDisclosure moves (moment 7): opens in place in 160 ms, closes in 12
     expect(details(container).open).toBe(true);
     expect(runs).toHaveLength(0);
   });
+
+  it('plain: the line is in regular weight, not bold (a quiet aside, not a heading)', () => {
+    render(
+      <>
+        <AppDisclosure title="Bold one">x</AppDisclosure>
+        <AppDisclosure title="Plain one" plain>
+          x
+        </AppDisclosure>
+      </>,
+    );
+    // Griffel class names carry the rule; jsdom does not resolve its stylesheet, so the classes are what can be compared.
+    const c = (t: string) => (screen.getByText(t).closest('summary') as HTMLElement).className;
+    expect(c('Bold one')).not.toBe(c('Plain one'));
+  });
 });

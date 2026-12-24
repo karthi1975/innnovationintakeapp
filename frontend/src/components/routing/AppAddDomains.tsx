@@ -24,14 +24,16 @@ import { NO_STEP, type RoutingStep } from './AppDomainRoutes.tsx';
 export const joinNames = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] as string}`);
 
 /** What adding says it records. `requester` is who can read the reason once the review is open. */
-export function addSentence(names: readonly string[], reviewing: boolean, requester: string | undefined): string {
-  const who = joinNames(names);
+export function addSentence(names: readonly string[], reviewing: boolean, requester: string | undefined, joins: readonly string[] = []): string {
+  const who = joinNames(names) + (joins.length > 0 ? `. ${joinNames(joins)} joins too` : '');
   return reviewing
     ? `Adds ${who} and opens ${names.length > 1 ? 'their reviews' : 'the review'} today. ${requester ?? 'The requester'} can read your reason.`
     : `Adds ${who}. Nobody is told until you send it. Then ${requester ?? 'The requester'} can read your reason.`;
 }
 
 export interface AppAddDomainsProps {
+  /** Who joins by the rule when these domains are added (Project Management at two or more others), named before the send. Absent: nothing is said. */
+  joins?: ((domains: string[]) => string[]) | undefined;
   rows: readonly RoutingDomainRow[];
   canAdd: boolean;
   /** The IT domains are reviewing: an add opens its review at once and the requester can read the reason. */
@@ -92,7 +94,7 @@ function Mark({ chosen }: { chosen: boolean }) {
   );
 }
 
-export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, onStep, onAdd, onClear, onDone, describeError }: AppAddDomainsProps) {
+export function AppAddDomains({ joins, rows, canAdd, reviewing, requesterName, step, onStep, onAdd, onClear, onDone, describeError }: AppAddDomainsProps) {
   const styles = useStyles();
   const allNot = rows.filter((r) => r.routed === false);
   // A domain a person took off looks different from one the rules did not need: it is named with who and when, and can be taken back.
@@ -103,7 +105,7 @@ export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, on
   const why = (r: RoutingDomainRow): string => (r.reason || r.computedReason) as string;
   const whyList =
     allNot.length === 0 ? null : (
-      <AppDisclosure title={`Not asked (${allNot.length})`} quiet>
+      <AppDisclosure title="Why not the others?" quiet plain>
         <ul className={styles.whyList}>
           {allNot.map((r) => (
             <li key={r.domain} className={styles.why}>{`${r.label}: ${why(r)}`}</li>
@@ -171,8 +173,9 @@ export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, on
       ))}
       <AppReasonStep
         open={chosen.length > 0}
+        keepKey={`add:${chosen.map((r) => r.domain).join(',')}`}
         label={names.length === 1 ? `Why should ${names[0]} review it?` : 'Why should they review it?'}
-        sentence={addSentence(names, reviewing, requesterName)}
+        sentence={addSentence(names, reviewing, requesterName, joins?.(chosen.map((r) => r.domain)))}
         button={names.length === 1 ? `Add ${names[0]}` : `Add ${names.length} IT domains`}
         unsavedName="reason"
         describeError={describeError}

@@ -25,7 +25,7 @@ interface Entry {
 interface Store {
   set: (id: string, entry: Entry) => void;
   remove: (id: string) => void;
-  hasUnsaved: () => boolean;
+  hasUnsaved: (except?: readonly string[]) => boolean;
 }
 const GuardContext = createContext<Store | null>(null);
 
@@ -33,11 +33,12 @@ const GuardContext = createContext<Store | null>(null);
 export const useInsideGuard = (): boolean => useContext(GuardContext) !== null;
 
 /** A function that answers, when it is asked, whether any box on the page holds text that is not saved. False outside an `UnsavedGuard`. */
-export function useHasUnsaved(): () => boolean {
+export function useHasUnsaved(): (except?: readonly string[]) => boolean {
   const store = useContext(GuardContext);
   return store ? store.hasUnsaved : NEVER;
 }
 const NEVER = (): boolean => false;
+// `except` leaves the boxes with those names out (the coordinator page: an answer that failed to save is not an open step).
 
 /**
  * Report whether a box holds text that is not saved. `name` is the thing in plain words, without "your": "reason", "note", "comment". It is
@@ -78,7 +79,7 @@ function createStore() {
       return () => listeners.delete(l);
     },
     names: (): readonly string[] => names,
-    hasUnsaved: (): boolean => names.length > 0,
+    hasUnsaved: (except?: readonly string[]): boolean => (except === undefined ? names.length > 0 : [...entries.values()].some((e) => e.unsaved && !except.includes(e.name))),
   };
 }
 const noNames: readonly string[] = [];

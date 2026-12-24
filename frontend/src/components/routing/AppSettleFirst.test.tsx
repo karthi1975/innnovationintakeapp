@@ -141,7 +141,7 @@ describe('AppSettleFirst', () => {
     expect(screen.getByRole('heading', { name: 'Security says it is not for them' })).toBeInTheDocument();
     expect(screen.getByText('\u201CNothing is hosted.\u201D')).toBeInTheDocument();
     await click(u, 'Remove Security\u2026');
-    expect(screen.getByText('Takes Security off this request. Sam Ortiz can read your reason. Mo Tanaka does not.')).toBeInTheDocument();
+    expect(screen.getByText('Takes Security off this request. Sam Ortiz can read your reason. Mo Tanaka cannot.')).toBeInTheDocument();
     await typeReason(u, 'Not hosted.');
     await click(u, 'Remove Security');
     expect(p.onResolveFlag).toHaveBeenCalledWith('f1', 'remove', 'Not hosted.');

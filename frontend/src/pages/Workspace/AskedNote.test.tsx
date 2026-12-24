@@ -36,4 +36,25 @@ describe('AskedNote: while more information is asked, who asked, when, and what 
     await new Promise((r) => setTimeout(r, 50));
     expect(container.textContent).toBe('');
   });
+
+  it('with more than one page of events the NEWEST ask is the one shown, found by reading on', async () => {
+    const page1 = Array.from({ length: 20 }, (_, i) => event(`a${i}`, i === 2 ? 'requestInfo' : 'answersSaved', i === 2 ? { reason: 'The old question?' } : {}));
+    const page2 = [event('b1', 'requestInfo', { reason: 'The new question?' }), event('b2', 'answersSaved')];
+    const history = vi
+      .spyOn(submissionService, 'history')
+      .mockResolvedValueOnce({ audience: 'staff', total: 22, items: page1, cursor: 'c2' } as never)
+      .mockResolvedValueOnce({ audience: 'staff', total: 22, items: page2 } as never);
+    renderWithProviders(<AskedNote id="r1" />);
+    expect(await screen.findByText('The new question?')).toBeInTheDocument();
+    expect(screen.queryByText('The old question?')).toBeNull();
+    expect(history).toHaveBeenCalledTimes(2);
+  });
+
+  it('when the history is too long to read through, it points to Details, History and never shows an older message', async () => {
+    const page = Array.from({ length: 20 }, (_, i) => event(`a${i}`, i === 0 ? 'requestInfo' : 'answersSaved', i === 0 ? { reason: 'An old question?' } : {}));
+    vi.spyOn(submissionService, 'history').mockResolvedValue({ audience: 'staff', total: 9999, items: page, cursor: 'more' } as never);
+    renderWithProviders(<AskedNote id="r1" />);
+    expect(await screen.findByText(/See Details, History/)).toBeInTheDocument();
+    expect(screen.queryByText('An old question?')).toBeNull();
+  });
 });

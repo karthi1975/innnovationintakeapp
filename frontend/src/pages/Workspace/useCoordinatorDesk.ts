@@ -41,7 +41,9 @@ export interface DeskInput {
 
 export function useCoordinatorDesk({ submission, view, definition, onStep, onReload, kept }: DeskInput) {
   const qc = useQueryClient();
-  const reasonTyped = useHasUnsaved();
+  const hasUnsaved = useHasUnsaved();
+  // Only a step's own box counts as an open step. An answer that failed to save asks before leaving (UnsavedGuard) but does not block a step.
+  const reasonTyped = (): boolean => hasUnsaved(['answer']);
   const me = useMe();
   const record = submission.submission;
   const id = record.id;

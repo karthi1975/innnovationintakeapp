@@ -72,6 +72,11 @@ export function useWorkspaceActions(id: string) {
     await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }), listsChanged(qc)]);
   };
 
+  /** Routing changed: which IT domains need something changed with it, so that list is read again too. */
+  const refreshRouting = async (): Promise<void> => {
+    await Promise.all([refreshSteps(), qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) })]);
+  };
+
   const assignToMe = useMutation({
     mutationFn: async ({ oid, expectedVersion }: { oid: string; expectedVersion: number }) => queueService.assign(id, { oid, expectedVersion }),
     onSuccess: (res) => {
@@ -92,7 +97,7 @@ export function useWorkspaceActions(id: string) {
     mutationFn: ({ flagId, body }: { flagId: string; body: ResolveFlagRequest }) => workspaceService.resolveFlag(id, flagId, body),
     onSuccess: async (res) => {
       patchView((w) => ({ ...w, routing: res.routing, misrouteFlags: w.misrouteFlags.map((f) => (f.id === res.flag.id ? res.flag : f)) }));
-      await refreshSteps();
+      await refreshRouting();
     },
   });
   /** The coordinator dismisses a check the requester kept: the page follows the server's version and its list of the ones still open. */
@@ -109,29 +114,28 @@ export function useWorkspaceActions(id: string) {
     mutationFn: ({ domain, body }: { domain: string; body: RoutingDecideRequest }) => routingService.decide(id, domain, body),
     onSuccess: async (res) => {
       patchView((w) => ({ ...w, routing: res.routing }));
-      await refreshSteps();
+      await refreshRouting();
     },
   });
   const addRouting = useMutation({
     mutationFn: (body: RoutingAddRequest) => routingService.add(id, body),
     onSuccess: async (res) => {
       patchView((w) => ({ ...w, routing: res.routing }));
-      // A newly routed domain's IT domain needs become applicable at once.
-      await Promise.all([refreshSteps(), qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) })]);
+      await refreshRouting();
     },
   });
   const clearRouting = useMutation({
     mutationFn: ({ domain, body }: { domain: string; body: RoutingClearRequest }) => routingService.clear(id, domain, body),
     onSuccess: async (res) => {
       patchView((w) => ({ ...w, routing: res.routing }));
-      await refreshSteps();
+      await refreshRouting();
     },
   });
   const confirmRouting = useMutation({
     mutationFn: (expectedVersion: number) => routingService.confirm(id, { expectedVersion }),
     onSuccess: async (res) => {
       patchView((w) => ({ ...w, routing: res.routing }));
-      await refreshSteps();
+      await refreshRouting();
     },
   });
   /** Staff answers saved with `commit: true` publish them to the submitter (D-41). */

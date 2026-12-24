@@ -207,10 +207,10 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                           data-opener={`clear-${r.domain}`}
                           variant="ghost"
                           className={styles.quiet}
-                          aria-label={`Remove ${kind === 'manual' ? 'decision' : 'override'} for ${r.label}\u2026`}
+                          aria-label={`${kind === 'manual' ? 'Remove decision for' : 'Back to the rule for'} ${r.label}\u2026`}
                           onClick={() => open(`clear-${r.domain}`, { kind: 'clear', domain: r.domain })}
                         >
-                          {`Remove ${kind === 'manual' ? 'decision' : 'override'}\u2026`}
+                          {kind === 'manual' ? 'Remove decision\u2026' : 'Back to the rule\u2026'}
                         </AppButton>
                       ) : null}
                     </span>
@@ -254,7 +254,7 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                   }}
                   onClear={async (reason) => {
                     await onClear(r.domain, kind, reason);
-                    done(`Removed the ${kind === 'manual' ? 'decision' : 'override'} for ${r.label}.`);
+                    done(kind === 'manual' ? `Removed the decision for ${r.label}.` : `${r.label} is back to what the rule says.`);
                   }}
                   onCancel={() => onStep(NO_STEP)}
                 />

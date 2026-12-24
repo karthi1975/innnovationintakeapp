@@ -132,6 +132,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
         )}
         <AppReasonStep
           open={chosen.length > 0}
+          keepKey={`settle:${chosen.map((d) => d.id).join(',')}`}
           label={`Why should ${names.join(' and ')} review it?`}
           sentence={addSentence(names, reviewing, requesterName)}
           button={`Add ${names.join(' and ')}`}
@@ -187,11 +188,12 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
       )}
       <AppReasonStep
         open={open !== null}
+        keepKey={`flag:${f.id}:${open ?? 'remove'}`}
         label={open === 'keep' ? `Why should ${f.domainLabel} review it?` : `Why does ${f.domainLabel} not need to review it?`}
         sentence={
           open === 'keep'
             ? `${f.domainLabel} stays and has to sign off. ${f.by.name} can read your reason.`
-            : `Takes ${f.domainLabel} off this request. ${requesterName ?? 'The requester'} can read your reason. ${f.by.name} does not.`
+            : `Takes ${f.domainLabel} off this request. ${requesterName ?? 'The requester'} can read your reason. ${f.by.name} cannot.`
         }
         button={`${open === 'keep' ? 'Keep' : 'Remove'} ${f.domainLabel}`}
         describeError={describeError}

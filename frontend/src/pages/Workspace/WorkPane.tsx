@@ -12,15 +12,15 @@ import type { WorkspaceView } from '@intake/shared/api/workspace';
 import type { Definition } from '@intake/shared/definitions/types';
 import { decidingAnswers } from '@intake/shared/engine/routing/index';
 import { useMemo } from 'react';
-import { AppDoneNote, AppMessageBar } from '../../components/common/index.ts';
+import { AppMessageBar } from '../../components/common/index.ts';
 import { useEvidence, useRequestText } from '../../components/evidence/index.ts';
 import type { DomainReasonRef } from '../../components/domainFacts/index.ts';
+import { joinsWith } from './routingPreview.ts';
 import { AppAddDomains, AppDomainRoutes, AppRoutingPanel, AppSettleFirst } from '../../components/routing/index.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, mediaQuery, textStyle } from '../../theme/density.ts';
-import { AskedNote } from './AskedNote.tsx';
-import { DecisionLine } from './DecisionLine.tsx';
+import { PaneHead } from './PaneHead.tsx';
 import { StaffForm } from './StaffForm.tsx';
 import { WorkFolds } from './WorkFolds.tsx';
 import type { useCoordinatorDesk } from './useCoordinatorDesk.ts';
@@ -88,9 +88,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
 
   return (
     <div className={styles.pane}>
-      <DecisionLine questions={definition.questions} answers={record.answers} />
-      {askedHere ? <AskedNote id={record.id} /> : null}
-      {noteText ? <AppDoneNote key={d.done?.seq ?? 'step'} text={noteText} focus /> : null}
+      <PaneHead noteText={noteText} noteKey={d.done?.seq ?? 'step'} questions={definition.questions} answers={record.answers} askedHere={askedHere} id={record.id} />
 
       <AppSettleFirst
         {...press}
@@ -164,6 +162,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
               describeError={d.describeError}
             />
             <AppAddDomains
+              joins={(chosen) => joinsWith(definition, record.answers, rows, chosen)}
               rows={rows}
               canAdd={routing.canAdd ?? routing.canChange}
               reviewing={reviewing}

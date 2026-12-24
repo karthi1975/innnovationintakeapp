@@ -66,6 +66,7 @@ export function OtherActions({ steps, transitions, submitterName, stageId, gover
         <AppReasonStep
           key={active.transitionId}
           open
+          keepKey={`foot:${stepKey(active.transitionId)}`}
           label={reasonLabelFor(active, submitterName)}
           sentence={[
             active.confirm,

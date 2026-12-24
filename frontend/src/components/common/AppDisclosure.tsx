@@ -37,6 +37,8 @@ export interface AppDisclosureProps {
    * reduced motion nothing is made and it opens and closes as the browser does.
    */
   moves?: boolean | undefined;
+  /** Opt in: the line is in regular weight, for an aside that should not read as a heading. */
+  plain?: boolean | undefined;
   children: ReactNode;
 }
 
@@ -65,6 +67,7 @@ const useStyles = makeStyles({
   // A fold with no box starts at the text's own left edge (its arrow lines up with the words above and below), not set in by the box's padding.
   quietSummary: { paddingLeft: '0', paddingRight: '0', paddingTop: '0', paddingBottom: '0' },
   quietBody: { paddingLeft: '0', paddingRight: '0' },
+  summaryPlain: { fontWeight: tokens.fontWeightRegular },
   summaryHidden: { ...visuallyHidden },
   bodyBare: { ...pad('0', '0') },
   // Points right when closed and down when open (the arrow of the one folding line, in every fold of the app).
@@ -73,7 +76,7 @@ const useStyles = makeStyles({
   body: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, ...pad(density.gap.tight, density.pad.cardH), paddingBottom: density.pad.cardV },
 });
 
-export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet, bare, moves, children }: AppDisclosureProps) {
+export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet, bare, moves, plain, children }: AppDisclosureProps) {
   const styles = useStyles();
   const ref = useRef<HTMLDetailsElement>(null);
   const touched = useRef(false);
@@ -92,9 +95,14 @@ export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet
     if (bare === true && el && !el.open) el.open = true;
   }, [bare]);
   return (
-    <details ref={ref} className={mergeClasses(styles.root, (quiet === true || bare === true) && styles.quiet)} open={initiallyOpen} onToggle={onToggle ? (e) => onToggle(e.currentTarget.open) : undefined}>
+    <details
+      ref={ref}
+      className={mergeClasses(styles.root, (quiet === true || bare === true) && styles.quiet)}
+      open={initiallyOpen}
+      onToggle={onToggle ? (e) => onToggle(e.currentTarget.open) : undefined}
+    >
       <summary
-        className={mergeClasses(styles.summary, (quiet === true || bare === true) && styles.quietSummary, bare === true && styles.summaryHidden)}
+        className={mergeClasses(styles.summary, (quiet === true || bare === true) && styles.quietSummary, bare === true && styles.summaryHidden, plain === true && styles.summaryPlain)}
         {...(bare === true ? { tabIndex: -1 } : {})}
         onClick={(e) => {
           if (bare === true) {
@@ -130,7 +138,9 @@ export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet
         <span>{count === undefined ? title : `${title} (${count})`}</span>
         {note ? <span className={styles.note}>{note}</span> : null}
       </summary>
-      <div ref={bodyRef} className={mergeClasses(styles.body, (quiet === true || bare === true) && styles.quietBody, bare === true && styles.bodyBare)}>{children}</div>
+      <div ref={bodyRef} className={mergeClasses(styles.body, (quiet === true || bare === true) && styles.quietBody, bare === true && styles.bodyBare)}>
+        {children}
+      </div>
     </details>
   );
 }

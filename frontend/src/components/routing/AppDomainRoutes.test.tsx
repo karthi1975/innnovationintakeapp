@@ -112,9 +112,9 @@ describe('AppDomainRoutes', () => {
     await typeReason(u, 'Yes.');
     await click(u, 'Route to Innovation');
     expect(p.onDecide).toHaveBeenCalledWith('innovation', 'manual', true, 'Yes.');
-    await click(u, 'Remove override for Privacy\u2026');
+    await click(u, 'Back to the rule for Privacy\u2026');
     await typeReason(u, 'Back to the rule.');
-    await click(u, 'Remove override for Privacy');
+    await click(u, 'Back to the rule for Privacy');
     expect(p.onClear).toHaveBeenCalledWith('privacy', 'override', 'Back to the rule.');
   });
 

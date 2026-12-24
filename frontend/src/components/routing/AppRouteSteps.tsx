@@ -24,6 +24,7 @@ export function AppRouteSteps({ row: r, deciding, clearing, tail, describeError,
     <>
       <AppReasonStep
         open={deciding !== null}
+        keepKey={`decide:${r.domain}:${noWay ? 'out' : 'in'}`}
         label={noWay ? `Why should ${r.label} not review it?` : `Why should ${r.label} review it?`}
         sentence={
           noWay
@@ -37,9 +38,10 @@ export function AppRouteSteps({ row: r, deciding, clearing, tail, describeError,
       />
       <AppReasonStep
         open={clearing}
-        label="Why are you removing it?"
+        keepKey={`clear:${r.domain}`}
+        label={manual ? 'Why are you removing it?' : 'Why are you going back to the rule?'}
         sentence={`${manual ? `${r.label} goes back to waiting for your decision.` : `${r.label} goes back to what the rule says.`} ${tail}`}
-        button={`Remove ${manual ? 'decision' : 'override'} for ${r.label}`}
+        button={manual ? `Remove decision for ${r.label}` : `Back to the rule for ${r.label}`}
         describeError={describeError}
         onConfirm={onClear}
         onCancel={onCancel}

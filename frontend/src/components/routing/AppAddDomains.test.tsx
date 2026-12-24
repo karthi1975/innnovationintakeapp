@@ -74,7 +74,7 @@ describe('AppAddDomains', () => {
     renderWithProviders(<AppAddDomains rows={[security, legal]} canAdd={false} reviewing={false} step={NO_STEP} onStep={() => {}} describeError={said} onAdd={async () => {}} />);
     expect(screen.queryByRole('group', { name: 'Add an IT domain' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Legal' })).toBeNull();
-    expect(screen.getByText(/^Not asked \(1\)/)).toBeInTheDocument();
+    expect(screen.getByText('Why not the others?')).toBeInTheDocument();
   });
 
   it('shows a chosen domain without colour alone: a tick, where an unchosen one has a plus', async () => {
@@ -139,7 +139,7 @@ describe('AppAddDomains: what the live page had and the first redesign lost (QA 
     await click(u, /^Take back/);
     expect(screen.getByText(/Legal goes back to what the rule says/)).toBeInTheDocument();
     await typeReason(u, 'It is needed after all.');
-    await click(u, 'Remove override for Legal');
+    await click(u, 'Back to the rule for Legal');
     expect(p.onClear).toHaveBeenCalledWith('legal', 'override', 'It is needed after all.');
   });
 
@@ -147,10 +147,18 @@ describe('AppAddDomains: what the live page had and the first redesign lost (QA 
     const u = userEvent.setup();
     cleanup();
     renderWithProviders(<Host>{(step, set) => <AppAddDomains rows={[security, legal, privacy]} canAdd={false} reviewing={false} requesterName="Sam Ortiz" step={step} onStep={set} describeError={said} onAdd={async () => {}} />}</Host>);
-    await u.click(screen.getByText(/^Not asked \(2\)/));
+    await u.click(screen.getByText('Why not the others?'));
     expect(screen.getByText(/Legal: No agreement is needed\./)).toBeInTheDocument();
     expect(screen.getByText(/Privacy: No personal data\./)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Add an IT domain' })).toBeNull();
   });
-});
 
+  it('names who joins by the rule before the send, and says nothing about it when nothing joins (QA B2)', async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<Host>{(step, set) => <AppAddDomains rows={[security, legal, privacy]} canAdd reviewing={false} requesterName="Sam Ortiz" step={step} onStep={set} describeError={said} onAdd={async () => {}} joins={(d) => (d.length > 1 ? ['Project Management'] : [])} />}</Host>);
+    await click(u, 'Legal');
+    expect(screen.getByText('Adds Legal. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
+    await click(u, 'Privacy');
+    expect(screen.getByText('Adds Legal and Privacy. Project Management joins too. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
+  });
+});

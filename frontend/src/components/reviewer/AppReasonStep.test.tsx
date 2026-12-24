@@ -305,13 +305,56 @@ describe('AppReasonStep with the page guard', () => {
     const keeper: StepTextKeeper = { fail, take: vi.fn().mockReturnValueOnce(undefined).mockReturnValue('From before the reload') };
     renderIn(
       <StepTextContext.Provider value={keeper}>
-        <Host onConfirm={async () => Promise.reject(new Error('Conflict'))} />
+        <Host keepKey="k1" onConfirm={async () => Promise.reject(new Error('Conflict'))} />
       </StepTextContext.Provider>,
     );
     await user.click(opener());
     await user.type(box(), 'Typed words');
     await user.click(doIt());
-    await waitFor(() => expect(fail).toHaveBeenCalledWith('Typed words'));
+    await waitFor(() => expect(fail).toHaveBeenCalledWith('Typed words', 'k1'));
+  });
+
+  it('words typed for one choice do not appear in the box of another: only the same key keeps them (F6a, QA round 3)', async () => {
+    const user = userEvent.setup();
+    function Toggle() {
+      const [key, setKey] = useState<string | undefined>('security');
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen((o) => !o)}>
+            Switch
+          </button>
+          <button type="button" onClick={() => setKey('legal')}>
+            Other domain
+          </button>
+          <AppReasonStep open={open} keepKey={key} label="Why is it not for Legal?" sentence="x" button="Remove Legal" onConfirm={async () => undefined} onCancel={() => undefined} />
+        </>
+      );
+    }
+    renderIn(<Toggle />);
+    await user.type(box(), 'For Security');
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(box()).toHaveValue('For Security');
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    await user.click(screen.getByRole('button', { name: 'Other domain' }));
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(box()).toHaveValue('');
+  });
+
+  it('the keeper is asked for words only by the step with that key, and told the key when a send fails (F5, QA round 3)', async () => {
+    const user = userEvent.setup();
+    const fail = vi.fn();
+    const take = vi.fn().mockReturnValue(undefined);
+    renderIn(
+      <StepTextContext.Provider value={{ fail, take }}>
+        <Host keepKey="decide:legal:false" onConfirm={async () => Promise.reject(new Error('Conflict'))} />
+      </StepTextContext.Provider>,
+    );
+    await user.click(opener());
+    expect(take).toHaveBeenCalledWith('decide:legal:false');
+    await user.type(box(), 'Typed words');
+    await user.click(doIt());
+    await waitFor(() => expect(fail).toHaveBeenCalledWith('Typed words', 'decide:legal:false'));
   });
 });
-
