@@ -71,6 +71,12 @@ export interface AiJob {
    */
   inputText?: string;
   /**
+   * Door draft: the same text as `inputText`, one entry per answered question with our question label kept apart from the requester's
+   * answer, so a quote can be checked against the answer alone. Kept and removed with `inputText`. Absent on a job queued before this
+   * existed (or of another task): the job then runs on `inputText` as flat text, as it always did.
+   */
+  inputLines?: { label: string; text: string }[];
+  /**
    * Ids of the past requests (submission ids) whose text was put in this job's prompt (ADR-A4, ADR-A9). Absent = direct inference,
    * the request's own text only. Ids only, never text; each reader's access is checked again when they are shown.
    */

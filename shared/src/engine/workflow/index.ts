@@ -1,6 +1,7 @@
 export * from './types.ts';
 export { actorHoldsRole, actorMayRun, isOwner } from './roles.ts';
 export { confirmationHash, confirmedBeforeChange, currentAnswersHash, decisionViewIds, signOffQuestionIds, type ConfirmationInputs } from './state.ts';
+export { isRemovedReview } from './removed.ts';
 export { unmetReasons } from './requirements.ts';
 export {
   allRoutedSignedOff,

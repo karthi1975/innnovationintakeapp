@@ -340,10 +340,11 @@ describe('privacy and copyright', () => {
 });
 
 describe('Innovation is untouched', () => {
-  // Re-pinned on 2026-12-22 for D-90 (the four governance outcomes, no conditions question). Any later change shows here on purpose.
+  // Re-pinned on 2026-12-22 for D-90 (the four governance outcomes, no conditions question) and on 2026-12-23 for the full review
+  // (R5: respondInfo needs round 1 complete; R11: toGovernance and recordDecision need a settled routing). Any later change shows here on purpose.
   it('INNOVATION_DEFINITION serializes exactly as before this change', () => {
     const hash = createHash('sha256').update(JSON.stringify(INNOVATION_DEFINITION)).digest('hex');
-    expect(hash).toBe('eca1018af51102e1c8bba0e12b573a570e5bce0f0c13e912a8440f82b669b293');
+    expect(hash).toBe('1cb7e401edf226c041a5cee5d2424ab9d345e21e0b3fb06af53f2641779f4784');
   });
 
   it('its workflow is still built from the exported stages and transitions', () => {

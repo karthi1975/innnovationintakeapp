@@ -7,7 +7,7 @@ import { Spinner } from '@fluentui/react-components';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
-import { NotAvailable } from '../../components/reviewer/index.ts';
+import { judgeReads, NotAvailable, ReReadNotice } from '../../components/reviewer/index.ts';
 import { useStaffDefinition } from '../../hooks/queries/useQueues.ts';
 import { isStaffResponse, useWorkspaceSubmission, useWorkspaceView } from '../../hooks/queries/useWorkspace.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -34,8 +34,13 @@ function Failed({ what, error, onRetry }: { what: string; error: unknown; onRetr
   );
 }
 
+/** One request at a time: moving to another request (the browser's history) starts a fresh page, so nothing typed or read for one carries to the other. */
 export function Workspace() {
   const { id = '' } = useParams();
+  return <WorkspaceFor key={id} id={id} />;
+}
+
+function WorkspaceFor({ id }: { id: string }) {
   const submission = useWorkspaceSubmission(id);
   const view = useWorkspaceView(id);
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
@@ -45,17 +50,21 @@ export function Workspace() {
   const [reloads, setReloads] = useState(0);
   const [lastStep, setLastStep] = useState<string | null>(null);
 
-  if (submission.isError && toApiFailure(submission.error).status === 403) return <NotAvailable />;
-  if (view.isError && toApiFailure(view.error).status === 403) return <NotAvailable />;
-  if (submission.isError) return <Failed what="this request" error={submission.error} onRetry={() => void submission.refetch()} />;
-  if (view.isError) return <Failed what="this request" error={view.error} onRetry={() => void view.refetch()} />;
-  if (definition.isError) return <Failed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} />;
-  if (submission.isPending || view.isPending || (staff && definition.isPending)) return <Spinner label="Loading the request…" labelPosition="after" />;
+  const reads = judgeReads([
+    { what: 'this request', query: submission },
+    { what: 'this request', query: view },
+    ...(staff ? [{ what: 'the questions', query: definition }] : []),
+  ]);
+  if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
+  if (reads.state === 'failed') return <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
+  if (reads.state === 'loading') return <Spinner label="Loading the request…" labelPosition="after" />;
   // A request the person submitted themselves is read through the submitter's own pages.
   if (!staffData) return <NotAvailable />;
-  if (!definition.data) return <Spinner label="Loading the request…" labelPosition="after" />;
+  if (!definition.data || !view.data) return <Spinner label="Loading the request…" labelPosition="after" />;
 
   return (
+    <>
+      <ReReadNotice failed={reads.failed} />
     <WorkspaceLoaded
       key={`${staffData.submission.stage}:${reloads}`}
       submission={staffData}
@@ -65,5 +74,6 @@ export function Workspace() {
       onStep={setLastStep}
       onReload={() => setReloads((n) => n + 1)}
     />
+    </>
   );
 }

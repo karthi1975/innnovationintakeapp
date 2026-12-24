@@ -1,6 +1,7 @@
+import type { AnswerValue } from '@intake/shared/definitions/types';
 import type { CreateSubmissionRequest, SaveAnswersRequest, SubmissionResponse } from '@intake/shared/api/submissions';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { submissionService, type SubmitTransitionRequest } from '../../services/submissionService.ts';
 
 export const MY_SUBMISSIONS_QUERY_KEY = ['submissions', 'mine'] as const;
@@ -58,11 +59,31 @@ export function useSubmission(id: string | undefined) {
     staleTime: 0,
     gcTime: 0,
     refetchOnMount: 'always',
+    // The form takes its starting answers once: a re-read after the connection came back would change nothing it shows,
+    // and a failed one must not replace a form that holds typed answers (W1).
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
-  if (cachedAtOpen !== undefined && query.dataUpdatedAt === cachedAtOpen && query.isFetching) {
-    return { ...query, data: undefined, isPending: true, isSuccess: false, isError: false, status: 'pending' } as unknown as typeof query;
+  if (cachedAtOpen !== undefined && query.dataUpdatedAt === cachedAtOpen) {
+    if (query.isFetching) return { ...query, data: undefined, isPending: true, isSuccess: false, isError: false, status: 'pending' } as unknown as typeof query;
+    // The read made since the page opened failed: the copy cached before is still not shown.
+    if (query.isError) return { ...query, data: undefined } as unknown as typeof query;
   }
   return query;
+}
+
+/**
+ * Reads the request's answers and version as the server holds them now, for autosave to refresh what it did not send
+ * (after a stale-version conflict). Not written to the cache: the form's starting answers are taken once.
+ */
+export function useReadCurrentAnswers(id: string) {
+  return useCallback(async () => {
+    const res = await submissionService.get(id);
+    if (res.audience !== 'submitter') return undefined;
+    const answers: Record<string, AnswerValue | undefined> = {};
+    for (const [qid, a] of Object.entries(res.view.answers)) answers[qid] = a.value;
+    return { answers, version: res.version };
+  }, [id]);
 }
 
 export function useCreateSubmission() {
@@ -77,13 +98,16 @@ export function useCreateSubmission() {
 
 /** One answers save. Autosave (`useAutosave`) owns when to call it and how to retry. */
 export function useSaveAnswers(submissionId: string) {
-  return useMutation({ mutationFn: (body: SaveAnswersRequest) => submissionService.saveAnswers(submissionId, body) });
+  // `networkMode: 'always'`: offline, the save is tried and fails at once, so autosave says "Not saved. Trying again" (W10)
+  // instead of waiting for ever for a connection the browser may have wrong.
+  return useMutation({ networkMode: 'always', mutationFn: (body: SaveAnswersRequest) => submissionService.saveAnswers(submissionId, body) });
 }
 
 /** A workflow step (`submit`, `respondInfo`, `withdraw`). Refreshes the lists and the request. */
 export function useTransition(submissionId: string) {
   const qc = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: (body: SubmitTransitionRequest) => submissionService.transition(submissionId, body),
     onSuccess: async (res) => {
       qc.setQueryData<SubmissionResponse>(SUBMISSION_QUERY_KEY(submissionId), res.submission);

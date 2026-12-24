@@ -3,10 +3,10 @@
  * names the request; Tolerance; Feedback: a missing reason is said beside the box, not by a dead button).
  * The caller supplies what happens on confirm; a failure is shown in the dialog and the text is kept.
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea, makeStyles } from '@fluentui/react-components';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea, makeStyles } from '@fluentui/react-components';
 import { useId, useState, type ReactNode } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 
 export interface AppReasonDialogProps {
   title: string;
@@ -68,7 +68,7 @@ export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText 
 
   return (
     // Escape cancels like the Cancel button (keyboard users always have a way out); a click outside never does (alert).
-    <Dialog open modalType="alert" onOpenChange={(_, data) => { if (!data.open && !busy) onCancel(); }}>
+    <AppDialog open modalType="alert" onOpenChange={(_, data) => { if (!data.open && !busy) onCancel(); }}>
       <DialogSurface aria-describedby={intro ? `${uid}-intro` : undefined}>
         <DialogBody>
           <DialogTitle>{title}</DialogTitle>
@@ -100,6 +100,6 @@ export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText 
           </DialogActions>
         </DialogBody>
       </DialogSurface>
-    </Dialog>
+    </AppDialog>
   );
 }

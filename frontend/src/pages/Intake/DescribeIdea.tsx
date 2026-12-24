@@ -41,7 +41,7 @@ import { SaveProblems } from '../../components/submission/SaveProblems.tsx';
 import { useSuggestionDecisions } from '../../components/submission/useSuggestionDecisions.ts';
 import { AppQuestion } from '../../components/renderer/AppQuestion.tsx';
 import { useAiJob, useAiSuggestions, useDecideSuggestion, useDecideSuggestions, useRequestPrefill } from '../../hooks/queries/useAiPrefill.ts';
-import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
+import { useReadCurrentAnswers, useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition } from '../../hooks/queries/useTypes.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { aiFailureCause } from '../../services/aiService.ts';
@@ -73,15 +73,19 @@ const useStyles = makeStyles({
 
 export function DescribeIdea() {
   const { id = '' } = useParams();
+  // One page per request: nothing typed here is carried over when the address moves to another request (W9).
+  return <DescribeIdeaPage key={id} id={id} />;
+}
+
+function DescribeIdeaPage({ id }: { id: string }) {
   const submission = useSubmission(id);
   const type = submission.data && isSubmitterView(submission.data) ? submission.data.view.typeId : undefined;
   const definition = useDefinition(type, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
   usePageTitle('Describe your idea');
-  if (submission.isPending) return <Loading what="your request" />;
-  if (submission.isError) return <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} />;
+  // A failed re-read with the request already on screen is not "could not load": the page keeps what is typed (W1).
+  if (submission.data === undefined) return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
   if (!isSubmitterView(submission.data)) return <NotSubmitterView />;
-  if (definition.isPending) return <Loading what="the questions" />;
-  if (definition.isError) return <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} />;
+  if (definition.data === undefined) return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
   return <DescribeIdeaLoaded submission={submission.data} definition={definition.data} />;
 }
 
@@ -94,12 +98,15 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
   const narrativeQuestion = definition.questions.find((q) => q.id === NARRATIVE_QUESTION_ID);
   const editable = submission.editableViewIds.includes(ROUND1);
 
+  const readCurrent = useReadCurrentAnswers(id);
+  const [openRequest, setOpenRequest] = useState<{ id: string; n: number; from: Element | null } | undefined>(undefined);
   const auto = useAutosave({
     submissionId: id,
     viewId: ROUND1,
     definition,
     initialAnswers: answersOf(submission.view.answers),
     initialVersion: submission.version,
+    readCurrent,
   });
 
   // The form beside the idea is the same round-1 questions in the view's own order, without the idea box (it is on the left).
@@ -120,8 +127,16 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
   const decideMany = useDecideSuggestions(id);
   /** Puts the cursor in a question's field (after a press only: a reason link, Use, Edit). */
   function focusQuestion(qid: string): void {
+    // The box may be folded to one line (it was answered when the page opened): open it first.
+    const from = document.activeElement;
+    setOpenRequest((r) => ({ id: qid, n: (r?.n ?? 0) + 1, from }));
     const holder = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[data-question-id]') ?? []).find((el) => el.dataset['questionId'] === qid);
-    requestAnimationFrame(() => holder?.querySelector<HTMLElement>('[data-field-control] :is(textarea, input, button, [tabindex="0"])')?.focus());
+    requestAnimationFrame(() => {
+      // The person may have put the cursor somewhere else since: it stays there.
+      const now = document.activeElement;
+      if (now !== from && now !== document.body && now !== null) return;
+      holder?.querySelector<HTMLElement>('[data-field-control] :is(textarea, input, button, [tabindex="0"])')?.focus();
+    });
   }
   const decisions = useSuggestionDecisions({
     auto,
@@ -138,6 +153,8 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
   const [jobId, setJobId] = useState<string | undefined>(undefined);
   const job = useAiJob(id, jobId);
   const [saveProblem, setSaveProblem] = useState(false);
+  // "Not saved yet" is true only until the next successful save (M14); a conflict keeps it, its own dialog is showing.
+  if (saveProblem && auto.status.kind === 'saved' && auto.unsaved === 0) setSaveProblem(false);
   const [highlight, setHighlight] = useState<string | null>(null);
 
   const narrative = typeof auto.answers[NARRATIVE_QUESTION_ID] === 'string' ? auto.answers[NARRATIVE_QUESTION_ID] : '';
@@ -186,6 +203,11 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
     request.mutate(narrative, { onSuccess: (r) => setJobId(r.jobId) });
   };
 
+  // The draft is "done" once its suggestions have been read after the job finished. Reading them again later (every
+  // Use or Dismiss refreshes the list) is not a new draft: it must not show "Working…" or fold the list (M1).
+  const [readAfterJob, setReadAfterJob] = useState<string | undefined>(undefined);
+  if (jobId !== undefined && job.data?.state === 'done' && !suggestions.isFetching && readAfterJob !== jobId) setReadAfterJob(jobId);
+  const draftRead = jobId !== undefined && readAfterJob === jobId;
   const task: AppAiTaskState = request.isPending
     ? { state: 'working' }
     : request.isError
@@ -194,7 +216,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
         ? { state: 'notStarted' }
         : job.data?.state === 'failed'
           ? { state: 'failed', cause: job.data.cause }
-          : job.data?.state === 'done' && !suggestions.isFetching
+          : draftRead
             ? { state: 'done', count: pending, found: suggestions.data?.length ?? 0 }
             : { state: 'working' };
   const busy = task.state === 'working';
@@ -338,7 +360,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
       {decisions.overwrite ? (
         <AppMessageBar intent="warning" title="Replace your answer with the suggestion?">
           You already answered this question. The suggestion is used only if you agree.{' '}
-          <AppButton variant="secondary" onClick={() => void decisions.decide(decisions.overwrite!, 'accept', true)}>
+          <AppButton variant="secondary" onClick={() => void decisions.confirmOverwrite()}>
             Replace my answer
           </AppButton>{' '}
           <AppButton variant="ghost" onClick={decisions.dismissOverwrite}>
@@ -349,7 +371,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
 
       <PhiStatementContext.Provider value={statementId}>
         <PhiStatement id={statementId} />
-        <GuidedLayoutContext.Provider value={{ settleKey }}>
+        <GuidedLayoutContext.Provider value={{ settleKey, openRequest }}>
           <AppTwoPane
             startHeading="Your idea"
             startBody={ideaPane}

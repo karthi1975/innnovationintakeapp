@@ -10,6 +10,11 @@
  *  - A 409 whose `currentAnswers` differs from what this page last knew is a real conflict: the person
  *    chooses "theirs" or "mine" per question. A stale version with no real difference is adopted silently.
  *  - Values the form would reject are held back (the form already shows that error inline) and kept.
+ *  - Non-stop typing is still saved: the pause is capped at `maxWaitMs` from the first unsaved change.
+ *  - A 401 (the session ended) is retried like a dropped connection, and again at once when the person signs in
+ *    again (`announceSignedBackIn`); the answer stays in memory the whole time.
+ *  - A conflict that turns out to be only a newer version re-reads the request, so answers this page did not send
+ *    (a colleague's) are shown before Send (`readCurrent`); unsaved typing is never touched.
  */
 import type { AnswerValue, Definition, QuestionId } from '@intake/shared/definitions/types';
 import { isCannotAnswer, isFollowUpId, sameValue, validateAnswer } from '@intake/shared/engine/answers/index';
@@ -19,6 +24,7 @@ import type { FormConflict } from '../components/renderer/types.ts';
 import type { SaveStatus } from '../components/layout/AppSaveStatus.tsx';
 import { toApiFailure } from '../services/submissionService.ts';
 import { useSaveAnswers } from './queries/useSubmissions.ts';
+import { onSignedBackIn } from './useAutosaveSession.ts';
 
 export type AutosaveStatus = { kind: 'idle' } | SaveStatus;
 
@@ -33,25 +39,36 @@ export interface AutosaveOptions {
   debounceMs?: number;
   /** One entry per automatic retry; its length is the "of N" in the status. */
   retryDelaysMs?: readonly number[];
+  /** The longest an unsaved change waits while the person keeps typing. */
+  maxWaitMs?: number;
+  /**
+   * Reads the request again (the answers and version the server holds now). Used after a stale-version conflict to show
+   * answers this page did not send. Optional: without it, only the questions this page sent are known.
+   */
+  readCurrent?: () => Promise<{ answers: Record<QuestionId, AnswerValue | undefined>; version: number } | undefined>;
 }
 
 export const DEFAULT_DEBOUNCE_MS = 1000;
+export const DEFAULT_MAX_WAIT_MS = 5000;
 export const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000, 8000, 16000];
 
 /** The waits autosave uses. A test provides short ones; the app uses the defaults. */
-export const AutosaveTimingContext = createContext<{ debounceMs: number; retryDelaysMs: readonly number[] }>({
+export const AutosaveTimingContext = createContext<{ debounceMs: number; retryDelaysMs: readonly number[]; maxWaitMs?: number }>({
   debounceMs: DEFAULT_DEBOUNCE_MS,
   retryDelaysMs: DEFAULT_RETRY_DELAYS_MS,
+  maxWaitMs: DEFAULT_MAX_WAIT_MS,
 });
 
 const clock = (): string => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 type Outcome = 'saved' | 'nothing' | 'retry' | 'conflict' | 'adopted' | 'fatal';
 
 export function useAutosave(opts: AutosaveOptions) {
   const timing = useContext(AutosaveTimingContext);
-  const { submissionId, viewId, definition, initialAnswers, initialVersion, debounceMs = timing.debounceMs, retryDelaysMs = timing.retryDelaysMs } = opts;
+  const { submissionId, viewId, definition, initialAnswers, initialVersion, debounceMs = timing.debounceMs, retryDelaysMs = timing.retryDelaysMs, readCurrent } = opts;
+  const maxWaitMs = opts.maxWaitMs ?? timing.maxWaitMs ?? DEFAULT_MAX_WAIT_MS;
+  const readCurrentRef = useRef(readCurrent);
+  readCurrentRef.current = readCurrent;
   const mutation = useSaveAnswers(submissionId);
   const save = mutation.mutateAsync;
 
@@ -66,6 +83,21 @@ export function useAutosave(opts: AutosaveOptions) {
   const known = useRef<Record<QuestionId, AnswerValue | undefined>>({ ...initialAnswers });
   const version = useRef(initialVersion);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** When the first change of the current burst of typing was made (the maximum wait counts from here). */
+  const burstStart = useRef<number | undefined>(undefined);
+  /** Every value sent for each question since the last confirmed save: a reply that never arrived may still have been written. */
+  const sent = useRef(new Map<QuestionId, (AnswerValue | null)[]>());
+  /** How many times each question was changed here, so a decision that answers later can tell the person typed since. */
+  const edits = useRef(new Map<QuestionId, number>());
+  /** While above zero, nothing is sent (a suggestion decision is on its way and moves the version). */
+  const holds = useRef(0);
+  /** Answers a colleague gave to questions the person has typed in, seen only by a re-read: the next save of them becomes a conflict. */
+  const stale = useRef(new Map<QuestionId, AnswerValue | undefined>());
+  /** After a newer version was taken without reading it: the questions whose current value is known anyway (null once a read worked). */
+  const blind = useRef<Set<QuestionId> | null>(null);
+  const waiters = useRef<(() => void)[]>([]);
+  /** Ends the wait between two tries at once (the connection came back, or the person signed in again). */
+  const wake = useRef<(() => void) | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
   const conflictsRef = useRef<Record<QuestionId, FormConflict>>({});
   const alive = useRef(true);
@@ -92,13 +124,87 @@ export function useAutosave(opts: AutosaveOptions) {
 
   const refreshCount = (): void => setUnsaved(dirty.current.size);
 
-  const once = useCallback(async (): Promise<Outcome> => {
+  /**
+   * After a stale version: read what the server holds now and show the answers this page did not send (a colleague's),
+   * without touching anything typed here (unsaved, in conflict) or the questions of this conflict.
+   */
+  const refreshFromServer = useCallback(async (skip: Record<QuestionId, FormConflict>): Promise<boolean> => {
+    const read = readCurrentRef.current;
+    if (!read) return false;
+    let current: Awaited<ReturnType<typeof read>>;
+    try {
+      current = await read();
+    } catch {
+      return false;
+    }
+    if (!current) return false;
+    if (!alive.current) return true;
+    const changed: Record<QuestionId, AnswerValue | undefined> = {};
+    if (current.version > version.current) version.current = current.version;
+    const ids = new Set([...Object.keys(current.answers), ...Object.keys(known.current), ...dirty.current.keys(), ...Object.keys(skip)]);
+    for (const id of ids) {
+      const fresh = current.answers[id];
+      if (dirty.current.has(id) || id in skip || id in conflictsRef.current) {
+        const mine = dirty.current.get(id);
+        const seen =
+          sameValue(fresh, known.current[id]) ||
+          (sent.current.get(id) ?? []).some((v) => sameValue(fresh, v === null ? undefined : v)) ||
+          (mine !== undefined && sameValue(fresh, mine === null ? undefined : mine)) ||
+          (id in skip && sameValue(fresh, skip[id]?.theirs)) ||
+          (id in conflictsRef.current && sameValue(fresh, conflictsRef.current[id]?.theirs));
+        // The newer version covers an answer to a question the person has typed in that this page has not seen: sending their
+        // words under it would replace it silently. Keep the unseen value; the next save of that question meets a conflict.
+        if (!seen) stale.current.set(id, fresh);
+        continue;
+      }
+      if (sameValue(fresh, known.current[id])) continue;
+      known.current[id] = fresh;
+      changed[id] = fresh;
+    }
+    blind.current = null;
+    if (Object.keys(changed).length > 0) setAnswers((prev) => ({ ...prev, ...changed }));
+    return true;
+  }, []);
+
+  const once = useCallback(async function once(): Promise<Outcome> {
+    // The form is gone: no save starts, whatever was waiting.
+    if (!alive.current) return 'nothing';
     const batch = sendable();
+    const known0 = blind.current;
+    if (known0) {
+      const unknown = Object.keys(batch).filter((id) => !known0.has(id));
+      if (unknown.length > 0 && !(await refreshFromServer({}))) {
+        // Their current answers cannot be read: these questions are kept here, unsaved, and tried again; nothing is overwritten.
+        for (const id of unknown) delete batch[id];
+        if (alive.current) setProblem('Someone else saved changes and we could not check them yet. Some of your words are kept here and not saved yet. Trying again.');
+        if (Object.keys(batch).length === 0) return 'retry';
+      } else if (unknown.length > 0) {
+        // Read now: the batch is rebuilt against what was just read.
+        return once();
+      }
+    }
+    const unseen: Record<QuestionId, FormConflict> = {};
+    for (const id of Object.keys(batch)) {
+      if (!stale.current.has(id)) continue;
+      const theirs = stale.current.get(id);
+      stale.current.delete(id);
+      const mine = dirty.current.get(id);
+      if (sameValue(theirs, known.current[id]) || sameValue(theirs, mine === null || mine === undefined ? undefined : mine)) continue;
+      unseen[id] = { theirs, mine: mine === null || mine === undefined ? undefined : mine };
+      delete batch[id];
+    }
+    if (Object.keys(unseen).length > 0) {
+      conflictsRef.current = { ...conflictsRef.current, ...unseen };
+      if (alive.current) setConflicts(conflictsRef.current);
+      return 'conflict';
+    }
     if (Object.keys(batch).length === 0) return 'nothing';
+    for (const [id, value] of Object.entries(batch)) sent.current.set(id, [...(sent.current.get(id) ?? []), value]);
     try {
       const res = await save({ viewId, answers: batch, expectedVersion: version.current });
       version.current = res.version;
       for (const [id, value] of Object.entries(batch)) {
+        sent.current.delete(id);
         known.current[id] = value === null ? undefined : value;
         const now = dirty.current.get(id);
         if (now !== undefined && sameValue(now === null ? undefined : now, value === null ? undefined : value)) dirty.current.delete(id);
@@ -120,6 +226,13 @@ export function useAutosave(opts: AutosaveOptions) {
           if (mine === undefined) continue;
           // Their value only matters if it is not what this page already knew.
           if (sameValue(theirs, known.current[id])) continue;
+          // A reply that never arrived: the server holds what this page sent, which is not someone else's change.
+          if ((sent.current.get(id) ?? []).some((v) => sameValue(theirs, v === null ? undefined : v))) {
+            known.current[id] = theirs;
+            sent.current.delete(id);
+            if (sameValue(theirs, mine === null ? undefined : mine)) dirty.current.delete(id);
+            continue;
+          }
           if (sameValue(theirs, mine === null ? undefined : mine)) {
             known.current[id] = theirs;
             dirty.current.delete(id);
@@ -128,12 +241,21 @@ export function useAutosave(opts: AutosaveOptions) {
           real[id] = { theirs, mine: mine === null ? undefined : mine };
         }
         refreshCount();
+        const read = await refreshFromServer(real);
         if (Object.keys(real).length > 0) {
           conflictsRef.current = real;
           if (alive.current) setConflicts(real);
           return 'conflict';
         }
+        // The newer answers could not be read: only the questions of this save are known to match (the refusal named every
+        // difference among them). Any other question stays unsaved until a read works, so a colleague's answer is never replaced unseen.
+        if (!read) blind.current = new Set(Object.keys(batch));
         return 'adopted';
+      }
+      // The session ended (401): the answer stays here and the save is tried again, here and when the person signs in again.
+      if (f.status === 401) {
+        if (alive.current) setProblem('You were signed out.');
+        return 'retry';
       }
       if (f.retryable) return 'retry';
       if (f.code === 'VALIDATION' && f.error?.fieldErrors) {
@@ -144,13 +266,14 @@ export function useAutosave(opts: AutosaveOptions) {
       if (alive.current) setProblem(f.message);
       return 'fatal';
     }
-  }, [save, sendable, viewId]);
+  }, [save, sendable, viewId, refreshFromServer]);
 
   const drain = useCallback((): Promise<boolean> => {
     if (running.current) return running.current;
     const p = (async (): Promise<boolean> => {
       let failures = 0;
       for (;;) {
+        while (holds.current > 0) await new Promise<void>((resolve) => waiters.current.push(resolve));
         if (!alive.current) return false;
         if (Object.keys(conflictsRef.current).length > 0) return false;
         if (Object.keys(sendable()).length === 0) {
@@ -179,7 +302,15 @@ export function useAutosave(opts: AutosaveOptions) {
           return false;
         }
         if (alive.current) setStatus({ kind: 'retrying', attempt: failures, of: retryDelaysMs.length });
-        await sleep(retryDelaysMs[failures - 1] ?? 1000);
+        await new Promise<void>((resolve) => {
+          const t = setTimeout(done, retryDelaysMs[failures - 1] ?? 1000);
+          function done(): void {
+            clearTimeout(t);
+            wake.current = null;
+            resolve();
+          }
+          wake.current = done;
+        });
       }
     })().finally(() => {
       running.current = null;
@@ -190,6 +321,7 @@ export function useAutosave(opts: AutosaveOptions) {
 
   const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current);
+    burstStart.current = undefined;
     // A save already running may finish before the latest change was added: loop until quiet.
     for (let i = 0; i < 20; i += 1) {
       const ok = await drain();
@@ -203,11 +335,19 @@ export function useAutosave(opts: AutosaveOptions) {
     (id: QuestionId, value: AnswerValue | undefined) => {
       setAnswers((prev) => ({ ...prev, [id]: value }));
       dirty.current.set(id, value === undefined ? null : value);
+      edits.current.set(id, (edits.current.get(id) ?? 0) + 1);
       refreshCount();
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void drain(), debounceMs);
+      // The pause restarts with each keystroke, but never waits longer than `maxWaitMs` from the first unsaved change.
+      const now = Date.now();
+      burstStart.current ??= now;
+      const wait = Math.max(0, Math.min(debounceMs, maxWaitMs - (now - burstStart.current)));
+      timer.current = setTimeout(() => {
+        burstStart.current = undefined;
+        void drain();
+      }, wait);
     },
-    [drain, debounceMs],
+    [drain, debounceMs, maxWaitMs],
   );
 
   const resolveConflict = useCallback(
@@ -235,19 +375,68 @@ export function useAutosave(opts: AutosaveOptions) {
    * The server wrote this answer itself (an accepted AI suggestion): show it, treat it as saved, and move to
    * the version the server answered with.
    */
-  const adopt = useCallback((id: QuestionId, value: AnswerValue, newVersion: number | undefined) => {
+  const adopt = useCallback((id: QuestionId, value: AnswerValue, newVersion: number | undefined, since?: number) => {
     known.current[id] = value;
-    dirty.current.delete(id);
     if (newVersion !== undefined) version.current = newVersion;
+    // The person typed in this question after pressing Use: their words stay, and are saved over the suggestion.
+    if (since !== undefined && (edits.current.get(id) ?? 0) !== since) {
+      refreshCount();
+      return;
+    }
+    dirty.current.delete(id);
     setAnswers((prev) => ({ ...prev, [id]: value }));
     refreshCount();
   }, []);
+
+  /** How many times this question was changed here; compare before and after a decision to see whether the person typed in between. */
+  const editCount = useCallback((id?: QuestionId): number => {
+    if (id !== undefined) return edits.current.get(id) ?? 0;
+    let total = 0;
+    for (const n of edits.current.values()) total += n;
+    return total;
+  }, []);
+
+  /** True while this question holds words the server has not got (typed and not yet saved, or not acceptable to save). */
+  const isUnsaved = useCallback((id: QuestionId): boolean => dirty.current.has(id), []);
+
+  /**
+   * Pauses sending while a suggestion decision is on its way (it moves the version). Returns the function that lets
+   * saving go on; calling it twice is harmless.
+   */
+  const hold = useCallback((): (() => void) => {
+    holds.current += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      holds.current -= 1;
+      if (holds.current > 0) return;
+      const waiting = waiters.current;
+      waiters.current = [];
+      for (const resume of waiting) resume();
+      if (dirty.current.size > 0 && waiting.length === 0) timer.current = setTimeout(() => void drain(), 0);
+    };
+  }, [drain]);
 
   /** The answer as the person sees it now: typed and not yet saved, or last saved. */
   const valueOf = useCallback((id: QuestionId): AnswerValue | undefined => {
     const d = dirty.current.get(id);
     return d === undefined ? known.current[id] : (d ?? undefined);
   }, []);
+
+  /**
+   * A decision was refused for a stale version: move to the version the server named, and learn what changed in it the
+   * same safe way a save conflict does (answers shown, typed words kept), so the retry never builds on answers this page has not seen.
+   */
+  const catchUp = useCallback(
+    async (currentVersion: number): Promise<boolean> => {
+      // The version is taken from the answers that were read, never named on its own: a version this page has not read
+      // would let the next save write over answers it has not seen.
+      const read = await refreshFromServer({});
+      return read && version.current >= currentVersion;
+    },
+    [refreshFromServer],
+  );
 
   const setVersion = useCallback((v: number) => {
     version.current = v;
@@ -257,5 +446,23 @@ export function useAutosave(opts: AutosaveOptions) {
     void drain();
   }, [drain]);
 
-  return { answers, change, adopt, setVersion, valueOf, flush, retry, status, unsaved, conflicts, resolveConflict, fieldErrors, problem, version: () => version.current, hasUnsaved: () => dirty.current.size > 0 };
+  // The person signed in again after the session ended: send what was waiting.
+  // The connection came back, or the person signed in again: send what was waiting at once, not after the next wait.
+  useEffect(() => {
+    const restart = (): void => {
+      if (!alive.current || dirty.current.size === 0) return;
+      if (running.current) wake.current?.();
+      else void drain();
+    };
+    const off = onSignedBackIn(restart);
+    window.addEventListener('online', restart);
+    return () => {
+      off();
+      window.removeEventListener('online', restart);
+    };
+  }, [drain]);
+
+  // When the form goes away nothing new is sent: a save already in flight may finish, but no retry, queued batch or follow-up
+  // save starts (`alive` is false). Leaving with unsaved words is the leave dialog's decision, and "Leave" means they are given up.
+  return { answers, change, adopt, editCount, isUnsaved, hold, catchUp, setVersion, valueOf, flush, retry, status, unsaved, conflicts, resolveConflict, fieldErrors, problem, version: () => version.current, hasUnsaved: () => dirty.current.size > 0 };
 }

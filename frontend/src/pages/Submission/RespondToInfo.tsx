@@ -31,15 +31,19 @@ function earlierAnswerText(f: EarlierFollowUp): string {
 
 export function RespondToInfo() {
   const { id = '' } = useParams();
+  // One page per request: nothing typed here is carried over when the address moves to another request (W9).
+  return <RespondToInfoPage key={id} id={id} />;
+}
+
+function RespondToInfoPage({ id }: { id: string }) {
   const submission = useSubmission(id);
   const type = submission.data && isSubmitterView(submission.data) ? submission.data.view.typeId : undefined;
   const definition = useDefinition(type, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
   usePageTitle('Answer the questions');
-  if (submission.isPending) return <Loading what="your request" />;
-  if (submission.isError) return <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} />;
+  // A failed re-read with the request already on screen is not "could not load": the form keeps what is typed (W1).
+  if (submission.data === undefined) return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
   if (!isSubmitterView(submission.data)) return <NotSubmitterView />;
-  if (definition.isPending) return <Loading what="the questions" />;
-  if (definition.isError) return <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} />;
+  if (definition.data === undefined) return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
   return <RespondLoaded submission={submission.data} base={definition.data} />;
 }
 

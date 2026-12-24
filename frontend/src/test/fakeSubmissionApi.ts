@@ -119,17 +119,27 @@ export class FakeSubmissionApi {
   };
   /** The next answer saves fail like a dropped connection (counts down). `Infinity` = until reset. */
   failSaves = 0;
-  failSavesWith: 'network' | 'server' = 'network';
+  failSavesWith: 'network' | 'server' | 'unauthorized' = 'network';
+  /**
+   * The next saves are written on the server but their reply never arrives (a dropped connection after the write).
+   * Counts down; the client sees a network failure while the server already holds the answers and the new version.
+   */
+  loseReplies = 0;
   /** When set, saves wait for it before answering (to see "Saving…"). */
   hold: Promise<void> | null = null;
-  /** The next list or get fails with a server error (counts down). */
+  /** The next list or get fails (counts down): with a server error, or like a dropped connection. */
   failReads = 0;
+  failReadsWith: 'server' | 'network' = 'server';
+  /** Reads of one request (`GET /submissions/{id}`) fail while this is true, whatever `failReads` says. */
+  failDetailReads = false;
   /** The AI routes. Set `suggestions` and `job` to script a run; `requestError` fails the POST. */
   ai: {
     job: ('queued' | 'running' | 'succeeded' | { failed: AiJobErrorCode })[];
     suggestions: AiSuggestionResponse[];
     requestError?: { code: 'JOB_ALREADY_RUNNING' | 'VALIDATION' | 'SERVICE_UNAVAILABLE'; message: string };
     unreachable?: boolean;
+    /** Reading the suggestion list takes this long (a slow refresh after Use). */
+    suggestionsDelayMs?: number;
   } = { job: ['running', 'succeeded'], suggestions: [] };
   /** The approved sponsor list the sponsor question offers; the default holds the sponsor of `COMPLETE_ROUND1`. `'fail'` answers 500. */
   sponsors: SponsorListDto | 'fail' = { items: [{ id: 'sp-1', name: 'Maria Gomez', email: 'm.gomez@example.org', department: 'Nursing Informatics', title: 'Director of Nursing Informatics' }], contact: null };
@@ -313,8 +323,10 @@ export class FakeSubmissionApi {
 
     if (sub.forbidden) this.fail(config, 'FORBIDDEN', 'You can only see requests you submitted.');
     if (method === 'GET' && !m[2]) {
+      if (this.failDetailReads) throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
       if (this.failReads > 0) {
         this.failReads -= 1;
+        if (this.failReadsWith === 'network') throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
         this.fail(config, 'INTERNAL', 'The request could not be read.');
       }
       return this.ok(config, this.response(sub));
@@ -325,6 +337,7 @@ export class FakeSubmissionApi {
       if (this.failSaves > 0) {
         this.failSaves -= 1;
         if (this.failSavesWith === 'network') throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
+        if (this.failSavesWith === 'unauthorized') this.fail(config, 'UNAUTHENTICATED', 'Sign in again.');
         this.fail(config, 'INTERNAL', 'Something went wrong on our side.');
       }
       const req = body as SaveAnswersRequest;
@@ -363,6 +376,10 @@ export class FakeSubmissionApi {
         } else if (!sameValue(cur, value)) { sub.answers[qid] = value; saved.push(qid); }
       }
       if (saved.length > 0) { sub.version += 1; sub.updatedAt = new Date().toISOString(); }
+      if (this.loseReplies > 0) {
+        this.loseReplies -= 1;
+        throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
+      }
       const r = this.response(sub);
       return this.ok(config, { version: sub.version, updatedAt: sub.updatedAt, savedQuestionIds: saved, title: r.view.title, actions: r.actions });
     }
@@ -393,7 +410,7 @@ export class FakeSubmissionApi {
     return this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);
   }
 
-  private handleAi(config: InternalAxiosRequestConfig, method: string, id: string, area: string, sub: string | undefined, decision: string | undefined, body: unknown) {
+  private async handleAi(config: InternalAxiosRequestConfig, method: string, id: string, area: string, sub: string | undefined, decision: string | undefined, body: unknown) {
     if (this.ai.unreachable) throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
     const s = this.submissions.get(id);
     if (!s) this.fail(config, 'NOT_FOUND', 'That request was not found.');
@@ -407,7 +424,10 @@ export class FakeSubmissionApi {
       if (typeof step === 'object') return this.ok(config, { ...base, status: 'failed', errorCode: step.failed, cause: aiErrorMessage(step.failed) });
       return this.ok(config, { ...base, status: step, ...(step === 'succeeded' ? { suggestionCount: this.ai.suggestions.length, dropped: 0 } : {}) });
     }
-    if (area === 'ai-suggestions' && method === 'GET') return this.ok(config, { items: this.ai.suggestions });
+    if (area === 'ai-suggestions' && method === 'GET') {
+      if (this.ai.suggestionsDelayMs) await new Promise((r) => setTimeout(r, this.ai.suggestionsDelayMs));
+      return this.ok(config, { items: this.ai.suggestions });
+    }
     if (area === 'ai-suggestions' && method === 'POST' && sub === 'decisions') return this.ok(config, this.decideMany(config, s, body as DecideSuggestionsBatchRequest));
     if (area === 'ai-suggestions' && decision === 'decision') {
       const req = body as { decision: 'accept' | 'edit' | 'reject'; editedValue?: AnswerValue; expectedVersion?: number; replaceExisting?: boolean };

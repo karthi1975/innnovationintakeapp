@@ -24,6 +24,7 @@ import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
 import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
 import { NotAvailable } from '../../components/reviewer/NotAvailable.tsx';
+import { judgeReads, ReReadNotice, type Read } from '../../components/reviewer/rereads.tsx';
 import { AppSimilarRequests, retrievalApplies } from '../../components/similar/index.ts';
 import { AppPeerSignOffs, AppSignOffField, REVIEW_STATUS, ReviewFailed, whenText } from '../../components/signoff/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
@@ -48,21 +49,35 @@ const useStyles = makeStyles({
 /** The requester's page calls the answers "Your request"; the reviewer reads someone else's, so here it is "The request" (UX-6). */
 const readerTitle = (title: string): string => (title === 'Your request' ? 'The request' : title);
 
+/** One review at a time: moving to another request or domain starts a fresh page, so the sign-off note and what was read do not carry over. */
 export function DomainReview() {
   const { id = '', domain = '' } = useParams();
+  return <DomainReviewFor key={`${id}:${domain}`} id={id} domain={domain} />;
+}
+
+function DomainReviewFor({ id, domain }: { id: string; domain: string }) {
   const review = useReview(id, domain);
   const submission = useWorkspaceSubmission(id);
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
   const definition = useStaffDefinition(staffData?.submission.typeId, staffData?.definitionVersion);
   const back = '/domains';
-  const forbidden = (e: unknown): boolean => toApiFailure(e).status === 403;
-  if ((review.isError && forbidden(review.error)) || (submission.isError && forbidden(submission.error))) return <NotAvailable />;
-  if (review.isError) return <ReviewFailed what="this review" error={review.error} onRetry={() => void review.refetch()} backTo={back} backLabel="Back to the domain queue" />;
-  if (submission.isError) return <ReviewFailed what="this request" error={submission.error} onRetry={() => void submission.refetch()} backTo={back} backLabel="Back to the domain queue" />;
-  if (definition.isError) return <ReviewFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} backTo={back} backLabel="Back to the domain queue" />;
-  if (review.isPending || submission.isPending || (staffData !== undefined && definition.isPending)) return <Spinner label="Loading the review…" labelPosition="after" />;
-  if (!staffData || !definition.data) return <NotAvailable />;
-  return <Loaded id={id} domain={domain} detail={review.data} answers={staffData.submission.answers} definition={definition.data} />;
+  const reads = judgeReads([
+    { what: 'this review', query: review },
+    { what: 'this request', query: submission },
+    ...(staffData !== undefined ? [{ what: 'the questions', query: definition }] : []),
+  ]);
+  const failedPage = (r: Read) => <ReviewFailed what={r.what} error={r.query.error} onRetry={() => void r.query.refetch()} backTo={back} backLabel="Back to the domain queue" />;
+  if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : failedPage(reads.read);
+  if (reads.state === 'failed') return failedPage(reads.read);
+  if (reads.state === 'loading') return <Spinner label="Loading the review…" labelPosition="after" />;
+  if (!staffData || !definition.data || !review.data) return <NotAvailable />;
+  // The same elements on every render, so a failed re-read adds the notice without rebuilding the page (what is typed stays).
+  return (
+    <>
+      <ReReadNotice failed={reads.failed} />
+      <Loaded id={id} domain={domain} detail={review.data} answers={staffData.submission.answers} definition={definition.data} />
+    </>
+  );
 }
 
 function Loaded({ id, domain, detail, answers, definition }: { id: string; domain: string; detail: DomainReviewDetail; answers: Record<string, AnswerValue>; definition: Definition }) {

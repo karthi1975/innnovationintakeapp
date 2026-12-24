@@ -242,7 +242,8 @@ export class FakeWorkspaceApi {
     throw new AxiosError(message, String(status), config, {}, { data: body, status, statusText: '', headers: {}, config });
   }
   private ok<T>(config: InternalAxiosRequestConfig, data: T, status = 200) {
-    return { data, status, statusText: 'OK', headers: {}, config, request: {} };
+    // A copy, as a real response is: a test must not be able to change the fake's state through what the page holds.
+    return { data: structuredClone(data), status, statusText: 'OK', headers: {}, config, request: {} };
   }
   private stale(config: InternalAxiosRequestConfig, r: FakeRecord, sent?: number): void {
     if (sent !== r.version) this.fail(config, 'CONFLICT', 'Someone else changed this request.', { currentVersion: r.version, entity: 'submission' });

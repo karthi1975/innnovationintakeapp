@@ -86,7 +86,7 @@ export async function baAnswers(w: World, id: string, viewId: string, who = 'bea
   return r.body.version as number;
 }
 
-export async function transition(w: World, id: string, who: string, transitionId: string, extra: { reason?: string } = {}): Promise<ApiResult> {
+export async function transition(w: World, id: string, who: string, transitionId: string, extra: { reason?: string; askedQuestionIds?: string[] } = {}): Promise<ApiResult> {
   return w.call('submissions.transition', who, { params: { id }, body: { transitionId, expectedVersion: await versionOf(w, id), ...extra } });
 }
 

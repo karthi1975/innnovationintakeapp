@@ -22,6 +22,11 @@ export interface AppTabsProps {
   tabs: readonly AppTab[];
   selected: string;
   onSelect: (id: string) => void;
+  /**
+   * With one tab there is nothing to choose: no tab list and no tab role are shown, and the panel is the same element it is once
+   * more tabs appear, so what is in it keeps its focus and its text while tabs come and go.
+   */
+  hideWhenSingle?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -47,11 +52,12 @@ const useStyles = makeStyles({
   panel: { paddingTop: density.gap.field, minWidth: 0 },
 });
 
-export function AppTabs({ label, tabs, selected, onSelect }: AppTabsProps) {
+export function AppTabs({ label, tabs, selected, onSelect, hideWhenSingle = false }: AppTabsProps) {
   const styles = useStyles();
   const uid = useId();
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const current = tabs.find((t) => t.id === selected) ?? tabs[0];
+  const single = hideWhenSingle && tabs.length === 1;
 
   const move = (e: KeyboardEvent, at: number): void => {
     const keys: Record<string, number> = { ArrowRight: (at + 1) % tabs.length, ArrowLeft: (at - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 };
@@ -67,6 +73,7 @@ export function AppTabs({ label, tabs, selected, onSelect }: AppTabsProps) {
 
   return (
     <div className={styles.root}>
+      {single ? null : (
       <div role="tablist" aria-label={label} className={styles.list}>
         {tabs.map((t, i) => (
           <button
@@ -90,8 +97,14 @@ export function AppTabs({ label, tabs, selected, onSelect }: AppTabsProps) {
           </button>
         ))}
       </div>
+      )}
       {current ? (
-        <div role="tabpanel" id={`${uid}-panel-${current.id}`} aria-labelledby={`${uid}-tab-${current.id}`} className={styles.panel}>
+        <div
+          role={single ? undefined : 'tabpanel'}
+          id={single ? undefined : `${uid}-panel-${current.id}`}
+          aria-labelledby={single ? undefined : `${uid}-tab-${current.id}`}
+          className={single ? undefined : styles.panel}
+        >
           {current.panel}
         </div>
       ) : null}

@@ -9,6 +9,7 @@ import type { AuthContext, SubmissionSummary } from '@intake/shared/ports/models
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, fromAggregate } from '../submissions/access.ts';
 import type { DoorAwareDeps } from '../submissions/response.ts';
+import { isRemovedReview } from './removed.ts';
 import { displayStatus, domainLabelOf, routedReason } from './view.ts';
 
 const DEFAULT_LIMIT = 50;
@@ -33,11 +34,29 @@ export async function listDomainQueue(deps: DoorAwareDeps, actor: AuthContext, t
   const defs = new Map<number, Definition>();
   const now = Date.parse(deps.clock.now());
   const items: DomainQueueItem[] = [];
+  let dropped = false;
   for (const s of page.items) {
     const row = await rowFor(deps, actor, s, domain, defs, now);
     if (row) items.push(row);
+    else dropped = true;
+  }
+  // A leftover open review of a domain that is no longer routed (an older send did not close it) is stored under its status key, so the
+  // key counts it. Once one is seen the tab counts are made exact by reading each status in full; the rare path, and it ends when the request is next saved.
+  if (dropped) {
+    for (const st of REVIEW_STATUSES) counts[st] = await exactCount(deps, actor, typeId, domain, st, defs, now);
   }
   return { items, total: counts[status], ...(page.cursor ? { cursor: page.cursor } : {}), typeId, domain: { id: domain, label: domainLabelOf(current, domain) }, status, counts };
+}
+
+async function exactCount(deps: DoorAwareDeps, actor: AuthContext, typeId: string, domain: DomainId, status: ReviewStatus, defs: Map<number, Definition>, now: number): Promise<number> {
+  let n = 0;
+  let cursor: string | undefined;
+  do {
+    const page = await deps.submissionReader.listByDomain(typeId, domain, status, { limit: 100, ...(cursor ? { cursor } : {}) });
+    for (const s of page.items) if (await rowFor(deps, actor, s, domain, defs, now)) n += 1;
+    cursor = page.cursor;
+  } while (cursor);
+  return n;
 }
 
 async function rowFor(deps: DoorAwareDeps, actor: AuthContext, s: SubmissionSummary, domain: DomainId, defs: Map<number, Definition>, now: number): Promise<DomainQueueItem | null> {
@@ -52,6 +71,8 @@ async function rowFor(deps: DoorAwareDeps, actor: AuthContext, s: SubmissionSumm
     defs.set(agg.definitionVersion, def);
   }
   const { ws } = await fromAggregate(deps, agg);
+  // An orphan left by an older send (its domain is not routed any more) is not anyone's work, whatever key it is stored under.
+  if (isRemovedReview(ws, review)) return null;
   // A sign-off on a door-bearing type is judged against the door's own answers: one door read per row, only for such types.
   const doorInput = (def.doorRequirements ?? []).length > 0 ? await doorsInputOf(deps, agg.id) : undefined;
   const stage = def.workflow.stages.find((x) => x.id === agg.stage);

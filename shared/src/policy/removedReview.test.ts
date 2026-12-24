@@ -21,7 +21,18 @@ const ACTIONS: [PolicyAction, PolicyContext][] = [
   ['attachFile', { def }],
 ];
 
+const orphan = base({ domainReviews: [{ domain: 'security' }], routing: { results: [{ domain: 'security', final: false }] } });
+const beforeRouting = base({ domainReviews: [{ domain: 'security' }] });
+
 describe('a reviewer of a removed domain (M1)', () => {
+  it('R3: an open review whose domain is not routed is removed, so it gives no access; with no stored routing yet it is not', () => {
+    expect(isRemovedReview(orphan, orphan.domainReviews[0]!)).toBe(true);
+    expect(can('readSubmission', revSec, { submission: orphan })).toMatchObject({ allowed: false, code: 'FORBIDDEN' });
+    expect(can('signOff', revSec, { domain: 'security', def, submission: orphan }).allowed).toBe(false);
+    expect(isRemovedReview(beforeRouting, beforeRouting.domainReviews[0]!)).toBe(false);
+    expect(can('readSubmission', revSec, { submission: beforeRouting }).allowed).toBe(true);
+  });
+
   it('isRemovedReview: closed and no longer routed; a review closed by the decision is not removed; an open one is not', () => {
     expect(isRemovedReview(removed, removed.domainReviews[0]!)).toBe(true);
     expect(isRemovedReview(decided, decided.domainReviews[0]!)).toBe(false);

@@ -4,11 +4,11 @@
  * (reachable by keyboard); removing a row that has content asks first (HCI Tolerance). The count shows
  * "n of max rows" (HCI Constraints). Free text, so the frame shows the patient-details caption.
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Input, Textarea, makeStyles, tokens } from '@fluentui/react-components';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Input, Textarea, makeStyles, tokens } from '@fluentui/react-components';
 import type { Question, TableColumn } from '@intake/shared/definitions/types';
 import { useEffect, useRef, useState } from 'react';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
-import { AppButton } from '../common/index.ts';
+import { AppButton, AppDialog } from '../common/index.ts';
 import { AppFieldFrame } from './AppFieldFrame.tsx';
 import type { FieldControlProps } from './types.ts';
 import { asTable } from './values.ts';
@@ -200,7 +200,7 @@ export function AppTableField({ question, value, onChange, onBlur, required, err
             </span>
           </div>
           {confirmIndex !== null ? (
-            <Dialog open modalType="alert">
+            <AppDialog open modalType="alert">
               <DialogSurface>
                 <DialogBody>
                   <DialogTitle>{`Remove row ${confirmIndex + 1}?`}</DialogTitle>
@@ -215,7 +215,7 @@ export function AppTableField({ question, value, onChange, onBlur, required, err
                   </DialogActions>
                 </DialogBody>
               </DialogSurface>
-            </Dialog>
+            </AppDialog>
           ) : null}
         </div>
       )}

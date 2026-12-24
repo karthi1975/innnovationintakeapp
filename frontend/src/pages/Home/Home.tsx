@@ -96,7 +96,20 @@ export function Home() {
       </Text>
 
       <div className={styles.top}>
-        {waiting.isSuccess ? <WaitingForYou items={waitingItems} resumes={resumes} domainWork={domainWork} /> : <div />}
+        {waiting.isSuccess ? (
+          <WaitingForYou items={waitingItems} resumes={resumes} domainWork={domainWork} />
+        ) : waiting.isError ? (
+          <div role="alert">
+            <AppMessageBar intent="error" title="We could not load what is waiting for you.">
+              Your requests are safe; we just could not read this list right now.{' '}
+              <AppButton variant="secondary" onClick={() => void waiting.refetch()}>
+                Try again
+              </AppButton>
+            </AppMessageBar>
+          </div>
+        ) : (
+          <div />
+        )}
 
         <section aria-labelledby="start-heading" className={styles.start}>
           <Text as="h2" id="start-heading" className={styles.heading}>

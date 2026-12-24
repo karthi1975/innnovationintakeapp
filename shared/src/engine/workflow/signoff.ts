@@ -4,6 +4,7 @@ import type { AuthContext, HistoryEvent } from '../../ports/models.ts';
 import { doorSignOffHash, gatingReasons } from '../doors/doors.ts';
 import type { DoorsInput, StateOptions } from '../doors/types.ts';
 import { omit } from './omit.ts';
+import { isRemovedReview } from './removed.ts';
 import { actorHoldsRole } from './roles.ts';
 import { currentAnswersHash, domainLabel, routingOf } from './state.ts';
 import type { ApplyContext, DomainReviewState, Refusal, TransitionCode, WorkflowEngineDef, WorkflowSubmission } from './types.ts';
@@ -41,7 +42,13 @@ export function allRoutedSignedOff(def: WorkflowEngineDef, sub: WorkflowSubmissi
   const reasons: string[] = [];
   for (const { domain, state } of reviewStatuses(def, sub, doors)) {
     const label = domainLabel(def, domain);
-    if (state === 'notOpened') reasons.push(`${label} has not been asked to review this request yet.`);
+    if (state === 'notOpened') {
+      // A routing choice nobody has confirmed is not published, so its domain has no review: the way out is the administrator's.
+      const unconfirmed = sub.routing !== undefined && !sub.routing.results.some((r) => r.domain === domain && r.final === true);
+      reasons.push(unconfirmed
+        ? `${label} has not been asked to review this request yet, because its routing choice is not confirmed. An administrator has to clear or change it.`
+        : `${label} has not been asked to review this request yet.`);
+    }
     else if (state === 'awaiting') reasons.push(`${label} has not signed off yet.`);
     else if (state === 'stale') reasons.push(`${label}'s sign-off is out of date because the answers changed after it was given. ${label} needs to review again.`);
   }
@@ -58,7 +65,8 @@ function commonChecks(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: Au
   if (!actorHoldsRole(actor, `domain:${domain}`, sub)) return refuse('WRONG_ROLE', `Only a ${label} reviewer can do this.`);
   const stage = def.workflow.stages.find((s) => s.id === sub.stage);
   if (stage?.signOffOpen !== true) return refuse('WRONG_STAGE', `Sign-off is not open while the request is in "${stage?.label ?? sub.stage}".`);
-  return { review: sub.domainReviews.find((r) => r.domain === domain && r.closedAt === undefined) };
+  // An open review of a domain the request is no longer routed to is not a review to act on (older sends left some behind).
+  return { review: sub.domainReviews.find((r) => r.domain === domain && r.closedAt === undefined && !isRemovedReview(sub, r)) };
 }
 
 export function evaluateSignOff(def: WorkflowEngineDef, sub: WorkflowSubmission, actor: AuthContext, domain: DomainId, doors?: DoorsInput, opts?: StateOptions): SignOffDecision {

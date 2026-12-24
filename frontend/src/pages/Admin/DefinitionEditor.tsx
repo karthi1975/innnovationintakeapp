@@ -34,7 +34,7 @@ import { AppButton, AppMessageBar, AppTabs } from '../../components/common/index
 import { AppSaveStatus } from '../../components/layout/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppPanel } from '../../components/reviewer/index.ts';
-import { useAdminDraft, useAdminTypes, useDiscard, useDraftDiff, useOpenDraft, usePublish, useServerLint, useVersion } from '../../hooks/queries/useAdmin.ts';
+import { useAdminDraft, useAdminTypes, useDiscard, useDiscardCount, useDraftDiff, useOpenDraft, usePublish, useServerLint, useVersion } from '../../hooks/queries/useAdmin.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { adminService } from '../../services/adminService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -101,13 +101,15 @@ export function DefinitionEditor() {
   const styles = useStyles();
 
   if (draft.isPending || types.isPending) return <Spinner size="tiny" label="Loading the draft…" labelPosition="after" />;
-  if (draft.isError || types.isError) {
-    const failure = toApiFailure(draft.error ?? types.error);
+  const failure = draft.isError || types.isError ? toApiFailure(draft.error ?? types.error) : null;
+  const gone = failure !== null && (failure.status === 403 || failure.status === 404);
+  // A first load that failed shows the full error. A later read that failed keeps the editor and the person's edits.
+  if (failure !== null && (gone || draft.data === undefined || types.data === undefined)) {
     return (
       <div role="alert">
         <AppMessageBar intent="error" title={failure.status === 404 ? 'That request type does not exist.' : 'We could not load the draft.'}>
           {failure.message}{' '}
-          <AppButton variant="secondary" onClick={() => void draft.refetch()}>
+          <AppButton variant="secondary" onClick={() => void Promise.all([draft.refetch(), types.refetch()])}>
             Try again
           </AppButton>
         </AppMessageBar>
@@ -123,11 +125,12 @@ export function DefinitionEditor() {
       </div>
     );
   }
+  if (draft.data === undefined) return null;
   if (draft.data.draft === null) return <NoDraft type={type} typeId={typeId} />;
-  return <EditorLoaded key={typeId} typeId={typeId} type={type} initial={draft.data.draft} />;
+  return <EditorLoaded key={typeId} typeId={typeId} type={type} initial={draft.data.draft} refreshFailed={failure?.message ?? null} onRefresh={() => void Promise.all([draft.refetch(), types.refetch()])} />;
 }
 
-function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTypeSummary; initial: DraftView }) {
+function EditorLoaded({ typeId, type, initial, refreshFailed, onRefresh }: { typeId: string; type: AdminTypeSummary; initial: DraftView; refreshFailed: string | null; onRefresh: () => void }) {
   const styles = useStyles();
   const me = useMe();
   const editor = useDraftEditor(typeId, initial, me.data?.name);
@@ -150,6 +153,7 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
   const serverLint = useServerLint(typeId);
   const publish = usePublish(typeId);
   const discard = useDiscard(typeId);
+  const discardCount = useDiscardCount(typeId, discarding);
 
   const local = useMemo(() => lintDefinition(def, { previousVersions: published.data ? [published.data.definition] : [] }), [def, published.data]);
   const server = editor.serverLint ?? serverLint.data ?? null;
@@ -332,7 +336,17 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
       <div role="status" aria-live="polite">
         {done ? <AppMessageBar intent="success" title={done} /> : null}
       </div>
-      {editor.conflict ? <ConflictBar conflict={editor.conflict} onSeeTheirs={editor.seeTheirs} onReapply={editor.reapplyMine} onDismiss={editor.dismissConflict} /> : null}
+      {refreshFailed !== null ? (
+        <div role="alert">
+          <AppMessageBar intent="warning" title="We could not refresh the draft. What you see and your edits are still here.">
+            {refreshFailed}{' '}
+            <AppButton variant="secondary" onClick={onRefresh}>
+              Try again
+            </AppButton>
+          </AppMessageBar>
+        </div>
+      ) : null}
+      {editor.conflict ? <ConflictBar conflict={editor.conflict} waiting={editor.conflictsWaiting} onSeeTheirs={editor.seeTheirs} onReapply={editor.reapplyMine} onDismiss={editor.dismissConflict} /> : null}
       {editor.problem ? (
         <div role="alert">
           <AppMessageBar intent="error" title={editor.problem} />
@@ -431,7 +445,8 @@ function EditorLoaded({ typeId, type, initial }: { typeId: string; type: AdminTy
       {discarding ? (
         <DiscardDialog
           typeLabel={type.label}
-          changes={changes}
+          changes={discardCount.data ? discardCount.data.diff.entries.length : null}
+          countFailed={discardCount.isError}
           publishedVersion={type.publishedVersion}
           onCancel={() => setDiscarding(false)}
           onDiscard={async () => {

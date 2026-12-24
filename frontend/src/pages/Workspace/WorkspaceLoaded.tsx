@@ -18,7 +18,7 @@ import type { CarriedItem, WorkspaceView } from '@intake/shared/api/workspace';
 import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppFollowUps } from '../../components/ai/followUps/AppFollowUps.tsx';
 import { AppCommitteeSummary } from '../../components/ai/summary/AppCommitteeSummary.tsx';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
@@ -37,7 +37,7 @@ import { MoveVersionDialog } from '../../components/admin/MoveVersionDialog.tsx'
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { isAdmin, useMe } from '../../hooks/queries/useMe.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
-import { WORKSPACE_VIEW_KEY, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
+import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
@@ -108,19 +108,36 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
 
   const editable = submission.editableViewIds;
   const [viewId, setViewId] = useState<string | undefined>(editable[0]);
+  const readCurrent = useReadCurrentStaffAnswers(id);
   const auto = useAutosave({
     submissionId: id,
     viewId: viewId ?? '',
     definition,
     initialAnswers: record.answers,
-    initialVersion: Math.max(submission.version, view.version),
+    // The version the answers were read with: the workspace view is a separate read and may be newer (a colleague saved between the two).
+    initialVersion: submission.version,
+    readCurrent,
   });
-  // Another action (a step, routing, confirming carried values) moved the version on: autosave follows.
-  const latest = useRef(view.version);
-  useEffect(() => {
-    latest.current = view.version;
-    if (view.version > auto.version()) auto.setVersion(view.version);
-  }, [view.version, auto]);
+  // Autosave follows the version only for this page's own writes (a step, routing, confirming carried values, a write on an
+  // IT domain need): each one passes the version it got. A newer version from anyone else is never followed here: the next
+  // save is then answered 409 with the current answers, which autosave turns into the conflict dialog or adopts when nothing differs.
+  // Every write above names the version this page knew, so the server refuses it (409) when anyone else changed the request:
+  // the version it answers with is then ours plus one, and following it hides nothing. A door write does not move the request's version.
+  // The kept-check dismiss is the exception: the server applies it to whatever version it finds, so it is followed only when it moved
+  // the request by exactly one from the version this page knew (otherwise someone else's change is in it, and the next save says so).
+  const followDismiss = (version: number): void => {
+    if (version === auto.version() + 1) auto.setVersion(version);
+  };
+
+  // The PDF is made from the answers as the person sees them now (typed ones included), not from those read when the page opened.
+  const exported = useMemo<StaffSubmissionResponse>(() => {
+    const answers: Record<string, AnswerValue> = { ...record.answers };
+    for (const [qid, value] of Object.entries(auto.answers)) {
+      if (value === undefined) delete answers[qid];
+      else answers[qid] = value;
+    }
+    return { ...submission, submission: { ...record, answers } };
+  }, [submission, record, auto.answers]);
 
   const formDefinition = useMemo<FormDefinition>(
     () => ({ sections: definition.sections, questions: definition.questions, views: definition.views.map((v) => ({ ...v, contextViewIds: [] })) }),
@@ -269,8 +286,8 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
         ),
       });
     }
-    if (extra.length === 0) return work;
-    return <AppTabs label="Request work" selected={tab} onSelect={setTab} tabs={[{ id: 'work', label: 'Answers', panel: work }, ...extra]} />;
+    // Always the same wrapper: the form stays mounted (focus and typing kept) when tabs appear or go. With only the work there is no tab list.
+    return <AppTabs label="Request work" selected={tab} onSelect={setTab} hideWhenSingle tabs={[{ id: 'work', label: 'Answers', panel: work }, ...extra]} />;
   };
 
   // A view whose questions are all door questions is never filled in here (door answers live in the doors store): leave it out.
@@ -330,7 +347,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           {auto.status.kind === 'idle' ? null : <AppSaveStatus status={auto.status} onRetry={auto.retry} />}
         </div>
         <AppStaffRequestExport
-          submission={submission}
+          submission={exported}
           definition={definition}
           stageLabel={view.stage.label}
           assignee={assignedName}
@@ -500,7 +517,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
             describeError={describeError}
             onDismiss={async (questionId) => {
               const label = view.keptChecks?.find((k) => k.questionId === questionId)?.questionLabel ?? 'the answer';
-              await actions.dismissKeptCheck.mutateAsync(questionId);
+              followDismiss((await actions.dismissKeptCheck.mutateAsync(questionId)).version);
               setDismissedNote(`Dismissed: the check for \u201c${label}\u201d.`);
               // The line is gone, and so may be the whole panel: keep keyboard focus in a stable place beside it.
               routingRef.current?.focus();
@@ -529,7 +546,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                 addFromCheck.current = null;
                 const label = routing.rows.find((r) => r.domain === from.domain)?.label ?? from.domain;
                 try {
-                  await actions.dismissKeptCheck.mutateAsync(from.questionId);
+                  followDismiss((await actions.dismissKeptCheck.mutateAsync(from.questionId)).version);
                   setDismissedNote(`${label} added. This check is closed.`);
                 } catch {
                   setDismissedNote(`${label} added. The check could not be closed: use Dismiss beside it.`);

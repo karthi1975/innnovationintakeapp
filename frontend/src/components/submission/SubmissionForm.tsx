@@ -15,13 +15,13 @@ import type { Question, QuestionId } from '@intake/shared/definitions/types';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { useTransition } from '../../hooks/queries/useSubmissions.ts';
+import { useReadCurrentAnswers, useTransition } from '../../hooks/queries/useSubmissions.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import type { AiDecideInput, AiSuggestion } from '../../services/aiService.ts';
 import { checksUnansweredMessage, toApiFailure, type KeptCheck } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppBadge, AppButton, AppMessageBar } from '../common/index.ts';
+import { AppBadge, AppButton, AppMessageBar, AppSectionBoundary } from '../common/index.ts';
 import type { AppBadgeVariant } from '../common/index.ts';
 import { formatAnswer } from '../fields/registry.ts';
 import { AppSaveStatus } from '../layout/AppSaveStatus.tsx';
@@ -97,15 +97,17 @@ export function SubmissionForm(props: SubmissionFormProps) {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const transition = useTransition(submission.view.id);
+  const readCurrent = useReadCurrentAnswers(submission.view.id);
   const auto = useAutosave({
     submissionId: submission.view.id,
     viewId,
     definition,
     initialAnswers: answersOf(submission.view.answers),
     initialVersion: submission.version,
+    readCurrent,
   });
   const [sendError, setSendError] = useState<string | null>(null);
-  const focusRef = useRef<QuestionId | null>(null);
+  const focusRef = useRef<{ id: QuestionId; from: Element | null } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
   // The heading shows the title once it is saved, not while it is being typed.
   const [savedTitle, setSavedTitle] = useState<string | undefined>(undefined);
@@ -125,15 +127,19 @@ export function SubmissionForm(props: SubmissionFormProps) {
     focusQuestion: (id) => {
       // A reviewed question is decided in the block, which keeps the person where they are.
       if (reviewQuestionIds?.has(id)) return;
-      focusRef.current = id;
+      focusRef.current = { id, from: document.activeElement };
       setFocusTick((t) => t + 1);
     },
   });
 
   useEffect(() => {
-    const id = focusRef.current;
-    if (!id) return;
+    const request = focusRef.current;
+    if (!request) return;
     focusRef.current = null;
+    const { id, from } = request;
+    // The person may have put the cursor somewhere else while this was on its way: it stays there.
+    const now = document.activeElement;
+    if (now !== from && now !== document.body && now !== null) return;
     const holder = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[data-question-id]') ?? []).find((el) => el.dataset['questionId'] === id);
     holder?.querySelector<HTMLElement>('[data-field-control] :is(textarea, input, button, [tabindex="0"])')?.focus();
   }, [focusTick]);
@@ -142,14 +148,16 @@ export function SubmissionForm(props: SubmissionFormProps) {
     const s = decisions.open.get(q.id);
     if (!s || reviewQuestionIds?.has(q.id)) return null;
     return (
-      <AppAiSuggestionCard
-        questionLabel={q.label}
-        text={formatAnswer(q, s.value)}
-        quote={s.quote}
-        onUse={() => void decisions.decide(s, 'accept')}
-        onEdit={() => void decisions.decide(s, 'edit')}
-        onReject={() => void decisions.decide(s, 'reject')}
-      />
+      <AppSectionBoundary what="The suggestion">
+        <AppAiSuggestionCard
+          questionLabel={q.label}
+          text={formatAnswer(q, s.value)}
+          quote={s.quote}
+          onUse={() => void decisions.decide(s, 'accept')}
+          onEdit={() => void decisions.decide(s, 'edit')}
+          onReject={() => void decisions.decide(s, 'reject')}
+        />
+      </AppSectionBoundary>
     );
   };
 
@@ -249,7 +257,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
         </div>
       </div>
 
-      {intro}
+      {intro ? <AppSectionBoundary what="This part of the page">{intro}</AppSectionBoundary> : null}
 
       <SaveProblems auto={auto} />
       {sendError ? (
@@ -261,7 +269,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
       {decisions.overwrite ? (
         <AppMessageBar intent="warning" title="Replace your answer with the suggestion?">
           You already answered this question. The suggestion is used only if you agree.{' '}
-          <AppButton variant="secondary" onClick={() => void decisions.decide(decisions.overwrite!, 'accept', true)}>
+          <AppButton variant="secondary" onClick={() => void decisions.confirmOverwrite()}>
             Replace my answer
           </AppButton>{' '}
           <AppButton variant="ghost" onClick={decisions.dismissOverwrite}>

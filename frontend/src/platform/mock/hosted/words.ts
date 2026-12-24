@@ -9,6 +9,7 @@ export const HOSTED_WORDS = {
   signInHeading: 'Sign in to the test site',
   signInHelp: 'Ask the person who invited you for your user name and password.',
   expired: 'You were signed out after one hour. Sign in again to continue.',
+  kept: 'What you typed is still on this page, saved nowhere but here. Sign in as the same user to save it.',
   wrong: 'The user name or password is not right.',
   blank: 'Enter your user name and password.',
   unreachable: 'Could not reach the test site. Check your connection and try again.',

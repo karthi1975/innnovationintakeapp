@@ -72,6 +72,8 @@ export interface TransitionUndoSnapshot {
   stageEnteredAt: string;
   routing?: WorkflowSubmission['routing'];
   hadRouting: boolean;
+  /** The information request the step replaces, so undoing a second "request more information" puts the first back. */
+  infoRequest?: WorkflowSubmission['infoRequest'];
 }
 
 /**
@@ -103,9 +105,11 @@ export function applyTransition(
     stageEnteredAt: sub.stageEnteredAt,
     ...(sub.routing ? { routing: sub.routing } : {}),
     hadRouting: sub.routing !== undefined,
+    ...(sub.infoRequest ? { infoRequest: sub.infoRequest } : {}),
   };
   for (const effect of t.effects ?? []) {
-    if (effect === 'computeRouting') next = { ...next, routing: { results: routingOf(def, sub).results, computedAt: ctx.now } };
+    // The checks the requester kept at Send stay with the routing record (staff dismiss them one by one): recomputing the results does not drop them.
+    if (effect === 'computeRouting') next = { ...next, routing: { ...(sub.routing?.checkKept ? { checkKept: sub.routing.checkKept } : {}), results: routingOf(def, sub).results, computedAt: ctx.now } };
     else if (effect === 'openDomainReviews') next = { ...next, domainReviews: openReviews(def, sub, ctx.now, doors) };
     else if (effect === 'closeDomainReviews') next = { ...next, domainReviews: sub.domainReviews.map((r) => ({ ...r, closedAt: ctx.now })) };
     else if (effect === 'assignReference') {
@@ -132,9 +136,14 @@ export function applyTransition(
   return { ok: true, submission: next, event };
 }
 
-/** One review per routed domain. A current sign-off is kept; a stale one is flagged for re-review. */
+/**
+ * One review per routed domain. A current sign-off is kept; a stale one is flagged for re-review. A domain that is no
+ * longer routed keeps its review, closed: storage never deletes a review row, so leaving it out would bring it back
+ * open on the next load and keep its reviewer's access (same rule as `syncReviews` in the workspace use-cases).
+ */
 function openReviews(def: WorkflowEngineDef, sub: WorkflowSubmission, now: string, doors?: DoorsInput): DomainReviewState[] {
-  return routingOf(def, sub).routedDomains.map((domain): DomainReviewState => {
+  const routed = routingOf(def, sub).routedDomains;
+  const reopened = routed.map((domain): DomainReviewState => {
     const hash = signOffHash(def, sub, domain, doors);
     const old = sub.domainReviews.find((r) => r.domain === domain);
     if (!old) return { domain, status: 'awaiting', openedAt: now };
@@ -142,5 +151,6 @@ function openReviews(def: WorkflowEngineDef, sub: WorkflowSubmission, now: strin
     if (old.status === 'signedOff') return { ...rest, status: old.answersHash === hash ? 'signedOff' : 'needsReReview' };
     return rest;
   });
+  const dropped = sub.domainReviews.filter((r) => !routed.includes(r.domain)).map((r): DomainReviewState => (r.closedAt === undefined ? { ...r, closedAt: now } : r));
+  return [...reopened, ...dropped];
 }
-

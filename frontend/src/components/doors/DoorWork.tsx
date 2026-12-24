@@ -9,7 +9,7 @@ import type { SubmitterDoorRequirement } from '@intake/shared/api/types';
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
 import type { DocumentKind } from '@intake/shared/definitions/doors';
 import type { DocumentExtras } from '@intake/shared/engine/doors/index';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AppDomainBrief, AppDraftContextLine, AppPastComparisons } from '../ai/brief/index.ts';
 import { DOORS_QUERY_KEY, DOOR_DRAFTS_QUERY_KEY, useDoorActions, useDoorDrafts, useDoorJob, useDoorSnapshot, useDoorSnapshots } from '../../hooks/queries/useDoors.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
@@ -88,10 +88,11 @@ export function DoorWork(props: DoorWorkProps) {
           questions={definition.questions}
           answers={{ ...requestAnswers, ...overview.answers }}
           describeError={describeDoorError}
-          onSave={async (body) => {
+          // The version the fields were filled from, not the latest one read: a colleague's change is then a conflict, never overwritten.
+          onSave={async (body, expectedVersion) => {
             await actions.updateExternalForm.mutateAsync({
               rid: r.requirementId,
-              body: { ...body, expectedVersion: r.version },
+              body: { ...body, expectedVersion },
             });
           }}
         />
@@ -121,7 +122,9 @@ export function DoorWork(props: DoorWorkProps) {
           describeError={describeDoorError}
           onCancel={() => setDialog(null)}
           onConfirm={async (reason) => {
-            const body = { reason, expectedVersion: dialog.r.version };
+            // The requirement as it is now (it is read again after a conflict), not as it was when the dialog opened.
+            const now = overview.requirements.find((x) => x.requirementId === dialog.r.requirementId) ?? dialog.r;
+            const body = { reason, expectedVersion: now.version };
             if (dialog.mode === 'waive')
               await actions.waive.mutateAsync({
                 rid: dialog.r.requirementId,
@@ -155,6 +158,8 @@ function QuestionsWork({
   const actions = useDoorActions(submissionId);
   const qc = useQueryClient();
   const hasAi = r.actions.aiDraft !== undefined;
+  // One object until the answers change: the questions compare it to know when the server's answers moved.
+  const shownAnswers = useMemo(() => ({ ...requestAnswers, ...overview.answers }), [requestAnswers, overview.answers]);
   const drafts = useDoorDrafts(submissionId, hasAi);
   const [jobId, setJobId] = useState<string | undefined>();
   const [failure, setFailure] = useState<string | null>(null);
@@ -225,7 +230,7 @@ function QuestionsWork({
         requirement={r}
         definition={definition}
         viewId={viewId}
-        answers={{ ...requestAnswers, ...overview.answers }}
+        answers={shownAnswers}
         answerRevs={overview.answerRevs}
         audience={overview.audience}
         facts={facts}

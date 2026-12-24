@@ -8,7 +8,7 @@
  * Tolerance (removal says what depends on the question and names it on the button), Feedback (the saved or refused
  * state is in the page's save line; a refused edit says why).
  */
-import { Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Checkbox, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { ExplainResponse } from '@intake/shared/api/admin';
 import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import { FIELD_TYPES } from '@intake/shared/definitions/registries';
@@ -17,7 +17,7 @@ import { collectRefs } from '@intake/shared/engine/condition/index';
 import { useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppButton, AppRadioGroup } from '../common/index.ts';
+import { AppButton, AppDialog, AppRadioGroup } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppConditionBuilder } from './AppConditionBuilder.tsx';
 import { CommitInput, CommitTextarea, SelectField } from './controls.tsx';
@@ -356,7 +356,7 @@ export function QuestionEditor({ question: q, definition, send, onSelectQuestion
       </div>
 
       {confirmRemove ? (
-        <Dialog open modalType="alert" onOpenChange={(_, d) => !d.open && setConfirmRemove(false)}>
+        <AppDialog open modalType="alert" onOpenChange={(_, d) => !d.open && setConfirmRemove(false)}>
           <DialogSurface>
             <DialogBody>
               <DialogTitle>Remove “{q.label}”?</DialogTitle>
@@ -391,7 +391,7 @@ export function QuestionEditor({ question: q, definition, send, onSelectQuestion
               </DialogActions>
             </DialogBody>
           </DialogSurface>
-        </Dialog>
+        </AppDialog>
       ) : null}
     </div>
   );

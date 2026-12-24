@@ -16,7 +16,7 @@
 import type { DecideDoorSuggestionRequest, DecideDoorSuggestionResponse } from '@intake/shared/api/ai';
 import type { DoorRequirementView, DoorsOverview, SaveDoorAnswersRequest, SaveDoorAnswersResponse } from '@intake/shared/api/doors';
 import type { AnswerValue, Question, QuestionId } from '@intake/shared/definitions/types';
-import { isAnswered } from '@intake/shared/engine/answers/index';
+import { isAnswered, sameValue } from '@intake/shared/engine/answers/index';
 import { makeStyles } from '@fluentui/react-components';
 import { useEffect, useRef, useState } from 'react';
 import type { DoorSuggestion } from '../../services/doorService.ts';
@@ -75,15 +75,31 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   const styles = useStyles();
   const [local, setLocal] = useState<Local>({});
   const dirty = useRef(new Set<QuestionId>());
+  /** What the person has typed in each question now (the value a save in flight is compared with when it ends). */
+  const typed = useRef<Record<QuestionId, AnswerValue | undefined>>({});
+  /** Questions whose last save failed: every later save sends them again until none is left. */
+  const failed = useRef(new Set<QuestionId>());
+  /** The save that is running or last ran: the next one waits for it. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const revs = useRef<Record<QuestionId, number>>({ ...answerRevs });
   const [conflicts, setConflicts] = useState<Record<QuestionId, FormConflict>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [marked, setMarked] = useState(false);
+  /** The question whose "Keep mine" could not read the latest answers: the problem message then offers Try again for it. */
+  const [retryMine, setRetryMine] = useState<QuestionId | null>(null);
   const [handled, setHandled] = useState<ReadonlySet<string>>(new Set());
 
   // When the server's answers change (a reload), what is saved is shown from the server again; unsaved typing stays.
+  // An unsaved question keeps the revision its text was written against, so a colleague's change to it is a conflict
+  // the person decides, not something the next save silently replaces.
   useEffect(() => {
-    revs.current = { ...answerRevs };
+    const next: Record<QuestionId, number> = { ...answerRevs };
+    for (const id of dirty.current) {
+      const kept = revs.current[id];
+      if (kept === undefined) delete next[id];
+      else next[id] = kept;
+    }
+    revs.current = next;
     setLocal((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => dirty.current.has(id))));
   }, [answers, answerRevs]);
 
@@ -103,19 +119,52 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   const disabledWhy = whyNot('saveAnswers', requirement.actions.saveAnswers);
   const canSave = requirement.actions.saveAnswers?.allowed === true;
 
-  const save = async (ids: readonly QuestionId[], commit: boolean): Promise<boolean> => {
-    const send = ids.filter((id) => dirty.current.has(id) || (commit && !sharedIds.has(id)));
+  /**
+   * Saves go one after another: a second one starts only when the first has ended, and works out what to send then, with the
+   * revisions that first one returned. So a person cannot conflict with themselves by leaving a box twice quickly.
+   */
+  const save = (ids: readonly QuestionId[], commit: boolean): Promise<boolean> => {
+    const run = queue.current.then(() => saveNow(ids, commit));
+    queue.current = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
+  const takeRev = (id: QuestionId, from: Readonly<Record<QuestionId, number>>): void => {
+    const rev = from[id];
+    if (rev !== undefined) revs.current = { ...revs.current, [id]: rev };
+  };
+  /** The value of a question as the person has it now (typed text first), not as it was when the save was asked for. */
+  const valueNow = (id: QuestionId): AnswerValue | undefined => (dirty.current.has(id) && id in typed.current ? typed.current[id] : merged[id]);
+
+  const saveNow = async (ids: readonly QuestionId[], commit: boolean): Promise<boolean> => {
+    // The ones asked for, and the ones that failed before (a question waiting on a conflict decision is not sent again behind its dialog).
+    const wanted = new Set([...ids, ...[...failed.current].filter((id) => !(id in conflicts))]);
+    const send = [...wanted].filter((id) => dirty.current.has(id) || (commit && ids.includes(id) && !sharedIds.has(id)));
     if (send.length === 0) return true;
-    setProblem(null);
+    const sentValues: Record<QuestionId, AnswerValue | null> = Object.fromEntries(send.map((id) => [id, valueNow(id) ?? null]));
     const body = {
-      answers: Object.fromEntries(send.map((id) => [id, merged[id] ?? null])),
+      answers: sentValues,
       baseRevs: Object.fromEntries(send.map((id) => [id, revs.current[id] ?? 0])),
       ...(audience === 'staff' && commit ? { commit: true } : {}),
     };
     try {
       const res = await onSave(body);
-      revs.current = { ...revs.current, ...res.answerRevs };
-      for (const id of send) dirty.current.delete(id);
+      // Only the revisions of the questions this save sent: the response carries every question's, and one with unsaved text
+      // (or one whose new value is not shown yet) must keep the revision its text, or what is shown, is based on.
+      for (const id of send) takeRev(id, res.answerRevs);
+      for (const id of send) {
+        failed.current.delete(id);
+        // Text typed while this save ran is not saved yet: it stays unsaved.
+        const sent = sentValues[id] ?? undefined;
+        const now = id in typed.current ? typed.current[id] : sent;
+        if (sameValue(now, sent)) dirty.current.delete(id);
+      }
+      if (failed.current.size === 0) {
+        setProblem(null);
+        setRetryMine(null);
+      }
       return true;
     } catch (error) {
       const f = toApiFailure(error);
@@ -128,12 +177,13 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
               id,
               {
                 theirs: (theirs ?? undefined) as AnswerValue | undefined,
-                mine: merged[id],
+                mine: valueNow(id),
               },
             ]),
           ),
         }));
       } else {
+        for (const id of send) failed.current.add(id);
         setProblem(`Your answer was not saved. ${f.message}`);
       }
       return false;
@@ -145,12 +195,24 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
     setConflicts((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== id)));
     if (keep === 'theirs') {
       dirty.current.delete(id);
+      failed.current.delete(id);
       setLocal((prev) => ({ ...prev, [id]: theirs }));
-      await onReload();
+      await onReload().catch(() => undefined);
       return;
     }
-    const fresh = await onReload();
-    if (fresh) revs.current = { ...fresh.answerRevs };
+    let fresh: Awaited<ReturnType<typeof onReload>>;
+    try {
+      fresh = await onReload();
+    } catch {
+      // The answers could not be read again, so the revision to save against is not known: the text is not saved, and the person is told.
+      dirty.current.add(id);
+      setRetryMine(id);
+      setProblem('Your text is not saved yet. We could not read the latest answers to compare with them.');
+      return;
+    }
+    setRetryMine(null);
+    // The revision of this question only: the others are taken, with their shown values, when the answers are read again.
+    if (fresh) takeRev(id, fresh.answerRevs);
     dirty.current.add(id);
     await save([id], false);
   };
@@ -165,9 +227,18 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         ...(decision === 'edit' ? { editedValue: s.value } : {}),
       };
       const res = await ai.onDecide(s.id, body);
-      revs.current = { ...revs.current, ...res.answerRevs };
       setHandled((prev) => new Set(prev).add(s.id));
-      if (decision !== 'reject') setLocal((prev) => ({ ...prev, [s.questionId]: s.value }));
+      if (decision !== 'reject') {
+        if (dirty.current.has(s.questionId)) {
+          // Typed while the draft was being used: the typing is kept and the person chooses (it keeps the revision it was written against).
+          setConflicts((prev) => ({ ...prev, [s.questionId]: { theirs: s.value, mine: typed.current[s.questionId] } }));
+        } else {
+          takeRev(s.questionId, res.answerRevs);
+          setLocal((prev) => ({ ...prev, [s.questionId]: s.value }));
+        }
+      } else if (!dirty.current.has(s.questionId)) {
+        takeRev(s.questionId, res.answerRevs);
+      }
     } catch (error) {
       const f = toApiFailure(error);
       setProblem(f.code === 'WOULD_OVERWRITE' ? 'That question already has an answer, so the suggestion was not used.' : `That did not work. ${f.message}`);
@@ -235,6 +306,14 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         <div role="alert">
           <AppMessageBar intent="error" title="Not saved.">
             {problem}
+            {retryMine !== null ? (
+              <>
+                {' '}
+                <AppButton variant="secondary" onClick={() => void resolve(retryMine, 'mine')}>
+                  Try again
+                </AppButton>
+              </>
+            ) : null}
           </AppMessageBar>
         </div>
       ) : null}
@@ -252,6 +331,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         onChange={(id, value) => {
           if (!canSave) return;
           dirty.current.add(id);
+          typed.current[id] = value;
           setMarked(false);
           setLocal((prev) => ({ ...prev, [id]: value }));
         }}

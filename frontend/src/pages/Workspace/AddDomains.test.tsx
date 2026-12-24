@@ -33,7 +33,7 @@ const rows = (fakeApi: FakeWorkspaceApi): RoutingDomainRow[] => [
 ];
 const open = async (extra: Partial<FakeRecord> = {}) => {
   fake.add({ id: 'r1', stage: 'triage', rows: rows(fake), confirmation: { state: 'confirmed', by: 'Bea Lin', at: '2026-01-05T09:00:00.000Z', reasons: [] }, ...extra });
-  const app = renderApp('/submissions/r1/workspace', {});
+  const app = renderApp('/submissions/r1/workspace', { keepFocusTools: true });
   await screen.findByRole('heading', { level: 1, name: /INN-2026-/ });
   return app;
 };

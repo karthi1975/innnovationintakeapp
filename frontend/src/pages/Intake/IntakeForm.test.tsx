@@ -330,8 +330,8 @@ describe('IntakeForm: answers never reach web storage (D-38)', () => {
       renderApp('/submissions/d1/edit');
       fake.failSaves = 2;
       await user.type(await titleBox(), secret);
-      await waitFor(() => expect(screen.getByText(/^Saved \d/)).toBeInTheDocument());
-      expect(fake.submissions.get('d1')?.answers['basics.title']).toBe(secret);
+      // Wait for the server to hold the whole text: "Saved" can come from a save made while typing, with only part of it.
+      await waitFor(() => expect(fake.submissions.get('d1')?.answers['basics.title']).toBe(secret));
       expect(writes.filter((w) => w.includes('Zebra'))).toEqual([]);
       for (const store of [window.localStorage, window.sessionStorage]) {
         for (let i = 0; i < store.length; i += 1) expect(store.getItem(store.key(i) ?? '') ?? '').not.toContain('Zebra');

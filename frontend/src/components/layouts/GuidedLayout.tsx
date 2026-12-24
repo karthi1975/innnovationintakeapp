@@ -21,6 +21,12 @@ import { buildGuide, canFold, settleFolds, unfold, type Facts } from './guide.ts
 /** State only the guided list uses, kept out of `LayoutContext` (ISP). The page raises `settleKey` when a draft or Accept all finishes. */
 export interface GuidedLayoutState {
   settleKey: number;
+  /**
+   * The page asks for one question to be open with the cursor in it (after "Edit" on a suggestion, which puts words in the box
+   * for the person to change): a folded answer is unfolded first. Raise `n` to ask again for the same question.
+   */
+  /** `from` is what had the cursor when it was asked: if the person has put it somewhere else since, it is left there. */
+  openRequest?: { id: string; n: number; from?: Element | null } | undefined;
 }
 export const GuidedLayoutContext = createContext<GuidedLayoutState>({ settleKey: 0 });
 
@@ -57,11 +63,12 @@ const useStyles = makeStyles({
 interface Pending {
   id: string;
   n: number;
+  from?: Element | null | undefined;
 }
 
 function GuidedBody({ ctx }: { ctx: LayoutContext }) {
   const styles = useStyles();
-  const { settleKey } = useContext(GuidedLayoutContext);
+  const { settleKey, openRequest } = useContext(GuidedLayoutContext);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Facts from what the renderer already knows: a question the view still needs is in `missing()`.
@@ -106,6 +113,15 @@ function GuidedBody({ ctx }: { ctx: LayoutContext }) {
     else settle();
   }, [settleKey]);
 
+  // The page asked for a question to be open and focused: unfold it and move the cursor there (never folds it again until the next settle).
+  const lastOpen = useRef(openRequest?.n);
+  useEffect(() => {
+    if (!openRequest || lastOpen.current === openRequest.n) return;
+    lastOpen.current = openRequest.n;
+    setFolded((cur) => unfold(cur, openRequest.id));
+    setFocusReq((r) => ({ id: openRequest.id, n: (r?.n ?? 0) + 1, from: openRequest.from }));
+  }, [openRequest]);
+
   const onBlur = (e: FocusEvent<HTMLDivElement>): void => {
     if (!pendingSettle.current) return;
     const to = e.relatedTarget;
@@ -115,7 +131,11 @@ function GuidedBody({ ctx }: { ctx: LayoutContext }) {
 
   // Focus moves only after Go to next question or Change, once the new state is on screen.
   useEffect(() => {
-    if (focusReq) ctx.focusQuestion(focusReq.id);
+    if (!focusReq) return;
+    const now = document.activeElement;
+    // Asked from a button that is gone by now: the cursor is on the page body. Anywhere else, the person moved it and it stays.
+    if (focusReq.from !== undefined && now !== focusReq.from && now !== document.body && now !== null) return;
+    ctx.focusQuestion(focusReq.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusReq]);
 

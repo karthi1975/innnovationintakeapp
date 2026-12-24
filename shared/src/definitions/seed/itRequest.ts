@@ -408,7 +408,8 @@ function itRequestWorkflow(): WorkflowDefinition {
   Object.assign(transition('submit'), {
     // The rules route at Send (ADR-R3): one or more routed domains go straight to the IT domains, none go to the coordinator.
     effects: ['assignReference', 'computeRouting', 'openDomainReviews'],
-    branches: [{ requires: [{ minRoutedDomains: 1 }], to: 'domainReview' }],
+    // Only a settled routing goes straight to the IT domains; an undecided domain would be dropped at Send, so it goes to the coordinator.
+    branches: [{ requires: [{ routingDetermined: true }, { minRoutedDomains: 1 }], to: 'domainReview' }],
   });
   transition('sendToDomains').requires = [{ routingDetermined: true }, { minRoutedDomains: 1 }];
   transition('backToTriage').label = 'Back to the intake coordinator';

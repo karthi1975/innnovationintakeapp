@@ -94,3 +94,43 @@ describe('a negation after the phrase, in the same clause (M1)', () => {
     for (const q of ['route.nonPublicData', 'route.usesAI', 'route.agreement']) expect(run(text, q), q).toEqual([]);
   });
 });
+
+describe('a phrase that occurs twice in one sentence (R10)', () => {
+  it('raises the check when a later mention is not negated, though an earlier one is', () => {
+    const text = 'No patient data is stored in the old report and patient data is shown to nurses in the new one.';
+    const checks = run(text, 'route.nonPublicData');
+    expect(checks).toHaveLength(1);
+    expect(checks[0]).toMatchObject({ quote: text, phrase: 'patient data' });
+  });
+
+  it('a plain mention first and a negated one later still raises', () => {
+    expect(run('Nurses see patient data and no patient data leaves the building.', 'route.nonPublicData')).toHaveLength(1);
+  });
+
+  it('raises nothing when every mention is negated', () => {
+    expect(run('No patient data is stored and no patient data is shown.', 'route.nonPublicData')).toEqual([]);
+  });
+});
+
+// DELIBERATE (E1, QA round 4): the requester's check has no list exception. A true list and a short new clause look the same without a
+// verb list, and a missed mention is worse than an extra question, so these three lists now raise a check. They were not quiet at HEAD:
+// HEAD raised them too (the comma ended the negation); they were quiet only between the B3 fix and E1.
+describe('a list of things that are not used still raises a check (B3 list, deliberate, E1)', () => {
+  it.each([
+    'No patient data, employee data or student data is stored.',
+    'The tool does not use patient data, student data, or financial data.',
+    'We do not collect patient data, employee data, or research data.',
+  ])('raises: %s', (text) => {
+    expect(run(text, 'route.nonPublicData').length).toBeGreaterThan(0);
+  });
+
+  it('a list with a bracket in it, or headed by "never", also raises', () => {
+    expect(run('It will never hold patient data (or employee data).', 'route.nonPublicData').length).toBeGreaterThan(0);
+  });
+
+  it('a real mention outside the list is still found (R10 stays)', () => {
+    expect(run('No patient data, employee data or student data is stored, and financial data is shown to nurses.', 'route.nonPublicData')).toHaveLength(1);
+    expect(run('No patient data is stored in the old report and patient data is shown to nurses in the new one.', 'route.nonPublicData')).toHaveLength(1);
+    expect(run('Nurses see patient data, employee data or student data.', 'route.nonPublicData')).toHaveLength(1);
+  });
+});

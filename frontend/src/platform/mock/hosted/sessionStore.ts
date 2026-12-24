@@ -41,21 +41,31 @@ export interface HostedSessionState {
   phase: 'checking' | 'signedIn' | 'signedOut';
   username: string | null;
   expiredNotice: boolean;
+  /**
+   * The site account (lower case) whose app is on screen, kept while the session has ended so the app can stay mounted
+   * behind the sign-in page and the same account can carry on. Null when nothing is kept (a fresh load, a deliberate sign out).
+   */
+  lastAccount: string | null;
+  /** True from the moment the person pressed Sign out: a refused request that is still on its way is not "the hour ran out". */
+  leaving: boolean;
   setSignedIn: (username: string) => void;
-  setSignedOut: (expired: boolean) => void;
+  /** `keepApp`: the session ended under an open app; its state stays in memory, hidden, until the person signs in again. */
+  setSignedOut: (expired: boolean, keepApp?: boolean) => void;
 }
 
-export const useHostedSession = create<HostedSessionState>((set) => ({
+export const useHostedSession = create<HostedSessionState>((set, get) => ({
   phase: 'checking',
   username: null,
   expiredNotice: false,
+  lastAccount: null,
+  leaving: false,
   setSignedIn: (username) => {
     try {
       markStore()?.setItem(SIGNED_IN_MARK_KEY, '1');
     } catch {
       // Storage blocked: the flag is only a hint.
     }
-    set({ phase: 'signedIn', username, expiredNotice: false });
+    set({ phase: 'signedIn', username, expiredNotice: false, leaving: false, lastAccount: username.trim().toLowerCase() });
   },
-  setSignedOut: (expired) => set({ phase: 'signedOut', username: null, expiredNotice: expired }),
+  setSignedOut: (expired, keepApp = false) => set({ phase: 'signedOut', username: null, expiredNotice: expired, lastAccount: keepApp ? get().lastAccount : null }),
 }));

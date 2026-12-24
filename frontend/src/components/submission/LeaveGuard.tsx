@@ -10,6 +10,11 @@ import { AppLeaveDialog } from './AppLeaveDialog.tsx';
 
 export function LeaveGuard({ auto }: { auto: Pick<ReturnType<typeof useAutosave>, 'hasUnsaved' | 'unsaved'> }) {
   const blocker = useBlocker(({ currentLocation, nextLocation }) => auto.hasUnsaved() && currentLocation.pathname !== nextLocation.pathname);
+  // The save that was holding the person here went through while the dialog was open: nothing is left to lose, so the
+  // move they asked for goes ahead and the dialog does not go on saying "unsaved" (M14).
+  useEffect(() => {
+    if (blocker.state === 'blocked' && auto.unsaved === 0 && !auto.hasUnsaved()) blocker.proceed();
+  }, [blocker, auto]);
   useEffect(() => {
     if (auto.unsaved === 0) return undefined;
     const warn = (e: BeforeUnloadEvent): void => {

@@ -3,7 +3,7 @@
  * Pick a version, give the reason (required), and the screen says what the server refused (422/409) in the dialog, or,
  * on success, which answers were set aside because the other version has no such question.
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea } from '@fluentui/react-components';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea } from '@fluentui/react-components';
 import type { DefinitionUpgradeResponse } from '@intake/shared/api/admin';
 import type { Definition } from '@intake/shared/definitions/types';
 import { useMutation } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useVersions } from '../../hooks/queries/useAdmin.ts';
 import { adminService } from '../../services/adminService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
-import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 import { SelectField } from './controls.tsx';
 
 export interface MoveVersionDialogProps {
@@ -51,7 +51,7 @@ export function MoveVersionDialog({ submissionId, typeId, requestName, currentVe
   };
 
   return (
-    <Dialog open modalType="alert">
+    <AppDialog open modalType="alert">
       <DialogSurface>
         <DialogBody>
           <DialogTitle>{`Move ${requestName} to another version`}</DialogTitle>
@@ -112,6 +112,6 @@ export function MoveVersionDialog({ submissionId, typeId, requestName, currentVe
           </DialogActions>
         </DialogBody>
       </DialogSurface>
-    </Dialog>
+    </AppDialog>
   );
 }

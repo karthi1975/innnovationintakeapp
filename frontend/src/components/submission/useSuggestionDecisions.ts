@@ -3,10 +3,13 @@
  * form and the one-screen AI page (AI-1, AI-2, D-53). It joins the suggestions the server has to the answers the
  * autosave holds, and never writes an answer without the person's action:
  *
- *  - `Use` records the decision and the answer (WOULD_OVERWRITE asks "Replace your answer?" first);
- *  - `Edit` puts the suggestion in the box; the edit is recorded once the person's text is saved;
+ *  - `Use` records the decision and the answer (WOULD_OVERWRITE asks "Replace your answer?" first) and moves the
+ *    cursor to the answer, because the card it was on is gone;
+ *  - `Edit` puts the suggestion in the box (asking "Replace your answer?" first when a different answer is there);
+ *    the edit is recorded once the person's text is saved;
  *  - `Dismiss` records that the person chose their own;
  *  - `acceptAll` decides every pending suggestion in one step; an answer the person typed is never replaced.
+ *  - Words typed in a question while its decision is on its way stay; they are saved over the suggestion.
  *    It moves nothing: the page says what it did in one sentence (`acceptAllResult`), which is where focus goes.
  *
  * Suggestions for a question that is hidden are neither shown nor counted: they appear when the question does.
@@ -69,7 +72,7 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
     () => new Map(Object.entries(provenance).filter(([, label]) => label !== undefined).map(([id]) => [id, undefined] as const)),
   );
   const [problem, setProblem] = useState<string | null>(null);
-  const [overwrite, setOverwrite] = useState<AiSuggestion | null>(null);
+  const [overwrite, setOverwrite] = useState<{ suggestion: AiSuggestion; decision: 'accept' | 'edit' } | null>(null);
   const [acceptAllResult, setAcceptAllResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pendingEdits = useRef(new Map<QuestionId, AiSuggestion>());
@@ -101,11 +104,13 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
     if (fromAi) setAiOrigin((prev) => new Map(prev).set(s.questionId, s.value));
   };
 
-  const decide = async (s: AiSuggestion, decision: 'accept' | 'edit' | 'reject', replaceExisting = false, retried = false): Promise<void> => {
+  const decide = async (s: AiSuggestion, decision: 'accept' | 'edit' | 'reject', replaceExisting = false, retried = false, press: { typed: number; cursor: Element | null } = { typed: auto.editCount(), cursor: document.activeElement }): Promise<void> => {
     setProblem(null);
     setOverwrite(null);
     setAcceptAllResult(null);
     if (!onDecide) return;
+    // `press` is where the cursor was, and how much was typed anywhere, when the person pressed: they may move on while this
+    // is on its way (the other answers are saved first, and the decision itself takes a moment).
     if (decision === 'reject') {
       markHandled(s, false);
       focusQuestion(s.questionId);
@@ -117,6 +122,12 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
       return;
     }
     if (decision === 'edit') {
+      // A different answer is already there: ask first, as Use does (AI rule 2, a suggestion never overwrites what was typed).
+      const there = auto.valueOf(s.questionId);
+      if (!replaceExisting && isAnswered(there) && !sameValue(there, s.value)) {
+        setOverwrite({ suggestion: s, decision: 'edit' });
+        return;
+      }
       // The person edits in the box; the edit is recorded once their text is saved (settleEdits).
       auto.change(s.questionId, s.value);
       pendingEdits.current.set(s.questionId, s);
@@ -128,17 +139,35 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
       setProblem('Your other answers are not saved yet, so the suggestion was not used. Try again when the page says Saved.');
       return;
     }
+    // Words typed here that the server never saw (not acceptable to save yet) would be replaced silently: ask first.
+    if (!replaceExisting && auto.isUnsaved(s.questionId)) {
+      setOverwrite({ suggestion: s, decision: 'accept' });
+      return;
+    }
+    // Sending waits while the decision is on its way: it moves the version, and a save in between would clash with it.
+    const release = auto.hold();
+    const since = auto.editCount(s.questionId);
     try {
       const r = await onDecide({ suggestionId: s.id, decision: 'accept', expectedVersion: auto.version(), ...(replaceExisting ? { replaceExisting } : {}) });
-      auto.adopt(s.questionId, s.value, r.version);
+      auto.adopt(s.questionId, s.value, r.version, since);
       markHandled(s, true);
+      // The card the person pressed is gone; the cursor goes to the answer (WCAG 2.4.3), unless they have moved on since:
+      // typed in any question, or put the cursor somewhere else.
+      const now = document.activeElement;
+      const stayed = now === press.cursor || now === null || now === document.body;
+      if (auto.editCount() === press.typed && stayed) focusQuestion(s.questionId);
     } catch (error) {
       const f = toApiFailure(error);
-      if (f.code === 'WOULD_OVERWRITE') setOverwrite(s);
+      if (f.code === 'WOULD_OVERWRITE') setOverwrite({ suggestion: s, decision: 'accept' });
       else if (f.code === 'CONFLICT' && f.error?.currentVersion !== undefined && !retried) {
-        auto.setVersion(f.error.currentVersion);
-        await decide(s, decision, replaceExisting, true);
+        // Saving stays on hold until the newer answers are read and shown; only then does the decision go again.
+        const read = await auto.catchUp(f.error.currentVersion);
+        release();
+        if (read) await decide(s, decision, replaceExisting, true, press);
+        else setProblem('Someone else changed this request and we could not check it yet. Nothing was changed. Try again.');
       } else setProblem('We could not use that suggestion. Nothing was changed. Try again, or write your own answer.');
+    } finally {
+      release();
     }
   };
 
@@ -173,13 +202,22 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
         return;
       }
       await settleEdits();
+      // Words typed here that the server never saw are not replaced: those questions are left for the person.
+      const unsent = pending.filter((s) => auto.isUnsaved(s.questionId));
+      if (unsent.length > 0) pending.splice(0, pending.length, ...pending.filter((s) => !auto.isUnsaved(s.questionId)));
+      if (pending.length === 0) {
+        setAcceptAllResult(`No answers were filled in. ${unsent.length === 1 ? '1 is' : `${unsent.length} are`} left for you because you have typed words there that are not saved yet.`);
+        return;
+      }
+      const release = auto.hold();
+      const since = new Map(pending.map((s) => [s.questionId, auto.editCount(s.questionId)] as const));
       try {
         const res = await onDecideMany({ expectedVersion: auto.version(), decisions: pending.map((s) => ({ suggestionId: s.id, decision: 'accept' as const })) });
         const done = res.applied.filter((a) => a.status === 'accepted');
         for (const a of done) {
           const s = pending.find((p) => p.id === a.id);
           if (s) {
-            auto.adopt(a.questionId, a.proposedValue, res.version);
+            auto.adopt(a.questionId, a.proposedValue, res.version, since.get(a.questionId));
             markHandled(s, true);
           }
         }
@@ -190,16 +228,23 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
         const revealed = suggestions.filter(
           (s) => s.status === 'proposed' && !handled.has(s.id) && byId.has(s.questionId) && !visible(s.questionId) && isQuestionVisible(definition, after, s.questionId) && !isAnswered(after[s.questionId]),
         ).length;
-        setAcceptAllResult(acceptAllMessage(done.length, res.skipped, revealed));
+        const left = unsent.length > 0 ? ` ${unsent.length === 1 ? '1 more is' : `${unsent.length} more are`} left for you because you have typed words there that are not saved yet.` : '';
+        setAcceptAllResult(acceptAllMessage(done.length, res.skipped, revealed) + left);
       } catch (error) {
         const f = toApiFailure(error);
         if (f.code === 'CONFLICT' && f.error?.currentVersion !== undefined && !retried) {
-          auto.setVersion(f.error.currentVersion);
-          setBusy(false);
-          await acceptAll(true);
+          // Saving stays on hold until the newer answers are read and shown.
+          const read = await auto.catchUp(f.error.currentVersion);
+          release();
+          if (read) {
+            setBusy(false);
+            await acceptAll(true);
+          } else setProblem('Someone else changed this request and we could not check it yet. Nothing was changed. Try again.');
           return;
         }
         setProblem('We could not fill in the suggestions. Nothing was changed. Try again, or use them one at a time.');
+      } finally {
+        release();
       }
     } finally {
       setBusy(false);
@@ -214,7 +259,10 @@ export function useSuggestionDecisions(opts: SuggestionDecisionsOptions) {
     /** All suggestions that belong on the form now (decided or not), for "N of M". */
     total,
     problem,
-    overwrite,
+    /** The suggestion waiting for "Replace your answer?" (Use or Edit on a question that already has a different answer). */
+    overwrite: overwrite?.suggestion ?? null,
+    /** The person agreed to replace their answer: does what they pressed, over it. */
+    confirmOverwrite: (): Promise<void> => (overwrite ? decide(overwrite.suggestion, overwrite.decision, true) : Promise.resolve()),
     dismissOverwrite: () => setOverwrite(null),
     acceptAllResult,
     busy,

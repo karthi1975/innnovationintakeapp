@@ -2,31 +2,35 @@
  * DiscardDialog: throwing the draft away asks first and says what is lost: the number of changes, and that the
  * published version is not touched. The button names the count. A failure stays in the dialog.
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
 import { useState } from 'react';
 import { toApiFailure } from '../../services/submissionService.ts';
-import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 
 export interface DiscardDialogProps {
   typeLabel: string;
-  changes: number;
+  /** What the server's draft differs by now; `null` while it is being counted or when it could not be. */
+  changes: number | null;
+  /** The count could not be read: say so rather than guess. */
+  countFailed?: boolean;
   publishedVersion: number | null;
   onDiscard: () => Promise<void>;
   onCancel: () => void;
 }
 
-export function DiscardDialog({ typeLabel, changes, publishedVersion, onDiscard, onCancel }: DiscardDialogProps) {
+export function DiscardDialog({ typeLabel, changes, countFailed = false, publishedVersion, onDiscard, onCancel }: DiscardDialogProps) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const noun = changes === 1 ? 'change' : 'changes';
+  const counting = changes === null && !countFailed;
   return (
-    <Dialog open modalType="alert">
+    <AppDialog open modalType="alert">
       <DialogSurface>
         <DialogBody>
           <DialogTitle>{`Discard the draft of ${typeLabel}?`}</DialogTitle>
           <DialogContent>
             <p>
-              You will lose {changes} unpublished {noun}. The draft goes back to {publishedVersion ? `version ${publishedVersion}` : 'an empty definition'}. Published versions and requests are not touched.
+              {counting ? 'Counting the unpublished changes…' : changes === null ? 'You will lose the unpublished changes in this draft.' : `You will lose ${changes} unpublished ${noun}.`} The draft goes back to {publishedVersion ? `version ${publishedVersion}` : 'an empty definition'}. Published versions and requests are not touched.
             </p>
             {failure ? (
               <div role="alert">
@@ -42,9 +46,9 @@ export function DiscardDialog({ typeLabel, changes, publishedVersion, onDiscard,
             </AppButton>
             <AppButton
               variant="danger"
-              disabledFocusable={busy}
+              disabledFocusable={busy || counting}
               onClick={
-                busy
+                busy || counting
                   ? undefined
                   : () => {
                       setBusy(true);
@@ -56,11 +60,11 @@ export function DiscardDialog({ typeLabel, changes, publishedVersion, onDiscard,
                     }
               }
             >
-              {`Discard ${changes} ${noun}`}
+              {changes === null ? 'Discard the draft' : `Discard ${changes} ${noun}`}
             </AppButton>
           </DialogActions>
         </DialogBody>
       </DialogSurface>
-    </Dialog>
+    </AppDialog>
   );
 }

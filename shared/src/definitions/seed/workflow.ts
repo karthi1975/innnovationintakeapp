@@ -155,7 +155,9 @@ export const TRANSITIONS: Transition[] = [
     from: ['moreInfo'],
     to: { previous: true },
     roles: ['submitter'],
-    requires: [{ viewComplete: INFO_RESPONSE_VIEW_ID }, { followUpsAnswered: true }],
+    // Round 1 stays editable while the request waits, so the reply also needs round 1 whole: a question the requester blanked or
+    // opened (a follow-up of one of their answers) must not go back to staff unanswered.
+    requires: [{ viewComplete: INFO_RESPONSE_VIEW_ID }, { viewComplete: ROUND1_VIEW_ID }, { followUpsAnswered: true }],
     reason: 'none',
     reasonVisibleToSubmitter: true,
     undoable: false,
@@ -223,7 +225,8 @@ export const TRANSITIONS: Transition[] = [
     from: ['domainReview'],
     to: 'governance',
     roles: ['ba', 'admin'],
-    requires: [{ allRoutedSignedOff: true }, { noOpenMisrouteFlags: true }],
+    // A domain whose routing is still undecided is not "routed", so it would never block governance by itself.
+    requires: [{ routingDetermined: true }, { allRoutedSignedOff: true }, { noOpenMisrouteFlags: true }],
     reason: 'none',
     reasonVisibleToSubmitter: true,
     undoable: false,
@@ -234,7 +237,7 @@ export const TRANSITIONS: Transition[] = [
     from: ['governance'],
     to: 'decided',
     roles: ['ba', 'admin'],
-    requires: [{ viewComplete: GOVERNANCE_VIEW_ID }, { allRoutedSignedOff: true }, { noOpenMisrouteFlags: true }],
+    requires: [{ viewComplete: GOVERNANCE_VIEW_ID }, { routingDetermined: true }, { allRoutedSignedOff: true }, { noOpenMisrouteFlags: true }],
     reason: 'none',
     reasonVisibleToSubmitter: true,
     undoable: false,

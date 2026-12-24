@@ -5,6 +5,7 @@
  */
 import type { AdminLintResponse, CreateTypeRequest, ExplainRequest, PublishRequest } from '@intake/shared/api/admin';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { adminService } from '../../services/adminService.ts';
 import { TYPES_QUERY_KEY } from './useTypes.ts';
 
@@ -29,14 +30,36 @@ export function useCreateType() {
   });
 }
 
-/** The draft of one type, or `draft: null` when none is open. */
+/**
+ * The draft of one type, or `draft: null` when none is open. A copy cached before this page opened (an earlier visit
+ * to the editor, then Version history and back) is never shown: the editor takes its starting definition once, so it
+ * waits for a read made since the page opened. The editor keeps the cache current as it saves.
+ */
 export function useAdminDraft(typeId: string | undefined, enabled = true) {
-  return useQuery({
+  const qc = useQueryClient();
+  const cachedAtOpen = useState(() => qc.getQueryState(ADMIN_DRAFT_KEY(typeId ?? ''))?.dataUpdatedAt)[0];
+  const query = useQuery({
     queryKey: ADMIN_DRAFT_KEY(typeId ?? ''),
     queryFn: () => adminService.getDraft(typeId ?? ''),
     enabled: enabled && typeId !== undefined && typeId !== '',
     staleTime: 0,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
+  });
+  if (cachedAtOpen !== undefined && query.dataUpdatedAt === cachedAtOpen && query.isFetching) {
+    return { ...query, data: undefined, isPending: true, isSuccess: false, isError: false, status: 'pending' } as unknown as typeof query;
+  }
+  return query;
+}
+
+/** What the server's draft differs by now, read fresh each time the Discard question is asked. */
+export function useDiscardCount(typeId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['admin', 'discard-count', typeId] as const,
+    queryFn: () => adminService.diff(typeId),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
   });
 }
 

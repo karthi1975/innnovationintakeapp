@@ -4,7 +4,7 @@
 import type { RequestAiJobResponse } from '@intake/shared/api/ai';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
-import { doorDraftSource, doorDraftTargets } from '../../ai/tasks/doorDraft.ts';
+import { doorDraftAnswersSection, doorDraftSource, doorDraftTargets } from '../../ai/tasks/doorDraft.ts';
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
 import { projectForSubmitter } from '@intake/shared/policy/index';
 import { committedAnswers } from '../doors/committed.ts';
@@ -41,10 +41,11 @@ export async function requestDoorDraft(deps: DoorDraftContextDeps, actor: AuthCo
   // What the draft is made from is what the person asking may read: staff ask over everything committed; the owner over
   // what their own view of the request shows (not, for one, a governance answer staff committed before the decision).
   const committed = audienceFor(actor, ws) === 'submitter' ? ownerReadable(scope, actor) : committedAnswers(def, ws, scope.state.answers);
+  const answers = doorDraftAnswersSection(def, committed);
   const source = doorDraftSource(def, committed);
   if (source === '') throw invalid('There is nothing to draft from yet.', { requirementId: ['Answer some of the request questions first, then ask for a draft.'] });
 
   // Retrieval or direct inference (ADR-A4), decided here by a rule in code and recorded on the job. A retrieval failure never stops the draft.
   const context = await chooseDoorDraftContext(deps, actor, scope, config, r.domain, options);
-  return startAiJob(deps, actor, ws.id, 'doorDraft', r.domain, source, context);
+  return startAiJob(deps, actor, ws.id, 'doorDraft', r.domain, source, context, answers.lines.map((l) => ({ label: l.label, text: l.text })));
 }

@@ -40,6 +40,19 @@ describe('the submitter reads what the IT domains said and what was decided', ()
     expect(within(section).getByText('March 31, 2026')).toBeInTheDocument();
   });
 
+  it('R4 (D-10): after the decision the sign-off and its comment stay on the page', async () => {
+    // The server keeps a review the decision closed when its domain is still routed (a removed domain's is dropped); this page just shows what it is sent.
+    // The server side of this is tested in backend/test/review/requesterAfterDecision.test.ts, because this fake serves the list as given.
+    fake.add({
+      id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews,
+      decision: { 'gov.body': 'dec', 'gov.decision': 'approved', 'gov.date': '2026-03-31' },
+    });
+    renderApp('/submissions/a1');
+    await screen.findByRole('heading', { name: 'The decision' });
+    expect(screen.getByText('“The vendor review is attached and complete.”')).toBeInTheDocument();
+    expect(screen.getByText(/Signed off on 2 December/)).toBeInTheDocument();
+  });
+
   it.each([
     ['approved', 'Approved'],
     ['declined', 'Declined'],

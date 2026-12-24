@@ -1,0 +1,293 @@
+/** The editor's list of unsaved edits: replayed in order, replaced by newer edits of the same item, never lost silently. */
+import type { DraftView } from '@intake/shared/api/admin';
+import type { Question } from '@intake/shared/definitions/types';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AxiosError } from 'axios';
+import { api } from '../../services/api.ts';
+import { adminService } from '../../services/adminService.ts';
+import { FakeAdminApi } from '../../test/fakeAdminApi.ts';
+import { useDraftEditor } from './useDraftEditor.ts';
+
+let fake: FakeAdminApi;
+beforeEach(() => {
+  fake = new FakeAdminApi();
+  fake.install();
+  fake.openDraft('innovation');
+});
+afterEach(() => fake.uninstall());
+
+async function open() {
+  const initial: DraftView = (await adminService.getDraft('innovation')).draft!;
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return renderHook(() => useDraftEditor('innovation', initial, 'Ada Park'), { wrapper });
+}
+const label = (id: string, label: string) => ({ op: 'update', collection: 'question', id, set: { label } }) as const;
+const labelOf = (id: string): string | undefined => fake.draftOf().definition.questions.find((q) => q.id === id)?.label;
+const idle = () => new Promise((r) => setTimeout(r, 50));
+
+describe('unsaved edits', () => {
+  it('two failed edits are both replayed by Try again, and the line stays Not saved until then', async () => {
+    const { result } = await open();
+    fake.failEdits = 2;
+    await act(async () => { await result.current.send(label('q.size', 'A')); await result.current.send(label('q.cost', 'B')); });
+    expect(result.current.status).toEqual({ kind: 'failed' });
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.status?.kind).toBe('saved'));
+    expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['A', 'B']);
+  });
+
+  it('a newer saved edit of the same item is not put back by Try again', async () => {
+    const { result } = await open();
+    fake.failEdits = 1;
+    await act(async () => { await result.current.send(label('q.size', 'OLD')); });
+    expect(result.current.status).toEqual({ kind: 'failed' });
+    await act(async () => { await result.current.send(label('q.size', 'NEW')); });
+    expect(labelOf('q.size')).toBe('NEW');
+    expect(result.current.status?.kind).toBe('saved');
+    act(() => result.current.retry());
+    await idle();
+    expect(labelOf('q.size')).toBe('NEW');
+  });
+
+  it('a rename made while the add was failing is kept: the add goes out with the new name', async () => {
+    const { result } = await open();
+    const base = fake.draftOf().definition.questions.find((q) => q.id === 'q.size') as Question;
+    fake.failEdits = 1;
+    await act(async () => {
+      void result.current.send({ op: 'add', collection: 'question', item: { ...base, id: 'q.new', label: 'Old name' } });
+      await result.current.send(label('q.new', 'New name'));
+    });
+    await waitFor(() => expect(labelOf('q.new')).toBe('New name'));
+    expect(result.current.status?.kind).toBe('saved');
+    expect(result.current.problem).toBeNull();
+  });
+
+  it('an edit that cannot be replayed on Try again is named and kept, and the line does not claim Saved', async () => {
+    const { result } = await open();
+    const base = fake.draftOf().definition.questions.find((q) => q.id === 'q.size') as Question;
+    fake.failEdits = 2;
+    await act(async () => {
+      await result.current.send({ op: 'add', collection: 'question', item: { ...base, id: 'q.new', label: 'Mine' } });
+      await result.current.send(label('q.cost', 'B'));
+    });
+    fake.otherAdminEdit({ op: 'add', collection: 'question', item: { ...base, id: 'q.new', label: 'Theirs' } });
+    act(() => result.current.retry());
+    await waitFor(() => expect(labelOf('q.cost')).toBe('B'));
+    await waitFor(() => expect(result.current.conflict?.message).toMatch(/changed .* while you were working|no longer applies/));
+    expect(result.current.status?.kind).not.toBe('saved');
+    expect(result.current.status?.kind).not.toBe('failed');
+    expect(labelOf('q.new')).toBe('Theirs');
+  });
+
+  it('every conflict is kept: they show one after the other', async () => {
+    const { result } = await open();
+    fake.otherAdminEdit(label('q.size', 'Theirs 1'));
+    fake.otherAdminEdit(label('q.cost', 'Theirs 2'));
+    await act(async () => { await result.current.send({ ...label('q.size', 'M1') }); await result.current.send(label('q.cost', 'M2')); });
+    expect(result.current.conflictsWaiting).toBe(2);
+    const first = result.current.conflict?.entity;
+    act(() => result.current.dismissConflict());
+    expect(result.current.conflictsWaiting).toBe(1);
+    expect(result.current.conflict?.entity).not.toBe(first);
+  });
+
+  describe('with a conflict on one item and a failed edit on another', () => {
+    async function setup() {
+      const hook = await open();
+      fake.failEdits = 1;
+      await act(async () => { await hook.result.current.send(label('q.cost', 'Cost mine')); });
+      fake.otherAdminEdit(label('q.size', 'Theirs'));
+      await act(async () => { await hook.result.current.send(label('q.size', 'Size mine')); });
+      expect(hook.result.current.conflict).not.toBeNull();
+      expect(hook.result.current.status).toEqual({ kind: 'failed' });
+      return hook;
+    }
+    it('See theirs keeps the failed edit of the other item', async () => {
+      const { result } = await setup();
+      await act(async () => { await result.current.seeTheirs(); });
+      expect(result.current.status).toEqual({ kind: 'failed' });
+      act(() => result.current.retry());
+      await waitFor(() => expect(labelOf('q.cost')).toBe('Cost mine'));
+      expect(labelOf('q.size')).toBe('Theirs');
+    });
+    it('Reapply mine saves mine and keeps the failed edit of the other item', async () => {
+      const { result } = await setup();
+      await act(async () => { await result.current.reapplyMine(); });
+      expect(labelOf('q.size')).toBe('Size mine');
+      expect(result.current.status).toEqual({ kind: 'failed' });
+    });
+    it('Discard (adopt) clears the failed edit and the conflict', async () => {
+      const { result } = await setup();
+      const server = (await adminService.getDraft('innovation')).draft!;
+      act(() => result.current.adopt(server));
+      expect(result.current.status).toBeNull();
+      expect(result.current.conflict).toBeNull();
+      act(() => result.current.retry());
+      await idle();
+      expect(labelOf('q.cost')).not.toBe('Cost mine');
+    });
+  });
+
+  describe('replay is safe against races and other administrators', () => {
+    /** Wrap the fake: `hook` may delay or fail a request; it returns a promise to answer in its place, or undefined to pass through. */
+    function wrap(hook: (c: { url?: string; method?: string }, real: (c: never) => Promise<unknown>) => Promise<unknown> | undefined): void {
+      const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
+      api.defaults.adapter = ((c: { url?: string; method?: string }) => hook(c, real) ?? real(c as never)) as never;
+    }
+    const isEdit = (c: { url?: string }) => /draft\/edits$/.test(c.url ?? '');
+    const isDraftRead = (c: { url?: string; method?: string }) => c.method === 'get' && /draft$/.test(c.url ?? '');
+
+    it('an edit of the same item made while Try again is reading is not overwritten by the older one', async () => {
+      const { result } = await open();
+      fake.failEdits = 1;
+      await act(async () => { await result.current.send(label('q.size', 'OLD')); });
+      wrap((c, real) => (isDraftRead(c) ? new Promise((r) => setTimeout(r, 150)).then(() => real(c as never)) : undefined));
+      act(() => result.current.retry());
+      await act(async () => { await result.current.send(label('q.size', 'NEW')); });
+      await idle();
+      await new Promise((r) => setTimeout(r, 300));
+      expect(labelOf('q.size')).toBe('NEW');
+    });
+
+    it('Try again does not overwrite another administrator\'s change to the same item: it becomes a conflict', async () => {
+      const { result } = await open();
+      fake.failEdits = 1;
+      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      fake.otherAdminEdit(label('q.size', 'Theirs'));
+      act(() => result.current.retry());
+      await waitFor(() => expect(result.current.conflict?.entity).toBe('question:q.size'));
+      expect(labelOf('q.size')).toBe('Theirs');
+      expect(result.current.status?.kind).not.toBe('failed');
+    });
+
+    it('a newer edit folded into a failed one keeps the older base, so their change in between is a conflict', async () => {
+      const { result } = await open();
+      fake.failEdits = 1;
+      await act(async () => { await result.current.send(label('q.size', 'OLD')); });
+      fake.otherAdminEdit(label('q.size', 'Theirs'));
+      await act(async () => { await result.current.send(label('q.cost', 'Moves the revision on')); });
+      await act(async () => { await result.current.send(label('q.size', 'NEW')); });
+      expect(result.current.conflict).not.toBeNull();
+      expect(labelOf('q.size')).toBe('Theirs');
+    });
+
+    it('Reapply mine uses the newest base: it is the person\'s choice', async () => {
+      const { result } = await open();
+      fake.otherAdminEdit(label('q.size', 'Theirs'));
+      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      expect(result.current.conflict).not.toBeNull();
+      await act(async () => { await result.current.reapplyMine(); });
+      expect(labelOf('q.size')).toBe('Mine');
+    });
+
+    it('a lost reply: the edit was saved, so Try again drops it instead of sending it twice', async () => {
+      const { result } = await open();
+      let lost = true;
+      wrap((c, real) => {
+        if (lost && isEdit(c)) {
+          lost = false;
+          return real(c as never).then(() => { throw new AxiosError('Network Error', 'ERR_NETWORK', c as never); });
+        }
+        return undefined;
+      });
+      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      expect(result.current.status).toEqual({ kind: 'failed' });
+      const sent = fake.edits().length;
+      act(() => result.current.retry());
+      await waitFor(() => expect(result.current.status?.kind).not.toBe('failed'));
+      await idle();
+      expect(fake.edits().length).toBe(sent);
+      expect(labelOf('q.size')).toBe('Mine');
+    });
+
+    it('a 401 (sign-in ended) keeps the edit for Try again after signing in', async () => {
+      const { result } = await open();
+      let once = true;
+      wrap((c) => {
+        if (once && isEdit(c)) {
+          once = false;
+          return Promise.reject(new AxiosError('Unauthorized', '401', c as never, {}, { data: { error: { code: 'UNAUTHENTICATED', message: 'Sign in again.' } }, status: 401, statusText: '', headers: {}, config: c as never }));
+        }
+        return undefined;
+      });
+      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      expect(result.current.status).toEqual({ kind: 'failed' });
+      expect(result.current.problem).toBeNull();
+      act(() => result.current.retry());
+      await waitFor(() => expect(labelOf('q.size')).toBe('Mine'));
+    });
+
+    it('R6: a draft read that comes back older than a save made meanwhile is not put back on screen', async () => {
+      const { result } = await open();
+      fake.failEdits = 1;
+      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      fake.otherAdminEdit(label('q.size', 'Theirs'));
+      wrap((c, real) => (isDraftRead(c) ? real(c as never).then(async (r) => { await new Promise((x) => setTimeout(x, 150)); return r; }) : undefined));
+      act(() => result.current.retry());
+      await new Promise((r) => setTimeout(r, 40));
+      await act(async () => { await result.current.send(label('q.cost', 'Saved meanwhile')); });
+      await new Promise((r) => setTimeout(r, 400));
+      expect(result.current.definition.questions.find((q) => q.id === 'q.cost')?.label).toBe('Saved meanwhile');
+      expect(result.current.revision).toBe(fake.draftOf().revision);
+      await act(async () => { await result.current.send(label('q.cost', 'Next')); });
+      expect(result.current.conflict?.entity).toBe('question:q.size'); // theirs, from the retry; nothing about the cost
+      expect(labelOf('q.cost')).toBe('Next');
+    });
+
+    it('R7: your own newer edit of the item (another window) with different values is a conflict to choose', async () => {
+      const { result } = await open();
+      fake.failEdits = 1;
+      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      fake.otherAdminEdit(label('q.size', 'From the other window'), 'Ada Park');
+      act(() => result.current.retry());
+      await waitFor(() => expect(result.current.conflict?.entity).toBe('question:q.size'));
+      expect(result.current.conflict?.message).toMatch(/You changed .* again/);
+      expect(labelOf('q.size')).toBe('From the other window');
+    });
+
+    it('R8: a second quick edit keeps what its own item looked like when it was made, if the first reply shows someone else changed it', async () => {
+      const { result } = await open();
+      fake.otherAdminEdit(label('q.size', 'Theirs'));
+      await act(async () => {
+        void result.current.send(label('q.cost', 'Cost first'));
+        await result.current.send(label('q.size', 'Mine'));
+      });
+      expect(labelOf('q.size')).toBe('Theirs');
+      expect(result.current.conflict?.entity).toBe('question:q.size');
+    });
+
+    it('R12: a removal whose reply was lost is recognised as done, not reported as not applying', async () => {
+      const { result } = await open();
+      let lost = true;
+      wrap((c, real) => {
+        if (lost && isEdit(c)) {
+          lost = false;
+          return real(c as never).then(() => { throw new AxiosError('Network Error', 'ERR_NETWORK', c as never); });
+        }
+        return undefined;
+      });
+      await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' }); });
+      expect(labelOf('q.size')).toBeUndefined();
+      expect(result.current.status).toEqual({ kind: 'failed' });
+      act(() => result.current.retry());
+      await new Promise((r) => setTimeout(r, 300));
+      expect(result.current.conflict).toBeNull();
+      expect(result.current.status).toBeNull();
+    });
+
+    it('R12: Reapply mine says so when the read fails, and keeps the change waiting', async () => {
+      const { result } = await open();
+      fake.otherAdminEdit(label('q.size', 'Theirs'));
+      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      expect(result.current.conflict).not.toBeNull();
+      wrap((c) => (isDraftRead(c) ? Promise.reject(new AxiosError('Network Error', 'ERR_NETWORK', c as never)) : undefined));
+      await act(async () => { await result.current.reapplyMine(); });
+      expect(result.current.problem).toMatch(/could not read the latest draft/);
+      expect(result.current.conflict).not.toBeNull();
+    });
+  });
+});

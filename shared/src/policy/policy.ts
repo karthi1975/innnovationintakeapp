@@ -2,6 +2,7 @@
 // Wrong role => UNAUTHENTICATED (401) or FORBIDDEN (403). Right role but wrong stage or missing data =>
 // a 409 code with reasons (WRONG_STAGE, REQUIREMENT_UNMET, REASON_REQUIRED), the same codes evaluateTransition uses.
 import type { Definition, DomainId } from '../definitions/types.ts';
+import { isRemovedReview } from '../engine/workflow/removed.ts';
 import { actorMayRun } from '../engine/workflow/roles.ts';
 import type { AuthContext } from '../ports/models.ts';
 import type { PolicyAction } from './matrix.ts';
@@ -19,14 +20,7 @@ export interface PolicySubmission {
   routing?: { results: readonly { domain: DomainId; final: boolean | null }[] } | undefined;
 }
 
-/**
- * A review closed because its domain left the routing (a resolved misroute flag) is removed: its reviewer no longer
- * reads or acts on the request. A review closed by the decision is not (the domain stays routed).
- */
-export function isRemovedReview(sub: Pick<PolicySubmission, 'routing'>, review: { domain: DomainId; closedAt?: string | undefined }): boolean {
-  if (review.closedAt === undefined) return false;
-  return !(sub.routing?.results ?? []).some((r) => r.domain === review.domain && r.final === true);
-}
+export { isRemovedReview };
 
 export interface PolicyContext {
   def?: Pick<Definition, 'workflow'>;

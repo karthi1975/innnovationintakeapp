@@ -219,11 +219,15 @@ export async function applyDomainAdds(
   const opensReview = def.workflow.stages.find((s) => s.id === ws.stage)?.signOffOpen === true;
   if (opensReview) {
     const wasConfirmed = def.workflow.routingConfirmation !== 'none' && confirmationState(def, ws).state === 'confirmed';
+    // Access is judged from the stored routing, so reviews open exactly for the domains this write publishes as routed. An override of another
+    // domain that nobody confirmed is not published here (D-24), so it gets no review yet: its reviewer would be refused until it is.
+    const results = wasConfirmed ? after.results : publishAfterConfirmedChange(def, next, domains);
+    const publishedRouted = results.filter((r) => r.final === true).map((r) => r.domain);
     next = {
       ...next,
       // A confirmed routing publishes its whole result; otherwise only the added domains and the count's consequence (Project Management).
-      routing: { ...(ws.routing?.checkKept ? { checkKept: ws.routing.checkKept } : {}), results: wasConfirmed ? after.results : publishAfterConfirmedChange(def, next, domains), computedAt: now },
-      domainReviews: reviewsAfterAdd(next, after.routedDomains, now),
+      routing: { ...(ws.routing?.checkKept ? { checkKept: ws.routing.checkKept } : {}), results, computedAt: now },
+      domainReviews: reviewsAfterAdd(next, publishedRouted, now),
       ...(wasConfirmed ? { extra: { ...next.extra, routingConfirmation: buildConfirmation(def, next, confirmedBy.by, confirmedBy.at) } } : {}),
     };
   }

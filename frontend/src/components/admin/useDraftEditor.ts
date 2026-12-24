@@ -7,9 +7,11 @@
  * merged in silently, with one polite notice.
  */
 import type { AdminLintResponse, DraftView } from '@intake/shared/api/admin';
-import { applyEdit, describeEntityKey, entityKeyOf, type DefinitionEdit } from '@intake/shared/definitions/edits';
+import { applyEdit, describeEntityKey, entityKeyOf, ID_FIELD, type DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { Definition } from '@intake/shared/definitions/types';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
+import { ADMIN_DRAFT_KEY } from '../../hooks/queries/useAdmin.ts';
 import { adminService } from '../../services/adminService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import type { SaveStatus } from '../layout/index.ts';
@@ -33,6 +35,8 @@ export interface DraftEditor {
   /** The server's last checks (it answers with them after each edit). */
   serverLint: AdminLintResponse | null;
   conflict: EditConflict | null;
+  /** How many conflicts wait for a choice, the one shown included. */
+  conflictsWaiting: number;
   /** One polite line about changes made by someone else that are now in view. */
   notice: string | null;
   /** Why the last edit was refused, in words (nothing was saved). */
@@ -53,38 +57,154 @@ export interface DraftEditor {
 
 const clock = (): string => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
+/**
+ * An edit the server has not kept. `failed`: it could not be reached, so "Try again" replays it. `conflict`: someone
+ * else changed the item, or it no longer applies; it waits for the person to choose. Kept in the order the edits
+ * were made, until it is saved, replaced by a newer edit of the same item, or the person lets it go.
+ */
+interface Held {
+  seq: number;
+  edit: DefinitionEdit;
+  /** What the person saw of this item when making the edit: a newer change by someone else is a conflict. */
+  base: number;
+  kind: 'failed' | 'conflict';
+  message?: string;
+  currentRevision?: number | undefined;
+  theirsShown?: boolean;
+}
+
+type Loose = Record<string, unknown>;
+
+/** One edit that does what `older` then `newer` do to the same item, or null when they cannot be folded together. */
+function mergeEdits(older: DefinitionEdit, newer: DefinitionEdit): DefinitionEdit | null {
+  if (newer.op !== 'update') return null;
+  const drop = (o: Loose, keys: readonly string[] | undefined): Loose => {
+    const copy = { ...o };
+    for (const k of keys ?? []) delete copy[k];
+    return copy;
+  };
+  if (older.op === 'update' && older.collection === newer.collection && older.id === newer.id) {
+    const set = drop({ ...(older.set as Loose | undefined), ...(newer.set as Loose | undefined) }, newer.clear);
+    const clear = [...new Set([...(older.clear ?? []).filter((k) => !(k in ((newer.set as Loose | undefined) ?? {}))), ...(newer.clear ?? [])])];
+    return { ...newer, set, ...(clear.length > 0 ? { clear } : { clear: undefined }) } as DefinitionEdit;
+  }
+  if (older.op === 'add' && older.collection === newer.collection && String((older.item as unknown as Loose)[ID_FIELD[older.collection]]) === newer.id) {
+    const item = drop({ ...(older.item as unknown as Loose), ...(newer.set as Loose | undefined) }, newer.clear);
+    return { ...older, item } as unknown as DefinitionEdit;
+  }
+  return null;
+}
+
 export function useDraftEditor(typeId: string, initial: DraftView, self: string | undefined): DraftEditor {
   const [definition, setDefinition] = useState<Definition>(initial.definition);
   const [revision, setRevisionState] = useState(initial.revision);
   const [entityRevs, setEntityRevs] = useState(initial.entityRevs);
   const [status, setStatus] = useState<SaveStatus | null>(null);
   const [serverLint, setServerLint] = useState<AdminLintResponse | null>(null);
-  const [conflict, setConflict] = useState<EditConflict | null>(null);
+  const [heldList, setHeldList] = useState<Held[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [lastEdited, setLastEdited] = useState<string | null>(null);
-  const [failed, setFailed] = useState<DefinitionEdit | null>(null);
+  const qc = useQueryClient();
 
   const local = useRef<Definition>(initial.definition);
   const confirmed = useRef<Definition>(initial.definition);
   const rev = useRef(initial.revision);
   const pending = useRef(0);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const held = useRef<Held[]>([]);
+  const entityRevsRef = useRef(initial.entityRevs);
+  const retrying = useRef(false);
+  const seqCounter = useRef(0);
 
-  const adopt = useCallback((draft: DraftView): void => {
-    local.current = draft.definition;
-    confirmed.current = draft.definition;
-    rev.current = draft.revision;
-    setDefinition(draft.definition);
-    setRevisionState(draft.revision);
-    setEntityRevs(draft.entityRevs);
+  const commit = useCallback((list: Held[]): void => {
+    held.current = [...list].sort((x, y) => x.seq - y.seq);
+    setHeldList(held.current);
   }, []);
 
+  /** The save line comes from what is left: a failed edit means "Not saved", whatever else was saved since. */
+  const refresh = useCallback((savedAt?: string): void => {
+    if (held.current.some((h) => h.kind === 'failed')) setStatus({ kind: 'failed' });
+    else if (savedAt !== undefined && held.current.length === 0) setStatus({ kind: 'saved', at: savedAt });
+    else if (pending.current > 0) setStatus({ kind: 'saving' });
+    else setStatus(null);
+  }, []);
+
+  const keepCache = useCallback(
+    (draft: DraftView): void => {
+      qc.setQueryData(ADMIN_DRAFT_KEY(typeId), { typeId, draft });
+    },
+    [qc, typeId],
+  );
+
+  /** Take the server's draft as it is, keeping the unsaved edits (they are replayed onto it). */
+  const take = useCallback(
+    (draft: DraftView): void => {
+      // An older read that arrives after a newer save must never be put back on screen.
+      if (draft.revision < rev.current) return;
+      keepCache(draft);
+      local.current = draft.definition;
+      confirmed.current = draft.definition;
+      rev.current = draft.revision;
+      setDefinition(draft.definition);
+      setRevisionState(draft.revision);
+      setEntityRevs(draft.entityRevs);
+      entityRevsRef.current = draft.entityRevs;
+    },
+    [keepCache],
+  );
+
+  /** Replace everything with the server's draft (publish, discard, reload): the unsaved edits belonged to the old one. */
+  const adopt = useCallback(
+    (draft: DraftView): void => {
+      take(draft);
+      commit([]);
+      refresh();
+    },
+    [take, commit, refresh],
+  );
+
+  const isMine = useCallback((by: string): boolean => self === undefined || by === self, [self]);
+
   const post = useCallback(
-    async (edit: DefinitionEdit): Promise<boolean> => {
-      const base = rev.current;
+    async (first: DefinitionEdit, firstSeq: number, seenAtStart: number, forcedBase?: number): Promise<boolean> => {
+      let edit = first;
+      let seq = firstSeq;
+      let seen = seenAtStart;
+      // An earlier failed edit of the same item is replaced by this newer one, folded together so nothing is lost.
+      const key = entityKeyOf(edit);
+      const same = held.current.filter((h) => h.kind === 'failed' && h.seq < firstSeq && entityKeyOf(h.edit) === key);
+      let blocked = false;
+      if (same.length > 0) {
+        let acc: DefinitionEdit | null = same[0]!.edit;
+        for (const h of same.slice(1)) acc = acc ? mergeEdits(acc, h.edit) : null;
+        acc = acc ? mergeEdits(acc, edit) : null;
+        if (acc) {
+          edit = acc;
+          seq = same[0]!.seq;
+          // Folded into an older edit: it keeps what the person saw then.
+          seen = Math.min(seen, ...same.map((h) => h.base));
+          commit(held.current.filter((h) => !same.includes(h)));
+        } else {
+          blocked = true;
+        }
+      }
+      // One rule: an edit is judged against the item as the person saw it. Only a change by someone else after that
+      // keeps the old base; the person's own saves of the item are theirs to build on.
+      const cur = entityRevsRef.current[key];
+      const othersChanged = cur !== undefined && cur.rev > seen && !isMine(cur.by);
+      const sentBase = forcedBase ?? (othersChanged ? seen : rev.current);
+      const fail = (kind: 'failed' | 'conflict', extra: Partial<Held>): false => {
+        pending.current -= 1;
+        local.current = confirmed.current;
+        setDefinition(confirmed.current);
+        commit([...held.current, { seq, edit, base: seen, kind, ...extra }]);
+        refresh();
+        return false;
+      };
+      if (blocked) return fail('failed', {});
       try {
-        const res = await adminService.edit(typeId, { baseRevision: base, edit });
+        const res = await adminService.edit(typeId, { baseRevision: sentBase, edit });
         rev.current = res.draft.revision;
         confirmed.current = res.draft.definition;
         pending.current -= 1;
@@ -94,75 +214,165 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         }
         setRevisionState(res.draft.revision);
         setEntityRevs(res.draft.entityRevs);
+        entityRevsRef.current = res.draft.entityRevs;
         setServerLint(res.lint);
-        setFailed(null);
-        setStatus({ kind: 'saved', at: clock() });
-        const others = Object.entries(res.draft.entityRevs).filter(([key, r]) => key !== res.entity && r.rev > base && r.by !== (self ?? res.draft.updatedBy));
+        keepCache(res.draft);
+        refresh(clock());
+        const others = Object.entries(res.draft.entityRevs).filter(([k, r]) => k !== res.entity && r.rev > sentBase && r.by !== (self ?? res.draft.updatedBy));
         if (others.length > 0) {
           const who = [...new Set(others.map(([, r]) => r.by))].join(' and ');
           setNotice(`${who} also changed ${others.length === 1 ? 'another item' : `${others.length} other items`} while you were working. ${others.length === 1 ? 'It is' : 'They are'} included now.`);
         }
         return true;
       } catch (error) {
-        pending.current -= 1;
         const f = toApiFailure(error);
-        local.current = confirmed.current;
-        setDefinition(confirmed.current);
         if (f.status === 409 && f.error?.entity !== undefined) {
-          setConflict({ entity: f.error.entity, message: f.message, currentRevision: f.error.currentVersion, mine: edit, theirsShown: false });
-          setStatus(null);
-        } else if (f.status !== undefined && f.status < 500 && f.status !== 429 && f.status !== 408) {
-          setProblem(`Not saved. ${f.message}`);
-          setStatus(null);
-        } else {
-          setFailed(edit);
-          setStatus({ kind: 'failed' });
+          return fail('conflict', { message: f.message, currentRevision: f.error.currentVersion, theirsShown: false });
         }
-        return false;
+        if (f.status !== undefined && f.status < 500 && f.status !== 429 && f.status !== 408 && f.status !== 401) {
+          fail('failed', {});
+          // The server refused it: it will never be accepted as it is, so it is told, not kept for a retry.
+          commit(held.current.filter((h) => !(h.seq === seq && h.edit === edit)));
+          setProblem(`Not saved. ${f.message}`);
+          refresh();
+          return false;
+        }
+        return fail('failed', {});
       }
     },
-    [typeId, self],
+    [typeId, self, keepCache, commit, refresh, isMine],
   );
 
   const send = useCallback(
-    (edit: DefinitionEdit): Promise<boolean> => {
+    (edit: DefinitionEdit, opts: { replay?: boolean; seq?: number; seen?: number; base?: number } = {}): Promise<boolean> => {
+      const replay = opts.replay === true;
       const next = applyEdit(local.current, edit);
       if (!next.ok) {
-        setProblem(`Not saved. ${next.message}`);
+        if (replay) {
+          commit([...held.current, { seq: opts.seq ?? ++seqCounter.current, edit, base: opts.seen ?? rev.current, kind: 'conflict', message: `That change to ${describeEntityKey(entityKeyOf(edit))} no longer applies: ${next.message}`, theirsShown: false }]);
+          refresh();
+        } else {
+          setProblem(`Not saved. ${next.message}`);
+        }
         return Promise.resolve(false);
       }
       setProblem(null);
-      setConflict((c) => (c && c.entity === entityKeyOf(edit) ? null : c));
+      if (!replay) commit(held.current.filter((h) => !(h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(edit))));
       local.current = next.definition;
       setDefinition(next.definition);
       setLastEdited(next.entity);
-      setStatus({ kind: 'saving' });
+      setStatus(held.current.some((h) => h.kind === 'failed') ? { kind: 'failed' } : { kind: 'saving' });
       pending.current += 1;
-      const run = chain.current.then(() => post(edit));
+      const seq = opts.seq ?? ++seqCounter.current;
+      const seen = opts.seen ?? entityRevsRef.current[entityKeyOf(edit)]?.rev ?? rev.current;
+      const run = chain.current.then(() => post(edit, seq, seen, opts.base));
       chain.current = run;
       return run;
     },
-    [post],
+    [post, commit, refresh],
   );
 
-  const retry = useCallback((): void => {
-    if (failed) void send(failed);
-  }, [failed, send]);
+  /** Read the newest draft, unless saves are on their way (then the copy in hand is the newest we know). */
+  const freshen = useCallback(async (): Promise<void> => {
+    await chain.current;
+    const res = await adminService.getDraft(typeId);
+    if (res.draft && pending.current === 0) take(res.draft);
+  }, [typeId, take]);
+
+  const retry = useCallback(async (): Promise<void> => {
+    if (retrying.current) return;
+    const order = held.current.filter((h) => h.kind === 'failed').map((h) => h.seq);
+    if (order.length === 0) return;
+    retrying.current = true;
+    try {
+      // The failed edits stay in the list while the newest draft is read, so a newer edit of the same item made
+      // meanwhile still folds them in.
+      setStatus({ kind: 'saving' });
+      try {
+        await freshen();
+      } catch {
+        refresh(); // Still cannot reach it: nothing changed.
+        return;
+      }
+      let sentAny = false;
+      for (const seq of order) {
+        const h = held.current.find((x) => x.seq === seq && x.kind === 'failed');
+        if (!h) continue; // saved, folded into a newer edit, or discarded since
+        const key = entityKeyOf(h.edit);
+        const cur = entityRevsRef.current[key];
+        const rest = held.current.filter((x) => x !== h);
+        const again = applyEdit(confirmed.current, h.edit);
+        // Already as the edit wants it, though the reply never came: nothing to send.
+        const done = (again.ok && JSON.stringify(again.definition) === JSON.stringify(confirmed.current)) || (!again.ok && again.code === 'DUPLICATE' && h.edit.op === 'add') || (!again.ok && again.code === 'NOT_FOUND' && h.edit.op === 'remove');
+        if (cur && cur.rev > h.base) {
+          // The item is newer than the one the person saw. Only if it already holds this very edit was it saved.
+          if (done && isMine(cur.by)) {
+            commit(rest);
+            continue;
+          }
+          const message = isMine(cur.by)
+            ? `You changed ${describeEntityKey(key)} again (perhaps in another window) while this change was waiting. Your change was not saved.`
+            : `${cur.by} changed ${describeEntityKey(key)} while you were working. Your change was not saved.`;
+          commit([...rest, { ...h, kind: 'conflict', message, theirsShown: false }]);
+          continue;
+        }
+        if (done && h.edit.op === 'remove') {
+          commit(rest);
+          setNotice(`${describeEntityKey(key)} was already removed.`);
+          continue;
+        }
+        commit(rest);
+        sentAny = true;
+        await send(h.edit, { replay: true, seq: h.seq, seen: h.base });
+      }
+      if (!sentAny) refresh();
+    } finally {
+      retrying.current = false;
+    }
+  }, [commit, freshen, send, refresh, isMine]);
+
+  const first = heldList.find((h) => h.kind === 'conflict');
 
   const seeTheirs = useCallback(async (): Promise<void> => {
-    const res = await adminService.getDraft(typeId);
-    if (res.draft) adopt(res.draft);
-    setConflict((c) => (c ? { ...c, theirsShown: true } : c));
-  }, [typeId, adopt]);
+    const target = held.current.find((h) => h.kind === 'conflict');
+    if (!target) return;
+    let res;
+    try {
+      res = await adminService.getDraft(typeId);
+    } catch {
+      setProblem('We could not read their version just now. Your change is still waiting: try again.');
+      return;
+    }
+    if (res.draft) take(res.draft);
+    // A new edit of an item folds its failed ones in, and clears its conflict: the two never wait together.
+    commit(held.current.map((h) => (h === target ? { ...h, theirsShown: true } : h)));
+    refresh();
+  }, [typeId, take, commit, refresh]);
 
   const reapplyMine = useCallback(async (): Promise<void> => {
-    if (!conflict) return;
-    const res = await adminService.getDraft(typeId);
-    if (res.draft) adopt(res.draft);
-    const mine = conflict.mine;
-    setConflict(null);
-    await send(mine);
-  }, [conflict, typeId, adopt, send]);
+    const target = held.current.find((h) => h.kind === 'conflict');
+    if (!target) return;
+    let res;
+    try {
+      res = await adminService.getDraft(typeId);
+    } catch {
+      setProblem('We could not read the latest draft just now, so your change was not sent. It is still waiting: try again.');
+      return;
+    }
+    if (res.draft && pending.current === 0) take(res.draft);
+    commit(held.current.filter((h) => h !== target));
+    await send(target.edit, { replay: true, seq: target.seq, seen: rev.current, base: rev.current });
+  }, [typeId, take, commit, send]);
+
+  const dismissConflict = useCallback((): void => {
+    const target = held.current.find((h) => h.kind === 'conflict');
+    if (target) commit(held.current.filter((h) => h !== target));
+    refresh();
+  }, [commit, refresh]);
+
+  const conflict: EditConflict | null = first
+    ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, theirsShown: first.theirsShown === true }
+    : null;
 
   return {
     definition,
@@ -175,10 +385,11 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     problem,
     lastEdited,
     send,
-    retry,
+    retry: () => void retry(),
     seeTheirs,
     reapplyMine,
-    dismissConflict: () => setConflict(null),
+    conflictsWaiting: heldList.filter((h) => h.kind === 'conflict').length,
+    dismissConflict,
     dismissNotice: () => setNotice(null),
     adopt,
     setLintFromServer: setServerLint,

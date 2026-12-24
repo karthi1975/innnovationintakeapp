@@ -113,7 +113,12 @@ export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts & { aiS
   // "Mark answered" (commit) publishes what the BA already saved privately, even when no value differs (B1).
   const pendingToPublish = !owner && input.commit === true ? [...new Set([...view.questionIds, ...incoming.map(([q]) => q)])].filter((q) => ws.answerMeta?.[q]?.pendingPublish === true) : [];
   const facts = await loadSponsorFacts(sponsorDepsOf(deps), def);
-  if (changed.length === 0 && pendingToPublish.length === 0) return { version: ws.version, updatedAt: ws.updatedAt, savedQuestionIds: [], title: ws.title, actions: transitionActions(def, ws, actor, undefined, facts, await storedChecksFor(deps.aiSuggestions, def, ws)) };
+  // An "edited" AI decision records its mark even when the saved value did not change: the person pressed "Edit" and kept the
+  // suggestion's words, and the answer must still read "edited" after a reload. (Accepting a suggestion that equals the typed
+  // answer stays a no-op, as before.)
+  const aiMark = input.ai?.decision === 'edited' ? input.ai : undefined;
+  const toMark = aiMark === undefined ? [] : incoming.filter(([q, v]) => v !== null && !(ws.answerMeta?.[q]?.source === 'ai' && ws.answerMeta[q]?.aiDecision === aiMark.decision)).map(([q]) => q);
+  if (changed.length === 0 && pendingToPublish.length === 0 && toMark.length === 0) return { version: ws.version, updatedAt: ws.updatedAt, savedQuestionIds: [], title: ws.title, actions: transitionActions(def, ws, actor, undefined, facts, await storedChecksFor(deps.aiSuggestions, def, ws)) };
 
   // The owner's own answers are not layered. Staff typing stays private until committed (D-41).
   let visibleAnswers = ws.visibleAnswers;
@@ -145,7 +150,7 @@ export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts & { aiS
   // (and what a confirmed carried-forward value recorded).
   {
     const marked: Record<QuestionId, AnswerMetaEntry> = { ...answerMeta };
-    for (const q of changed) {
+    for (const q of new Set([...changed, ...toMark])) {
       const current = marked[q];
       if (input.ai !== undefined) marked[q] = { ...current, source: 'ai', aiDecision: input.ai.decision };
       else if (owner && current?.source === 'ai' && answers[q] !== undefined) marked[q] = { ...current, aiDecision: 'edited' };

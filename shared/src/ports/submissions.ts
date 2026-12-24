@@ -101,8 +101,11 @@ export interface SubmissionWriter {
    * root write in the meantime fails it), and the review must still be at `write.expectedVersion` (two writes to one
    * review yield one success). Either failure throws `ConflictError` whose `currentVersion` is the review's current
    * version. The review's queue keys are recomputed from the root as given. Returns the review as stored.
+   *
+   * `suggestions` are decided AI suggestions written in the SAME transaction, each only while it is still pending (as `commit` does);
+   * one that was decided or replaced in the meantime fails the write with `ConflictError`. An adapter must honour it.
    */
-  putDomainReview(root: SubmissionAggregate, write: DomainReviewWrite, events: HistoryEvent[]): Promise<DomainReview>;
+  putDomainReview(root: SubmissionAggregate, write: DomainReviewWrite, events: HistoryEvent[], suggestions?: AiSuggestion[]): Promise<DomainReview>;
   /**
    * Appends ONE history event WITHOUT touching the root or its version (for facts that are not edits, such as an AI job
    * having produced suggestions), so a person editing is never made to conflict. The event id must be new.

@@ -24,7 +24,13 @@ export function HostedBanner() {
   const username = useHostedSession((s) => s.username);
   const queryClient = useQueryClient();
   const out = async () => {
-    await signOut();
+    useHostedSession.setState({ leaving: true });
+    try {
+      await signOut();
+    } catch (error) {
+      useHostedSession.setState({ leaving: false });
+      throw error;
+    }
     // The next person at this browser starts from nothing: no chosen person, no cached lists.
     usePersonaStore.getState().clear();
     queryClient.clear();

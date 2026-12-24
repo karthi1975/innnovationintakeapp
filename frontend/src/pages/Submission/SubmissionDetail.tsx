@@ -28,6 +28,7 @@ import { AppNeededFromYou, historyLabel } from '../../components/doors/index.ts'
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
+import { ReReadNotice, judgeReads } from '../../components/reviewer/rereads.tsx';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from '../Intake/pageState.tsx';
 
 const useStyles = makeStyles({
@@ -45,18 +46,30 @@ const useStyles = makeStyles({
   inline: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
 });
 
+/** One request at a time: moving to another request starts a fresh page. */
 export function SubmissionDetail() {
   const { id = '' } = useParams();
+  return <SubmissionDetailFor key={id} id={id} />;
+}
+
+function SubmissionDetailFor({ id }: { id: string }) {
   const submission = useSubmission(id);
   const type = submission.data && isSubmitterView(submission.data) ? submission.data.view.typeId : undefined;
   const definition = useDefinition(type, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
   const types = useTypes();
   usePageTitle('Your request');
-  if (submission.isPending) return <Loading what="your request" />;
-  if (submission.isError) return <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} />;
-  if (!isSubmitterView(submission.data)) return <NotSubmitterView />;
+  const reads = judgeReads([{ what: 'your request', query: submission }]);
+  if (reads.state === 'loading') return <Loading what="your request" />;
+  if (reads.state === 'gone' || reads.state === 'failed') return <LoadFailed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
+  if (!submission.data || !isSubmitterView(submission.data)) return <NotSubmitterView />;
   const typeLabel = types.data?.find((t) => t.id === type)?.label ?? type ?? '';
-  return <Detail submission={submission.data} definition={definition.data} definitionLoading={definition.isPending} typeLabel={typeLabel} />;
+  // The same elements on every render, so a failed re-read adds the notice without rebuilding the page.
+  return (
+    <>
+      <ReReadNotice failed={reads.failed} />
+      <Detail submission={submission.data} definition={definition.data} definitionLoading={definition.isPending} typeLabel={typeLabel} />
+    </>
+  );
 }
 
 interface AnswerLine {

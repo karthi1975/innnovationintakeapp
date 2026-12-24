@@ -8,6 +8,7 @@ import { fromModelValue, toQuestionSchema, type QuestionKey } from '../jsonSchem
 import type { SponsorRecord } from '@intake/shared/ports/sponsors';
 import { normalizeText, quoteIsIn } from '../quotes.ts';
 import { matchSponsor } from '../sponsorMatch.ts';
+import { matchQuoteInLine } from '../sourceText.ts';
 
 // prefill@2: a question that depends on an earlier answer (a follow-up, D-54) is marked in the prompt.
 // prefill@3: an approved-sponsor question asks for a name written in the description; the list is matched afterwards, never sent.
@@ -222,6 +223,14 @@ function notStatedPayload(question: Question): PrefillPayload | undefined {
   return value.ok ? { questionId: question.id, value: value.value, quote: '', notStated: true } : undefined;
 }
 
+const firstLineMatch = (lines: readonly { label: string; text: string }[], quote: string): { quote: string } | undefined => {
+  for (const line of lines) {
+    const m = matchQuoteInLine({ label: line.label, text: line.text }, quote);
+    if (m) return { quote: m.quote };
+  }
+  return undefined;
+};
+
 /**
  * Validates what the model returned. A question left null gets no suggestion (not counted). A value of the
  * wrong shape, or a quote that is not in the narrative, is dropped and counted with its reason. Anything that is
@@ -230,7 +239,7 @@ function notStatedPayload(question: Question): PrefillPayload | undefined {
  * `sponsorNotOnList`. A grounded negative answer on such a question is stored as Unsure with `mayMean` (never as the negative value). A question that configures `ai.whenNotStated` gets the "Unsure: not stated" suggestion instead of nothing when
  * the model returned null or its answer was dropped (the drop is still counted). Without `sponsors` (the test directory mode) the typed name is suggested as for a person.
  */
-export function interpretPrefill(json: unknown, keys: readonly QuestionKey[], narrative: string, sponsors?: readonly SponsorRecord[]): { kept: PrefillPayload[]; drops: PrefillDrop[] } {
+export function interpretPrefill(json: unknown, keys: readonly QuestionKey[], narrative: string, sponsors?: readonly SponsorRecord[], lines?: readonly { label: string; text: string }[]): { kept: PrefillPayload[]; drops: PrefillDrop[] } {
   if (!isObj(json)) throw new LlmError('invalid_output');
   const known = new Set(keys.map((k) => k.key));
   const drops: PrefillDrop[] = Object.keys(json)
@@ -253,16 +262,20 @@ export function interpretPrefill(json: unknown, keys: readonly QuestionKey[], na
       dropIt('shape');
       continue;
     }
-    const quote = entry['quote'].trim();
+    let quote = entry['quote'].trim();
     const value = fromModelValue(question, entry['value']);
     if (!value.ok) {
       dropIt('value');
       continue;
     }
-    if (quote.length > MAX_QUOTE_LENGTH || !quoteIsIn(quote, narrative)) {
+    // With labelled lines (a door draft job): the quote must be in ONE answer, our question label never counts, and a quote that starts
+    // with the label is kept without it. Without them (prefill, or an older job) the flat narrative is the source, as before.
+    const inLine = lines !== undefined && lines.length > 0 ? firstLineMatch(lines, quote) : undefined;
+    if (quote.length > MAX_QUOTE_LENGTH || (lines !== undefined && lines.length > 0 ? inLine === undefined : !quoteIsIn(quote, narrative))) {
       dropIt('quote');
       continue;
     }
+    if (inLine !== undefined) quote = inLine.quote;
     // Not evidence: a quote that talks to the reader or the form (any answer, any question).
     if (isInstructionShaped(quote, narrative)) {
       dropIt('instructionShaped');

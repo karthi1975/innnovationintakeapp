@@ -3,8 +3,8 @@
  * answers are shown in words and the person chooses; neither is lost silently (HCI Learned
  * helplessness: no dead end).
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, makeStyles, tokens } from '@fluentui/react-components';
-import { AppButton } from '../common/index.ts';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, makeStyles, tokens } from '@fluentui/react-components';
+import { AppButton, AppDialog } from '../common/index.ts';
 
 export interface AppConflictDialogProps {
   open: boolean;
@@ -24,7 +24,7 @@ const useStyles = makeStyles({
 export function AppConflictDialog({ open, label, theirs, mine, onKeepTheirs, onKeepMine }: AppConflictDialogProps) {
   const styles = useStyles();
   return (
-    <Dialog open={open} modalType="alert">
+    <AppDialog open={open} modalType="alert">
       <DialogSurface>
         <DialogBody>
           <DialogTitle>{`Someone else changed "${label}"`}</DialogTitle>
@@ -49,6 +49,6 @@ export function AppConflictDialog({ open, label, theirs, mine, onKeepTheirs, onK
           </DialogActions>
         </DialogBody>
       </DialogSurface>
-    </Dialog>
+    </AppDialog>
   );
 }

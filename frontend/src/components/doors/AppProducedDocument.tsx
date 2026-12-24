@@ -8,7 +8,7 @@
  *    never replaces one (Tolerance).
  * A shown issued version can be downloaded as PDF when the page gives an `exportContext` (made from that version, not the live answers).
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, makeStyles } from '@fluentui/react-components';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, makeStyles } from '@fluentui/react-components';
 import type { DocumentSnapshotView, DoorRequirementView, SnapshotSummary } from '@intake/shared/api/doors';
 import type { ProducedDocumentRequirement } from '@intake/shared/definitions/doors';
 import type { AnswerValue, Question, QuestionId } from '@intake/shared/definitions/types';
@@ -16,7 +16,7 @@ import { buildDocumentModel, type DocumentExtras } from '@intake/shared/engine/d
 import { useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 import { AppIssuedDocumentExport, type IssuedDocumentExportContext } from '../export/AppIssuedDocumentExport.tsx';
 import { formatWhen } from '../submission/format.ts';
 import { AppDocumentView } from './AppDocumentView.tsx';
@@ -186,7 +186,7 @@ export function AppProducedDocument({
       </div>
 
       {confirm ? (
-        <Dialog open modalType="alert">
+        <AppDialog open modalType="alert">
           <DialogSurface>
             <DialogBody>
               <DialogTitle>{`Issue version ${latestSeq + 1}?`}</DialogTitle>
@@ -211,7 +211,7 @@ export function AppProducedDocument({
               </DialogActions>
             </DialogBody>
           </DialogSurface>
-        </Dialog>
+        </AppDialog>
       ) : null}
     </div>
   );

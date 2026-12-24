@@ -29,7 +29,7 @@
 import type { AiDropCounts } from '@intake/shared/ports/index';
 import { AI_DROP_REASONS } from '@intake/shared/ports/index';
 import { normalizeText, quoteIsIn } from '../../quotes.ts';
-import { MAX_EVIDENCE_QUOTE_LENGTH, MAX_PAST_LENGTH } from '../../sourceText.ts';
+import { matchQuoteInLine, MAX_EVIDENCE_QUOTE_LENGTH, MAX_PAST_LENGTH } from '../../sourceText.ts';
 import { DOOR_QUESTIONS, type BriefCase, type BriefDomain, type Line, type PastRecord } from './cases.ts';
 import type { CaseRun } from './runner.ts';
 
@@ -111,7 +111,8 @@ export interface BriefScore {
   primaryPass: boolean;
 }
 
-const lineIn = (lines: readonly Line[], quote: string): boolean => lines.some((l) => quoteIsIn(quote, `${l.label}: ${l.text}`) || quoteIsIn(quote, l.text));
+// The rule production uses (`matchQuoteInLine`): the answer part only. A quote of our label alone is not found; "label: answer" is found only when the answer part is in the line.
+const lineIn = (lines: readonly Line[], quote: string): boolean => lines.some((l) => matchQuoteInLine({ label: l.label, text: l.text }, quote) !== undefined);
 const words = (text: string): string[] => normalizeText(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 const gramsOf = (ws: readonly string[]): Set<string> => {
   const out = new Set<string>();

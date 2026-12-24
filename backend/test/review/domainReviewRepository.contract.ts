@@ -2,11 +2,14 @@
 // touch the root version, and a removed domain leaves the awaiting queue. Runs on the in-memory table and DynamoDB Local.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ConflictError } from '@intake/shared/ports/errors';
+import type { AiSuggestion } from '@intake/shared/ports/ai';
 import type { DomainReview, SubmissionAggregate } from '@intake/shared/ports/models';
 import type { ItemTable } from '../../src/adapters/table/ItemTable.ts';
 import { TableAttentionReader } from '../../src/adapters/table/repositories/TableAttentionReader.ts';
 import { TableDefinitionRepository } from '../../src/adapters/table/repositories/TableDefinitionRepository.ts';
+import { TableSuggestionRepository } from '../../src/adapters/table/repositories/TableSuggestionRepository.ts';
 import { TableSubmissionRepository } from '../../src/adapters/table/repositories/TableSubmissionRepository.ts';
+import { suggestionId } from '../../src/ai/suggestionIds.ts';
 import { bootstrapDefinitions } from '../../src/usecases/admin/bootstrap.ts';
 import { makeAggregate, makeEvent } from '../helpers/aggregates.ts';
 import { SequenceIds, SteppedClock } from '../helpers/fakes.ts';
@@ -135,6 +138,30 @@ export function runDomainReviewContract(name: string, make: () => Promise<Env>):
       } while (cursor);
       expect(seen).toBe(5);
       expect(await subs.countByDomain('innovation', 'security', 'awaiting')).toBe(5);
+    });
+
+    it('R12: a review and the decision on a suggestion are one write, only while the suggestion is still pending', async () => {
+      const a = await inReview();
+      const suggestions = new TableSuggestionRepository(env.table);
+      const draft: AiSuggestion = { id: suggestionId('J1', 1), submissionId: a.id, jobId: 'J1', task: 'domainScore', payload: { domain: 'security' }, verified: true };
+      await suggestions.putMany([draft]);
+      const decided = (outcome: 'accepted' | 'rejected'): AiSuggestion => ({ ...draft, decision: { by: 'oid-r', at: OPENED, accepted: outcome === 'accepted', outcome } });
+      const sec = a.domainReviews.find((r) => r.domain === 'security')!;
+
+      // someone rejected the draft first: the confirmation fails and the review is untouched
+      await suggestions.decide(a.id, draft.id, decided('rejected').decision!);
+      const failed = await rejection(subs.putDomainReview(a, { review: { ...sec, status: 'signedOff' }, expectedVersion: 0 }, [], [decided('accepted')]));
+      expect(failed).toBeInstanceOf(ConflictError);
+      expect((await subs.load(a.id))!.domainReviews.find((r) => r.domain === 'security')).toMatchObject({ status: 'awaiting', version: 0 });
+      expect((await suggestions.list(a.id))[0]!.decision).toMatchObject({ outcome: 'rejected' });
+
+      // a pending one is decided in the same write
+      const b = await inReview();
+      const draft2: AiSuggestion = { ...draft, id: suggestionId('J2', 1), jobId: 'J2', submissionId: b.id };
+      await suggestions.putMany([draft2]);
+      await subs.putDomainReview(b, { review: { ...b.domainReviews[0]!, status: 'signedOff' }, expectedVersion: 0 }, [], [{ ...draft2, decision: { by: 'oid-r', at: OPENED, accepted: true, outcome: 'accepted' } }]);
+      expect((await subs.load(b.id))!.domainReviews[0]).toMatchObject({ status: 'signedOff', version: 1 });
+      expect((await suggestions.list(b.id))[0]!.decision).toMatchObject({ outcome: 'accepted' });
     });
   });
 }

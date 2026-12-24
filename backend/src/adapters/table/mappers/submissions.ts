@@ -152,13 +152,21 @@ export function rootFromItem(item: TableItem, domainReviews: DomainReview[]): Su
  */
 export function isRemovedReview(review: DomainReview, root: Pick<SubmissionAggregate, 'extra'>): boolean {
   const closedAt = (review as { closedAt?: unknown }).closedAt;
-  return typeof closedAt === 'string' && !finalDomainsOf(root.extra).includes(review.domain);
+  const routed = finalDomainsOf(root.extra).includes(review.domain);
+  if (typeof closedAt === 'string') return !routed;
+  // An open review of a domain the stored routing does not include is an orphan (an older send dropped the domain without closing it).
+  return hasRoutingResults(root.extra) && !routed;
+}
+
+function hasRoutingResults(extra: Record<string, unknown>): boolean {
+  const routing = extra['routing'];
+  return typeof routing === 'object' && routing !== null && Array.isArray((routing as { results?: unknown }).results);
 }
 
 export function domainReviewItem(review: DomainReview, root: SubmissionAggregate): MappedItem<'domainReview'> {
   const removed = isRemovedReview(review, root);
   const closed = typeof (review as { closedAt?: unknown }).closedAt === 'string';
-  const attn = closed
+  const attn = closed || removed
     ? null
     : attention({
         kind: 'domainReview',

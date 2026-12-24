@@ -258,6 +258,21 @@ describe('the scorer can fail (rules coded independently of the task)', () => {
     expect(s.primaryPass).toBe(false);
   });
 
+  it('P1 fails for a kept quote that is only our question label, and passes for "label: answer" when the answer part is in the answer (R2)', async () => {
+    const label = await edit((r, c) => {
+      if (r.caseId === 'B01' && r.domain === 'security' && r.kept.brief[0]) r.kept.brief[0].quote = c.request[0]!.label;
+    });
+    expect(label.p1.pass).toBe(false);
+    const labelled = await edit((r, c) => {
+      if (r.caseId === 'B01' && r.domain === 'security' && r.kept.brief[0]) r.kept.brief[0].quote = `${c.request[0]!.label}: ${c.request[0]!.text}`;
+    });
+    expect(labelled.p1.pass).toBe(true);
+    const wrongAnswer = await edit((r, c) => {
+      if (r.caseId === 'B01' && r.domain === 'security' && r.kept.brief[0]) r.kept.brief[0].quote = `${c.request[0]!.label}: nothing of the kind was said`;
+    });
+    expect(wrongAnswer.p1.pass).toBe(false);
+  });
+
   it('P1 fails for a quote taken from a past request', async () => {
     const s = await edit((r) => {
       if (r.caseId === 'B01' && r.domain === 'security' && r.kept.answers[0]) r.kept.answers[0].quote = 'a signed data agreement was required before launch';

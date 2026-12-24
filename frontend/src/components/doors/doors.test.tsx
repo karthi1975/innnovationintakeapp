@@ -324,10 +324,13 @@ describe('AppExternalFormTracker', () => {
     await user.type(screen.getByLabelText(/Request number/), 'RITM0001');
     await user.click(screen.getByRole('button', { name: 'Save status' }));
     await waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith({
-        statusId: 'completed',
-        reference: 'RITM0001',
-      }),
+      expect(onSave).toHaveBeenCalledWith(
+        {
+          statusId: 'completed',
+          reference: 'RITM0001',
+        },
+        req.version,
+      ),
     );
   });
 

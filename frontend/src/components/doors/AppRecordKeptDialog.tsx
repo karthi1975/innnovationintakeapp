@@ -4,10 +4,10 @@
  * app. Both are logged. The button names the document and the request (HCI Slips vs mistakes); a missing answer is
  * said beside its box; a failure stays in the dialog and nothing typed is lost.
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, Textarea, makeStyles } from '@fluentui/react-components';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, Textarea, makeStyles } from '@fluentui/react-components';
 import { useId, useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 
 /** The longest place the server takes (`RecordElsewhereRequest.location`). */
 export const MAX_LOCATION = 200;
@@ -55,7 +55,7 @@ export function AppRecordKeptDialog({ requirementLabel, requestName, onCancel, o
   };
 
   return (
-    <Dialog open modalType="alert">
+    <AppDialog open modalType="alert">
       <DialogSurface aria-describedby={`${uid}-intro`}>
         <DialogBody>
           <DialogTitle>{`Record where ${requirementLabel} is kept: ${requestName}`}</DialogTitle>
@@ -87,6 +87,6 @@ export function AppRecordKeptDialog({ requirementLabel, requestName, onCancel, o
           </DialogActions>
         </DialogBody>
       </DialogSurface>
-    </Dialog>
+    </AppDialog>
   );
 }

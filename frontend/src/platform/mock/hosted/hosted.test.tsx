@@ -219,7 +219,9 @@ describe('hosted signed-out redirect (expired session)', () => {
     hosted.handleUnauthorized();
     expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /sign in/i })).toBeInTheDocument();
-    expect(screen.queryByText('the app')).toBeNull();
+    // The app stays mounted (so typed answers survive) but hidden and inert: never seen, never focusable (W2).
+    expect(screen.getByText('the app')).not.toBeVisible();
+    expect(screen.getByText('the app').closest('[inert]')).not.toBeNull();
     expect(usePersonaStore.getState().personaId).toBe('ana-shah');
     expect(screen.getByRole('region', { name: 'Test site notice' })).toHaveTextContent(BANNER_MESSAGE);
     // nothing alarming: the line is calm, not an alert

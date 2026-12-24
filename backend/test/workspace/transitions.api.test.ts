@@ -48,6 +48,24 @@ describe('BA steps through the transition route', () => {
     expect(await stageOf(aid)).toBe('assessment');
   });
 
+  it('R5: the reply is blocked while a round 1 answer is blank, and the reply screen\'s actions name it', async () => {
+    const { id } = await submitRequest(w, 'sam');
+    ok(await transition(w, id, 'bea', 'requestInfo', { reason: 'Please check the title.' }));
+    ok(await w.call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'infoResponse', answers: { 'info.response': 'Done.' }, expectedVersion: await versionOf(w, id) } }));
+    const saved = ok(await w.call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: { 'basics.title': null }, expectedVersion: await versionOf(w, id) } }));
+    const action = (saved.body.actions as { transitionId: string; allowed: boolean; reasons: string[] }[]).find((a) => a.transitionId === 'respondInfo')!;
+    expect(action.allowed).toBe(false);
+    expect(action.reasons.join(' ')).toMatch(/title/i);
+    const refused = await transition(w, id, 'sam', 'respondInfo');
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('REQUIREMENT_UNMET');
+    expect(refused.body.error.blockedBy.join(' ')).toMatch(/title/i);
+    expect(await stageOf(id)).toBe('moreInfo');
+    ok(await w.call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: { 'basics.title': 'A title again' }, expectedVersion: await versionOf(w, id) } }));
+    ok(await transition(w, id, 'sam', 'respondInfo'));
+    expect(await stageOf(id)).toBe('triage');
+  });
+
   it('"back to triage" needs a reason and only works from assessment', async () => {
     const { id } = await submitRequest(w, 'sam');
     const wrong = await transition(w, id, 'bea', 'backToTriage', { reason: 'x' });
@@ -181,6 +199,20 @@ describe('undo (D-26)', () => {
     expect(stored.stage).toBe('triage');
     expect(stored.extra['infoRequest']).toBeUndefined();
     expect(ok(await w.call('submissions.get', 'sam', { params: { id } })).body.view.infoRequest).toBeUndefined();
+  });
+
+  it('R13: undoing a second request for information puts the first one back, not nothing', async () => {
+    const { id } = await submitRequest(w, 'sam');
+    ok(await transition(w, id, 'bea', 'requestInfo', { reason: 'FIRST question', askedQuestionIds: ['basics.title'] }));
+    ok(await w.call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'infoResponse', answers: { 'info.response': 'An answer.' }, expectedVersion: await versionOf(w, id) } }));
+    ok(await transition(w, id, 'sam', 'respondInfo'));
+    ok(await transition(w, id, 'bea', 'requestInfo', { reason: 'SECOND question, by mistake', askedQuestionIds: [] }));
+    expect(((await w.rt.deps.submissionReader.load(id))!.extra['infoRequest'] as { message: string }).message).toBe('SECOND question, by mistake');
+    ok(await undo(id, 'bea', { reason: 'Mistake.', expectedVersion: await versionOf(w, id) }));
+    const stored = (await w.rt.deps.submissionReader.load(id))!;
+    expect(stored.stage).toBe('triage');
+    expect(stored.extra['infoRequest']).toMatchObject({ message: 'FIRST question', askedQuestionIds: ['basics.title'] });
+    expect(ok(await w.call('submissions.get', 'sam', { params: { id } })).body.view.infoRequest).toMatchObject({ message: 'FIRST question' });
   });
 
   it('needs a reason (409 REASON_REQUIRED) and the same person: another BA gets 409, not 403', async () => {

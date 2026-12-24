@@ -6,6 +6,7 @@ import { sharedDoorQuestions, type DoorRequirement } from '../definitions/doors.
 import { effectiveAnswers } from '../engine/answers/effective.ts';
 import { requirementStates } from '../engine/doors/doors.ts';
 import type { DocumentModel, DoorsInput, RequirementState, StateOptions } from '../engine/doors/types.ts';
+import { isRemovedReview } from '../engine/workflow/removed.ts';
 import { decisionViewIds } from '../engine/workflow/state.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
 import { CONFIRMED_BEFORE_CHANGE } from '../api/ai.ts';
@@ -215,7 +216,12 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
   const decisionTransitions = new Set(
     def.workflow.transitions.filter((t) => t.requires.some((r) => 'viewComplete' in r && decisionViews.has(r.viewComplete))).map((t) => t.id),
   );
-  const decisionRecorded = current?.kind === 'terminal' && input.history.some((e) => decisionTransitions.has(e.action));
+  // The decision is shown only when the latest move into the current stage was the decision itself: a request that was reopened
+  // and then disqualified is "Not taken forward", and the earlier "Approved" no longer applies.
+  const latestIntoStage = input.history
+    .filter((e) => e.toStage === sub.stage)
+    .reduce<HistoryEvent | undefined>((best, e) => (best === undefined || e.at > best.at || (e.at === best.at && e.id > best.id) ? e : best), undefined);
+  const decisionRecorded = current?.kind === 'terminal' && latestIntoStage !== undefined && decisionTransitions.has(latestIntoStage.action);
 
   const answers: SubmitterView['answers'] = {};
   const decisionAnswers: Record<QuestionId, AnswerValue> = {};
@@ -278,8 +284,9 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     };
   }
 
-  // A review that was closed (its domain no longer routed) is not listed: the requester reads the same IT domains as the routing list.
-  const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews.filter((r) => r.closedAt === undefined).map((r) => ({
+  // A review of a domain that is no longer routed is not listed: the requester reads the same IT domains as the routing list.
+  // A review the decision closed stays: its domain is still routed, and its sign-off and comment are the requester's to read (D-10).
+  const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews.filter((r) => !isRemovedReview(sub, r)).map((r) => ({
     domain: r.domain,
     label: label(r.domain),
     status: r.status,
@@ -289,7 +296,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     ...(r.withdrawal ? { withdrawalReason: r.withdrawal.reason } : {}),
   }));
 
-  const scores: SubmitterView['scores'] = sub.domainReviews.flatMap((r) => {
+  const scores: SubmitterView['scores'] = sub.domainReviews.filter((r) => !isRemovedReview(sub, r)).flatMap((r) => {
     const a = r.assessment;
     if (!a || !a.confirmedBy) return [];
     const rubric = def.rubrics.find((x) => x.id === a.rubricId);

@@ -11,7 +11,8 @@ import type { DoorRequirementView, UpdateExternalFormRequest } from '@intake/sha
 import type { SubmitterDoorRequirement } from '@intake/shared/api/types';
 import type { AnswerValue, Question, QuestionId } from '@intake/shared/definitions/types';
 import { formatAnswerText } from '@intake/shared/engine/doors/index';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppMessageBar, AppRadioGroup } from '../common/index.ts';
@@ -27,7 +28,8 @@ export interface AppExternalFormTrackerProps {
   /** Every question the carry-over rows read, and the effective answers to them. */
   questions: readonly Question[];
   answers: Readonly<Record<QuestionId, AnswerValue | undefined>>;
-  onSave: (body: Omit<UpdateExternalFormRequest, 'expectedVersion'>) => Promise<void>;
+  /** `expectedVersion` is the requirement version the fields were filled from. */
+  onSave: (body: Omit<UpdateExternalFormRequest, 'expectedVersion'>, expectedVersion: number) => Promise<void>;
   describeError?: ((error: unknown) => string) | undefined;
 }
 
@@ -99,6 +101,38 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copyNote, setCopyNote] = useState('');
+  // The version the fields were filled from, whether the person changed them, and whether a save met a newer version.
+  const [filledFrom, setFilledFrom] = useState(requirement.version);
+  const [touched, setTouched] = useState(false);
+  const [stale, setStale] = useState<number | undefined>(undefined);
+  // Counts the person's edits, and the newest version the page has read: a save that ends compares them with what they were when it began.
+  const edits = useRef(0);
+  const readVersion = useRef(requirement.version);
+  useEffect(() => {
+    readVersion.current = requirement.version;
+  }, [requirement.version]);
+  const adoptTheirs = (): void => {
+    setStatusId(requirement.externalForm?.statusId);
+    setReference(requirement.externalForm?.reference ?? '');
+    setLink(requirement.externalForm?.link ?? '');
+    setNotes(requirement.externalForm?.notes ?? '');
+    setFilledFrom(requirement.version);
+    setTouched(false);
+    setStale(undefined);
+  };
+  // A newer version is shown in the fields when nothing was typed. When the person typed, their text stays, and a save that met the
+  // newer version shows both (below) for them to choose.
+  if (requirement.version !== filledFrom && !touched) adoptTheirs();
+  const inConflict = touched && stale !== undefined && requirement.version !== filledFrom;
+
+  const theirsText = [
+    form.statusOptions.find((o) => o.id === current?.statusId)?.label ?? current?.statusId,
+    current?.reference ? `${form.referenceLabel} ${current.reference}` : undefined,
+    current?.link ? `link ${current.link}` : undefined,
+    current?.notes ? `notes “${current.notes}”` : undefined,
+  ]
+    .filter((x): x is string => x !== undefined && x !== '')
+    .join(', ');
 
   const rows = form.carryOver.map((row) => {
     const parts = row.from.flatMap((id) => {
@@ -127,15 +161,31 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
     if (link.trim() !== '' && !HTTPS.test(link.trim())) return setProblem('The link must start with https://');
     setProblem(null);
     setBusy(true);
+    const editsAtStart = edits.current;
+    const sentFrom = filledFrom;
     try {
-      await onSave({
-        statusId,
-        ...(reference.trim() ? { reference: reference.trim() } : {}),
-        ...(link.trim() ? { link: link.trim() } : {}),
-        ...(notes.trim() ? { notes: notes.trim() } : {}),
-      });
-      setSaved(true);
+      await onSave(
+        {
+          statusId,
+          ...(reference.trim() ? { reference: reference.trim() } : {}),
+          ...(link.trim() ? { link: link.trim() } : {}),
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+        },
+        filledFrom,
+      );
+      if (edits.current === editsAtStart) {
+        setSaved(true);
+        // What was just saved is what the page now holds: its new version is the one the fields are filled from.
+        setTouched(false);
+      } else {
+        // Typed while the save ran: that text is not saved, so it stays. This save made the version after the one it was sent with, and
+        // the fields now stand on that one (the person does not conflict with themselves). If the page has read an even newer
+        // version, it is someone else's: the choice is shown instead of overwriting it.
+        setFilledFrom(sentFrom + 1);
+        if (readVersion.current > sentFrom + 1) setStale(sentFrom + 1);
+      }
     } catch (error) {
+      if (toApiFailure(error).code === 'CONFLICT') setStale(filledFrom);
       setProblem(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
     } finally {
       setBusy(false);
@@ -230,19 +280,57 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
               label: o.label,
             }))}
             value={statusId}
-            onChange={setStatusId}
+            onChange={(v) => {
+              setTouched(true);
+              edits.current += 1;
+              setStatusId(v);
+            }}
           />
           <Field label={form.referenceLabel} hint="At most 40 characters">
-            <Input value={reference} maxLength={40} onChange={(_, d) => setReference(d.value)} />
+            <Input value={reference} maxLength={40} onChange={(_, d) => {
+                setTouched(true);
+              edits.current += 1;
+                setReference(d.value);
+              }} />
           </Field>
           <Field label="Link to your request in that system" hint="Starts with https://">
-            <Input value={link} onChange={(_, d) => setLink(d.value)} />
+            <Input value={link} onChange={(_, d) => {
+                setTouched(true);
+              edits.current += 1;
+                setLink(d.value);
+              }} />
           </Field>
           <Field label="Notes">
-            <Textarea value={notes} maxLength={1000} resize="vertical" onChange={(_, d) => setNotes(d.value)} />
+            <Textarea value={notes} maxLength={1000} resize="vertical" onChange={(_, d) => {
+                setTouched(true);
+              edits.current += 1;
+                setNotes(d.value);
+              }} />
           </Field>
         </fieldset>
-        {problem ? (
+        {inConflict ? (
+          <div role="alert">
+            <AppMessageBar intent="warning" title="Someone else saved this form while you were typing.">
+              <p style={{ margin: 0 }}>{`Their values: ${theirsText}. Yours are still in the boxes above.`}</p>
+              <div className={styles.actions}>
+                <AppButton variant="secondary" onClick={adoptTheirs}>
+                  Use theirs
+                </AppButton>
+                <AppButton
+                  variant="secondary"
+                  onClick={() => {
+                    setFilledFrom(requirement.version);
+                    setStale(undefined);
+                    setProblem(null);
+                  }}
+                >
+                  Keep mine
+                </AppButton>
+              </div>
+            </AppMessageBar>
+          </div>
+        ) : null}
+        {problem && !inConflict ? (
           <div role="alert">
             <AppMessageBar intent="error" title="Not saved.">
               {problem}
@@ -250,7 +338,7 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
           </div>
         ) : null}
         <div className={styles.actions}>
-          <AppButton variant="primary" disabledFocusable={locked || busy} onClick={() => void save()}>
+          <AppButton variant="primary" disabledFocusable={locked || busy || inConflict} onClick={() => void save()}>
             Save status
           </AppButton>
           <span role="status" aria-live="polite">

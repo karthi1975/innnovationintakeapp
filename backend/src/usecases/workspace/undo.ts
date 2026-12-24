@@ -3,7 +3,7 @@
 // undone step had recorded.
 import type { UndoAvailability, UndoRequest, UndoResponse } from '@intake/shared/api/workspace';
 import type { Definition } from '@intake/shared/definitions/types';
-import { applyUndo, evaluateUndo, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import { applyUndo, evaluateUndo, type TransitionUndoSnapshot, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { DomainError } from '../../http/domainError.ts';
 import { authorize, fromAggregate, loadSubmission, toAggregate } from '../submissions/access.ts';
@@ -35,6 +35,12 @@ export async function undoLastStep(deps: WorkspaceDeps, actor: AuthContext, id: 
     const { [field]: _gone, ...rest } = next;
     void _gone;
     next = rest as WorkflowSubmission;
+  }
+  // A second "ask for more information" replaced the first one on the request; undoing it puts the first back (the snapshot on the undone event).
+  if (undone === 'requestInfo') {
+    const undoneId = (applied.event.detail as { undoes?: string } | undefined)?.undoes;
+    const before = (history.find((e) => e.id === undoneId)?.detail as { before?: TransitionUndoSnapshot } | undefined)?.before;
+    if (before?.infoRequest !== undefined) next = { ...next, infoRequest: before.infoRequest };
   }
   // Taking back "ask for more information" takes back the follow-up questions it sent: they are the analyst's again, unsent (T23).
   if (undone === 'requestInfo') {

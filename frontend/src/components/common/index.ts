@@ -17,3 +17,5 @@ export { AppTabs } from './AppTabs.tsx';
 export type { AppTab, AppTabsProps } from './AppTabs.tsx';
 export { AppInlineButton } from './AppInlineButton.tsx';
 export type { AppInlineButtonProps } from './AppInlineButton.tsx';
+export { AppDialog } from './AppDialog.tsx';
+export { AppSectionBoundary } from './AppSectionBoundary.tsx';

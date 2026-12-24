@@ -27,6 +27,7 @@ import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
 import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
 import { AppReasons } from '../../components/reviewer/AppReasons.tsx';
 import { NotAvailable } from '../../components/reviewer/NotAvailable.tsx';
+import { judgeReads, ReReadNotice, type Read } from '../../components/reviewer/rereads.tsx';
 import { AppPeerSignOffs, joinNames, ReviewFailed } from '../../components/signoff/index.ts';
 import { useGovernanceActions, useReview } from '../../hooks/queries/useDomains.ts';
 import { useStaffDefinition } from '../../hooks/queries/useQueues.ts';
@@ -47,8 +48,13 @@ const useStyles = makeStyles({
 /** "16 December 2026": a saved year-month-day in words. Empty for text that is not a date. */
 const inWords = (iso: string): string => fromIso(iso)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) ?? '';
 
+/** One request at a time: moving to another request starts a fresh page, so the choices made do not carry over. */
 export function Governance() {
   const { id = '' } = useParams();
+  return <GovernanceFor key={id} id={id} />;
+}
+
+function GovernanceFor({ id }: { id: string }) {
   const submission = useWorkspaceSubmission(id);
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
   const definition = useStaffDefinition(staffData?.submission.typeId, staffData?.definitionVersion);
@@ -58,13 +64,25 @@ export function Governance() {
   const reviewDomain = (reviews.find((r) => r.closedAt === undefined) ?? reviews.find((r) => r.status === 'signedOff') ?? reviews[0])?.domain;
   const review = useReview(id, reviewDomain);
   const back = `/submissions/${id}/workspace`;
-  if (submission.isError && toApiFailure(submission.error).status === 403) return <NotAvailable />;
-  if (submission.isError) return <ReviewFailed what="this request" error={submission.error} onRetry={() => void submission.refetch()} backTo="/" backLabel="Back to the work queue" />;
-  if (definition.isError) return <ReviewFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} backTo={back} backLabel="Back to the request" />;
-  if (review.isError) return <ReviewFailed what="the sign-offs" error={review.error} onRetry={() => void review.refetch()} backTo={back} backLabel="Back to the request" />;
-  if (submission.isPending || (staffData !== undefined && definition.isPending) || (reviewDomain !== undefined && review.isPending)) return <Spinner label="Loading governance…" labelPosition="after" />;
+  const reads = judgeReads([
+    { what: 'this request', query: submission },
+    ...(staffData !== undefined ? [{ what: 'the questions', query: definition }] : []),
+    ...(reviewDomain !== undefined ? [{ what: 'the sign-offs', query: review }] : []),
+  ]);
+  const failedPage = (r: Read) => (
+    <ReviewFailed what={r.what} error={r.query.error} onRetry={() => void r.query.refetch()} backTo={r.what === 'this request' ? '/' : back} backLabel={r.what === 'this request' ? 'Back to the work queue' : 'Back to the request'} />
+  );
+  if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : failedPage(reads.read);
+  if (reads.state === 'failed') return failedPage(reads.read);
+  if (reads.state === 'loading') return <Spinner label="Loading governance…" labelPosition="after" />;
   if (!staffData || !definition.data) return <NotAvailable />;
-  return <Loaded id={id} data={staffData} definition={definition.data} peers={review.data?.peers ?? []} />;
+  // The same elements on every render, so a failed re-read adds the notice without rebuilding the page (what is typed stays).
+  return (
+    <>
+      <ReReadNotice failed={reads.failed} />
+      <Loaded id={id} data={staffData} definition={definition.data} peers={review.data?.peers ?? []} />
+    </>
+  );
 }
 
 type Loaded = {

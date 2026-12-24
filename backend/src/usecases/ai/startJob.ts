@@ -16,7 +16,7 @@ export interface JobContext {
 }
 
 /** `inputText` is kept on the job only until it ends (the worker removes it). The model is not called here. */
-export async function startAiJob(deps: AiDeps, actor: AuthContext, submissionId: string, task: AiTaskKind, domain: DomainId | undefined, inputText: string, context?: JobContext): Promise<RequestAiJobResponse> {
+export async function startAiJob(deps: AiDeps, actor: AuthContext, submissionId: string, task: AiTaskKind, domain: DomainId | undefined, inputText: string, context?: JobContext, inputLines?: { label: string; text: string }[]): Promise<RequestAiJobResponse> {
   const now = deps.clock.now();
   const jobId = deps.ids.ulid();
   const held = await deps.aiJobs.acquireLock(submissionId, task, domain, LOCK_TTL_SECONDS, epochSeconds(now), jobId);
@@ -36,6 +36,7 @@ export async function startAiJob(deps: AiDeps, actor: AuthContext, submissionId:
     requestedBy: actor.oid,
     createdAt: now,
     inputText,
+    ...(inputLines && inputLines.length > 0 ? { inputLines } : {}),
     ...(context
       ? {
           contextMode: context.mode,
@@ -47,8 +48,21 @@ export async function startAiJob(deps: AiDeps, actor: AuthContext, submissionId:
   };
   try {
     await deps.aiJobs.createJob(job);
+  } catch (error) {
+    await deps.aiJobs.releaseLock(submissionId, task, domain, jobId);
+    throw error;
+  }
+  try {
     await deps.jobQueue.enqueue({ submissionId, jobId: job.id });
   } catch (error) {
+    // The queue refused the job: it never runs, so it ends as failed now and the request text goes with it (nothing else would ever clear it).
+    const { inputText: _text, inputLines: _lines, pastContext: _past, ...rest } = job;
+    void [_text, _lines, _past];
+    try {
+      await deps.aiJobs.updateJob({ ...rest, status: 'failed', finishedAt: deps.clock.now(), errorCode: 'unavailable' }, 'queued');
+    } catch {
+      /* the lock below still goes; the original error is the one to report */
+    }
     await deps.aiJobs.releaseLock(submissionId, task, domain, jobId);
     throw error;
   }

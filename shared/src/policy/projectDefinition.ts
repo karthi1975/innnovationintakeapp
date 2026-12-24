@@ -13,7 +13,7 @@ export function readsWholeDefinition(actor: Pick<AuthContext, 'roles'>): boolean
 
 /**
  * The forms a submitter can ever answer (the views some stage lets the `submitter` role edit, and the door views of requirements they are responsible for), their questions and
- * sections, and the stage labels. Routing rules, rubrics, AI task settings, domains, workflow transitions, staff-only
+ * sections, and the stage labels. Routing examples and AI criteria, rubrics, AI task settings, domains, workflow transitions, staff-only
  * views and questions, and each question's traceability note are left out.
  */
 export function projectDefinitionForSubmitter(def: Definition): SubmitterDefinition {
@@ -62,9 +62,10 @@ export function projectDefinitionForSubmitter(def: Definition): SubmitterDefinit
   };
 }
 
+/** Rules (without their traceability notes) and derived facts: all the browser needs to show which answer routes which domain. The examples and the AI criteria are left out. */
 function routingForSubmitter(routing: Definition['routing']): SubmitterRouting {
-  const { rules, ...rest } = structuredClone(routing);
-  return { ...rest, rules: rules.map(({ source: _source, ...r }) => (void _source, r)) as SubmitterRouting['rules'] };
+  const { rules, derivedFacts } = structuredClone(routing);
+  return { rules: rules.map(({ source: _source, ...r }) => (void _source, r)) as SubmitterRouting['rules'], derivedFacts, examples: [] };
 }
 
 function forSubmitter(r: DoorRequirement): SubmitterDoorRequirement {

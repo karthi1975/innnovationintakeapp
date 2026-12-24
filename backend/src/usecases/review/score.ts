@@ -10,6 +10,7 @@ import type { ReviewActionState } from '@intake/shared/api/review';
 import type { Definition, DomainId, Rubric } from '@intake/shared/definitions/types';
 import { can } from '@intake/shared/policy/index';
 import { ConflictError } from '@intake/shared/ports/errors';
+import type { AiSuggestion } from '@intake/shared/ports/ai';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { domainScoreConfigFor, isDomainScorePayload, rubricFor, type DomainScorePayload } from '../../ai/tasks/domainScore.ts';
@@ -17,7 +18,7 @@ import { notReadSentence } from '../../ai/documents.ts';
 import { confirmationHash, confirmedBeforeChange, type ScoreCriterion } from '@intake/shared/engine/workflow/index';
 import { hasSource } from '../../ai/sourceText.ts';
 import type { AiDeps } from '../ai/deps.ts';
-import { assertPending, decisionEvent, decisionOf, newestPending, recordOnSuggestion, staleVersion } from '../ai/staffDecision.ts';
+import { alreadyDecided, assertPending, decisionEvent, decisionOf, newestPending, recordOnSuggestion, staleVersion } from '../ai/staffDecision.ts';
 import { assertRubricMayScore, staffSections } from '../ai/staffTask.ts';
 import { authorize } from '../submissions/access.ts';
 import { scoreInputs } from './confirmInputs.ts';
@@ -172,12 +173,18 @@ export async function decideDomainScore(deps: AiDeps, actor: AuthContext, id: st
       answersHash: confirmationHash(def, ws, await scoreInputs(deps, def, ws, domain)),
     },
   };
+  // The review and the decision on the draft are one write, conditional on the draft still being pending: a reviewer who rejected it a
+  // moment earlier makes this fail instead of leaving a score that is both rejected and confirmed.
+  const decided: AiSuggestion = { ...suggestion, decision: decisionOf(actor, event.at, outcome, outcome === 'edited' ? { score, rationale } : undefined) };
   try {
-    await deps.submissionWriter.putDomainReview(scope.agg, { review: next, expectedVersion: review.version ?? 0 }, [event]);
+    await deps.submissionWriter.putDomainReview(scope.agg, { review: next, expectedVersion: review.version ?? 0 }, [event], [decided]);
   } catch (error) {
-    if (error instanceof ConflictError) throw staleVersion(error.currentVersion ?? (review.version ?? 0));
+    if (error instanceof ConflictError) {
+      const now = (await deps.aiSuggestions.list(ws.id)).find((s) => s.id === suggestion.id);
+      if (now === undefined || now.decision !== undefined || now.supersededByJobId !== undefined) throw alreadyDecided();
+      throw staleVersion(error.currentVersion ?? (review.version ?? 0));
+    }
     throw error;
   }
-  await recordOnSuggestion(deps, ws.id, suggestion.id, decisionOf(actor, event.at, outcome, outcome === 'edited' ? { score, rationale } : undefined));
   return getDomainScore(deps, actor, id, domain);
 }

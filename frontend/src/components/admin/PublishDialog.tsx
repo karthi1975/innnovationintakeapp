@@ -8,7 +8,7 @@
  * published; warnings need a deliberate tick), Gulf of evaluation (what happens to existing requests is said),
  * Learned helplessness (a refusal says why and what to do).
  */
-import { Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea, makeStyles } from '@fluentui/react-components';
+import { Checkbox, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea, makeStyles } from '@fluentui/react-components';
 import type { PublishRequest, PublishResponse } from '@intake/shared/api/admin';
 import type { DefinitionDiff } from '@intake/shared/engine/diff/index';
 import type { LintIssue } from '@intake/shared/lint/index';
@@ -16,7 +16,7 @@ import { useId, useState } from 'react';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 import { entrySentence, issueSentence } from './editorModel.ts';
 
 export interface PublishDialogProps {
@@ -77,7 +77,7 @@ export function PublishDialog({ typeLabel, nextVersion, revision, diff, errors, 
   };
 
   return (
-    <Dialog open modalType="alert">
+    <AppDialog open modalType="alert">
       <DialogSurface aria-describedby={`${uid}-body`}>
         <DialogBody>
           <DialogTitle>{`Publish ${typeLabel} version ${nextVersion}`}</DialogTitle>
@@ -159,6 +159,6 @@ export function PublishDialog({ typeLabel, nextVersion, revision, diff, errors, 
           </DialogActions>
         </DialogBody>
       </DialogSurface>
-    </Dialog>
+    </AppDialog>
   );
 }

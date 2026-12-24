@@ -17,7 +17,9 @@ export function unmetReasons(def: WorkflowEngineDef, sub: WorkflowSubmission, re
     const routing = routingOf(def, sub);
     if (routing.routingDetermined) return [];
     const names = routing.pendingDomains.map((d) => domainLabel(def, d));
-    return [`Routing is not settled yet. Still waiting on: ${names.join(', ')}.`];
+    // Once the IT domains are reviewing, a business analyst can no longer change routing; an administrator can.
+    const late = def.workflow.stages.find((x) => x.id === sub.stage)?.signOffOpen === true ? ' An administrator can record the routing decision for it.' : '';
+    return [`Routing is not settled yet. Still waiting on: ${names.join(', ')}.${late}`];
   }
   if ('minRoutedDomains' in req) {
     const n = routingOf(def, sub).routedDomains.length;

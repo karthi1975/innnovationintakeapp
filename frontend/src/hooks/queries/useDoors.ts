@@ -10,7 +10,11 @@ import type {
 } from '@intake/shared/api/doors';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { doorService } from '../../services/doorService.ts';
+import { toApiFailure } from '../../services/submissionService.ts';
 import { WORKSPACE_SUBMISSION_KEY, WORKSPACE_VIEW_KEY } from './useWorkspace.ts';
+
+/** One question's revision, to be stored with that question's own value (a revision never goes in without its value). */
+const pick = (revs: Readonly<Record<string, number>>, id: string): Record<string, number> => (revs[id] === undefined ? {} : { [id]: revs[id] });
 
 export const DOORS_QUERY_KEY = (id: string) => ['doors', id] as const;
 export const DOOR_SNAPSHOTS_QUERY_KEY = (id: string, rid: string) => ['doors', id, 'snapshots', rid] as const;
@@ -44,6 +48,13 @@ export function useDoorActions(id: string) {
       qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }),
     ]);
   };
+  /**
+   * A write that finds the requirement changed by someone else (409) reads the overview again, so the screen shows what is
+   * there now and "try again" sends the version that is there now.
+   */
+  const rereadOnConflict = async (error: unknown): Promise<void> => {
+    if (toApiFailure(error).code === 'CONFLICT') await qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) });
+  };
   return {
     refresh,
     /** Reads the overview again now and returns it (after a conflict). */
@@ -61,18 +72,22 @@ export function useDoorActions(id: string) {
     updateExternalForm: useMutation({
       mutationFn: (v: { rid: string; body: UpdateExternalFormRequest }) => doorService.updateExternalForm(id, v.rid, v.body),
       onSuccess: refresh,
+      onError: rereadOnConflict,
     }),
     waive: useMutation({
       mutationFn: (v: { rid: string; body: WaiveRequirementRequest }) => doorService.waive(id, v.rid, v.body),
       onSuccess: refresh,
+      onError: rereadOnConflict,
     }),
     unwaive: useMutation({
       mutationFn: (v: { rid: string; body: WaiveRequirementRequest }) => doorService.unwaive(id, v.rid, v.body),
       onSuccess: refresh,
+      onError: rereadOnConflict,
     }),
     recordElsewhere: useMutation({
       mutationFn: (v: { rid: string; body: RecordElsewhereRequest }) => doorService.recordElsewhere(id, v.rid, v.body),
       onSuccess: refresh,
+      onError: rereadOnConflict,
     }),
     issue: useMutation({
       mutationFn: (v: { rid: string; body: IssueDocumentRequest }) => doorService.issue(id, v.rid, v.body),
@@ -82,13 +97,29 @@ export function useDoorActions(id: string) {
         });
         await refresh();
       },
+      // Someone issued a version meanwhile: read the issued versions again, so the next try names (and sends) the one that is there now.
+      onError: async (error, v) => {
+        if (toApiFailure(error).code === 'CONFLICT') {
+          await Promise.all([qc.invalidateQueries({ queryKey: DOOR_SNAPSHOTS_QUERY_KEY(id, v.rid) }), qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) })]);
+        }
+      },
     }),
     requestAiDraft: useMutation({
       mutationFn: (rid: string) => doorService.requestAiDraft(id, rid),
     }),
     decideSuggestion: useMutation({
       mutationFn: (v: { rid: string; sid: string; body: DecideDoorSuggestionRequest }) => doorService.decideSuggestion(id, v.rid, v.sid, v.body),
-      onSuccess: () => qc.invalidateQueries({ queryKey: DOOR_DRAFTS_QUERY_KEY(id) }),
+      onSuccess: async (res, v) => {
+        // The server wrote the accepted value itself: show it with its new revision now, so the screen never goes back to the old answer.
+        if (v.body.decision !== 'reject') {
+          const value = v.body.editedValue ?? res.suggestion.proposedValue;
+          qc.setQueryData<DoorsOverview>(DOORS_QUERY_KEY(id), (o) =>
+            o ? { ...o, answers: { ...o.answers, [res.suggestion.questionId]: value }, answerRevs: { ...o.answerRevs, ...pick(res.answerRevs, res.suggestion.questionId) } } : o,
+          );
+        }
+        await qc.invalidateQueries({ queryKey: DOOR_DRAFTS_QUERY_KEY(id) });
+      },
+      onError: rereadOnConflict,
     }),
   };
 }

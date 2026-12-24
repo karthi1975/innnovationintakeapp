@@ -216,7 +216,11 @@ export class TableSubmissionRepository implements SubmissionReader, SubmissionWr
     return { ...write.flag, version: (write.expectedVersion ?? 0) + 1 };
   }
 
-  async putDomainReview(root: SubmissionAggregate, write: DomainReviewWrite, events: HistoryEvent[]): Promise<DomainReview> {
+  /**
+   * `suggestions` are decided suggestions written in the same transaction, each only while it is still pending: a confirmed score and the
+   * decision that confirmed it land together or not at all (a reviewer who rejected the draft a moment earlier makes this fail).
+   */
+  async putDomainReview(root: SubmissionAggregate, write: DomainReviewWrite, events: HistoryEvent[], suggestions: AiSuggestion[] = []): Promise<DomainReview> {
     for (const e of events) if (e.submissionId !== root.id) throw new Error('history event belongs to another submission');
     const next: DomainReview = { ...write.review, version: write.expectedVersion + 1 };
     const key = keys.domainReview(root.id, write.review.domain);
@@ -225,11 +229,17 @@ export class TableSubmissionRepository implements SubmissionReader, SubmissionWr
       { kind: 'conditionCheck', key: keys.root(root.id), condition: { kind: 'versionEquals', value: root.version } },
       { kind: 'put', item: domainReviewItem(next, root), condition: { kind: 'versionEquals', value: write.expectedVersion } },
     ];
+    for (const sg of suggestions) {
+      if (sg.submissionId !== root.id) throw new Error('suggestion belongs to another submission');
+      ops.push({ kind: 'put', item: aiSuggestionItem(sg), condition: { kind: 'attrEquals', attribute: 'status', value: 'pending' } });
+    }
     for (const e of events) ops.push({ kind: 'put', item: eventItem(e), condition: { kind: 'notExists' } });
     try {
       await this.table.transact(ops);
     } catch (error) {
       if (!(error instanceof TransactionCancelledError) || !error.reasons.includes('conditionFailed')) throw error;
+      // `reasons[i]` belongs to `ops[i]`: the suggestions come right after the root check and the review.
+      if (error.reasons.slice(2, 2 + suggestions.length).includes('conditionFailed') && !error.reasons.slice(0, 2).includes('conditionFailed')) throw new ConflictError('aiSuggestion');
       const current = await this.table.get(key, { consistent: true });
       throw new ConflictError('submission', current && typeof current['version'] === 'number' ? current['version'] : undefined);
     }

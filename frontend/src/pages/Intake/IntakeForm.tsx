@@ -48,16 +48,20 @@ const useStyles = makeStyles({
 
 export function IntakeForm({ atCheck = false }: { atCheck?: boolean }) {
   const { id = '' } = useParams();
+  // One page per request: when the address moves to another request, nothing typed here is carried over to it (W9).
+  return <IntakeFormPage key={id} id={id} atCheck={atCheck} />;
+}
+
+function IntakeFormPage({ id, atCheck }: { id: string; atCheck: boolean }) {
   const submission = useSubmission(id);
   const type = submission.data && isSubmitterView(submission.data) ? submission.data.view.typeId : undefined;
   const definition = useDefinition(type, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
   // The title comes from the definition's first-round view ("Your idea" for Innovation, "Your request" for an IT request).
   usePageTitle(definition.data?.views.find((v) => v.id === ROUND1)?.title ?? 'Your idea');
-  if (submission.isPending) return <Loading what="your request" />;
-  if (submission.isError) return <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} />;
+  // A failed re-read with the request already on screen is not "could not load": the form keeps what is typed (W1).
+  if (submission.data === undefined) return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
   if (!isSubmitterView(submission.data)) return <NotSubmitterView />;
-  if (definition.isPending) return <Loading what="the questions" />;
-  if (definition.isError) return <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} />;
+  if (definition.data === undefined) return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
   return <IntakeFormLoaded submission={submission.data} definition={definition.data} atCheck={atCheck} />;
 }
 

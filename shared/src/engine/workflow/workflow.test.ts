@@ -190,6 +190,61 @@ describe('sendToDomains: routing requirements', () => {
   });
 });
 
+describe('recomputing routing keeps the checks the requester kept (R8)', () => {
+  it('sendToDomains carries routing.checkKept (dismissed or not) into the new routing record', () => {
+    const checkKept = [
+      { questionId: 'basics.usesAI', phrase: 'patient data', answer: 'no', at: NOW },
+      { questionId: 'basics.involvesPHI', phrase: 'names', answer: 'no', at: NOW, dismissedAt: NOW },
+    ];
+    const sub = inAssessment({ routing: { results: [], computedAt: NOW, checkKept } });
+    const out = applyTransition(def, sub, ba, 'sendToDomains', {}, ctx);
+    if (!out.ok) throw new Error(out.reasons.join());
+    expect(out.submission.routing?.checkKept).toEqual(checkKept);
+    expect(out.submission.routing?.results.length).toBeGreaterThan(0);
+  });
+
+  it('a request with no kept checks gets none', () => {
+    const out = applyTransition(def, inAssessment(), ba, 'sendToDomains', {}, ctx);
+    if (!out.ok) throw new Error(out.reasons.join());
+    expect(out.submission.routing).not.toHaveProperty('checkKept');
+  });
+});
+
+describe('re-sending drops a domain that is no longer routed (R3)', () => {
+  const reviewOf = (domain: string, extra: object = {}) => ({ domain, status: 'awaiting' as const, openedAt: '2026-01-10T00:00:00.000Z', ...extra });
+
+  it('keeps the dropped domain\'s review, closed, so it cannot come back open on load', () => {
+    const sub = inAssessment({ domainReviews: [reviewOf('security'), reviewOf('legal')] });
+    const out = applyTransition(def, sub, ba, 'sendToDomains', {}, ctx);
+    if (!out.ok) throw new Error(out.reasons.join());
+    const by = Object.fromEntries(out.submission.domainReviews.map((r) => [r.domain, r.closedAt]));
+    expect(by).toEqual({ security: undefined, legal: NOW });
+  });
+
+  it('keeps the first closing time of a review that was already closed', () => {
+    const sub = inAssessment({ domainReviews: [reviewOf('security'), reviewOf('legal', { closedAt: '2026-01-20T00:00:00.000Z' })] });
+    const out = applyTransition(def, sub, ba, 'sendToDomains', {}, ctx);
+    if (!out.ok) throw new Error(out.reasons.join());
+    expect(out.submission.domainReviews.find((r) => r.domain === 'legal')?.closedAt).toBe('2026-01-20T00:00:00.000Z');
+  });
+
+  it('a domain routed again has its closed review reopened', () => {
+    const sub = inAssessment({ domainReviews: [reviewOf('security', { closedAt: '2026-01-20T00:00:00.000Z' })] });
+    const out = applyTransition(def, sub, ba, 'sendToDomains', {}, ctx);
+    if (!out.ok) throw new Error(out.reasons.join());
+    expect(out.submission.domainReviews.find((r) => r.domain === 'security')?.closedAt).toBeUndefined();
+  });
+
+  it('a stored open review of a domain the routing does not include cannot be signed off', () => {
+    const sent = applyTransition(def, inAssessment(), ba, 'sendToDomains', {}, ctx);
+    if (!sent.ok) throw new Error('x');
+    const orphan = { ...sent.submission, domainReviews: [...sent.submission.domainReviews, reviewOf('legal')] };
+    const d = evaluateSignOff(def, orphan, revLegal, 'legal');
+    expect(d.allowed).toBe(false);
+    expect(evaluateSignOff(def, orphan, revSec, 'security').allowed).toBe(true);
+  });
+});
+
 describe('sign-offs, stale hash, governance gating', () => {
   const routedBoth = (patch: Partial<WorkflowSubmission> = {}) =>
     inDomainReview({ answers: { ...ROUND1, 'basics.involvesPHI': true, ...ROUND2, ...ROUND3 }, ...patch });
@@ -231,6 +286,30 @@ describe('sign-offs, stale hash, governance gating', () => {
     const sub = routedBoth();
     const r = allRoutedSignedOff(def, { ...sub, domainReviews: [signed('security', sub, 'u-sec')] });
     expect(r.ok).toBe(false);
+  });
+
+  describe('the message for a domain without a review says who can fix it (C4)', () => {
+    const stored = (finals: Record<string, boolean | null>) =>
+      ({ results: Object.entries(finals).map(([domain, final]) => ({ domain, final })), computedAt: NOW }) as unknown as NonNullable<WorkflowSubmission['routing']>;
+    const reasonsFor = (sub: WorkflowSubmission) => allRoutedSignedOff(def, { ...sub, domainReviews: [signed('security', sub, 'u-sec')] }).reasons.join(' ');
+
+    it('a routing choice that is not confirmed names the administrator', () => {
+      const sub = routedBoth();
+      const text = reasonsFor({ ...sub, routing: stored({ security: true, legal: null }) });
+      expect(text).toContain('Legal has not been asked to review this request yet');
+      expect(text).toMatch(/administrator has to clear or change it/);
+    });
+
+    it('a domain that is published but has no review keeps the old message', () => {
+      const sub = routedBoth();
+      const text = reasonsFor({ ...sub, routing: stored({ security: true, legal: true }) });
+      expect(text).toBe('Legal has not been asked to review this request yet.');
+    });
+
+    it('with no stored routing yet the old message stays', () => {
+      const text = reasonsFor(routedBoth());
+      expect(text).toBe('Legal has not been asked to review this request yet.');
+    });
   });
 
   it('an open misroute flag blocks toGovernance and recordDecision (D-46); a resolved one does not', () => {

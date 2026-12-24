@@ -2,8 +2,8 @@
  * AppLeaveDialog: asked before an in-app link would drop answers that are not saved yet (DESIGN-intake-ux
  * 6.16). "Stay" is the default; the unsaved answers exist only in this page (D-38).
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
-import { AppButton } from '../common/index.ts';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
+import { AppButton, AppDialog } from '../common/index.ts';
 
 export interface AppLeaveDialogProps {
   open: boolean;
@@ -15,7 +15,7 @@ export interface AppLeaveDialogProps {
 export function AppLeaveDialog({ open, unsaved, onStay, onLeave }: AppLeaveDialogProps) {
   const what = unsaved === 1 ? '1 unsaved answer' : `${unsaved} unsaved answers`;
   return (
-    <Dialog open={open} modalType="alert">
+    <AppDialog open={open} modalType="alert">
       <DialogSurface>
         <DialogBody>
           <DialogTitle>{`Leave and lose ${what}?`}</DialogTitle>
@@ -32,6 +32,6 @@ export function AppLeaveDialog({ open, unsaved, onStay, onLeave }: AppLeaveDialo
           </DialogActions>
         </DialogBody>
       </DialogSurface>
-    </Dialog>
+    </AppDialog>
   );
 }

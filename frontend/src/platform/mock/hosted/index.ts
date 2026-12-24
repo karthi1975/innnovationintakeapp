@@ -25,14 +25,17 @@ let checking = false;
  * The api client calls this on any 401. Two different things can have ended: the site sign-in (the one hour ran out)
  * or the chosen person (unknown to the server). The session check tells them apart. A signed-out site goes to the
  * sign-in page and keeps the person, so signing in again returns to the same page and the same person; clearing the
- * person here would loop through the picker.
+ * person here would loop through the picker. The app under the page stays mounted (hidden) so typed answers survive.
  */
 export const handleUnauthorized: PlatformContract['handleUnauthorized'] = (): void => {
   if (checking) return;
+  // A deliberate sign out (or a session that already ended) is not "the hour ran out": a save still on its way is refused quietly.
+  const now = useHostedSession.getState();
+  if (now.leaving || now.phase === 'signedOut') return;
   checking = true;
   void getSession()
     .then((s) => {
-      if (s.kind === 'signedOut') useHostedSession.getState().setSignedOut(true);
+      if (s.kind === 'signedOut') useHostedSession.getState().setSignedOut(true, true);
       else if (s.kind === 'signedIn') usePersonaStore.getState().clear();
       // 'unknown' (the check itself failed): leave everything as it is.
     })

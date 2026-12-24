@@ -48,9 +48,10 @@ const useStyles = makeStyles({
 /**
  * The hosted site's sign-in page (D-87): user name and password, a "Sign in" button, Enter submits. Real labels, the
  * problem in an alert that takes focus, and nothing that tells which of the two was wrong. `expired` adds the calm
- * line for a person whose hour ran out; their typed answers are saved as they go, so nothing here warns of loss.
+ * line for a person whose hour ran out. `kept`: the page they were on is still open behind this one with what they typed;
+ * the same user signing in again gets it back and saved, so the page says so.
  */
-export function SignInPage({ expired, onSignedIn }: { expired: boolean; onSignedIn: (username: string) => void }) {
+export function SignInPage({ expired, kept = false, onSignedIn }: { expired: boolean; kept?: boolean; onSignedIn: (username: string) => void }) {
   const styles = useStyles();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -60,7 +61,12 @@ export function SignInPage({ expired, onSignedIn }: { expired: boolean; onSigned
   // The count makes the same message move focus again on a second try.
   const [tries, setTries] = useState(0);
   useEffect(() => {
+    // The page the person was on keeps its title when they come back to it.
+    const before = document.title;
     document.title = `${HOSTED_WORDS.titlePrefix}Sign in`;
+    return () => {
+      document.title = before;
+    };
   }, []);
   useEffect(() => {
     if (problem) alertRef.current?.focus();
@@ -98,6 +104,7 @@ export function SignInPage({ expired, onSignedIn }: { expired: boolean; onSigned
           {HOSTED_WORDS.expired}
         </p>
       ) : null}
+      {kept ? <p className={styles.notice}>{HOSTED_WORDS.kept}</p> : null}
       <Text className={styles.help}>{HOSTED_WORDS.signInHelp}</Text>
       <form className={styles.form} onSubmit={(e) => void submit(e)} noValidate>
         {problem ? (

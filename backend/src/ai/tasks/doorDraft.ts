@@ -76,10 +76,13 @@ export function doorDraftAnswersSection(def: Pick<Definition, 'questions'>, comm
 }
 
 /**
- * A section from the `source` text a queued job carries (one "label: text" per line). Used when only the text is at hand; an answer
- * that itself spans several lines is then several lines, so a quote that crosses its line break is not found (it errs towards dropping).
+ * The answers section of a queued job. With the job's `lines` (our label kept apart from the requester's answer) a quote is matched on the
+ * answer alone, so our question wording can never count as the requester's words. A job queued before lines existed carries only the text
+ * (one "label: text" per line, labels not separable), and is read as flat text, as it always was; an answer that itself spans several lines
+ * is then several lines, so a quote that crosses its line break is not found (it errs towards dropping).
  */
-export function answersSectionFromSource(source: string): SourceSection {
+export function answersSectionFromSource(source: string, lines?: readonly { label: string; text: string }[]): SourceSection {
+  if (lines !== undefined && lines.length > 0) return { tag: 'answers', lines: lines.map((l) => ({ label: l.label, text: l.text })) };
   return { tag: 'answers', lines: source.split('\n').filter((l) => l.trim() !== '').map((l) => ({ label: '', text: l })) };
 }
 

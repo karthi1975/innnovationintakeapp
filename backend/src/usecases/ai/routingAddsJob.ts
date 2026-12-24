@@ -104,7 +104,7 @@ function contextOf(loaded: LoadedSubmission): RoutingAddsContext {
   };
 }
 
-/** The input hash of the newest check that finished without an error (a failed or conflicted one must not hide the request from the next try). */
+/** The input hash of the newest check that finished without an error (a failed, conflicted or stage-skipped one must not hide the request from the next try). */
 async function lastCompletedHash(deps: AiDeps, id: string): Promise<string | undefined> {
   const events = await loadAllHistory(deps, id, true);
   for (let i = events.length - 1; i >= 0; i -= 1) {
@@ -112,6 +112,8 @@ async function lastCompletedHash(deps: AiDeps, id: string): Promise<string | und
     if (e.action !== 'routing.aiChecked') continue;
     const outcome = e.detail?.['outcome'];
     const hash = e.detail?.['inputHash'];
+    // A check cut short because the request left the task's stages did not finish: its text was never judged (or its reply was dropped), so the next job must run.
+    if (outcome === 'skipped' && e.detail?.['reason'] === 'stageChanged') continue;
     if ((outcome === 'added' || outcome === 'none' || outcome === 'skipped') && typeof hash === 'string') return hash;
   }
   return undefined;

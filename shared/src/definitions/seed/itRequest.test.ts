@@ -83,7 +83,8 @@ describe('the existing types are untouched', () => {
 
   // SHA-256 of each existing seed object as it was before the IT request type was added. This test file imports the new
   // modules first, so a change made to a shared object by them would show here. Innovation and the eight domain types were
-  // re-pinned on 2026-12-22 for D-90 (the four governance outcomes, no conditions question); the catalog is unchanged.
+  // re-pinned on 2026-12-22 for D-90 (the four governance outcomes, no conditions question), and again on 2026-12-23 for the full review (R5: the
+  // reply to a request for information needs round 1 complete; R11: governance and the decision need a settled routing); the catalog is unchanged.
   it('REQUEST_TYPE_CATALOG is the same nine types', () => {
     expect(REQUEST_TYPE_CATALOG).toHaveLength(9);
     expect(REQUEST_TYPE_CATALOG.some((t) => t.id === 'itRequest')).toBe(false);
@@ -91,19 +92,19 @@ describe('the existing types are untouched', () => {
   });
 
   it('Innovation v1 is the same', () => {
-    expect(hash(INNOVATION_DEFINITION)).toBe('b211c5d864e0795b2888f2da29b77ab01226fced320c277d182d7fc367076d1b');
+    expect(hash(INNOVATION_DEFINITION)).toBe('aba2652e446f8ee3b63cfa3b9118d3ef8090702cfb1c6e3febd70533e22d3680');
   });
 
   it('the eight domain types are the same', () => {
     const expected: Record<string, string> = {
-      security: 'c29c2519f8d5017a9aa16ec00a9c37b92f032d0bdf1a63f9e743877e8bd9c674',
-      compliance: '4b60b32435e4401b8eb0a32d775fe45fb47c3825ef9d873d364f01bd6ab770d0',
-      legal: '867dad6c0bb5ccb35750f0ac8b3d040414297fdb15651d261fc7366c8a0d2b82',
-      architecture: '58d935f695e13d3f51ce839fb0a70ccbd6e26709c0f2159bbd5056428badeed1',
-      edw: '2d3666d8a7a3ec86ee3a6a640baaaf79357d0908c6185f29b74399b04fea08de',
-      applications: '4773244b2c80416d9b6840b28c9b3d1d1b9d05e8f66f5b419f6526cdafa7ba7e',
-      ai: '614b54483ac21caedac796ac43745fd60a64baf2a0b95693061b18bf46fb2915',
-      projectManagement: 'df088e3e64c32f0e46b83288af2c915645c037a9f29a85361480922ad3b33829',
+      security: '78f36d1143797d8b44b3369b22e308edb93d89d7eafbf186380447aeefbdcfac',
+      compliance: '2375da2a47eed356749039136f88ec8a119d49ef03f6c5d7c5218aaf0ef42a76',
+      legal: '60bf3fbb43d709302fb78f18bc5a64e94822c7a44a3a9f112defd2b7ca762126',
+      architecture: '3f302d723930af2b816af46d28dfe1bd1c49d64bd04562c3f0082fb3d7a73c64',
+      edw: 'c70e498304aaa972e11274b48465235e52766ab2d8de871c8120971254086c63',
+      applications: '821105b9b69ca4c40813a40d79cd1b6032532360b301ed56e61d596520e8835b',
+      ai: 'af5b8cd1fa9ca3b4967abde2a57eea1ce7b64d6fb33e4cba50f6ec0ad09e9f6b',
+      projectManagement: 'd52757d1ea1a895194fc43f52f9c2f0b039d8705fcfd46ea8338356044d9d808',
     };
     expect(DOMAIN_TYPE_DEFINITIONS.map((d) => d.typeId).sort()).toEqual(Object.keys(expected).sort());
     for (const d of DOMAIN_TYPE_DEFINITIONS) expect(hash(d), d.typeId).toBe(expected[d.typeId]);
@@ -455,7 +456,7 @@ describe('workflow', () => {
       from: ['draft'],
       to: 'triage',
       effects: ['assignReference', 'computeRouting', 'openDomainReviews'],
-      branches: [{ requires: [{ minRoutedDomains: 1 }], to: 'domainReview' }],
+      branches: [{ requires: [{ routingDetermined: true }, { minRoutedDomains: 1 }], to: 'domainReview' }],
     });
   });
 

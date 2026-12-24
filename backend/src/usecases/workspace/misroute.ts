@@ -102,7 +102,9 @@ export async function resolveMisrouteFlag(deps: WorkspaceDeps, actor: AuthContex
     ...next,
     routing: { ...(next.routing?.checkKept ? { checkKept: next.routing.checkKept } : {}), results: published, computedAt: now },
     // A reviewer's domain that is no longer routed stops waiting for sign-off.
-    domainReviews: next.domainReviews.map((r) => (routing.routedDomains.includes(r.domain) || r.closedAt !== undefined ? r : { ...r, closedAt: now })),
+    // Access is judged from the saved routing, so a review closes exactly when its domain is no longer routed in it (an unconfirmed override
+    // of another domain is not published here, so its review stays as it is).
+    domainReviews: next.domainReviews.map((r) => (published.some((x) => x.domain === r.domain && x.final === true) || r.closedAt !== undefined ? r : { ...r, closedAt: now })),
     // The BA's own resolution keeps a confirmed routing confirmed; it never confirms other pending changes.
     ...(wasConfirmed ? { extra: { ...next.extra, routingConfirmation: buildConfirmation(def, next, { oid: actor.oid, name: actor.name }, now) } } : {}),
   };

@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { RouterProvider } from 'react-router';
+import { AppErrorBoundary } from './providers/AppErrorBoundary.tsx';
 import { AppProviders } from './providers/AppProviders.tsx';
 import { createAppRouter } from './router/index.tsx';
 
 export function App() {
   return (
-    <AppProviders>
-      <AppRoutes />
-    </AppProviders>
+    <AppErrorBoundary>
+      <AppProviders>
+        <AppRoutes />
+      </AppProviders>
+    </AppErrorBoundary>
   );
 }
 

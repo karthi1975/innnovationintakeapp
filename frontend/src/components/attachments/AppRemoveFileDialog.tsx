@@ -4,11 +4,11 @@
  * reason (an analyst or admin) is asked for one; if the server asks for a reason of someone who was not asked, the
  * box appears with its message. A failure stays in the dialog and nothing is lost.
  */
-import { Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea, makeStyles } from '@fluentui/react-components';
+import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea, makeStyles } from '@fluentui/react-components';
 import { useState } from 'react';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 import { describeAttachmentError } from './attachmentWords.ts';
 
 export interface AppRemoveFileDialogProps {
@@ -52,7 +52,7 @@ export function AppRemoveFileDialog({ fileName, reasonRequired, onCancel, onConf
   };
 
   return (
-    <Dialog open modalType="alert">
+    <AppDialog open modalType="alert">
       <DialogSurface>
         <DialogBody>
           <DialogTitle>{`Remove ${fileName}?`}</DialogTitle>
@@ -81,6 +81,6 @@ export function AppRemoveFileDialog({ fileName, reasonRequired, onCancel, onConf
           </DialogActions>
         </DialogBody>
       </DialogSurface>
-    </Dialog>
+    </AppDialog>
   );
 }

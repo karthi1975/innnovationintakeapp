@@ -381,6 +381,36 @@ describe('the job: when nothing should be written', () => {
     expect(await checkedOf(w, id)).toMatchObject([{ detail: { outcome: 'skipped', reason: 'stageChanged' } }]);
   });
 
+  it('R6: the request moved on while the model worked; after the requester replies the next job runs (the cut-short check is not "completed")', async () => {
+    // The reply is kept out of what the check reads, so the check's input is the same before and after it: only the rule can let the next job run.
+    const hideReply = (d: HandlerDeps): HandlerDeps => ({
+      ...d,
+      definitions: over(d.definitions, { getPublished: async (t: string, v?: number) => { const def = (await d.definitions.getPublished(t, v))!; return { ...def, questions: def.questions.map((q) => (q.id === 'info.response' ? { ...q, aiExcluded: true } : q)) }; } }),
+    });
+    w = await world({ manual: true, wrap: hideReply });
+    w.llm.reply = { adds: [{ criterionId: 'legal.agreement', evidence: ['the survey tool we already have'], inference: 'A contract is involved.' }] };
+    const id = await idOf(w, 'E6');
+    await queueRoutingAddsJob(w.deps, jamie.oid, id, (await w.deps.definitions.getPublished('itRequest'))!, 'submit');
+    w.llm.during = async () => {
+      ok(await w.call('submissions.transition', 'bea-lin', { params: { id }, body: { transitionId: 'requestInfo', reason: 'Say more.', expectedVersion: (await load(w, id)).version } }));
+    };
+    await w.runPending();
+    w.llm.during = undefined;
+    expect(w.llm.requests).toHaveLength(1);
+    expect((await load(w, id)).overrides?.['legal']).toBeUndefined();
+    // The requester replies without changing the text the check reads: the same input hash.
+    let v = (await load(w, id)).version;
+    v = (await saveAnswers(w.deps, jamie, id, { viewId: 'infoResponse', answers: { 'info.response': 'We use the tool in the research office and the clinics.' }, expectedVersion: v })).version;
+    ok(await w.call('submissions.transition', 'jamie-doe', { params: { id }, body: { transitionId: 'respondInfo', expectedVersion: v } }));
+    await w.runPending();
+    expect(w.llm.requests).toHaveLength(2);
+    const checks = await checkedOf(w, id);
+    expect(checks.map((e) => e.detail?.['outcome'])).toEqual(['skipped', 'added']);
+    // Both checks saw the same input: only the rule keeps the second from being skipped as 'unchanged'.
+    expect(checks[1]!.detail?.['inputHash']).toBe(checks[0]!.detail?.['inputHash']);
+    expect((await load(w, id)).overrides?.['legal']).toBeDefined();
+  });
+
   it('a withdrawn request (a stage outside the task) is left alone', async () => {
     w = await world({ manual: true });
     const { id } = await sendE1(w);

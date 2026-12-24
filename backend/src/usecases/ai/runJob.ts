@@ -73,8 +73,8 @@ function emit(deps: AiDeps, level: 'info' | 'warn', job: AiJob, outcome: 'succee
 
 /** The job as stored once it ends: the text it worked on is gone. */
 function ended(job: AiJob, fields: Partial<AiJob>): AiJob {
-  const { inputText: _text, pastContext: _past, ...rest } = job;
-  void [_text, _past];
+  const { inputText: _text, inputLines: _lines, pastContext: _past, ...rest } = job;
+  void [_text, _lines, _past];
   return { ...rest, ...fields };
 }
 
@@ -156,7 +156,7 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
       let interpreted: { kept: PrefillPayload[]; brief: BriefPoint[]; comparisons: PastComparison[]; drops: PrefillDrop[] };
       if (v2 && past === undefined) {
         // Direct inference (no past request): one call, answers and brief, exactly as before.
-        const built = buildDoorDraftV2Request({ targets, answers: answersSectionFromSource(narrative), mode: deps.aiResponseFormat, ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
+        const built = buildDoorDraftV2Request({ targets, answers: answersSectionFromSource(narrative, job.inputLines), mode: deps.aiResponseFormat, ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
         request = built.request;
         result = await generateWithin(deps, request);
         const out = interpretDoorDraftV2(result.json, built, job.contextRefs);
@@ -164,7 +164,7 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
         interpreted = { kept: out.answers as PrefillPayload[], brief: out.brief, comparisons: out.comparisons, drops: out.drops };
       } else if (v2 && past !== undefined) {
         // With past requests: two calls. A (answers) never carries a past request, so past text cannot influence an answer by construction.
-        const answers = answersSectionFromSource(narrative);
+        const answers = answersSectionFromSource(narrative, job.inputLines);
         const a = buildDoorDraftAnswersRequest({ targets, answers, mode: deps.aiResponseFormat, ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
         request = a.request;
         const callA = await generateWithin(deps, request); // a failure here fails the job, as for any task
@@ -192,7 +192,7 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
           : buildPrefillRequest({ targets: prefillTargets(def, config), narrative, mode: deps.aiResponseFormat, ...(config.intro !== undefined ? { intro: config.intro } : {}), ...(config.deadline !== undefined ? { deadline: config.deadline } : {}) });
         request = built.request;
         result = await generateWithin(deps, request);
-        const out = interpretPrefill(result.json, built.keys, narrative, built.keys.some((k) => k.question.type === 'approvedSponsor') ? await sponsorsToMatch(deps) : undefined);
+        const out = interpretPrefill(result.json, built.keys, narrative, built.keys.some((k) => k.question.type === 'approvedSponsor') ? await sponsorsToMatch(deps) : undefined, door ? job.inputLines : undefined);
         interpreted = { ...out, brief: [], comparisons: [] };
       }
       // The person may have typed while the model worked, so "already answered" is judged on what is saved now.

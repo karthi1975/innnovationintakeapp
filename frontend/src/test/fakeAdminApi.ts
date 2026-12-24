@@ -101,6 +101,8 @@ export class FakeAdminApi {
   drafts = new Map<string, DraftState>();
   /** The next list-types read fails (once). */
   failTypes = false;
+  /** How many of the next typed edits fail with a server error (nothing is stored). */
+  failEdits = 0;
   /** Findings only the server knows (it also reads the earlier versions): added to every server check, so a test can reach 422 and 409 at publish. */
   extraServerErrors: LintIssue[] = [];
   extraServerWarnings: LintIssue[] = [];
@@ -265,6 +267,10 @@ export class FakeAdminApi {
 
     if (sub === 'draft/edits') {
       const req = body as EditRequest;
+      if (this.failEdits > 0) {
+        this.failEdits -= 1;
+        this.fail(config, 'INTERNAL', 'The server had a problem.');
+      }
       const entity = entityKeyOf(req.edit);
       const seen = d.entityRevs[entity];
       if (seen && seen.rev > req.baseRevision) {

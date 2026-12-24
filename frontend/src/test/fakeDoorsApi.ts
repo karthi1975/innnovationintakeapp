@@ -176,7 +176,8 @@ export class FakeDoorsApi {
     );
   }
   private ok<T>(config: InternalAxiosRequestConfig, data: T, status = 200) {
-    return { data, status, statusText: 'OK', headers: {}, config, request: {} };
+    // A copy, as a real response is: a test must not be able to change the fake's state through what the page holds.
+    return { data: structuredClone(data), status, statusText: 'OK', headers: {}, config, request: {} };
   }
   private view(rid: string): DoorRequirementView {
     const r = this.overview.requirements.find((x) => x.requirementId === rid);

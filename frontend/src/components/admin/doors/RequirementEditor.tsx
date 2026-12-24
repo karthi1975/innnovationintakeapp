@@ -8,7 +8,7 @@
  * (on or off and the undecided count are text), Feedback (checks beside the entity), Tolerance (a new requirement
  * starts off; removing names it), Documentation (the purpose is required).
  */
-import { Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Checkbox, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { ExplainResponse } from '@intake/shared/api/admin';
 import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { CarryOverRow, DoorRequirement, ExternalFormRequirement, RequiredDocumentRequirement } from '@intake/shared/definitions/doors';
@@ -16,7 +16,7 @@ import type { AnswerValue, Condition, Definition } from '@intake/shared/definiti
 import { useState } from 'react';
 import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
-import { AppBadge, AppButton } from '../../common/index.ts';
+import { AppBadge, AppButton, AppDialog } from '../../common/index.ts';
 import { border, pad, radius } from '../../common/styles.ts';
 import { freshId } from '../conditionModel.ts';
 import { CommitInput, CommitTextarea, SelectField } from '../controls.tsx';
@@ -137,7 +137,7 @@ export function RequirementEditor({ requirement: r, definition, send, checks, an
         </AppButton>
       </div>
       {confirmRemove ? (
-        <Dialog open modalType="alert" onOpenChange={(_, d) => !d.open && setConfirmRemove(false)}>
+        <AppDialog open modalType="alert" onOpenChange={(_, d) => !d.open && setConfirmRemove(false)}>
           <DialogSurface>
             <DialogBody>
               <DialogTitle>Remove “{r.label}”?</DialogTitle>
@@ -160,7 +160,7 @@ export function RequirementEditor({ requirement: r, definition, send, checks, an
               </DialogActions>
             </DialogBody>
           </DialogSurface>
-        </Dialog>
+        </AppDialog>
       ) : null}
     </div>
   );

@@ -83,6 +83,18 @@ describe('projectDefinitionForSubmitter: routing the requester sees', () => {
     for (const r of itDef.routing!.rules) expect(r, r.domain).not.toHaveProperty('source');
   });
 
+  it('R14: carries no routing examples and no AI routing criteria, not even as an empty list of them', () => {
+    const withCriteria = structuredClone(IT);
+    withCriteria.routing.criteria = [{ id: 'crit-1', domain: 'security', text: 'HIDE-CRITERION-TEXT', examples: ['HIDE-CRITERION-EXAMPLE'] } as never];
+    expect(IT.routing.examples.length).toBeGreaterThan(0);
+    const mine = projectDefinitionForSubmitter(withCriteria);
+    const text = JSON.stringify(mine);
+    expect(text).not.toContain('HIDE-CRITERION');
+    for (const e of IT.routing.examples) expect(text.includes(e.label), e.id).toBe(false);
+    expect(mine.routing).not.toHaveProperty('criteria');
+    expect(mine.routing!.examples).toEqual([]);
+  });
+
   it('still omits transitions, stage details, rubrics, AI task settings, staff-only questions and door answers', () => {
     expect(itDef.workflow).not.toHaveProperty('transitions');
     expect(itDef.workflow).not.toHaveProperty('stages');

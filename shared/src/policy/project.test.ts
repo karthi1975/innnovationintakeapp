@@ -69,6 +69,7 @@ function rich(patch: Partial<WorkflowSubmission> = {}): WorkflowSubmission {
       results: [
         result('security', 'Security', { finalReason: 'SHOW-ROUTE-REASON-SEC' }),
         result('legal', 'Legal', { final: false, computed: 'notRouted', finalReason: 'SHOW-ROUTE-REASON-LEGAL (override: SHOW-OVERRIDE-REASON)' }),
+        result('data', 'Data', { finalReason: 'SHOW-ROUTE-REASON-DATA' }),
         result('security2', 'Undecided', { final: null, computed: 'undetermined', finalReason: 'HIDE-UNDETERMINED-REASON' }),
       ],
     },
@@ -89,7 +90,7 @@ function rich(patch: Partial<WorkflowSubmission> = {}): WorkflowSubmission {
     committeeSummary: { text: 'SHOW-SUMMARY-CONFIRMED', confirmedBy: 'SHOW-CONFIRMER', confirmedAt: AT },
     domainReviews: [
       { domain: 'security', status: 'signedOff', openedAt: AT, signedOffBy: 'SHOW-REVIEWER', signedOffByOid: 'HIDE-REVIEWER-OID', signedOffAt: AT, comment: 'SHOW-SIGNOFF-COMMENT', answersHash: 'HIDE-HASH', assignee: { oid: 'o', name: 'HIDE-REVIEW-ASSIGNEE', at: AT }, assessment: { score: 4, rationale: 'SHOW-RATIONALE', rubricId: 'sec-sample', confirmedBy: 'rev' } },
-      { domain: 'legal', status: 'awaiting', openedAt: AT, withdrawal: { reason: 'SHOW-WITHDRAWAL-REASON', by: person('w'), at: AT }, assessment: { score: 2, rationale: 'HIDE-DRAFT-RATIONALE', rubricId: 'sec-sample' } },
+      { domain: 'data', status: 'awaiting', openedAt: AT, withdrawal: { reason: 'SHOW-WITHDRAWAL-REASON', by: person('w'), at: AT }, assessment: { score: 2, rationale: 'HIDE-DRAFT-RATIONALE', rubricId: 'sec-sample' } },
     ],
     ...patch,
   });
@@ -152,7 +153,7 @@ describe('Submitter projection: shown', () => {
   });
 
   it('routing lists decided domains only, with the reason and without traces', () => {
-    expect(view.routing.map((r) => [r.domain, r.routed])).toEqual([['security', true], ['legal', false]]);
+    expect(view.routing.map((r) => [r.domain, r.routed])).toEqual([['security', true], ['legal', false], ['data', true]]);
     expect(Object.keys(view.routing[0]!).sort()).toEqual(['domain', 'label', 'reason', 'routed']);
   });
 
@@ -188,7 +189,7 @@ describe('Submitter projection: shown', () => {
   it('shows domain review status, reviewer, date, comment and withdrawal reason', () => {
     const sec = view.domainReviews.find((r) => r.domain === 'security')!;
     expect(sec).toMatchObject({ status: 'signedOff', reviewer: 'SHOW-REVIEWER', signedOffAt: AT, comment: 'SHOW-SIGNOFF-COMMENT' });
-    expect(view.domainReviews.find((r) => r.domain === 'legal')).toMatchObject({ status: 'awaiting', withdrawalReason: 'SHOW-WITHDRAWAL-REASON' });
+    expect(view.domainReviews.find((r) => r.domain === 'data')).toMatchObject({ status: 'awaiting', withdrawalReason: 'SHOW-WITHDRAWAL-REASON' });
   });
 });
 
@@ -273,7 +274,7 @@ describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', (
         stage: 'decided',
         visibleAnswers: { 'gov.body': { value: 'DEC', publishedAt: AT }, 'gov.decision': { value: 'approved', publishedAt: AT }, 'gov.conditions': { value: 'HIDE-HIDDEN-ANSWER', publishedAt: AT } },
       }),
-      { history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z' })] },
+      { history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z', toStage: 'decided' })] },
     );
     expect(markers(v, 'HIDE-')).toEqual([]);
     expect(v.decision?.answers['gov.decision']).toBe('approved');
@@ -285,14 +286,55 @@ describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', (
     expect(early.decision).toBeUndefined();
     expect(markers(early, 'HIDE-')).toEqual([]);
     expect(has(early, 'SHOW-GOV-BODY')).toBe(false);
-    const done = project(rich({ stage: 'decided', visibleAnswers: gov }), { history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z' })] });
+    const done = project(rich({ stage: 'decided', visibleAnswers: gov }), { history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z', toStage: 'decided' })] });
     expect(done.decision?.answers['gov.body']).toBe('SHOW-GOV-BODY');
   });
 
   it('a reopened request hides the earlier decision again', () => {
     const gov = { 'gov.body': { value: 'SHOW-GOV-BODY', publishedAt: AT } };
-    const v = project(rich({ stage: 'assessment', visibleAnswers: gov }), { history: [ev({ id: 'd1', action: 'recordDecision' })] });
+    const v = project(rich({ stage: 'assessment', visibleAnswers: gov }), { history: [ev({ id: 'd1', action: 'recordDecision', toStage: 'decided' })] });
     expect(v.decision).toBeUndefined();
+  });
+
+  it('R7: a request reopened and then disqualified does not show the old decision', () => {
+    const gov = { 'gov.body': { value: 'SHOW-GOV-BODY', publishedAt: AT } };
+    const trail = [
+      ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z', fromStage: 'governance', toStage: 'decided' }),
+      ev({ id: 'd2', action: 'reopen', at: '2026-04-02T00:00:00.000Z', fromStage: 'decided', toStage: 'assessment' }),
+      ev({ id: 'd3', action: 'disqualify', at: '2026-04-03T00:00:00.000Z', fromStage: 'assessment', toStage: 'disqualified' }),
+    ];
+    expect(project(rich({ stage: 'disqualified', visibleAnswers: gov }), { history: trail }).decision).toBeUndefined();
+    expect(project(rich({ stage: 'decided', visibleAnswers: gov }), { history: [...trail.slice(0, 1)] }).decision?.answers['gov.body']).toBe('SHOW-GOV-BODY');
+    // decided, reopened, sent on and decided again: the latest decision counts
+    const again = [...trail.slice(0, 2), ev({ id: 'd4', action: 'recordDecision', at: '2026-04-05T00:00:00.000Z', fromStage: 'governance', toStage: 'decided' })];
+    expect(project(rich({ stage: 'decided', visibleAnswers: gov }), { history: again }).decision?.answers['gov.body']).toBe('SHOW-GOV-BODY');
+  });
+
+  it('B9: a confirmed score of a removed domain (closed, not routed) is not shown to the requester; a routed one still is', () => {
+    const closed = '2026-04-01T00:00:00.000Z';
+    const sub = rich({
+      domainReviews: [
+        { ...rich().domainReviews[0]!, closedAt: closed },
+        { domain: 'legal', status: 'signedOff', openedAt: AT, closedAt: closed, assessment: { score: 1, rationale: 'HIDE-REMOVED-SCORE', rubricId: 'sec-sample', confirmedBy: 'rev' } },
+      ],
+    });
+    const v = project(sub);
+    expect(v.scores.map((x) => x.domain)).toEqual(['security']);
+    expect(has(v, 'HIDE-REMOVED-SCORE')).toBe(false);
+  });
+
+  it('R4: after the decision closes the reviews, the requester still reads each domain sign-off and comment (D-10); a removed domain is not listed', () => {
+    const closed = '2026-04-01T00:00:00.000Z';
+    const sub = rich({
+      stage: 'decided',
+      domainReviews: [
+        { ...rich().domainReviews[0]!, closedAt: closed },
+        { domain: 'legal', status: 'awaiting', openedAt: AT, closedAt: closed },
+      ],
+    });
+    const v = project(sub, { history: [ev({ id: 'd1', action: 'recordDecision', at: closed, toStage: 'decided' })] });
+    expect(v.domainReviews.map((r) => r.domain)).toEqual(['security']);
+    expect(v.domainReviews[0]).toMatchObject({ status: 'signedOff', comment: 'SHOW-SIGNOFF-COMMENT' });
   });
 
   it('is built field by field: an unknown property on the aggregate cannot reach the output', () => {

@@ -11,6 +11,8 @@ import type { EditConflict } from './useDraftEditor.ts';
 
 export interface ConflictBarProps {
   conflict: EditConflict;
+  /** How many conflicts wait, this one included. */
+  waiting?: number;
   onSeeTheirs: () => Promise<void>;
   onReapply: () => Promise<void>;
   onDismiss: () => void;
@@ -24,7 +26,7 @@ const mineWords = (e: DefinitionEdit): string => {
   return 'Your change';
 };
 
-export function ConflictBar({ conflict, onSeeTheirs, onReapply, onDismiss }: ConflictBarProps) {
+export function ConflictBar({ conflict, waiting = 1, onSeeTheirs, onReapply, onDismiss }: ConflictBarProps) {
   const [busy, setBusy] = useState(false);
   const run = (f: () => Promise<void>) => () => {
     setBusy(true);
@@ -35,6 +37,7 @@ export function ConflictBar({ conflict, onSeeTheirs, onReapply, onDismiss }: Con
       <AppMessageBar intent="warning" title={`${describeEntityKey(conflict.entity)} was changed by someone else.`}>
         {conflict.message} {mineWords(conflict.mine)} was not saved.{' '}
         {conflict.theirsShown ? 'You are looking at their version.' : ''}
+        {waiting > 1 ? ` ${waiting - 1} more ${waiting === 2 ? 'change is' : 'changes are'} waiting after this one.` : ''}
         <span> </span>
         {conflict.theirsShown ? null : (
           <AppButton variant="secondary" disabledFocusable={busy} onClick={busy ? undefined : run(onSeeTheirs)}>
