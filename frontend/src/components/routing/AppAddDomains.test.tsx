@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
-import { rulesFor } from '../../test/cssOf.ts';
+import { has, rulesFor } from '../../test/cssOf.ts';
 import { AppAddDomains, NO_STEP } from './index.ts';
 import { click, Host, legal, privacy, said, security, typeReason } from './routes.fixture.tsx';
 
@@ -17,6 +17,11 @@ describe('AppAddDomains', () => {
     );
     return { ...p, ...r };
   };
+
+  it('a name that wraps is left-aligned in its toggle, not centred', () => {
+    add();
+    expect(has(within(screen.getByRole('group', { name: 'Add an IT domain' })).getByRole('button', { name: 'Legal' }), 'text-align', 'start')).toBe(true);
+  });
 
   it('names the domains that are not needed, as toggles', async () => {
     const u = userEvent.setup();

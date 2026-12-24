@@ -59,7 +59,7 @@ export const stepKey = (id: string): string => `step:${id}`;
 /** True when the step is taken through a box: it needs a reason, or the workflow asks for a slip guard. */
 export const needsReason = (a: TransitionAction): boolean => a.reason === 'required' || a.confirm !== undefined;
 
-const UNDO_WORDS = 'You can undo this, with a reason, until something else happens.';
+const UNDO_WORDS = 'You can undo this.';
 
 /** What a reason step records, from the workflow's description of it. */
 export function stepSentence(action: TransitionAction, spec: Transition | undefined, submitterName: string): string {
@@ -67,7 +67,7 @@ export function stepSentence(action: TransitionAction, spec: Transition | undefi
   const undo = spec?.undoable === true ? UNDO_WORDS : 'You cannot undo this.';
   const first =
     action.transitionId === 'requestInfo'
-      ? `${reads} your message and the request waits for the reply.`
+      ? `${reads} your message; the request waits for the reply.`
       : action.transitionId === 'disqualify'
         ? `Ends the request. ${reads} your reason.`
         : `${action.label}. ${reads} your reason.`;

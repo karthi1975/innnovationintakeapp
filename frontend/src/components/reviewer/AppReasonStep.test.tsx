@@ -104,6 +104,14 @@ describe('AppReasonStep', () => {
     expect(screen.queryByText('Write a reason first.')).toBeNull();
   });
 
+  it('the box starts at two rows, and "Write a reason first." is on the same line as the button', async () => {
+    const user = userEvent.setup();
+    renderIn(<Host onConfirm={vi.fn(async () => undefined)} />);
+    await user.click(opener());
+    expect(box()).toHaveAttribute('rows', '2');
+    expect(screen.getByText('Write a reason first.').parentElement).toBe(doIt().parentElement);
+  });
+
   it('the words can be given by the page, and the sentence is built from the reason that is sent', async () => {
     const user = userEvent.setup();
     renderIn(<Host unavailableText="Say why Legal is not needed." />);

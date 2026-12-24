@@ -114,6 +114,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
               title={record.title || 'Untitled idea'}
               number={record.reference}
               numberUnseen
+              badgeUp
               line={
                 <>
                   {record.reference ? `${record.reference} \u00B7 ` : ''}

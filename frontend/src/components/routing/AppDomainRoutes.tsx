@@ -76,6 +76,8 @@ const useStyles = makeStyles({
     paddingLeft: 0,
     display: 'flex',
     flexDirection: 'column',
+    // Inside a row the lines stand close; between two rows there is a clear gap.
+    rowGap: density.gap.section,
   },
   row: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0 },
   // One line where it fits: mark, name, state, then the reasons (and a quiet Remove at the end). Narrow: mark, then everything under the name.

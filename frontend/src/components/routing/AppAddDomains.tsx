@@ -63,6 +63,7 @@ const useStyles = makeStyles({
     backgroundColor: 'transparent',
     color: action.quiet,
     cursor: 'pointer',
+    textAlign: 'start',
     ':hover': { backgroundColor: surface.page, color: action.quietHover },
     ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
   },

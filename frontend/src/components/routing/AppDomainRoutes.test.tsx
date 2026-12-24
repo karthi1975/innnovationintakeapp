@@ -39,6 +39,11 @@ describe('AppDomainRoutes', () => {
     return { ...p, ...r };
   };
 
+  it('between two rows there is a clear gap (the rows of the list are spaced apart)', () => {
+    routes([security, legal]);
+    expect(has(screen.getByRole('list', { name: 'IT domains' }), 'row-gap', '.+')).toBe(true);
+  });
+
   it('lists only the IT domains that are needed, each name a button, with "Not sent yet" before sending', () => {
     routes([security, legal]);
     expect(within(screen.getByRole('button', { name: /^Security/ }).closest('li')!).getByText('Not sent yet')).toBeInTheDocument();

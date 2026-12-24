@@ -206,7 +206,7 @@ describe("Workspace: the analyst's steps", () => {
     // The step opens in place (no dialog): the box, the sentence of what it does, and the button.
     const step = screen.getByRole('group', { name: 'Next step' });
     await user.click(within(step).getByRole('button', { name: 'Request more information' }));
-    expect(await within(step).findByText('Write a reason first.')).toBeInTheDocument();
+    expect(await within(step).findByText('Write a message first.')).toBeInTheDocument();
     expect(writes(/transitions/)).toHaveLength(0);
     await user.type(within(step).getByRole('textbox', { name: /Your message to/ }), 'Which unit would use it?');
     await user.click(within(step).getByRole('button', { name: 'Request more information' }));

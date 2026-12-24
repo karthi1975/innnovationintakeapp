@@ -158,10 +158,10 @@ describe('AppStepFoot: a step with a reason opens in place', () => {
   it('the sentence follows the workflow: who reads the reason and whether it can be undone', () => {
     const ask = act('requestInfo');
     expect(stepSentence(ask, spec('requestInfo', { undoable: true, reasonVisibleToSubmitter: true }), 'Sam Ortiz')).toBe(
-      'Sam Ortiz reads your message and the request waits for the reply. You can undo this, with a reason, until something else happens.',
+      'Sam Ortiz reads your message; the request waits for the reply. You can undo this.',
     );
     expect(stepSentence(act('disqualify'), spec('disqualify', { undoable: true, reasonVisibleToSubmitter: true }), 'Sam Ortiz')).toBe(
-      'Ends the request. Sam Ortiz reads your reason. You can undo this, with a reason, until something else happens.',
+      'Ends the request. Sam Ortiz reads your reason. You can undo this.',
     );
     expect(stepSentence(act('backToTriage', { label: 'Back to triage' }), spec('backToTriage', { reasonVisibleToSubmitter: false }), 'Sam Ortiz')).toBe(
       'Back to triage. Sam Ortiz does not read your reason. You cannot undo this.',

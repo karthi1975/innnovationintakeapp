@@ -40,7 +40,7 @@ export interface AppReasonStepProps {
   /** The button that does it, naming the thing: "Remove Legal". */
   button: string;
   variant?: AppButtonVariant | undefined;
-  /** Said beside the button while the box is empty. Default "Write a reason first." */
+  /** Said beside the button while the box is empty. Default "Write a reason first." (or "Write a message first." when `unsavedName` is "message") */
   unavailableText?: string | undefined;
   /** Another reason the button cannot be used yet ("Choose a body first."). It is said in place of `unavailableText`. */
   blockedText?: string | undefined;
@@ -60,7 +60,7 @@ export interface AppReasonStepProps {
 }
 
 const useStyles = makeStyles({
-  step: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0, paddingTop: density.gap.field },
+  step: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0 },
   sentence: { ...textStyle.body, margin: 0, color: text.primary },
   why: { ...textStyle.small, margin: 0, color: text.muted },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
@@ -73,7 +73,7 @@ export function AppReasonStep({
   sentence,
   button,
   variant = 'primary',
-  unavailableText = 'Write a reason first.',
+  unavailableText,
   blockedText,
   reasonOptional = false,
   extra,
@@ -135,7 +135,7 @@ export function AppReasonStep({
       leave();
     }
   };
-  const why = blockedText ?? (ready ? null : unavailableText);
+  const why = blockedText ?? (ready ? null : (unavailableText ?? `Write a ${unsavedName} first.`));
 
   return (
     <AppFold open={open}>
@@ -143,17 +143,23 @@ export function AppReasonStep({
       <div className={styles.step} onKeyDown={onKeyDown}>
         {extra}
         <Field label={label} required={!reasonOptional}>
-          <Textarea textarea={{ ref: box }} value={reason} rows={3} resize="vertical" onChange={(_, d) => setReason(d.value)} />
+          <Textarea
+            textarea={{ ref: box }}
+            value={reason}
+            rows={2}
+            resize="vertical"
+            onChange={(e, d) => {
+              // Two rows to start; it grows with the words.
+              e.currentTarget.style.height = 'auto';
+              e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
+              setReason(d.value);
+            }}
+          />
         </Field>
         <div className={styles.status}>
           <p id={`${uid}-sentence`} className={styles.sentence}>
             {typeof sentence === 'function' ? sentence(reason.trim()) : sentence}
           </p>
-          {why ? (
-            <p id={`${uid}-why`} className={styles.why}>
-              {why}
-            </p>
-          ) : null}
         </div>
         {failure ? (
           <div role="alert">
@@ -163,17 +169,17 @@ export function AppReasonStep({
           </div>
         ) : null}
         <div className={styles.row}>
-          <AppButton
-            variant={variant}
-            disabledFocusable={!ready || busy}
-            aria-describedby={why ? `${uid}-sentence ${uid}-why` : `${uid}-sentence`}
-            onClick={ready ? () => void submit() : undefined}
-          >
+          <AppButton variant={variant} disabledFocusable={!ready || busy} aria-describedby={why ? `${uid}-sentence ${uid}-why` : `${uid}-sentence`} onClick={ready ? () => void submit() : undefined}>
             {button}
           </AppButton>
           <AppButton variant="ghost" onClick={leave}>
             Cancel
           </AppButton>
+          {why ? (
+            <p id={`${uid}-why`} className={styles.why}>
+              {why}
+            </p>
+          ) : null}
         </div>
       </div>
     </AppFold>

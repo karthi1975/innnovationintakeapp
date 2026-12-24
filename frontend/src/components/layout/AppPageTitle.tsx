@@ -18,7 +18,7 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
+import { density, media, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { transition } from '../../theme/motion.ts';
 import { border as edge, surface, text as ink } from '../../theme/semantic.ts';
 import { AppLink } from '../common/AppLink.tsx';
@@ -49,10 +49,18 @@ export interface AppPageTitleProps {
   stay?: boolean | undefined;
   /** Opt in: the number is not seen in the heading (the page says it in its own line) but stays in the heading's name for a screen reader. */
   numberUnseen?: boolean | undefined;
+  /** Opt in: below the wide layout the badge stands at the right end of the back link's line, not alone on a line of its own. */
+  badgeUp?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0 },
+  // The badge up: back link and badge share the first line; wide, the badge is on the heading's line at the right end.
+  rootUp: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', columnGap: density.gap.inline, alignItems: 'center' },
+  upBack: { gridColumn: '1', gridRow: '1', justifySelf: 'start' },
+  upRow: { gridColumn: '1 / -1', gridRow: '2', [media.wide]: { gridColumn: '1' } },
+  upBadge: { gridColumn: '2', gridRow: '1', [media.wide]: { gridRow: '2' } },
+  upLine: { gridColumn: '1 / -1', gridRow: '3' },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight, minWidth: 0 },
   title: { ...textStyle.pageTitle, overflowWrap: 'anywhere', minWidth: 0 },
   focusable: { outlineStyle: 'none' },
@@ -99,7 +107,7 @@ const headerHeight = (): number => document.querySelector('header')?.getBounding
 const noSubscription = (): (() => void) => () => undefined;
 const slotOf = (): Element | null => document.querySelector('[data-stay-slot]');
 
-export function AppPageTitle({ title, number, line, badge, back, travelId, focus = false, wrapTitle, stay = true, numberUnseen = false }: AppPageTitleProps) {
+export function AppPageTitle({ title, number, line, badge, back, travelId, focus = false, wrapTitle, stay = true, numberUnseen = false, badgeUp = false }: AppPageTitleProps) {
   const styles = useStyles();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const stayRef = useRef<HTMLDivElement>(null);
@@ -180,17 +188,22 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
     </div>
   ) : null;
   return (
-    <div className={styles.root}>
-      {back ? <AppLink to={back.to} onClick={back.onClick}>{`\u2039 ${back.label}`}</AppLink> : null}
-      <div className={styles.row}>
+    <div className={mergeClasses(styles.root, badgeUp && styles.rootUp)}>
+      {back ? <AppLink to={back.to} onClick={back.onClick} className={badgeUp ? styles.upBack : undefined}>{`\u2039 ${back.label}`}</AppLink> : null}
+      <div className={mergeClasses(styles.row, badgeUp && styles.upRow)}>
         <h1 ref={headingRef} className={mergeClasses(styles.title, focus && styles.focusable)} {...(focus ? { tabIndex: -1 } : {})}>
           {number ? <span className={numberUnseen ? styles.unseen : styles.number}>{number}</span> : null}
           {number ? ' ' : null}
           {wrapTitle ? wrapTitle(traveling) : traveling}
         </h1>
-        {badge}
+        {badgeUp ? null : badge}
       </div>
-      {line ? <p className={styles.line}>{line}</p> : null}
+      {badgeUp && badge ? (
+        <div className={styles.upBadge} data-badge-up="">
+          {badge}
+        </div>
+      ) : null}
+      {line ? <p className={mergeClasses(styles.line, badgeUp && styles.upLine)}>{line}</p> : null}
       {slot === null ? stayLine : stayLine ? createPortal(stayLine, slot) : null}
     </div>
   );

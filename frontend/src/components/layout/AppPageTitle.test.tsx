@@ -40,6 +40,13 @@ describe('AppPageTitle: the number kept out of sight', () => {
     expect(h).toHaveAccessibleName(/^ITR-2026-0001 Medication robot/);
     expect(has(within(h).getByText('ITR-2026-0001'), 'position', 'absolute')).toBe(true);
   });
+
+  it("badgeUp: the badge is not on the heading row (it stands at the right end of the back link's line when narrow)", () => {
+    show({ badge: <button type="button">Details</button>, back: { to: '/queue', label: 'Work queue' }, badgeUp: true });
+    const h = screen.getByRole('heading', { level: 1 });
+    expect(h.parentElement).not.toContainElement(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByRole('button', { name: 'Details' }).parentElement).toBe(h.parentElement?.parentElement?.querySelector('[data-badge-up]'));
+  });
 });
 
 const TITLE = 'Medication robot for inpatient rooms';
