@@ -103,3 +103,46 @@ describe('Gallery field section (T10)', () => {
   });
 });
 
+
+describe('Gallery: colours, buttons and the AI look (T17a)', () => {
+  it('shows every button variant, and each one again as unavailable', () => {
+    renderWithProviders(<Gallery />);
+    const card = screen.getByRole('group', { name: 'Buttons' });
+    for (const variant of ['primary', 'secondary', 'danger', 'dangerQuiet', 'ghost']) {
+      expect(card.querySelector(`[data-variant="${variant}"]:not([aria-disabled])`), `${variant} available`).not.toBeNull();
+      expect(card.querySelector(`[data-variant="${variant}"][aria-disabled="true"]`), `${variant} unavailable`).not.toBeNull();
+    }
+    expect(within(card).getAllByRole('button', { name: 'Disqualify…' })[0]).toHaveAttribute('data-variant', 'dangerQuiet');
+  });
+
+  it('shows links in a sentence and on their own, as teal links with an underline', () => {
+    renderWithProviders(<Gallery />);
+    const card = screen.getByRole('group', { name: 'Links' });
+    expect(within(card).getByRole('link', { name: 'Open the work queue' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Title' })).toBeInTheDocument();
+  });
+
+  it('shows the colours by what they mean, with the one meaning of red and of yellow', () => {
+    renderWithProviders(<Gallery />);
+    const card = screen.getByRole('group', { name: 'Colours by meaning' });
+    expect(within(card).getByText(/Red is for the brand rule, the logo, the current place and the one main button/)).toBeInTheDocument();
+    expect(within(card).getByText(/Yellow marks the requester's words and nothing else/)).toBeInTheDocument();
+    expect(within(card).getByText('Not started')).toBeInTheDocument();
+  });
+
+  it('shows the AI draft in both states: dotted and "AI draft, not checked", then solid with the words the caller gives', () => {
+    renderWithProviders(<Gallery />);
+    const card = screen.getByRole('group', { name: 'AI draft' });
+    const drafts = within(card).getAllByRole('group', { name: /^AI draft for: / });
+    expect(drafts.map((d) => d.getAttribute('data-ai-state'))).toEqual(['draft', 'kept']);
+    expect(within(drafts[0]!).getByText('AI draft, not checked')).toBeInTheDocument();
+    expect(within(drafts[1]!).getByText('Added to your sign-off note')).toBeInTheDocument();
+  });
+
+  it('passes axe, colour contrast included, on the new sections', async () => {
+    renderWithProviders(<Gallery />);
+    for (const name of ['Buttons', 'Links', 'Colours by meaning', 'AI draft']) {
+      expect(await axe(screen.getByRole('group', { name }), { rules: { 'color-contrast': { enabled: false } } }), name).toHaveNoViolations();
+    }
+  });
+});

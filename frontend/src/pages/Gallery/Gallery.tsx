@@ -8,11 +8,12 @@ import { INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
 import { useDirectorySimulation } from '@platform';
 import { useState } from 'react';
 import { AppBadge, AppButton, AppCard, AppMessageBar, AppPagination, AppRadioGroup } from '../../components/common/index.ts';
-import type { AppBadgeVariant, AppButtonVariant } from '../../components/common/index.ts';
+import type { AppBadgeVariant } from '../../components/common/index.ts';
 import { AppRequestTypePicker, AppSaveStatus, AppStageStrip, AppStepBar, type SaveStatus, type StepBarStep } from '../../components/layout/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppConflictDialog, FormPreview } from '../../components/renderer/index.ts';
 import { DEMO_DEFINITION } from '../../components/renderer/demo.fixture.ts';
+import { AiDraftStates, ButtonStates, ColourStates, LinkStates } from './EvidenceStates.tsx';
 import { FieldStates, PersonSample, SponsorSample } from './FieldStates.tsx';
 import { REQUEST_TYPE_FIXTURE } from '../Home/requestTypes.fixture.ts';
 import { STAGE_FIXTURE } from './stages.fixture.ts';
@@ -25,7 +26,6 @@ const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
 });
 
-const BUTTONS: readonly AppButtonVariant[] = ['primary', 'secondary', 'danger', 'ghost'];
 const BADGES: readonly [AppBadgeVariant, string][] = [
   ['success', 'Approved'],
   ['warning', 'Needs attention'],
@@ -63,16 +63,20 @@ export function Gallery() {
         Design gallery
       </Text>
 
+      <AppCard title="Colours by meaning">
+        <ColourStates />
+      </AppCard>
+
       <AppCard title="Buttons">
-        <div className={styles.row}>
-          {BUTTONS.map((v) => (
-            <AppButton key={v} variant={v}>{`${v[0]?.toUpperCase()}${v.slice(1)}`}</AppButton>
-          ))}
-          <AppButton variant="primary" disabledFocusable>
-            Send (disabled)
-          </AppButton>
-        </div>
-        <Text>A disabled action always says why next to it: Send is unavailable until every answer is saved.</Text>
+        <ButtonStates />
+      </AppCard>
+
+      <AppCard title="Links">
+        <LinkStates />
+      </AppCard>
+
+      <AppCard title="AI draft">
+        <AiDraftStates />
       </AppCard>
 
       <AppCard title="Status badges">
