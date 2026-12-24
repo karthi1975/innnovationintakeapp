@@ -30,13 +30,13 @@ const open = async () => {
 };
 
 describe('the "Past requests Security reviewed" disclosure on the domain page', () => {
-  it('sits below "Why Security was asked", collapsed, with the domain\'s past sign-off inside', async () => {
+  it('sits in the request pane with the files, collapsed, with the domain\'s past sign-off inside (the desk moved it left of "Why Security was asked")', async () => {
     const user = userEvent.setup();
     fake.definition.retrieval = { corpora: [{ id: 'requests', kind: 'requests', audience: 'staff' }] };
     await open();
     const summary = await screen.findByText('Past requests Security reviewed (1)');
-    const why = screen.getByRole('region', { name: 'Why Security was asked' });
-    expect(why.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const request = screen.getByRole('region', { name: 'The request' });
+    expect(request).toContainElement(summary);
     expect(summary.closest('details')).not.toHaveAttribute('open');
     await user.click(summary);
     expect(screen.getByText('Security: signed off, “Fine with the vendor controls.”')).toBeInTheDocument();

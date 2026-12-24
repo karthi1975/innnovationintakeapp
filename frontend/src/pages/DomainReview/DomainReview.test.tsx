@@ -1,10 +1,11 @@
 import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { draftScore, FakeAiStaffApi } from '../../test/fakeAiStaffApi.ts';
-import { requirementView } from '../../test/fakeDoorsApi.ts';
+import { rulesFor } from '../../test/cssOf.ts';
+import { briefSuggestion, FakeDoorsApi, requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
@@ -28,27 +29,35 @@ const open = async () => {
 };
 
 describe('the review page: what the reviewer reads, in order', () => {
-  it('shows the routing reason first, then the answers, then what the domain needs, then the sign-off', async () => {
+  it('reads in the order of the desk: the request, why this domain was asked, what it needs, the other domains, then the sign-off', async () => {
     fake.of('security').requirements = [requirementView({ requirementId: 'sec.hecvat', domain: 'security', kind: 'questions', label: 'HECVAT attached' })];
     await open();
     await screen.findByText('HECVAT attached');
     const text = document.body.textContent ?? '';
     const at = (t: string) => text.indexOf(t);
-    expect(at('Why Security was asked')).toBeGreaterThan(-1);
-    expect(at('Why Security was asked')).toBeLessThan(at('The request'));
-    expect(at('The request')).toBeLessThan(at('What Security needs'));
-    expect(at('What Security needs')).toBeLessThan(at('Your sign-off'));
+    expect(at('The request')).toBeGreaterThan(-1);
+    expect(at('The request')).toBeLessThan(at('Why Security was asked'));
+    expect(at('Why Security was asked')).toBeLessThan(at('What Security needs'));
+    expect(at('What Security needs')).toBeLessThan(at('Other IT domains'));
+    expect(at('Other IT domains')).toBeLessThan(at('Your sign-off'));
     expect(screen.getByText('Routed to Security: this is not an existing service scope.')).toBeInTheDocument();
   });
 
-  it('QA 3: "Work on" starts open while the review is not signed off, even when the requirement is complete', async () => {
+  it('QA 3: the work stays open while the review is not signed off, even when the requirement is complete; with one requirement its "Work on" line is hidden and cannot be closed', async () => {
+    const user = userEvent.setup();
     fake.of('security').requirements = [requirementView({ requirementId: 'sec.hecvat', domain: 'security', kind: 'questions', label: 'HECVAT attached', state: 'complete' })];
     await open();
-    const work = (await screen.findByText('Work on HECVAT attached')).closest('details') as HTMLDetailsElement;
+    const line = await screen.findByText('Work on HECVAT attached');
+    const work = line.closest('details') as HTMLDetailsElement;
+    expect(work.open).toBe(true);
+    const summary = line.closest('summary') as HTMLElement;
+    expect(summary).toHaveAttribute('tabindex', '-1');
+    summary.click();
+    await user.keyboard('{Enter}');
     expect(work.open).toBe(true);
   });
 
-  it('keeps the flag beside the reason, not in a panel at the bottom, and calls the answers "The request" (UX-6)', async () => {
+  it('keeps the flag beside the reason, not in a panel at the bottom, and calls the pane "The request" and its page "About the request" (UX-6)', async () => {
     fake.definition.views[0]!.title = 'Your request';
     const user = userEvent.setup();
     await open();
@@ -57,12 +66,12 @@ describe('the review page: what the reviewer reads, in order', () => {
     expect(screen.queryByRole('heading', { name: 'Not the right IT domain?' })).toBeNull();
     expect(screen.queryByText('Your request', { exact: false })).toBeNull();
     const request = screen.getByRole('region', { name: 'The request' });
-    expect(within(request).getByText(/^The request/, { selector: 'summary *, summary' })).toBeInTheDocument();
-    // Order: why, the request, files, what the domain needs, the sign-off, the other domains.
+    expect(within(request).getByText(/^About the request/, { selector: 'summary *, summary' })).toBeInTheDocument();
+    // Order: the request, why, what the domain needs, the other domains, the sign-off (last, as the keyboard and a screen reader meet it).
     const text = document.body.textContent ?? '';
     expect(text.indexOf('Why Security was asked')).toBeLessThan(text.indexOf('Flag as misrouted'));
-    expect(text.indexOf('Flag as misrouted')).toBeLessThan(text.indexOf('Your sign-off'));
-    expect(text.indexOf('Your sign-off')).toBeLessThan(text.indexOf('Other IT domains'));
+    expect(text.indexOf('Flag as misrouted')).toBeLessThan(text.indexOf('Other IT domains'));
+    expect(text.indexOf('Other IT domains')).toBeLessThan(text.indexOf('Your sign-off'));
     await user.click(within(why).getByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
@@ -102,7 +111,7 @@ describe('the review page: what the reviewer reads, in order', () => {
   describe('a domain the AI added (ARCH ai-routing-adds §8)', () => {
     const panel = () => screen.getByRole('region', { name: 'Why Security was asked' });
     const QUOTES = [
-      { quote: 'the vendor will host it and wants us to accept their terms', sourceQuestionId: 'strat.problem', sourceLabel: 'What problem does this solve?' },
+      { quote: 'Nurses re-enter the same steps', sourceQuestionId: 'strat.problem', sourceLabel: 'What problem does this solve?' },
       { quote: 'we will sign a yearly contract', sourceQuestionId: 'fit.value', sourceLabel: 'What value does it bring?' },
     ];
     const addedByAi = () =>
@@ -112,38 +121,45 @@ describe('the review page: what the reviewer reads, in order', () => {
         aiAdded: { evidence: QUOTES, inference: 'A new connected device is not an existing service.', criterionShort: 'A new device will connect to University networks.', confidence: 'strong' },
       });
 
-    it('says at once that the AI added it, then the quotes with their questions, then the AI sentence marked as AI, then the criterion, then the flag: all on the page, no extra click', async () => {
+    it('says at once that the AI added it and shows the first quote in the open, with its question above it; the rest is in one fold', async () => {
+      const user = userEvent.setup();
       addedByAi();
       await open();
-      const text = panel().textContent ?? '';
-      const order = [
+      const before = panel().textContent ?? '';
+      const open1 = [
         'Added automatically by AI',
-        'The request says, for “What problem does this solve?”: “the vendor will host it and wants us to accept their terms”',
-        'The request says, for “What value does it bring?”: “we will sign a yearly contract”',
-        'Written by AI, not checked',
-        "AI's reading: A new connected device is not an existing service.",
-        'Why that routes here: A new device will connect to University networks.',
+        'The request says, for “What problem does this solve?”:',
+        '“Nurses re-enter the same steps”',
+        'Show in the request',
+        "Read the AI's reason",
         'Not for Security? Flag as misrouted…',
-      ].map((t) => text.indexOf(t));
+      ].map((t) => before.indexOf(t));
+      expect(open1.every((i) => i >= 0)).toBe(true);
+      expect([...open1].sort((a, b) => a - b)).toEqual(open1);
+      const fold = within(panel()).getByText("Read the AI's reason").closest('details') as HTMLDetailsElement;
+      expect(fold.open).toBe(false);
+      // The fixed reason would only repeat the badge; the first quote was short, so it is not said again inside the fold.
+      expect(within(panel()).queryByText(/Added automatically by AI \(route to/)).toBeNull();
+      expect(within(fold).queryByText(/Nurses re-enter the same steps/)).toBeNull();
+      await user.click(within(panel()).getByText("Read the AI's reason"));
+      const inside = fold.textContent ?? '';
+      const order = ['we will sign a yearly contract', 'Written by AI, not checked', "AI's reading: A new connected device is not an existing service.", 'Why that routes here: A new device will connect to University networks.'].map((t) => inside.indexOf(t));
       expect(order.every((i) => i >= 0)).toBe(true);
       expect([...order].sort((a, b) => a - b)).toEqual(order);
-      // The fixed reason would only repeat the badge.
-      expect(within(panel()).queryByText(/Added automatically by AI \(route to/)).toBeNull();
-      // The only group is the AI's own box (AppAiDraft names it); nothing else is grouped.
-      expect(within(panel()).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Written by AI for: why it was added']);
-      expect(panel().querySelector('details')).toBeNull();
+      expect(within(panel()).getAllByRole('group').flatMap((g) => g.getAttribute('aria-label') ?? [])).toEqual(['Written by AI for: why it was added']);
     });
 
-    it('keyboard order in the panel: Assign to me, then the flag', async () => {
+    it('keyboard order in the panel: the quote\'s button, the fold, Assign to me, then the flag', async () => {
       const user = userEvent.setup();
       addedByAi();
       await open();
       const stops: string[] = [];
-      for (let i = 0; i < 15 && stops.length < 2; i += 1) {
+      for (let i = 0; i < 20 && !stops.includes('Not for Security? Flag as misrouted…'); i += 1) {
         await user.tab();
         if (panel().contains(document.activeElement)) stops.push((document.activeElement as HTMLElement).textContent ?? '');
       }
-      expect(stops).toEqual(['Assign to me', 'Not for Security? Flag as misrouted…']);
+      // the button holds both of its labels ("Show…" and "Shown…") so it never changes width
+      expect(stops.map((t) => t.slice(0, 19))).toEqual(['Show in the request', "Read the AI's reason".slice(0, 19), 'Assign to me', 'Not for Security? F']);
     });
 
     it('passes axe', async () => {
@@ -419,7 +435,8 @@ describe('who handles a misrouted flag (QA C-3)', () => {
     const user = userEvent.setup();
     fake.definition.workflow.routingConfirmation = 'none';
     await open();
-    expect(await screen.findByText(/tell the intake coordinator/)).toBeInTheDocument();
+    // The sentence above the button is gone: the words live in the dialog (compact look).
+    expect(screen.queryByText(/tell the intake coordinator/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(/sends a message to the intake coordinator/)).toBeInTheDocument();
@@ -428,5 +445,227 @@ describe('who handles a misrouted flag (QA C-3)', () => {
     expect(await screen.findByText(/Sent to the intake coordinator/)).toBeInTheDocument();
     expect(await screen.findByText('Open: waiting for the intake coordinator')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/business analyst|the analyst/i);
+  });
+});
+
+// ── T18: the work pane says exactly the lines of ADR-E9, in that order ──
+
+const allowedAction = { allowed: true, reasons: [] };
+const LONG_REASON = `${'This request may use patient or personal information, so Security looks at it before anything is bought. '.repeat(2)}It was answered Yes.`;
+
+describe('why this domain was asked: the reason is in the open when short, folded and whole when long (ADR-E9)', () => {
+  const panel = () => screen.getByRole('region', { name: 'Why Security was asked' });
+
+  it('says a reason of 160 characters or fewer in the open, with no fold', async () => {
+    const short = 'x'.repeat(160);
+    fake.of('security').routedReason = short;
+    await open();
+    expect(within(panel()).getByText(short)).toBeVisible();
+    expect(panel().querySelector('details')).toBeNull();
+  });
+
+  it('folds a longer reason, closed, and the whole sentence is inside, uncut', async () => {
+    const user = userEvent.setup();
+    fake.of('security').routedReason = LONG_REASON;
+    await open();
+    expect(LONG_REASON.length).toBeGreaterThan(160);
+    const fold = within(panel()).getByText('Read the reason').closest('details') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    await user.click(within(panel()).getByText('Read the reason'));
+    expect(fold.textContent).toContain(LONG_REASON);
+  });
+
+  it('with one line per reason it says how many, and each line is a list item, the sentence not repeated', async () => {
+    const user = userEvent.setup();
+    const lines = ['Nonpublic data may be used: answered Yes.', 'Personal information may be used: answered Yes.', 'Outside people may hold the data: answered Yes.'].map((l) => `${l} ${'More words so that this is long. '.repeat(2)}`.trim());
+    Object.assign(fake.of('security'), { routedReason: lines.join(' '), routedReasons: lines });
+    await open();
+    await user.click(within(panel()).getByText('Read the reasons (3)'));
+    expect(within(panel()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(lines);
+    expect(within(panel()).queryByText(lines.join(' '))).toBeNull();
+  });
+
+  it('Assign to me and the flag are each one press, with nothing to open first', async () => {
+    const user = userEvent.setup();
+    await open();
+    expect(panel().querySelector('details')).toBeNull();
+    await user.click(within(panel()).getByRole('button', { name: /Assign .* to me/ }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(1));
+    await user.click(within(panel()).getByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.getByText(/You can still sign off\./)).toBeInTheDocument();
+  });
+});
+
+describe('what the domain needs: one requirement says it once (ADR-E9)', () => {
+  const oneQuestion = () => {
+    withDoorView(fake.definition, 'sectioned');
+    const view = fake.definition.views.find((v) => v.id === 'doorv')!;
+    view.questionIds = ['dq.a'];
+    const r = requirementView({ requirementId: 'sec.q', domain: 'security', kind: 'questions', label: 'Security questions', viewId: 'doorv', answersFinalOnSave: true, actions: { saveAnswers: allowedAction } });
+    fake.of('security').requirements = [r];
+    const doors = new FakeDoorsApi([r]);
+    doors.install();
+    return { r, doors };
+  };
+
+  it('does not show "Your request", "Work on", the requirement\'s name or kind, or the bank\'s section title', async () => {
+    const { doors } = oneQuestion();
+    try {
+      fake.definition.views.find((v) => v.id === 'doorv')!.title = 'Your request';
+      await open();
+      await screen.findByRole('textbox', { name: /Which tables are needed/ });
+      const needs = screen.getByRole('region', { name: 'What Security needs' });
+      const unseen = (el: Element) => rulesFor(el).some((r) => /clip-path/.test(r.css));
+      // the kind word and the requirement's name are in the page for a screen reader, and out of sight
+      expect(unseen(within(needs).getByText('Questions'))).toBe(true);
+      const heading = within(needs).getByRole('heading', { name: 'Security questions' });
+      expect(unseen(heading)).toBe(true);
+      expect(heading.parentElement!.textContent).toContain('Not started');
+      expect(document.body.textContent).not.toContain('Your request');
+      expect(within(needs).getByText('Work on Security questions').closest('summary')).toHaveAttribute('tabindex', '-1');
+      // what stays: the state, once
+      expect(within(needs).getAllByText('Not started')).toHaveLength(1);
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it('says "Answer the question above." when that is the whole reason: one requirement, questions, saved final, named by the server', async () => {
+    const { doors } = oneQuestion();
+    try {
+      Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], unmetRequirementIds: ['sec.q'] });
+      await open();
+      const panel = await screen.findByRole('region', { name: 'Your sign-off' });
+      expect(await within(panel).findByText(/Answer the question above\./)).toBeInTheDocument();
+      expect(within(panel).queryByText(/Security questions answered/)).toBeNull();
+      expect(within(panel).getByText(/Sign-off is blocked:/)).toBeInTheDocument();
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it('says "Answer the required questions above." when the set has more than one question', async () => {
+    const { doors } = oneQuestion();
+    try {
+      fake.definition.views.find((v) => v.id === 'doorv')!.questionIds = ['dq.a', 'dq.b'];
+      Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], unmetRequirementIds: ['sec.q'] });
+      await open();
+      expect(await screen.findByText(/Answer the required questions above\./)).toBeInTheDocument();
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it.each([
+    ['an older server sends no ids', (r: ReturnType<typeof requirementView>) => ({ unmet: undefined, reqs: [r] })],
+    ['the ids are not the requirement', (r: ReturnType<typeof requirementView>) => ({ unmet: ['other'], reqs: [r] })],
+    ['the domain has a second requirement', (r: ReturnType<typeof requirementView>) => ({ unmet: ['sec.q'], reqs: [r, requirementView({ requirementId: 'sec.irq', domain: 'security', kind: 'questions', label: 'IRQ completed' })] })],
+    ['its kind is not questions', (r: ReturnType<typeof requirementView>) => ({ unmet: ['sec.q'], reqs: [{ ...r, kind: 'externalForm' as const }] })],
+    ['its answers are not final on save', (r: ReturnType<typeof requirementView>) => {
+      const notFinal = { ...r };
+      delete notFinal.answersFinalOnSave;
+      return { unmet: ['sec.q'], reqs: [notFinal] };
+    }],
+  ])('keeps the server\'s sentence when %s', async (_name, change) => {
+    const { r, doors } = oneQuestion();
+    try {
+      const { unmet, reqs } = change(r);
+      Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], requirements: reqs });
+      if (unmet) fake.of('security').unmetRequirementIds = unmet;
+      await open();
+      const panel = await screen.findByRole('region', { name: 'Your sign-off' });
+      expect(await within(panel).findByText(/Security sign-off needs: Security questions answered/)).toBeInTheDocument();
+      expect(within(panel).queryByText(/Answer the question above|Answer the required questions above/)).toBeNull();
+    } finally {
+      doors.uninstall();
+    }
+  });
+});
+
+describe('the states of the page', () => {
+  const sign = () => screen.getByRole('region', { name: 'Your sign-off' });
+  const clean = async () => expect(await axe(document.body, noContrast)).toHaveNoViolations();
+
+  it('nothing answered: the request says so and the page still works', async () => {
+    fake.answers = {};
+    await open();
+    expect(await screen.findByText('Nothing has been answered yet.')).toBeInTheDocument();
+    expect(within(sign()).getByRole('button', { name: 'Sign off for Security' })).toBeInTheDocument();
+    await clean();
+  });
+
+  it('no requirements: no "What Security needs" panel, and the sign-off is there', async () => {
+    await open();
+    expect(screen.queryByRole('region', { name: 'What Security needs' })).toBeNull();
+    expect(within(sign()).getByRole('button', { name: 'Sign off for Security' })).toBeInTheDocument();
+    await clean();
+  });
+
+  it('AI off: the page is complete, with no AI button, no AI words and every other part', async () => {
+    const r = requirementView({ requirementId: 'sec.q', domain: 'security', kind: 'questions', label: 'Security questions', actions: {} });
+    fake.of('security').requirements = [r];
+    await open();
+    await screen.findByText('Work on Security questions');
+    expect(screen.queryByRole('button', { name: /with AI/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/AI draft|Written by AI/);
+    for (const name of ['The request', 'Why Security was asked', 'What Security needs', 'Other IT domains', 'Your sign-off']) expect(screen.getByRole('region', { name })).toBeInTheDocument();
+    await clean();
+  });
+
+  it('blocked: says why beside the button and keeps the note box', async () => {
+    fake.of('security').signOffBlocked = ['Security sign-off needs: HECVAT attached'];
+    await open();
+    expect(await within(sign()).findByText(/Sign-off is blocked:/)).toBeInTheDocument();
+    expect(within(sign()).getByRole('textbox', { name: /Comment/ })).toBeEnabled();
+    await clean();
+  });
+
+  it('signed off: says so, offers Withdraw, no note box, no Assign', async () => {
+    Object.assign(fake.of('security'), { status: 'signedOff', reviewer: 'Rae Security', signedOffAt: '2026-12-02T09:00:00.000Z', comment: 'Fine.' });
+    await open();
+    expect(await within(sign()).findByText(/Signed off by Rae Security/)).toBeInTheDocument();
+    expect(within(sign()).getByRole('button', { name: 'Withdraw sign-off…' })).toBeInTheDocument();
+    expect(within(sign()).queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Assign .* to me/ })).toBeNull();
+    await clean();
+  });
+
+  it('closed: says so, no note box and no button to sign', async () => {
+    fake.stage = 'decided';
+    await open();
+    expect(await within(sign()).findByText(/This review is closed/)).toBeInTheDocument();
+    expect(within(sign()).queryByRole('textbox')).toBeNull();
+    expect(within(sign()).queryByRole('button', { name: /Sign off for/ })).toBeNull();
+    await clean();
+  });
+});
+
+describe('an AI point shown in the request (two panes)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('one press on "Show in the request" marks the requester\'s words in the request pane, and focus stays on the button', async () => {
+    const user = userEvent.setup();
+    const listeners = new Set<() => void>();
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener: (_: string, cb: () => void) => listeners.add(cb), removeEventListener: (_: string, cb: () => void) => listeners.delete(cb), addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }));
+    withDoorView(fake.definition, 'sectioned');
+    const r = requirementView({ requirementId: 'sec.q', domain: 'security', kind: 'questions', label: 'Security questions', viewId: 'doorv', answersFinalOnSave: true, actions: { saveAnswers: allowedAction, aiDraft: allowedAction }, draftContext: { mode: 'direct', reason: 'notEnabled', refs: [] } });
+    fake.of('security').requirements = [r];
+    const doors = new FakeDoorsApi([r]);
+    doors.suggestions = [briefSuggestion('b1', 'sec.q', 'Nurses repeat their entries.', 're-enter the same steps', 'What problem does this solve?', 'strat.problem')];
+    doors.install();
+    try {
+      await open();
+      await user.click(await screen.findByRole('button', { name: 'Draft answers with AI' }));
+      const show = await screen.findByRole('button', { name: /Show in the request/ });
+      await user.click(show);
+      const request = screen.getByRole('region', { name: 'The request' });
+      await waitFor(() => expect(request.querySelector('mark')?.textContent).toBe('re-enter the same steps'));
+      expect(show).toHaveFocus();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(request.querySelector('mark')).toBeNull());
+    } finally {
+      doors.uninstall();
+    }
   });
 });

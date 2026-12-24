@@ -1,5 +1,6 @@
 // "Add to my sign-off note" on the domain page: the brief's text goes into the sign-off comment box for the reviewer to edit.
 // It never ticks the box, signs off or saves (ARCH-ai-assistance 2.4 C4, screen S-A4).
+// The quoted words must be in the request on the page, or Add is unavailable (ADR-E10), so the quotes below are words of the fake request's answer.
 import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -29,8 +30,8 @@ beforeEach(() => {
   fake.of('security').requirements = [r];
   doors = new FakeDoorsApi([r]);
   doors.suggestions = [
-    briefSuggestion('b1', 'sec.q', 'The vendor stores patient notes.', 'stores the notes'),
-    briefSuggestion('b2', 'sec.q', 'Access is for outside staff.', 'contractors will log in'),
+    briefSuggestion('b1', 'sec.q', 'The vendor stores patient notes.', 're-enter the same steps'),
+    briefSuggestion('b2', 'sec.q', 'Access is for outside staff.', 'in three systems'),
   ];
   doors.install();
   usePersonaStore.setState({ personaId: 'reviewer-security' });
@@ -66,7 +67,7 @@ describe('Add to my sign-off note', () => {
     const user = userEvent.setup();
     const req = doors.overview.requirements[0]!;
     req.draftContext = { mode: 'retrieval', reason: 'retrieval', refs: [{ id: 'p1', reference: 'INN-2026-0003', title: 'Badge printers', stageLabel: 'Decided', outcome: 'Approved' }] };
-    doors.suggestions.push(comparisonSuggestion('c1', 'sec.q', { requestId: 'p1', point: 'Also stored visit notes with a vendor.', quoteHere: 'stores the notes', quoteThere: 'keeps notes' }));
+    doors.suggestions.push(comparisonSuggestion('c1', 'sec.q', { requestId: 'p1', point: 'Also stored visit notes with a vendor.', quoteHere: 're-enter the same steps', quoteThere: 'keeps notes' }));
     renderApp('/submissions/r1/domains/security');
     await screen.findByRole('heading', { level: 1, name: /INN-2026-0007/ });
     await user.click(await screen.findByRole('button', { name: 'Draft answers with AI' }));

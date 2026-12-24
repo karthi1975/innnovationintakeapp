@@ -38,6 +38,10 @@ export interface FakeReview {
   requirements?: DoorRequirementView[];
   /** Reasons the sign-off is blocked (the server's door words). */
   signOffBlocked: string[];
+  /** Sent when unmet requirements are the whole reason it is blocked (T21). */
+  unmetRequirementIds?: string[];
+  /** `routedReason` as one line per reason (T21). */
+  routedReasons?: string[];
 }
 
 export interface FakeCall {
@@ -112,13 +116,13 @@ export class FakeReviewApi {
     return {
       submissionId: this.id, reference: this.reference, title: this.title, domain: r.domain, domainLabel: LABELS[r.domain] ?? r.domain,
       stage: { id: this.stage, label: STAGE_LABEL[this.stage] ?? this.stage }, version: r.version, requestVersion: this.version, status: r.status,
-      closed: !open, routedReason: r.routedReason, ...(r.routedKind ? { routedKind: r.routedKind } : {}), ...(r.aiAdded ? { aiAdded: r.aiAdded } : {}), openedAt: '2026-12-01T09:00:00.000Z',
+      closed: !open, routedReason: r.routedReason, ...(r.routedReasons ? { routedReasons: r.routedReasons } : {}), ...(r.routedKind ? { routedKind: r.routedKind } : {}), ...(r.aiAdded ? { aiAdded: r.aiAdded } : {}), openedAt: '2026-12-01T09:00:00.000Z',
       ...(r.reviewer && (signed || r.status === 'stale') ? { signedOff: { by: r.reviewer, at: r.signedOffAt ?? '2026-12-02T09:00:00.000Z', ...(r.comment ? { comment: r.comment } : {}) } } : {}),
       ...(r.withdrawal ? { withdrawal: r.withdrawal } : {}),
       ...(r.assignee ? { assignee: r.assignee } : {}), assignedToMe: r.assignee?.oid === this.me.oid,
       peers: this.peers(), flags: this.flags.filter((f) => f.domain === r.domain),
       actions: {
-        signOff: { allowed: open && mine && (!signed) && blocked.length === 0, reasons: blocked },
+        signOff: { allowed: open && mine && (!signed) && blocked.length === 0, reasons: blocked, ...(r.unmetRequirementIds ? { unmetRequirementIds: r.unmetRequirementIds } : {}) },
         withdrawSignOff: { allowed: open && mine && signed, reasons: signed ? [] : ['There is no sign-off to withdraw.'] },
         flagMisrouted: this.flags.some((f) => f.domain === r.domain && f.status === 'open') ? { allowed: false, reasons: ['You already have an open flag on this request.'] } : { allowed: open && mine, reasons: [] },
         assignToMe: { allowed: open && mine, reasons: [] },
