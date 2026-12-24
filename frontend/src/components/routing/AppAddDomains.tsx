@@ -66,7 +66,7 @@ const useStyles = makeStyles({
     ':hover': { backgroundColor: surface.page, color: action.quietHover },
     ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
   },
-  chosen: { backgroundColor: '#E8F0F1', color: text.primary, fontWeight: tokens.fontWeightSemibold },
+  chosen: { backgroundColor: surface.chosen, color: text.primary, fontWeight: tokens.fontWeightSemibold },
   title: { ...textStyle.heading, margin: 0 },
   // Nothing is needed yet: every domain to choose from, three to a row (two on a narrow screen).
   grid: {

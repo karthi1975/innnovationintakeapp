@@ -102,8 +102,8 @@ describe('AppDomainRoutes', () => {
 
   it('marks a domain the AI added in words, with its reason, and offers no override to clear', () => {
     routes([aiRow]);
-    expect(screen.getByText('Added by AI')).toBeInTheDocument();
-    expect(screen.getByText('\u201Cwe sign terms\u201D \u2192 A new agreement.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Added by AI: \u201Cwe sign terms\u201D' })).toBeInTheDocument();
+    expect(screen.getByText('Why')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /override/ })).toBeNull();
   });
 
@@ -159,5 +159,29 @@ describe('AppDomainRoutes', () => {
     expect(has(screen.getByRole('button', { name: 'Remove Security\u2026' }), 'font-weight', 'var\\(--fontWeightRegular\\)')).toBe(true);
     const line = screen.getByRole('button', { name: /^Security/ }).closest('[data-row-line]')!;
     expect(rulesFor(line).some((r) => /min-height/.test(r.css))).toBe(true);
+  });
+
+  it('presses the AI quote to mark its words, as the mock-up does', async () => {
+    const u = userEvent.setup();
+    const p = routes([aiRow]);
+    await click(u, 'Added by AI: \u201Cwe sign terms\u201D');
+    expect(p.onReason).toHaveBeenCalledWith({ kind: 'quote', quote: 'we sign terms' });
+  });
+
+  it('says how many other domains a count rule waited for, as plain words beside its answers', () => {
+    const pm = row('pm', 'Project Management');
+    const byCount = { domains: [{ domain: 'a', label: 'Data' }, { domain: 'b', label: 'Legal' }] };
+    routes([pm], { deciders: [{ domain: 'pm', label: 'Project Management', by: 'rule', answers: [{ questionId: 'e', label: 'Hours', answer: '90' }], byCount }] });
+    const line = screen.getByRole('button', { name: /^Project Management/ }).closest('[data-row-line]') as HTMLElement;
+    expect(within(line).getByText('2 other IT domains')).toBeInTheDocument();
+    expect(within(line).queryByRole('button', { name: '2 other IT domains' })).toBeNull();
+    expect(within(line).getByRole('button', { name: 'Hours: 90' })).toBeInTheDocument();
+  });
+
+  it('keeps the reasons in their own column, apart from "Remove\u2026", so several wrap under each other', () => {
+    routes([security], { deciders: [{ domain: 'security', label: 'Security', by: 'rule', answers: [{ questionId: 'a', label: 'A', answer: '1' }, { questionId: 'b', label: 'B', answer: '2' }] }] });
+    const list = screen.getByRole('button', { name: 'A: 1' }).closest('[data-reasons]') as HTMLElement;
+    expect(within(list).getByRole('button', { name: 'B: 2' })).toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: /^Remove/ })).toBeNull();
   });
 });

@@ -19,6 +19,8 @@ describe('theme/semantic: colours named by what they mean', () => {
   it('names the values the design uses, and points at colors.ts where the value already exists', () => {
     expect(surface.page).toBe(brand.background);
     expect(surface.card).toBe('#FFFFFF');
+    expect(surface.chosen).toBe('#E8F0F1');
+    expect(ratio(text.primary, surface.chosen)).toBeGreaterThanOrEqual(4.5);
     expect(text.primary).toBe(brand.bodyText);
     expect(text.muted).toBe(brand.slateGray);
     expect(border.quiet).toBe(brand.saltFlat);

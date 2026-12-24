@@ -1,0 +1,49 @@
+/** The two steps that open in place under a row of `AppDomainRoutes`: decide (route, do not route, remove, add) and take back a decision or override. */
+import type { RoutingDomainRow } from '@intake/shared/api/workspace';
+import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
+
+export const stageTail = (reviewing: boolean, requester: string | undefined): string =>
+  reviewing ? `${requester ?? 'The requester'} can read your reason.` : 'Nobody is told until you send it.';
+
+export interface AppRouteStepsProps {
+  row: RoutingDomainRow;
+  /** Which way the open decide step goes; null when it is closed. */
+  deciding: { routed: boolean } | null;
+  clearing: boolean;
+  tail: string;
+  describeError: (error: unknown) => string;
+  onDecide: (routed: boolean, reason: string) => Promise<void>;
+  onClear: (reason: string) => Promise<void>;
+  onCancel: () => void;
+}
+
+export function AppRouteSteps({ row: r, deciding, clearing, tail, describeError, onDecide, onClear, onCancel }: AppRouteStepsProps) {
+  const manual = r.mode === 'manual';
+  const noWay = deciding?.routed === false;
+  return (
+    <>
+      <AppReasonStep
+        open={deciding !== null}
+        label={noWay ? `Why should ${r.label} not review it?` : `Why should ${r.label} review it?`}
+        sentence={
+          noWay
+            ? `${manual ? `Records that ${r.label} does not review this request.` : `Takes ${r.label} off this request.`} ${tail}`
+            : `${manual ? `Records that ${r.label} reviews this request.` : `Adds ${r.label}.`} ${tail}`
+        }
+        button={manual ? (noWay ? `Do not route to ${r.label}` : `Route to ${r.label}`) : noWay ? `Remove ${r.label}` : `Add ${r.label}`}
+        describeError={describeError}
+        onConfirm={(reason) => onDecide(deciding?.routed ?? false, reason)}
+        onCancel={onCancel}
+      />
+      <AppReasonStep
+        open={clearing}
+        label="Why are you removing it?"
+        sentence={`${manual ? `${r.label} goes back to waiting for your decision.` : `${r.label} goes back to what the rule says.`} ${tail}`}
+        button={`Remove ${manual ? 'decision' : 'override'} for ${r.label}`}
+        describeError={describeError}
+        onConfirm={onClear}
+        onCancel={onCancel}
+      />
+    </>
+  );
+}

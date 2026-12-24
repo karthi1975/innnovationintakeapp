@@ -15,7 +15,7 @@ import type { DomainState, RoutingDomainRow } from '@intake/shared/api/workspace
 import type { DomainDeciders } from '@intake/shared/engine/routing/index';
 import { density, media, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
-import { AppButton, AppInlineButton } from '../common/index.ts';
+import { AppButton, AppDisclosure } from '../common/index.ts';
 import {
   AppDomainName,
   decisionOf,
@@ -23,14 +23,14 @@ import {
   staffFactsOf,
   useOpenerFocus,
   useReasonPress,
-  type DomainReasonRef,
   type ReasonPress,
 } from '../domainFacts/index.ts';
 import { AppMovingRow } from '../motion/index.ts';
 import { AppStateMark } from '../progress/AppStateMark.tsx';
 import { domainWord } from '../progress/stateWords.ts';
-import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
-import { AppAiAddedNote } from './AppAiAddedNote.tsx';
+import { AppAiAddedReason } from './AppAiAddedNote.tsx';
+import { AppRouteReasons } from './AppRouteReasons.tsx';
+import { AppRouteSteps, stageTail } from './AppRouteSteps.tsx';
 
 export type RoutingStep =
   | { kind: 'none' }
@@ -93,19 +93,17 @@ const useStyles = makeStyles({
   mark: { display: 'flex', alignItems: 'center' },
   name: { ...textStyle.body, minWidth: 0 },
   state: { ...textStyle.small, color: text.muted, gridColumnStart: 2, [media.wide]: { gridColumnStart: 'auto' } },
+  // The reasons' column: the reasons wrap under each other beside the quiet Remove, which keeps the end of the first line.
   reasons: {
-    ...textStyle.body,
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: density.gap.section,
-    rowGap: density.gap.tight,
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    columnGap: density.gap.inline,
+    alignItems: 'start',
     gridColumnStart: 2,
     minWidth: 0,
     [media.wide]: { gridColumnStart: 'auto' },
   },
-  reason: { fontWeight: tokens.fontWeightRegular },
-  end: { marginLeft: 'auto' },
+  buttons: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
   quiet: { fontWeight: tokens.fontWeightRegular },
   blocked: { paddingTop: density.gap.section },
   muted: { ...textStyle.small, color: text.muted, margin: 0 },
@@ -113,8 +111,6 @@ const useStyles = makeStyles({
 });
 
 const rank = (r: RoutingDomainRow): number => (r.routed === null ? 0 : 1);
-const tail = (reviewing: boolean, requester: string | undefined): string =>
-  reviewing ? `${requester ?? 'The requester'} can read your reason.` : 'Nobody is told until you send it.';
 
 export function AppDomainRoutes(props: AppDomainRoutesProps) {
   const styles = useStyles();
@@ -189,50 +185,40 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                   </span>
                   <span className={styles.state}>{word}</span>
                   <span className={styles.reasons}>
-                    {why?.by === 'rule'
-                      ? why.answers.map((a) => {
-                          const words = `${a.label}: ${a.answer}`;
-                          return onReason === undefined ? (
-                            <span key={a.questionId}>{words}</span>
-                          ) : (
-                            <AppInlineButton
-                              key={a.questionId}
-                              className={styles.reason}
-                              onClick={() => onReason({ kind: 'answer', questionId: a.questionId } satisfies DomainReasonRef)}
-                            >
-                              {words}
-                            </AppInlineButton>
-                          );
-                        })
-                      : null}
-                    {aiAdded ? <span className={styles.muted}>Added by AI</span> : null}
-                    {why?.by === 'person' ? <span>{`Added by ${why.person ?? 'a person'}`}</span> : null}
-                    {quiet && r.mode !== 'manual' && r.routed === true ? (
-                      <AppButton
-                        data-opener={`remove-${r.domain}`}
-                        variant="ghost"
-                        className={mergeClasses(styles.quiet, styles.end)}
-                        aria-label={`Remove ${r.label}\u2026`}
-                        onClick={() => open(`remove-${r.domain}`, { kind: 'decide', domain: r.domain, routed: false })}
-                      >
-                        {'Remove\u2026'}
-                      </AppButton>
-                    ) : null}
-                    {quiet && decision !== undefined && !aiAdded ? (
-                      <AppButton
-                        data-opener={`clear-${r.domain}`}
-                        variant="ghost"
-                        className={mergeClasses(styles.quiet, r.mode === 'manual' || r.routed !== true ? styles.end : undefined)}
-                        aria-label={`Remove ${kind === 'manual' ? 'decision' : 'override'} for ${r.label}\u2026`}
-                        onClick={() => open(`clear-${r.domain}`, { kind: 'clear', domain: r.domain })}
-                      >
-                        {`Remove ${kind === 'manual' ? 'decision' : 'override'}\u2026`}
-                      </AppButton>
-                    ) : null}
+                    <AppRouteReasons why={why} onReason={onReason} />
+                    <span className={styles.buttons}>
+                      {quiet && r.mode !== 'manual' && r.routed === true ? (
+                        <AppButton
+                          data-opener={`remove-${r.domain}`}
+                          variant="ghost"
+                          className={styles.quiet}
+                          aria-label={`Remove ${r.label}\u2026`}
+                          onClick={() => open(`remove-${r.domain}`, { kind: 'decide', domain: r.domain, routed: false })}
+                        >
+                          {'Remove\u2026'}
+                        </AppButton>
+                      ) : null}
+                      {quiet && decision !== undefined && !aiAdded ? (
+                        <AppButton
+                          data-opener={`clear-${r.domain}`}
+                          variant="ghost"
+                          className={styles.quiet}
+                          aria-label={`Remove ${kind === 'manual' ? 'decision' : 'override'} for ${r.label}\u2026`}
+                          onClick={() => open(`clear-${r.domain}`, { kind: 'clear', domain: r.domain })}
+                        >
+                          {`Remove ${kind === 'manual' ? 'decision' : 'override'}\u2026`}
+                        </AppButton>
+                      ) : null}
+                    </span>
                   </span>
                 </div>
                 {r.mode === 'manual' && r.notice ? <p className={styles.muted}>{r.notice}</p> : null}
-                {aiAdded && decision?.ai ? <AppAiAddedNote ai={decision.ai} reviewing={!canChange} /> : null}
+                {aiAdded && decision?.ai ? (
+                  <AppDisclosure title="Why">
+                    <AppAiAddedReason evidence={decision.ai.evidence} inference={decision.ai.inference} criterionShort={decision.ai.criterionShort} />
+                    {canChange ? null : <p className={styles.muted}>To take it off, the domain flags it as misrouted.</p>}
+                  </AppDisclosure>
+                ) : null}
                 <ReasonWords words={press.shown?.key === r.domain ? press.shown.words : undefined} />
                 {quiet && r.mode === 'manual' ? (
                   <div className={styles.actions}>
@@ -248,26 +234,13 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                     >{`Do not route to ${r.label}\u2026`}</AppButton>
                   </div>
                 ) : null}
-                <AppReasonStep
-                  open={decideOpen !== null}
-                  label={decideOpen?.routed === false ? `Why should ${r.label} not review it?` : `Why should ${r.label} review it?`}
-                  sentence={
-                    decideOpen?.routed === false
-                      ? `${kind === 'manual' ? `Records that ${r.label} does not review this request.` : `Takes ${r.label} off this request.`} ${tail(reviewing, requesterName)}`
-                      : `${kind === 'manual' ? `Records that ${r.label} reviews this request.` : `Adds ${r.label}.`} ${tail(reviewing, requesterName)}`
-                  }
-                  button={
-                    kind === 'manual'
-                      ? decideOpen?.routed === false
-                        ? `Do not route to ${r.label}`
-                        : `Route to ${r.label}`
-                      : decideOpen?.routed === false
-                        ? `Remove ${r.label}`
-                        : `Add ${r.label}`
-                  }
+                <AppRouteSteps
+                  row={r}
+                  deciding={decideOpen}
+                  clearing={clearOpen}
+                  tail={stageTail(reviewing, requesterName)}
                   describeError={describeError}
-                  onConfirm={async (reason) => {
-                    const routed = decideOpen?.routed ?? false;
+                  onDecide={async (routed, reason) => {
                     await onDecide(r.domain, kind, routed, reason);
                     done(
                       kind === 'manual'
@@ -275,15 +248,7 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                         : `${routed ? 'Added' : 'Removed'} ${r.label}.`,
                     );
                   }}
-                  onCancel={() => onStep(NO_STEP)}
-                />
-                <AppReasonStep
-                  open={clearOpen}
-                  label="Why are you removing it?"
-                  sentence={`${kind === 'manual' ? `${r.label} goes back to waiting for your decision.` : `${r.label} goes back to what the rule says.`} ${tail(reviewing, requesterName)}`}
-                  button={`Remove ${kind === 'manual' ? 'decision' : 'override'} for ${r.label}`}
-                  describeError={describeError}
-                  onConfirm={async (reason) => {
+                  onClear={async (reason) => {
                     await onClear(r.domain, kind, reason);
                     done(`Removed the ${kind === 'manual' ? 'decision' : 'override'} for ${r.label}.`);
                   }}

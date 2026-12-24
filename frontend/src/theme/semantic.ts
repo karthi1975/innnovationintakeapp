@@ -11,6 +11,8 @@ import { brand } from './colors.ts';
 export const surface = {
   page: brand.background,
   card: brand.white,
+  /** A choice that is on: a soft teal fill (with a mark, never colour alone). Dark text on it is at least 4.5:1. */
+  chosen: '#E8F0F1',
 } as const;
 
 export const text = {
