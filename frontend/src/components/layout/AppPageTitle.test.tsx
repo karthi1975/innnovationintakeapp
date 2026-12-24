@@ -31,11 +31,22 @@ class FakeObserver {
 }
 
 /** The heading scrolled up out of view, or back into it. */
-const scrollHeading = (out: boolean) => act(() => observers.forEach((o) => o.callback([{ isIntersecting: !out, boundingClientRect: { top: out ? -200 : 100, bottom: out ? -160 : 140 } }])));
+const scrollHeading = (out: boolean) =>
+  act(() => observers.forEach((o) => o.callback([{ isIntersecting: !out, boundingClientRect: { top: out ? -200 : 100, bottom: out ? -160 : 140 } }])));
 
 const TITLE = 'Medication robot for inpatient rooms';
 const show = (props: Partial<AppPageTitleProps> = {}) => renderWithProviders(<AppPageTitle title={TITLE} {...props} />);
-const stay = (c: HTMLElement) => c.querySelector('[data-stay]') as HTMLElement;
+const stay = (...args: unknown[]) => (void args, document.querySelector('[data-stay]') as HTMLElement);
+/** A header as the shell has it: it sticks to the top, and its lower edge is measured from the top of the window (so it is further down while a bar above it has not scrolled away). */
+const fakeHeader = (height: number, bottom = height) => {
+  const h = document.createElement('header');
+  h.getBoundingClientRect = () => ({ top: bottom - height, bottom, left: 0, right: 100, width: 100, height, x: 0, y: bottom - height, toJSON: () => ({}) });
+  const slot = document.createElement('div');
+  slot.setAttribute('data-stay-slot', '');
+  h.append(slot);
+  document.body.prepend(h);
+  return { header: h, slot };
+};
 
 beforeEach(() => {
   observers = [];
@@ -106,7 +117,13 @@ describe('AppPageTitle: the heading', () => {
   it('has no axe violations, with everything given', async () => {
     const { container } = renderWithProviders(
       <main>
-        <AppPageTitle title={TITLE} number="ITR-2026-0004" line="Waiting for Security" badge={<AppBadge variant="info">With governance</AppBadge>} back={{ to: '/', label: 'Work queue' }} />
+        <AppPageTitle
+          title={TITLE}
+          number="ITR-2026-0004"
+          line="Waiting for Security"
+          badge={<AppBadge variant="info">With governance</AppBadge>}
+          back={{ to: '/', label: 'Work queue' }}
+        />
       </main>,
     );
     scrollHeading(true);
@@ -216,18 +233,29 @@ describe('AppPageTitle: the line that stays', () => {
     expect(observers).toHaveLength(0);
   });
 
-  it('counts the sticky header as covering the top, when it asks whether the heading is in view', () => {
-    const header = document.createElement('header');
-    header.getBoundingClientRect = () => ({ top: 0, bottom: 52, left: 0, right: 100, width: 100, height: 52, x: 0, y: 0, toJSON: () => ({}) });
-    document.body.prepend(header);
+  it('hangs from the header itself: it is drawn inside the header, with no top of its own to measure, so there is no gap at any scroll position or with a bar above', () => {
+    const { slot } = fakeHeader(52, 128); // a test bar of 76 px above has not scrolled away yet
+    const { container } = show({ number: 'ITR-2026-0004' });
+    expect(slot).toContainElement(stay(container));
+    expect(container.querySelector('[data-stay]')).toBeNull();
+    expect(stay(container).style.top).toBe('');
+    expect(stay(container).style.position).toBe('');
+  });
+
+  it('without a header to hang from, it is drawn at the top of the window', () => {
+    const { container } = show();
+    expect(container).toContainElement(stay(container));
+    expect(has(stay(container), 'top', '0')).toBe(true);
+  });
+
+  it('counts the header HEIGHT as covering the top, not where its lower edge is now (a bar above the header changes that)', () => {
+    fakeHeader(52, 128);
     show();
     expect(observers[0]?.options?.rootMargin).toBe('-52px 0px 0px 0px');
   });
 
   it('keeps a focused field clear of the header and the line by scroll padding, and gives it back on leaving', () => {
-    const header = document.createElement('header');
-    header.getBoundingClientRect = () => ({ top: 0, bottom: 52, left: 0, right: 100, width: 100, height: 52, x: 0, y: 0, toJSON: () => ({}) });
-    document.body.prepend(header);
+    fakeHeader(52, 128);
     document.documentElement.style.scrollPaddingTop = '4px';
     const { unmount, container } = show();
     Object.defineProperty(stay(container), 'offsetHeight', { value: 28, configurable: true });
@@ -241,11 +269,6 @@ describe('AppPageTitle: the line that stays', () => {
     let height = 52;
     let resize: (() => void) | undefined;
     let disconnected = 0;
-    const header = () => {
-      const h = document.createElement('header');
-      h.getBoundingClientRect = () => ({ top: 0, bottom: height, left: 0, right: 100, width: 100, height, x: 0, y: 0, toJSON: () => ({}) });
-      document.body.prepend(h);
-    };
     beforeEach(() => {
       height = 52;
       resize = undefined;
@@ -264,16 +287,18 @@ describe('AppPageTitle: the line that stays', () => {
         },
       );
     });
+    const header = () => {
+      const { header: h } = fakeHeader(52);
+      h.getBoundingClientRect = () => ({ top: 0, bottom: height, left: 0, right: 100, width: 100, height, x: 0, y: 0, toJSON: () => ({}) });
+    };
 
-    it('moves the line, the observer margin and the scroll padding to the new height', () => {
+    it('moves the observer margin and the scroll padding to the new height (the line itself follows the header with no measuring)', () => {
       header();
       const { container } = show();
       Object.defineProperty(stay(container), 'offsetHeight', { value: 28, configurable: true });
       scrollHeading(true);
-      expect(stay(container).style.top).toBe('52px');
       height = 81; // the navigation wrapped to a second line
       act(() => resize?.());
-      expect(stay(container).style.top).toBe('81px');
       expect(observers.at(-1)?.options?.rootMargin).toBe('-81px 0px 0px 0px');
       expect(parseFloat(document.documentElement.style.scrollPaddingTop)).toBeGreaterThanOrEqual(81 + 28);
     });
@@ -287,13 +312,6 @@ describe('AppPageTitle: the line that stays', () => {
       unmount();
       expect(observers).toHaveLength(0);
       expect(disconnected).toBeGreaterThan(0);
-    });
-
-    it('does nothing more where there is no ResizeObserver', () => {
-      vi.stubGlobal('ResizeObserver', undefined);
-      header();
-      const { container } = show();
-      expect(stay(container).style.top).toBe('52px');
     });
   });
 

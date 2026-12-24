@@ -8,13 +8,16 @@
  * `wrapTitle` receives the title text and returns it wrapped, inside the heading, for the title that travels from the list (M1). This part
  * starts no movement of its own and writes no transition name.
  *
- * The line that stays: when the heading scrolls out of view, one thin line fixed under the header keeps the number and the title, so a
- * person always sees which request a step is about. It fades in within 120 ms (at once with reduced motion), is hidden from screen readers
+ * The line that stays: when the heading scrolls out of view, one thin line under the header keeps the number and the title, so a
+ * person always sees which request a step is about. It hangs from the header itself (it is drawn into the shell's `data-stay-slot`, a
+ * zero-height box at the header's lower edge), so it is flush with the header at every scroll position, with or without the bar above
+ * it, at any header height and zoom, with nothing measured to place it. Only "is the heading behind the header" needs the header's height. It fades in within 120 ms (at once with reduced motion), is hidden from screen readers
  * (the heading is still there), holds nothing that takes focus, and the page's scroll padding is raised so a focused field is never put
  * under it. Where the heading never leaves the view (the two-pane desk) it never shows.
  */
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { density, textStyle } from '../../theme/density.ts';
 import { transition } from '../../theme/motion.ts';
 import { border as edge, surface, text as ink } from '../../theme/semantic.ts';
@@ -54,10 +57,8 @@ const useStyles = makeStyles({
   number: { color: ink.muted, fontWeight: tokens.fontWeightRegular },
   line: { ...textStyle.body, margin: 0, color: ink.muted },
   stay: {
-    position: 'fixed',
     left: 0,
     right: 0,
-    zIndex: 90,
     boxSizing: 'border-box',
     backgroundColor: surface.card,
     borderBottomWidth: tokens.strokeWidthThin,
@@ -67,6 +68,8 @@ const useStyles = makeStyles({
     pointerEvents: 'none',
     ...transition('titleBar', ['opacity']),
   },
+  // In the header's slot the line is placed by the slot; with no header (a test, a bare page) it sits at the top of the window.
+  stayLoose: { position: 'fixed', top: 0, zIndex: 90 },
   stayShown: { opacity: 1 },
   stayInner: {
     ...textStyle.small,
@@ -88,8 +91,10 @@ const useStyles = makeStyles({
   stayTitle: { minWidth: 0, overflowX: 'hidden', overflowY: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
 });
 
-/** Where the sticky product header ends, in CSS pixels (0 when the page has none). */
-const headerBottom = (): number => document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+/** How tall the sticky product header is, in CSS pixels (0 when the page has none). Its height, not its lower edge: that is further down while a bar above it has not yet scrolled away. */
+const headerHeight = (): number => document.querySelector('header')?.getBoundingClientRect().height ?? 0;
+const noSubscription = (): (() => void) => () => undefined;
+const slotOf = (): Element | null => document.querySelector('[data-stay-slot]');
 
 export function AppPageTitle({ title, number, line, badge, back, travelId, focus = false, wrapTitle, stay = true }: AppPageTitleProps) {
   const styles = useStyles();
@@ -97,18 +102,29 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
   const stayRef = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
   const [top, setTop] = useState(0);
+  // Read after the page is drawn: the shell's slot is there by then even on the first draw of the app.
+  const slot = useSyncExternalStore(
+    noSubscription,
+    () => (stay ? slotOf() : null),
+    () => null,
+  );
+  const [lineHeight, setLineHeight] = useState(0);
 
-  // Where the header ends follows the header: a wrapped navigation, a resize or a zoom changes it.
+  // The header's height follows the header: a wrapped navigation, a resize or a zoom changes it. The line's own height is followed too.
   useEffect(() => {
     if (!stay) return undefined;
-    const measure = (): void => setTop(Math.max(0, Math.round(headerBottom())));
+    const measure = (): void => {
+      setTop(Math.max(0, Math.round(headerHeight())));
+      setLineHeight(Math.round(stayRef.current?.offsetHeight ?? 0));
+    };
     measure();
     const header = document.querySelector('header');
     if (header === null || typeof ResizeObserver !== 'function') return undefined;
     const watcher = new ResizeObserver(measure);
     watcher.observe(header);
+    if (stayRef.current) watcher.observe(stayRef.current);
     return () => watcher.disconnect();
-  }, [stay]);
+  }, [stay, slot]);
 
   useEffect(() => {
     const heading = headingRef.current;
@@ -131,11 +147,11 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
     if (!stay) return undefined;
     const root = document.documentElement;
     const before = root.style.scrollPaddingTop;
-    root.style.scrollPaddingTop = `${top + (stayRef.current?.offsetHeight ?? 0)}px`;
+    root.style.scrollPaddingTop = `${top + (stayRef.current?.offsetHeight ?? lineHeight)}px`;
     return () => {
       root.style.scrollPaddingTop = before;
     };
-  }, [stay, top, shown]);
+  }, [stay, top, shown, lineHeight]);
 
   useEffect(() => {
     if (focus) headingRef.current?.focus({ preventScroll: true });
@@ -149,6 +165,22 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
   ) : (
     words
   );
+  const stayLine = stay ? (
+    <div
+      ref={stayRef}
+      aria-hidden="true"
+      data-stay={shown ? 'shown' : 'hidden'}
+      className={mergeClasses(styles.stay, slot === null && styles.stayLoose, shown && styles.stayShown)}
+    >
+      <div className={styles.stayInner}>
+        {number ? <span className={styles.stayNumber}>{number}</span> : null}
+        {number ? ' ' : null}
+        <span className={styles.stayTitle} data-stay-title="">
+          {title}
+        </span>
+      </div>
+    </div>
+  ) : null;
   return (
     <div className={styles.root}>
       {back ? <AppLink to={back.to} onClick={back.onClick}>{`\u2039 ${back.label}`}</AppLink> : null}
@@ -161,23 +193,7 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
         {badge}
       </div>
       {line ? <p className={styles.line}>{line}</p> : null}
-      {stay ? (
-        <div
-          ref={stayRef}
-          aria-hidden="true"
-          data-stay={shown ? 'shown' : 'hidden'}
-          className={mergeClasses(styles.stay, shown && styles.stayShown)}
-          style={{ top }}
-        >
-          <div className={styles.stayInner}>
-            {number ? <span className={styles.stayNumber}>{number}</span> : null}
-            {number ? ' ' : null}
-            <span className={styles.stayTitle} data-stay-title="">
-              {title}
-            </span>
-          </div>
-        </div>
-      ) : null}
+      {slot === null ? stayLine : stayLine ? createPortal(stayLine, slot) : null}
     </div>
   );
 }

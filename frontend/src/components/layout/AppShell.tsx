@@ -53,6 +53,8 @@ const useStyles = makeStyles({
     borderBottomStyle: 'solid',
     borderBottomColor: brand.saltFlat,
   },
+  // Zero height, at the header's lower edge (past its border): the line that stays under a page's title hangs from here (AppPageTitle).
+  staySlot: { position: 'absolute', left: 0, right: 0, top: '100%', height: 0, marginTop: tokens.strokeWidthThin },
   headerInner: {
     display: 'flex',
     alignItems: 'center',
@@ -143,6 +145,7 @@ export function AppShell({ banner, nav = [], status, user, children }: AppShellP
             </div>
           ) : null}
         </div>
+        <div data-stay-slot="" className={styles.staySlot} />
       </header>
       <main id="main-content" tabIndex={-1} className={styles.main}>
         {children}
