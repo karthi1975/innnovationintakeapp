@@ -18,6 +18,8 @@ export interface AppAnswerListProps {
    * answer carries `data-question-id`, and the named answer has its words marked. `text` is the text `range` was found in; it is marked
    * only when it is the text drawn here, so a mark can never sit on other words.
    */
+  /** Opt in: name each answer by the question's `shortLabel` (the full question where it has none). Absent: the full question, as always. */
+  short?: boolean | undefined;
   marked?: { questionId: string; text: string; range: QuoteRange | 'whole' } | null | undefined;
 }
 
@@ -28,7 +30,7 @@ const useStyles = makeStyles({
   muted: { color: brand.slateGray, ...textStyle.body },
 });
 
-export function AppAnswerList({ questions, answers, empty = 'Nothing has been answered.', marked }: AppAnswerListProps) {
+export function AppAnswerList({ questions, answers, empty = 'Nothing has been answered.', marked, short }: AppAnswerListProps) {
   const styles = useStyles();
   const rows = questions.filter((q) => isAnswered(answers[q.id]));
   if (rows.length === 0) return <span className={styles.muted}>{empty}</span>;
@@ -38,7 +40,7 @@ export function AppAnswerList({ questions, answers, empty = 'Nothing has been an
         const text = formatAnswer(q, answers[q.id] as AnswerValue);
         return (
           <div key={q.id} {...(marked === undefined ? {} : { 'data-question-id': q.id })}>
-            <dt className={styles.term}>{q.label}</dt>
+            <dt className={styles.term}>{short === true ? (q.shortLabel ?? q.label) : q.label}</dt>
             <dd className={styles.value}>
               {marked === undefined ? text : <AppMarkedText text={text} range={marked !== null && marked.questionId === q.id && marked.text === text ? marked.range : null} on />}
             </dd>

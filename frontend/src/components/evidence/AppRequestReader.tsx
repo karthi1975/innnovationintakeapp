@@ -50,6 +50,8 @@ export interface AppRequestReaderProps {
   heading?: string | undefined;
   /** Said when nothing is answered. */
   empty?: string | undefined;
+  /** Opt in: short question names (see `AppAnswerList`). Absent: the full questions, as always. */
+  short?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
@@ -61,7 +63,7 @@ const useStyles = makeStyles({
 /** Delay before the line is set, so a line equal to the last one is still announced. */
 const ANNOUNCE_DELAY_MS = 30;
 
-export function AppRequestReader({ groups, answers, titleFor, heading, empty = 'Nothing has been answered yet.' }: AppRequestReaderProps) {
+export function AppRequestReader({ groups, answers, titleFor, heading, empty = 'Nothing has been answered yet.', short }: AppRequestReaderProps) {
   const styles = useStyles();
   const twoPanes = useMediaQuery(mediaQuery.desk);
   const evidence = useEvidence();
@@ -128,7 +130,7 @@ export function AppRequestReader({ groups, answers, titleFor, heading, empty = '
           bare={twoPanes && single}
           defaultOpen={twoPanes}
         >
-          <AppAnswerList questions={group.questions} answers={answers} marked={marked !== null && group.questions.some((q) => q.id === marked.questionId) ? marked : null} />
+          <AppAnswerList questions={group.questions} answers={answers} short={short} marked={marked !== null && group.questions.some((q) => q.id === marked.questionId) ? marked : null} />
         </AppDisclosure>
       ))}
       <p ref={liveRef} className={styles.live} role="status" aria-live="polite" />
