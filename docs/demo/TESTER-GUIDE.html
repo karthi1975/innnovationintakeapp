@@ -26,6 +26,9 @@
   .keep { break-inside: avoid; }
   .newpage { break-before: page; }
   tr, table { break-inside: avoid; }
+  table.long { break-inside: auto; }
+  tr.g { break-after: avoid; }
+  ol:has(+ .see), .warn:has(+ ol) { break-after: avoid; }
   .see, .warn, li { break-inside: avoid; }
   .sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #888; margin-right: 6px; vertical-align: -1px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .see, .warn, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -34,7 +37,7 @@
 <body>
 
 <h1>Innovation Intake test site: tester guide</h1>
-<p class="sub">About 30 minutes. The screen pictures come from a copy of the site on a developer's computer, with the same sample data. They were taken while following these steps. The AI sentences in them are examples written for this guide.</p>
+<p class="sub">About 30 minutes. The screen pictures come from a copy of the site on a developer's computer, with the same sample data. They were taken while following these steps. The AI sentences in them are examples written for this guide. Dates, counts of days and reference numbers will differ on your screen.</p>
 
 <table>
   <tr><th>Address</th><td><code>https://app-production-d334f2e9.up.railway.app</code></td></tr>
@@ -44,11 +47,13 @@
 
 <p class="warn"><b>Made-up data only.</b> This is a test site. Do not type real patient or personal information. All the people and requests on it are made up. The AI on this site is a test service, not the University's.</p>
 
-<h3>Three things to know first</h3>
+<h3>Five things to know first</h3>
 <ul>
   <li><b>You are signed out after one hour.</b> Sign in again and you return to the same page. Your answers are saved as you go.</li>
   <li><b>Answer exactly as written here.</b> A different answer changes which IT domains the request goes to. A sent request cannot be edited; start a new one instead.</li>
   <li><b>Copy the long text answers from this guide.</b> If you have the PDF, check that a pasted answer has no line break in the middle.</li>
+  <li><b>Titles and rows move briefly.</b> This happens when you open a request or your own step changes a list. To switch it off, turn on "reduce motion" in your computer's own settings.</li>
+  <li><b>On a phone, "on the right" means further down.</b> Scroll down to find it. The preview beside the lists is for wide screens only.</li>
 </ul>
 
 <h3>What the colours mean</h3>
@@ -62,6 +67,7 @@
   <tr><td><span class="sw" style="background:#f5f7f7"></span>Pale grey bar</td><td>The top of every page. It says TEST SITE: made-up data only. At its right end are "Switch person" and "Sign out of the test site".</td></tr>
   <tr><td><span class="sw" style="background:#e2e6e6"></span>Grey badge</td><td>Nothing has happened yet, or a plain label: "Not started", "Waiting for review", "Draft", "Needed".</td></tr>
   <tr><td><span class="sw" style="background:#e3f4da; border-color:#3e7f22"></span>Green badge, tick or box</td><td>Done or settled: "Routed", "Signed off", "Complete", "Decided", a finished step, or "Your request was sent".</td></tr>
+  <tr><td><span class="sw" style="background:#3e7f22; border-color:#3e7f22"></span>Small bars in a row</td><td>Each bar is one IT domain. A green bar has signed off.</td></tr>
   <tr><td><span class="sw" style="background:#ddebed"></span>Blue-grey badge</td><td>Where a request is now: "With IT domains", "With governance". Also "Added by AI".</td></tr>
   <tr><td><span class="sw" style="background:#eef1f2; border-style:dotted"></span>Grey box, dotted edge</td><td>"AI draft, not checked" or "Written by AI, not checked": AI wrote it and no person has confirmed it.</td></tr>
   <tr><td><span class="sw" style="background:#be0000"></span>Red</td><td>The main button on a page, or the step or page you are on.</td></tr>
@@ -73,14 +79,14 @@
 
 <h2>Start: sign in and pick a person</h2>
 <ol>
-  <li>Open the address. Type the user name and password. Press <b>Sign in</b>.</li>
+  <li>Open the address.</li>
+  <li>Type the user name and the password.</li>
+  <li>Press <b>Sign in</b>.</li>
 </ol>
 <figure><img width="288" src="tester-guide/01-sign-in.png" alt="The sign-in page with User name and Password fields and a Sign in button"><figcaption>The sign-in page.</figcaption></figure>
-<ol start="2">
-  <li>The page <b>Pick who to be</b> opens. This is not a second sign-in. You choose a made-up person to act as, so you can see the site from each role.</li>
-  <li>To change person at any time, press <b>Switch person</b> at the right end of the grey bar at the top.</li>
-</ol>
+<p class="see"><b>You should see:</b> the page <b>Pick who to be</b>. This is not a second sign-in. You choose a made-up person to act as, so you can see the site from each role.</p>
 <figure><img width="563" src="tester-guide/02-pick-person.png" alt="The Pick who to be page listing submitters, the intake coordinator, domain reviewers and an admin"><figcaption>Pick who to be. This guide uses Sam Ortiz, Jamie Doe, Bea Lin, Lena Fox, Dana Cho and Dev Patel.</figcaption></figure>
+<p>To change person at any time, press <b>Switch person</b> at the right end of the grey bar at the top.</p>
 <div class="keep">
 <h3>Who reviews for which IT domain</h3>
 <table>
@@ -94,13 +100,13 @@
 <h2>Part 1. Fixed rules route a request from its answers · Sam Ortiz · 5 minutes</h2>
 <p>The requester answers plain questions. Fixed rules turn the answers into IT domains. The rules use no AI. After you send, AI also reads the request once and may add an IT domain. Part 2 shows that.</p>
 <ol>
-  <li>Pick <b>Sam Ortiz</b>. Press <b>Start an IT request</b>.</li>
+  <li>Pick <b>Sam Ortiz</b>.</li>
+  <li>Press <b>Start an IT request</b>.</li>
 </ol>
 <figure><img width="428" src="tester-guide/03-home.png" alt="The right side of Sam Ortiz's start page: Switch person in the grey bar at the top, and the Start an IT request button"><figcaption>The right side of Sam Ortiz's start page. "Switch person" is in the bar at the top.</figcaption></figure>
-<ol start="2">
-  <li>Fill in the six steps. Press <b>Continue</b> at the end of each one.</li>
+<ol start="3">
+  <li>Give the answers below, step by step. Press <b>Continue</b> at the end of each form step.</li>
 </ol>
-
 <h3>Step 1: Your request</h3>
 <table>
   <tr><td class="a">What is the name of your request?</td><td>Patient reminder texts for clinic visits</td></tr>
@@ -139,19 +145,26 @@
 <h3>Step 6: Check</h3>
 <p class="see"><b>You should see:</b> under "Where your request will go", the line "Based on your answers, this request needs review by 5 IT domains." Each domain lists the questions and answers that brought it in. The button at the bottom reads <b>Send to 5 IT domains</b>.</p>
 <figure><img width="463" src="tester-guide/05-rules-check.png" alt="The Check step showing that the request needs review by 5 IT domains"><figcaption>Step 6, before sending.</figcaption></figure>
-<ol start="3">
-  <li>Press <b>Send to 5 IT domains</b>. On the page "Your request was sent", press <b>See this request</b>.</li>
+<p class="warn"><b>The request is not sent yet.</b> The next step sends it.</p>
+<ol start="4">
+  <li>Press <b>Send to 5 IT domains</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Your request was sent", a reference number, and a line from your request to each of the 5 IT domains. Below them: "When all have signed off, a governance body decides."</p>
+<figure><img width="544" src="tester-guide/06a-sent.png" alt="The page Your request was sent with a line from the request to each of five IT domains"><figcaption>Sent. One line for each IT domain.</figcaption></figure>
+<ol start="5">
+  <li>Press <b>See this request</b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> "With IT domains" and five domains, each with a "Why:": Security, Compliance, Legal, Data and Project Management. Project Management is there because two or more other domains are involved.</p>
 <p class="warn"><b>If you see more than five domains,</b> AI added one. Its "Why:" starts "Added automatically by AI". That is allowed; note it as feedback.</p>
 <figure><img width="598" src="tester-guide/06-rules-result.png" alt="The sent request showing With IT domains and the reason for each domain"><figcaption>The sent request: each IT domain and why it was asked.</figcaption></figure>
 </div>
-
 <div class="part">
 <h2>Part 2. AI adds what the answers missed · Sam Ortiz, Bea Lin, Lena Fox · 7 minutes</h2>
 <p>This requester answers "No" to everything, but their own words say otherwise. After Send, AI reads the text once and may add an IT domain. AI can add a domain. It never removes one.</p>
 <ol>
-  <li>As <b>Sam Ortiz</b>, press <b>Home</b>, then <b>Start an IT request</b>.</li>
+  <li>As <b>Sam Ortiz</b>, press <b>Home</b>.</li>
+  <li>Press <b>Start an IT request</b>.</li>
+  <li>Give the answers below. Press <b>Continue</b> at the end of each form step.</li>
 </ol>
 <h3>Steps 1 and 2</h3>
 <table>
@@ -178,67 +191,101 @@
 <h3>Step 6: Check</h3>
 <p class="see"><b>You should see:</b> "Check these answers before you send" with two checks. One quotes "terms of use" against the agreement answer. One quotes "machine learning" against the AI answer. Each says "Found by: a keyword in the answer". These two checks are a word match, not AI.</p>
 <figure><img width="537" src="tester-guide/08-ai-checks.png" alt="The Check step with two answer checks, each with Change my answer and No is right buttons"><figcaption>Step 6. The form noticed the words and asks twice.</figcaption></figure>
-<ol start="2">
-  <li>Press <b>No is right</b> on both checks. This requester insists.</li>
-  <li>Scroll down. The button reads <b>Send to the intake coordinator</b>, because the answers route no IT domain. Press it.</li>
-</ol>
-<figure><img width="652" src="tester-guide/09-ai-sent.png" alt="The Your request was sent page showing the request is with the intake coordinator"><figcaption>Sent. The request is with the intake coordinator.</figcaption></figure>
 <ol start="4">
-  <li>Press <b>Switch person</b> and pick <b>Bea Lin</b>, the intake coordinator. On the <b>Work queue</b>, open <b>Late booking predictor for clinic visits</b>. Your reference number differs from the one in the pictures.</li>
+  <li>Press <b>No is right</b> on the first check. This requester insists.</li>
+  <li>Press <b>No is right</b> on the second check.</li>
+  <li>Scroll down to the end of the page. The button reads <b>Send to the intake coordinator</b>, because the answers route no IT domain.</li>
 </ol>
-<figure><img width="686" src="tester-guide/10-queue.png" alt="The intake coordinator's work queue listing the new request"><figcaption>The coordinator's work queue.</figcaption></figure>
-<p class="see"><b>You should see:</b> in the Routing box, "AI added Legal and AI after reading the request." The Legal and AI rows carry the badge "Added by AI" with the requester's own quoted words. Project Management is also routed, by count. If the AI line is not there yet, wait five seconds and reload the page.</p>
-<figure><img width="293" src="tester-guide/11-coordinator.png" alt="The Next steps and Routing boxes on the coordinator's page, showing that AI added Legal and AI"><figcaption>The right side of the coordinator's page. Example. The AI's words differ each time.</figcaption></figure>
-<ol start="5">
-  <li>Open <b>Why</b> on the Legal row.</li>
+<p class="warn"><b>The request is not sent yet.</b> The next step sends it.</p>
+<ol start="7">
+  <li>Press <b>Send to the intake coordinator</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> three parts. "The request says" is the requester's sentence, word for word. "AI's reading" is in a grey box with a dotted edge, marked "Written by AI, not checked". "Why that routes here" is the fixed reason. Each AI row has a Remove button, so a person can take the add off.</p>
-<figure><img width="293" src="tester-guide/12-why.png" alt="The Why details for the Legal row showing the request's words, AI's reading and why that routes here"><figcaption>Why Legal was added. Example. The AI's words differ each time.</figcaption></figure>
-<ol start="6">
-  <li>Scroll up. In <b>Next steps</b> press <b>Send to domain review</b>.</li>
-  <li>Switch to <b>Lena Fox</b> (Legal). On the <b>Domain queue</b>, open the request.</li>
-</ol>
-<p class="see"><b>You should see:</b> under "Why Legal was asked", the badge "Added automatically by AI" and the same three parts. The button "Not for Legal? Flag as misrouted…" lets the reviewer tell the coordinator. Do not press it.</p>
-<figure><img width="652" src="tester-guide/13-legal.png" alt="The Legal reviewer's page showing Added automatically by AI and the reasons"><figcaption>The Legal reviewer's view. Example. The AI's words differ each time.</figcaption></figure>
+<p class="see"><b>You should see:</b> "Your request was sent" and "The intake coordinator decides who reviews it." Below are two buttons: <b>See this request</b> and <b>Home</b>. You need neither now.</p>
+<figure><img width="652" src="tester-guide/09-ai-sent.png" alt="The Your request was sent page with the words The intake coordinator decides who reviews it"><figcaption>Sent. The request is with the intake coordinator.</figcaption></figure>
 <ol start="8">
-  <li>Switch to <b>Sam Ortiz</b> and open the request from Home.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Bea Lin</b>, the intake coordinator.</li>
+</ol>
+<p class="see"><b>You should see:</b> the <b>Work queue</b>, with two groups: "Needs you" and "Waiting on others". Under "Needs you" is "Late booking predictor for clinic visits". The line below the title says "Choose who reviews it".</p>
+<figure><img width="563" src="tester-guide/10-queue.png" alt="The Work queue with the groups Needs you and Waiting on others"><figcaption>The coordinator's work queue. The line under each title says what happens next.</figcaption></figure>
+<p>Pressing the <b>title</b> opens the request. Pressing the row beside the title shows a preview on the right.</p>
+<ol start="10">
+  <li>Press the title <b>Late booking predictor for clinic visits</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> in the box <b>Routing</b>, on the right: "AI added Legal and AI after reading the request." The Legal and AI rows carry the badge "Added by AI" and quote the requester's own words. Project Management is also routed, because two other domains are.</p>
+<p class="warn"><b>If the AI line is not there yet,</b> wait five seconds and reload the page.</p>
+<figure><img width="293" src="tester-guide/11-coordinator.png" alt="The Next steps and Routing boxes on the coordinator's page, showing that AI added Legal and AI"><figcaption>The right side of the coordinator's page. Example. The AI's words differ each time.</figcaption></figure>
+<ol start="11">
+  <li>Press <b>Why</b> on the Legal row.</li>
+</ol>
+<p class="see"><b>You should see:</b> three parts. "The request says" is the requester's sentence, word for word. "AI's reading" is in a grey box with a dotted edge, marked "Written by AI, not checked". "Why that routes here" is the fixed reason. Each AI row has a Remove button, so a person can take it off.</p>
+<figure><img width="293" src="tester-guide/12-why.png" alt="The Why details for the Legal row showing the request's words, AI's reading and why that routes here"><figcaption>Why Legal was added. Example. The AI's words differ each time.</figcaption></figure>
+<ol start="12">
+  <li>Scroll up to <b>Next steps</b>.</li>
+</ol>
+<p class="warn"><b>The IT domains cannot review it yet.</b> The next step sends it to them.</p>
+<ol start="13">
+  <li>Press <b>Send to domain review</b>.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Lena Fox</b>, the Legal reviewer.</li>
+  <li>In the <b>Legal review queue</b>, under <b>Needs you</b>, press the title <b>Late booking predictor for clinic visits</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> on the right, under "Why Legal was asked", the badge "Added automatically by AI" and Sam's own sentence. If a sentence is cut short, <b>Read all of it</b> shows the rest.</p>
+<ol start="17">
+  <li>Press <b>Read the AI's reason</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "AI's reading", marked "Written by AI, not checked", and "Why that routes here". Below them: "Not assigned." The button "Not for Legal? Flag as misrouted…" lets the reviewer tell the coordinator. Do not press it.</p>
+<figure><img width="567" src="tester-guide/13-legal.png" alt="The box Why Legal was asked with the badge Added automatically by AI and the opened reason"><figcaption>Why Legal was asked, with the AI's reason open. Example. The AI's words differ each time.</figcaption></figure>
+<ol start="18">
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Sam Ortiz</b>.</li>
+  <li>On Home, open <b>Late booking predictor for clinic visits</b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> for Legal and AI, "Why: Added automatically by AI. Your request says…" with Sam's own words. The requester does not see the AI's sentence.</p>
 <figure><img width="652" src="tester-guide/14-requester.png" alt="The requester's view listing Legal, AI and Project Management with the reason for each"><figcaption>The requester's view. Example. The AI's words differ each time.</figcaption></figure>
 <p class="warn"><b>If the AI adds something else, or nothing:</b> note it as feedback. The AI is cautious by design. If the line reads "AI read the request and added no IT domain.", the coordinator can add domains by hand. If it reads "AI could not check this request. It is routed by the answers alone.", the AI service could not be reached; the request still works.</p>
 </div>
-
 <div class="part">
 <h2>Part 3. AI helps a reviewer, and the reviewer signs · Dana Cho · 4 minutes</h2>
 <ol>
-  <li>Switch to <b>Dana Cho</b> (Security). On the <b>Domain queue</b>, open <b>Medication robot for inpatient rooms</b> (<span class="nb">ITR-2026-0001</span>).</li>
-  <li>Scroll to <b>What Security needs</b>. The section <b>Work on Security questions</b> is already open; if you closed it, click it once to open it. Press <b>Draft answers with AI</b>. Wait up to a minute.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Dana Cho</b>, the Security reviewer.</li>
+  <li>In the <b>Security review queue</b>, under <b>Needs you</b>, press the title <b>Medication robot for inpatient rooms</b> (<span class="nb">ITR-2026-0001</span>).</li>
+  <li>On the right, under <b>What Security needs</b>, press <b>Draft answers with AI</b>. Wait up to a minute.</li>
 </ol>
-<p class="see"><b>You should see:</b> below the question, a "Brief" of points. Each is marked "AI draft, not checked". Each shows the requester's own words first, then "AI's reading:". Above them: "Drafted from this request only. No past request was close enough to use."</p>
-<figure><img width="652" src="tester-guide/15-brief.png" alt="The Security reviewer's page with AI-drafted brief points, each with Add to my sign-off note and Dismiss"><figcaption>The AI brief. Only the reviewing team sees it. Example. The AI's words differ each time.</figcaption></figure>
-<ol start="3">
-  <li>Press <b>Add to my sign-off note</b> on one point. The text lands in the comment box under "Your sign-off". Nothing is signed yet.</li>
-  <li>Scroll down. <b>Sign off for Security</b> is greyed out, and the page says "Sign-off is blocked: Security sign-off needs: Security questions answered". The AI points do not answer the question for you.</li>
-  <li>Scroll up to the question, above the Brief. In <b>What is the anticipated security risk classification?</b> type: <code>Moderate. It handles medication names and room numbers on the hospital network.</code> Click outside the box so it saves.</li>
+<p class="see"><b>You should see:</b> "No answer could be drafted. The brief is below." Under the question is a "Brief" of points. Each is marked "AI draft, not checked". Each shows the requester's own words first, then "AI's reading:". Above them: "Drafted from this request only. No past request was close enough to use."</p>
+<p class="warn"><b>If you see "Nothing was drafted.",</b> AI could not help this time. Your answers are as they were. Press <b>Try again</b>, or go on without the points.</p>
+<figure><img width="567" src="tester-guide/15-brief.png" alt="The question with the AI brief below it. Each point has Add to my sign-off note and Dismiss"><figcaption>The AI brief. Only the reviewing team sees it. Example. The AI's words differ each time.</figcaption></figure>
+<ol start="5">
+  <li>On one point, press <b>Add to my sign-off note</b>. You may need to scroll inside the right side to see the button.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Sign-off is blocked" goes away. The page says "You can sign off now." and <b>Sign off for Security</b> turns red.</p>
-<figure><img width="652" src="tester-guide/16-signoff-ready.png" alt="The Your sign-off box with the comment, the words You can sign off now, and the red Sign off for Security button"><figcaption>The question is answered, so sign-off is allowed. Example. The AI's words differ each time.</figcaption></figure>
+<p class="see"><b>You should see:</b> the text of the point in the comment box under "Your sign-off", at the bottom right. Nothing is signed yet. <b>Sign off for Security</b> is greyed out. Beside it: "First, answer the question above." The AI points do not answer the question for you.</p>
 <ol start="6">
+  <li>In the box <b>What is the anticipated security risk classification?</b> type: <code>Moderate. It handles medication names and room numbers on the hospital network.</code></li>
+  <li>Click outside the box, so the answer saves.</li>
+</ol>
+<p class="see"><b>You should see:</b> "First, answer the question above." goes away. The page says "You are recording: <span class="nb">ITR-2026-0001</span> signed off for Security, by Dana Cho, today." and "You can sign off now." <b>Sign off for Security</b> turns red.</p>
+<figure><img width="567" src="tester-guide/16-signoff-ready.png" alt="The Your sign-off box with the comment, the words You can sign off now, and the red Sign off for Security button"><figcaption>The question is answered, so sign-off is allowed. Example. The AI's words differ each time.</figcaption></figure>
+<ol start="8">
   <li>Press <b>Sign off for Security</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Signed off by Dana Cho" with the date and your comment, and a "Withdraw sign-off…" button.</p>
-<figure><img width="652" src="tester-guide/17-signed-off.png" alt="The sign-off box showing Signed off by Dana Cho"><figcaption>Signed off. Example. The AI's words differ each time.</figcaption></figure>
+<p class="see"><b>You should see:</b> "Signed off by Dana Cho" with the date and your comment, and a "Withdraw sign-off…" button. The badge beside the title says "Signed off". The first small bar is green.</p>
+<figure><img width="567" src="tester-guide/17-signed-off.png" alt="The Your sign-off box showing Signed off by Dana Cho"><figcaption>Signed off. Example. The AI's words differ each time.</figcaption></figure>
 <p class="warn"><b>This part works once.</b> After someone signs off, the next tester finds it already signed. To try it again, press "Withdraw sign-off…" and give a reason, or ask for the sample data to be reloaded.</p>
 </div>
-
 <h2>Part 4. One requester cannot open another's request · Jamie Doe, Sam Ortiz · 2&nbsp;minutes</h2>
 <ol>
-  <li>Switch to <b>Jamie Doe</b>. From Home, open <b>Equipment loan booking page for the simulation lab</b> (<span class="nb">ITR-2026-0006</span>). Copy the address from the browser's address bar.</li>
-  <li>Switch to <b>Sam Ortiz</b>, who does not own it. Paste the address and press Enter.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Jamie Doe</b>.</li>
+  <li>On Home, open <b>Equipment loan booking page for the simulation lab</b> (<span class="nb">ITR-2026-0006</span>).</li>
+  <li>Copy the address from the browser's address bar.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Sam Ortiz</b>, who does not own this request.</li>
+  <li>Paste the address into the address bar.</li>
+  <li>Press Enter.</li>
 </ol>
 <p class="see"><b>You should see:</b> "You do not have access to this request. You can only open requests you sent in." None of its content shows.</p>
 <figure><img width="574" src="tester-guide/18-no-access.png" alt="The message You do not have access to this request"><figcaption>Refused.</figcaption></figure>
-
 <h2 class="newpage">Part 5. Governance: all four decisions, end to end · 10 minutes</h2>
 <p>When every IT domain has signed off, the intake coordinator sends the request to a governance body. The body decides outside the app. The coordinator records the decision. The requester then reads it.</p>
 <p>Each script below stands alone. Scripts A to C record a decision on a sample request. Script D takes a new request from its first question to its decision.</p>
@@ -250,95 +297,102 @@
   <tr><td>Needs further investigation</td><td>The governance body wants more facts before it decides.</td><td>D · a new request</td></tr>
 </table>
 <p class="warn"><b>A recorded decision cannot be changed.</b> Check your choice before you press the button. A decided request leaves the coordinator's work queue, so Scripts A to C each work once until the sample data is reloaded.</p>
-
 <h3>Script A: Approved · Bea Lin, then Sam Ortiz</h3>
 <ol>
-  <li>Press <b>Switch person</b> and pick <b>Bea Lin</b>. Her <b>Work queue</b> opens on another tab.</li>
-  <li>Press the tab <b>With governance</b>.</li>
-  <li>Open <b><span class="nb">ITR-2026-0007</span></b>, "Room booking screens outside conference rooms".</li>
-  <li>On the right, under <b>Next steps</b>, press <b>Record the decision…</b>. The link <b>Sign-offs and governance</b> near the top opens the same page.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Bea Lin</b>.</li>
 </ol>
-<figure><img width="686" src="tester-guide/19a-next-step.png" alt="The request page with Record the decision under Next steps, on the right"><figcaption>"Record the decision…" is on the right, under Next steps.</figcaption></figure>
-<p class="see"><b>You should see:</b> the page "Governance: <span class="nb">ITR-2026-0007</span>". Under "Where each IT domain stands", every domain is "Signed off", and the last line is "Every IT domain has signed off."</p>
-<p class="warn"><b>If <span class="nb">ITR-2026-0007</span> is not in the tab,</b> someone has already decided it. Ask for the sample data to be reloaded.</p>
-<ol start="5">
+<p class="see"><b>You should see:</b> the <b>Work queue</b>. Under "Waiting on others" is <span class="nb">ITR-2026-0007</span>, "Room booking screens outside conference rooms". The line below the title says "Waiting for EAC" and for how many days.</p>
+<p class="warn"><b>If <span class="nb">ITR-2026-0007</span> is not in the list,</b> someone has already decided it. Ask for the sample data to be reloaded.</p>
+<figure><img width="563" src="tester-guide/19a-queue.png" alt="The Work queue. Under Waiting on others, three requests wait for EAC"><figcaption>The work queue. Three sample requests wait for EAC.</figcaption></figure>
+<ol start="3">
+  <li>Under <b>Waiting on others</b>, press the title <b>Room booking screens outside conference rooms</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the page headed "<span class="nb">ITR-2026-0007</span> Room booking screens outside conference rooms", with "Governance" under it. Under "Where each IT domain stands", every domain is "Signed off". The last line there is "Every IT domain has signed off."</p>
+<ol start="4">
   <li>Scroll down to <b>Record the decision</b>.</li>
-  <li>Under "Which governance body decided?", <b>EAC</b> is already chosen. Leave it.</li>
+  <li>Under "Which governance body decided?", check that <b>EAC</b> is chosen. Leave it.</li>
   <li>Under "What was the decision?", choose <b>Approved</b>. The line under the choices explains the last two.</li>
-  <li>Leave the date as today.</li>
-  <li>Scroll down. Press <b>Record decision for <span class="nb">ITR-2026-0007</span></b>.</li>
+  <li>Check that the date is today. Leave it.</li>
 </ol>
 <figure><img width="598" src="tester-guide/19b-form.png" alt="The question What was the decision with Approved chosen, the date, and the red button Record decision for ITR-2026-0007"><figcaption>Approved is chosen. Next, press the red button.</figcaption></figure>
+<ol start="8">
+  <li>Press <b>Record decision for <span class="nb">ITR-2026-0007</span></b>.</li>
+</ol>
 <p class="see"><b>You should see:</b> "The decision for <span class="nb">ITR-2026-0007</span> was recorded. The submitter can now read it." The panel "The decision" shows EAC, Approved and the date.</p>
 <figure><img width="652" src="tester-guide/19-a-recorded.png" alt="The message that the decision for ITR-2026-0007 was recorded"><figcaption>The decision is recorded.</figcaption></figure>
-<ol start="10">
-  <li>Press <b>Switch person</b> and pick <b>Sam Ortiz</b>. On Home, "Room booking screens outside conference rooms" has the badge "Decided".</li>
-  <li>Open it.</li>
+<ol start="9">
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Sam Ortiz</b>.</li>
+  <li>On Home, open <b>Room booking screens outside conference rooms</b>. It has the badge "Decided".</li>
 </ol>
 <p class="see"><b>You should see:</b> "Where it is" says "Decided". "What is next" says "The decision is recorded. Nothing more happens in this system." The section "The decision" shows EAC, "Approved" and the date.</p>
 <figure><img width="507" src="tester-guide/20-a-requester.png" alt="Sam Ortiz's request page with the step Decided and the decision Approved"><figcaption>What Sam Ortiz reads.</figcaption></figure>
-
 <h3 class="newpage">Script B: Declined · Bea Lin, then Jamie Doe</h3>
 <ol>
-  <li>Press <b>Switch person</b> and pick <b>Bea Lin</b>. Her <b>Work queue</b> opens on another tab.</li>
-  <li>Press the tab <b>With governance</b>.</li>
-  <li>Open <b><span class="nb">ITR-2026-0008</span></b>, "Shared inbox tool for the facilities help desk".</li>
-  <li>On the right, under <b>Next steps</b>, press <b>Record the decision…</b>. The link <b>Sign-offs and governance</b> near the top opens the same page.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Bea Lin</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the page "Governance: <span class="nb">ITR-2026-0008</span>". Under "Where each IT domain stands", every domain is "Signed off", and the last line is "Every IT domain has signed off."</p>
-<p class="warn"><b>If <span class="nb">ITR-2026-0008</span> is not in the tab,</b> someone has already decided it. Ask for the sample data to be reloaded.</p>
-<ol start="5">
+<p class="see"><b>You should see:</b> the <b>Work queue</b>. Under "Waiting on others" is <span class="nb">ITR-2026-0008</span>, "Shared inbox tool for the facilities help desk". The line below the title says "Waiting for EAC" and for how many days.</p>
+<p class="warn"><b>If <span class="nb">ITR-2026-0008</span> is not in the list,</b> someone has already decided it. Ask for the sample data to be reloaded.</p>
+<ol start="3">
+  <li>Under <b>Waiting on others</b>, press the title <b>Shared inbox tool for the facilities help desk</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the page headed "<span class="nb">ITR-2026-0008</span> Shared inbox tool for the facilities help desk", with "Governance" under it. Under "Where each IT domain stands", every domain is "Signed off". The last line there is "Every IT domain has signed off."</p>
+<ol start="4">
   <li>Scroll down to <b>Record the decision</b>.</li>
-  <li>Under "Which governance body decided?", <b>EAC</b> is already chosen. Leave it.</li>
+  <li>Under "Which governance body decided?", check that <b>EAC</b> is chosen. Leave it.</li>
   <li>Under "What was the decision?", choose <b>Declined</b>.</li>
-  <li>Leave the date as today.</li>
-  <li>Scroll down. Press <b>Record decision for <span class="nb">ITR-2026-0008</span></b>.</li>
+  <li>Check that the date is today. Leave it.</li>
+  <li>Press <b>Record decision for <span class="nb">ITR-2026-0008</span></b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> "The decision for <span class="nb">ITR-2026-0008</span> was recorded. The submitter can now read it." The panel "The decision" shows EAC, Declined and the date.</p>
-<ol start="10">
-  <li>Press <b>Switch person</b> and pick <b>Jamie Doe</b>. On Home, "Shared inbox tool for the facilities help desk" has the badge "Decided".</li>
-  <li>Open it.</li>
+<ol start="9">
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Jamie Doe</b>.</li>
+  <li>On Home, open <b>Shared inbox tool for the facilities help desk</b>. It has the badge "Decided".</li>
 </ol>
 <p class="see"><b>You should see:</b> "Where it is" says "Decided". The section "The decision" shows EAC, "Declined" and the date.</p>
 <figure><img width="652" src="tester-guide/21-b-requester.png" alt="Jamie Doe's request page with the step Decided and the decision Declined"><figcaption>What Jamie Doe reads.</figcaption></figure>
-
 <h3 class="newpage">Script C: Deferred · Bea Lin, then Jamie Doe</h3>
 <ol>
-  <li>Press <b>Switch person</b> and pick <b>Bea Lin</b>. Her <b>Work queue</b> opens on another tab.</li>
-  <li>Press the tab <b>With governance</b>.</li>
-  <li>Open <b><span class="nb">ITR-2026-0006</span></b>, "Equipment loan booking page for the simulation lab".</li>
-  <li>On the right, under <b>Next steps</b>, press <b>Record the decision…</b>. The link <b>Sign-offs and governance</b> near the top opens the same page.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Bea Lin</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the page "Governance: <span class="nb">ITR-2026-0006</span>". Under "Where each IT domain stands", every domain is "Signed off", and the last line is "Every IT domain has signed off."</p>
-<p class="warn"><b>If <span class="nb">ITR-2026-0006</span> is not in the tab,</b> someone has already decided it. Ask for the sample data to be reloaded.</p>
-<ol start="5">
+<p class="see"><b>You should see:</b> the <b>Work queue</b>. Under "Waiting on others" is <span class="nb">ITR-2026-0006</span>, "Equipment loan booking page for the simulation lab". The line below the title says "Waiting for EAC" and for how many days.</p>
+<p class="warn"><b>If <span class="nb">ITR-2026-0006</span> is not in the list,</b> someone has already decided it. Ask for the sample data to be reloaded.</p>
+<ol start="3">
+  <li>Under <b>Waiting on others</b>, press the title <b>Equipment loan booking page for the simulation lab</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the page headed "<span class="nb">ITR-2026-0006</span> Equipment loan booking page for the simulation lab", with "Governance" under it. Under "Where each IT domain stands", every domain is "Signed off". The last line there is "Every IT domain has signed off."</p>
+<ol start="4">
   <li>Scroll down to <b>Record the decision</b>.</li>
-  <li>Under "Which governance body decided?", <b>EAC</b> is already chosen. Leave it.</li>
+  <li>Under "Which governance body decided?", check that <b>EAC</b> is chosen. Leave it.</li>
   <li>Under "What was the decision?", choose <b>Deferred</b>.</li>
-  <li>Leave the date as today.</li>
-  <li>Scroll down. Press <b>Record decision for <span class="nb">ITR-2026-0006</span></b>.</li>
+  <li>Check that the date is today. Leave it.</li>
+  <li>Press <b>Record decision for <span class="nb">ITR-2026-0006</span></b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> "The decision for <span class="nb">ITR-2026-0006</span> was recorded. The submitter can now read it." The panel "The decision" shows EAC, Deferred and the date.</p>
-<ol start="10">
-  <li>Press <b>Switch person</b> and pick <b>Jamie Doe</b>. On Home, "Equipment loan booking page for the simulation lab" has the badge "Decided".</li>
-  <li>Open it.</li>
+<ol start="9">
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Jamie Doe</b>.</li>
+  <li>On Home, open <b>Equipment loan booking page for the simulation lab</b>. It has the badge "Decided".</li>
 </ol>
 <p class="see"><b>You should see:</b> "Where it is" says "Decided". The section "The decision" shows EAC, "Deferred" and the date.</p>
 <figure><img width="652" src="tester-guide/22-c-requester.png" alt="Jamie Doe's request page with the step Decided and the decision Deferred"><figcaption>What Jamie Doe reads.</figcaption></figure>
-
 <h3 class="newpage">Script D: Needs further investigation · Sam Ortiz, Dev Patel, Bea Lin, then Sam Ortiz</h3>
 <p>You write a new request, send it, sign it off for one IT domain (Data), send it to governance and record the decision. Do every step in order. Nobody else can see the request until you <b>send</b> it.</p>
-
 <h3>D1. Sam Ortiz fills in the request</h3>
 <ol>
-  <li>Press <b>Switch person</b> and pick <b>Sam Ortiz</b>.</li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Sam Ortiz</b>.</li>
   <li>Press <b>Start an IT request</b>.</li>
-  <li>Give the answers below. Press <b>Continue</b> at the end of each form step. Then go to D2: the request is not sent yet.</li>
+  <li>Give the answers below. Press <b>Continue</b> at the end of each form step. Then go to D2.</li>
 </ol>
-<table>
+<table class="long">
   <tr class="g"><th colspan="2">Form step 1: Your request</th></tr>
   <tr><td class="a">What is the name of your request?</td><td>Shared folder for clinic supply counts</td></tr>
-  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then choose <b>Riley Chen</b> from the list. Typing the name is not enough.</td></tr>
+  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then <b>choose</b> <b>Riley Chen</b> from the list.</td></tr>
   <tr><td class="a">What business problem are you trying to solve?</td><td>Supply counts sit in separate spreadsheets and the totals are retyped every week.</td></tr>
   <tr class="g"><th colspan="2">Form step 2: Outcome</th></tr>
   <tr><td class="a">Who will use or benefit from the solution?</td><td>Clinic supply staff</td></tr>
@@ -359,86 +413,102 @@
   <tr><td class="a">Could it affect the safety of patients or staff?</td><td>No</td></tr>
   <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
 </table>
-<h3 class="newpage">D2. Sam Ortiz checks and sends the request</h3>
+<h3>D2. Sam Ortiz checks and sends the request</h3>
 <p class="see"><b>You should see:</b> form step 6, "Check". Under "Where your request will go": "Based on your answers, this request needs review by 1 IT domain." Below it: <b>Data</b>.</p>
 <figure><img width="537" src="tester-guide/23-d-check.png" alt="The Check step showing that the request needs review by 1 IT domain, Data"><figcaption>Form step 6. The request is still a draft: "Draft, not sent".</figcaption></figure>
-<ol start="4">
+<ol start="5">
   <li>Scroll down to the end of the page.</li>
-  <li>Press <b>Send to 1 IT domain</b>. Until you press it, nobody else can see the request.</li>
+</ol>
+<p class="warn"><b>The request is not sent yet.</b> The next step sends it. If you leave it out, nobody else can see the request and the rest of this script cannot work.</p>
+<ol start="6">
+  <li>Press <b>Send to 1 IT domain</b>.</li>
 </ol>
 <figure><img width="537" src="tester-guide/23b-d-send.png" alt="The red button Send to 1 IT domain at the end of the Check step"><figcaption>The button at the end of the page.</figcaption></figure>
-<p class="see"><b>You should see:</b> "Your request was sent" and a reference number, such as <span class="nb">ITR-2026-0009</span>. Write yours down.</p>
-<figure><img width="652" src="tester-guide/24-d-sent.png" alt="The page Your request was sent with the reference number ITR-2026-0009"><figcaption>Sent.</figcaption></figure>
-<ol start="6">
+<p class="see"><b>You should see:</b> "Your request was sent", a reference number such as <span class="nb">ITR-2026-0011</span>, and a line from your request to <b>Data</b>. Below it: "When all have signed off, a governance body decides."</p>
+<figure><img width="544" src="tester-guide/24-d-sent.png" alt="The page Your request was sent with a reference number and a line from the request to Data"><figcaption>Sent.</figcaption></figure>
+<p class="warn"><b>If the line also goes to other IT domains,</b> AI added one. Go on, and read "If AI adds an IT domain" at the end of this script before you start D4.</p>
+<ol start="7">
+  <li>Write down your reference number.</li>
   <li>Press <b>See this request</b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> "With IT domains", and "IT domains working on this: 0 of 1 signed off".</p>
 <figure><img width="652" src="tester-guide/25-d-request.png" alt="The request at With IT domains, 0 of 1 signed off"><figcaption>Sam's request, waiting for Data.</figcaption></figure>
-<p class="warn"><b>If you see 0 of 3 or more,</b> AI added an IT domain. Go on, and read "If AI adds an IT domain" at the end of this script before you start D4.</p>
-
 <h3>D3. Dev Patel signs off for Data</h3>
-<ol start="7">
-  <li>Press <b>Switch person</b> and pick <b>Dev Patel</b>, the Data reviewer. His <b>Domain queue</b> opens, headed "Data review queue".</li>
-  <li>Open <b>Shared folder for clinic supply counts</b>. Do not open <span class="nb">ITR-2026-0001</span>, "Medication robot for inpatient rooms". It is a different request with the same question.</li>
-</ol>
-<figure><img width="686" src="tester-guide/26-d-queue.png" alt="The Data review queue with two requests, ITR-2026-0001 and ITR-2026-0009"><figcaption>The Data review queue. Your request is the one named Shared folder for clinic supply counts.</figcaption></figure>
-<p class="warn"><b>If your request is not in the queue:</b> it was not sent. Switch to <b>Sam Ortiz</b>. On his Home, press <b>Continue</b> next to it. Then scroll down and press <b>Send to 1 IT domain</b>.</p>
 <ol start="9">
-  <li>Scroll down to <b>What Data needs</b>. In <b>What are the data requirements? (volume, latency, interoperability)</b> type: <code>Small. A few hundred rows a week, updated daily, no links to other systems.</code></li>
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Dev Patel</b>, the Data reviewer.</li>
+</ol>
+<p class="see"><b>You should see:</b> the <b>Data review queue</b>. Under "Needs you" is "Shared folder for clinic supply counts".</p>
+<figure><img width="563" src="tester-guide/26-d-queue.png" alt="The Data review queue with Shared folder for clinic supply counts under Needs you"><figcaption>The Data review queue. Your request is the one named Shared folder for clinic supply counts.</figcaption></figure>
+<p class="warn"><b>If your request is not in the queue,</b> it was not sent. Switch to <b>Sam Ortiz</b>. On his Home, press <b>Continue</b> next to it. Then scroll down and press <b>Send to 1 IT domain</b>.</p>
+<ol start="11">
+  <li>Under <b>Needs you</b>, press the title <b>Shared folder for clinic supply counts</b>. Other requests in the list ask the same question; do not open them.</li>
+  <li>On the right, under <b>What Data needs</b>, find the box <b>What are the data requirements? (volume, latency, interoperability)</b>. Type: <code>Small. A few hundred rows a week, updated daily, no links to other systems.</code></li>
   <li>Click outside the box, so the answer saves.</li>
-  <li>Scroll down to <b>Your sign-off</b>. The page now says "You can sign off now."</li>
+</ol>
+<p class="see"><b>You should see:</b> at the bottom right, under "Your sign-off": "You can sign off now."</p>
+<ol start="14">
   <li>Press <b>Sign off for Data</b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> "Signed off by Dev Patel" with the date.</p>
-<figure><img width="652" src="tester-guide/27-d-signed.png" alt="The Your sign-off box showing Signed off by Dev Patel"><figcaption>Signed off for Data.</figcaption></figure>
-
+<figure><img width="567" src="tester-guide/27-d-signed.png" alt="The Your sign-off box showing Signed off by Dev Patel"><figcaption>Signed off for Data.</figcaption></figure>
 <h3>D4. Bea Lin sends it to governance</h3>
-<ol start="13">
-  <li>Press <b>Switch person</b> and pick <b>Bea Lin</b>. On the <b>Work queue</b>, press the tab <b>With IT domains</b>.</li>
+<ol start="15">
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Bea Lin</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Shared folder for clinic supply counts" with "Every IT domain has signed off. Ready for governance."</p>
-<figure><img width="686" src="tester-guide/28-d-ready.png" alt="The work queue at With IT domains; the last row is Shared folder for clinic supply counts, ready for governance"><figcaption>The tab With IT domains. Your request is the one named Shared folder for clinic supply counts.</figcaption></figure>
-<p class="warn"><b>Check the name.</b> <span class="nb">ITR-2026-0003</span>, "Weekly staffing dashboard with an approved AI tool", shows the same words. It is not your request. <b>If your request is not in the list:</b> it was not sent. Switch to <b>Sam Ortiz</b>. On his Home, press <b>Continue</b> next to it. Then scroll down and press <b>Send to 1 IT domain</b>.</p>
-<ol start="14">
-  <li>Open <b>Shared folder for clinic supply counts</b>.</li>
-  <li>On the right, under <b>Next steps</b>, press <b>Send to governance…</b>. The page "Governance:" and your reference number opens.</li>
-  <li>In the panel <b>Send to governance</b>, choose <b>DEC</b>.</li>
-  <li>Press the button <b>Send to governance</b>.</li>
+<p class="see"><b>You should see:</b> the <b>Work queue</b>. Under "Needs you", the line below "Shared folder for clinic supply counts" says "All signed off. Choose who decides".</p>
+<figure><img width="563" src="tester-guide/28-d-ready.png" alt="The work queue. Under Needs you is Shared folder for clinic supply counts with the line All signed off. Choose who decides"><figcaption>Your request is the one named Shared folder for clinic supply counts.</figcaption></figure>
+<p class="warn"><b>Check the name.</b> <span class="nb">ITR-2026-0003</span>, "Weekly staffing dashboard with an approved AI tool", shows the same words. It is not your request.</p>
+<ol start="17">
+  <li>Press the title <b>Shared folder for clinic supply counts</b>.</li>
+  <li>On the right, under <b>Next steps</b>, press <b>Send to governance…</b>. This only opens the page. Nothing is sent yet.</li>
+</ol>
+<figure><img width="293" src="tester-guide/28b-d-next.png" alt="The box Next steps with Send to governance"><figcaption>"Send to governance…" is on the right, under Next steps.</figcaption></figure>
+<p class="see"><b>You should see:</b> the page headed with your reference number and "Shared folder for clinic supply counts", with "Governance" under it.</p>
+<ol start="19">
+  <li>Scroll down to the panel <b>Send to governance</b>.</li>
+  <li>Choose <b>DEC</b>.</li>
+</ol>
+<p class="warn"><b>The request is not with governance yet.</b> The next step sends it.</p>
+<ol start="21">
+  <li>Press the red button <b>Send to governance</b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> your reference number and "was sent to governance." The panel "Record the decision" takes the place of "Send to governance".</p>
 <figure><img width="652" src="tester-guide/29-d-sent-governance.png" alt="The message that the request was sent to governance, and the panel Record the decision with DEC chosen"><figcaption>Sent to governance. DEC is already chosen below.</figcaption></figure>
-
 <h3>D5. Bea Lin records the decision</h3>
-<ol start="18">
-  <li>Stay on the same page. Scroll down to <b>Record the decision</b>. <b>DEC</b> is already chosen. If it is not, choose it.</li>
-  <li>Under "What was the decision?", choose <b>Needs further investigation</b>. Leave the date as today.</li>
-  <li>Scroll down. Press <b>Record decision for</b> your reference number.</li>
+<ol start="22">
+  <li>Stay on the same page. Scroll down to <b>Record the decision</b>.</li>
+  <li>Check that <b>DEC</b> is chosen. If it is not, choose it.</li>
+  <li>Under "What was the decision?", choose <b>Needs further investigation</b>.</li>
+  <li>Check that the date is today. Leave it.</li>
+  <li>Press <b>Record decision for</b> your reference number.</li>
 </ol>
 <p class="see"><b>You should see:</b> "The decision for" your reference number "was recorded. The submitter can now read it."</p>
 <figure><img width="652" src="tester-guide/30-d-recorded.png" alt="The message that the decision was recorded, and the panel The decision"><figcaption>The decision is recorded.</figcaption></figure>
-
 <h3>D6. Sam Ortiz reads the decision</h3>
-<ol start="21">
-  <li>Press <b>Switch person</b> and pick <b>Sam Ortiz</b>. On Home, open <b>Shared folder for clinic supply counts</b>. It has the badge "Decided".</li>
+<ol start="27">
+  <li>Press <b>Switch person</b>, at the top right.</li>
+  <li>Pick <b>Sam Ortiz</b>.</li>
+  <li>On Home, open <b>Shared folder for clinic supply counts</b>. It has the badge "Decided".</li>
 </ol>
 <p class="see"><b>You should see:</b> the step line Draft, With IT domains, With governance, Decided. The section "The decision" shows DEC, "Needs further investigation" and the date.</p>
 <figure><img width="652" src="tester-guide/31-d-decision.png" alt="Sam Ortiz's request page with the step Decided and the decision Needs further investigation"><figcaption>What Sam Ortiz reads.</figcaption></figure>
-
 <div class="keep">
 <h3>If AI adds an IT domain in Script D</h3>
-<p>AI reads each request after it is sent and may add an IT domain. Then Project Management joins too, because two other domains are involved. So at least three people must sign off, not one. The page "Your request was sent" still says 1 IT domain.</p>
+<p>AI reads each request after it is sent and may add an IT domain. Then Project Management joins too, because two other domains are involved. So at least three people must sign off, not one. The page "Your request was sent" shows a line to each of them.</p>
 <ul>
-  <li>If you go on without them, Bea's governance page says "Governance is blocked." and names who it is waiting for.</li>
-  <li>Switch to each of those reviewers. The table "Who reviews for which IT domain" near the start of this guide gives the names. Project Management is <b>Lee Ortiz</b>.</li>
-  <li>For each one, open your request from the Domain queue. Answer every question marked "(required)" with any made-up text. Project Management has three. Click outside the box, then sign off.</li>
-  <li>Go back to step 13. Please note as feedback which domain AI added.</li>
+  <li>Until all have signed off, Bea finds your request under "Waiting on others". The line below the title says who it waits for.</li>
+  <li>Switch to each of those reviewers. The table "Who reviews for which IT domain" near the start of this guide gives the names.</li>
+  <li>For each one, open your request from the Domain queue. Answer every question marked "(required)" with any made-up text. Click outside the box. Then sign off.</li>
+  <li>Go back to step 15 in D4. Please note as feedback which domain AI added.</li>
 </ul>
 </div>
 
 <h2>Sending feedback</h2>
 <p>For anything that looks wrong or unclear, please note:</p>
 <ul>
-  <li>the person you were acting as, and the reference number (for example <span class="nb">ITR-2026-0009</span>);</li>
+  <li>the person you were acting as, and the reference number (for example <span class="nb">ITR-2026-0011</span>);</li>
   <li>what you did, what you expected, and what you saw;</li>
   <li>a screen picture if you can.</li>
 </ul>
