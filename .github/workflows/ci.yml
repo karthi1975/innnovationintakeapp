@@ -55,9 +55,24 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The contract suites arrive with T08 (scripts/local-contracts.sh); until then this job is a no-op.
-      - name: Contract suites against DynamoDB Local
+      # The service container has no health check: wait until it answers (any HTTP answer will do).
+      - name: Wait for DynamoDB Local
+        run: |
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null http://127.0.0.1:8000 && exit 0
+            sleep 1
+          done
+          echo "DynamoDB Local did not answer on port 8000" >&2
+          exit 1
+      # Runs the whole backend suite with the database tests switched on. The variable name matters:
+      # backend/test/contracts/dynamoEnv.ts reads DYNAMODB_LOCAL_ENDPOINT and skips silently without it.
+      # --external-db makes scripts/local-contracts.sh use that endpoint and not start Docker.
+      - name: Database-gated tests against DynamoDB Local
         if: hashFiles('scripts/local-contracts.sh') != ''
-        run: npm run test:contracts
+        run: npm run test:contracts -- --external-db --maxWorkers=2 --testTimeout=30000 --reporter=default --reporter=json --outputFile=${{ runner.temp }}/contracts.json
         env:
-          DYNAMODB_ENDPOINT: http://127.0.0.1:8000
+          DYNAMODB_LOCAL_ENDPOINT: http://127.0.0.1:8000
+      # A skipped test here means the database was not used: fail.
+      - name: No test was skipped
+        run: |
+          node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); console.log(r.numTotalTests+' tests, '+r.numPassedTests+' passed, '+r.numPendingTests+' skipped'); if(r.numPendingTests>0||r.numPassedTests<2000||r.numPassedTests!==r.numTotalTests) process.exit(1)" "${{ runner.temp }}/contracts.json"
