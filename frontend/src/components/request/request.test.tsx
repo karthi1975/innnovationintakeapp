@@ -85,10 +85,18 @@ describe('AppRequestPane', () => {
     await user.click(screen.getByRole('button', { name: /Show in the request/ }));
     const before = container.querySelector('mark');
     expect(before?.textContent).toBe('spend hours phoning');
+    // The line is spoken a moment after the press: wait for it, press the toggle, wait longer than the delay, and see that nothing was written again.
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Marked in the request/));
     const said = screen.getByRole('status').textContent;
+    const writes: string[] = [];
+    const watch = new MutationObserver(() => writes.push(screen.getByRole('status').textContent ?? ''));
+    watch.observe(screen.getByRole('status'), { childList: true, characterData: true, subtree: true });
     await user.click(screen.getByRole('button', { name: 'Show full questions' }));
+    await new Promise((r) => setTimeout(r, 400));
+    watch.disconnect();
     expect(container.querySelector('mark')).toBe(before);
     expect(screen.getByRole('status').textContent).toBe(said);
+    expect(writes).toEqual([]);
   });
 
   it('the toggle keeps the reading place: the row at the top of the pane stays where it was', async () => {

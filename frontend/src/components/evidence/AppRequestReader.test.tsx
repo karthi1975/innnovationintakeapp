@@ -321,6 +321,7 @@ describe('AppRequestReader showing the words', () => {
     expect(within(reader).queryByText('spend hours phoning')).toBeNull();
     expect(reader.querySelector('mark')).toBeNull();
     expect(scrolled).not.toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 400)); // longer than the line's delay: "nothing was said" is only true if it stays empty after it
     expect(status()).toBeEmptyDOMElement();
   });
 
