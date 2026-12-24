@@ -6,7 +6,7 @@
 
 - One commit per task, after the PM's review. Failing test first.
 - The files of tasks that run at the same time never overlap.
-- A wave goes live only after the Director says yes, asked each time.
+- A wave goes live only after the Director says yes. Given for wave 1 (D-99); asked again for each later wave.
 - The five open questions are asked one at a time, each before the wave that needs it: question 4 before the first release, questions 1 and 2 before wave 4, questions 3 and 5 before wave 8.
 
 ## Order
@@ -19,5 +19,18 @@
 
 | Task | Status |
 |---|---|
-| S1, S4 | In progress |
+| S1, S4 | Done |
+| S2, S3 | In progress |
+| M1 motion parts, T1 title parts | In progress |
+| M2 motion on the review page | After T18b |
 | All others | Not started |
+
+## Titles and motion (D-98)
+
+`docs/design/MOTION-and-titles.md` applies to every page task: a page is finished only with its titles and its moments.
+
+| id | goal | owns | done when |
+|---|---|---|---|
+| M1 | Times and curves, the parts that open in place, the travelling title, the moving row, drawn marks and lines | `theme/motion.ts`, `components/motion/**`, `components/progress/**`, `components/common/AppDoneNote*` | Checks 1 to 4 of the document pass on a test page |
+| T1 | The page title with its line, the line that stays on scroll, tab titles | `components/layout/AppPageTitle*`, `components/layout/usePageTitle.ts` | One `h1`, no typed text in a tab title from the shared part, the line appears only when the heading is out of view |
+| M2 | Moments 3, 4, 6, 7, 8, 9, 10 and the titles on the review page | the review page's files | Checks 1 to 5 pass on the review page |
