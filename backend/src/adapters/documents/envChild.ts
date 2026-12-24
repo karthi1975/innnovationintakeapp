@@ -14,11 +14,5 @@ try {
 } catch {
   canSpawn = false;
 }
-let canWriteScratch = false;
-try {
-  (await import("node:fs")).writeFileSync(`${process.env.TMPDIR}/spool.tmp`, "x");
-  canWriteScratch = true;
-} catch {
-  /* denied */
-}
-reply({ ok: true, text: JSON.stringify({ env: Object.keys(process.env), canWrite, canSpawn, canWriteScratch }), chars: 1, truncated: false, notes: [] });
+const text = JSON.stringify({ env: Object.keys(process.env), canWrite, canSpawn });
+reply({ ok: true, text, chars: text.length, truncated: false, notes: [] });

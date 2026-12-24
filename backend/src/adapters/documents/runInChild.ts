@@ -2,23 +2,28 @@
 // A thread shares the server's memory and its heap limit does not count what a zip, a Buffer or a PDF library holds outside the heap, so a
 // small file that inflates to gigabytes could take the whole server down. A child is a separate process: the server reads its resident
 // memory (`memoryWatch.ts`), kills it when it passes the limit and answers `tooLarge`; the next file is read by a new child.
-// The child gets an environment with no key and no secret (only `TMPDIR`, the path of its own fresh scratch folder, which the spreadsheet
-// library spools large sheets into), no standard error, and no handles but its three pipes (stdin gets the bytes, stdout carries the
-// answer). It also runs under Node's permission model: it may read the app folder, read the system temp folder (its library looks the scratch folder up through it) and
-// write only its own scratch folder, nothing else: no other files, no network, no further processes, no worker threads. The scratch folder is removed when the child ends.
+// The child gets an EMPTY environment (no key, no secret), no standard error, and no handles but its three pipes (stdin gets the bytes,
+// stdout carries the answer). It also runs under Node's permission model: it may read only the reader code, `node_modules` and the
+// package files Node looks up, and write nothing: no other file (so `.env`, `.local` and `/data` are out of reach, on a developer's
+// computer too), no network, no further processes, no worker threads. Spreadsheets need no temporary file (`readXlsx` sees to that).
+// What this cannot stop: the child can still send signals to processes of the same user (the server included), because that needs a
+// sandbox that only privileged setup gives (seccomp or a separate user); the memory and time limits above are enforced from the server.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DocumentTextResult } from '@intake/shared/ports/documents';
+import { DOCUMENT_OUTCOMES } from '@intake/shared/ports/documents';
 import { OutcomeError } from './OutcomeError.ts';
 import { watchMemory } from './memoryWatch.ts';
 import type { ReadContext } from './readers.ts';
 
 export const DEFAULT_CHILD_URL = new URL('./readerChild.ts', import.meta.url);
-/** Everything the child may read: the repository folder (its code and node_modules). */
-const APP_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+/** The least the child may read: the reader code, the libraries, and the package files Node looks up to know a file is a module. */
+const READABLE = [
+  fileURLToPath(new URL('./', import.meta.url)),
+  fileURLToPath(new URL('../../../../node_modules/', import.meta.url)),
+  fileURLToPath(new URL('../../../../package.json', import.meta.url)),
+  fileURLToPath(new URL('../../../package.json', import.meta.url)),
+];
 const MAX_ANSWER_BYTES = 4 * 1024 * 1024;
 
 /** Readers running now and waiting for their turn, in this process. */
@@ -108,11 +113,10 @@ export async function runInChild(run: ChildRun): Promise<DocumentTextResult> {
 function start(run: ChildRun): Promise<DocumentTextResult> {
   return new Promise((resolve, reject) => {
     const script = fileURLToPath(run.childUrl ?? DEFAULT_CHILD_URL);
-    const scratch = mkdtempSync(join(tmpdir(), 'intake-reader-'));
     const child = spawn(
       process.execPath,
-      [`--max-old-space-size=${run.memoryLimitMb}`, '--permission', `--allow-fs-read=${APP_ROOT}`, `--allow-fs-read=${dirname(scratch)}`, `--allow-fs-write=${scratch}`, script],
-      { env: { TMPDIR: scratch }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true },
+      [`--max-old-space-size=${run.memoryLimitMb}`, '--permission', ...READABLE.map((p) => `--allow-fs-read=${p}`), script],
+      { env: {}, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true },
     );
     let done = false;
     let killedFor: 'memory' | 'time' | undefined;
@@ -133,7 +137,6 @@ function start(run: ChildRun): Promise<DocumentTextResult> {
       lastPeak = watch?.peakMb() ?? 0;
       watch?.stop();
       child.kill('SIGKILL'); // a no-op when it already ended
-      rmSync(scratch, { recursive: true, force: true });
       settle();
     };
     child.stdout.on('data', (chunk: Buffer) => {
@@ -155,7 +158,7 @@ function start(run: ChildRun): Promise<DocumentTextResult> {
         if (killedFor === 'memory') return reject(new OutcomeError('tooLarge'));
         if (killedFor === 'time') return reject(new OutcomeError('timeout'));
         try {
-          return resolve(JSON.parse(Buffer.concat(out).toString('utf8')) as DocumentTextResult);
+          return resolve(checkedAnswer(JSON.parse(Buffer.concat(out).toString('utf8')), run.ctx.limitChars));
         } catch {
           // No answer. V8 running out of heap aborts the process: that is also "too large"; anything else is a file it could not open.
           return reject(new OutcomeError(signal === 'SIGABRT' || code === 134 ? 'tooLarge' : 'corrupt'));
@@ -163,4 +166,28 @@ function start(run: ChildRun): Promise<DocumentTextResult> {
       });
     });
   });
+}
+
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
+
+/**
+ * What the child says is checked here, on the server: the child reads files it does not trust, so its answer is not trusted either.
+ * Anything that is not exactly a reader's result (shape, types, lengths, whole numbers not below 0) is `corrupt`.
+ */
+export function checkedAnswer(raw: unknown, limitChars: number): DocumentTextResult {
+  const bad = new OutcomeError('corrupt');
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw bad;
+  const a = raw as Record<string, unknown>;
+  if (a['ok'] === false) {
+    if (typeof a['outcome'] !== 'string' || !(DOCUMENT_OUTCOMES as readonly string[]).includes(a['outcome'])) throw bad;
+    return { ok: false, outcome: a['outcome'] as (typeof DOCUMENT_OUTCOMES)[number] };
+  }
+  const text = a['text'];
+  const notes = a['notes'];
+  const locator = a['truncationLocator'];
+  if (a['ok'] !== true || typeof text !== 'string' || text.length > limitChars) throw bad;
+  if (!isCount(a['chars']) || a['chars'] !== text.length || typeof a['truncated'] !== 'boolean') throw bad;
+  if (!Array.isArray(notes) || notes.length > 20 || notes.some((n) => typeof n !== 'string' || n.length > 500)) throw bad;
+  if (locator !== undefined && (typeof locator !== 'string' || locator.length > 500)) throw bad;
+  return { ok: true, text, chars: a['chars'], truncated: a['truncated'], ...(locator === undefined ? {} : { truncationLocator: locator }), notes: notes as string[] };
 }

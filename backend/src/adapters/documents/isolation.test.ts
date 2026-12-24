@@ -132,7 +132,7 @@ describe('a reader that takes any amount of memory is ended from outside (N1, N2
     expect(await createDocumentTextExtractor().extract(input(Buffer.from('still here'), 'text/plain'))).toMatchObject({ ok: true, text: 'still here' });
   }, 60_000);
 
-  it('the child sees no secret of the server, may write only in its own scratch folder, and may not start programs', async () => {
+  it('the child has an empty environment, may not write files, and may not start programs', async () => {
     process.env['INTAKE_TEST_SECRET'] = 'fake-secret-value';
     const extractor = createDocumentTextExtractor({ childUrl: child('envChild') });
     const r = await extractor.extract(input(Buffer.from('x'), 'text/plain'));
@@ -140,9 +140,9 @@ describe('a reader that takes any amount of memory is ended from outside (N1, N2
     expect(r.ok).toBe(true);
     if (r.ok) {
       const seen = JSON.parse(r.text) as { env: string[]; canWrite: boolean; canSpawn: boolean };
-      // Only the path of its scratch folder (macOS adds one locale variable of its own to every process); nothing of ours is there.
-      expect(seen.env.filter((k) => k !== '__CF_USER_TEXT_ENCODING')).toEqual(['TMPDIR']);
-      expect(seen).toMatchObject({ canWrite: false, canSpawn: false, canWriteScratch: true });
+      // macOS adds one locale variable of its own to every process; nothing of ours is there.
+      expect(seen.env.filter((k) => k !== '__CF_USER_TEXT_ENCODING')).toEqual([]);
+      expect(seen).toMatchObject({ canWrite: false, canSpawn: false });
     }
   });
 });
@@ -172,5 +172,45 @@ describe('a full queue is said plainly, and one person holds at most two places 
     const extractor = sleeper();
     const results = await Promise.all([1, 2, 3].map(() => extractor.extract(input(Buffer.alloc(100, 1), 'text/plain'))));
     expect(results.every((r) => r.ok)).toBe(true);
+  });
+});
+
+// Round 4 (P4, P5, P6).
+describe('what the reader process may read, and what it may say (P4, P5, P6)', () => {
+  const child = (name: string) => new URL(`./${name}.ts`, import.meta.url);
+
+  it('it reads its own code and nothing else of the app folder (P5)', async () => {
+    const r = await createDocumentTextExtractor({ childUrl: child('readChild') }).extract(input(Buffer.from('x'), 'text/plain'));
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(JSON.parse(r.text)).toEqual({ ownCode: true, otherBackendFile: false, rootFile: false, etc: false, package: true });
+  });
+
+  it.each(Array.from({ length: 11 }, (_, i) => i))('an answer that is not what a reader returns (kind %i) is corrupt (P6)', async (kind) => {
+    const extractor = createDocumentTextExtractor({ childUrl: child('lieChild'), charsPerDocument: 1000 });
+    expect(await extractor.extract(input(Buffer.alloc(kind, 1), 'text/plain'))).toEqual({ ok: false, outcome: 'corrupt' });
+  });
+
+  it('a spreadsheet without shared strings reads, with the temp folder nested deep, and the reader needs no temp access (P4)', async () => {
+    const { mkdtempSync, mkdirSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const nested = join(mkdtempSync(join(tmpdir(), 'intake-nested-')), 'a', 'b', 'c');
+    mkdirSync(nested, { recursive: true });
+    const before = process.env['TMPDIR'];
+    process.env['TMPDIR'] = nested;
+    try {
+      const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+      const zip = rebuildZip([
+        { name: 'xl/workbook.xml', data: Buffer.from(`<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet A" sheetId="1" r:id="rId1"/></sheets></workbook>`) },
+        { name: 'xl/_rels/workbook.xml.rels', data: Buffer.from('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>') },
+        { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(`<worksheet ${NS}><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Question one</t></is></c></row></sheetData></worksheet>`) },
+      ]);
+      const r = await createDocumentTextExtractor().extract(input(zip, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+      expect(r).toMatchObject({ ok: true });
+      if (r.ok) expect(r.text).toContain('Question one');
+    } finally {
+      if (before === undefined) delete process.env['TMPDIR'];
+      else process.env['TMPDIR'] = before;
+    }
   });
 });

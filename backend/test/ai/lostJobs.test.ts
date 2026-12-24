@@ -220,3 +220,51 @@ describe('a failed job never keeps live suggestions, even when taking them back 
     expect((await real.list(w.id)).filter((x) => x.supersededByJobId === undefined)).toEqual([]); // the next read took them back
   });
 });
+
+// Round 4 (P1, P3).
+describe('settling a job gives up its lock, only if the lock is its own (P1)', () => {
+  const nowSec = (w: Awaited<ReturnType<typeof aiWorld>>) => Math.floor(Date.parse(w.rt.deps.clock.now()) / 1000);
+
+  it('after a restart the settled job no longer blocks a new request (Retry works at once)', async () => {
+    const w = await aiWorld();
+    const job = { id: 'JOBLOCKHELD00000000000001A', submissionId: w.id, task: 'prefill' as const, status: 'running' as const, requestedBy: 'oid-sam', createdAt: w.rt.deps.clock.now(), inputText: NARRATIVE };
+    await w.rt.deps.aiJobs.createJob(job);
+    await w.rt.deps.aiJobs.acquireLock(w.id, 'prefill', undefined, 600, nowSec(w), job.id);
+    expect((await w.call('ai.requestJob', 'sam', { params: { id: w.id }, body: { task: 'prefill', narrative: NARRATIVE } })).status).toBe(409);
+    await settleLostJobsEverywhere(w.rt.deps, { all: true });
+    expect(await w.rt.deps.aiJobs.lockOwner(w.id, 'prefill', undefined, nowSec(w))).toBeNull();
+    expect((await w.call('ai.requestJob', 'sam', { params: { id: w.id }, body: { task: 'prefill', narrative: NARRATIVE } })).status).toBe(202);
+    await w.rt.queue.idle();
+  });
+
+  it('a lock that belongs to another job stays', async () => {
+    const w = await aiWorld();
+    const job = await lostJob(w, 'JOBLOCKOTHER00000000000001');
+    await w.rt.deps.aiJobs.acquireLock(w.id, 'prefill', undefined, 600, nowSec(w), 'ANOTHERJOB');
+    await w.call('ai.getJob', 'sam', { params: { id: w.id, jobId: job.id } });
+    expect(await w.rt.deps.aiJobs.lockOwner(w.id, 'prefill', undefined, nowSec(w))).toBe('ANOTHERJOB');
+  });
+});
+
+describe('the start pass stops for good when its time is over (P3)', () => {
+  it('a job that started after the pass began is not settled by it, even when the pass wakes up late', async () => {
+    const w = await aiWorld();
+    const old = { id: 'JOBOLDBEFORE00000000000001', submissionId: w.id, task: 'prefill' as const, status: 'running' as const, requestedBy: 'oid-sam', createdAt: w.rt.deps.clock.now(), inputText: NARRATIVE };
+    await w.rt.deps.aiJobs.createJob(old);
+    let wake: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      wake = r;
+    });
+    const real = w.rt.deps.aiJobs;
+    const slow = { ...w.rt.deps, aiJobs: { ...real, getJob: real.getJob.bind(real), createJob: real.createJob.bind(real), updateJob: real.updateJob.bind(real), acquireLock: real.acquireLock.bind(real), releaseLock: real.releaseLock.bind(real), lockOwner: real.lockOwner.bind(real), listJobs: async (sid: string) => { await gate; return real.listJobs(sid); } } };
+    const pass = settleLostJobsEverywhere(slow, { all: true, timeLimitMs: 80 });
+    await pass; // returns at its time limit while the store is still hanging
+    // A new job starts now, then the store wakes up and the late pass resumes.
+    (w.rt.deps.clock as unknown as SteppedClock).jump(0.001);
+    const fresh = { id: 'JOBNEWAFTER000000000000001B', submissionId: w.id, task: 'prefill' as const, status: 'running' as const, requestedBy: 'oid-sam', createdAt: w.rt.deps.clock.now(), inputText: NARRATIVE };
+    await real.createJob(fresh);
+    wake();
+    await new Promise((r) => setTimeout(r, 100));
+    expect((await real.getJob(w.id, fresh.id))?.status).toBe('running');
+  });
+});

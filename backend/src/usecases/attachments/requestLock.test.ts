@@ -50,4 +50,22 @@ describe('withRequestLock', () => {
     await expect(bad).rejects.toThrow('boom');
     expect(await withRequestLock('A', async () => 'ok')).toBe('ok');
   });
+
+  it('after the last waiter gives up, the running step still holds its place: the next caller does not run beside it (P2)', async () => {
+    let active = 0;
+    let peak = 0;
+    const run = (ms: number) => async () => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await sleep(ms);
+      active -= 1;
+    };
+    const first = withRequestLock('P', run(300));
+    await sleep(10);
+    await expect(withRequestLock('P', run(10), { maxWaitMs: 40 })).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    // The only waiter is gone; the first step is still running. A new caller must wait for it.
+    const third = withRequestLock('P', run(10), { maxWaitMs: 2000 });
+    await Promise.all([first, third]);
+    expect(peak).toBe(1);
+  });
 });

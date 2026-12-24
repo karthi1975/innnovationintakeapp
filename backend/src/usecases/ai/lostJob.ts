@@ -20,14 +20,23 @@ export function isLostJob(job: AiJob, nowIso: string, all = false): boolean {
   return epochSeconds(nowIso) - epochSeconds(since) > LOCK_TTL_SECONDS;
 }
 
-export async function settleLostJob(deps: SettleDeps, job: AiJob, all = false): Promise<AiJob> {
+/** For a start pass: it never settles a job created after it began, and nothing it began settles anything once its time is over. */
+export interface PassGuard {
+  readonly notAfter: string;
+  readonly stopped: () => boolean;
+}
+
+export async function settleLostJob(deps: SettleDeps, job: AiJob, all = false, guard?: PassGuard): Promise<AiJob> {
   const now = deps.clock.now();
   if (!isLostJob(job, now, all)) return job;
+  if (guard && (guard.stopped() || Date.parse(job.createdAt) > Date.parse(guard.notAfter))) return job;
   const { inputText: _text, inputLines: _lines, pastContext: _past, ...rest } = job;
   void [_text, _lines, _past];
   const failed: AiJob = { ...rest, status: 'failed', finishedAt: now, errorCode: 'unavailable' };
   try {
     await deps.aiJobs.updateJob(failed, job.status);
+    // The job's lock goes with it, so Retry works at once; `releaseLock` frees only a lock this job owns.
+    await deps.aiJobs.releaseLock(job.submissionId, job.task, job.domain, job.id).catch(() => undefined);
   } catch (error) {
     if (error instanceof ConflictError) return (await deps.aiJobs.getJob(job.submissionId, job.id)) ?? job;
     throw error;
@@ -39,11 +48,11 @@ export async function settleLostJob(deps: SettleDeps, job: AiJob, all = false): 
 }
 
 /** Settles every lost job of one request (one query on that request's partition). Never throws: reading must not fail because of it. Returns the request's jobs as they stand. */
-export async function settleLostJobsOf(deps: SettleDeps, submissionId: string, all = false): Promise<AiJob[]> {
+export async function settleLostJobsOf(deps: SettleDeps, submissionId: string, all = false, guard?: PassGuard): Promise<AiJob[]> {
   try {
     const now = deps.clock.now();
     const out: AiJob[] = [];
-    for (const job of await deps.aiJobs.listJobs(submissionId)) out.push(isLostJob(job, now, all) ? await settleLostJob(deps, job, all).catch(() => job) : job);
+    for (const job of await deps.aiJobs.listJobs(submissionId)) out.push(isLostJob(job, now, all) ? await settleLostJob(deps, job, all, guard).catch(() => job) : job);
     return out;
   } catch {
     return []; // the read goes on; the next one tries again
@@ -83,6 +92,7 @@ export async function settleLostJobsEverywhere(
   const all = options.all ?? false;
   let settled = 0;
   let stopped = false;
+  const guard: PassGuard = { notAfter: deps.clock.now(), stopped: () => stopped };
   const work = async (): Promise<void> => {
     for (const entry of await deps.definitions.listCatalog()) {
       const stages = new Set<string>();
@@ -98,9 +108,10 @@ export async function settleLostJobsEverywhere(
           for (const item of page.items) {
             if (stopped) return;
             const jobs = await deps.aiJobs.listJobs(item.id);
+            if (stopped) return;
             const before = jobs.filter((j) => isLostJob(j, deps.clock.now(), all)).length;
             if (before > 0) {
-              await settleLostJobsOf(deps, item.id, all);
+              await settleLostJobsOf(deps, item.id, all, guard);
               settled += before;
             }
           }

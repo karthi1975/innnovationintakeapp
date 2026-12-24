@@ -39,6 +39,9 @@ export async function withRequestLock<T>(submissionId: string, step: () => Promi
     return await run;
   } finally {
     clearTimeout(timer);
-    if (tails.get(submissionId) === tail) tails.delete(submissionId);
+    // The place in the chain stays until the step before has ended: a waiter that gave up must not make the running step forgotten.
+    void tail.then(() => {
+      if (tails.get(submissionId) === tail) tails.delete(submissionId);
+    });
   }
 }

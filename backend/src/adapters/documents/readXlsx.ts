@@ -131,9 +131,16 @@ function sanitize(bytes: Uint8Array): Buffer {
   const sheets = entries
     .filter((e) => /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name))
     .sort((a, b) => Number(/(\d+)\.xml$/.exec(a.name)?.[1]) - Number(/(\d+)\.xml$/.exec(b.name)?.[1]));
-  const wanted = [...WORKBOOK_PARTS.flatMap((n) => byName.get(n) ?? []), ...sheets];
-  if (!byName.has('xl/workbook.xml') || sheets.length === 0) throw new OutcomeError('corrupt');
-  return rebuildZip(wanted.map((e) => ({ name: e.name, data: readZipEntry(bytes, e, budget) })));
+  if (!byName.has('xl/workbook.xml') || !byName.has('xl/_rels/workbook.xml.rels') || sheets.length === 0) throw new OutcomeError('corrupt');
+  const parts = [...WORKBOOK_PARTS.flatMap((n) => byName.get(n) ?? []), ...sheets];
+  const rebuilt = parts.map((e) => ({ name: e.name, data: readZipEntry(bytes, e, budget) }));
+  // A workbook without shared strings (cells hold their text inline) gets an empty table, placed before the sheets. Without one, the
+  // spreadsheet library parks every sheet in a temporary file to wait for strings that never come, and the reader would need to write files.
+  if (!byName.has('xl/sharedStrings.xml')) {
+    const at = rebuilt.findIndex((p) => p.name.startsWith('xl/worksheets/'));
+    rebuilt.splice(at, 0, { name: 'xl/sharedStrings.xml', data: Buffer.from('<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="0" uniqueCount="0"/>') });
+  }
+  return rebuildZip(rebuilt);
 }
 
 export const readXlsx: DocumentReader = async (input, ctx) => {
