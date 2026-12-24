@@ -42,14 +42,21 @@ export interface AppTwoPaneProps {
    * longer look alike); its footer is set off from the body by one thin line. No box is drawn inside either. Static for the life of the component.
    */
   sheet?: boolean;
+  /**
+   * Opt in: how wide the first pane is, in fifths of the width: 2 (the default) or 3 (the first pane is 3/5, the second 2/5). Without it the
+   * layout is exactly as before. It changes only the grid, never the tree.
+   */
+  split?: 2 | 3;
+  /** Fixed below the scrolling first body (a foot under the left pane). Absent: nothing is drawn, and the output is as before. */
+  startFooter?: ReactNode;
   /** Opt in: the end pane's heading is not seen (a page title already says it) and stays the region's name. */
   endHeadingUnseen?: boolean;
 }
 
 /** The rules of the two-pane layout under one media key: `media.twoPane` (600 tall) or `media.desk` (660 tall). */
-const rootAt = (key: string): GriffelStyle => ({
+const rootAt = (key: string, columns = 'minmax(0, 2fr) minmax(0, 3fr)'): GriffelStyle => ({
   [key]: {
-    gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)',
+    gridTemplateColumns: columns,
     // One row exactly as tall as the grid (not as tall as its content): without this the implicit row is `auto`,
     // grows with the longer pane, and the answers list never has to scroll inside its pane.
     gridTemplateRows: 'minmax(0, 1fr)',
@@ -79,6 +86,7 @@ const useStyles = makeStyles({
   },
   rootTwo: rootAt(media.twoPane),
   rootDesk: rootAt(media.desk),
+  rootDeskThree: rootAt(media.desk, 'minmax(0, 3fr) minmax(0, 2fr)'),
   pane: {
     display: 'flex',
     flexDirection: 'column',
@@ -147,7 +155,7 @@ function useKeepsPlace(body: RefObject<HTMLElement | null>, inner: RefObject<HTM
   }, [body, inner, active]);
 }
 
-export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, endBody, endFooter, tall = false, keepPlace = false, capEndFooter = false, sheet = false, endHeadingUnseen = false }: AppTwoPaneProps) {
+export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, endBody, endFooter, tall = false, keepPlace = false, capEndFooter = false, sheet = false, endHeadingUnseen = false, split = 2, startFooter }: AppTwoPaneProps) {
   const s = useStyles();
   const twoPane = useMediaQuery(tall ? mediaQuery.desk : mediaQuery.twoPane);
   const startId = useId();
@@ -160,7 +168,7 @@ export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, end
   const startScrolls = useOverflows(startBodyRef, [startInnerRef], twoPane);
   useKeepsPlace(startBodyRef, startInnerRef, keepPlace && twoPane);
   useKeepsPlace(endBodyRef, endInnerRef, keepPlace && twoPane);
-  const [rootAtKey, paneAtKey, bodyAtKey] = tall ? [s.rootDesk, s.paneDesk, s.bodyDesk] : [s.rootTwo, s.paneTwo, s.bodyTwo];
+  const [rootAtKey, paneAtKey, bodyAtKey] = tall ? [split === 3 ? s.rootDeskThree : s.rootDesk, s.paneDesk, s.bodyDesk] : [s.rootTwo, s.paneTwo, s.bodyTwo];
   return (
     <div className={mergeClasses(s.root, rootAtKey)}>
       <section className={mergeClasses(s.pane, paneAtKey)} aria-labelledby={startId}>
@@ -175,6 +183,11 @@ export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, end
         >
           <div ref={startInnerRef}>{startBody}</div>
         </div>
+        {startFooter ? (
+          <div className={s.fixed} data-pane-start-footer="">
+            {startFooter}
+          </div>
+        ) : null}
       </section>
       <section className={mergeClasses(s.pane, paneAtKey, sheet && s.sheet)} aria-labelledby={endId}>
         <h2 id={endId} className={mergeClasses(s.heading, s.fixed, endHeadingUnseen && s.unseen)}>

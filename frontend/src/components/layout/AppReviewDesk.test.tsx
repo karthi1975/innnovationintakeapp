@@ -399,3 +399,64 @@ describe('options of the review page (fill, sheet, workHeadingUnseen)', () => {
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 });
+
+// S5 (ARCH-all-screens ADR-S5): `split` and `startFooter`, both optional. Without them the output is what it was.
+describe('split and startFooter (S5)', () => {
+  const props = { requestHeading: 'The request', requestBody: <p>req</p>, workHeading: 'Security review', workBody: <textarea aria-label="Answer" />, signOff: <textarea aria-label="Note" /> };
+  const columns = (c: HTMLElement) => c.querySelector('[data-pane-body]')!.parentElement!.parentElement as HTMLElement;
+
+  it('without the settings: 2/5 and 3/5, no foot, and the same markup as with them left out', () => {
+    window_(1440, 900);
+    const a = renderWithProviders(<AppReviewDesk {...props} />);
+    expect(has(columns(a.container), 'grid-template-columns', 'minmax\\(0px?, 2fr\\) minmax\\(0px?, 3fr\\)', DESK)).toBe(true);
+    expect(a.container.querySelector('[data-pane-start-footer]')).toBeNull();
+    const html = a.container.innerHTML.replace(/_r_[a-z0-9]+_|:r[a-z0-9]+:/g, 'ID');
+    a.unmount();
+    const b = renderWithProviders(<AppReviewDesk {...props} split={2} />);
+    expect(b.container.innerHTML.replace(/_r_[a-z0-9]+_|:r[a-z0-9]+:/g, 'ID')).toBe(html);
+  });
+
+  it('split 3: the request pane is 3/5, only under the desk query, and the 600 query is not used', () => {
+    window_(1440, 900);
+    const { container } = renderWithProviders(<AppReviewDesk {...props} split={3} />);
+    const root = columns(container);
+    expect(has(root, 'grid-template-columns', 'minmax\\(0px?, 3fr\\) minmax\\(0px?, 2fr\\)', DESK)).toBe(true);
+    expect(rulesFor(root).some((r) => !DESK.test(r.media) && /grid-template-columns:\s*minmax\(0px?, [23]fr/.test(r.css))).toBe(false);
+  });
+
+  it('startFooter: drawn fixed under the request pane body, after it, in the request region', () => {
+    window_(1440, 900);
+    renderWithProviders(<AppReviewDesk {...props} startFooter={<p>foot</p>} />);
+    const request = screen.getByRole('region', { name: 'The request' });
+    const foot = request.querySelector('[data-pane-start-footer]') as HTMLElement;
+    expect(foot).toHaveTextContent('foot');
+    const body = request.querySelector('[data-pane-body]')!;
+    expect(body.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(has(foot, 'flex-shrink', '0')).toBe(true);
+  });
+
+  it('text boxes are the same elements with their text and cursor across 1024 x 660 both ways, with both settings', async () => {
+    const user = userEvent.setup();
+    const win = window_(1440, 900);
+    renderWithProviders(<AppReviewDesk {...props} split={3} startFooter={<input aria-label="Foot box" />} />);
+    const answer = screen.getByLabelText('Answer') as HTMLTextAreaElement;
+    const foot = screen.getByLabelText('Foot box') as HTMLInputElement;
+    await user.type(answer, 'hello');
+    await user.type(foot, 'foot text');
+    answer.setSelectionRange(1, 3);
+    win.resize(1000, 600);
+    expect(screen.getByLabelText('Answer')).toBe(answer);
+    expect(screen.getByLabelText('Foot box')).toBe(foot);
+    win.resize(1440, 900);
+    expect(screen.getByLabelText('Answer')).toBe(answer);
+    expect(answer.value).toBe('hello');
+    expect(foot.value).toBe('foot text');
+    expect([answer.selectionStart, answer.selectionEnd]).toEqual([1, 3]);
+  });
+
+  it('passes axe with both settings', async () => {
+    window_(1440, 900);
+    const { container } = renderWithProviders(<AppReviewDesk {...props} split={3} startFooter={<p>foot</p>} />);
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});
