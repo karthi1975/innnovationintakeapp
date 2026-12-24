@@ -111,7 +111,7 @@ export function AppFileRow({ file, onDownload, onRemove, opening, problem, kinds
           </AppButton>
         ) : null}
         {file.canRemove ? (
-          <AppButton variant="ghost" aria-label={`Remove ${file.displayName}`} onClick={() => onRemove(file)}>
+          <AppButton variant="dangerQuiet" aria-label={`Remove ${file.displayName}`} onClick={() => onRemove(file)}>
             Remove…
           </AppButton>
         ) : file.mine && file.status !== 'uploading' ? (

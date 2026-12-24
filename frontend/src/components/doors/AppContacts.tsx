@@ -5,6 +5,7 @@
 import { makeStyles } from "@fluentui/react-components";
 import type { Contact } from "@intake/shared/definitions/doors";
 import { brand } from "../../theme/colors.ts";
+import { action } from "../../theme/semantic.ts";
 import { density, textStyle } from "../../theme/density.ts";
 import { AppSampleSetup } from "./AppSampleSetup.tsx";
 
@@ -33,7 +34,7 @@ const useStyles = makeStyles({
     columnGap: density.gap.inline,
     rowGap: density.gap.tight,
   },
-  link: { color: brand.red, fontWeight: 600, textDecorationLine: "underline" },
+  link: { color: action.quiet, fontWeight: 600, textDecorationLine: "underline" },
   muted: { ...textStyle.body, color: brand.slateGray },
 });
 

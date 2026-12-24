@@ -7,6 +7,7 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { ButtonHTMLAttributes } from 'react';
 import { brand } from '../../theme/colors.ts';
+import { action } from '../../theme/semantic.ts';
 
 export type AppInlineButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'>;
 
@@ -15,7 +16,7 @@ const useStyles = makeStyles({
     display: 'inline',
     font: 'inherit',
     fontWeight: tokens.fontWeightSemibold,
-    color: brand.red,
+    color: action.quiet,
     backgroundColor: 'transparent',
     cursor: 'pointer',
     textDecorationLine: 'underline',
@@ -28,7 +29,7 @@ const useStyles = makeStyles({
     paddingRight: 0,
     paddingBottom: 0,
     paddingLeft: 0,
-    ':hover': { color: brand.redDarker },
+    ':hover': { color: action.quietHover },
     ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
   },
 });

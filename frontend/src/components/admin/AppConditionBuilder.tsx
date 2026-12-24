@@ -15,6 +15,7 @@ import type { AnswerValue, Condition, Question } from '@intake/shared/definition
 import { explain } from '@intake/shared/engine/condition/index';
 import { useId, useRef, useState } from 'react';
 import { brand } from '../../theme/colors.ts';
+import { text } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppDisclosure } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
@@ -82,7 +83,7 @@ const useStyles = makeStyles({
   result: { ...textStyle.body, margin: 0, fontWeight: tokens.fontWeightSemibold },
   leaves: { margin: 0, paddingLeft: density.pad.cardH, display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, ...textStyle.body },
   tryRow: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
-  unsupported: { ...border(brand.granitePeak, tokens.strokeWidthThin, 'dashed'), ...radius(tokens.borderRadiusMedium), ...pad(density.pad.rowV, density.pad.rowH), display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
+  unsupported: { ...border(text.muted), ...radius(tokens.borderRadiusMedium), ...pad(density.pad.rowV, density.pad.rowH), display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
 });
 
 const MODES = Object.entries(GROUP_MODE_TEXT).map(([value, label]) => ({ value, label }));

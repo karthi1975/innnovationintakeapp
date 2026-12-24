@@ -2,14 +2,15 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { Link, type LinkProps } from 'react-router';
 import { brand } from '../../theme/colors.ts';
+import { action } from '../../theme/semantic.ts';
 
 const useStyles = makeStyles({
   link: {
-    color: brand.red,
+    color: action.quiet,
     fontWeight: tokens.fontWeightSemibold,
     textDecorationLine: 'underline',
     textUnderlineOffset: tokens.strokeWidthThick,
-    ':hover': { color: brand.redDarker },
+    ':hover': { color: action.quietHover },
     ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
   },
 });

@@ -6,6 +6,7 @@ import { border, pad, radius } from '../../components/common/styles.ts';
 import { formatWhen } from '../../components/submission/index.ts';
 import { namedHolder } from '../../components/submission/holder.ts';
 import { brand } from '../../theme/colors.ts';
+import { border as edge } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
 
 export type YourRequestsState = { kind: 'loading' } | { kind: 'error'; message: string; onRetry: () => void } | { kind: 'ready'; items: readonly SubmissionListItem[] };
@@ -20,7 +21,7 @@ const useStyles = makeStyles({
     display: 'flex',
     flexDirection: 'column',
     rowGap: density.gap.tight,
-    ...border(brand.granitePeak, tokens.strokeWidthThin, 'dashed'),
+    ...border(edge.quiet),
     ...radius(tokens.borderRadiusLarge),
     ...pad(density.pad.cardV, density.pad.cardH),
     backgroundColor: brand.white,

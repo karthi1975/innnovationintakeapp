@@ -6,7 +6,7 @@ import { rulesFor } from '../../test/cssOf.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { AppButton, type AppButtonVariant } from './AppButton.tsx';
 
-const VARIANTS: AppButtonVariant[] = ['primary', 'secondary', 'danger', 'ghost'];
+const VARIANTS: AppButtonVariant[] = ['primary', 'secondary', 'danger', 'dangerQuiet', 'ghost'];
 
 const channel = (v: number) => {
   const c = v / 255;
@@ -46,9 +46,10 @@ describe('AppButton unavailable look (disabledFocusable)', () => {
       const unavailable = rulesFor(button).filter((r) => /aria-disabled/.test(r.selector));
       const plain = unavailable.filter((r) => !/:hover|:active/.test(r.selector));
       const css = plain.map((r) => r.css).join(';');
-      // not colour alone: a not-allowed cursor and a dashed border
+      // not colour alone: a not-allowed cursor and a quiet solid edge (nothing is dashed: dotted is for unchecked AI text)
       expect(css).toMatch(/cursor:\s*not-allowed/);
-      expect(css).toMatch(/border-top-style:\s*dashed/);
+      expect(css).toMatch(/border-top-style:\s*solid/);
+      expect(css).not.toMatch(/dashed|dotted/);
       // text contrast at least 4.5:1 against its own background (WCAG 2.1 AA 1.4.3)
       const fg = hexOf(css, 'color');
       const bg = hexOf(css, 'background-color');

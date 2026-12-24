@@ -97,7 +97,7 @@ export function AppWorkspaceSteps({ requestName, governanceHref, actions, extraB
           return (
             <li key={a.transitionId} className={styles.item}>
               <AppButton
-                variant={a.transitionId === primaryId ? 'primary' : a.transitionId === 'disqualify' ? 'ghost' : 'secondary'}
+                variant={a.transitionId === primaryId ? 'primary' : a.transitionId === 'disqualify' ? 'dangerQuiet' : 'secondary'}
                 disabledFocusable={blocked || running}
                 aria-describedby={blocked ? `${uid}-${a.transitionId}` : undefined}
                 onClick={blocked || running ? undefined : () => void click(a)}

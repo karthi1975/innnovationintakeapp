@@ -14,6 +14,7 @@ import { formatAnswerText } from '@intake/shared/engine/doors/index';
 import { useEffect, useRef, useState } from 'react';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
+import { action } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppMessageBar, AppRadioGroup } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
@@ -51,7 +52,7 @@ const useStyles = makeStyles({
   },
   h: { margin: 0, ...textStyle.labelDense },
   link: {
-    color: brand.red,
+    color: action.quiet,
     fontWeight: tokens.fontWeightSemibold,
     textDecorationLine: 'underline',
   },

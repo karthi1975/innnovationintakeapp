@@ -20,6 +20,7 @@ import { useTypes } from '../../hooks/queries/useTypes.ts';
 import { useCursorPages } from '../../hooks/useCursorPages.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
+import { border as edge } from '../../theme/semantic.ts';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 
 const useStyles = makeStyles({
@@ -39,7 +40,7 @@ const useStyles = makeStyles({
   muted: { color: brand.slateGray },
   actionCell: { textAlign: 'right', whiteSpace: 'nowrap' },
   hidden: { ...visuallyHidden },
-  empty: { ...border(brand.granitePeak, tokens.strokeWidthThin, 'dashed'), ...radius(tokens.borderRadiusLarge), ...pad(density.pad.cardV, density.pad.cardH), backgroundColor: brand.white },
+  empty: { ...border(edge.quiet), ...radius(tokens.borderRadiusLarge), ...pad(density.pad.cardV, density.pad.cardH), backgroundColor: brand.white },
 });
 
 const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`;

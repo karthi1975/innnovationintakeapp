@@ -11,7 +11,7 @@ export const pad = (vertical: string, horizontal: string): GriffelStyle => ({
 export const border = (
   color: string,
   width: string = tokens.strokeWidthThin,
-  style: 'solid' | 'dashed' = 'solid',
+  style: 'solid' | 'dotted' = 'solid',
 ): GriffelStyle => ({
   borderTopWidth: width,
   borderRightWidth: width,
