@@ -62,7 +62,7 @@ describe('AppRoutingPanel: an IT domain the AI added (ARCH ai-routing-adds §8)'
     expect(within(item).getByText('Added by AI')).toBeInTheDocument();
     expect(within(item).getByText('Routed')).toBeInTheDocument();
     expect(within(item).getByText('“the vendor will host it and wants us to accept their terms” → A new agreement is needed outside an existing service.')).toBeInTheDocument();
-    expect(within(item).getByText(/written by AI/)).toBeInTheDocument();
+    expect(within(item).getByText('Written by AI, not checked')).toBeInTheDocument();
     expect(within(item).queryByText('Added automatically by AI.')).toBeNull();
     expect(within(item).queryByText(/Overridden by/)).toBeNull();
     // A domain the rules routed has none of this.

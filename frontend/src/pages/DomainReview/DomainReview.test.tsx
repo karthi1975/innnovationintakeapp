@@ -120,7 +120,8 @@ describe('the review page: what the reviewer reads, in order', () => {
         'Added automatically by AI',
         'The request says, for “What problem does this solve?”: “the vendor will host it and wants us to accept their terms”',
         'The request says, for “What value does it bring?”: “we will sign a yearly contract”',
-        "AI's reading: A new connected device is not an existing service. (written by AI)",
+        'Written by AI, not checked',
+        "AI's reading: A new connected device is not an existing service.",
         'Why that routes here: A new device will connect to University networks.',
         'Not for Security? Flag as misrouted…',
       ].map((t) => text.indexOf(t));
