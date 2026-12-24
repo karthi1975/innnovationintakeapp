@@ -45,7 +45,9 @@ describe('the zip guard counts real entries (S5)', () => {
 
 describe('a heavy or stuck document cannot take the server down (S4)', () => {
   it('a Word file that needs more memory than a reader may use ends as tooLarge, and the next file is still read', async () => {
-    const extractor = createDocumentTextExtractor({ memoryLimitMb: 48, timeoutMs: 60_000 });
+    // Above what the reader process needs for any file at all (about 60 MB on Linux), so only the heavy file passes it: this one needs
+    // far more than 384 MB, the real limit.
+    const extractor = createDocumentTextExtractor({ memoryLimitMb: 150, timeoutMs: 60_000 });
     const result = await extractor.extract(input(bigDocx(30 * 1024 * 1024), DOCX));
     expect(result).toEqual({ ok: false, outcome: 'tooLarge' });
     const next = await extractor.extract(input(Buffer.from('hello there'), 'text/plain'));
