@@ -100,7 +100,7 @@ export function ContactSlot({ label, value, onChange, hint }: ContactSlotProps) 
         </p>
         {hint ? <p className={styles.note}>{hint}</p> : null}
         <div className={styles.actions}>
-          <AppButton variant="secondary" aria-label={`Set ${label}`} onClick={() => setAdding(true)}>
+          <AppButton variant="secondary" aria-label={`Set a contact, ${label}`} onClick={() => setAdding(true)}>
             Set a contact
           </AppButton>
         </div>

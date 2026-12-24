@@ -183,7 +183,7 @@ export function DomainQueue() {
     );
   });
   // One selection for the page: the arrival from a review, the person's choice, the next row, and focus (components/queue).
-  const selection = useQueueSelection('/domains', held.shown.map((i) => i.id), work.data !== undefined, undefined);
+  const selection = useQueueSelection('/domains', held.shown.map((i) => i.id), work.data !== undefined, undefined, `${typeId}/${domain}`);
   const selected = held.shown.find((i) => i.id === selection.selectedId) ?? held.shown[0];
 
   const choose = (change: Record<string, string | null>): void => {
@@ -226,9 +226,9 @@ export function DomainQueue() {
     selection.opened(id);
     go(id, () => void navigate(href));
   };
-  const wrapRowTitle = (title: ReactElement<{ className?: string | undefined }>, row: Line): ReactElement => (
-    <AppTravelTitle id={from === 'preview' ? `${row.id}~list` : row.id}>{title}</AppTravelTitle>
-  );
+  // Only the title that was pressed carries the request's name (one name, one element at every moment, as in the work queue).
+  const wrapRowTitle = (title: ReactElement<{ className?: string | undefined }>, row: Line): ReactElement =>
+    from === 'row' ? <AppTravelTitle id={row.id}>{title}</AppTravelTitle> : title;
   // Moment 2: marked, so that a step of the person's own that moves rows ("Show them") slides each to its place.
   const wrapRow = (row: ReactElement<Record<string, unknown>>, line: Line): ReactElement => <AppMovingRow id={line.id}>{row}</AppMovingRow>;
 
@@ -337,7 +337,7 @@ export function DomainQueue() {
         </div>
       ) : null}
 
-      {loading && !failed ? <Spinner size="tiny" label="Loading the queue…" labelPosition="after" /> : null}
+      {loading && !failed && !hasList ? <Spinner size="tiny" label="Loading the queue…" labelPosition="after" /> : null}
       {failed ? (
         <div role="alert">
           <AppMessageBar intent="error" title="We could not load the queue.">
@@ -362,7 +362,7 @@ export function DomainQueue() {
           requestHeading="Requests"
           requestBody={body}
           workHeading="Preview"
-          workBody={<DomainQueuePreview item={selected} wrapTitle={(title) => <AppTravelTitle id={from === 'preview' ? selected.id : `${selected.id}~preview`}>{title}</AppTravelTitle>} />}
+          workBody={<DomainQueuePreview item={selected} wrapTitle={from === 'preview' ? (title) => <AppTravelTitle id={selected.id}>{title}</AppTravelTitle> : undefined} />}
           signOff={
             <DomainQueueDock
               item={selected}

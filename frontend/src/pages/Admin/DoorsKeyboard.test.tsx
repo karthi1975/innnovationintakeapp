@@ -29,7 +29,7 @@ describe('Keyboard only: the IT-domain editor', () => {
     const region = await screen.findByRole('region', { name: 'Editor' });
     expect(within(region).getByRole('heading', { name: 'Security intake questions' })).toBeInTheDocument();
 
-    const contact = await tabTo(user, role('button', 'Set Contact for this requirement'));
+    const contact = await tabTo(user, role('button', 'Set a contact, Contact for this requirement'));
     await user.keyboard('{Enter}');
     expect(contact).not.toBeInTheDocument();
     await user.type(within(region).getByRole('textbox', { name: 'Contact for this requirement: name' }), 'Example Desk');

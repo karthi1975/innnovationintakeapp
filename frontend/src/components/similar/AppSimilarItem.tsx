@@ -55,7 +55,7 @@ export function AppSimilarItem({ item, openTo, domainLabel, busy, onNotSimilar }
         </p>
       ) : null}
       <div className={styles.actions}>
-        <AppLink to={openTo} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name} (opens in a new tab)`}>
+        <AppLink to={openTo} target="_blank" rel="noopener noreferrer" aria-label={`Open, ${name} (opens in a new tab)`}>
           Open
         </AppLink>
         <AppButton variant="ghost" aria-label={`Not similar: ${name}`} disabledFocusable={busy === true} onClick={busy ? undefined : onNotSimilar}>

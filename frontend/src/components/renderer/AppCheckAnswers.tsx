@@ -66,7 +66,7 @@ export function AppCheckAnswers({ rows, missing, holdReason, phiWarning, onChang
             {pending.map((r) => (
               <li key={r.questionId}>
                 {`${r.label} `}
-                <AppButton variant="ghost" aria-label={`Check suggestion for ${r.label}`} onClick={() => onChange(r.questionId)}>
+                <AppButton variant="ghost" aria-label={`Check suggestion, ${r.label}`} onClick={() => onChange(r.questionId)}>
                   Check suggestion
                 </AppButton>
               </li>
@@ -83,7 +83,7 @@ export function AppCheckAnswers({ rows, missing, holdReason, phiWarning, onChang
               {r.note ? <span className={styles.note}>{r.note}</span> : null}
             </dd>
             <dd className={styles.value}>
-              <AppButton variant="ghost" aria-label={`Change ${r.label}`} onClick={() => onChange(r.questionId)}>
+              <AppButton variant="ghost" aria-label={`Change, ${r.label}`} onClick={() => onChange(r.questionId)}>
                 Change
               </AppButton>
             </dd>

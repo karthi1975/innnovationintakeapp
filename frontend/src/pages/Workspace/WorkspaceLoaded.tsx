@@ -328,7 +328,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                 {' '}
                 <AppButton
                   variant="ghost"
-                  aria-label={`Assign ${requestName} to me`}
+                  aria-label={`Assign to me, ${requestName}`}
                   disabledFocusable={actions.assignToMe.isPending}
                   onClick={() =>
                     void run(async () => {

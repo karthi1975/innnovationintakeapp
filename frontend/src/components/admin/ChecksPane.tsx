@@ -50,7 +50,7 @@ export function ChecksPane({ definition, errors, warnings, onGo, onCheckAgain, c
           <li key={`${i.rule}-${i.path}-${n}`} className={styles.item}>
             <span>{sentence(i)}</span>
             {to ? (
-              <AppButton variant="secondary" aria-label={`Go to ${entityKey(i)}`} onClick={() => onGo(to)}>
+              <AppButton variant="secondary" aria-label={`Go to it, ${entityKey(i)}`} onClick={() => onGo(to)}>
                 Go to it
               </AppButton>
             ) : null}

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { ANA, BEA, FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
-import { has } from '../../test/cssOf.ts';
+import { has, rulesFor } from '../../test/cssOf.ts';
 import { resetTravel } from '../../components/motion/index.ts';
 import { resetOpened } from '../../hooks/openedRow.ts';
 import { recordStep, resetSteps } from '../../hooks/stepRecord.ts';
@@ -795,6 +795,18 @@ describe('Queue: every state of the screen', () => {
     renderApp('/');
     expect(await screen.findByText('Showing the 200 oldest.')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /^INN-/ })).toHaveLength(2);
+  });
+
+  it('the chosen type tab keeps its red edge when it is hovered or pressed', async () => {
+    work();
+    fake.types = [...fake.types, { id: 'other', label: 'Other', description: '', referencePrefix: 'OTH', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    renderApp('/');
+    await open('1');
+    const tab = screen.getByRole('button', { name: 'Innovation' });
+    expect(tab).toHaveAttribute('aria-current', 'true');
+    const edge = (state: string) => rulesFor(tab).some((r) => r.selector.includes(state) && /border-top-color:\s*(rgb\(190, 0, 0\)|#be0000)/i.test(r.css));
+    expect(edge(':hover')).toBe(true);
+    expect(edge(':active')).toBe(true);
   });
 
   it('offers a type switch when there are two, and reads the other type', async () => {

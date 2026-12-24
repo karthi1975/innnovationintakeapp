@@ -48,7 +48,8 @@ const useStyles = makeStyles({
   title: { ...textStyle.pageTitle },
   nav: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, margin: 0, padding: 0, listStyleType: 'none' },
   stage: { fontWeight: tokens.fontWeightRegular },
-  stageCurrent: { fontWeight: tokens.fontWeightSemibold, ...border(brand.red), backgroundColor: brand.white },
+  // The chosen tab keeps its red edge when it is hovered or pressed (the button's own hover and press colour the edge otherwise).
+  stageCurrent: { fontWeight: tokens.fontWeightSemibold, ...border(brand.red), backgroundColor: brand.white, ':hover': border(brand.red), ':active': border(brand.red) },
   // The colour of the button it sits in, so it stays readable when the button is hovered or current.
   count: { color: 'inherit', marginLeft: density.gap.tight },
   linkTitle: { display: 'block', color: brand.bodyText, fontWeight: tokens.fontWeightRegular, textDecorationLine: 'none' },
@@ -522,7 +523,7 @@ export function Queue() {
   const shown = kept?.key === key ? kept.list : undefined;
   // One selection for the page, worked out here: the arrival from a request, the person's choice, the next row, and focus (components/queue).
   const rowIds = shown ? [...groupsOf(shown.items).needsYou, ...groupsOf(shown.items).waiting].map((i) => i.id) : [];
-  const selection = useQueueSelection('/', rowIds, shown !== undefined, params.get('sel') ?? undefined);
+  const selection = useQueueSelection('/', rowIds, shown !== undefined, params.get('sel') ?? undefined, key);
   const setShown: Update = (next) => setKept((k) => (k && k.key === key ? { key, list: typeof next === 'function' ? next(k.list) : next } : k));
   const counts = shown ? groupsOf(shown.items) : undefined;
   const line = counts && shown && shown.items.length > 0 ? countsLine(counts.needsYou.length, counts.waiting.length) : undefined;
@@ -531,7 +532,7 @@ export function Queue() {
     <div className={mergeClasses(styles.page, !missing && desk && styles.pageDesk)}>
       <div className={styles.top}>
         <AppPageTitle title="Work queue" stay={false} line={line} />
-        <AppButton variant={mine ? 'secondary' : 'ghost'} {...(mine ? { icon: <Checkmark16Regular aria-hidden /> } : {})} aria-pressed={mine} onClick={() => choose({ mine: mine ? null : '1', sel: null })}>
+        <AppButton variant={mine ? 'secondary' : 'ghost'} {...(mine ? { icon: <Checkmark16Regular aria-hidden /> } : {})} aria-pressed={mine} onClick={() => choose({ mine: mine ? null : '1' })}>
           {missing ? 'Assigned to me' : 'Only mine'}
         </AppButton>
       </div>
@@ -550,7 +551,7 @@ export function Queue() {
         </nav>
       ) : null}
 
-      {loading && !failed ? <Spinner size="tiny" label="Loading the queue…" labelPosition="after" /> : null}
+      {loading && !failed && shown === undefined ? <Spinner size="tiny" label="Loading the queue…" labelPosition="after" /> : null}
       {failed ? (
         <div role="alert">
           <AppMessageBar intent="error" title="We could not load the queue.">

@@ -12,8 +12,8 @@ const ROWS = ['r0', 'r1', 'r2'];
 const seen: (string | undefined)[] = [];
 let go: (to: string) => void = () => undefined;
 
-function List({ rows = ROWS, loaded = true }: { rows?: readonly string[]; loaded?: boolean }) {
-  const s = useQueueSelection('/', rows, loaded, undefined);
+function List({ rows = ROWS, loaded = true, initial, listKey = 'a' }: { rows?: readonly string[]; loaded?: boolean; initial?: string; listKey?: string }) {
+  const s = useQueueSelection('/', rows, loaded, initial, listKey);
   seen.push(s.selectedId);
   return (
     <main>
@@ -34,7 +34,7 @@ function Frame() {
   }, [navigate]);
   return (
     <Routes>
-      <Route path="/" element={<List />} />
+      <Route path="/" element={<List initial="r0" />} />
       <Route path="/submissions/:id/workspace" element={<p>request</p>} />
     </Routes>
   );
@@ -85,5 +85,25 @@ describe('the selection of a queue page', () => {
     h1.focus();
     view.rerender(<MemoryRouter><List rows={ROWS} loaded /></MemoryRouter>);
     expect(document.activeElement).toBe(h1);
+  });
+
+  it('on the way back the row opened wins over an older address (?sel=)', () => {
+    app();
+    rememberOpened('r2', [], '/', 'a');
+    act(() => go('/submissions/r2/workspace'));
+    seen.length = 0;
+    act(() => go('/'));
+    expect(seen[0]).toBe('r2');
+    expect(seen.at(-1)).toBe('r2');
+  });
+
+  it('a change of list keeps the chosen row when it is in the new list, and otherwise selects the first', () => {
+    const wrap = (node: React.ReactNode) => <MemoryRouter>{node}</MemoryRouter>;
+    const view = render(wrap(<List rows={['r0', 'r1', 'r3']} initial="r1" listKey="all" />));
+    expect(seen.at(-1)).toBe('r1');
+    view.rerender(wrap(<List rows={['r1', 'r3']} initial="r1" listKey="mine" />));
+    expect(seen.at(-1)).toBe('r1');
+    view.rerender(wrap(<List rows={['r5', 'r3']} initial="r1" listKey="all2" />));
+    expect(seen.at(-1)).toBe('r5');
   });
 });

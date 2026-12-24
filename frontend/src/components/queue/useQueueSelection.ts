@@ -22,6 +22,9 @@ export interface QueueSelection {
  *  - Arrival: on the way back from that request's own pages, the row opened is the first value of the selection, worked out in the page's
  *    first render from what was remembered, before any list is read. It is used only for the person who opened it (while the person is
  *    not known yet, nothing is decided).
+
+ *  - The address (`initial`) is the first value only when nobody came back from a request: the row opened wins over an older address.
+ *  - A different list (`listKey`: another type, "Only mine" on or off) keeps the chosen row when it is in the new list, and otherwise selects the first.
  *  - After that only two things write the selection: the person's choice, and "the selected row has left the list", which selects the row
  *    that came next after it in the order last drawn (the first row when none is left).
  *  - Focus follows the selection in three cases and never otherwise: once on arrival, when the row's link first appears and nothing has
@@ -30,21 +33,24 @@ export interface QueueSelection {
  *
  * `rows` are the ids on screen in order; `loaded` says the list has been read; `list` is the list's address; `initial` is a deep link.
  */
-export function useQueueSelection(list: string, rows: readonly string[], loaded: boolean, initial: string | undefined): QueueSelection {
+export function useQueueSelection(list: string, rows: readonly string[], loaded: boolean, initial: string | undefined, listKey: string): QueueSelection {
   const who = useMe().data?.oid;
   const [snap] = useState(() => openedFor(list));
   const arrival = snap !== null && who !== undefined && snap.who === who ? snap : null;
-  const [own, setOwn] = useState<{ id: string | undefined } | null>(initial === undefined ? null : { id: initial });
-  const base = own ? own.id : arrival?.id;
+  const [own, setOwn] = useState<{ id: string | undefined } | null>(null);
+  const base = own ? own.id : (arrival?.id ?? initial);
   const key = rows.join('\n');
-  const [memory, setMemory] = useState<{ key: string; rows: readonly string[] }>(() => ({ key: '', rows: snap ? [snap.id, ...snap.following] : [] }));
+  const [memory, setMemory] = useState<{ listKey: string; key: string; rows: readonly string[] }>(() => ({ listKey, key: '', rows: snap ? [snap.id, ...snap.following] : [] }));
+  // Another list: the order last drawn belongs to the old one, so "the next row" has nothing to follow.
+  const order = memory.listKey === listKey ? memory.rows : [];
+  if (memory.listKey !== listKey) setMemory({ listKey, key: '', rows: [] });
 
   // The selected row has left the list: the next one after it, in the order last drawn.
   if (loaded && base !== undefined && !rows.includes(base)) {
-    const at = memory.rows.indexOf(base);
-    setOwn({ id: at < 0 ? undefined : memory.rows.slice(at + 1).find((id) => rows.includes(id)) });
+    const at = order.indexOf(base);
+    setOwn({ id: at < 0 ? undefined : order.slice(at + 1).find((id) => rows.includes(id)) });
   }
-  if (loaded && key !== memory.key) setMemory({ key, rows });
+  if (loaded && memory.listKey === listKey && key !== memory.key) setMemory({ listKey, key, rows });
   const selectedId = base !== undefined && (rows.includes(base) || !loaded) ? base : loaded ? rows[0] : undefined;
 
   useEffect(() => takeOpened(), []);

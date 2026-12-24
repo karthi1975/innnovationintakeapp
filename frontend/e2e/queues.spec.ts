@@ -1731,3 +1731,168 @@ test.describe('the way back after the cached list was dropped', () => {
     });
   }
 });
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// The browser's console, per page: React's errors and warnings count; a refused network call does not (a test may want one)
+const NOISE = /Failed to load resource|net::ERR|the server responded with a status of|Download the React DevTools|\[vite\]|favicon/i;
+function listConsole(page: Page): { messages: string[]; where: (label: string) => string[] } {
+  const messages: string[] = [];
+  page.on('console', (m) => {
+    if ((m.type() === 'error' || m.type() === 'warning') && !NOISE.test(m.text())) messages.push(`${m.type()}: ${m.text().replace(/\s+/g, ' ').slice(0, 260)}`);
+  });
+  page.on('pageerror', (e) => messages.push(`pageerror: ${String(e.message).slice(0, 260)}`));
+  let mark = 0;
+  return {
+    messages,
+    where: () => {
+      const fresh = messages.slice(mark);
+      mark = messages.length;
+      return [...new Set(fresh)];
+    },
+  };
+}
+
+test.describe('console: React errors and warnings, page by page', () => {
+  test.beforeAll(freshServer);
+  test('the work queue, a request page, the domain queue, the review page and the way back raise no React error or warning', async ({ page }) => {
+    const c = listConsole(page);
+    const found: Record<string, string[]> = {};
+    const mark = (label: string): void => {
+      found[label] = c.where(label);
+    };
+    await openQueue(page, 'bea-lin', SIZES.laptop);
+    await page.waitForTimeout(500);
+    mark('work queue');
+    await rows(page).first().focus();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(300);
+    mark('work queue, a row chosen');
+    await rowOf(page, 'ITR-2026-0002').first().click();
+    await expect(page).toHaveURL(/workspace$/);
+    await page.waitForTimeout(600);
+    mark('request page');
+    await page.getByRole('link', { name: /‹ Work queue/ }).click();
+    await rows(page).first().waitFor();
+    await page.waitForTimeout(600);
+    mark('work queue, after the way back');
+    const sec = await page.context().newPage();
+    const s = listConsole(sec);
+    const foundSec: Record<string, string[]> = {};
+    const markSec = (label: string): void => {
+      foundSec[label] = s.where(label);
+    };
+    await signInAs(sec, 'reviewer-security');
+    await sec.goto('/domains');
+    await rows(sec).first().waitFor();
+    await sec.waitForTimeout(500);
+    markSec('domain queue');
+    await sec.locator('main a[data-queue-link]').first().focus();
+    await sec.keyboard.press('ArrowDown');
+    await sec.waitForTimeout(400);
+    markSec('domain queue, a row chosen');
+    await sec.keyboard.press('ArrowUp');
+    await sec.waitForTimeout(400);
+    markSec('domain queue, the first row chosen again');
+    await sec.locator('main a[data-queue-link]').first().click();
+    await expect(sec).toHaveURL(/\/domains\/security$/);
+    await sec.waitForTimeout(800);
+    markSec('review page (opened from the row)');
+    await sec.getByRole('link', { name: /‹ Domain queue/ }).click();
+    await sec.locator('main a[data-queue-link]').first().waitFor();
+    await sec.waitForTimeout(800);
+    markSec('domain queue, after the way back by the link');
+    await sec.getByRole('button', { name: /^Open the review|^Open the request/ }).or(sec.getByRole('link', { name: /^Open the review/ })).first().click();
+    await expect(sec).toHaveURL(/\/domains\/security$/);
+    await sec.waitForTimeout(800);
+    markSec('review page (opened from the preview)');
+    await sec.goBack();
+    await sec.locator('main a[data-queue-link]').first().waitFor();
+    await sec.waitForTimeout(800);
+    markSec('domain queue, after the browser back');
+    note('C1', 'React errors and warnings per place (work queue pages)', found);
+    note('C1', 'React errors and warnings per place (domain queue and review)', foundSec);
+    expect.soft(Object.entries(found).filter(([, m]) => m.length > 0), 'no React error or warning on the work queue pages').toEqual([]);
+    expect.soft(Object.entries(foundSec).filter(([, m]) => m.length > 0), 'no React error or warning on the domain queue and review pages').toEqual([]);
+  });
+
+  test('two ViewTransition components of the same name: when it happens, and what the built page does with the title', async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    const watchTransitions = `
+      (() => {
+        const w = window;
+        w.__vt = { started: 0, ready: 0, readyRejected: [], skipped: 0, groups: [] };
+        const original = document.startViewTransition?.bind(document);
+        if (!original) return;
+        document.startViewTransition = (arg) => {
+          w.__vt.started += 1;
+          const t = original(arg);
+          t.ready.then(() => {
+            w.__vt.ready += 1;
+            w.__vt.groups.push([...document.getAnimations()].map((a) => a.effect?.pseudoElement ?? '').filter((p) => /view-transition-group\\(request-/.test(p)).join(','));
+          }, (e) => w.__vt.readyRejected.push(String(e && e.message || e).slice(0, 160)));
+          return t;
+        };
+      })();`;
+    // 1. the development page: when does React say it
+    const dev = listConsole(page);
+    const devSteps: Record<string, string[]> = {};
+    await signInAs(page, 'reviewer-security');
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.addInitScript(watchTransitions);
+    await page.goto('/domains');
+    await rows(page).first().waitFor();
+    await page.waitForTimeout(400);
+    devSteps['opened'] = dev.where('opened');
+    await page.locator('main a[data-queue-link]').first().focus();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(400);
+    devSteps['arrow'] = dev.where('arrow');
+    await page.locator('main a[data-queue-link]').nth(1).click();
+    await expect(page).toHaveURL(/\/domains\/security$/);
+    await page.waitForTimeout(600);
+    devSteps['opened a review from the row'] = dev.where('row');
+    await page.getByRole('link', { name: /‹ Domain queue/ }).click();
+    await rows(page).first().waitFor();
+    await page.waitForTimeout(600);
+    devSteps['back by the link'] = dev.where('back');
+    await page.getByRole('link', { name: /^Open the review/ }).click();
+    await expect(page).toHaveURL(/\/domains\/security$/);
+    await page.waitForTimeout(600);
+    devSteps['opened a review from the preview'] = dev.where('preview');
+    const devVt = await page.evaluate(() => (window as unknown as { __vt: unknown }).__vt);
+    note('C2', 'development page: when React says two ViewTransition components share a name', devSteps);
+    note('C2', 'development page: view transitions started / ready / refused by the browser', devVt);
+    // 2. the built page, as people use it
+    const built = await serveBuilt();
+    try {
+      const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'no-preference' });
+      await useReviewApi(context);
+      const p = await context.newPage();
+      const prod = listConsole(p);
+      await signInAs(p, 'reviewer-security');
+      await p.addInitScript(watchTransitions);
+      await p.goto(`${built.url}/domains`);
+      await p.locator('main a[data-queue-link]').first().waitFor();
+      await p.waitForTimeout(400);
+      const steps: string[] = [];
+      for (const how of ['row', 'preview'] as const) {
+        if (how === 'row') await p.locator('main a[data-queue-link]').nth(0).click();
+        else await p.getByRole('link', { name: /^Open the review/ }).click();
+        await expect(p).toHaveURL(/\/domains\/security$/);
+        await p.waitForTimeout(700);
+        const vt = await p.evaluate(() => (window as unknown as { __vt: { started: number; ready: number; readyRejected: string[]; groups: string[] } }).__vt);
+        steps.push(`${how}: started ${vt.started}, ready ${vt.ready}, refused ${JSON.stringify(vt.readyRejected)}, every transition so far: its title group ${JSON.stringify(vt.groups)}`);
+        await p.getByRole('link', { name: /‹ Domain queue/ }).click();
+        await p.locator('main a[data-queue-link]').first().waitFor();
+        await p.waitForTimeout(700);
+      }
+      note('C2', 'built page: view transitions (opening from the row, then from the preview)', steps);
+      note('C2', 'built page: console messages', [...new Set(prod.messages)]);
+      expect.soft(steps.filter((s) => /refused \[[^\]]/.test(s)), 'the built page: the browser refuses no transition').toEqual([]);
+      await context.close();
+    } finally {
+      await built.stop();
+    }
+    expect.soft(Object.entries(devSteps).filter(([, m]) => m.some((x) => /ViewTransition/.test(x))), 'no duplicate ViewTransition name').toEqual([]);
+  });
+});

@@ -235,7 +235,7 @@ describe('IntakeForm: check your answers and send', () => {
     for (const label of ['What is a short title for your idea?', 'Who would benefit from this idea?']) expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.getAllByText('Bedside discharge checklist').length).toBeGreaterThan(0);
     expect(screen.getByText('Maria Gomez · m.gomez@example.org')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Change What is a short title for your idea?' }));
+    await user.click(screen.getByRole('button', { name: 'Change, What is a short title for your idea?' }));
     const box = await titleBox();
     await user.clear(box);
     await user.type(box, 'Renamed');

@@ -59,7 +59,7 @@ describe('Workspace: header, privacy and what the submitter said', () => {
     const user = userEvent.setup();
     await open();
     expect(screen.getByText(/Not assigned/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Assign INN-2026-0001 to me' }));
+    await user.click(screen.getByRole('button', { name: 'Assign to me, INN-2026-0001' }));
     expect(await screen.findByText('Assigned to you')).toBeInTheDocument();
     expect(writes(/assignee/)).toHaveLength(1);
   });

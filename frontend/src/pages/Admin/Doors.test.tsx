@@ -196,7 +196,7 @@ describe('Doors: an editor for each kind of requirement', () => {
     await waitFor(() => expect(fake().edits()).toHaveLength(1));
     expect(lastEdit()).toEqual({ op: 'update', collection: 'doorRequirement', id: 'd1.irq', set: { formUrl: 'https://example.org/form' } });
 
-    await user.click(within(region).getByRole('button', { name: 'Set Form owner contact' }));
+    await user.click(within(region).getByRole('button', { name: 'Set a contact, Form owner contact' }));
     await user.type(within(region).getByRole('textbox', { name: 'Form owner contact: name' }), 'Example Form Owner');
     await user.type(within(region).getByRole('textbox', { name: 'Form owner contact: email' }), 'door-contact@example.org');
     await user.tab();
@@ -427,7 +427,7 @@ describe('Doors: undo works for IT-domain items', () => {
     expect(await within(panel).findByRole('heading', { name: 'Changed (1)' })).toBeInTheDocument();
     expect(within(panel).getByText('Changed the name of the requirement “Renamed example”')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish…' })).not.toHaveAttribute('aria-disabled');
-    await user.click(within(panel).getByRole('button', { name: 'Undo this change to Renamed example' }));
+    await user.click(within(panel).getByRole('button', { name: 'Undo this change, Renamed example' }));
     await waitFor(() => expect(requirement('d1.edw').label).toBe('Security intake questions'));
     expect(lastEdit()).toEqual({ op: 'update', collection: 'doorRequirement', id: 'd1.edw', set: { label: 'Security intake questions' } });
     await waitFor(() => expect(within(railPanel('Changes')).queryByRole('heading', { name: /Changed/ })).toBeNull());
@@ -449,10 +449,10 @@ describe('Doors: undo works for IT-domain items', () => {
     const panel = railPanel('Changes');
     expect(within(panel).getByText('Removed the requirement “Business case”')).toBeInTheDocument();
     expect(within(panel).getByText('Changed the guidance of the guidance and contacts “Guidance and contacts of Security”')).toBeInTheDocument();
-    await user.click(within(panel).getByRole('button', { name: 'Undo this change to Business case' }));
+    await user.click(within(panel).getByRole('button', { name: 'Undo this change, Business case' }));
     await waitFor(() => expect(fake().draftOf().definition.doorRequirements).toHaveLength(4));
     expect(fake().draftOf().definition.doorRequirements![3]!.id).toBe('d2.case');
-    await user.click(within(railPanel('Changes')).getByRole('button', { name: 'Undo this change to Guidance and contacts of Security' }));
+    await user.click(within(railPanel('Changes')).getByRole('button', { name: 'Undo this change, Guidance and contacts of Security' }));
     await waitFor(() => expect(fake().draftOf().definition.doorProfiles![0]!.guidance).toBe('What Security needs.'));
   });
 });

@@ -94,7 +94,7 @@ export function DoorOverview({ domain, definition, send, checks, onSelect }: Doo
                     {KIND_NAMES[r.kind]} · {open === 0 ? 'Every setting decided' : `${open} not decided`}
                   </span>
                   {r.sampleSetup === true ? <AppSampleSetup compact /> : null}
-                  <AppButton variant="secondary" aria-label={`Edit ${r.label}`} onClick={() => onSelect({ area: 'doorRequirement', id: r.id })}>
+                  <AppButton variant="secondary" aria-label={`Edit, ${r.label}`} onClick={() => onSelect({ area: 'doorRequirement', id: r.id })}>
                     Edit
                   </AppButton>
                 </div>

@@ -244,7 +244,7 @@ describe('check your answers (paged)', () => {
     for (let i = 0; i < 3; i += 1) await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByText('Check that nothing above identifies a patient.')).toBeInTheDocument();
     expect(screen.getByText('Maria Gomez · m.gomez@example.org (Not checked against the directory)')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Change Does this idea use AI?' }));
+    await user.click(screen.getByRole('button', { name: 'Change, Does this idea use AI?' }));
     stepIs(2);
     // After a Change, one press goes straight back to the check page (T12).
     await user.click(screen.getByRole('button', { name: 'Back to check your answers' }));

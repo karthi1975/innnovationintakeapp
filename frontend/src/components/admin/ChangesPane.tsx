@@ -79,12 +79,12 @@ export function ChangesPane({ diff, loading, failed, comparedTo, published, draf
                     <span>{entrySentence(e, draft.domains)}</span>
                     <div className={styles.actions}>
                       {to ? (
-                        <AppButton variant="secondary" aria-label={`Go to ${entryLabel(e, draft.domains)}`} onClick={() => onGo(to)}>
+                        <AppButton variant="secondary" aria-label={`Go to it, ${entryLabel(e, draft.domains)}`} onClick={() => onGo(to)}>
                           Go to it
                         </AppButton>
                       ) : null}
                       {undo ? (
-                        <AppButton variant="secondary" aria-label={`Undo this change to ${entryLabel(e, draft.domains)}`} onClick={() => onUndo(undo)}>
+                        <AppButton variant="secondary" aria-label={`Undo this change, ${entryLabel(e, draft.domains)}`} onClick={() => onUndo(undo)}>
                           Undo this change
                         </AppButton>
                       ) : null}

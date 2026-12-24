@@ -56,7 +56,7 @@ describe('the coordinator panel (S-A2)', () => {
   it('has Open (new tab) and Not similar per item, and no Copy or Merge anywhere, and no score', async () => {
     coordinator();
     const p = await panel();
-    const open = await within(p).findByRole('link', { name: 'Open INN-2025-0001 Past request 1 (opens in a new tab)' });
+    const open = await within(p).findByRole('link', { name: 'Open, INN-2025-0001 Past request 1 (opens in a new tab)' });
     expect(open).toHaveAttribute('href', '/submissions/p1/workspace');
     expect(open).toHaveAttribute('target', '_blank');
     expect(within(p).getAllByRole('button', { name: /^Not similar:/ })).toHaveLength(2);
@@ -93,7 +93,7 @@ describe('the coordinator panel (S-A2)', () => {
     const p = await panel();
     expect(await within(p).findByText('Withdrawn idea')).toBeInTheDocument();
     expect(within(p).queryByText(/·/)).toBeNull();
-    expect(within(p).getByRole('link', { name: 'Open Withdrawn idea (opens in a new tab)' })).toBeInTheDocument();
+    expect(within(p).getByRole('link', { name: 'Open, Withdrawn idea (opens in a new tab)' })).toBeInTheDocument();
     expect(within(p).getByRole('button', { name: 'Not similar: Withdrawn idea' })).toBeInTheDocument();
     await user.click(within(p).getByText('Show hidden (1)'));
     expect(within(p).getByText('Hidden idea (Withdrawn)')).toBeInTheDocument();
@@ -201,7 +201,7 @@ describe('the coordinator panel (S-A2)', () => {
     coordinator();
     await screen.findByText('INN-2025-0001 · Past request 1');
     await user.tab();
-    expect(screen.getByRole('link', { name: /^Open INN-2025-0001/ })).toHaveFocus();
+    expect(screen.getByRole('link', { name: /^Open, INN-2025-0001/ })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: /^Not similar: INN-2025-0001/ })).toHaveFocus();
     await user.keyboard('{Enter}');
@@ -237,7 +237,7 @@ describe('the domain disclosure (S-A3)', () => {
     const user = userEvent.setup();
     open();
     await user.click(await screen.findByText('Past requests Security reviewed (2)'));
-    expect(screen.getByRole('link', { name: /^Open INN-2025-0002/ })).toHaveAttribute('href', '/submissions/p2/domains/security');
+    expect(screen.getByRole('link', { name: /^Open, INN-2025-0002/ })).toHaveAttribute('href', '/submissions/p2/domains/security');
     await user.click(screen.getByRole('button', { name: 'Not similar: INN-2025-0002 Past request 2' }));
     await screen.findByRole('status');
     expect(fake.writes()[0]).toMatchObject({ path: '/submissions/r1/similar/p2/not-similar', body: { domain: 'security' } });

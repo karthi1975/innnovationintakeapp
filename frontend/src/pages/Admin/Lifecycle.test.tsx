@@ -33,7 +33,7 @@ describe('Checks: errors and warnings in words, linked to the item, and publishi
     expect(items.length).toBeGreaterThan(1);
     expect(within(checks).getAllByText(/does not exist/).length).toBeGreaterThan(0);
     // each finding goes to the item
-    await user.click(within(checks).getByRole('button', { name: 'Go to view "v1"' }));
+    await user.click(within(checks).getByRole('button', { name: 'Go to it, view "v1"' }));
     expect(await within(editorRegion()).findByRole('heading', { name: 'Round 1' })).toBeInTheDocument();
     // publishing is blocked, and says why, in the same place
     expect(publishButton()).toHaveAttribute('aria-disabled', 'true');
@@ -66,7 +66,7 @@ describe('Changes: the diff in plain language, with Undo this change', () => {
     const changes = railPanel('Changes');
     expect(await within(changes).findByText('Changed the wording of the question “What will it cost in total?”')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^Changes/ })).toHaveTextContent('1');
-    await user.click(within(changes).getByRole('button', { name: /Undo this change to What will it cost in total/ }));
+    await user.click(within(changes).getByRole('button', { name: /Undo this change, What will it cost in total/ }));
     await waitFor(() => expect(fake().edits()).toHaveLength(2));
     expect(fake().edits()[1]!.edit).toEqual({ op: 'update', collection: 'question', id: 'q.cost', set: { label: 'What will it cost?' } });
     expect(await within(changes).findByText(/No changes yet compared with version 1/)).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('Changes: the diff in plain language, with Undo this change', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^Remove “What will/ }));
     await saved();
     await chooseTab(user, 'Changes');
-    await user.click(await within(railPanel('Changes')).findByRole('button', { name: /Undo this change to What will it cost/ }));
+    await user.click(await within(railPanel('Changes')).findByRole('button', { name: /Undo this change, What will it cost/ }));
     await waitFor(() => expect(fake().edits()).toHaveLength(2));
     expect(fake().edits()[1]!.edit).toMatchObject({ op: 'add', collection: 'question', index: 1, item: { id: 'q.cost', label: 'What will it cost?' } });
   });
@@ -91,7 +91,7 @@ describe('Changes: the diff in plain language, with Undo this change', () => {
     fake().otherAdminEdit({ op: 'setVisibleWhen', questionId: 'q.size', condition: { isTrue: { answer: 'q.flag' } } }, 'Ada Park');
     await openEditor(fake());
     await chooseTab(user, 'Changes');
-    await user.click(await within(railPanel('Changes')).findByRole('button', { name: /Undo this change to How many people/ }));
+    await user.click(await within(railPanel('Changes')).findByRole('button', { name: /Undo this change, How many people/ }));
     await waitFor(() => expect(fake().edits()).toHaveLength(1));
     expect(fake().edits()[0]!.edit).toEqual({ op: 'setVisibleWhen', questionId: 'q.size', condition: null });
   });
@@ -103,7 +103,7 @@ describe('Changes: the diff in plain language, with Undo this change', () => {
     await saved();
     await selectQuestion(user, 'Is a vendor involved?');
     await chooseTab(user, 'Changes');
-    await user.click(await within(railPanel('Changes')).findByRole('button', { name: 'Go to What will it cost in total?' }));
+    await user.click(await within(railPanel('Changes')).findByRole('button', { name: 'Go to it, What will it cost in total?' }));
     expect(await within(editorRegion()).findByRole('heading', { name: 'What will it cost in total?' })).toBeInTheDocument();
   });
 });
