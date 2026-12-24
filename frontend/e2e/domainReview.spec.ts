@@ -548,7 +548,7 @@ test.describe('nothing jumps when a draft arrives or fails', () => {
     const before = await rectOf(box);
     const button = await rectOf(draftButton(page));
     await draftButton(page).click();
-    const message = page.getByText('Suggestions could not be produced.');
+    const message = page.getByText('Nothing was drafted.');
     await expect(message).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(300);
     const m = await rectOf(message);

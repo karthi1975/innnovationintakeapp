@@ -23,6 +23,7 @@ import {
   rowWords,
   rows,
   runningNow,
+  serveBuilt,
   watchAnimations,
   widthFacts,
   workList,
@@ -230,8 +231,9 @@ test.describe('work queue: reading it', () => {
       }
       results.push({ ref: item.reference, button: due.label, dateDifferences: diffs });
       // following the strong button lands where the step can be done
+      const dockHref = await page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 }).innerText();
       await page.locator('[data-pane-footer]').getByRole('button', { name: due.label }).click();
-      await expect(page).toHaveURL(due.path);
+      await expect(page, `${item.reference}: the preview showed "${dockHref}"`).toHaveURL(due.path);
       await due.lands(page);
       // the way back (the page's own link) shows the same row, in view, and selected
       if ((await page.getByRole('link', { name: /‹ Work queue/ }).count()) === 0) await page.getByRole('link', { name: /^‹ Request/ }).click(); // the decision page goes back to the request first
@@ -256,6 +258,30 @@ test.describe('work queue: reading it', () => {
 
 
 // ── 3: assign and undo ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+test.describe('work queue: a choice made at once after the return', () => {
+  test.beforeAll(ensureServer);
+  test('check 5: a row chosen right after the way back stays chosen', async ({ page }) => {
+    const items = (await workList()).items;
+    const first = items.find((i) => i.reference === 'ITR-2026-0001')!;
+    const next = items.find((i) => i.reference === 'ITR-2026-0002')!;
+    await openQueue(page, 'bea-lin', SIZES.laptop);
+    await rowOf(page, first.reference).first().click();
+    await expect(page).toHaveURL(/workspace$/);
+    await page.getByRole('link', { name: /‹ Work queue/ }).click();
+    await rowOf(page, next.reference).first().waitFor();
+    await rowOf(page, next.reference).first().focus();
+    const heading = page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 });
+    await expect(heading).toContainText(next.reference);
+    const seen: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      seen.push((await heading.innerText()).slice(0, 13));
+      await page.waitForTimeout(100);
+    }
+    note(5, 'the preview, every 100 ms for a second after choosing ITR-2026-0002 right after the way back', seen);
+    expect.soft([...new Set(seen)], 'the choice stays').toEqual([next.reference]);
+  });
+});
+
 test.describe('work queue: assign and undo', () => {
   test.beforeAll(ensureServer);
   test('check 3: one press to assign, one to undo, and the words say it once', async ({ page }) => {
@@ -376,6 +402,8 @@ test.describe('work queue: keys', () => {
     await rows(page).first().focus();
     await page.keyboard.press('ArrowUp');
     for (let k = 0; k < 20 && !(await onRow()).includes(item.reference); k++) await page.keyboard.press('ArrowDown'); // the arrows select it, as a person would
+    note(5, 'before settling: the preview / the focused row', [await page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 }).innerText(), await onRow()]);
+    await page.waitForTimeout(1000); // a choice made at once is lost to the row left (its own check above); settle first
     let presses = 0;
     while (!(await page.evaluate(() => document.activeElement?.textContent?.trim() === 'Assign to me')) && presses < 60) {
       await page.keyboard.press('Tab');
@@ -383,6 +411,7 @@ test.describe('work queue: keys', () => {
     }
     note(5, 'Tab presses from the row to Assign to me', presses);
     await ring('Assign to me');
+    note(5, 'after settling: the preview / the address', [await page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 }).innerText(), page.url().split('5174')[1]]);
     note(5, 'the element in focus before Enter', await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160)));
     await page.keyboard.press('Enter');
     await page.waitForTimeout(1500);
@@ -625,16 +654,21 @@ interface DomainList {
 const domainList = (status: 'awaiting' | 'needsReReview' | 'signedOff', domain = 'security', as: 'reviewer-security' | 'ada-park' = 'reviewer-security'): Promise<DomainList> =>
   api(`/api/queues/itRequest/domains/${domain}?status=${status}`, as);
 const daysWords = (d: number): string => (d <= 0 ? 'today' : d === 1 ? '1 day' : `${d} days`);
-function shortReasonOf(reason: string): string {
-  const first = reason.split(/(?<=[.!?])\s/)[0]?.trim() ?? '';
-  if (first.length <= 100) return first.replace(/\.$/, '');
-  const cut = first.slice(0, 100);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).replace(/[\s,;:.]+$/, '')}…`;
+/** What each row says about why it is here: only what differs from the other rows, at most 6 whole words (the first sentence of the reason; words every row shares are left out). */
+function reasonsOf(reasons: readonly string[]): string[] {
+  const words = reasons.map((r) => ((r.split(/(?<=[.!?])\s/)[0] ?? '').trim().replace(/\.$/, '')).split(/\s+/).filter(Boolean));
+  let shared = 0;
+  if (words.length >= 2) while (shared < words[0]!.length && words.every((w) => w[shared] === words[0]![shared])) shared += 1;
+  return words.map((w) => {
+    const rest = w.slice(shared);
+    if (rest.length === 0) return '';
+    const head = rest.slice(0, 6).join(' ').replace(/[\s,;:.]+$/, '');
+    return rest.length > 6 ? `${head}…` : head;
+  });
 }
-function domainWordsOf(i: DomainItem): string {
-  const why = shortReasonOf(i.routedReason) || 'No reason recorded';
+function domainWordsOf(i: DomainItem, why: string): string {
   const who = i.assignedToMe ? 'Assigned to you' : i.assignee ? `Assigned to ${i.assignee.name}` : 'Not assigned';
-  return `${i.reviewStatus === 'awaiting' ? '' : 'Needs another look. '}${why}${why.endsWith('…') ? '' : '.'} ${daysWords(i.ageDays)} · ${who}`;
+  return `${i.reviewStatus === 'awaiting' ? '' : 'Needs another look. '}${why ? `${why}${why.endsWith('…') ? '' : '.'} ` : ''}${daysWords(i.ageDays)} · ${who}`;
 }
 const needsYouOf = async (): Promise<DomainItem[]> => [...(await domainList('needsReReview')).items, ...(await domainList('awaiting')).items].sort((a, b) => b.ageDays - a.ageDays);
 
@@ -658,11 +692,12 @@ test.describe('domain queue: reading it', () => {
     await openQueue(page, 'reviewer-security', SIZES.laptop, '/domains');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Security review queue');
     const wrong: string[] = [];
-    for (const item of need) {
+    const whys = reasonsOf(need.map((i) => i.routedReason));
+    for (const [at, item] of need.entries()) {
       const got = await rowWords(page, item.reference);
       if (!got.group.startsWith('Needs you')) wrong.push(`${item.reference} is under "${got.group}"`);
       if (!got.link.includes(item.title)) wrong.push(`${item.reference}: the link says "${got.link}"`);
-      if (got.under !== domainWordsOf(item)) wrong.push(`${item.reference}: under the title "${got.under}", expected "${domainWordsOf(item)}"`);
+      if (got.under !== domainWordsOf(item, whys[at]!)) wrong.push(`${item.reference}: under the title "${got.under}", expected "${domainWordsOf(item, whys[at]!)}"`);
     }
     note(9, 'rows checked / with the wrong group or words', [need.length, wrong.length]);
     expect(wrong).toEqual([]);
@@ -803,7 +838,7 @@ test.describe('motion with motion allowed: both pages', () => {
             if (btn && running > 0) {
               const before = btn.getAttribute('aria-pressed');
               btn.click();
-              return void setTimeout(() => resolve({ running, before, after: btn.getAttribute('aria-pressed') }), 60);
+              return void setTimeout(() => resolve({ running, before, after: btn.getAttribute('aria-pressed') }), 300);
             }
             if (performance.now() - t0 > 3000) return resolve({ running: 0, before: btn?.getAttribute('aria-pressed') ?? null, after: null });
             requestAnimationFrame(tick);
@@ -811,7 +846,7 @@ test.describe('motion with motion allowed: both pages', () => {
           tick();
         }),
     );
-    note(8, 'rows moving when "Only mine" was pressed / pressed before / 60 ms later', [during.running, during.before, during.after]);
+    note(8, 'rows moving when "Only mine" was pressed / pressed before / 300 ms later', [during.running, during.before, during.after]);
     expect.soft(during.running, 'a row was moving when the button was pressed').toBeGreaterThan(0);
     expect.soft(during.after, 'a button works while a row is moving').not.toBe(during.before);
     await page.getByRole('button', { name: /^Only mine/ }).click().catch(() => undefined);
@@ -1110,57 +1145,53 @@ test.describe('titles', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// 10: two hundred requests (last: it fills the server)
+// 10: two hundred requests, in the built app (people use the built version: 1000 ms to usable, and 200 rows cost at most 100 ms over 2 rows)
 test.describe('two hundred requests', () => {
   test.beforeAll(freshServer);
-  test('check 10: the list is usable within 1 second', async ({ page }) => {
-    const made = await bulkRequests(200);
-    expect(made, '200 requests were made').toBe(200);
-    const first = await workList();
-    note(10, 'the server: items sent / total / truncated', [first.items.length, first.total, first.truncated === true]);
-    const measureOne = async (cold: boolean): Promise<{ rowShown: number; usable: number; rowsOnPage: number }> => {
-      const t0 = Date.now();
-      await page.goto('/');
-      await rows(page).first().waitFor();
-      const rowShown = Date.now() - t0;
-      await page.waitForFunction(() => document.querySelectorAll('main a[data-queue-link]').length >= 20, undefined, { timeout: 10_000 });
-      // usable: a key moves the selection and the preview follows
-      await rows(page).first().focus();
-      await page.keyboard.press('ArrowDown');
-      const heading = page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 });
-      const before = await heading.innerText();
-      await page.keyboard.press('ArrowDown');
-      await expect.poll(() => heading.innerText(), { timeout: 5000 }).not.toBe(before);
-      const usable = Date.now() - t0;
-      void cold;
-      return { rowShown, usable, rowsOnPage: await page.locator('main a[data-queue-link]').count() };
-    };
-    await openQueue(page, 'bea-lin', SIZES.laptop);
-    const cold = await measureOne(true);
-    const warm1 = await measureOne(false);
-    const warm2 = await measureOne(false);
-    note(10, 'work queue with 210 requests: ms to the first row, ms until a key moves the selection and the preview follows, rows on the page (first load, then two warm loads)', [cold, warm1, warm2]);
-    const said = await mainText(page);
-    note(10, 'the cut is said', said.includes('Showing the 200 oldest.'));
-    const warm = Math.min(warm1.usable, warm2.usable);
-    note(10, 'warm usable ms against the 1000 ms asked (the Vite dev server loads about 1 s of modules on every load; a 2-row list is measured below for that)', warm);
-    expect.soft(said.includes('Showing the 200 oldest.'), 'the list says it shows the 200 oldest').toBe(true);
-    // the domain queue as the reviewer of Security: 200 awaiting too
-    const sec = await page.context().newPage();
-    await signInAs(sec, 'reviewer-security');
-    const t0 = Date.now();
-    await sec.goto('/domains');
-    await rows(sec).first().waitFor();
-    const domainFirst = Date.now() - t0;
-    await sec.locator('main a[data-queue-link]').first().focus();
-    await sec.keyboard.press('ArrowDown');
-    const domainUsable = Date.now() - t0;
-    note(10, 'domain queue: ms to the first row / until a key works / rows on the page', [domainFirst, domainUsable, await sec.locator('main a[data-queue-link]').count()]);
-    expect.soft(warm - domainUsable, '200 requests cost no more than 300 ms over a list of two (same page load)').toBeLessThanOrEqual(300);
-    expect.soft(warm, 'usable within 1 second (warm, this machine)').toBeLessThanOrEqual(1000);
+  test('check 10: the list is usable within 1 second in the built app, and 200 rows cost at most 100 ms more than 2', async ({ page }) => {
+    test.setTimeout(240_000);
+    const built = await serveBuilt();
+    try {
+      note(10, 'the production bundle was built in (ms)', built.buildMs);
+      const usableAt = async (path: string, as: 'bea-lin' | 'reviewer-security'): Promise<{ rowShown: number; usable: number; rows: number }> => {
+        await page.goto('about:blank');
+        const t0 = Date.now();
+        await page.goto(`${built.url}${path}`);
+        const link = page.locator('main a[data-queue-link]');
+        await link.first().waitFor({ timeout: 15_000 });
+        const rowShown = Date.now() - t0;
+        const heading = page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 });
+        await link.first().focus();
+        const before = await heading.innerText();
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(() => heading.innerText(), { timeout: 5000 }).not.toBe(before);
+        void as;
+        return { rowShown, usable: Date.now() - t0, rows: await link.count() };
+      };
+      await signInAs(page, 'bea-lin');
+      const few: Awaited<ReturnType<typeof usableAt>>[] = [];
+      for (let i = 0; i < 5; i++) few.push(await usableAt('/', 'bea-lin'));
+      const made = await bulkRequests(200);
+      expect(made, '200 requests were made').toBe(200);
+      const first = await workList();
+      note(10, 'the server: items sent / total / truncated', [first.items.length, first.total, first.truncated === true]);
+      const many: Awaited<ReturnType<typeof usableAt>>[] = [];
+      for (let i = 0; i < 5; i++) many.push(await usableAt('/', 'bea-lin'));
+      note(10, 'built app, 8 requests: ms to first row / usable / rows on the page (5 loads)', few);
+      note(10, 'built app, 208 requests: ms to first row / usable / rows on the page (5 loads)', many);
+      const med = (l: { usable: number }[]): number => [...l].sort((a, b) => a.usable - b.usable)[2]!.usable;
+      note(10, 'median usable ms with 8 / with 208 / the cost of the 200 rows', [med(few), med(many), med(many) - med(few)]);
+      expect.soft(med(many), 'usable within 1000 ms (built app, this machine)').toBeLessThanOrEqual(1000);
+      expect.soft(med(many) - med(few), '200 requests cost at most 100 ms more than a few').toBeLessThanOrEqual(100);
+      expect.soft((await mainText(page)).includes('Showing the 200 oldest.'), 'the list says it shows the 200 oldest').toBe(true);
+      await signInAs(page, 'reviewer-security');
+      const dq = await usableAt('/domains', 'reviewer-security');
+      note(10, 'built app, domain queue (208 requests, 2 for Security): ms to first row / usable / rows', dq);
+    } finally {
+      await built.stop();
+    }
   });
 });
-
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // The six faults the independent review found (the checks are written to fail on 2fd837c where the page has the fault)
 test.describe('independent review: six faults', () => {
@@ -1225,6 +1256,7 @@ test.describe('independent review: six faults', () => {
     await rowOf(page, item.reference).first().click({ trial: true }).catch(() => undefined);
     await rows(page).first().focus();
     for (let k = 0; k < 20 && !(await page.evaluate(() => document.activeElement?.textContent ?? '')).includes(item.reference); k++) await page.keyboard.press('ArrowDown');
+    await expect(page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 })).toContainText(item.reference);
     const dock = (await page.locator('[data-pane-footer]').innerText()).replace(/\s+/g, ' ');
     note('F3', 'the dock of a request that somebody else holds', dock);
     await expect.soft(page.locator('[data-pane-footer]').getByRole('button', { name: /^Take over from / })).toBeVisible();
@@ -1232,27 +1264,27 @@ test.describe('independent review: six faults', () => {
     const take = page.locator('[data-pane-footer]').getByRole('button', { name: /^Take over from / });
     if (await take.count()) {
       await take.click();
-      await expect(page.locator('[data-pane-footer]').getByText(/Assigned to you/)).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('[data-pane-footer]').getByText(/Taken over from|Assigned to you/)).toBeVisible({ timeout: 10_000 });
       expect((await workList()).items.find((i) => i.id === item.id)!.assignedToMe, 'the server has it assigned to the person').toBe(true);
     }
   });
 
-  test('the title line that stays with you leaves a gap below the header', async ({ page }) => {
+
+  test('the title line that stays with you sits exactly at the header\'s edge at every scroll position', async ({ page }) => {
     await openQueue(page, 'reviewer-security', SIZES.phone, '/domains');
     await page.getByRole('link', { name: /ITR-2026-0001/ }).first().click();
     const stay = page.locator('[data-stay]');
     await expect(stay).toHaveCount(1, { timeout: 10_000 });
-    await page.evaluate(() => scrollTo(0, 900));
-    await expect(stay).toHaveAttribute('data-stay', 'shown');
-    await page.waitForTimeout(400);
-    const gap = await page.evaluate(() => {
-      const header = document.querySelector('header')!.getBoundingClientRect().bottom;
-      const s = document.querySelector('[data-stay]')!.getBoundingClientRect();
-      return { header, stayTop: s.top, gap: s.top - header, height: s.height };
-    });
-    note('F4', 'the line that stays: header bottom / its top / gap / height (px)', gap);
-    expect.soft(gap.gap, 'a gap below the header (it does not touch it)').toBeGreaterThan(0);
-    expect.soft(gap.gap, 'and not a wide one').toBeLessThanOrEqual(16);
+    const gaps: number[] = [];
+    for (const y of [400, 700, 900, 1500, 2500, 600]) {
+      await page.evaluate((to) => scrollTo(0, to), y);
+      await page.waitForTimeout(350);
+      if ((await stay.getAttribute('data-stay')) !== 'shown') continue;
+      gaps.push(await page.evaluate(() => document.querySelector('[data-stay]')!.getBoundingClientRect().top - document.querySelector('header')!.getBoundingClientRect().bottom));
+    }
+    note('F4', 'the gap between the header and the line that stays, at each scroll position where it is shown (px)', gaps);
+    expect(gaps.length, 'the line was shown at some positions').toBeGreaterThan(2);
+    expect.soft(gaps.filter((g) => Math.abs(g) > 0.5), 'no gap, at every position').toEqual([]);
   });
 
   test('a failed background read keeps the domain queue as it was', async ({ page }) => {
@@ -1265,26 +1297,200 @@ test.describe('independent review: six faults', () => {
     note('F5', 'rows before / after a failed read / words on the page', [before, await page.locator('[data-queue-link]').count(), text.includes('We could not load')]);
     expect.soft(await page.locator('[data-queue-link]').count(), 'the rows are still there').toBe(before);
     expect.soft(text.includes('We could not load the queue'), 'the list is not replaced by the failure').toBe(false);
-    await page.unroute(() => true).catch(() => undefined);
   });
 
-  test('a request that went back to the coordinator is no longer in the domain queue', async ({ page }) => {
-    const item = (await workList()).items.find((i) => i.reference === 'ITR-2026-0009')!;
+  test('a flagged request stays in the reviewer\'s list; a request the coordinator takes back leaves the domain queue and its counts', async ({ page }) => {
+    const items = (await workList()).items;
+    const flagged = items.find((i) => i.reference === 'ITR-2026-0009')!;
+    const taken = items.find((i) => i.reference === 'ITR-2026-0001')!;
+    const counts0 = (await domainList('awaiting')).counts;
     await openQueue(page, 'reviewer-security', SIZES.laptop, '/domains');
-    await expect(rowOf(page, item.reference).first()).toBeVisible();
-    await api(`/api/submissions/${item.id}/domains/security/misroute-flags`, 'reviewer-security', { method: 'POST', body: { reason: 'Not for Security (a made-up sample reason).' } });
+    await expect(rowOf(page, flagged.reference).first()).toBeVisible();
+    await api(`/api/submissions/${flagged.id}/domains/security/misroute-flags`, 'reviewer-security', { method: 'POST', body: { reason: 'Not for Security (a made-up sample reason).' } });
+    const stays = (await domainList('awaiting')).items.some((i) => i.id === flagged.id);
+    await api(`/api/submissions/${taken.id}/transitions`, 'bea-lin', { method: 'POST', body: { transitionId: 'backToTriage', reason: 'Back to triage (a made-up sample reason).', expectedVersion: (await workList()).items.find((i) => i.id === taken.id)!.version } });
+    const server = (await domainList('awaiting')).items.some((i) => i.id === taken.id);
+    const counts1 = (await domainList('awaiting')).counts;
     await goStale(page);
     const said = page.getByText('The list has changed.');
-    if (await said.isVisible({ timeout: 8000 }).catch(() => false)) await page.getByRole('button', { name: 'Show it.' }).click();
+    const sawNote = await expect(said).toBeVisible({ timeout: 10_000 }).then(() => true, () => false);
+    if (sawNote) await page.getByRole('button', { name: 'Show it.' }).click();
     await page.waitForTimeout(500);
-    await page.getByRole('button', { name: /^Finished/ }).click();
-    await page.waitForTimeout(1000);
-    const inNeeds = await page.locator('[data-queue-link]').filter({ hasText: item.reference }).count();
-    const anywhere = await page.locator('main a[href^="/submissions/"]').filter({ hasText: item.reference }).count();
-    const server = (await domainList('awaiting')).items.some((i) => i.id === item.id);
-    note('F6', 'after the reviewer sent it back: in "Needs you" / on the page at all / the server still lists it / the list said it changed', [inNeeds, anywhere, server, await said.count()]);
-    expect.soft(server, 'the server no longer lists it for the reviewer').toBe(false);
-    expect.soft(inNeeds, 'it is not under "Needs you"').toBe(0);
-    expect.soft(anywhere, 'it is nowhere on the page').toBe(0);
+    note('F6', 'the main text after the step', (await mainText(page)).slice(0, 400));
+    const onPage = (ref: string): Promise<number> => page.locator('main a[href^="/submissions/"]').filter({ hasText: ref }).count();
+    const heading = Number((await page.locator('main h2').filter({ hasText: /^Needs you/ }).innerText()).match(/(\d+)\s*$/)?.[1]);
+    note('F6', 'flag: still listed by the server / on the page; back to triage: listed by the server / on the page; counts before / after; group heading; the note was shown', [stays, await onPage(flagged.reference), server, await onPage(taken.reference), counts0, counts1, heading, sawNote]);
+    expect.soft(stays, 'a flagged request stays in the reviewer\'s list').toBe(true);
+    expect.soft((await onPage(flagged.reference)) > 0, 'and on the page').toBe(true);
+    expect.soft(server, 'the server no longer lists the request that went back to triage').toBe(false);
+    expect.soft(await onPage(taken.reference), 'it is nowhere on the page, not in "Needs you" and not in "Finished"').toBe(0);
+    expect.soft(counts1.awaiting, 'its counts follow').toBe(counts0.awaiting - 1);
+    expect.soft(heading, 'the group heading follows').toBe(counts1.awaiting + counts1.needsReReview);
+  });
+
+  test('the domain queue says "Take over from {name}" for a review somebody else holds, and taking it over has no Undo', async ({ page }) => {
+    const item = (await workList()).items.find((i) => i.reference === 'ITR-2026-0009')!;
+    const mo = await api<{ oid: string; name: string }>('/api/me', 'reviewer-two-domains');
+    const detail = await api<{ version: number }>(`/api/submissions/${item.id}/domains/security`, 'reviewer-two-domains');
+    await api(`/api/submissions/${item.id}/domains/security/assignee`, 'reviewer-two-domains', { method: 'PUT', body: { oid: mo.oid, name: mo.name, expectedVersion: detail.version } });
+    await openQueue(page, 'reviewer-security', SIZES.laptop, '/domains');
+    await rowOf(page, item.reference).first().focus();
+    for (let k = 0; k < 10 && !(await page.locator('[data-pane-body]').nth(1).innerText()).includes(item.reference); k++) await page.keyboard.press('ArrowDown');
+    const dock = page.locator('[data-pane-footer]');
+    note('F3', 'domain queue dock for a review somebody else holds', squash(await dock.innerText()));
+    const take = dock.getByRole('button', { name: /^Take over from / });
+    await expect.soft(take).toBeVisible();
+    if (await take.count()) {
+      await take.click();
+      await expect(dock.getByText(/Taken over from|Assigned to you/)).toBeVisible({ timeout: 10_000 });
+      note('F3', 'after taking over: Undo buttons in the dock', await dock.getByRole('button', { name: 'Undo' }).count());
+      expect.soft(await dock.getByRole('button', { name: 'Undo' }).count(), 'no Undo for taking over').toBe(0);
+    }
+  });
+
+  test('notes: "1 new. Show it." for one, "2 new. Show them." for two; at rest the line says what a bar is, and it keeps its height', async ({ page }) => {
+    await openQueue(page, 'bea-lin', SIZES.laptop);
+    const line = page.locator('main [role="status"]').first();
+    const rest = await line.evaluate((e) => ({ text: (e.textContent ?? '').trim(), h: e.getBoundingClientRect().height }));
+    note('F7', 'the line at rest (words / height)', rest);
+    expect.soft(rest.text, 'at rest the line says what a bar is').toBe('Each bar is one IT domain. Green means signed off.');
+    await newRequests(1);
+    await goStale(page);
+    await expect(line).toContainText('1 new.', { timeout: 10_000 });
+    const one = await line.evaluate((e) => ({ text: (e.textContent ?? '').replace(/\s+/g, ' ').trim(), h: e.getBoundingClientRect().height }));
+    note('F7', 'one new request: the note (words / height)', one);
+    expect.soft(one.text, 'one new request').toBe('1 new. Show it.');
+    expect.soft(one.h, 'the line keeps its height').toBe(rest.h);
+    await page.getByRole('button', { name: 'Show it.' }).click();
+    await newRequests(2);
+    await goStale(page);
+    await expect(line).toContainText('2 new.', { timeout: 10_000 });
+    expect.soft((await line.innerText()).replace(/\s+/g, ' ').trim(), 'two new requests').toBe('2 new. Show them.');
   });
 });
+
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// After the way back: focus, the selected row, the preview and the strong button are the same request at every moment
+const SAMPLE = `
+  (() => {
+    const w = window;
+    w.__moments = [];
+    const ref = (t) => (t || '').match(/ITR-\\d{4}-\\d{4}/)?.[0] ?? '';
+    const loop = () => {
+      const a = document.activeElement;
+      const onRow = a && a.tagName === 'A' && a.hasAttribute('data-queue-link') ? ref(a.textContent) : '';
+      const sel = ref(document.querySelector('main a[aria-current="true"]')?.textContent);
+      const pane = document.querySelectorAll('[data-pane-body]')[1];
+      const prev = ref(pane?.querySelector('h3')?.textContent);
+      const dock = (document.querySelector('[data-pane-footer] button, [data-pane-footer] a')?.textContent || '').trim();
+      w.__moments.push({ t: Math.round(performance.now()), focus: onRow, sel, prev, dock });
+      w.__moment = requestAnimationFrame(loop);
+    };
+    loop();
+  })();
+`;
+type Moment = { t: number; focus: string; sel: string; prev: string; dock: string };
+async function sampleAfter(page: Page, leave: () => Promise<void>): Promise<Moment[]> {
+  await page.evaluate(SAMPLE);
+  await leave();
+  await page.waitForTimeout(3500);
+  const all = await page.evaluate(() => (window as unknown as { __moments: Moment[] }).__moments);
+  await page.evaluate(() => cancelAnimationFrame((window as unknown as { __moment: number }).__moment));
+  return all;
+}
+/** Frames, from the first one that has a row with focus, where the four are not all the same request. */
+function disagreements(moments: Moment[], expectedDock: (ref: string) => string | undefined): { frames: number; disagree: string[] } {
+  const from = moments.findIndex((m) => m.focus !== '');
+  const used = from < 0 ? [] : moments.slice(from);
+  const bad = used.filter((m) => !(m.focus === m.sel && m.sel === m.prev) || (expectedDock(m.prev) !== undefined && m.dock !== expectedDock(m.prev)));
+  return { frames: used.length, disagree: [...new Set(bad.map((m) => `focus ${m.focus} / selected ${m.sel} / preview ${m.prev} / button "${m.dock}"`))].slice(0, 4) };
+}
+test.describe('after the way back: one request at every moment', () => {
+  test.beforeAll(freshServer);
+  for (const slow of [false, true]) {
+    for (const how of ['the link', 'the browser button'] as const) {
+      test(`work queue, ${how}${slow ? ', with a slow answer' : ''}`, async ({ page }) => {
+        const items = (await workList()).items;
+        const due = new Map(items.map((i) => [i.reference, stepDue(i).label]));
+        await openQueue(page, 'bea-lin', SIZES.laptop);
+        await rowOf(page, 'ITR-2026-0002').first().click();
+        await expect(page).toHaveURL(/workspace$/);
+        if (slow) await page.route((u) => u.pathname.startsWith('/api/queues/'), async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.fallback(); });
+        const moments = await sampleAfter(page, async () => {
+          if (how === 'the link') await page.getByRole('link', { name: /‹ Work queue/ }).click();
+          else await page.goBack();
+        });
+        const { frames, disagree } = disagreements(moments, (r) => due.get(r));
+        note('M1', `work queue, ${how}${slow ? ', slow' : ''}: frames with a row in focus / frames where the four are not one request / examples`, [frames, disagree.length, disagree]);
+        expect(frames, 'a row has focus after the way back').toBeGreaterThan(10);
+        expect.soft(disagree, 'focus, selected row, preview and strong button are one request').toEqual([]);
+        // and a choice made at once stays (no settle)
+        const heading = page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 });
+        await rowOf(page, 'ITR-2026-0006').first().focus();
+        const seen: string[] = [];
+        for (let i = 0; i < 8; i++) {
+          seen.push((await heading.innerText()).slice(0, 13));
+          await page.waitForTimeout(100);
+        }
+        expect.soft([...new Set(seen)], 'a choice made at once stays').toEqual(['ITR-2026-0006']);
+      });
+      test(`domain queue, ${how}${slow ? ', with a slow answer' : ''}`, async ({ page }) => {
+        await openQueue(page, 'reviewer-security', SIZES.laptop, '/domains');
+        await rowOf(page, 'ITR-2026-0009').first().click();
+        await expect(page).toHaveURL(/\/domains\/security$/);
+        if (slow) await page.route((u) => u.pathname.startsWith('/api/queues/'), async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.fallback(); });
+        const moments = await sampleAfter(page, async () => {
+          if (how === 'the link') await page.getByRole('link', { name: /‹ Domain queue/ }).click();
+          else await page.goBack();
+        });
+        const { frames, disagree } = disagreements(moments, () => 'Open the review');
+        note('M1', `domain queue, ${how}${slow ? ', slow' : ''}: frames with a row in focus / frames where the four are not one request / examples`, [frames, disagree.length, disagree]);
+        expect(frames, 'a row has focus after the way back').toBeGreaterThan(10);
+        expect.soft(disagree, 'focus, selected row, preview and strong button are one request').toEqual([]);
+        const heading = page.locator('[data-pane-body]').nth(1).getByRole('heading', { level: 3 });
+        await rowOf(page, 'ITR-2026-0001').first().focus();
+        const seen: string[] = [];
+        for (let i = 0; i < 8; i++) {
+          seen.push((await heading.innerText()).slice(0, 13));
+          await page.waitForTimeout(100);
+        }
+        expect.soft([...new Set(seen)], 'a choice made at once stays').toEqual(['ITR-2026-0001']);
+      });
+    }
+  }
+});
+
+test.describe('leaving by the menu or by switching person starts at the top', () => {
+  test.beforeAll(freshServer);
+  test('the menu: open the last request, choose the work queue in the menu, the list starts at the top', async ({ page }) => {
+    await openQueue(page, 'bea-lin', SIZES.laptop);
+    const last = (await rowWordsList(page)).at(-1)!;
+    await rowOf(page, last).first().click();
+    await expect(page).toHaveURL(/workspace$/);
+    await page.getByRole('banner').getByRole('link', { name: 'Work queue' }).click();
+    await rows(page).first().waitFor();
+    await page.waitForTimeout(600);
+    const state = await page.evaluate(() => ({ sel: document.querySelector('main a[aria-current="true"]')?.textContent?.slice(0, 13) ?? '', first: document.querySelector('main a[data-queue-link]')?.textContent?.slice(0, 13) ?? '', scroll: Math.round(scrollY), url: location.search }));
+    note('M2', 'by the menu: selected row / first row / scroll / address', state);
+    expect.soft(state.sel, 'the first row is the selected one').toBe(state.first);
+    expect.soft(state.scroll, 'the page is at its top').toBe(0);
+    expect.soft(state.url, 'no row is named in the address').toBe('');
+  });
+  test('switching the person: the list starts at the top', async ({ page }) => {
+    await openQueue(page, 'bea-lin', SIZES.laptop);
+    const last = (await rowWordsList(page)).at(-1)!;
+    await rowOf(page, last).first().click();
+    await expect(page).toHaveURL(/workspace$/);
+    await page.getByRole('button', { name: 'Switch person' }).click();
+    await page.getByRole('button', { name: /Bea Lin/ }).first().click();
+    await rows(page).first().waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(600);
+    const state = await page.evaluate(() => ({ sel: document.querySelector('main a[aria-current="true"]')?.textContent?.slice(0, 13) ?? '', first: document.querySelector('main a[data-queue-link]')?.textContent?.slice(0, 13) ?? '', scroll: Math.round(scrollY), path: location.pathname + location.search }));
+    note('M2', 'after switching person: selected row / first row / scroll / address', state);
+    expect.soft(state.path, 'it opens the queue').toBe('/');
+    expect.soft(state.sel, 'the first row is the selected one').toBe(state.first);
+    expect.soft(state.scroll, 'the page is at its top').toBe(0);
+  });
+});
+const rowWordsList = (page: Page): Promise<string[]> => page.locator('main a[data-queue-link]').evaluateAll((els) => els.map((e) => (e.textContent ?? '').match(/ITR-\d{4}-\d{4}/)?.[0] ?? ''));

@@ -7,7 +7,7 @@ import { REVIEW_API } from './domainReview.ts';
 export const CONTROL = 'http://127.0.0.1:3104';
 
 /** A made-up person of the local sample. */
-export type Who = Persona | 'reviewer-security' | 'reviewer-legal' | 'reviewer-data' | 'reviewer-architecture';
+export type Who = Persona | 'reviewer-security' | 'reviewer-legal' | 'reviewer-data' | 'reviewer-architecture' | 'reviewer-two-domains';
 
 export interface WorkItem {
   id: string;
@@ -211,4 +211,34 @@ export const animationsSeen = (page: Page): Promise<{ kind: string; name: string
 /** Animations running right now, after a frame has passed (they are only created once the next frame is drawn). */
 export async function runningNow(page: Page): Promise<number> {
   return page.evaluate(() => new Promise<number>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(document.getAnimations().length + (('activeViewTransition' in document && (document as unknown as { activeViewTransition: unknown }).activeViewTransition) ? 1 : 0))))));
+}
+
+/**
+ * The built app, as people use it: `vite build --mode hosted` (the production bundle of the hosted test site) served as plain files, with the
+ * site's door (`/access/*`) answering "signed in". The calls to `/api/` are sent to the scripted server by `useReviewApi`, as for the dev server.
+ * Built once per run into `frontend/dist-hosted` (ignored by git), unless `REBUILD=0` and the folder exists.
+ */
+export async function serveBuilt(port = 5175): Promise<{ url: string; stop: () => Promise<void>; buildMs: number }> {
+  const { execFileSync } = await import('node:child_process');
+  const { createServer } = await import('node:http');
+  const { existsSync, readFileSync, statSync } = await import('node:fs');
+  const { extname, join, normalize } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const out = join(root, 'dist-hosted');
+  const t0 = Date.now();
+  if (process.env.REBUILD !== '0' || !existsSync(out)) execFileSync('npx', ['vite', 'build', '--mode', 'hosted'], { cwd: root, stdio: 'ignore' });
+  const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png' };
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent((req.url ?? '/').split('?')[0]!);
+    if (path.startsWith('/access/session')) {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ signedIn: true, username: 'tester', expiresAt: new Date(Date.now() + 36e5).toISOString() }));
+      return;
+    }
+    let file = join(out, normalize(path));
+    if (!file.startsWith(out) || !existsSync(file) || statSync(file).isDirectory()) file = join(out, 'index.html');
+    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  });
+  await new Promise<void>((r) => server.listen(port, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${port}`, buildMs: Date.now() - t0, stop: () => new Promise<void>((r) => server.close(() => r())) };
 }

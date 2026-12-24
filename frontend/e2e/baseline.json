@@ -9,10 +9,8 @@
     "1 IT domain review / domain-review @ 1440": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 1,
-      "otherRules": {
-        "label-content-name-mismatch": 1
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
       "links": 6,
       "buttons": 5
@@ -20,10 +18,8 @@
     "1 IT domain review / domain-review @ 390": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 1,
-      "otherRules": {
-        "label-content-name-mismatch": 1
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
       "links": 6,
       "buttons": 5
@@ -31,10 +27,8 @@
     "1 IT domain review / domain-review @ 768": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 1,
-      "otherRules": {
-        "label-content-name-mismatch": 1
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
       "links": 6,
       "buttons": 5
@@ -69,10 +63,8 @@
     "3 Governance / governance @ 1440": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 2,
-      "otherRules": {
-        "aria-hidden-focus": 2
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
       "links": 6,
       "buttons": 4
@@ -80,10 +72,8 @@
     "3 Governance / governance @ 390": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 2,
-      "otherRules": {
-        "aria-hidden-focus": 2
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
       "links": 6,
       "buttons": 4
@@ -91,10 +81,8 @@
     "3 Governance / governance @ 768": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 2,
-      "otherRules": {
-        "aria-hidden-focus": 2
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
       "links": 6,
       "buttons": 4
@@ -102,68 +90,56 @@
     "4 Work queue and domain queue / domain-queue @ 1440": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 7,
-      "otherRules": {
-        "label-content-name-mismatch": 7
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
-      "links": 12,
-      "buttons": 22
+      "links": 15,
+      "buttons": 12
     },
     "4 Work queue and domain queue / domain-queue @ 390": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 7,
-      "otherRules": {
-        "label-content-name-mismatch": 7
-      },
-      "sidewaysPx": 380,
-      "links": 12,
-      "buttons": 22
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 14,
+      "buttons": 11
     },
     "4 Work queue and domain queue / domain-queue @ 768": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 7,
-      "otherRules": {
-        "label-content-name-mismatch": 7
-      },
-      "sidewaysPx": 2,
-      "links": 12,
-      "buttons": 22
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 14,
+      "buttons": 11
     },
     "4 Work queue and domain queue / work-queue @ 1440": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 23,
-      "otherRules": {
-        "label-content-name-mismatch": 23
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
-      "links": 30,
-      "buttons": 41
+      "links": 44,
+      "buttons": 15
     },
     "4 Work queue and domain queue / work-queue @ 390": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 23,
-      "otherRules": {
-        "label-content-name-mismatch": 23
-      },
-      "sidewaysPx": 267,
-      "links": 30,
-      "buttons": 41
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 44,
+      "buttons": 13
     },
     "4 Work queue and domain queue / work-queue @ 768": {
       "contrast": 0,
       "contrastUnsure": 0,
-      "otherAxe": 23,
-      "otherRules": {
-        "label-content-name-mismatch": 23
-      },
+      "otherAxe": 0,
+      "otherRules": {},
       "sidewaysPx": 0,
-      "links": 30,
-      "buttons": 41
+      "links": 44,
+      "buttons": 13
     },
     "5 Request page and Home / home @ 1440": {
       "contrast": 0,
@@ -266,7 +242,7 @@
     },
     "7 Admin editor / admin-editor @ 768": {
       "contrast": 0,
-      "contrastUnsure": 9,
+      "contrastUnsure": 1,
       "otherAxe": 0,
       "otherRules": {},
       "sidewaysPx": 0,
