@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Innovation Intake</title>
+<!--
+  A clickable demonstration for D-98: titles and motion. Not app code. Every moment and time comes from docs/design/MOTION-and-titles.md.
+  The look, people, requests and rules are the made-up samples of docs/architecture/WIREFRAME-all-screens.html.
+  Nothing is saved or sent, and no network request is made. Nothing moves until a person presses something.
+-->
+<style>
+  :root {
+    /* The app's colours, from WIREFRAME-all-screens.html. Each has one meaning. */
+    --surface-page: #F5F7F7; --surface-card: #FFFFFF; --soft: #E8F0F1;
+    --text-primary: #1A1A1A; --text-muted: #5A6872;
+    --border-quiet: #E2E6E6; --edge-control: #7E8B93; --rail: #C3CCCF;
+    --brand: #BE0000; --brand-hover: #A00000; --action-quiet: #1F4A50; --action-hover: #16363A; --danger: #890000;
+    --evidence-mark: #FFF0C2; --success-line: #3E7F22;
+    --edge: 16px; --strip: 64px;
+    --k: 1;                              /* 10 when played slowly. Every time on this page is multiplied by it. */
+    view-transition-name: none;          /* only the title travels; the page itself is never pictured, so it stays live */
+  }
+  @media (min-width: 1024px) and (max-width: 1365px) { :root { --edge: 28px; } }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding: calc(var(--strip) + 48px) 0 24px; }
+  body { margin: 0; background: var(--surface-page); color: var(--text-primary); font: 14px/21px 'Sofia Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+  h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  ul, ol { list-style: none; }
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; } h1:focus, h2:focus { outline: none; }
+  h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+  h3 { font-size: 13px; line-height: 20px; font-weight: 400; color: var(--text-muted); }
+  button, textarea, input { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .num { font-variant-numeric: tabular-nums; } .small { font-size: 13px; line-height: 19px; } .muted { color: var(--text-muted); } .strong { font-weight: 600; }
+  .text { font-size: 15px; line-height: 23px; max-width: 36em; overflow-wrap: anywhere; }
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :focus-visible { outline: 2px solid var(--action-quiet); outline-offset: 2px; border-radius: 4px; }
+  .stack { display: flex; flex-direction: column; gap: 8px; } .stack.mid { gap: 16px; } .stack.wide { gap: 28px; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .line.between { justify-content: space-between; }
+  .shape { flex: none; display: block; }
+
+  /* ---------- Moment 1: the browser's own view transition, with the title as its only part ---------- */
+  ::view-transition { pointer-events: none; }                                            /* a press during the movement reaches the page */
+  ::view-transition-group(*) { animation-duration: calc(240ms * var(--k)); animation-timing-function: cubic-bezier(0.33, 0, 0.67, 1); }
+  ::view-transition-old(*) { display: none; }                                            /* one title, never two on top of each other */
+  ::view-transition-new(*) { animation: none; background: var(--plate); box-shadow: 0 0 0 4px var(--plate); }   /* its own ground, so it can be read while it crosses other words */
+  .name { display: inline-block; max-width: 100%; vertical-align: top; }                 /* as wide as its words, so it grows evenly */
+
+  /* ---------- The strip: outside the app ---------- */
+  .skip { position: absolute; left: 12px; top: 8px; transform: translateY(-400%); background: #FFFFFF; padding: 8px 16px; z-index: 40; } .skip:focus { transform: none; }
+  .strip { position: sticky; top: 0; z-index: 30; background: #DCE2E3; color: #2E393F; font-size: 13px; line-height: 19px; padding: 6px 0 7px; }
+  .strip-in { max-width: 1320px; margin: 0 auto; padding: 0 var(--edge); display: grid; gap: 2px; }
+  .strip a, .strip button { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 8px; border: 1px solid transparent; border-radius: 4px; background: none; color: inherit; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .strip a:hover, .strip button:hover { text-decoration: underline; }
+  .strip a[aria-current], .strip button[aria-pressed="true"] { background: #FFFFFF; border-color: #7E8B93; color: #1A1A1A; }
+  .strip nav, .strip .set { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-left: -8px; } .strip .set { margin: 0 -8px 0 0; }
+  .strip .line { gap: 2px 24px; } .told { min-height: 19px; } .told b { font-weight: 600; }
+
+  /* ---------- The app's header ---------- */
+  .app-header { background: var(--surface-card); border-top: 2px solid var(--brand); border-bottom: 1px solid var(--border-quiet); }
+  .app-header-in { display: flex; align-items: center; gap: 4px 16px; min-height: 45px; padding: 0 var(--edge); max-width: 1320px; margin: 0 auto; }
+  .logo { height: 28px; width: auto; display: block; flex: none; }
+  .product { font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; border-left: 1px solid var(--border-quiet); padding: 4px 0 4px 8px; margin-left: -8px; }
+  .app-nav { flex: 1; } .app-nav a { display: inline-flex; align-items: center; min-height: 32px; padding: 2px 10px 0; color: inherit; text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .app-nav a:hover { text-decoration: underline; } .app-nav a[aria-current] { color: var(--brand); border-bottom-color: var(--brand); }
+  .who { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .badge { font-size: 12px; line-height: 16px; padding: 1px 7px; border: 1px solid var(--rail); border-radius: 9px; color: var(--text-muted); white-space: nowrap; }
+
+  /* ---------- Controls: one red button on a screen, the rest quiet ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--edge-control); border-radius: 4px; background: #FFFFFF; color: var(--text-primary); cursor: pointer; text-decoration: none; }
+  .btn:hover { border-color: var(--text-primary); background: var(--surface-page); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #FFFFFF; font-weight: 600; } .btn.primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--action-quiet); padding: 5px 8px; } .btn.quiet:hover { background: var(--soft); color: var(--action-hover); }
+  .btn[aria-pressed="true"] { background: var(--soft); border-color: var(--text-primary); }
+  .btn[aria-disabled="true"], .btn[aria-disabled="true"]:hover { background: var(--border-quiet); border-color: transparent; color: var(--text-muted); font-weight: 400; cursor: not-allowed; }
+  .pull { margin-left: -8px; }
+  .link { display: inline; color: var(--action-quiet); text-decoration: underline 1px; text-underline-offset: 3px; background: none; border: 0; padding: 2px 0; min-height: 24px; cursor: pointer; text-align: left; } .link:hover { color: var(--action-hover); text-decoration-thickness: 2px; }
+  .crumb { display: inline-block; min-height: 24px; padding: 2px 0; text-decoration: none; color: var(--text-muted); font-size: 13px; line-height: 20px; } .crumb:hover { text-decoration: underline; }
+  textarea { display: block; width: 100%; padding: 7px 11px; border: 1px solid var(--edge-control); border-radius: 4px; background: #FFFFFF; resize: vertical; }
+  .field > label { display: block; padding-bottom: 4px; }
+  .do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .fold { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 0; border: 0; background: none; color: var(--action-quiet); cursor: pointer; text-align: left; } .fold:hover { text-decoration: underline; }
+  .fold[aria-expanded="true"] > svg { transform: rotate(90deg); } .fold-in { padding: 2px 0 10px 20px; }
+
+  /* ---------- Frames ---------- */
+  .page { max-width: 1320px; margin: 0 auto; padding: 16px var(--edge) 32px; } .narrow > * { max-width: 920px; }
+  .title { padding: 10px var(--edge) 12px; max-width: 1320px; margin: 0 auto; width: 100%; }
+  .title h1 .no { font-weight: 400; color: var(--text-muted); padding-right: 8px; }
+  .pane-in { padding: 16px var(--edge); } .white { background: var(--surface-card); }
+  .dock { background: var(--surface-card); border-top: 1px solid var(--border-quiet); } .dock .pane-in { padding-top: 12px; padding-bottom: 12px; }
+  .foot { background: var(--surface-card); border-top: 1px solid var(--border-quiet); } .foot-in { max-width: 1320px; margin: 0 auto; padding: 12px var(--edge); }
+  @media (min-width: 1024px) and (min-height: 600px) {
+    .fixed, .fixed body { height: 100%; }
+    .fixed body { display: flex; flex-direction: column; overflow: hidden; } .fixed .strip, .fixed .app-header, .fixed .title { flex: none; }
+    .fixed main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .desk { --page: min(100%, 1320px); --split: 0.4; flex: 1; min-height: 0; display: grid; grid-template-columns: calc((100% - var(--page)) / 2 + var(--page) * var(--split)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+    .pane-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; } .pane-body:focus-visible { outline-offset: -2px; }
+    .pane:first-child .pane-in { max-width: calc(1320px * var(--split)); margin-left: auto; } .pane:last-child .pane-in { max-width: calc(1320px * (1 - var(--split))); padding-left: 28px; }
+    .pane-body > .pane-in { padding-bottom: 32px; } .dock { flex: none; }
+    .foot { position: sticky; bottom: 0; z-index: 5; } html:has(.foot) { scroll-padding-bottom: 156px; }   /* a focused answer, and its open choice, never sit behind the foot */
+    .has-foot { min-height: calc(100dvh - var(--strip) - 48px); display: flex; flex-direction: column; } .has-foot > .page { flex: 1; width: 100%; }
+  }
+  /* The title stays with you: a line under the strip, once the heading has scrolled away. */
+  .stay { position: fixed; z-index: 20; top: var(--strip); left: 0; right: 0; padding: 8px var(--edge); background: var(--surface-card); border-bottom: 1px solid var(--border-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+
+  /* ---------- Lists of requests ---------- */
+  .t { font-size: 15px; line-height: 22px; overflow-wrap: anywhere; } .s { display: block; font-size: 13px; line-height: 19px; color: var(--text-muted); }
+  a.t { color: var(--action-quiet); text-decoration: underline 1px var(--rail); text-underline-offset: 4px; padding: 1px 0; } a.t:hover { text-decoration-color: currentColor; }
+  .journey { display: grid; grid-template-columns: minmax(0, 1fr) 150px 170px; gap: 4px 20px; align-items: center; min-height: 64px; padding: 6px 0; } .journey > .btn { grid-column: 3; justify-self: end; }
+  .progress { display: inline-block; vertical-align: middle; } .progress .fill { transform-box: fill-box; transform-origin: left; }
+  .rows { margin: 0 -12px; } .rows h2 { padding: 12px 12px 4px; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) 156px 44px; align-items: center; border-radius: 6px; position: relative; background: var(--surface-card); cursor: pointer; }
+  .row:hover { background: var(--surface-page); } .row.on { background: var(--soft); } .row.on .t { font-weight: 600; } .row.top { z-index: 2; background: var(--soft); }
+  .pick { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 16px 5px 12px; cursor: pointer; color: inherit; text-decoration: none; } .pick:focus-visible { outline-offset: -2px; }
+  .open { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--text-muted); } .open:hover { color: var(--action-quiet); background: #FFFFFF; }
+
+  /* ---------- The request, read only, and the words a reason rests on ---------- */
+  .answers { display: grid; gap: 20px; } .answer-group { display: grid; gap: 10px; }
+  .answers dt { font-size: 13px; line-height: 19px; color: var(--text-muted); } .answers dd { overflow-wrap: anywhere; }
+  .answers .long dd { font-size: 15px; line-height: 23px; max-width: 36em; }
+  .answers .yn { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 0 12px; } .answers .yn dt { line-height: 21px; }
+  .ev.on { background-color: var(--evidence-mark); color: inherit; text-decoration: underline 2px; text-underline-offset: 4px; text-decoration-skip-ink: none; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .claim[aria-pressed="true"] { text-decoration-thickness: 2px; }
+  .words { padding: 2px 0 6px; } .names { display: grid; gap: 4px; } .names li { display: flex; align-items: center; gap: 8px; }
+
+  /* ---------- AI: a dotted edge until a person has checked it ---------- */
+  .edged { position: relative; padding-left: 14px; margin-left: -14px; } .edged > i { position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px dotted transparent; }
+  .edged.ai > .dots { border-left-color: var(--edge-control); } .edged > .solid { border-left: 2px solid var(--edge-control); opacity: 0; } .edged.kept > .solid { opacity: 1; }
+  .under { min-height: 36px; } .reading { display: grid; gap: 6px; } .reading > span { display: block; height: 2px; width: 220px; background: var(--border-quiet); overflow: hidden; border-radius: 1px; } .reading i { display: block; height: 2px; width: 72px; background: var(--action-quiet); }
+  .wipe { display: inline-block; overflow: hidden; vertical-align: top; } .wipe > * { display: block; }
+  .tick { position: relative; width: 14px; height: 14px; flex: none; } .tick > * { position: absolute; inset: 0; }
+
+  /* ---------- Check and send ---------- */
+  .check { display: grid; gap: 24px 56px; } @media (min-width: 1024px) { .check { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .check > :first-child { position: sticky; top: calc(var(--strip) + 16px); } }
+  .lines li { overflow: clip; } .dom { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 0 16px; padding: 5px 0; align-items: start; } .dom > :first-child { padding-top: 2px; }
+  .now { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 6px; margin: 0 -2px; border: 0; border-radius: 4px; background: none; color: var(--action-quiet); cursor: pointer; } .now:hover, .now[aria-expanded="true"] { background: var(--soft); } .now[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .change { padding: 2px 0 8px; min-height: 44px; overflow: clip; } .change .do { gap: 6px; min-height: 34px; } .change p { min-height: 34px; line-height: 34px; } .change .btn { padding: 5px 10px; }
+  .mine .group + .group { padding-top: 14px; } .mine .pair { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 0 16px; } .mine dt { font-size: 13px; line-height: 23px; color: var(--text-muted); } .mine dd { font-size: 15px; line-height: 23px; } .mine h3 { font-size: 14px; color: var(--text-primary); }
+
+  /* ---------- Moment 11: from the request to each IT domain ---------- */
+  .fan { position: relative; display: grid; grid-template-columns: minmax(0, 320px) 200px minmax(0, 1fr); align-items: center; max-width: 860px; }
+  .fan-to { display: grid; } .fan-to li { display: flex; align-items: center; gap: 8px; min-height: 40px; } .fan-to .muted { padding-left: 4px; }
+  .fan-from { padding-right: 14px; } .fan-lines { position: relative; align-self: stretch; } .fan-lines .wipe { position: absolute; inset: 0; } .fan-lines svg { width: 100%; height: 100%; overflow: visible; }
+  .fan-lines .wipe > div { width: 100%; height: 100%; } .fan path { fill: none; stroke: var(--edge-control); stroke-width: 1.5; } .fan.first path { stroke: var(--action-quiet); } .fan path.signed { stroke: var(--success-line); }
+
+  /* ---------- Admin ---------- */
+  .try { display: grid; gap: 28px 56px; } @media (min-width: 1024px) { .try { grid-template-columns: minmax(0, 560px) minmax(0, 1fr); } }
+  .ticks { display: flex; flex-wrap: wrap; gap: 4px 20px; } .ticks label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; } .ticks input { margin: 0; width: 16px; height: 16px; accent-color: var(--action-quiet); }
+  .count { font-size: 20px; line-height: 28px; } .swap { position: relative; display: inline-block; font-weight: 600; } .swap > .was { position: absolute; right: 0; top: 0; opacity: 0; }
+
+  @media (max-width: 1023px) {
+    .lead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .app-header-in { flex-wrap: wrap; padding: 6px var(--edge) 2px; } .app-nav { order: 3; flex: 1 1 100%; margin-left: -7px; } .app-nav a { padding-left: 7px; padding-right: 7px; } .who { margin-left: auto; }
+    .rows .open { display: none; } .row { grid-template-columns: minmax(0, 1fr) 156px; background: var(--surface-page); } .row:hover { background: var(--soft); }
+  }
+  @media (max-width: 719px) {
+    .who .badge { display: none; } .strip .line { gap: 0 12px; } .strip a, .strip button { padding: 2px 6px; } .strip nav, .strip .set { margin-left: -6px; } .told { min-height: 38px; } .change .btn { padding: 5px 8px; }
+    .journey, .row { grid-template-columns: minmax(0, 1fr); } .journey { padding: 10px 0; } .journey > .btn { grid-column: 1; justify-self: start; } .row > .progress { padding: 0 12px 8px; }
+    .title h1 .no { display: block; font-size: 14px; line-height: 20px; }
+    .dom { grid-template-columns: minmax(0, 1fr); } .dom > :first-child { color: var(--text-muted); font-size: 13px; } .mine .pair.long { grid-template-columns: minmax(0, 1fr); } .answers .yn { grid-template-columns: minmax(0, 1fr) auto; }
+    .fan { grid-template-columns: minmax(0, 1fr); } .fan-from { padding: 0 0 6px; } .fan-lines { position: absolute; left: 0; width: 24px; } .fan-to { padding-left: 32px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to main content</a>
+<aside class="strip" id="strip" aria-label="About this demonstration">
+  <div class="strip-in">
+    <div class="line between">
+      <nav aria-label="The story"><a href="#/" data-who="sam">1 Sam sends</a><a href="#/queue" data-who="dana">2 Dana signs off</a><a href="#/types/it" data-who="ada">3 Ada tries a rule</a></nav>
+      <div class="set"><button type="button" id="slow" aria-pressed="false">Play slowly</button><button type="button" id="off" aria-pressed="false">Motion off</button><button type="button" id="again">Start again</button></div>
+    </div>
+    <p class="told"><span class="lead">What moved, and why.</span> <span id="told"></span></p>
+  </div>
+</aside>
+<header class="app-header">
+  <div class="app-header-in">
+    <svg class="logo" id="logo" role="img" aria-label="University of Utah Health" viewBox="0 0 582.38 152.91"><g fill="#BE0000" transform="translate(-100.63 -225.96)"><path d="M362.78 255.43v71.77h-13.43v-29.68h-28.76v29.69h-13.23v-71.78h13.23v30.11h28.75v-30.11zM382.58 255.43H427v11.88h-31.19V286h27.29v11.77h-27.29v17.6H428v11.88h-45.42zM484.56 309.81h-26.77l-6.56 17.4h-14.17l26.88-71.77h14.38l26.88 71.77h-14.07zm-22.29-11.67h17.92l-9.06-27.4zM517 255.43h13.3v59.9H558v11.88h-41zM559 255.43h53.86v12.19H592.7v59.59h-13.44v-59.59H559zM683 255.43v71.77h-13.42v-29.68h-28.75v29.69H627.6v-71.78h13.23v30.11h28.75v-30.11z"/><path d="M322.24 369.41v-17.1h4.07v17.1a9.35 9.35 0 0 1-9.69 9.46c-5.24 0-9.73-3.72-9.73-9.46v-17.1H311v17.1a5.62 5.62 0 0 0 11.25 0zM352.53 378.49h-3.76l-11.25-18.73v18.73h-4v-26.18h3.88l11.13 18.58v-18.58h4zM359.1 352.31h4v26.18h-4zM372.33 352.31l5.59 19.45 5.62-19.45h4.18l-7.9 26.18h-3.76l-7.94-26.18zM392.39 352.31h15.77V356h-11.74v7.75h10.26v3.68h-10.26v7.33h12.12v3.69h-16.15zM433 378.49h-4.9l-6.53-9.61h-2.81v9.61h-4.06v-26.18h10.22c5.62 0 8 4.14 8 8.32 0 3.84-1.94 7.56-6.76 8.09zM418.76 356v9.16h5.85c2.93 0 4.1-2.32 4.1-4.56s-1.14-4.6-4-4.6zM442.44 370.89c.08 2.13 2.09 4.29 5.21 4.29s4.67-1.67 4.94-3.57c.15-2.43-1.71-3.69-4.14-4.26l-3.31-.83c-5.62-1.52-6.5-4.71-6.5-7 0-4.48 4-7.48 8.62-7.48 4.83 0 8.51 3 8.51 7.75h-4c0-2.39-1.86-4-4.56-4-2.39 0-4.52 1.44-4.52 3.61 0 1 .38 2.62 3.5 3.42l3.34.87c5.28 1.41 7.48 4.37 7.07 8.13-.38 4.1-3.91 7-8.93 7-5.43 0-9.23-3.72-9.23-8zM461.85 352.31h4v26.18h-4zM470.48 352.31H490v3.76h-7.7v22.42h-4.1v-22.41h-7.71zM502.44 378.49v-12l-10-14.17h4.83l7.22 10.41 7.29-10.41h4.83l-10.07 14.21v12zM542.07 352a13.43 13.43 0 1 1-13.22 13.45A13.27 13.27 0 0 1 542.07 352zm0 22.91a9.48 9.48 0 1 0-9.19-9.46 9.27 9.27 0 0 0 9.19 9.47zM560.43 352.31H576V356h-11.55v7.75h9.12v3.68h-9.12v11h-4zM605.49 369.41v-17.1h4.07v17.1a9.35 9.35 0 0 1-9.69 9.46c-5.24 0-9.73-3.72-9.73-9.46v-17.1h4.1v17.1a5.62 5.62 0 0 0 11.25 0zM614.76 352.31h19.53v3.76h-7.71v22.42h-4.1v-22.41h-7.71zM651.51 372h-10.56l-2.51 6.54h-4.29l9.85-26.23h4.37l9.88 26.18H654zm-9.2-3.61h7.83l-3.91-11zM683 352.31v26.18h-4.1v-11.17h-11.81v11.17h-4v-26.18h4v11.32h11.82v-11.32z"/><path d="M229.91 290.82c2.31-2.19 5-5.29 8.17-7.83M253.55 339.34v9.07l-16.1 16c-22.88-45.34 3.42-64.19 16.1-82.77v21.14l-3-2.87a2.84 2.84 0 0 0-4 .13 2.84 2.84 0 0 0 0 4l7 6.64v7.75l-14.45-.68a2.86 2.86 0 0 0-3 2.72 2.86 2.86 0 0 0 2.62 3.06l14.82.69v8.56L237.78 339a3 3 0 0 0-1.67 3.91 3 3 0 0 0 3.83 1.84l13.59-5.45z"/><path d="M241.19 234.62l4.13 4.41a1.75 1.75 0 0 0 2.46.19 1.75 1.75 0 0 0 .08-2.47l-4.69-5a29.18 29.18 0 0 1 5.64-5.76h20.05v46h-10.31c2-6.37 1.42-13.21-4.15-21.46 15.33 38.33-64.1 37.11-29.72 126.29l-1.8 2.1h-76.26L116 348.41v-76.46h-15.37V226h76.47v46h-15.34v60.93h46v-60.98h-15.34V226h49.3c-16.1 12-25.93 43.08-11.82 64.85 2.31-2.19 5-5.29 8.17-7.83a33 33 0 0 1-3.38-7.8l16.53-6.4a1.88 1.88 0 0 0 1.1-2.41 1.88 1.88 0 0 0-2.41-1.1l-16.09 6.23a46.61 46.61 0 0 1-.61-11.81l16.19-.5a1.85 1.85 0 0 0 1.82-1.87 1.85 1.85 0 0 0-1.91-1.78l-15.72.48a57.57 57.57 0 0 1 2.41-10.39l11.16 3.66a1.81 1.81 0 0 0 2.32-1.07 1.81 1.81 0 0 0-1.14-2.28l-11.11-3.65a50.1 50.1 0 0 1 3.96-7.71z"/></g></svg>
+    <span class="product">Innovation Intake</span>
+    <nav class="app-nav" aria-label="Main" id="nav"></nav>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+<div class="stay" id="stay" aria-hidden="true" hidden></div>
+<main id="main" tabindex="-1" style="outline:none"></main>
+<p class="sr" role="status" aria-live="polite" id="live"></p>
+<script>
+(() => {
+  'use strict';
+  /* =====================================================================================================
+     1. Motion. The only place with a time or a curve. Numbers and times: docs/design/MOTION-and-titles.md
+     ===================================================================================================== */
+  const T = { title: 240, row: 240, fill: 120, tick: 80, reason: 180, line: 200, keep: 180, open: 160, close: 120, done: 160, saved: 100, read: 5000, send: 480, number: 120, stay: 120 };
+  const EASE = 'cubic-bezier(0.215, 0.61, 0.355, 1)';                      /* coming in or leaving in place: slows down at the end */
+  const MOVE = 'cubic-bezier(0.33, 0, 0.67, 1)';                              /* going from one place to another: eases both ends */
+  const slowBy = () => (slow ? 10 : 1);
+  let slow = false; let off = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** Moves one thing once. With motion off nothing is started, and `then` runs at once. */
+  function move(el, frames, ms, { delay = 0, easing = EASE, then, times = 1, real = false } = {}) {
+    if (!el || off) { then?.(); return null; }
+    const k = real ? 1 : slowBy(); const a = el.animate(frames, { duration: ms * k, delay: delay * k, easing, iterations: times, fill: 'backwards' });
+    if (then) a.onfinish = then;
+    return a;
+  }
+  /** Opens or closes in place, from the height it has now. */
+  function grow(el, from, to, ms, then, fade = true) {
+    for (const a of el.getAnimations()) a.cancel();
+    return move(el, [{ height: `${from}px`, overflow: 'clip', ...(fade ? { opacity: from < to ? 0 : 1 } : {}) }, { height: `${to}px`, overflow: 'clip', ...(fade ? { opacity: from < to ? 1 : 0 } : {}) }], ms, { then });
+  }
+  /** Draws by uncovering: the cover slides away and the picture stays still. Only `transform` moves. */
+  function uncover(cover, ms, delay = 0, axis = 'X', easing = EASE) {
+    move(cover, [{ transform: `translate${axis}(-100%)` }, { transform: `translate${axis}(0%)` }], ms, { delay, easing });
+    move(cover.firstElementChild, [{ transform: `translate${axis}(100%)` }, { transform: `translate${axis}(0%)` }], ms, { delay, easing });
+  }
+  function endAll() { for (const a of document.getAnimations()) { try { a.finish(); } catch { a.cancel(); } } passing?.skipTransition(); }
+
+  /** The line in the strip: which moment, how long, what moved and what it answers. */
+  const TOLD = {
+    open: [1, '240 ms', 'The title travels from its row to the heading.', 'Where from', 'The page opens at once.'],
+    back: [1, '240 ms', 'The title travels back to its row.', 'Where from', 'The list opens at once.'],
+    row: [2, '240 ms', 'The request moves to “Waiting on others”, and the rest close up.', 'Where to', 'It is in its new group at once.'],
+    sign: [3, '200 ms', 'Its bar fills, then the tick is drawn.', 'What changed', 'The bar is full at once.'],
+    reason: [4, '180 ms', 'The request moves to the words and marks them.', 'Where from', 'The words are marked at once.'],
+    marked: [4, '180 ms', 'The words were already in view, so only the mark appears.', 'Where from', 'The words are marked at once.'],
+    line: [5, '200 ms', 'An IT domain opens in the list.', 'What changed', 'The list changes at once.'], drop: [5, '200 ms', 'An IT domain closes in the list.', 'What changed', 'The list changes at once.'],
+    keep: [6, '180 ms', 'The dotted edge turns solid.', 'What changed', 'The edge is solid at once.'],
+    fold: [7, '160 ms', 'It opens where you pressed.', 'Where from', 'It opens at once.'], shut: [7, '120 ms', 'It closes where you pressed.', 'Where from', 'It closes at once.'],
+    done: [8, '160 ms', 'The note takes the place of the step.', 'What changed', 'The note is there at once.'],
+    saved: [9, '100 ms', '“Saving…” becomes “Saved”.', 'Still working', 'The word changes at once.'],
+    read: [10, '5 s at most', 'One line moves while AI reads, then rests.', 'Still working', 'Only the words say it.'],
+    sent: [11, '480 ms', 'A line is drawn to each IT domain that has it.', 'Where to', 'The lines are there at once.'],
+    rule: [12, '120 ms', 'Only the numbers that changed fade.', 'What changed', 'The numbers change at once.'],
+  };
+  function told(key) {
+    const box = $('told'); if (!key) { box.textContent = 'Nothing moved: a new page opens at once.'; return; }
+    if (key === 'second') { box.textContent = 'Nothing more moved: you pressed during a movement, so the page opened at once.'; return; }
+    const [n, ms, what, why, still] = TOLD[key];
+    const now = slow && key !== 'read' ? `, now ${Number.parseInt(ms, 10) / 100} s` : '';
+    box.replaceChildren(...(off ? [h('b', `Moment ${n}, motion off. `), still] : [h('b', `Moment ${n}, ${ms}${now}. ${why}? `), what]));
+  }
+
+  /* =====================================================================================================
+     2. Made-up data: the sample requests, people and rules of WIREFRAME-all-screens.html
+     ===================================================================================================== */
+  const NOW = '2026-12-23'; const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const when = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${MONTHS[m - 1]} ${d}`; };
+  const age = (iso) => { const n = Math.round((Date.parse(NOW) - Date.parse(iso)) / 864e5); return n === 0 ? 'today' : `${n} ${n === 1 ? 'day' : 'days'}`; };
+  const join = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const DOMAINS = [['ai', 'AI'], ['applications', 'Applications / Portfolio'], ['architecture', 'Architecture'], ['compliance', 'Compliance'], ['data', 'Data'], ['innovation', 'Innovation'], ['legal', 'Legal'], ['projectManagement', 'Project Management'], ['security', 'Security']].map(([id, label]) => ({ id, label }));
+  const D = Object.fromEntries(DOMAINS.map((d) => [d.id, d.label]));
+  const PEOPLE = { sam: ['Sam Ortiz', 'Submitter', 'Home', '#/'], dana: ['Dana Cho', 'Domain reviewer', 'Domain queue', '#/queue'], ada: ['Ada Park', 'Admin', 'Request types', '#/types/it'] };
+  const is = (q) => (a) => ['yes', 'unsure'].includes(a[q]);
+  const PARTS = { about: 'Your request', outcome: 'Outcome', services: 'IT services', design: 'Design and data', more: 'New work, AI and effort' };
+  const Q = [
+    ['title', 'about', 'Name of the request'], ['owner', 'about', 'Business owner'], ['problem', 'about', 'Business problem'],
+    ['who', 'outcome', 'Who benefits'], ['outcome', 'outcome', 'Expected outcome'], ['success', 'outcome', 'How you will know'], ['when', 'outcome', 'When it is needed'], ['else', 'outcome', 'Anything else'],
+    ['existing', 'services', 'Existing IT service', 1], ['hosted', 'services', 'Hosted by the University', 1, (a) => ['no', 'unsure'].includes(a.existing)], ['agreement', 'services', 'New or changed agreement', 1], ['scope', 'services', 'Outside existing service', 1, is('agreement')],
+    ['design', 'design', 'New solution or design', 1], ['nonpublic', 'design', 'Nonpublic data', 1], ['personal', 'design', 'Personal information', 1, is('nonpublic')], ['outside', 'design', 'Outside party', 1, (a) => is('nonpublic')(a) && is('personal')(a)], ['app', 'design', 'An application', 1],
+    ['usesAI', 'more', 'Artificial intelligence', 1], ['safety', 'more', 'Patient or staff safety', 1], ['effort', 'more', 'IT effort'],
+  ].map(([id, part, short, yn, show]) => ({ id, part, short, yn, show })); const Qs = Object.fromEntries(Q.map((q) => [q.id, q]));
+  const WORDS = { yes: 'Yes', no: 'No', unsure: 'Unsure', le80: '80 hours or less', gt80: 'More than 80 hours' };
+  const ASKED = { existing: 'Can this request be completed entirely through an existing, approved IT service without changing the service?', personal: 'Will it use patient health information or other personal information about people?' };
+  const say = (v) => WORDS[v] ?? v; const shown = (a) => Q.filter((q) => (a[q.id] ?? '') !== '' && (!q.show || q.show(a)));
+
+  /* The rules as published. Each is "any of these", each of those is "all of these". */
+  const yu = ['yes', 'unsure']; const nu = ['no', 'unsure'];
+  const RULES = {
+    ai: [[['usesAI', yu]]], applications: [[['app', yu]]], architecture: [[['design', yu]]], compliance: [[['existing', nu], ['hosted', yu]], [['personal', yu]], [['safety', yu]]], data: [[['nonpublic', yu]]], innovation: [],
+    legal: [[['agreement', yu], ['scope', yu]], [['personal', yu], ['outside', yu]], [['personal', yu], ['agreement', yu]], [['safety', yu]]], projectManagement: [[['effort', ['gt80', 'unsure']]]], security: [[['existing', nu]], [['personal', yu]]],
+  };
+  /** The rules on one set of answers. A hidden answer never routes. Gives each needed domain the answers that decided. */
+  function route(answers, rules = RULES) {
+    const a = Object.fromEntries(shown(answers).map((q) => [q.id, answers[q.id]])); const out = {};
+    for (const { id } of DOMAINS) { const met = rules[id].filter((all) => all.length && all.every(([q, ok]) => ok.includes(a[q]))); if (met.length) out[id] = [...new Set(met.map((all) => all.at(-1)[0]))]; }
+    if (Object.keys(out).filter((id) => id !== 'projectManagement').length >= 2) out.projectManagement ??= [];
+    return out;
+  }
+  const NO = { existing: 'yes', agreement: 'no', design: 'no', nonpublic: 'no', app: 'no', usesAI: 'no', safety: 'no', effort: 'le80' };
+  const REQS = [
+    { id: '0001', by: 'Sam Ortiz', sent: '2026-12-18', risk: 'High. It uses patient information and could affect safety.', a: { title: 'Medication robot for inpatient rooms', owner: 'Marcus Lee, Director of Pharmacy', problem: 'Nurses walk long distances to fetch medications, which takes time away from patients.', who: 'Inpatient nurses and the patients they care for.', outcome: 'Scheduled medications reach the room on time and nurses spend more time at the bedside.', success: 'Nurse walking time per shift falls by a quarter, and late medications fall to near zero.', when: 'Pilot on one unit by autumn', else: 'We want a robot that carries scheduled medications to inpatient rooms. The hospital would operate the robots, and we would buy them, not invent them.', existing: 'no', hosted: 'yes', agreement: 'unsure', scope: 'unsure', design: 'yes', nonpublic: 'yes', personal: 'yes', outside: 'no', app: 'yes', usesAI: 'yes', safety: 'yes', effort: 'unsure' } },
+    { id: '0002', by: 'Jamie Doe', sent: '2026-12-18', signed: { security: '2026-12-19' }, comment: 'The two systems are already inside our network, so no new access is needed.', a: { title: 'Lab results flow between two systems', owner: 'Priya Raman, Laboratory Services', problem: 'Staff copy lab results between two systems by hand, which is slow and sometimes wrong.', who: 'Lab staff and the clinicians who read the results.', outcome: 'Results appear in the second system within minutes with no copying.', success: 'Hand-copied results fall from about 200 a week to none.', when: 'Within six months', ...NO, existing: 'no', hosted: 'no', design: 'yes', app: 'yes' } },
+    { id: '0004', by: 'Sam Ortiz', sent: '2026-12-18', signed: { security: '2026-12-19', applications: '2026-12-19', projectManagement: '2026-12-20' }, over: 'Approved by EAC on December 22.', a: { title: 'Student portal feature with a scheduling integration', owner: 'Daniel Okafor, Student Services', problem: 'Students email back and forth to find an advising slot.', who: 'Students and advisors.', outcome: 'Students pick an open slot in the portal and it appears in the advisor calendar.', ...NO, existing: 'no', hosted: 'no', app: 'yes' } },
+    { id: '0006', by: 'Jamie Doe', sent: '2026-12-19', signed: { security: '2026-12-20', applications: '2026-12-20', projectManagement: '2026-12-21' }, body: 'EAC', moved: '2026-12-21', comment: 'Fine to proceed only if the page uses the university sign-in.', a: { title: 'Equipment loan booking page for the simulation lab', owner: 'Hannah Berg, Learning and Simulation', problem: 'Loan requests arrive by email, so the coordinator cannot tell what is free and double bookings happen.', who: 'Lab students and the lab coordinator.', outcome: 'Students see what is free and book it without an email.', ...NO, existing: 'no', hosted: 'no', app: 'yes' } },
+    { id: '0007', by: 'Sam Ortiz', sent: '2026-12-19', signed: { security: '2026-12-20', architecture: '2026-12-20', projectManagement: '2026-12-21' }, body: 'EAC', moved: '2026-12-21', comment: 'The screens go on their own network segment and show only room bookings, nothing else.', a: { title: 'Room booking screens outside conference rooms', owner: 'Daniel Okafor, Student Services', problem: 'People walk to a conference room only to find it taken, and the meeting starts late.', who: 'Staff who hold meetings and the team that looks after the building.', outcome: 'The screen by each door shows the day’s bookings, and people go straight to a free room.', ...NO, existing: 'no', hosted: 'no', design: 'yes' } },
+    { id: '0009', by: 'Jamie Doe', sent: '2026-12-21', signed: { data: '2026-12-22' }, risk: 'Medium. A vendor would host it, and it reads past booking times.', a: { title: 'Late booking forecast for the clinics', owner: 'Maria Gomez, Clinic Operations', problem: 'Clinics cannot tell which bookings will run late, so waiting rooms fill up in the afternoon.', who: 'Clinic schedulers and the patients in the waiting room.', outcome: 'Schedulers see which bookings may run late and can move the next ones.', success: 'Afternoon waiting time falls by a third.', when: 'Within a year', else: 'The tool is software that learns from past clinic booking times. The vendor will host it and wants us to accept their terms of use before we pilot it.', ...NO, existing: 'no', hosted: 'no', nonpublic: 'yes', personal: 'no', usesAI: 'yes' } },
+    { id: '0011', by: 'Sam Ortiz', draft: true, risk: 'Low. The printers stand at the clinic entrance, and no nonpublic data is used in a new way.', a: { title: 'Visitor badge printers for clinic check-in', owner: 'Maria Gomez, Clinic Operations', problem: 'Visitors wait in line at the front desk to get a badge, and the desk falls behind at shift change. On busy mornings the line reaches the entrance, and people miss the start of their appointment.', who: 'Visitors and front desk staff in our clinics. Unit staff too, because a badge shows who is a visitor that day.', outcome: 'Visitors get a badge in under a minute without help from the desk, and the desk has time for people who need help.', success: 'Average check-in time falls from five minutes to one. Nobody waits more than two minutes at shift change.', when: 'By the end of March', else: 'Visitors wait at the front desk for a paper badge. We would like self-service badge printers at the clinic entrance. Two clinics would start, and the others would follow after the summer. The front desk stays open for anyone who prefers a person. We looked at printers in other hospitals. A simple one is enough: it prints a paper badge that is good for one day, and nobody has to hand it back. Patients do not need a badge, so this is for visitors only. More visitors come in spring, so we would like the first two clinics ready before then.', ...NO, existing: 'no', hosted: 'yes', design: 'yes', app: 'yes' } },
+  ];
+  /** Sixteen past requests, by the answers that matter to the rule on the admin page. */
+  const PAST = [...REQS.filter((r) => !r.draft).map((r) => r.a), NO, { ...NO, nonpublic: 'yes', personal: 'no', usesAI: 'yes' }, { ...NO, nonpublic: 'yes', personal: 'no', app: 'yes' }, NO, { ...NO, existing: 'no', hosted: 'yes', design: 'yes', app: 'yes' }, { ...NO, existing: 'no', hosted: 'yes', design: 'yes', safety: 'yes' }, { ...NO, design: 'yes', nonpublic: 'yes', personal: 'yes', outside: 'yes', app: 'yes' }, { ...NO, nonpublic: 'yes', personal: 'yes', outside: 'no', usesAI: 'yes' }, { ...NO, existing: 'no', hosted: 'no', app: 'yes' }, { ...NO, existing: 'no', hosted: 'no' }];
+
+  /* =====================================================================================================
+     3. Small helpers
+     ===================================================================================================== */
+  const $ = (id) => document.getElementById(id); const main = () => $('main');
+  const two = matchMedia('(min-width: 1024px) and (min-height: 600px)'); const phone = matchMedia('(max-width: 719px)');
+  /** h('p.small.muted', { id: 'x' }, 'text', node, [more]) */
+  function h(what, props, ...kids) {
+    if (props === null || typeof props !== 'object' || props instanceof Node || Array.isArray(props)) { kids.unshift(props); props = {}; }
+    const [tag, ...cls] = what.split('.'); const n = document.createElement(tag); if (cls.length) n.className = cls.join(' ');
+    for (const [k, v] of Object.entries(props)) { if (v === undefined || v === false || v === null) continue; if (k === 'class') n.className = `${n.className} ${v}`.trim(); else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (k === 'value' || k === 'checked') n[k] = v; else n.setAttribute(k, v === true ? '' : v); }
+    n.append(...kids.flat(3).filter((k) => k !== null && k !== undefined && k !== false && k !== '')); return n;
+  }
+  function svg(w, box, ...shapes) {
+    const NS = 'http://www.w3.org/2000/svg'; const s = document.createElementNS(NS, 'svg'); const [, , bw, bh] = box.split(' ').map(Number);
+    for (const [k, v] of Object.entries({ width: w, height: (w * bh) / bw, viewBox: box, 'aria-hidden': 'true', class: 'shape' })) s.setAttribute(k, v);
+    for (const [name, a] of shapes) { const e = document.createElementNS(NS, name); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); s.append(e); } return s;
+  }
+  const stroke = (d, w = 1.5, c = 'currentColor') => ['path', { d, fill: 'none', stroke: c, 'stroke-width': w }];
+  const chevron = () => svg(12, '0 0 12 12', stroke('M4 2l4 4-4 4')); const down = () => svg(10, '0 0 10 10', stroke('M1.5 3.5L5 7l3.5-3.5'));
+  const disc = () => svg(14, '0 0 14 14', ['circle', { cx: 7, cy: 7, r: 7, fill: '#3E7F22' }]); const check = () => svg(14, '0 0 14 14', stroke('M3.8 7.2l2.2 2.2 4.2-4.6', 1.6, '#FFFFFF'));
+  const waiting = () => svg(14, '0 0 14 14', ['circle', { cx: 7, cy: 7, r: 6, fill: '#FFFFFF', stroke: '#5A6872', 'stroke-width': 1.5 }]);
+  /** The signed shape, with its tick on a cover of its own so that it can be drawn. */
+  const signedShape = () => h('span.tick', { 'aria-hidden': 'true' }, disc(), h('span.wipe', check()));
+  const btn = (label, cls, on, more = {}) => h('button.btn', { type: 'button', class: cls, onclick: on, ...more }, label);
+  const aloud = (text) => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = text; }, 40); };
+  const focusOn = (el) => el?.focus({ preventScroll: false });
+
+  let S; const fresh = () => ({ reqs: structuredClone(REQS), folds: {}, edit: null, note: null, pick: null, work: {}, moved: null, hosted: ['no'], asked: null });
+  const find = (id) => S.reqs.find((r) => r.id === id); const ref = (r) => `ITR-2026-${r.id}`;
+  const domainsOf = (r) => DOMAINS.filter((d) => route(r.a)[d.id]); const signedOf = (r) => domainsOf(r).filter((d) => r.signed?.[d.id]); const openOf = (r) => domainsOf(r).filter((d) => !r.signed?.[d.id]);
+  const signedWords = (r) => { const n = domainsOf(r).length; const k = signedOf(r).length; return k === 0 ? 'none signed off yet' : k === n ? 'all signed off' : `${k} signed off`; };
+  function awaited(r) { if (r.body) return `Waiting for ${r.body}, ${age(r.moved)}.`; const o = openOf(r); return `Waiting for ${o.length > 2 ? `${o[0].label} and ${o.length - 1} others` : join(o.map((d) => d.label))}, ${age(r.sent)}.`; }
+  /** The one name that can travel. Only one element per page carries it. */
+  const nameIn = (r) => h('span.name', { 'data-title': r.id }, r.a.title);
+  /** One part per IT domain: full is signed off, empty is waiting. */
+  function progress(r) {
+    const n = domainsOf(r).length; const k = signedOf(r).length; const w = n * 15 - 3; const parts = [];
+    for (let i = 0; i < n; i++) { const x = i * 15; parts.push(['rect', { x: x + 0.65, y: 0.65, width: 10.7, height: 6.7, rx: 1.6, fill: '#FFFFFF', stroke: '#5A6872', 'stroke-width': 1.3 }]); if (i < k) parts.push(['rect', { x, y: 0, width: 12, height: 8, rx: 2, fill: '#3E7F22', class: 'fill' }]); }
+    return h('span.progress', svg(w, `0 0 ${w} 8`, ...parts), h('span.sr', `${plural(n, 'IT domain')}, ${signedWords(r)}`));
+  }
+
+  /* ---------- Moment 7: a fold, or a step that opens in place ---------- */
+  function fold(key, title, body) {
+    const open = Boolean(S.folds[key]); const box = h('div', { id: `f-${key}`, hidden: !open }, h('div.fold-in', body));
+    const b = h('button.fold', { type: 'button', 'aria-expanded': String(open), 'aria-controls': `f-${key}`, 'data-k': `fold-${key}`, onclick: () => {
+      const now = (S.folds[key] = !S.folds[key]); const from = box.hidden ? 0 : box.offsetHeight; const ms = now ? T.open : T.close; told(now ? 'fold' : 'shut');
+      b.setAttribute('aria-expanded', String(now)); move(b.firstElementChild, [{ transform: `rotate(${now ? 0 : 90}deg)` }, { transform: `rotate(${now ? 90 : 0}deg)` }], ms);
+      if (now) { box.hidden = false; grow(box, from, box.scrollHeight, ms); } else grow(box, from, 0, ms, () => { if (!S.folds[key]) box.hidden = true; });
+    } }, chevron(), title);
+    return h('div', b, box);
+  }
+
+  /* =====================================================================================================
+     4. Sam: home, check and send, sent, one request
+     ===================================================================================================== */
+  function whereLine(r) { const n = domainsOf(r).length; return r.over ? [r.over, ''] : r.body ? [`With governance (${r.body}), ${age(r.moved)}.`, 'Next, you read the decision here.'] : [`With ${plural(n, 'IT domain')}, ${signedWords(r)}.`, 'Next, a governance body decides.']; }
+  function home() {
+    const mine = S.reqs.filter((r) => r.by === 'Sam Ortiz'); const need = mine.filter((r) => r.draft); const rest = mine.filter((r) => !r.draft).sort((a, b) => Date.parse(b.sent) - Date.parse(a.sent));
+    return h('div.page.stack.wide.narrow', h('div', h('h1', { tabindex: '-1' }, 'Your requests'), h('p.muted', need.length ? '1 needs you' : 'Nothing needs you')),
+      need.map((r) => h('div.journey', h('div', h('p.t', r.a.title), h('p.s', 'Draft, ready to send')), h('a.btn.primary', { href: '#/check' }, 'Check and send'))),
+      h('section', { 'aria-labelledby': 'way' }, h('h2', { id: 'way' }, 'On its way'), h('ul', rest.map((r) => h('li.journey', h('div', h('a.t.name', { href: `#/r/${r.id}`, 'data-title': r.id, 'data-k': `go-${r.id}` }, r.a.title), h('p.s.num', whereLine(r)[0])), progress(r))))));
+  }
+
+  /** The picture of who has it. Drawn once, when it was just sent; still every other time. */
+  function fan(r, first) {
+    const from = h('div.fan-from', first ? h('p.t.strong', r.a.title) : null, h('p.s.num', `${ref(r)}, sent ${when(r.sent)}`)); const lines = h('div.fan-lines', { 'aria-hidden': 'true' });
+    const to = h('ul.fan-to', { 'aria-label': first ? `Sent to ${plural(domainsOf(r).length, 'IT domain')}` : 'IT domains' }, domainsOf(r).map((d) => h('li', r.signed?.[d.id] ? signedShape() : waiting(), h('span', d.label), first ? null : h('span.s', r.signed?.[d.id] ? `Signed off ${when(r.signed[d.id])}` : `Asked ${age(r.sent) === 'today' ? 'today' : `${age(r.sent)} ago`}`))));
+    const box = h('div.fan', { class: first ? 'first' : '' }, from, lines, to);
+    let size = '';                                                         /* drawn again only when the size changes, or the drawing would be cut short */
+    const draw = () => {
+      const now = `${box.offsetWidth}x${box.offsetHeight}`; if (now === size) return; size = now;
+      const narrow = phone.matches; if (narrow) { lines.style.top = `${from.offsetHeight}px`; lines.style.height = `${box.offsetHeight - from.offsetHeight}px`; } else lines.removeAttribute('style');
+      const b = lines.getBoundingClientRect(); if (!b.width) return; const mid = b.height / 2;
+      lines.replaceChildren(...[...to.children].map((li, i) => {
+        const y = Math.round(li.getBoundingClientRect().top + li.offsetHeight / 2 - b.top) + 0.5; const w = b.width; const p = svg(w, `0 0 ${w} ${b.height}`, ['path', { d: narrow ? `M8 0V${y - 8}Q8 ${y} 16 ${y}H${w}` : `M0 ${mid}C${w * 0.5} ${mid} ${w * 0.45} ${y} ${w - 10} ${y}`, class: r.signed?.[domainsOf(r)[i].id] ? 'signed' : '' }]);
+        return h('div.wipe', h('div', p));
+      }));
+    };
+    new ResizeObserver(draw).observe(box);
+    if (first && !S.drawn) later(() => { S.drawn = true; told('sent'); draw(); const all = [...lines.children]; const step = all.length > 1 ? 160 / (all.length - 1) : 0; all.forEach((c, i) => uncover(c, all.length > 1 ? T.send - 160 : T.send, i * step, phone.matches ? 'Y' : 'X')); });
+    return box;
+  }
+  function sent(r) {
+    return h('div.page.stack.wide', h('h1', { tabindex: '-1' }, 'Your request was sent'), fan(r, true),
+      h('p.text', 'We do not send email. A question or the decision appears under “Your requests”.'), h('div.do', h('a.btn', { href: `#/r/${r.id}` }, 'See this request'), h('a.btn.quiet', { href: '#/' }, 'Your requests')));
+  }
+  function request(r) {
+    const [now, next] = whereLine(r); const list = shown(r.a).filter((q) => q.id !== 'title');
+    return h('div.page.stack.wide', h('div', h('a.crumb', { href: '#/' }, '‹ Your requests'), h('h1', { tabindex: '-1', 'data-heading': r.id }, nameIn(r)), h('p.muted', `${now} ${next}`)), fan(r, false), fold(`mine-${r.id}`, `Your answers (${list.length})`, answers(r, list)));
+  }
+  function answers(r, list) {
+    return h('div.answers', Object.keys(PARTS).map((p) => list.filter((q) => q.part === p)).filter((g) => g.length).map((g) => h('dl.answer-group', g.map((q) => h('div', { class: q.yn || q.id === 'effort' ? 'yn' : 'long', id: `a-${q.id}` }, h('dt', q.short), h('dd', h('span.ev', say(r.a[q.id]))))))));
+  }
+
+  /* ---------- Check and send. Moment 5: an answer brings in or drops an IT domain ---------- */
+  function checkPage(r) {
+    const to = route(r.a); const ids = DOMAINS.filter((d) => to[d.id]); const used = new Set(Object.values(to).flat());
+    /* The answer is the button that changes it. The choice opens under it, and the note takes the same place. */
+    const answer = (q, key) => h('button.now', { type: 'button', 'data-k': `ch-${key}`, 'aria-expanded': String(S.edit === key), 'aria-label': `${Qs[q].short}: ${say(r.a[q])}. Change it`, onclick: () => { const was = S.edit; S.edit = was === key ? null : key; S.note = null; S.fresh = S.edit ? key : null; paint(); told(S.edit ? 'fold' : 'shut'); } }, say(r.a[q]), down());
+    const under = (q, key) => {
+      if (S.edit === key) return h('div.change', { 'data-change': key }, h('div.do', { role: 'group', 'aria-label': Qs[q].short }, ['yes', 'no', 'unsure'].map((v) => btn(WORDS[v], '', () => choose(r, q, v, key), { 'aria-pressed': String(r.a[q] === v), 'data-k': `v-${v}` }))));
+      if (S.note?.key === key) return h('div.change', h('p', { tabindex: '-1', id: 'note' }, S.note.dropped ? `${Qs[q].short}: ${say(r.a[q])}. ${S.note.words} ` : `${S.note.words} `, h('button.link', { type: 'button', onclick: () => { r.a[q] = S.note.old; const k = S.note.key; S.note = null; relist(() => paint(), true); focusOn(document.querySelector(`[data-k="ch-${k}"]`)); aloud('Undone.'); } }, 'Undo')));
+      return null;
+    };
+    const lines = []; const noteOn = S.note?.dropped;
+    for (const d of DOMAINS) {
+      if (to[d.id]) lines.push(h('li', { 'data-line': d.id }, h('div.dom', h('span', d.label), h('ul.whys', to[d.id].map((q) => { const key = `${d.id}-${q}`; return h('li', { 'data-line': key }, h('p', `${Qs[q].short}: `, answer(q, key)), under(q, key)); }), to[d.id].length ? null : h('li.muted', `Because of the ${ids.length - 1} others`)))));
+      else if (noteOn === d.id) lines.push(h('li', { 'data-line': 'note' }, h('div.dom', h('span'), under(S.note.key.split('-')[1], S.note.key))));
+    }
+    const others = shown(r.a).filter((q) => (!used.has(q.id) || S.note?.key === `mine-${q.id}`) && !(noteOn && S.note.key.endsWith(`-${q.id}`)));
+    const mine = h('div.mine', Object.entries(PARTS).map(([p, label]) => [label, others.filter((q) => q.part === p)]).filter(([, g]) => g.length).map(([label, g]) => h('div.group', h('h3', label), h('dl', g.map((q) => h('div.pair', { class: q.yn ? '' : 'long' }, h('dt', q.short), h('dd', q.yn ? answer(q.id, `mine-${q.id}`) : say(r.a[q.id]), q.yn ? under(q.id, `mine-${q.id}`) : null)))))));
+    const rest = DOMAINS.filter((d) => !to[d.id]);
+    return h('div.has-foot', h('div.page.stack.mid', h('div', h('h1', { tabindex: '-1' }, 'Check and send'), h('p.muted', `It goes to ${plural(ids.length, 'IT domain')}`)),
+      h('div.check', h('section.stack', { 'aria-labelledby': 'why' }, h('h2', { id: 'why' }, 'Who reviews it, and why'), h('ul.lines', { id: 'lines' }, lines), rest.length ? fold('rest', `${rest.length} not needed`, h('p', join(rest.map((d) => d.label)))) : null),
+        phone.matches ? fold('all', 'Your other answers', mine) : h('section', { 'aria-labelledby': 'all' }, h('h2', { id: 'all', style: 'padding-bottom:8px' }, 'Your other answers'), mine))),
+      h('div.foot', h('div.foot-in.stack', h('p', 'They all start today. After sending you can read it, but not change it.'), h('div.do', btn(`Send to ${plural(ids.length, 'IT domain')}`, 'primary', () => send(r), { 'data-k': 'send' }), h('a.btn.quiet', { href: '#/' }, 'Finish later')))));
+  }
+  function choose(r, q, v, key) {
+    const old = r.a[q]; const before = route(r.a); r.a[q] = v; const now = route(r.a); const came = Object.keys(now).filter((d) => !before[d]); const gone = Object.keys(before).filter((d) => !now[d]);
+    const words = [came.length ? `Now also ${join(came.map((d) => D[d]))}.` : '', gone.length ? `No longer ${join(gone.map((d) => D[d]))}.` : ''].filter(Boolean).join(' ') || 'It goes to the same IT domains.';
+    S.edit = null; S.note = v === old ? null : { key, old, words, dropped: gone.find((d) => key.startsWith(`${d}-`)) };
+    relist(() => paint()); if (v === old) told('shut'); focusOn($('note') ?? document.querySelector(`[data-k="ch-${key}"]`)); if (v !== old) aloud(words);
+  }
+  /** Compares the list before and after: a new line opens, a line that left closes. */
+  function relist(change) {
+    const line = () => new Map([...document.querySelectorAll('[data-line]')].map((li) => [li.dataset.line, li])); const before = line(); const spots = [...before.keys()]; change(); const after = line();
+    const outer = (k) => (k.includes('-') ? k.split('-')[0] : null); /* a reason inside a domain that came or left moves with it */
+    const came = [...after].filter(([k]) => k !== 'note' && !before.has(k) && (!outer(k) || before.has(outer(k)))); const gone = [...before].filter(([k]) => k !== 'note' && !after.has(k) && (!outer(k) || after.has(outer(k)))); told(came.length ? 'line' : gone.length ? 'drop' : 'shut');
+    if (off) return;
+    for (const [, li] of came) grow(li, 0, li.offsetHeight, T.line);
+    for (const [k, li] of gone) { const ghost = li.cloneNode(true); ghost.removeAttribute('data-line'); ghost.inert = true; ghost.setAttribute('aria-hidden', 'true'); for (const x of ghost.querySelectorAll('.change')) x.remove(); const prev = spots.slice(0, spots.indexOf(k)).reverse().find((p) => after.has(p) && outer(p) === outer(k)); if (prev) after.get(prev).after(ghost); else if (outer(k)) after.get(outer(k)).querySelector('.whys').prepend(ghost); else $('lines').prepend(ghost); grow(ghost, ghost.offsetHeight, 0, T.line, () => ghost.remove()); }
+  }
+  function send(r) { r.draft = false; r.sent = NOW; r.signed = {}; S.edit = S.note = null; S.pick = r.id; S.drawn = false; go(`#/r/${r.id}/sent`); aloud(`Sent to ${plural(domainsOf(r).length, 'IT domain')}.`); }
+
+  /* =====================================================================================================
+     5. Dana: the queue and the review
+     ===================================================================================================== */
+  function queue(asLeft) {
+    const all = S.reqs.filter((r) => !r.draft && !r.over && route(r.a).security).sort((a, b) => Date.parse(a.sent) - Date.parse(b.sent) || (a.id < b.id ? -1 : 1));
+    const needs = (r) => !r.signed?.security || r.id === asLeft; const need = all.filter(needs); const rest = all.filter((r) => !needs(r)); const picked = all.find((r) => r.id === S.pick) ?? need[0] ?? rest[0];
+    const pick = (r) => { if (S.pick !== r.id) { S.pick = r.id; paint(); } }; const to = (r) => `#/r/${r.id}/security`; const why = (r) => (needs(r) ? `Asked ${age(r.sent) === 'today' ? 'today' : `${age(r.sent)} ago`}.` : awaited(r));
+    const inside = (r) => [h('span.t.name', { 'data-title': r.id }, r.a.title), h('span.s.num', why(r))];
+    const row = (r) => h('li.row', { class: two.matches && r === picked ? 'on' : '', 'data-row': r.id, onclick: (e) => { if (!e.target.closest('a,button')) { if (two.matches) pick(r); else go(to(r)); } } },
+      two.matches ? h('button.pick', { type: 'button', 'data-k': `pick-${r.id}`, 'aria-pressed': String(r === picked), onclick: () => pick(r), onfocus: () => pick(r), ondblclick: () => go(to(r)), onkeydown: (e) => keys(e, r) }, inside(r)) : h('a.pick', { href: to(r), 'data-k': `pick-${r.id}` }, inside(r)),
+      progress(r), two.matches ? h('a.open', { href: to(r), 'aria-label': `Open: ${r.a.title}` }, chevron()) : null);
+    const keys = (e, r) => { if (e.key === 'Enter') { e.preventDefault(); go(to(r)); } if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const list = [...document.querySelectorAll('.pick')]; list[list.indexOf(e.currentTarget) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus(); } };
+    const group = (title, list, none) => h('section', { 'aria-label': title }, h('h2', { 'data-row': title }, title), list.length ? h('ul', list.map(row)) : h('p.muted', { style: 'padding:0 12px' }, none));
+    const head = h('div.title', h('h1', { tabindex: '-1' }, 'Security review queue'), h('p.muted.num', `${need.length} ${need.length === 1 ? 'needs' : 'need'} you, ${rest.length} ${rest.length === 1 ? 'waits' : 'wait'} for others`));
+    const board = h('div.rows', group('Needs you', need, 'Nothing needs you right now.'), group('Waiting on others', rest, 'Nobody else is holding a request.'));
+    if (!two.matches) return h('div', head, h('div.page', { style: 'padding-top:0' }, board));
+    const p = picked; const fact = (dt, dd) => h('div', h('dt.small.muted', dt), h('dd.text', dd));
+    return [head, desk(0.6, board, [h('div', h('h2', p.a.title), h('p.small.muted.num', `${ref(p)}, ${p.by}, ${when(p.sent)}`)), h('dl.stack.mid', fact('Asked because of', route(p.a).security.map((q) => `${Qs[q].short}: ${say(p.a[q])}`).join(', ')), fact('Business problem', p.a.problem), fact('Expected outcome', p.a.outcome))],
+      h('div.do', needs(p) ? h('a.btn.primary', { href: to(p), 'data-k': 'review' }, 'Review') : h('a.btn', { href: to(p), 'data-k': 'review' }, 'Open')), ['Requests', 'Preview'], 'left')];
+  }
+  function desk(split, left, right, dock, labels, white = 'right') {
+    const pane = (kids, side, foot, label) => h('section.pane', { class: side === white ? 'white' : '', 'aria-label': label }, h('div.pane-body', { id: `pane-${side}`, ...(two.matches ? { tabindex: '0', role: 'group', 'aria-label': label } : {}) }, h('div.pane-in.stack.wide', kids)), foot ? h('div.dock', { id: 'dock' }, h('div.pane-in', foot)) : null);
+    return h('div.desk', { style: `--split:${split}` }, pane(left, 'left', null, labels[0]), pane(right, 'right', dock, labels[1]));
+  }
+
+  /* ---------- Moment 4: a reason opens the words it rests on ---------- */
+  function claim(r, q) {
+    const b = h('button.link.claim', { type: 'button', 'data-k': `claim-${q}`, 'aria-pressed': two.matches ? 'false' : undefined, 'aria-expanded': two.matches ? undefined : 'false', onclick: () => {
+      const mark = (el) => move(el, [{ backgroundColor: 'transparent' }, { backgroundColor: '#FFF0C2' }], T.reason);
+      if (!two.matches) {                                                  /* one column: the words open under the reason */
+        const open = b.nextElementSibling; if (open) { b.setAttribute('aria-expanded', 'false'); told('shut'); grow(open, open.offsetHeight, 0, T.close, () => open.remove()); return; }
+        const words = h('div.words', h('p.small.muted', ASKED[q]), h('mark.ev.on', say(r.a[q]))); b.after(words); b.setAttribute('aria-expanded', 'true'); told('fold'); grow(words, 0, words.offsetHeight, T.open); return;
+      }
+      const was = b.getAttribute('aria-pressed') === 'true'; for (const x of document.querySelectorAll('.claim')) x.setAttribute('aria-pressed', 'false'); for (const x of document.querySelectorAll('#pane-left .ev.on')) { x.classList.remove('on'); x.removeAttribute('role'); }
+      if (was) { told('unmark'); return; }
+      b.setAttribute('aria-pressed', 'true'); const row = $(`a-${q}`); const word = row.querySelector('.ev'); word.classList.add('on'); word.setAttribute('role', 'mark');
+      const box = $('pane-left'); const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top; const inView = top >= 8 && top + row.offsetHeight <= box.clientHeight - 8;
+      if (!inView) { const from = box.scrollTop; box.scrollTop = from + top - (box.clientHeight - row.offsetHeight) / 2; move(box.firstElementChild, [{ transform: `translateY(${box.scrollTop - from}px)` }, { transform: 'translateY(0)' }], T.reason); }
+      mark(word); told(inView ? 'marked' : 'reason'); aloud(`Marked in the request: ${Qs[q].short}, ${say(r.a[q])}.`);
+    } }, `${Qs[q].short}: ${say(r.a[q])}`);
+    return h('li', b);
+  }
+  TOLD.unmark = [4, '0 ms', 'The mark goes away at once.', 'What changed', 'The mark goes away.'];
+
+  function review(r) {
+    const W = (S.work[r.id] ??= { text: '', draft: null, comment: '', not: null }); const done = r.signed?.security; const list = shown(r.a).filter((q) => q.id !== 'title'); const others = domainsOf(r).filter((d) => d.id !== 'security');
+    const head = h('div.title', h('a.crumb', { href: '#/queue' }, '‹ Security review queue'), h('h1', { tabindex: '-1', 'data-heading': r.id }, h('span.no.num', ref(r)), nameIn(r)), h('p.muted', { id: 'due' }, done ? awaited(r) : 'The Security review is due'));
+    const left = two.matches ? h('div', h('h2', { style: 'padding-bottom:10px' }, 'The request'), answers(r, list)) : fold(`req-${r.id}`, 'The request', answers(r, list));
+    const why = h('section.stack', { 'aria-labelledby': 'asked' }, h('h2', { id: 'asked' }, 'Why Security was asked'), h('ul', route(r.a).security.map((q) => claim(r, q))), h('div', { id: 'not' }));
+    const need = done && !W.text ? null : h('section.stack', { 'aria-labelledby': 'need', id: 'needs' }, h('h2', { id: 'need' }, 'What Security needs'), done ? h('div.stack', { style: 'gap:4px' }, h('p', RISK), h('p.text', W.text), W.byAI ? h('p.small.muted', 'Drafted by AI, checked by you') : null) : answerBox(r, W));
+    const peers = fold(`peers-${r.id}`, `${others.length} other IT domains, ${others.filter((d) => r.signed?.[d.id]).length || 'none'} signed off`, h('ul.names', others.map((d) => h('li', r.signed?.[d.id] ? signedShape() : waiting(), d.label, h('span.s', r.signed?.[d.id] ? `Signed off ${when(r.signed[d.id])}` : 'Waiting')))));
+    later(() => { if (!done) notFor(r, W); });
+    return [head, desk(0.4, left, [why, need, peers], signBox(r, W), ['The request', 'Your review'])];
+  }
+
+  /* ---------- Moments 7 and 8: "not for Security" is a step that opens in place, and its note takes that place ---------- */
+  function notFor(r, W, how) {
+    const box = $('not'); const from = how ? box.offsetHeight : 0; let kid; const focus = how && ((el) => focusOn(el));
+    if (W.not === null) kid = btn('Not for Security?', 'quiet.pull', () => { W.not = { text: '' }; notFor(r, W, 'fold'); }, { 'data-k': 'not' });
+    else if (!W.not.done) kid = h('div.stack', h('div.field', h('label', { for: 'not-why' }, 'Why is it not for Security?'), h('textarea', { id: 'not-why', rows: 2, value: W.not.text, oninput: (e) => { W.not.text = e.target.value; $('not-do').setAttribute('aria-disabled', String(!W.not.text.trim())); } })),
+      h('div.do', btn('Tell the coordinator', '', () => { if (!W.not.text.trim()) return; W.not.done = true; notFor(r, W, 'done'); sync(r, W); aloud('The coordinator was told.'); }, { id: 'not-do', 'aria-disabled': String(!W.not.text.trim()) }), btn('Cancel', 'quiet', () => { W.not = null; notFor(r, W, 'shut'); })));
+    else kid = h('p.do', { id: 'not-note', tabindex: '-1' }, signedShape(), h('span', 'The coordinator was told.'), h('button.link', { type: 'button', onclick: () => { W.not = null; notFor(r, W, 'shut'); sync(r, W); aloud('Undone.'); } }, 'Undo'));
+    kid.className = kid.className.replace('.', ' '); box.replaceChildren(kid); if (!how) return;
+    told(how); const to = box.offsetHeight; for (const a of box.getAnimations()) a.cancel(); move(box, [{ height: `${from}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }], how === 'shut' ? T.close : T.open); move(kid, [{ opacity: 0 }, { opacity: 1 }], how === 'shut' ? T.close : T.open);
+    focus(how === 'fold' ? $('not-why') : how === 'done' ? $('not-note') : kid);
+  }
+
+  /* ---------- Moments 6, 9 and 10: AI reads, a person keeps the draft, the answer is saved ---------- */
+  const RISK = 'What is the anticipated security risk classification?'; let saving = 0; let reading = 0;
+  function answerBox(r, W) {
+    return h('div.stack', h('div.edged', { id: 'edge' }, h('i.dots'), h('i.solid'), h('div.field', h('label', { for: 'risk' }, RISK), h('textarea', { id: 'risk', rows: 2, 'data-k': 'risk', value: W.text, 'aria-describedby': 'risk-note', oninput: (e) => { W.text = e.target.value; if (W.draft === 'here') W.draft = 'kept'; sync(r, W); clearTimeout(saving); saving = setTimeout(() => save(true), 600); } })),
+      h('p.small.muted', { id: 'risk-note', style: 'padding-top:4px' }, 'Only staff can read this. Do not enter patient details.')), h('div.line.between.under', h('div', { id: 'ai' }), h('span.line.small.muted', { id: 'saved' })));
+  }
+  function save(own) {
+    const s = $('saved'); if (!s) return; s.textContent = 'Saving…'; clearTimeout(saving);
+    saving = setTimeout(() => { const x = $('saved'); if (!x) return; const t = signedShape(); x.replaceChildren(t, 'Saved'); move(t, [{ opacity: 0 }, { opacity: 1 }], T.saved); if (own) told('saved'); }, 500);
+  }
+  function sync(r, W) {
+    const edge = $('edge'); if (edge) { edge.classList.toggle('ai', W.draft === 'here'); edge.classList.toggle('kept', W.draft === 'kept' && W.byAI); }
+    const box = $('ai'); const mode = W.draft === 'here' ? 'here' : W.draft === 'reading' ? 'reading' : W.byAI ? 'kept' : W.text ? 'own' : 'none';
+    if (box && box.dataset.mode !== mode) {
+      box.dataset.mode = mode;
+      box.replaceChildren(...[{
+        none: () => btn('Draft with AI', 'quiet pull', () => read(r, W), { 'data-k': 'draft' }), own: () => h('span'),
+        reading: () => { const bar = h('i'); later(() => move(bar, [{ transform: 'translateX(-72px)' }, { transform: 'translateX(220px)' }], T.read / 5, { easing: MOVE, times: 5, real: true })); return h('div.reading', { id: 'reading', tabindex: '-1' }, h('p.muted', 'AI is reading the request…'), h('span', bar)); },
+        here: () => h('div.do', h('span.muted', 'AI draft, not checked'), btn('Keep it', '', () => { W.draft = 'kept'; W.byAI = true; sync(r, W); move(edge.querySelector('.dots'), [{ opacity: 1, borderLeftColor: '#7E8B93' }, { opacity: 0, borderLeftColor: '#7E8B93' }], T.keep); move(edge.querySelector('.solid'), [{ opacity: 0 }, { opacity: 1 }], T.keep); told('keep'); save(false); focusOn($('ai-kept')); aloud('You checked the draft. Saved.'); }, { 'data-k': 'keep' }), btn('Dismiss', 'quiet', () => { W.draft = null; W.text = $('risk').value = ''; sync(r, W); focusOn(document.querySelector('[data-k="draft"]')); })),
+        kept: () => h('p.muted', { id: 'ai-kept', tabindex: '-1' }, 'Drafted by AI, checked by you'),
+      }[mode]()]); flushLater();
+    }
+    const b = $('sign'); if (!b) return; const stop = W.not?.done ? 'You said it is not for Security.' : W.draft === 'here' ? 'First, keep or change the AI draft.' : !W.text.trim() || W.draft === 'reading' ? 'First, answer the security question.' : '';
+    b.setAttribute('aria-disabled', String(Boolean(stop))); b.classList.toggle('primary', !stop); $('hold').textContent = stop;
+  }
+  function read(r, W) {
+    W.draft = 'reading'; sync(r, W); focusOn($('reading')); told('read'); aloud('AI is reading the request.'); clearTimeout(reading);
+    reading = setTimeout(() => { if (W.draft !== 'reading') return; W.draft = 'here'; W.text = r.risk; const box = $('risk'); if (!box) return; const here = document.activeElement?.id === 'reading'; box.value = r.risk; sync(r, W); if (here) focusOn(document.querySelector('[data-k="keep"]')); aloud('A draft is ready. It is not checked.'); }, slow ? 7000 : 2600);
+  }
+
+  /* ---------- Moment 3: the sign-off ---------- */
+  function signBox(r, W) {
+    const n = domainsOf(r).length; const bar = h('p.line.num', { id: 'bar' }, progress(r), h('span', { 'aria-hidden': 'true' }, `${signedOf(r).length} of ${n} signed off`));
+    if (r.signed?.security) return h('div.stack', { id: 'signbox' }, bar, r.comment ? h('p', `“${r.comment}”`) : null, h('div.do', signedNote(r), W.just ? h('a.btn.primary', { href: '#/queue', 'data-k': 'back' }, 'Back to the queue') : null));
+    later(() => sync(r, W));
+    return h('div.stack', { id: 'signbox' }, bar, h('div.field', h('label', { for: 'comment' }, `Comment for ${r.by} (optional)`), h('textarea', { id: 'comment', rows: 1, value: W.comment, oninput: (e) => { W.comment = e.target.value; } })),
+      h('div.do', btn('Sign off for Security', '', () => sign(r, W), { id: 'sign', 'data-k': 'sign', 'aria-describedby': 'hold' }), h('span.muted', { id: 'hold' })));
+  }
+  const signedNote = (r) => h('p.line', { id: 'signed', tabindex: '-1' }, signedShape(), h('span', `Signed off for Security, ${r.signed.security === NOW ? 'by you, today' : `by Dana Cho, ${when(r.signed.security)}`}`));
+  function sign(r, W) {
+    if ($('sign').getAttribute('aria-disabled') === 'true') return;
+    const keep = ['not', 'needs', 'signbox'].map((id) => [id, $(id).offsetHeight]); r.signed = { ...r.signed, security: NOW }; r.comment = W.comment.trim(); W.just = true; S.moved = r.id; S.pick = r.id; paint(); told('sign');
+    const dock = $('signbox'); for (const [id, high] of keep) $(id).style.minHeight = `${high}px`; dock.style.justifyContent = 'space-between';   /* each place keeps its size, so nothing else moves */
+    move([...dock.querySelectorAll('.progress .fill')].at(-1), [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], T.fill); uncover(dock.querySelector('#signed .wipe'), T.tick, T.fill, 'X', MOVE);
+    focusOn($('signed')); aloud(`Signed off for Security. ${signedOf(r).length} of ${domainsOf(r).length} signed off.`);
+  }
+
+  /* =====================================================================================================
+     6. Ada: a rule is tried. Moment 12: only the numbers that changed fade
+     ===================================================================================================== */
+  const tryRule = (ok) => { const rules = { ...RULES, legal: [...RULES.legal, ...(ok.length ? [[['hosted', ok]]] : [])] }; let diff = 0; let was = 0; let now = 0; for (const a of PAST) { const x = Boolean(route(a).legal); const y = Boolean(route(a, rules).legal); was += x; now += y; diff += x !== y; } return { diff, was, now }; };
+  function rulePage() {
+    const n = tryRule(S.hosted); const number = (id, v) => h('span.swap.num', { id: `n-${id}` }, String(v));
+    return h('div.page.stack.wide', h('div', h('h1', { tabindex: '-1' }, 'IT request'), h('p.muted', '1 change not published')), h('div.try',
+      h('section.stack', { 'aria-labelledby': 'rule' }, h('h2', { id: 'rule' }, 'Ask Legal when'), h('fieldset', h('legend', 'Hosted by the University is'), h('div.ticks', ['yes', 'no', 'unsure'].map((v) => h('label', h('input', { type: 'checkbox', 'data-k': `h-${v}`, checked: S.hosted.includes(v), onchange: (e) => { S.hosted = ['yes', 'no', 'unsure'].filter((x) => (x === v ? e.target.checked : S.hosted.includes(x))); show(); } }), WORDS[v])))), h('p.muted', 'Or when one of the 4 published conditions is true')),
+      h('section.stack', { 'aria-labelledby': 'try' }, h('h2', { id: 'try' }, 'On past requests'), h('p.count', number('diff', n.diff), ` of ${PAST.length} would change`), h('p', 'Legal would review ', number('now', n.now), `, not ${n.was}`))));
+    function show() {
+      const m = tryRule(S.hosted); let any = false;
+      for (const [id, v] of [['diff', m.diff], ['now', m.now]]) { const el = $(`n-${id}`); const old = el.dataset.v ?? el.textContent; if (old === String(v)) continue; any = true; el.dataset.v = v; const was = h('span.was', { 'aria-hidden': 'true' }, old); const now = h('span', String(v)); el.replaceChildren(now); if (off) continue; el.append(was); move(was, [{ opacity: 1 }, { opacity: 0 }], T.number, { then: () => was.remove() }); move(now, [{ opacity: 0 }, { opacity: 1 }], T.number); }
+      if (any) told('rule'); else $('told').textContent = 'Nothing moved: no number changed.'; aloud(`${m.diff} of ${PAST.length} would change. Legal would review ${m.now}, not ${m.was}.`);
+    }
+  }
+
+  /* =====================================================================================================
+     7. Pages, moments 1 and 2, and the strip
+     ===================================================================================================== */
+  const go = (to) => { location.hash = to; };
+  let jobs = []; const later = (fn) => jobs.push(fn); function flushLater() { const now = jobs; jobs = []; for (const fn of now) fn(); }
+  function where() {
+    const [, a, id, b] = location.hash.replace(/^#/, '').split('/'); const r = a === 'r' ? find(id) : null;
+    if (a === 'queue') return { page: 'queue', who: 'dana', tab: 'Security review queue' };
+    if (a === 'types') return { page: 'rule', who: 'ada', tab: 'IT request' };
+    if (a === 'check' && find('0011').draft) return { page: 'check', who: 'sam', tab: 'Check and send', r: find('0011') };
+    if (r && !r.draft && b === 'sent') return { page: 'sent', who: 'sam', tab: `${ref(r)} Sent`, r };
+    if (r && !r.draft && b === 'security' && route(r.a).security) return { page: 'review', who: 'dana', tab: `${ref(r)} Security review`, r };
+    if (r && !r.draft && r.by === 'Sam Ortiz') return { page: 'request', who: 'sam', tab: ref(r), r };
+    return { page: 'home', who: 'sam', tab: 'Your requests' };
+  }
+  let here; let passing = null; let watch = null; let turns = 0;
+  function paint(asLeft) {
+    const key = document.activeElement?.dataset?.k; const scroll = Object.fromEntries(['left', 'right'].map((s) => [s, $(`pane-${s}`)?.scrollTop ?? 0])); const same = here === location.hash; const at = where(); const y = scrollY; here = location.hash; jobs = [];
+    document.documentElement.classList.toggle('fixed', two.matches && ['queue', 'review'].includes(at.page)); document.title = `${at.tab} · Innovation Intake`;
+    main().replaceChildren(...[{ home, check: () => checkPage(at.r), sent: () => sent(at.r), request: () => request(at.r), queue: () => queue(asLeft), review: () => review(at.r), rule: rulePage }[at.page]()].flat());
+    const [name, role, nav, to] = PEOPLE[at.who]; const top = ['home', 'queue', 'rule'].includes(at.page); $('nav').replaceChildren(h('a', { href: to, 'aria-current': top ? 'page' : undefined }, nav)); $('who').replaceChildren(name, h('span.badge', role));
+    for (const a of document.querySelectorAll('.strip nav a')) { if (a.dataset.who === at.who) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); }
+    if (same) { for (const s of ['left', 'right']) if ($(`pane-${s}`)) $(`pane-${s}`).scrollTop = scroll[s]; scrollTo(0, y); if (key) document.querySelector(`#main [data-k="${key}"]`)?.focus({ preventScroll: true }); }
+    flushLater(); stay(at);
+    if (S.fresh) { const box = document.querySelector(`[data-change="${S.fresh}"]`); S.fresh = null; if (box) { box.scrollIntoView({ block: 'nearest' }); grow(box, 0, box.offsetHeight, T.open); move(document.querySelector('.now[aria-expanded="true"] svg'), [{ transform: 'rotate(0deg)' }, { transform: 'rotate(180deg)' }], T.open); } }
+    return at;
+  }
+  /** The heading has scrolled away: one line keeps the number and the title. */
+  function stay(at) {
+    const line = $('stay'); const head = document.querySelector('[data-heading]'); watch?.disconnect(); if (!head) { line.hidden = true; return; } const r = at.r; line.textContent = `${ref(r)}  ${r.a.title}`;
+    watch = new IntersectionObserver(([e]) => { const gone = !e.isIntersecting && e.boundingClientRect.top < 200; if (gone === !line.hidden) return; for (const a of line.getAnimations()) a.cancel(); if (gone) { line.hidden = false; move(line, [{ opacity: 0 }, { opacity: 1 }], T.stay); } else move(line, [{ opacity: 1 }, { opacity: 0 }], T.stay, { then: () => { line.hidden = true; } }); }, { rootMargin: `-${$('strip').offsetHeight}px 0px 0px 0px` });
+    watch.observe(head);
+  }
+  const inView = (el) => { const b = el?.getBoundingClientRect(); return Boolean(b && b.width && b.bottom > $('strip').offsetHeight && b.top < innerHeight); };
+
+  function turn() {
+    const from = here?.replace(/^#/, '').split('/') ?? []; const to = location.hash.replace(/^#/, '').split('/'); const opens = to[1] === 'r' && ['', 'queue', undefined].includes(from[1]) && to[3] !== 'sent'; const backs = from[1] === 'r' && ['', 'queue', undefined].includes(to[1]);
+    const samePerson = document.querySelector('.strip nav [aria-current]')?.dataset.who === where().who; const id = !samePerson ? null : opens ? to[2] : backs ? from[2] : null; const old = id && document.querySelector(`#main [data-title="${id}"]`); scrollTo(0, 0);
+    const land = () => { const row = backs && (document.querySelector(`#main [data-k="pick-${id}"]`) ?? document.querySelector(`#main [data-k="go-${id}"]`)); focusOn(row || main().querySelector('h1')); };
+    /* A press during a travel applies at once, and starts no second travel. */
+    const turnNo = ++turns; const busy = Boolean(passing) || document.getAnimations().some((a) => a.effect.target?.dataset?.row); passing?.skipTransition(); S.edit = S.note = null; if (backs && to[1] === 'queue') S.pick = from[2];
+
+    /* Moment 2: your own step moved the request, so the row travels and the title does not. */
+    if (to[1] === 'queue' && S.moved) {
+      const moved = S.moved; S.moved = null; S.pick = moved; const spots = () => new Map([...document.querySelectorAll('[data-row]')].map((e) => [e.dataset.row, e])); paint(moved); const before = new Map([...spots()].map(([k, e]) => [k, e.getBoundingClientRect().top])); paint(); land();
+      for (const [k, e] of spots()) { const by = before.get(k) - e.getBoundingClientRect().top; if (k === moved) e.classList.add('top'); if (by) move(e, [{ transform: `translateY(${by}px)` }, { transform: 'translateY(0)' }], T.row, { easing: MOVE, ...(k === moved ? { then: () => e.classList.remove('top') } : {}) }); }
+      told('row'); aloud('Moved to Waiting on others.'); return;
+    }
+    /* Moment 1: the title is the only part of the page with a name, and only while it travels. */
+    if (id && inView(old) && !off && !busy && document.startViewTransition) {
+      document.documentElement.style.setProperty('--plate', opens || !two.matches ? '#F5F7F7' : '#E8F0F1');
+      old.style.viewTransitionName = `request-${id}`; const pass = document.startViewTransition(() => { if (turnNo !== turns) return; paint(); land(); const now = document.querySelector(`#main [data-title="${id}"]`); if (now) now.style.viewTransitionName = `request-${id}`; }); passing = pass;
+      pass.finished.finally(() => { const now = document.querySelector(`#main [data-title="${id}"]`); if (now && passing === pass) now.style.viewTransitionName = ''; if (passing === pass) passing = null; }); told(opens ? 'open' : 'back'); return;
+    }
+    told(busy ? 'second' : id && old ? (opens ? 'open' : 'back') : null); paint(); land();
+  }
+
+  function strip() {
+    $('slow').onclick = () => { slow = !slow; $('slow').setAttribute('aria-pressed', String(slow)); document.documentElement.style.setProperty('--k', slowBy()); };
+    $('off').onclick = () => { off = !off; $('off').setAttribute('aria-pressed', String(off)); if (off) endAll(); }; $('off').setAttribute('aria-pressed', String(off));
+    $('again').onclick = () => { S = fresh(); endAll(); here = null; if (['', '#/'].includes(location.hash)) turn(); else go('#/'); $('told').textContent = START; };
+    for (const a of document.querySelectorAll('.strip nav a')) a.addEventListener('click', () => { const r = find('0011'); if (a.dataset.who === 'dana' && r.draft) { r.draft = false; r.sent = NOW; r.signed = {}; S.pick = r.id; } });
+    new ResizeObserver(() => document.documentElement.style.setProperty('--strip', `${$('strip').offsetHeight}px`)).observe($('strip'));
+  }
+  const START = 'Press “Check and send”. After each press, this line says what moved.';
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => { off = e.matches; $('off').setAttribute('aria-pressed', String(off)); if (off) endAll(); });
+  for (const m of [two, phone]) m.addEventListener('change', () => paint());
+  addEventListener('hashchange', turn);
+  S = fresh(); strip(); paint(); $('told').textContent = off ? 'Your computer asks for less motion, so motion is off. Press “Motion off” to see it.' : START;
+})();
+</script>
+</body>
+</html>

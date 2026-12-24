@@ -35,6 +35,10 @@ One movement per press. The words always say the same thing, so nobody needs to 
 
 Moment 11 is the one memorable moment. It shows the real domains of that request.
 
+**When two meet, one plays.** Back on the list after a sign-off: moment 2, not 1. On a sign-off: moment 3, and the done note is there at once, in a place that keeps its size. Moment 9 may follow moment 6, because keeping a draft also saves it. Moment 1 does not play when the row is out of view.
+
+**See it:** open `docs/design/MOTION-demo.html`. It has "Play slowly" and "Motion off".
+
 ## Never
 
 - Loops, except moment 10. Confetti, bouncing, parallax, hover lift, letters typed one by one, sections that slide up as the page loads.
@@ -73,14 +77,14 @@ Moment 11 is the one memorable moment. It shows the real domains of that request
 ## How it is built
 
 - **No new library.** Fluent's own motion parts (`createPresenceComponent`, `Collapse`, `Fade`) for things that open in place. React's `<ViewTransition>` (React 19.3) for moment 1. Moment 2 slides the real row with `transform`, because a button inside a row could not be pressed while a view transition held it (measured in Chrome). React Router's own `viewTransition` option is deprecated and is not used.
-- **One place for times and curves:** `frontend/src/theme/motion.ts`. No other file has a time or a curve. Coming in slows down at the end, leaving is shorter.
-- **Only the title travels.** The rest of the page has no transition of its own. While it runs, clicks still work.
+- **One place for times and curves:** `frontend/src/theme/motion.ts`. No other file has a time or a curve. Coming in slows down at the end, leaving is shorter. The curves are Fluent's gentle ones: a steeper one is more than half open after one frame, which looks like a jump.
+- **Only the title travels,** on a background of its own, so it can be read while it crosses other words. The rest of the page has no transition of its own. While it runs, clicks still work.
 - **One name, one element.** Two elements with the same transition name at once is an error. The name comes from the request's id and is given only to the row that was pressed.
 - **The title is there at once.** It comes from the list already read, never from the address or browser storage. If it is not known yet, the page simply opens.
 - **Data that arrives** updates without a transition. Only a person's own action starts one. A second press during a movement applies at once and starts no second one.
 - **Reduced motion:** nothing travels, slides or draws. Changes are immediate. One test turns it on and finds no running animation on any page.
 - **Old browsers** get the change without the movement.
-- Movement uses only `transform` and `opacity`, except a fold's height and an edge's colour.
+- Movement uses only `transform` and `opacity`, except a fold's height, the colour of an edge or a mark, and a line or tick that is drawn.
 
 ## Checked by
 
@@ -88,7 +92,7 @@ Moment 11 is the one memorable moment. It shows the real domains of that request
 2. With reduced motion: `document.getAnimations()` is empty after every step.
 3. Every step works by keyboard, focus lands in the same place with and without motion, and each change is said in words once.
 4. No layout shift from a movement, and a second press during a movement works.
-5. Looked at by eye, slowed down ten times, at 1440 and 390 px.
+5. Looked at by eye, slowed down ten times, at 1440 and 390 px, and one picture from the middle of each movement: right times do not prove that anything was seen.
 
 ## Sources
 
