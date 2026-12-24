@@ -39,7 +39,8 @@
     "deploy:prod": "node tools/run-or-stub.mjs required T34 scripts/deploy.sh prod",
     "build:hosted": "npm run build:hosted --workspace frontend",
     "start:hosted": "node --import tsx backend/src/local/hosted/server.ts",
-    "hosted:hash-password": "node --import tsx backend/src/local/hosted/hashPassword.ts"
+    "hosted:hash-password": "node --import tsx backend/src/local/hosted/hashPassword.ts",
+    "test:browser": "npm run test:browser --workspace frontend"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

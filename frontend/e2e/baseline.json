@@ -1,0 +1,277 @@
+{
+  "note": "Written by `BASELINE=write npm run test:browser`. Counts are axe nodes (WCAG 2.0/2.1 A and AA) except sidewaysPx (page width minus window width) and links/buttons (visible). Contrast, otherAxe and sidewaysPx must not go up.",
+  "widths": [
+    "390",
+    "768",
+    "1440"
+  ],
+  "results": {
+    "1 IT domain review / domain-review @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 1,
+      "otherRules": {
+        "label-content-name-mismatch": 1
+      },
+      "sidewaysPx": 0,
+      "links": 6,
+      "buttons": 5
+    },
+    "1 IT domain review / domain-review @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 1,
+      "otherRules": {
+        "label-content-name-mismatch": 1
+      },
+      "sidewaysPx": 0,
+      "links": 6,
+      "buttons": 5
+    },
+    "1 IT domain review / domain-review @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 1,
+      "otherRules": {
+        "label-content-name-mismatch": 1
+      },
+      "sidewaysPx": 0,
+      "links": 6,
+      "buttons": 5
+    },
+    "2 Coordinator workspace / workspace @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 7,
+      "buttons": 3
+    },
+    "2 Coordinator workspace / workspace @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 7,
+      "buttons": 3
+    },
+    "2 Coordinator workspace / workspace @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 7,
+      "buttons": 3
+    },
+    "3 Governance / governance @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 2,
+      "otherRules": {
+        "aria-hidden-focus": 2
+      },
+      "sidewaysPx": 0,
+      "links": 6,
+      "buttons": 4
+    },
+    "3 Governance / governance @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 2,
+      "otherRules": {
+        "aria-hidden-focus": 2
+      },
+      "sidewaysPx": 0,
+      "links": 6,
+      "buttons": 4
+    },
+    "3 Governance / governance @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 2,
+      "otherRules": {
+        "aria-hidden-focus": 2
+      },
+      "sidewaysPx": 0,
+      "links": 6,
+      "buttons": 4
+    },
+    "4 Work queue and domain queue / domain-queue @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 7,
+      "otherRules": {
+        "label-content-name-mismatch": 7
+      },
+      "sidewaysPx": 0,
+      "links": 12,
+      "buttons": 22
+    },
+    "4 Work queue and domain queue / domain-queue @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 7,
+      "otherRules": {
+        "label-content-name-mismatch": 7
+      },
+      "sidewaysPx": 380,
+      "links": 12,
+      "buttons": 22
+    },
+    "4 Work queue and domain queue / domain-queue @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 7,
+      "otherRules": {
+        "label-content-name-mismatch": 7
+      },
+      "sidewaysPx": 2,
+      "links": 12,
+      "buttons": 22
+    },
+    "4 Work queue and domain queue / work-queue @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 23,
+      "otherRules": {
+        "label-content-name-mismatch": 23
+      },
+      "sidewaysPx": 0,
+      "links": 30,
+      "buttons": 41
+    },
+    "4 Work queue and domain queue / work-queue @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 23,
+      "otherRules": {
+        "label-content-name-mismatch": 23
+      },
+      "sidewaysPx": 267,
+      "links": 30,
+      "buttons": 41
+    },
+    "4 Work queue and domain queue / work-queue @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 23,
+      "otherRules": {
+        "label-content-name-mismatch": 23
+      },
+      "sidewaysPx": 0,
+      "links": 30,
+      "buttons": 41
+    },
+    "5 Request page and Home / home @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 2,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 14,
+      "buttons": 18
+    },
+    "5 Request page and Home / home @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 14,
+      "buttons": 18
+    },
+    "5 Request page and Home / home @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 3,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 14,
+      "buttons": 18
+    },
+    "5 Request page and Home / request-page @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 5,
+      "buttons": 2
+    },
+    "5 Request page and Home / request-page @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 5,
+      "buttons": 2
+    },
+    "5 Request page and Home / request-page @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 5,
+      "buttons": 2
+    },
+    "6 Request form / request-form @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 5,
+      "buttons": 21
+    },
+    "6 Request form / request-form @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 5,
+      "buttons": 14
+    },
+    "6 Request form / request-form @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 5,
+      "buttons": 21
+    },
+    "7 Admin editor / admin-editor @ 1440": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 8,
+      "buttons": 173
+    },
+    "7 Admin editor / admin-editor @ 390": {
+      "contrast": 0,
+      "contrastUnsure": 0,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 8,
+      "buttons": 166
+    },
+    "7 Admin editor / admin-editor @ 768": {
+      "contrast": 0,
+      "contrastUnsure": 9,
+      "otherAxe": 0,
+      "otherRules": {},
+      "sidewaysPx": 0,
+      "links": 8,
+      "buttons": 173
+    }
+  }
+}

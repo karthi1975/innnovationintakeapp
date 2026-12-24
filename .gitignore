@@ -67,6 +67,9 @@ Thumbs.db
 # =========================
 *.log
 
+# Browser tests: screenshots, traces and reports (frontend/e2e)
+frontend/e2e/.artifacts/
+
 # Local run data (DynamoDB Local volume, local file store)
 .local/
 

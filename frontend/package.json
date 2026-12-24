@@ -11,7 +11,8 @@
     "preview": "node ../tools/run-or-stub.mjs required T09 vite.config.ts -- vite preview",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "test:browser": "playwright test --config e2e/playwright.config.ts"
   },
   "dependencies": {
     "@intake/shared": "*",
@@ -31,6 +32,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
