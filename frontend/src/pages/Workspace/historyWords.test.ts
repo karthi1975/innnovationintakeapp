@@ -24,6 +24,11 @@ describe("historyWords: plain words for each action, never the server's name", (
     [ev('signOff', { domain: 'legal' }), 'Legal signed off'],
     [ev('keptCheckDismissed'), 'Kept an answer the text disagreed with'],
     [ev('undo'), 'Last step undone'],
+    [ev('routing.aiChecked'), 'AI checked the routing'],
+    [ev('routing.checkKept'), 'Kept an answer the text disagreed with'],
+    [ev('misrouteFlagRaised', { domain: 'legal' }), 'Legal said it is not for them'],
+    [ev('misrouteFlagResolved', { domain: 'legal' }), 'Settled what Legal said'],
+    [ev('keptCheckClosedByAi'), 'AI closed a check'],
     [ev('definitionUpgraded'), 'Moved to another version'],
   ])('%#', (event, words) => expect(historyWords(event, ctx)).toBe(words));
 

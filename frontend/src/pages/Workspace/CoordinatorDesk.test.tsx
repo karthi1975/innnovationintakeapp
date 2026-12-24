@@ -166,3 +166,36 @@ describe('a step leaves a note that takes the focus', () => {
     await waitFor(() => expect(note.closest('[tabindex="-1"]')).toHaveFocus());
   });
 });
+
+describe('what went wrong is said beside the button that was pressed (QA F3, F5)', () => {
+  it('F3: "Send or cancel the open step first" and a 409 are in the foot, not at the top of the work pane', async () => {
+    const user = userEvent.setup();
+    await withKept();
+    await user.click(screen.getByRole('button', { name: 'Request more information…' }));
+    await user.type(within(foot()).getByRole('textbox', { name: /Your message to/ }), 'Which unit?');
+    await user.click(screen.getByRole('button', { name: 'Add Data…' }));
+    const said = await screen.findByText('Send or cancel the open step first. What you wrote in it is kept.');
+    expect(said.closest('[data-pane-footer]')).not.toBeNull();
+    fake.externalEdit('r1');
+    await user.click(within(foot()).getByRole('button', { name: 'Request more information' }));
+    const changed = await screen.findByText('This request changed. Reload to see what is new.');
+    expect(changed.closest('[data-pane-footer]')).not.toBeNull();
+    expect(screen.getAllByRole('alert').some((a) => a.contains(changed))).toBe(true);
+  });
+
+  it('F5: Reload after a 409 reopens the step with what was typed; nothing is sent again by itself', async () => {
+    const user = userEvent.setup();
+    await withKept();
+    await user.click(screen.getByRole('button', { name: 'Request more information…' }));
+    await user.type(within(foot()).getByRole('textbox', { name: /Your message to/ }), 'Which unit would use it?');
+    fake.externalEdit('r1');
+    await user.click(within(foot()).getByRole('button', { name: 'Request more information' }));
+    await screen.findByText('This request changed. Reload to see what is new.');
+    const sent = writes(/transitions/).length;
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    const box = await screen.findByRole('textbox', { name: /Your message to/ });
+    expect(box).toHaveValue('Which unit would use it?');
+    expect(writes(/transitions/)).toHaveLength(sent);
+  });
+});
+

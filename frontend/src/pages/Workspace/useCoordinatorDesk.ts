@@ -21,6 +21,7 @@ import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
+import { useKeptText, type KeptText } from './useKeptText.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 
 export type Problem = { kind: 'changed' } | { kind: 'error'; title: string; text: string };
@@ -29,6 +30,8 @@ export type OpenStep = { kind: 'none' } | { kind: 'routing'; step: RoutingStep }
 const NONE: OpenStep = { kind: 'none' };
 
 export interface DeskInput {
+  /** Held by the page above, which outlives a reload. */
+  kept?: KeptText | undefined;
   submission: StaffSubmissionResponse;
   view: WorkspaceView;
   definition: Definition;
@@ -36,7 +39,7 @@ export interface DeskInput {
   onReload: () => void;
 }
 
-export function useCoordinatorDesk({ submission, view, definition, onStep, onReload }: DeskInput) {
+export function useCoordinatorDesk({ submission, view, definition, onStep, onReload, kept }: DeskInput) {
   const qc = useQueryClient();
   const reasonTyped = useHasUnsaved();
   const me = useMe();
@@ -47,7 +50,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
   const [notPublished, setNotPublished] = useState<string | null>(null);
   const [done, setDoneNote] = useState<{ text: string; seq: number } | null>(null);
-  const [open, setOpenValue] = useState<OpenStep>(NONE);
+  const [open, setOpenValue] = useState<OpenStep>(() => kept?.reopen ?? NONE);
   const [refused, setRefused] = useState(false);
   const [body, setBody] = useState<string | undefined>();
 
@@ -102,6 +105,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
       return;
     }
     setRefused(false);
+    if (next.kind === 'none') kept?.clear();
     setOpenValue(next);
   };
   const routingStep: RoutingStep = open.kind === 'routing' ? open.step : NO_STEP;
@@ -204,8 +208,10 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const dismissCheck = async (questionId: string): Promise<void> => {
     followDismiss((await actions.dismissKeptCheck.mutateAsync(questionId)).version);
   };
+  const { keeper, orphan, clearOrphan } = useKeptText(kept, open);
   const reload = (): void => {
     setProblem(null);
+    kept?.restore();
     void actions.reload().then(onReload);
   };
 
@@ -227,6 +233,10 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     exported,
     problem,
     setProblem,
+    reasonTyped,
+    keeper,
+    orphan,
+    clearOrphan,
     describeError,
     run,
     settled,

@@ -41,8 +41,17 @@ export function historyWords(h: HistoryEvent, ctx: HistoryWordsContext): string 
       return 'Routing confirmed';
     case 'signOff':
       return `${who} signed off`.trim();
+    case 'routing.aiChecked':
+      return 'AI checked the routing';
+    case 'routing.checkKept':
     case 'keptCheckDismissed':
       return 'Kept an answer the text disagreed with';
+    case 'misrouteFlagRaised':
+      return `${who || 'A domain'} said it is not for them`;
+    case 'misrouteFlagResolved':
+      return `Settled what ${who || 'a domain'} said`;
+    case 'keptCheckClosedByAi':
+      return 'AI closed a check';
     case 'undo':
       return 'Last step undone';
     case 'definitionUpgraded':

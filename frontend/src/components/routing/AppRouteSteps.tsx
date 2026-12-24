@@ -3,7 +3,7 @@ import type { RoutingDomainRow } from '@intake/shared/api/workspace';
 import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
 
 export const stageTail = (reviewing: boolean, requester: string | undefined): string =>
-  reviewing ? `${requester ?? 'The requester'} can read your reason.` : 'Nobody is told until you send it.';
+  reviewing ? `${requester ?? 'The requester'} can read your reason.` : `Nobody is told until you send it. Then ${requester ?? 'The requester'} can read your reason.`;
 
 export interface AppRouteStepsProps {
   row: RoutingDomainRow;

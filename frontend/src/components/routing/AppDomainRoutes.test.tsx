@@ -51,8 +51,21 @@ describe('AppDomainRoutes', () => {
   });
 
   it('says the state once sent, from the domain state', () => {
-    routes([security], { sent: true, states: [{ domain: 'security', label: 'Security', state: 'working', since: '2026-12-20T09:00:00Z', assigneeName: 'Mo Tanaka' }] });
+    routes([security], { sent: true, reviewing: true, states: [{ domain: 'security', label: 'Security', state: 'working', since: '2026-12-20T09:00:00Z', assigneeName: 'Mo Tanaka' }] });
     expect(screen.getByText('Working on it, 3 days')).toBeInTheDocument();
+  });
+
+  it('F7: while the IT domains do not have the request (disqualified, back with the coordinator, with the requester) no row says waiting; a sign-off is still said', () => {
+    routes([security, row('data', 'Data')], {
+      sent: true,
+      reviewing: false,
+      states: [
+        { domain: 'security', label: 'Security', state: 'waiting', since: '2026-12-20T09:00:00Z' },
+        { domain: 'data', label: 'Data', state: 'signedOff', since: '2026-12-20T09:00:00Z' },
+      ],
+    });
+    expect(screen.queryByText(/Waiting/)).toBeNull();
+    expect(screen.getByText(/Signed off/)).toBeInTheDocument();
   });
 
   it("shows the rule's reason as pressable words and gives a press to the page", async () => {
@@ -74,7 +87,7 @@ describe('AppDomainRoutes', () => {
     const u = userEvent.setup();
     const p = routes([security]);
     await click(u, 'Remove Security\u2026');
-    expect(screen.getByText('Takes Security off this request. Nobody is told until you send it.')).toBeInTheDocument();
+    expect(screen.getByText('Takes Security off this request. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
     await typeReason(u, 'Not hosted.');
     await click(u, 'Remove Security');
     expect(p.onDecide).toHaveBeenCalledWith('security', 'override', false, 'Not hosted.');

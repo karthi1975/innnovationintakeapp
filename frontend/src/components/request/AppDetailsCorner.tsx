@@ -38,6 +38,8 @@ export interface AppDetailsCornerProps {
   mark?: boolean | undefined;
   /** The button and the box's name. Default "Details". */
   label?: string | undefined;
+  /** Asked before the box shuts (Close, Escape, a press outside): a sentence keeps it open and is said inside (words typed in it would be lost). */
+  guard?: (() => string | null) | undefined;
 }
 
 const useStyles = makeStyles({
@@ -60,9 +62,15 @@ export function AppDetailsSection({ title, children }: { title: string; children
   );
 }
 
-export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef, quiet = false, mark = false }: AppDetailsCornerProps) {
+export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef, quiet = false, mark = false, guard }: AppDetailsCornerProps) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
+  const [held, setHeld] = useState<string | null>(null);
+  const tryClose = (): void => {
+    const why = guard?.() ?? null;
+    setHeld(why);
+    if (why === null) setOpen(false);
+  };
   const close = useCallback((then?: () => void) => {
     setOpen(false);
     if (then === undefined) return;
@@ -76,7 +84,15 @@ export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef,
   }, []);
   return (
     <>
-      <AppButton {...(buttonRef === undefined ? {} : { ref: buttonRef as never })} variant={quiet ? 'ghost' : 'secondary'} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <AppButton
+        {...(buttonRef === undefined ? {} : { ref: buttonRef as never })}
+        variant={quiet ? 'ghost' : 'secondary'}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setHeld(null);
+          setOpen(true);
+        }}
+      >
         {mark ? (
           <>
             <svg aria-hidden="true" focusable="false" width={14} height={14} viewBox="0 0 14 14" className={styles.mark}>
@@ -94,13 +110,16 @@ export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef,
         )}
       </AppButton>
       {open ? (
-        <AppDialog open modalType="modal" onOpenChange={(_, data) => setOpen(data.open)}>
+        <AppDialog open modalType="modal" onOpenChange={(_, data) => (data.open ? setOpen(true) : tryClose())}>
           <DialogSurface aria-label={label}>
             <DialogBody>
               <DialogTitle>{label}</DialogTitle>
-              <DialogContent className={styles.content}>{typeof children === 'function' ? children({ close }) : children}</DialogContent>
+              <DialogContent className={styles.content}>
+                {held === null ? null : <p role="status">{held}</p>}
+                {typeof children === 'function' ? children({ close }) : children}
+              </DialogContent>
               <DialogActions>
-                <AppButton variant="ghost" onClick={() => setOpen(false)}>
+                <AppButton variant="ghost" onClick={tryClose}>
                   Close
                 </AppButton>
               </DialogActions>

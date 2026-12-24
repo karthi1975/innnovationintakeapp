@@ -1,6 +1,6 @@
 import type { TransitionAction } from '@intake/shared/api/submissions';
 import type { Transition } from '@intake/shared/definitions/types';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -77,6 +77,20 @@ describe('AppStepFoot: the one strong action', () => {
     expect(onRun).toHaveBeenCalledWith(TRIAGE[0], undefined);
   });
 
+  it('F12: while the step is being taken the button says so, a second press sends nothing, and the quiet steps cannot be opened', async () => {
+    let finish: () => void = () => undefined;
+    const onRun = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    renderWithProviders(<Foot onRun={onRun} />);
+    const go = screen.getByRole('button', { name: 'Send to domain review' });
+    await userEvent.dblClick(go);
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Sending\u2026')).toBeInTheDocument();
+    expect(go).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Disqualify\u2026' })).toHaveAttribute('aria-disabled', 'true');
+    finish();
+    await waitFor(() => expect(screen.queryByText('Sending\u2026')).toBeNull());
+  });
+
   it('not available: the button stays, unavailable, with one sentence beside it, and a press does nothing', async () => {
     const onRun = vi.fn(async () => undefined);
     const input = base(TRIAGE, { view: { misrouteFlags: [], keptChecks: [{}], routing: ROUTING, domains: [] } });
@@ -98,7 +112,7 @@ describe('AppStepFoot: the one strong action', () => {
   it('a step that sends to governance asks which body first, and the choice makes it available', async () => {
     const onRun = vi.fn(async () => undefined);
     const gov = act('toGovernance', { label: 'Send to governance' });
-    const input = base([gov], { stageId: 'domainReview', view: { misrouteFlags: [], routing: ROUTING, domains: [{ label: 'Security', state: 'signedOff', since: '2026-12-01T00:00:00Z' }] } });
+    const input = base([gov], { stageId: 'domainReview', view: { misrouteFlags: [], routing: ROUTING, domains: [{ domain: 'security', label: 'Security', state: 'signedOff', since: '2026-12-01T00:00:00Z' }] } });
     renderWithProviders(<Foot input={input} onRun={onRun} />);
     const go = screen.getByRole('button', { name: 'Send to governance' });
     expect(go).toHaveAttribute('aria-disabled', 'true');
@@ -158,10 +172,10 @@ describe('AppStepFoot: a step with a reason opens in place', () => {
   it('the sentence follows the workflow: who reads the reason and whether it can be undone', () => {
     const ask = act('requestInfo');
     expect(stepSentence(ask, spec('requestInfo', { undoable: true, reasonVisibleToSubmitter: true }), 'Sam Ortiz')).toBe(
-      'Sam Ortiz reads your message; the request waits for the reply. You can undo this.',
+      'Sam Ortiz reads your message; the request waits for the reply. You can undo this until something else happens.',
     );
     expect(stepSentence(act('disqualify'), spec('disqualify', { undoable: true, reasonVisibleToSubmitter: true }), 'Sam Ortiz')).toBe(
-      'Ends the request. Sam Ortiz reads your reason. You can undo this.',
+      'Ends the request. Sam Ortiz reads your reason. You can undo this until something else happens.',
     );
     expect(stepSentence(act('backToTriage', { label: 'Back to triage' }), spec('backToTriage', { reasonVisibleToSubmitter: false }), 'Sam Ortiz')).toBe(
       'Back to triage. Sam Ortiz does not read your reason. You cannot undo this.',
@@ -233,6 +247,22 @@ describe('AppStepFoot: undo', () => {
     renderWithProviders(<Foot lastStep="Send to domain review" undo={{ available: false, reasons: ['Something else happened since.'] }} />);
     expect(screen.getByText('You took the step “Send to domain review”. Something else happened since.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
+  });
+});
+
+describe('AppStepFoot: after an undo (QA F13, F16)', () => {
+  it('F16: the step that was undone is not described as one that was taken', () => {
+    renderWithProviders(<Foot lastStep="Disqualify (undone)" undo={{ available: false, reasons: ['Something else happened since.'] }} />);
+    expect(screen.queryByText(/You took the step/)).toBeNull();
+    expect(screen.getByText('Something else happened since.')).toBeInTheDocument();
+  });
+
+  it('F13: Escape in Undo puts the cursor back on the Undo button', async () => {
+    renderWithProviders(<Foot undo={{ available: true, label: 'Start assessment', reasons: [] }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo “Start assessment”…' }));
+    await screen.findByRole('textbox', { name: /Why are you undoing/ });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Undo “Start assessment”…' })).toHaveFocus());
   });
 });
 

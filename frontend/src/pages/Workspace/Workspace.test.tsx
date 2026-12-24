@@ -43,8 +43,18 @@ describe('Workspace: header, privacy and what the submitter said', () => {
     expect(screen.getByText(/INN-2026-0001 · Sam Ortiz/)).toBeInTheDocument();
     expect(screen.getByText('With a business analyst')).toBeInTheDocument();
     expect(screen.getByText('Assigned to Ana Shah')).toBeInTheDocument();
+    // F2: a colleague can take it over, as on the live version.
+    expect(screen.getByRole('button', { name: /^Assign to me/ })).toBeInTheDocument();
     expect(screen.getAllByText(/stay private to the team until you mark them answered/)).toHaveLength(1);
     expect(screen.getAllByText(/Do not enter patient details/)).toHaveLength(1);
+  });
+
+  it('F9: while the requester has the request, the line says whom it waits for, true for the coordinator (not "Waiting for you")', async () => {
+    const stage = fake.definition.workflow.stages.find((x) => x.id === 'moreInfo')!;
+    Object.assign(stage, { owner: 'submitter', label: 'Waiting for you' });
+    await open({ stage: 'moreInfo' });
+    expect(screen.getByText(/INN-2026-0001 · Sam Ortiz/)).toHaveTextContent('Waiting for Sam Ortiz');
+    expect(screen.queryByText('Waiting for you')).toBeNull();
   });
 
   it("shows the submitter's round 1 answers read-only beside the work", async () => {

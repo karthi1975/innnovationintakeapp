@@ -52,6 +52,16 @@ describe('deskStep: triage', () => {
     expect(s.quiet.map((a) => a.transitionId)).toEqual(['requestInfo', 'disqualify']);
   });
 
+  it('F8: what it records names only the domains that will really be asked, not one that has signed off and is kept', () => {
+    const rows = [
+      { domain: 'security', label: 'Security', routed: true },
+      { domain: 'legal', label: 'Legal', routed: true },
+    ];
+    const base = input({ stageId: 'triage', actions });
+    const s = deskStep({ ...base, view: { ...base.view, routing: withRouting({ rows: rows as never }), domains: [dom('security', 'Security', 'signedOff')] } });
+    expect(s.records).toBe('Sends it to Legal today. You cannot undo this.');
+  });
+
   it('names the routed domains in what it records, from the routing rows', () => {
     const rows = [
       { domain: 'security', label: 'Security', routed: true },
@@ -73,6 +83,13 @@ describe('deskStep: triage', () => {
   it('then a domain that says it is not for them', () => {
     const s = deskStep(input({ stageId: 'triage', actions, view: { ...input({ stageId: 'x', actions }).view, misrouteFlags: [flag('legal', 'Legal')] } }));
     expect(s.sentence).toBe('First, decide about Legal.');
+  });
+
+  it('F-HCI: beside "First, decide about Legal" the server\'s other reasons are not listed as more work for the coordinator', () => {
+    const view = { ...input({ stageId: 'x', actions }).view, misrouteFlags: [flag('legal', 'Legal')] };
+    const s = deskStep(input({ stageId: 'domainReview', actions: [blocked('toGovernance', ['Security has not signed off.', 'Data has not signed off.']), ...actions.slice(1)], view }));
+    expect(s.sentence).toBe('First, decide about Legal.');
+    expect(s.reasons).toEqual([]);
   });
 
   it('then a domain nobody decided (Innovation)', () => {
@@ -208,6 +225,8 @@ describe('deskStep: domain review', () => {
   it('a flag comes before the wait', () => {
     const s = deskStep({ ...open([dom('security', 'Security', 'working')]), view: { ...open([dom('security', 'Security', 'working')]).view, misrouteFlags: [flag('security', 'Security')] } });
     expect(s.sentence).toBe('First, decide about Security.');
+    // The domains' open things are not the coordinator's work: no "N things to finish first" beside the coordinator's own step.
+    expect(s.reasons).toEqual([]);
   });
 
   const ready = (body?: string): DeskStepInput => ({
@@ -240,7 +259,7 @@ describe('deskStep: what a step records', () => {
   it('a step the workflow says can be undone says so, and one that cannot says that', () => {
     const t = (undoable: boolean) => [{ id: 'startAssessment', undoable }] as never;
     const a = [act('startAssessment')];
-    expect(deskStep(input({ stageId: 'triage', actions: a, transitions: t(true) })).records).toBe('Starts the assessment. You can undo this, with a reason, until something else happens.');
+    expect(deskStep(input({ stageId: 'triage', actions: a, transitions: t(true) })).records).toBe('Starts the assessment. You can undo this until something else happens.');
     expect(deskStep(input({ stageId: 'triage', actions: a, transitions: t(false) })).records).toBe('Starts the assessment.');
   });
 });

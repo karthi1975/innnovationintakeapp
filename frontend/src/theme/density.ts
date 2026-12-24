@@ -113,6 +113,8 @@ export const density = {
   /** Height that fills the window under the app chrome. A Griffel fallback list: `vh` first, `dvh` where supported. */
   fill: [fillBy('vh'), fillBy('dvh')] as string[],
   /** The tallest the sign-off area may be in two panes: 40% of the window. A Griffel fallback list like `fill`. */
+  /** The most a step's text box grows before it scrolls inside itself, so the step's button stays in view where the foot is short. */
+  stepBoxMax: '12vh',
   deskFooterMax: ['30vh', '30dvh'] as string[],
   /** Sticky offset under the product header and the mock banner. */
   stickyTop: `calc(${u(12)} + ${BANNER} + ${tokens.spacingVerticalL})`,

@@ -12,13 +12,15 @@ import type { WorkspaceView } from '@intake/shared/api/workspace';
 import type { Definition } from '@intake/shared/definitions/types';
 import { decidingAnswers } from '@intake/shared/engine/routing/index';
 import { useMemo } from 'react';
-import { AppButton, AppDoneNote, AppMessageBar } from '../../components/common/index.ts';
+import { AppDoneNote, AppMessageBar } from '../../components/common/index.ts';
 import { useEvidence, useRequestText } from '../../components/evidence/index.ts';
 import type { DomainReasonRef } from '../../components/domainFacts/index.ts';
 import { AppAddDomains, AppDomainRoutes, AppRoutingPanel, AppSettleFirst } from '../../components/routing/index.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, mediaQuery, textStyle } from '../../theme/density.ts';
+import { AskedNote } from './AskedNote.tsx';
+import { DecisionLine } from './DecisionLine.tsx';
 import { StaffForm } from './StaffForm.tsx';
 import { WorkFolds } from './WorkFolds.tsx';
 import type { useCoordinatorDesk } from './useCoordinatorDesk.ts';
@@ -76,6 +78,9 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
       }
     : { wordsUnder: (ref: DomainReasonRef): string | undefined => (ref.kind === 'answer' ? answerOf(ref.questionId)?.text : ref.quote) };
 
+  // The stage the coordinator's "Request more information" leads to: there the pane says what was asked.
+  const askTarget = definition.workflow.transitions.find((t) => t.id === 'requestInfo')?.to;
+  const askedHere = typeof askTarget === 'string' && askTarget === view.stage.id;
   const noteText = d.done?.text ?? stepDone;
   const rows = routing.rows;
   // "Who should review it?" is drawn by the add line itself when nobody is routed; a second heading would only say it again.
@@ -83,29 +88,9 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
 
   return (
     <div className={styles.pane}>
-      {d.refused ? (
-        <p className={styles.muted} role="status">
-          Send or cancel the open step first. What you wrote in it is kept.
-        </p>
-      ) : null}
+      <DecisionLine questions={definition.questions} answers={record.answers} />
+      {askedHere ? <AskedNote id={record.id} /> : null}
       {noteText ? <AppDoneNote key={d.done?.seq ?? 'step'} text={noteText} focus /> : null}
-      {d.problem?.kind === 'changed' ? (
-        <div role="alert">
-          <AppMessageBar intent="warning" title="This request changed. Reload to see what is new.">
-            Someone else changed it after you opened it. Nothing you did was lost, and nothing was done twice.{' '}
-            <AppButton variant="secondary" onClick={d.reload}>
-              Reload
-            </AppButton>
-          </AppMessageBar>
-        </div>
-      ) : null}
-      {d.problem?.kind === 'error' ? (
-        <div role="alert">
-          <AppMessageBar intent="error" title={d.problem.title}>
-            {d.problem.text}
-          </AppMessageBar>
-        </div>
-      ) : null}
 
       <AppSettleFirst
         {...press}
@@ -114,6 +99,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
         addable={routing.canAdd ?? routing.canChange}
         reviewing={reviewing}
         requesterName={requester}
+        otherStepOpen={d.footKey !== 'none'}
         step={d.routingStep}
         onStep={d.setRoutingStep}
         onAdd={async (domains, reason) => d.add(domains, reason)}
@@ -185,6 +171,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
               step={d.routingStep}
               onStep={d.setRoutingStep}
               onAdd={d.add}
+              onClear={d.clear}
               onDone={(text) => d.setDone(d.addedWords(text))}
               describeError={d.describeError}
             />

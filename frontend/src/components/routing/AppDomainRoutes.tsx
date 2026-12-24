@@ -97,16 +97,16 @@ const useStyles = makeStyles({
   state: { ...textStyle.small, color: text.muted, gridColumnStart: 2, [media.wide]: { gridColumnStart: 'auto' } },
   // The reasons' column: the reasons wrap under each other beside the quiet Remove, which keeps the end of the first line.
   reasons: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) auto',
-    columnGap: density.gap.inline,
-    alignItems: 'start',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    rowGap: density.gap.tight,
     gridColumnStart: 2,
     minWidth: 0,
     [media.wide]: { gridColumnStart: 'auto' },
   },
-  buttons: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
-  quiet: { fontWeight: tokens.fontWeightRegular },
+  buttons: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
+  quiet: { fontWeight: tokens.fontWeightRegular, whiteSpace: 'nowrap' },
   blocked: { paddingTop: density.gap.section },
   muted: { ...textStyle.small, color: text.muted, margin: 0 },
   actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight },
@@ -164,7 +164,9 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                 ? 'Says it is not for them'
                 : state === undefined
                   ? 'Not sent yet'
-                  : domainWord(state, { now });
+                  : !reviewing && state.state !== 'signedOff'
+                    ? ''
+                    : domainWord(state, { now });
           const why = facts.why;
           const onReason = press.handler(r.domain);
           const mayAct = canChange && !isFlagged;

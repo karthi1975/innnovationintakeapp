@@ -40,6 +40,9 @@ import { StaffHistory } from './StaffHistory.tsx';
 import { WorkPane } from './WorkPane.tsx';
 import { deskStep } from './useDeskStep.ts';
 import { useCoordinatorDesk } from './useCoordinatorDesk.ts';
+import type { KeptText } from './useKeptText.ts';
+import { FootNotice } from './FootNotice.tsx';
+import { StepTextContext } from '../../components/reviewer/index.ts';
 
 export interface WorkspaceLoadedProps {
   submission: StaffSubmissionResponse;
@@ -48,6 +51,7 @@ export interface WorkspaceLoadedProps {
   lastStep: string | null;
   onStep: (label: string | null) => void;
   onReload: () => void;
+  kept?: KeptText | undefined;
 }
 
 const useStyles = makeStyles({
@@ -67,9 +71,9 @@ function doneWords(label: string): string {
   return `${label}: done.`;
 }
 
-export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep, onReload }: WorkspaceLoadedProps) {
+export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep, onReload, kept }: WorkspaceLoadedProps) {
   const styles = useStyles();
-  const d = useCoordinatorDesk({ submission, view, definition, onStep, onReload });
+  const d = useCoordinatorDesk({ submission, view, definition, onStep, onReload, kept });
   const { record, id, me } = d;
   const requestName = record.reference ?? (record.title || 'this request');
   usePageTitle({ request: record.reference, page: 'Request' });
@@ -81,6 +85,9 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const [toggleSlot, setToggleSlot] = useState<HTMLElement | null>(null);
   const sampleData = definition.rubrics.some((r) => r.status === 'sample');
   const assignedName = view.assignee?.name;
+  // The stage's own label may be written for the requester ("Waiting for you"); the line says it for the coordinator.
+  const stageDef = definition.workflow.stages.find((x) => x.id === view.stage.id);
+  const stageWords = stageDef?.kind === 'active' && stageDef.owner === 'submitter' ? `Waiting for ${record.submitter.name}` : view.stage.label;
   const sent = dayWords(record.createdAt);
   const similar = useSimilar(id, undefined, retrievalApplies(definition));
   const similarWorthALook = (similar.data?.items.length ?? 0) > 0;
@@ -106,165 +113,175 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   });
 
   return (
-    <RequestTextProvider answers={found}>
-      <EvidenceProvider>
-        <div className={styles.page}>
-          <div className={styles.header}>
-            <AppPageTitle
-              title={record.title || 'Untitled idea'}
-              number={record.reference}
-              numberUnseen
-              badgeUp
-              line={
-                <>
-                  {record.reference ? `${record.reference} \u00B7 ` : ''}
-                  {`${record.submitter.name}${sent ? `, ${sent}` : ''} \u00B7 `}
-                  <span>{view.stage.label}</span>
-                  {' \u00B7 '}
-                  {assignedName ? (
-                    <span>{view.assignedToMe ? 'Assigned to you' : `Assigned to ${assignedName}`}</span>
-                  ) : (
-                    <AppInlineButton aria-label={`Assign to me, ${requestName}`} aria-disabled={d.actions.assignToMe.isPending || undefined} onClick={() => void d.assignToMe()}>
-                      Assign to me
-                    </AppInlineButton>
-                  )}
-                  {d.auto.status.kind === 'idle' ? null : (
-                    <>
-                      {' \u00B7 '}
-                      <AppSaveStatus status={d.auto.status} onRetry={d.auto.retry} />
-                    </>
-                  )}
-                </>
-              }
-              badge={
-                <span className={styles.push}>
-                  <AppDetailsCorner buttonRef={detailsRef} quiet mark={similarWorthALook}>
-                    {({ close }) => (
+    <StepTextContext.Provider value={d.keeper}>
+      <RequestTextProvider answers={found}>
+        <EvidenceProvider>
+          <div className={styles.page}>
+            <div className={styles.header}>
+              <AppPageTitle
+                title={record.title || 'Untitled idea'}
+                number={record.reference}
+                numberUnseen
+                badgeUp
+                line={
+                  <>
+                    {record.reference ? `${record.reference} \u00B7 ` : ''}
+                    {`${record.submitter.name}${sent ? `, ${sent}` : ''} \u00B7 `}
+                    <span>{stageWords}</span>
+                    {' \u00B7 '}
+                    {assignedName ? <span>{view.assignedToMe ? 'Assigned to you' : `Assigned to ${assignedName}`}</span> : null}
+                    {assignedName && !view.assignedToMe ? ' \u00B7 ' : null}
+                    {view.assignedToMe ? null : (
+                      <AppInlineButton aria-label={`Assign to me, ${requestName}`} aria-disabled={d.actions.assignToMe.isPending || undefined} onClick={() => void d.assignToMe()}>
+                        Assign to me
+                      </AppInlineButton>
+                    )}
+                    {d.auto.status.kind === 'idle' ? null : (
                       <>
-                        {retrievalApplies(definition) ? <AppSimilarRequests submissionId={id} compact /> : null}
-                        <AppFilesDisclosure submissionId={id} requestName={requestName} audienceNote="The submitter will see this file." />
-                        <OtherActions
-                          steps={step.other}
-                          transitions={definition.workflow.transitions}
-                          submitterName={record.submitter.name}
-                          stageId={view.stage.id}
-                          governanceHref={`/submissions/${id}/governance`}
-                          open={d.footKey}
-                          onOpen={d.setFootKey}
-                          onRun={async (a, reason) => {
-                            await d.runStep(a, reason);
-                            d.setFootKey('none');
-                          }}
-                          onError={d.stepFailed}
-                          describeError={d.describeError}
-                          onMove={me.data && isAdmin(me.data.roles) ? () => close(() => setMoveOpen(true)) : undefined}
-                        >
-                          <AppStaffRequestExport
-                            submission={d.exported}
-                            definition={definition}
-                            stageLabel={view.stage.label}
-                            assignee={assignedName}
-                            routing={view.routing}
-                            doors={doors.data}
-                            typeLabel={types.data?.find((t) => t.id === definition.typeId)?.label ?? definition.typeId}
-                            sample={sampleData}
-                          />
-                        </OtherActions>
-                        <StaffHistory
-                          id={id}
-                          words={{
-                            stageLabel: (sid) => definition.workflow.stages.find((x) => x.id === sid)?.label ?? sid,
-                            domainLabel: (did) => view.routing.rows.find((r) => r.domain === did)?.label ?? did,
-                          }}
-                        />
+                        {' \u00B7 '}
+                        <AppSaveStatus status={d.auto.status} onRetry={d.auto.retry} />
                       </>
                     )}
-                  </AppDetailsCorner>
-                </span>
+                  </>
+                }
+                badge={
+                  <span className={styles.push}>
+                    <AppDetailsCorner
+                      buttonRef={detailsRef}
+                      quiet
+                      mark={similarWorthALook}
+                      guard={() => (d.reasonTyped() ? 'Send or cancel the open step first. What you wrote in it is kept.' : null)}
+                    >
+                      {({ close }) => (
+                        <>
+                          {retrievalApplies(definition) ? <AppSimilarRequests submissionId={id} compact /> : null}
+                          <AppFilesDisclosure submissionId={id} requestName={requestName} audienceNote="The submitter will see this file." />
+                          <OtherActions
+                            steps={step.other}
+                            transitions={definition.workflow.transitions}
+                            submitterName={record.submitter.name}
+                            stageId={view.stage.id}
+                            governanceHref={`/submissions/${id}/governance`}
+                            open={d.footKey}
+                            onOpen={d.setFootKey}
+                            onRun={async (a, reason) => {
+                              await d.runStep(a, reason);
+                              d.setFootKey('none');
+                            }}
+                            onError={d.stepFailed}
+                            describeError={d.describeError}
+                            onMove={me.data && isAdmin(me.data.roles) ? () => close(() => setMoveOpen(true)) : undefined}
+                          >
+                            <AppStaffRequestExport
+                              submission={d.exported}
+                              definition={definition}
+                              stageLabel={view.stage.label}
+                              assignee={assignedName}
+                              routing={view.routing}
+                              doors={doors.data}
+                              typeLabel={types.data?.find((t) => t.id === definition.typeId)?.label ?? definition.typeId}
+                              sample={sampleData}
+                            />
+                          </OtherActions>
+                          <StaffHistory
+                            id={id}
+                            words={{
+                              stageLabel: (sid) => definition.workflow.stages.find((x) => x.id === sid)?.label ?? sid,
+                              domainLabel: (did) => view.routing.rows.find((r) => r.domain === did)?.label ?? did,
+                            }}
+                          />
+                        </>
+                      )}
+                    </AppDetailsCorner>
+                  </span>
+                }
+                back={{ to: '/', label: 'Work queue', onClick: backToQueue }}
+                travelId={id}
+                focus={lastStep === null}
+              />
+            </div>
+
+            <AppReviewDesk
+              fill
+              sheet
+              workHeadingUnseen
+              split={2}
+              requestHeading="The request"
+              requestAside={<span ref={setToggleSlot} />}
+              requestBody={
+                <AppSectionBoundary what="The request">
+                  <AppRequestPane
+                    groups={[{ id: submitterViewId ?? 'request', title: 'Your request', questions: submitterQuestions }]}
+                    answers={record.answers}
+                    titleFor={() => 'The request'}
+                    heading="The request"
+                    empty="The submitter has not answered anything."
+                    pairs
+                    toggleSlot={toggleSlot}
+                  />
+                </AppSectionBoundary>
               }
-              back={{ to: '/', label: 'Work queue', onClick: backToQueue }}
-              travelId={id}
-              focus={lastStep === null}
-            />
-          </div>
-
-          <AppReviewDesk
-            fill
-            sheet
-            workHeadingUnseen
-            split={2}
-            requestHeading="The request"
-            requestAside={<span ref={setToggleSlot} />}
-            requestBody={
-              <AppSectionBoundary what="The request">
-                <AppRequestPane
-                  groups={[{ id: submitterViewId ?? 'request', title: 'Your request', questions: submitterQuestions }]}
-                  answers={record.answers}
-                  titleFor={() => 'The request'}
-                  heading="The request"
-                  empty="The submitter has not answered anything."
-                  pairs
-                  toggleSlot={toggleSlot}
+              workHeading="Your work"
+              workBody={
+                <WorkPane
+                  d={d}
+                  submission={submission}
+                  view={view}
+                  definition={definition}
+                  requestName={requestName}
+                  stepDone={lastStep === null ? null : doneWords(lastStep)}
+                  phiWarning={me.data?.capabilities.phiWarning ?? true}
                 />
-              </AppSectionBoundary>
-            }
-            workHeading="Your work"
-            workBody={
-              <WorkPane
-                d={d}
-                submission={submission}
-                view={view}
-                definition={definition}
-                requestName={requestName}
-                stepDone={lastStep === null ? null : doneWords(lastStep)}
-                phiWarning={me.data?.capabilities.phiWarning ?? true}
-              />
-            }
-            signOff={
-              <AppStepFoot
-                submitterName={record.submitter.name}
-                step={step}
-                transitions={definition.workflow.transitions}
-                governanceHref={`/submissions/${id}/governance#record`}
-                bodies={bodies}
-                body={d.body}
-                onBody={d.setBody}
-                undo={view.undo}
-                lastStep={lastStep}
-                open={d.footKey}
-                onOpen={d.setFootKey}
-                onRun={async (a, reason, extra) => {
-                  await d.runStep(a, reason, extra);
-                  d.setFootKey('none');
-                }}
-                onUndo={async (reason) => {
-                  await d.undoStep(reason);
-                  d.setFootKey('none');
-                }}
-                onError={d.stepFailed}
-                describeError={d.describeError}
-                settling={(view.keptChecks?.length ?? 0) + view.misrouteFlags.filter((f) => f.status === 'open').length > 0}
-              />
-            }
-          />
-
-          {moveOpen ? (
-            <MoveVersionDialog
-              submissionId={id}
-              typeId={record.typeId}
-              requestName={requestName}
-              currentVersion={submission.definitionVersion}
-              expectedVersion={d.auto.version()}
-              definition={definition}
-              onClose={(moved) => {
-                setMoveOpen(false);
-                detailsRef.current?.focus();
-                if (moved) d.reload();
-              }}
+              }
+              signOff={
+                <>
+                  <FootNotice d={d} />
+                  <AppStepFoot
+                    submitterName={record.submitter.name}
+                    step={step}
+                    transitions={definition.workflow.transitions}
+                    governanceHref={`/submissions/${id}/governance#record`}
+                    bodies={bodies}
+                    body={d.body}
+                    onBody={d.setBody}
+                    undo={view.undo}
+                    lastStep={lastStep}
+                    open={d.footKey}
+                    onOpen={d.setFootKey}
+                    onRun={async (a, reason, extra) => {
+                      await d.runStep(a, reason, extra);
+                      d.setFootKey('none');
+                    }}
+                    onUndo={async (reason) => {
+                      await d.undoStep(reason);
+                      d.setFootKey('none');
+                    }}
+                    onError={d.stepFailed}
+                    describeError={d.describeError}
+                    settling={(view.keptChecks?.length ?? 0) + view.misrouteFlags.filter((f) => f.status === 'open').length > 0}
+                  />
+                </>
+              }
             />
-          ) : null}
-        </div>
-      </EvidenceProvider>
-    </RequestTextProvider>
+
+            {moveOpen ? (
+              <MoveVersionDialog
+                submissionId={id}
+                typeId={record.typeId}
+                requestName={requestName}
+                currentVersion={submission.definitionVersion}
+                expectedVersion={d.auto.version()}
+                definition={definition}
+                onClose={(moved) => {
+                  setMoveOpen(false);
+                  detailsRef.current?.focus();
+                  if (moved) d.reload();
+                }}
+              />
+            ) : null}
+          </div>
+        </EvidenceProvider>
+      </RequestTextProvider>
+    </StepTextContext.Provider>
   );
 }

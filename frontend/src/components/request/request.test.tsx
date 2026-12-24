@@ -1,5 +1,5 @@
 import type { AnswerValue, Question } from '@intake/shared/definitions/types';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -155,6 +155,35 @@ describe('AppAnswerList pairs and the toggle slot (the coordinator page)', () =>
     render(<AppRequestPane groups={GROUPS} answers={ANSWERS} heading="The request" toggleSlot={slot} />);
     expect(within(slot).getByRole('button', { name: 'Show full questions' })).toBeInTheDocument();
     slot.remove();
+  });
+});
+
+describe('AppDetailsCorner: closing while words typed in it would be lost (QA F6b)', () => {
+  it('with a guard that gives a sentence, Close and Escape keep the box open and say it', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <AppDetailsCorner guard={() => 'Send or cancel the open step first. What you wrote in it is kept.'}>
+        <p>Inside</p>
+      </AppDetailsCorner>,
+    );
+    await user.click(screen.getByRole('button', { name: /^Details/ }));
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(await screen.findByText('Send or cancel the open step first. What you wrote in it is kept.')).toBeInTheDocument();
+    expect(screen.getByText('Inside')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.getByText('Inside')).toBeInTheDocument();
+  });
+
+  it('with a guard that says nothing, it closes as before', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <AppDetailsCorner guard={() => null}>
+        <p>Inside</p>
+      </AppDetailsCorner>,
+    );
+    await user.click(screen.getByRole('button', { name: /^Details/ }));
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('Inside')).toBeNull());
   });
 });
 

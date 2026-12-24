@@ -4,6 +4,8 @@ export { AppPanel } from './AppPanel.tsx';
 export { AppReasonDialog } from './AppReasonDialog.tsx';
 export { AppReasonStep } from './AppReasonStep.tsx';
 export type { AppReasonStepProps } from './AppReasonStep.tsx';
+export { StepTextContext, useStepText } from './stepText.ts';
+export type { StepTextKeeper } from './stepText.ts';
 export { AppReasons } from './AppReasons.tsx';
 export { AppWorkspaceSteps } from './AppWorkspaceSteps.tsx';
 export { NotAvailable } from './NotAvailable.tsx';

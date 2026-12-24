@@ -15,6 +15,7 @@ import { useListedRequest } from '../../hooks/queries/useQueues.ts';
 import { ListedTitle } from './ListedTitle.tsx';
 import { useBackToList } from '../../hooks/useBackToList.ts';
 import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
+import { KeptText } from './useKeptText.ts';
 import { WorkspaceLoaded } from './WorkspaceLoaded.tsx';
 
 /**
@@ -68,6 +69,8 @@ function WorkspaceFor({ id }: { id: string }) {
   // Bumped after "Reload": the screen starts again from what the server holds now.
   const [reloads, setReloads] = useState(0);
   const [lastStep, setLastStep] = useState<string | null>(null);
+  // Words typed in a step that failed: they outlive "Reload", which starts the page again.
+  const [kept] = useState(() => new KeptText());
 
   const reads = judgeReads([{ what: 'this request', query: submission }, { what: 'this request', query: view }, ...(staff ? [{ what: 'the questions', query: definition }] : [])]);
   if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
@@ -86,6 +89,7 @@ function WorkspaceFor({ id }: { id: string }) {
         submission={staffData}
         view={view.data}
         definition={definition.data}
+        kept={kept}
         lastStep={lastStep}
         onStep={setLastStep}
         onReload={() => setReloads((n) => n + 1)}

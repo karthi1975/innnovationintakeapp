@@ -9,7 +9,7 @@
  */
 import { makeStyles } from '@fluentui/react-components';
 import type { KeptCheckView, MisrouteFlagView } from '@intake/shared/api/workspace';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { density, media, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import { AppButton, AppInlineButton, AppMessageBar } from '../common/index.ts';
@@ -26,6 +26,8 @@ export interface AppSettleFirstProps extends ReasonPress {
   addable: boolean;
   reviewing: boolean;
   requesterName?: string | undefined;
+  /** A step is open elsewhere on the page (the foot): this block's button is then not the red one. */
+  otherStepOpen?: boolean | undefined;
   step: RoutingStep;
   onStep: (step: RoutingStep) => void;
   onAdd: (domains: string[], reason: string) => Promise<void>;
@@ -54,10 +56,12 @@ const useStyles = makeStyles({
 
 export function AppSettleFirst(props: AppSettleFirstProps) {
   const styles = useStyles();
-  const { checks, flags, addable, reviewing, requesterName, step, onStep, onAdd, onDismiss, onResolveFlag, onDone, describeError } = props;
+  const { checks, flags, addable, reviewing, requesterName, otherStepOpen = false, step, onStep, onAdd, onDismiss, onResolveFlag, onDone, describeError } = props;
   const press = useReasonPress(props);
   const opener = useOpenerFocus(step.kind === 'settle' || step.kind === 'flag');
   const [failure, setFailure] = useState<string | null>(null);
+  // An add went through but its check could not be closed: "Keep" then must not say the IT domains did not change.
+  const addedFor = useRef<string | null>(null);
   const check = checks[0];
   const flag = check === undefined ? flags[0] : undefined;
   const more = checks.length + flags.length - 1;
@@ -76,7 +80,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
       setFailure(null);
       try {
         await onDismiss(check.questionId);
-        onDone?.(`Kept ${check.answerLabel}. The IT domains did not change.`);
+        onDone?.(addedFor.current === check.questionId ? `Kept ${check.answerLabel}. The check is closed.` : `Kept ${check.answerLabel}. The IT domains did not change.`);
       } catch (error) {
         setFailure(describeError(error));
       }
@@ -100,6 +104,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
             </dd>
           </div>
         </dl>
+        <p className={styles.muted}>{check.raisedBy === 'ai' ? 'Found by: AI' : 'Found by: a keyword in the answer'}</p>
         <ReasonWords words={press.shown?.words} />
         {chosen.length > 0 ? null : (
           <div className={styles.actions}>
@@ -107,7 +112,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
               <AppButton
                 key={d.id}
                 data-opener={`add-${d.id}`}
-                variant={i === 0 && step.kind === 'none' ? 'primary' : 'secondary'}
+                variant={i === 0 && step.kind === 'none' && !otherStepOpen ? 'primary' : 'secondary'}
                 onClick={() => {
                   opener.mark(`add-${d.id}`);
                   onStep({ kind: 'settle', domains: [d.id] });
@@ -142,6 +147,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
               await onDismiss(check.questionId);
               onDone?.(`Added ${names.join(' and ')}. This check is closed.`);
             } catch {
+              addedFor.current = check.questionId;
               onDone?.(`Added ${names.join(' and ')}. The check could not be closed: press Keep ${check.answerLabel}.`);
             }
           }}
@@ -162,7 +168,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
         <div className={styles.actions}>
           <AppButton
             data-opener="flag-remove"
-            variant={step.kind === 'none' ? 'primary' : 'secondary'}
+            variant={step.kind === 'none' && !otherStepOpen ? 'primary' : 'secondary'}
             onClick={() => {
               opener.mark('flag-remove');
               onStep({ kind: 'flag', flagId: f.id, resolution: 'remove' });
@@ -185,7 +191,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
         sentence={
           open === 'keep'
             ? `${f.domainLabel} stays and has to sign off. ${f.by.name} can read your reason.`
-            : `Takes ${f.domainLabel} off this request. ${f.by.name} can read your reason.`
+            : `Takes ${f.domainLabel} off this request. ${requesterName ?? 'The requester'} can read your reason. ${f.by.name} does not.`
         }
         button={`${open === 'keep' ? 'Keep' : 'Remove'} ${f.domainLabel}`}
         describeError={describeError}

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { has, rulesFor } from '../../test/cssOf.ts';
 import { AppAddDomains, NO_STEP } from './index.ts';
-import { click, Host, legal, privacy, said, security, typeReason } from './routes.fixture.tsx';
+import { click, Host, legal, privacy, row, said, security, typeReason } from './routes.fixture.tsx';
 
 afterEach(cleanup);
 
@@ -40,7 +40,7 @@ describe('AppAddDomains', () => {
     await click(u, 'Legal');
     await click(u, 'Privacy');
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
-    expect(screen.getByText('Adds Legal and Privacy. Nobody is told until you send it.')).toBeInTheDocument();
+    expect(screen.getByText('Adds Legal and Privacy. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
     await typeReason(u, 'Both are needed.');
     await click(u, 'Add 2 IT domains');
     expect(p.onAdd).toHaveBeenCalledTimes(1);
@@ -70,9 +70,11 @@ describe('AppAddDomains', () => {
     expect(screen.getByRole('button', { name: 'Legal' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('draws nothing when no domain may be added', () => {
-    const { container } = renderWithProviders(<AppAddDomains rows={[security, legal]} canAdd={false} reviewing={false} step={NO_STEP} onStep={() => {}} describeError={said} onAdd={async () => {}} />);
-    expect(container.textContent).toBe('');
+  it('offers no way to add when no domain may be added (it still says why the others were not asked: QA F10b)', () => {
+    renderWithProviders(<AppAddDomains rows={[security, legal]} canAdd={false} reviewing={false} step={NO_STEP} onStep={() => {}} describeError={said} onAdd={async () => {}} />);
+    expect(screen.queryByRole('group', { name: 'Add an IT domain' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Legal' })).toBeNull();
+    expect(screen.getByText(/^Not asked \(1\)/)).toBeInTheDocument();
   });
 
   it('shows a chosen domain without colour alone: a tick, where an unchosen one has a plus', async () => {
@@ -117,3 +119,38 @@ describe('AppAddDomains', () => {
     expect(screen.queryByText('Not needed. Add one:')).toBeNull();
   });
 });
+
+describe('AppAddDomains: what the live page had and the first redesign lost (QA F10)', () => {
+  const removed = row('legal', 'Legal', { routed: false, computed: 'routed', reason: 'Changed by hand.', override: { routed: false, reason: 'Not needed here.', by: 'Bea Lin', at: '2026-12-18T10:00:00Z' } });
+  const show = (over: Record<string, unknown> = {}, rows = [security, removed, privacy]) => {
+    const p = { onAdd: vi.fn(async () => {}), onClear: vi.fn(async () => {}), onDone: vi.fn(), ...over };
+    renderWithProviders(<Host>{(step, set) => <AppAddDomains rows={rows} canAdd reviewing={false} requesterName="Sam Ortiz" step={step} onStep={set} describeError={said} {...p} />}</Host>);
+    return p;
+  };
+
+  it('a) a domain a person removed looks different from the ones the rules did not need, and the removal can be taken back with a reason', async () => {
+    const u = userEvent.setup();
+    const p = show();
+    expect(screen.getByText(/Removed by hand/)).toHaveTextContent('Legal');
+    expect(screen.getByText(/Removed by hand/)).toHaveTextContent('Bea Lin');
+    const group = screen.getByRole('group', { name: 'Add an IT domain' });
+    expect(within(group).queryByRole('button', { name: 'Legal' })).toBeNull();
+    expect(within(group).getByRole('button', { name: 'Privacy' })).toBeInTheDocument();
+    await click(u, /^Take back/);
+    expect(screen.getByText(/Legal goes back to what the rule says/)).toBeInTheDocument();
+    await typeReason(u, 'It is needed after all.');
+    await click(u, 'Remove override for Legal');
+    expect(p.onClear).toHaveBeenCalledWith('legal', 'override', 'It is needed after all.');
+  });
+
+  it('b) why each domain was not asked is on the page, in every stage, also where nothing can be added', async () => {
+    const u = userEvent.setup();
+    cleanup();
+    renderWithProviders(<Host>{(step, set) => <AppAddDomains rows={[security, legal, privacy]} canAdd={false} reviewing={false} requesterName="Sam Ortiz" step={step} onStep={set} describeError={said} onAdd={async () => {}} />}</Host>);
+    await u.click(screen.getByText(/^Not asked \(2\)/));
+    expect(screen.getByText(/Legal: No agreement is needed\./)).toBeInTheDocument();
+    expect(screen.getByText(/Privacy: No personal data\./)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Add an IT domain' })).toBeNull();
+  });
+});
+

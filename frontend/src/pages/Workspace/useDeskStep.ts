@@ -32,8 +32,8 @@ export interface DeskStepInput {
   view: {
     misrouteFlags: readonly Pick<MisrouteFlagView, 'status' | 'domainLabel'>[];
     keptChecks?: readonly unknown[] | undefined;
-    routing: Pick<RoutingPreview, 'determined' | 'pending' | 'routedDomains' | 'confirmation' | 'confirmationNeeded'> & { rows: readonly { label: string; routed: boolean | null }[] };
-    domains?: readonly Pick<DomainState, 'label' | 'state' | 'since'>[] | undefined;
+    routing: Pick<RoutingPreview, 'determined' | 'pending' | 'routedDomains' | 'confirmation' | 'confirmationNeeded'> & { rows: readonly { domain: string; label: string; routed: boolean | null }[] };
+    domains?: readonly Pick<DomainState, 'domain' | 'label' | 'state' | 'since'>[] | undefined;
   };
   submitterName: string;
   /** When the request entered this stage; only said for the stage where the requester has it. */
@@ -114,13 +114,21 @@ export function deskStep(input: DeskStepInput): DeskStep {
     const reasons = [...strong.reasons];
     let sentence: string | null = null;
     let needsBody = false;
-    if ((view.keptChecks?.length ?? 0) > 0) sentence = 'First, settle the answer above.';
-    else if (openFlag) sentence = `First, decide about ${openFlag.domainLabel}.`;
-    else if (id === 'sendToDomains' && !view.routing.determined) {
+    // The coordinator's own work comes first and is said alone: the server's list of what the domains still owe is not more work for them.
+    if ((view.keptChecks?.length ?? 0) > 0) {
+      sentence = 'First, settle the answer above.';
+      reasons.length = 0;
+    } else if (openFlag) {
+      sentence = `First, decide about ${openFlag.domainLabel}.`;
+      reasons.length = 0;
+    } else if (id === 'sendToDomains' && !view.routing.determined) {
       const next = view.routing.pending[0];
       sentence = next ? `First, decide about ${next.label}.` : 'First, decide who reviews it.';
-    } else if (id === 'sendToDomains' && view.routing.routedDomains.length === 0) sentence = 'First, choose who reviews it.';
-    else if (id === 'sendToDomains' && view.routing.confirmationNeeded !== false && view.routing.confirmation.state !== 'confirmed') {
+      reasons.length = 0;
+    } else if (id === 'sendToDomains' && view.routing.routedDomains.length === 0) {
+      sentence = 'First, choose who reviews it.';
+      reasons.length = 0;
+    } else if (id === 'sendToDomains' && view.routing.confirmationNeeded !== false && view.routing.confirmation.state !== 'confirmed') {
       sentence = 'First, confirm the routing.';
       for (const r of view.routing.confirmation.reasons) if (!reasons.includes(r)) reasons.push(r);
     } else if (id === 'toGovernance' && openDomains.length > 0) {
@@ -139,10 +147,12 @@ export function deskStep(input: DeskStepInput): DeskStep {
     let records: string | null = null;
     if (sentence === null) {
       if (id === 'sendToDomains') {
-        const routed = view.routing.rows.filter((r) => r.routed === true).map((r) => r.label);
+        // A domain that has signed off is kept and is not asked again.
+        const signed = new Set((view.domains ?? []).filter((d) => d.state === 'signedOff').map((d) => d.domain));
+        const routed = view.routing.rows.filter((r) => r.routed === true && !signed.has(r.domain)).map((r) => r.label);
         records = `Sends it to ${routed.length > 0 ? join(routed) : 'the IT domains'} today.${cannotUndo}`;
       } else if (id === 'toGovernance') records = `Goes to ${input.body as string} to decide.${cannotUndo}`;
-      else if (id === 'startAssessment') records = `Starts the assessment.${undoable ? ' You can undo this, with a reason, until something else happens.' : ''}`;
+      else if (id === 'startAssessment') records = `Starts the assessment.${undoable ? ' You can undo this until something else happens.' : ''}`;
     }
     return { kind: 'step', action: strong, available: sentence === null, sentence, records, reasons, needsBody, ...common };
   }

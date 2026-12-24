@@ -14,19 +14,21 @@ import { density, media, textStyle } from '../../theme/density.ts';
 import { brand } from '../../theme/colors.ts';
 import { action, surface, text } from '../../theme/semantic.ts';
 import { border, radius } from '../common/styles.ts';
+import { AppButton, AppDisclosure } from '../common/index.ts';
 import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
+import { AppRouteSteps, stageTail } from './AppRouteSteps.tsx';
+import { dayWords } from '../common/dates.ts';
 import { NO_STEP, type RoutingStep } from './AppDomainRoutes.tsx';
 
 /** "Legal", "Legal and Privacy", "Legal, Privacy and Data". */
-export const joinNames = (names: readonly string[]): string =>
-  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] as string}`;
+export const joinNames = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] as string}`);
 
 /** What adding says it records. `requester` is who can read the reason once the review is open. */
 export function addSentence(names: readonly string[], reviewing: boolean, requester: string | undefined): string {
   const who = joinNames(names);
   return reviewing
     ? `Adds ${who} and opens ${names.length > 1 ? 'their reviews' : 'the review'} today. ${requester ?? 'The requester'} can read your reason.`
-    : `Adds ${who}. Nobody is told until you send it.`;
+    : `Adds ${who}. Nobody is told until you send it. Then ${requester ?? 'The requester'} can read your reason.`;
 }
 
 export interface AppAddDomainsProps {
@@ -39,6 +41,8 @@ export interface AppAddDomainsProps {
   onStep: (step: RoutingStep) => void;
   /** One call, with every chosen domain and the one reason. A rejection keeps the typed reason. */
   onAdd: (domains: string[], reason: string) => Promise<void>;
+  /** Takes back a person's decision (the override or the hand decision) on a domain. Without it a removal cannot be taken back here. */
+  onClear?: ((domain: string, kind: 'override' | 'manual', reason: string) => Promise<void>) | undefined;
   /** What was done, for the page's done note. */
   onDone?: ((text: string) => void) | undefined;
   describeError: (error: unknown) => string;
@@ -49,6 +53,8 @@ const useStyles = makeStyles({
   lead: { ...textStyle.body, color: text.muted, margin: 0 },
   toggles: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
   why: { ...textStyle.small, color: text.muted, margin: 0 },
+  whyList: { listStyleType: 'none', margin: 0, paddingLeft: 0, display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  removedRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight, ...textStyle.body, color: text.muted, margin: 0 },
   // A domain that can be added: a plus. Chosen: a tick, a solid edge and a bolder name, so colour is never the only sign.
   toggle: {
     ...textStyle.body,
@@ -86,13 +92,30 @@ function Mark({ chosen }: { chosen: boolean }) {
   );
 }
 
-export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, onStep, onAdd, onDone, describeError }: AppAddDomainsProps) {
+export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, onStep, onAdd, onClear, onDone, describeError }: AppAddDomainsProps) {
   const styles = useStyles();
-  const not = rows.filter((r) => r.routed === false);
-  if (!canAdd || not.length === 0) return null;
+  const allNot = rows.filter((r) => r.routed === false);
+  // A domain a person took off looks different from one the rules did not need: it is named with who and when, and can be taken back.
+  const byHand = (r: RoutingDomainRow) => (r.mode === 'manual' ? r.manualDecision : r.override);
+  const removed = allNot.filter((r) => byHand(r)?.routed === false);
+  const not = allNot.filter((r) => !removed.includes(r));
+  if (allNot.length === 0) return null;
+  const why = (r: RoutingDomainRow): string => (r.reason || r.computedReason) as string;
+  const whyList =
+    allNot.length === 0 ? null : (
+      <AppDisclosure title={`Not asked (${allNot.length})`} quiet>
+        <ul className={styles.whyList}>
+          {allNot.map((r) => (
+            <li key={r.domain} className={styles.why}>{`${r.label}: ${why(r)}`}</li>
+          ))}
+        </ul>
+      </AppDisclosure>
+    );
+  if (!canAdd) return whyList;
   const needed = rows.some((r) => r.routed !== false);
   const chosen = step.kind === 'add' ? not.filter((r) => step.domains.includes(r.domain)) : [];
   const names = chosen.map((r) => r.label);
+  const clearing = step.kind === 'clear' ? removed.find((r) => r.domain === step.domain) : undefined;
   const toggle = (domain: string): void => {
     const was = step.kind === 'add' ? step.domains : [];
     const next = was.includes(domain) ? was.filter((d) => d !== domain) : [...was, domain];
@@ -106,21 +129,43 @@ export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, on
           <p className={styles.lead}>The answers need no IT domain. Add one, ask for more, or end it here.</p>
         </>
       )}
-      <div role="group" aria-label="Add an IT domain" className={mergeClasses(styles.toggles, !needed && styles.grid)}>
-        {needed ? <p className={styles.lead}>Not needed. Add one:</p> : null}
-        {not.map((r) => (
-          <button
-            key={r.domain}
-            type="button"
-            aria-pressed={chosen.includes(r)}
-            className={mergeClasses(styles.toggle, chosen.includes(r) && styles.chosen)}
-            onClick={() => toggle(r.domain)}
-          >
-            <Mark chosen={chosen.includes(r)} />
-            {r.label}
-          </button>
-        ))}
-      </div>
+      {not.length === 0 ? null : (
+        <div role="group" aria-label="Add an IT domain" className={mergeClasses(styles.toggles, !needed && styles.grid)}>
+          {needed ? <p className={styles.lead}>Not needed. Add one:</p> : null}
+          {not.map((r) => (
+            <button key={r.domain} type="button" aria-pressed={chosen.includes(r)} className={mergeClasses(styles.toggle, chosen.includes(r) && styles.chosen)} onClick={() => toggle(r.domain)}>
+              <Mark chosen={chosen.includes(r)} />
+              {r.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {removed.map((r) => (
+        <p key={r.domain} className={styles.removedRow}>
+          <span>{`Removed by hand: ${r.label}, ${byHand(r)?.by ?? 'the coordinator'}${byHand(r)?.at ? `, ${dayWords(byHand(r)?.at as string)}` : ''}`}</span>
+          {onClear && clearing === undefined ? (
+            <AppButton data-opener={`takeback-${r.domain}`} variant="ghost" aria-label={`Take back the removal of ${r.label}\u2026`} onClick={() => onStep({ kind: 'clear', domain: r.domain })}>
+              {'Take back\u2026'}
+            </AppButton>
+          ) : null}
+        </p>
+      ))}
+      {clearing !== undefined && onClear ? (
+        <AppRouteSteps
+          row={clearing}
+          deciding={null}
+          clearing
+          tail={stageTail(reviewing, requesterName)}
+          describeError={describeError}
+          onDecide={async () => {}}
+          onClear={async (reason) => {
+            await onClear(clearing.domain, clearing.mode === 'manual' ? 'manual' : 'override', reason);
+            onStep(NO_STEP);
+            onDone?.(`Took back the removal of ${clearing.label}.`);
+          }}
+          onCancel={() => onStep(NO_STEP)}
+        />
+      ) : null}
       {chosen.map((r) => (
         <p key={r.domain} className={styles.why}>{`${r.label} was not asked: ${r.reason || r.computedReason}`}</p>
       ))}
@@ -141,6 +186,7 @@ export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, on
         }}
         onCancel={() => onStep(NO_STEP)}
       />
+      {whyList}
     </div>
   );
 }

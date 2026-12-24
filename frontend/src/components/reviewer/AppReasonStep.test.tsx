@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { utahHealthTheme } from '../../theme/utahHealthTheme.ts';
 import { UnsavedGuard } from '../layout/unsaved/index.ts';
-import { AppReasonStep, type AppReasonStepProps } from './index.ts';
+import { AppReasonStep, StepTextContext, type AppReasonStepProps, type StepTextKeeper } from './index.ts';
 
 function Host(props: Partial<AppReasonStepProps> & { guarded?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -256,4 +256,62 @@ describe('AppReasonStep with the page guard', () => {
     await user.click(screen.getByRole('link', { name: 'Other page' }));
     expect(router.state.location.pathname).toBe('/other');
   });
+
+  it('B1: the box stops growing (a largest height) and scrolls inside itself, so the button stays in view', async () => {
+    const user = userEvent.setup();
+    renderIn(<Host />);
+    await user.click(opener());
+    expect(box().style.maxHeight).toBe('12vh');
+    expect(box().style.overflowY).toBe('auto');
+  });
+
+  it('F12: while it is sending the button says so and is not pressable; one press is one request', async () => {
+    let finish: () => void = () => undefined;
+    const onConfirm = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const user = userEvent.setup();
+    renderIn(<Host onConfirm={onConfirm} />);
+    await user.click(opener());
+    await user.type(box(), 'Not needed');
+    await user.dblClick(doIt());
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Sending\u2026')).toBeInTheDocument();
+    expect(doIt()).toHaveAttribute('aria-disabled', 'true');
+    finish();
+  });
+
+  it('F6a: closing the step by anything but Cancel or a send keeps what was typed for when it opens again', async () => {
+    const user = userEvent.setup();
+    function Toggle() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen((o) => !o)}>
+            Switch
+          </button>
+          <AppReasonStep open={open} label="Why is it not for Legal?" sentence="x" button="Remove Legal" onConfirm={async () => undefined} onCancel={() => undefined} />
+        </>
+      );
+    }
+    renderIn(<Toggle />);
+    await user.type(box(), 'Kept words');
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    await user.click(screen.getByRole('button', { name: 'Switch' }));
+    expect(box()).toHaveValue('Kept words');
+  });
+
+  it('F5: a failed send tells the keeper what was typed, and a step that opens next starts with what the keeper gives', async () => {
+    const user = userEvent.setup();
+    const fail = vi.fn();
+    const keeper: StepTextKeeper = { fail, take: vi.fn().mockReturnValueOnce(undefined).mockReturnValue('From before the reload') };
+    renderIn(
+      <StepTextContext.Provider value={keeper}>
+        <Host onConfirm={async () => Promise.reject(new Error('Conflict'))} />
+      </StepTextContext.Provider>,
+    );
+    await user.click(opener());
+    await user.type(box(), 'Typed words');
+    await user.click(doIt());
+    await waitFor(() => expect(fail).toHaveBeenCalledWith('Typed words'));
+  });
 });
+

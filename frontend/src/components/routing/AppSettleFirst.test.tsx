@@ -56,7 +56,7 @@ describe('AppSettleFirst', () => {
     await click(u, ASK);
     const go = screen.getByRole('button', { name: 'Add Legal' });
     expect(go).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('Adds Legal. Nobody is told until you send it.')).toBeInTheDocument();
+    expect(screen.getByText('Adds Legal. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
     await typeReason(u, 'The vendor terms.');
     await u.click(go);
     expect(p.onAdd).toHaveBeenCalledWith(['legal'], 'The vendor terms.');
@@ -109,6 +109,26 @@ describe('AppSettleFirst', () => {
     await waitFor(() => expect(p.onDone).toHaveBeenCalledWith('Kept No. The IT domains did not change.'));
   });
 
+  it('F15: after an add whose check could not be closed, "Keep No" does not say the IT domains did not change', async () => {
+    const u = userEvent.setup();
+    const dismiss = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue(undefined);
+    const p = settle({ flags: [], onDismiss: dismiss });
+    await click(u, ASK);
+    await typeReason(u, 'The vendor terms.');
+    await click(u, 'Add Legal');
+    await waitFor(() => expect(p.onDone).toHaveBeenCalledWith(expect.stringContaining('The check could not be closed')));
+    await click(u, 'Keep No');
+    await waitFor(() => expect(p.onDone).toHaveBeenLastCalledWith('Kept No. The check is closed.'));
+  });
+
+  it('c) says who found the disagreement: a keyword in the answer, or the AI (marked as AI)', () => {
+    show({ checks: [{ ...check, raisedBy: 'words' }] });
+    expect(screen.getByText('Found by: a keyword in the answer')).toBeInTheDocument();
+    cleanup();
+    show({ checks: [{ ...check, raisedBy: 'ai' }] });
+    expect(screen.getByText('Found by: AI')).toBeInTheDocument();
+  });
+
   it('offers no add when the routing cannot take one, only Keep', () => {
     show({ checks: [check], addable: false });
     expect(screen.queryByRole('button', { name: /^Add/ })).toBeNull();
@@ -121,7 +141,7 @@ describe('AppSettleFirst', () => {
     expect(screen.getByRole('heading', { name: 'Security says it is not for them' })).toBeInTheDocument();
     expect(screen.getByText('\u201CNothing is hosted.\u201D')).toBeInTheDocument();
     await click(u, 'Remove Security\u2026');
-    expect(screen.getByText('Takes Security off this request. Mo Tanaka can read your reason.')).toBeInTheDocument();
+    expect(screen.getByText('Takes Security off this request. Sam Ortiz can read your reason. Mo Tanaka does not.')).toBeInTheDocument();
     await typeReason(u, 'Not hosted.');
     await click(u, 'Remove Security');
     expect(p.onResolveFlag).toHaveBeenCalledWith('f1', 'remove', 'Not hosted.');
@@ -174,6 +194,14 @@ describe('AppSettleFirst', () => {
     cleanup();
     show({ checks: [check] }, { kind: 'decide', domain: 'security', routed: false });
     expect(screen.getByRole('button', { name: ASK })).toHaveAttribute('data-variant', 'secondary');
+  });
+
+  it('B3: not red while a step is open in the foot (the page says so with `otherStepOpen`), for a check and for a flag', () => {
+    show({ checks: [check], otherStepOpen: true });
+    expect(screen.getByRole('button', { name: ASK })).toHaveAttribute('data-variant', 'secondary');
+    cleanup();
+    show({ checks: [], flags: [flag], otherStepOpen: true });
+    expect(screen.getByRole('button', { name: 'Remove Security\u2026' })).toHaveAttribute('data-variant', 'secondary');
   });
 
   it('keeps "Keep Security\u2026" quiet in the flag block', () => {

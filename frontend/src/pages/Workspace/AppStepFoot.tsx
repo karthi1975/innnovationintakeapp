@@ -19,7 +19,7 @@ import { makeStyles } from '@fluentui/react-components';
 import type { TransitionAction } from '@intake/shared/api/submissions';
 import type { UndoAvailability } from '@intake/shared/api/workspace';
 import type { Transition } from '@intake/shared/definitions/types';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AppButton, AppButtonLink, AppRadioGroup } from '../../components/common/index.ts';
 import { AppReasons, AppReasonStep } from '../../components/reviewer/index.ts';
 import { density, textStyle } from '../../theme/density.ts';
@@ -59,7 +59,7 @@ export const stepKey = (id: string): string => `step:${id}`;
 /** True when the step is taken through a box: it needs a reason, or the workflow asks for a slip guard. */
 export const needsReason = (a: TransitionAction): boolean => a.reason === 'required' || a.confirm !== undefined;
 
-const UNDO_WORDS = 'You can undo this.';
+const UNDO_WORDS = 'You can undo this until something else happens.';
 
 /** What a reason step records, from the workflow's description of it. */
 export function stepSentence(action: TransitionAction, spec: Transition | undefined, submitterName: string): string {
@@ -130,10 +130,20 @@ export function AppStepFoot({
       rootRef.current?.querySelector<HTMLElement>(`[data-opener="${back}"]`)?.focus();
     }
   }, [open]);
+  // One press is one request: while a step with no box is being taken, the foot says so and nothing else can be started from it.
+  const [running, setRunning] = useState(false);
+  const runningRef = useRef(false);
   const press = (a: TransitionAction): void => {
-    if (needsReason(a)) onOpen(stepKey(a.transitionId));
-    else if (a.transitionId === 'toGovernance' && body !== undefined) void onRun(a, undefined, { governanceBodyId: body }).catch((e: unknown) => onError?.(e));
-    else void onRun(a, undefined).catch((e: unknown) => onError?.(e));
+    if (needsReason(a)) return onOpen(stepKey(a.transitionId));
+    if (runningRef.current) return;
+    runningRef.current = true;
+    setRunning(true);
+    const done = (): void => {
+      runningRef.current = false;
+      setRunning(false);
+    };
+    const taken = a.transitionId === 'toGovernance' && body !== undefined ? onRun(a, undefined, { governanceBodyId: body }) : onRun(a, undefined);
+    void taken.catch((e: unknown) => onError?.(e)).finally(done);
   };
 
   return (
@@ -148,9 +158,10 @@ export function AppStepFoot({
               <AppButton
                 data-opener={stepKey(strong.transitionId)}
                 variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'}
-                disabledFocusable={!step.available}
+                disabledFocusable={!step.available || running}
+                aria-busy={running || undefined}
                 aria-describedby={said ? sayId : undefined}
-                onClick={step.available ? () => press(strong) : undefined}
+                onClick={step.available && !running ? () => press(strong) : undefined}
               >
                 {needsReason(strong) ? `${strong.label}…` : strong.label}
               </AppButton>
@@ -168,7 +179,7 @@ export function AppStepFoot({
             ) : null}
             {said ? (
               <p id={sayId} className={styles.sentence}>
-                {said}
+                {running ? 'Sending\u2026' : said}
               </p>
             ) : null}
           </div>
@@ -183,9 +194,9 @@ export function AppStepFoot({
                   <AppButton
                     data-opener={stepKey(a.transitionId)}
                     variant={a.transitionId === 'disqualify' ? 'ghost' : 'secondary'}
-                    disabledFocusable={blocked}
+                    disabledFocusable={blocked || running}
                     aria-describedby={blocked ? why : undefined}
-                    onClick={blocked ? undefined : () => onOpen(stepKey(a.transitionId))}
+                    onClick={blocked || running ? undefined : () => onOpen(stepKey(a.transitionId))}
                   >
                     {`${a.label}…`}
                   </AppButton>
@@ -194,12 +205,12 @@ export function AppStepFoot({
               );
             })}
             {undo.available ? (
-              <AppButton variant="ghost" onClick={() => onOpen('undo')}>
+              <AppButton data-opener="undo" variant="ghost" onClick={() => onOpen('undo')}>
                 {`Undo “${undo.label ?? 'last step'}”…`}
               </AppButton>
             ) : null}
           </div>
-          {!undo.available && lastStep && undo.reasons.length > 0 ? <p className={styles.muted}>{`You took the step “${lastStep}”. ${undo.reasons.join(' ')}`}</p> : null}
+          {!undo.available && lastStep && undo.reasons.length > 0 ? <p className={styles.muted}>{lastStep.endsWith('(undone)') ? undo.reasons.join(' ') : `You took the step “${lastStep}”. ${undo.reasons.join(' ')}`}</p> : null}
         </>
       )}
       {quietOpen ? (

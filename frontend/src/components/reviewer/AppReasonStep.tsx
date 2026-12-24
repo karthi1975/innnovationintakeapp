@@ -25,6 +25,7 @@
  */
 import { Field, Textarea, makeStyles } from '@fluentui/react-components';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useStepText } from './stepText.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import { AppButton, AppMessageBar, type AppButtonVariant } from '../common/index.ts';
@@ -87,15 +88,20 @@ export function AppReasonStep({
   const uid = useId();
   const box = useRef<HTMLTextAreaElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
-  const [reason, setReason] = useState('');
+  const keeper = useStepText();
+  // A step that opens after a reload starts with the words typed before it (taken once).
+  const [reason, setReason] = useState(() => (open ? (keeper?.take() ?? '') : ''));
+  const sending = useRef(false);
+  const goRef = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
-  // Each opening starts empty.
+  // Words typed stay when the step is closed any way but Cancel or a send (the choice above it changed, a reload): they are here when it opens again.
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setReason('');
+      const back = keeper?.take();
+      if (back !== undefined) setReason(back);
       setFailure(null);
       setBusy(false);
     }
@@ -111,21 +117,33 @@ export function AppReasonStep({
     const active = document.activeElement;
     returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
     box.current?.focus();
+    // The box grows with the words up to a largest height, then scrolls inside itself, so the button below it stays in view.
+    if (box.current) Object.assign(box.current.style, { maxHeight: density.stepBoxMax, overflowY: 'auto' });
   }, [open]);
 
+  // Typing can push the button down: bring it back into view (inside the pane that scrolls) without moving anything that is already in view.
+  useLayoutEffect(() => {
+    if (open) goRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, reason]);
+
   const leave = (): void => {
+    setReason('');
     onCancel();
     (opener?.current ?? returnTo.current)?.focus();
   };
   const submit = async (): Promise<void> => {
-    if (busy || !ready) return;
+    if (sending.current || busy || !ready) return;
+    sending.current = true;
     setFailure(null);
     setBusy(true);
     try {
       await onConfirm(reason.trim());
+      setReason('');
     } catch (error) {
+      keeper?.fail(reason.trim());
       setFailure(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
@@ -135,7 +153,7 @@ export function AppReasonStep({
       leave();
     }
   };
-  const why = blockedText ?? (ready ? null : (unavailableText ?? `Write a ${unsavedName} first.`));
+  const why = busy ? 'Sending\u2026' : (blockedText ?? (ready ? null : (unavailableText ?? `Write a ${unsavedName} first.`)));
 
   return (
     <AppFold open={open}>
