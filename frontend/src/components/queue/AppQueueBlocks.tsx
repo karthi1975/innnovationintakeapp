@@ -26,7 +26,7 @@ export interface QueueListProps {
   /** "Showing the 200 oldest." The server cut the list. */
   truncated?: boolean | undefined;
   /** Items by somebody else that arrived while the list is open. They wait behind "2 new. Show them." and no row moves. */
-  newItems?: { count: number; onShow: () => void } | undefined;
+  newItems?: { count: number; onShow: () => void; /** A request on screen changed group or reason, or left the list. Says "The list has changed." whether or not there are new ones. */ changed?: boolean | undefined } | undefined;
   /** Moment 1: receives the element that holds the title, returns it wrapped. Starts no movement. */
   wrapTitle?: ((title: ReactElement, item: WorkItem) => ReactNode) | undefined;
   /** Moment 2: receives the row, returns it wrapped. Starts no movement. */
@@ -69,7 +69,8 @@ const useStyles = makeStyles({
   why: { ...textStyle.small, color: text.muted, gridColumn: '1 / 2' },
   bars: { gridColumn: '1 / 2' },
   chevron: { gridColumn: '2 / 3', gridRow: '1 / 4', color: text.muted },
-  note: { ...textStyle.body, color: text.primary, margin: 0, minHeight: 0 },
+  // Empty, it is a live region that takes no room (and no gap in the column around it).
+  note: { ...textStyle.body, color: text.primary, margin: 0, minHeight: 0, ':empty': { position: 'absolute' } },
   truncated: { ...textStyle.small, color: text.muted, margin: 0 },
 });
 
@@ -92,11 +93,11 @@ export function NewItemsNote({ newItems }: Pick<QueueListProps, 'newItems'>) {
   const count = newItems?.count ?? 0;
   return (
     <div role="status" className={styles.note}>
-      {count > 0 && newItems ? (
+      {newItems && (newItems.changed || count > 0) ? (
         <>
-          {count} new.{' '}
+          {newItems.changed ? 'The list has changed.' : `${count} new.`}{' '}
           <AppButton variant="ghost" onClick={newItems.onShow}>
-            Show them.
+            {newItems.changed ? 'Show it.' : 'Show them.'}
           </AppButton>
         </>
       ) : null}

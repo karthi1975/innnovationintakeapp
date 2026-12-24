@@ -40,6 +40,8 @@ export interface AppReviewDeskProps {
   startFooter?: ReactNode;
   /** Opt in: the work pane's heading is not seen (the page title says it) and stays the region's name. */
   workHeadingUnseen?: boolean;
+  /** Opt in: the request pane's heading is not seen (a list whose page title already says it) and stays the region's name. */
+  startHeadingUnseen?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -49,11 +51,11 @@ const useStyles = makeStyles({
   frameFill: { [media.desk]: { height: 'auto', flex: '1 1 auto', minHeight: 0 } },
 });
 
-export function AppReviewDesk({ requestHeading, requestBody, workHeading, workBody, signOff, fill = false, sheet = false, workHeadingUnseen = false, split, startFooter }: AppReviewDeskProps) {
+export function AppReviewDesk({ requestHeading, requestBody, workHeading, workBody, signOff, fill = false, sheet = false, workHeadingUnseen = false, startHeadingUnseen = false, split, startFooter }: AppReviewDeskProps) {
   const styles = useStyles();
   return (
     <div className={mergeClasses(styles.frame, fill && styles.frameFill)}>
-      <AppTwoPane tall keepPlace capEndFooter sheet={sheet} endHeadingUnseen={workHeadingUnseen} {...(split !== undefined ? { split } : {})} {...(startFooter !== undefined ? { startFooter } : {})} startHeading={requestHeading} startBody={requestBody} endHeading={workHeading} endBody={workBody} endFooter={signOff} />
+      <AppTwoPane tall keepPlace capEndFooter sheet={sheet} endHeadingUnseen={workHeadingUnseen} startHeadingUnseen={startHeadingUnseen} {...(split !== undefined ? { split } : {})} {...(startFooter !== undefined ? { startFooter } : {})} startHeading={requestHeading} startBody={requestBody} endHeading={workHeading} endBody={workBody} endFooter={signOff} />
     </div>
   );
 }

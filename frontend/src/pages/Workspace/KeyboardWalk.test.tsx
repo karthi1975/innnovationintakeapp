@@ -45,9 +45,9 @@ describe('Keyboard only: the analyst takes a request from the queue to domain re
     await screen.findByRole('heading', { level: 1, name: 'Work queue' });
     await screen.findByText('Bedside discharge checklist');
 
-    // the queue: assign to me from the row, still on the list
-    await press(user, button('Assign INN-2026-0001 to me'));
-    await screen.findByText('INN-2026-0001 assigned to you. Stage unchanged.');
+    // the queue: assign to me from the preview beside the list, still on the list
+    await press(user, button('Assign to me'));
+    await screen.findByText(/Assigned to you\./);
     expect(fake.records.get('r1')?.assignee?.name).toBe('Bea Lin');
 
     // open the request from its reference

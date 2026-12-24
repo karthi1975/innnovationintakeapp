@@ -30,7 +30,7 @@ export function whyWords(item: WorkItem): string {
     case 'flag':
       return `${why.label} says it is not for them`;
     case 'chooseReviewers':
-      return why.answered ? `${item.submitterName} answered. Choose who reviews it` : 'No IT domain needed. Choose who reviews it';
+      return why.answered ? `${item.submitterName} answered. Choose who reviews it` : 'Choose who reviews it';
     case 'assessment':
       return 'Being assessed';
     case 'chooseBody':

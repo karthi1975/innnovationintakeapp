@@ -67,7 +67,7 @@ describe('waitWords', () => {
     expect(waitWords(item('8', { why: { kind: 'conflict' } }), NOW)).toBe('The answer and the text disagree');
     expect(waitWords(item('8', { why: { kind: 'flag', domain: 'legal', label: 'Legal' } }), NOW)).toBe('Legal says it is not for them');
     expect(waitWords(item('8', { why: { kind: 'chooseReviewers', answered: true } }), NOW)).toBe('Sam Ortiz answered. Choose who reviews it');
-    expect(waitWords(item('8', { why: { kind: 'chooseReviewers', answered: false } }), NOW)).toBe('No IT domain needed. Choose who reviews it');
+    expect(waitWords(item('8', { why: { kind: 'chooseReviewers', answered: false } }), NOW)).toBe('Choose who reviews it');
     expect(waitWords(item('8', { why: { kind: 'chooseBody' } }), NOW)).toBe('All signed off. Choose who decides');
     expect(waitWords(item('8', { why: { kind: 'assessment' } }), NOW)).toBe('Being assessed');
   });
@@ -160,6 +160,17 @@ describe.each([
     const note = screen.getByRole('status');
     expect(note).toHaveTextContent('2 new. Show them.');
     await user.click(within(note).getByRole('button', { name: 'Show them.' }));
+    expect(onShow).toHaveBeenCalledTimes(1);
+  });
+
+  it('when requests on screen changed or left, says so in the same line: "The list has changed. Show it."', async () => {
+    const user = userEvent.setup();
+    const onShow = vi.fn();
+    draw({ newItems: { count: 1, changed: true, onShow } });
+    const note = screen.getByRole('status');
+    expect(note).toHaveTextContent('The list has changed. Show it.');
+    expect(note).not.toHaveTextContent('new.');
+    await user.click(within(note).getByRole('button', { name: 'Show it.' }));
     expect(onShow).toHaveBeenCalledTimes(1);
   });
 

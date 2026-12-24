@@ -1,30 +1,44 @@
 /**
- * Queue (`/`, for the intake team): the analyst's home. One request type and one stage at a time, 25 to a
- * page from the server (D-52), oldest first. Each row says what it is, how old it is, who has it and what
- * it needs; "Assign to me" works on the row without leaving the list, and never locks the request (D-45).
+ * Queue (`/`, for the intake team): the coordinator's home. One list of every open request of a type, in two groups: "Needs you" and
+ * "Waiting on others", oldest first, 25 to a group (ARCH-all-screens Screens 1, ADR-S1). From 1024 x 660 the list sits beside a preview of
+ * the selected request with one strong button, the next step; below that the list is blocks and pressing one opens the request.
  *
- * HCI: Perceptibility (counts per stage, where you are in the list), Flexibility (an expert's list with one
- * action per row, every control a real button or link), Constraints (an end of the list says so),
- * Learned helplessness (loading, empty and error each in words, with Try again), Tolerance (a failed
- * assignment puts the row back and says nothing changed).
+ * What is on screen stays: a newer list that has more requests waits behind "2 new. Show them." and no row moves by itself. A person's own
+ * step (assigning) may change a row. When the server has no work list (404) the old list, one stage at a time, is shown instead.
+ *
+ * HCI: Perceptibility (who needs what, in words, with the count), Flexibility (arrow keys, one link per row), Constraints (nothing moves under
+ * a reader), Learned helplessness (loading, empty, failed and failed re-read each in words), Tolerance (a failed assign changes nothing;
+ * Undo puts the request back as it was).
  */
 import { Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import type { QueueItem } from '@intake/shared/api/workspace';
-import { useState } from 'react';
+import type { QueueItem, WorkItem, WorkListResponse } from '@intake/shared/api/workspace';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AppButton, AppLink, AppMessageBar, AppPagination } from '../../components/common/index.ts';
 import { border, pad, radius } from '../../components/common/styles.ts';
+import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
+import { AppReviewDesk } from '../../components/layout/AppReviewDesk.tsx';
+import { AppQueueBlocks, AppQueueBoard, groupsOf } from '../../components/queue/index.ts';
+import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
-import { QUEUE_PAGE_SIZE, useAssignToMe, useQueuePage, useStageCounts, useStaffDefinition } from '../../hooks/queries/useQueues.ts';
+import { QUEUE_PAGE_SIZE, WORK_KEY, useAssignToMe, useQueuePage, useStageCounts, useStaffDefinition, useWorkAssign, useWorkList } from '../../hooks/queries/useQueues.ts';
+import { useMe } from '../../hooks/queries/useMe.ts';
+import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
+import { queueService } from '../../services/queueService.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
 import { useCursorPages } from '../../hooks/useCursorPages.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { border as edge } from '../../theme/semantic.ts';
-import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
+import { density, media, mediaQuery, textStyle, visuallyHidden } from '../../theme/density.ts';
+import { QueuePreviewBody, QueuePreviewDock, nextStep } from './QueuePreview.tsx';
 
 const useStyles = makeStyles({
+  // In two panes the page is as tall as the window under the header and the desk takes what the title leaves.
   page: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
+  pageDesk: { [media.desk]: { height: density.fill } },
+  listSide: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, paddingRight: density.gap.inline },
   top: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: density.gap.section, rowGap: density.gap.tight },
   title: { ...textStyle.pageTitle },
   nav: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, margin: 0, padding: 0, listStyleType: 'none' },
@@ -72,18 +86,13 @@ const attentionWords = (reason: string, stageId: string): string => {
   return reason;
 };
 
-export function Queue() {
+/** The old list: one stage at a time, with the stage tabs and their counts. Shown only when the server has no work list. */
+function StageList({ typeId, publishedVersion, mine }: { typeId: string | undefined; publishedVersion: number | undefined; mine: boolean }) {
   const styles = useStyles();
-  usePageTitle('Work queue');
   const [params, setParams] = useSearchParams();
-  const types = useTypes();
-  const queueTypes = (types.data ?? []).filter((t) => t.publishedVersion !== null);
-  const typeId = queueTypes.find((t) => t.id === params.get('type'))?.id ?? queueTypes[0]?.id;
-  const type = queueTypes.find((t) => t.id === typeId);
-  const definition = useStaffDefinition(typeId, type?.publishedVersion ?? undefined);
+  const definition = useStaffDefinition(typeId, publishedVersion);
   const stages = (definition.data?.workflow.stages ?? []).filter((s) => s.queue);
   const stageId = stages.find((s) => s.id === params.get('stage'))?.id ?? stages[0]?.id;
-  const mine = params.get('mine') === '1';
   const counts = useStageCounts(typeId, stages.map((s) => s.id));
   const pages = useCursorPages();
   const list = useQueuePage(typeId, stageId, mine, pages.cursor);
@@ -115,10 +124,9 @@ export function Queue() {
     });
   };
 
-  const loadingFirst = types.isPending || (typeId !== undefined && definition.isPending) || (stageId !== undefined && list.isPending);
-  const failed = types.isError || definition.isError || list.isError;
+  const loadingFirst = (typeId !== undefined && definition.isPending) || (stageId !== undefined && list.isPending);
+  const failed = definition.isError || list.isError;
   const retry = (): void => {
-    if (types.isError) void types.refetch();
     if (definition.isError) void definition.refetch();
     if (list.isError) void list.refetch();
   };
@@ -126,29 +134,6 @@ export function Queue() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.top}>
-        <Text as="h1" className={styles.title}>
-          Work queue
-        </Text>
-        <AppButton variant="secondary" aria-pressed={mine} onClick={() => choose({ mine: mine ? null : '1' })}>
-          Assigned to me
-        </AppButton>
-      </div>
-
-      {queueTypes.length > 1 ? (
-        <nav aria-label="Request types">
-          <ul className={styles.nav}>
-            {queueTypes.map((t) => (
-              <li key={t.id}>
-                <AppButton variant="secondary" className={t.id === typeId ? styles.stageCurrent : styles.stage} aria-current={t.id === typeId ? 'true' : undefined} onClick={() => choose({ type: t.id, stage: null })}>
-                  {t.label}
-                </AppButton>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
-
       {stages.length > 0 ? (
         <nav aria-label="Stages">
           <ul className={styles.nav}>
@@ -267,6 +252,249 @@ export function Queue() {
           />
         </>
       ) : null}
+    </div>
+  );
+}
+
+type Note = { kind: 'done'; id: string; text: string; undo?: (() => void) | undefined } | { kind: 'error'; title: string; text: string };
+
+/** "4 need you, 9 wait for others". From the list on screen. */
+const countsLine = (needs: number, waits: number): string => `${needs} ${needs === 1 ? 'needs' : 'need'} you, ${waits} ${waits === 1 ? 'waits' : 'wait'} for others`;
+
+/** Requests on screen that changed group or reason, or have left the list. */
+const changedUnder = (shown: readonly WorkItem[], latest: readonly WorkItem[]): boolean => {
+  const now = new Map(latest.map((i) => [i.id, i]));
+  return shown.some((i) => {
+    const l = now.get(i.id);
+    return l === undefined || l.group !== i.group || JSON.stringify(l.why) !== JSON.stringify(i.why);
+  });
+};
+
+const sameIds = (a: readonly WorkItem[], b: readonly WorkItem[]): number => {
+  const have = new Set(a.map((i) => i.id));
+  return b.filter((i) => !have.has(i.id)).length;
+};
+
+/** Which of this person's rows changed under their own hand: only the assignee. */
+const withAssignee = (list: WorkListResponse, id: string, change: Pick<WorkItem, 'assignedToMe'> & { assignee?: WorkItem['assignee']; version: number }): WorkListResponse => ({
+  ...list,
+  items: list.items.map((i) => {
+    if (i.id !== id) return i;
+    const { assignee, ...rest } = i;
+    void assignee; // replaced below
+    return { ...rest, assignedToMe: change.assignedToMe, version: change.version, ...(change.assignee ? { assignee: change.assignee } : {}) };
+  }),
+});
+
+type Query = ReturnType<typeof useWorkList>;
+type Update = (next: WorkListResponse | ((list: WorkListResponse) => WorkListResponse)) => void;
+
+function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: { typeId: string; mine: boolean; query: Query; shown: WorkListResponse; setShown: Update; selected: string | undefined; onSelect: (id: string) => void }) {
+  const styles = useStyles();
+  const qc = useQueryClient();
+  const me = useMe();
+  const desk = useMediaQuery(mediaQuery.desk);
+  const assign = useWorkAssign();
+  // `shown` is the list as the reader sees it (kept by the page). A newer one waits behind "N new. Show them."; the person's own step is applied to both.
+  const latest = query.data ?? shown;
+  const added = sameIds(shown.items, latest.items);
+  const changed = changedUnder(shown.items, latest.items);
+  const [note, setNote] = useState<Note | null>(null);
+  const [refocus, setRefocus] = useState(0);
+  const groups = groupsOf(shown.items);
+  const picked = shown.items.find((i) => i.id === selected) ?? groups.needsYou[0] ?? groups.waiting[0];
+
+  useEffect(() => {
+    if (refocus > 0) document.getElementById('queue-assign')?.focus();
+  }, [refocus]);
+
+  const patchBoth = (id: string, change: Parameters<typeof withAssignee>[2]): void => {
+    setShown((s) => withAssignee(s, id, change));
+    qc.setQueryData<WorkListResponse>(WORK_KEY(typeId, mine), (old) => (old ? withAssignee(old, id, change) : old));
+  };
+
+  const onAssign = (item: WorkItem): void => {
+    const name = item.reference ?? item.title;
+    const oid = me.data?.oid;
+    if (!oid) return;
+    setNote(null);
+    const before = item.assignee;
+    assign.mutate(
+      { id: item.id, oid, expectedVersion: item.version },
+      {
+        onSuccess: (res) => {
+          patchBoth(item.id, { assignedToMe: true, version: res.version, ...(res.assignee ? { assignee: res.assignee } : {}) });
+          const undo = before?.oid !== undefined || before === undefined ? () => onUndo(item, res.version, before) : undefined;
+          setNote({ kind: 'done', id: item.id, text: 'Assigned to you.', undo });
+        },
+        onError: async (error) => {
+          const conflict = toApiFailure(error).status === 409;
+          setNote({ kind: 'error', title: `${name} was not assigned to you.`, text: conflict ? 'Nothing changed. It changed while you were looking, so the list was read again.' : 'Nothing changed. Try again in a moment.' });
+          if (conflict) {
+            try {
+              setShown(await qc.fetchQuery({ queryKey: WORK_KEY(typeId, mine), queryFn: () => queueService.work(typeId, mine), staleTime: 0 }));
+            } catch {
+              // The notice above already says nothing changed; the failed re-read notice appears with the list.
+            }
+          }
+        },
+      },
+    );
+  };
+
+  const onUndo = (item: WorkItem, version: number, before: WorkItem['assignee']): void => {
+    assign.mutate(
+      { id: item.id, oid: before?.oid ?? null, ...(before ? { name: before.name } : {}), expectedVersion: version },
+      {
+        onSuccess: (res) => {
+          patchBoth(item.id, { assignedToMe: before?.oid !== undefined && before.oid === me.data?.oid, version: res.version, ...(before ? { assignee: before } : {}) });
+          setNote(null);
+          setRefocus((n) => n + 1);
+        },
+        onError: () => setNote({ kind: 'error', title: `${item.reference ?? item.title} could not be put back.`, text: 'Nothing changed. Open the request to change who has it.' }),
+      },
+    );
+  };
+
+  const newItems = added > 0 || changed ? { count: added, changed, onShow: () => setShown(latest) } : undefined;
+  // A row that has gone stale still opens where the request is now: the step is read from the newest list, and from the row only when the request has left it.
+  const fresh = new Map(latest.items.map((i) => [i.id, i]));
+  const hrefFor = (i: WorkItem): string => nextStep(fresh.get(i.id) ?? { ...i, why: { kind: 'assessment' } }).href;
+  const common = { items: shown.items, hrefFor, truncated: shown.truncated === true, newItems };
+  const busy = assign.isPending;
+  const reRead = query.isError && query.data !== undefined ? [{ what: 'the queue', query }] : [];
+
+  if (shown.items.length === 0 && added === 0 && !changed) {
+    return (
+      <div className={styles.page}>
+        <ReReadNotice failed={reRead} />
+        <Text>{mine ? 'Nothing assigned to you is waiting.' : 'Nothing is waiting. New requests that need you appear here.'}</Text>
+      </div>
+    );
+  }
+
+  const errorNote = note?.kind === 'error' ? note : null;
+  const alertBox = errorNote ? (
+    <div role="alert">
+      <AppMessageBar intent="error" title={errorNote.title}>
+        {errorNote.text}
+      </AppMessageBar>
+    </div>
+  ) : null;
+
+  if (!desk) {
+    return (
+      <>
+        <ReReadNotice failed={reRead} />
+        <AppQueueBlocks {...common} />
+      </>
+    );
+  }
+  return (
+    <AppReviewDesk
+      fill
+      split={3}
+      requestHeading="Requests"
+      startHeadingUnseen
+      requestBody={
+        <div className={styles.listSide}>
+          <ReReadNotice failed={reRead} />
+          {alertBox}
+          <AppQueueBoard {...common} selectedId={picked?.id} onSelect={(i) => onSelect(i.id)} />
+        </div>
+      }
+      workHeading="Preview"
+      workHeadingUnseen
+      workBody={picked ? <QueuePreviewBody key={picked.id} item={picked} /> : null}
+      signOff={
+        picked ? (
+          <QueuePreviewDock
+            item={picked}
+            href={hrefFor(picked)}
+            busy={busy}
+            onAssign={() => onAssign(picked)}
+            done={note?.kind === 'done' && note.id === picked.id ? { text: note.text, undo: note.undo } : undefined}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+export function Queue() {
+  const styles = useStyles();
+  usePageTitle('Work queue');
+  const [params, setParams] = useSearchParams();
+  const types = useTypes();
+  const queueTypes = (types.data ?? []).filter((t) => t.publishedVersion !== null);
+  const typeId = queueTypes.find((t) => t.id === params.get('type'))?.id ?? queueTypes[0]?.id;
+  const type = queueTypes.find((t) => t.id === typeId);
+  const mine = params.get('mine') === '1';
+  const desk = useMediaQuery(mediaQuery.desk);
+  const work = useWorkList(typeId, mine);
+  const missing = work.isError && toApiFailure(work.error).status === 404;
+  const choose = (change: Record<string, string | null>): void => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(change)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    setParams(next, { replace: true });
+  };
+
+  const loading = types.isPending || (typeId !== undefined && work.isPending);
+  const failed = types.isError || (work.isError && !missing && work.data === undefined);
+  const retry = (): void => {
+    if (types.isError) void types.refetch();
+    if (work.isError) void work.refetch();
+  };
+  // The list the reader sees stays until they ask for a newer one: it is kept here, by type and by "only mine".
+  const key = `${typeId ?? ''}:${mine}`;
+  const [kept, setKept] = useState<{ key: string; list: WorkListResponse } | undefined>();
+  if (work.data && !missing && (kept === undefined || kept.key !== key)) setKept({ key, list: work.data });
+  const shown = kept?.key === key ? kept.list : undefined;
+  const setShown: Update = (next) => setKept((k) => (k && k.key === key ? { key, list: typeof next === 'function' ? next(k.list) : next } : k));
+  const counts = shown ? groupsOf(shown.items) : undefined;
+  const line = counts && shown && shown.items.length > 0 ? countsLine(counts.needsYou.length, counts.waiting.length) : undefined;
+
+  return (
+    <div className={mergeClasses(styles.page, !missing && desk && styles.pageDesk)}>
+      <div className={styles.top}>
+        <AppPageTitle title="Work queue" stay={false} line={line} />
+        <AppButton variant="ghost" aria-pressed={mine} onClick={() => choose({ mine: mine ? null : '1', sel: null })}>
+          {missing ? 'Assigned to me' : 'Only mine'}
+        </AppButton>
+      </div>
+
+      {queueTypes.length > 1 ? (
+        <nav aria-label="Request types">
+          <ul className={styles.nav}>
+            {queueTypes.map((t) => (
+              <li key={t.id}>
+                <AppButton variant="secondary" className={t.id === typeId ? styles.stageCurrent : styles.stage} aria-current={t.id === typeId ? 'true' : undefined} onClick={() => choose({ type: t.id, stage: null, sel: null })}>
+                  {t.label}
+                </AppButton>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+
+      {loading && !failed ? <Spinner size="tiny" label="Loading the queue…" labelPosition="after" /> : null}
+      {failed ? (
+        <div role="alert">
+          <AppMessageBar intent="error" title="We could not load the queue.">
+            Check your connection. Nothing you did was lost.{' '}
+            <AppButton variant="secondary" onClick={retry}>
+              Try again
+            </AppButton>
+          </AppMessageBar>
+        </div>
+      ) : null}
+
+      {missing ? <StageList typeId={typeId} publishedVersion={type?.publishedVersion ?? undefined} mine={mine} /> : null}
+      {!missing && shown && typeId ? <WorkView key={key} typeId={typeId} mine={mine} query={work} shown={shown} setShown={setShown} selected={params.get('sel') ?? undefined} onSelect={(id) => (params.get('sel') === id ? undefined : choose({ sel: id }))} /> : null}
+      {!missing && !loading && !failed && typeId === undefined ? <Text>Nothing is waiting. New requests that need you appear here.</Text> : null}
     </div>
   );
 }

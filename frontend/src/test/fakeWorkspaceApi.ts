@@ -16,10 +16,13 @@ import type {
   AiRoutingCheckView,
   KeptCheckView,
   MisrouteFlagView,
+  DomainState,
   QueueItem,
   RoutingDomainRow,
   RoutingPreview,
   UndoAvailability,
+  WorkItem,
+  WorkReason,
   WorkspaceView,
 } from '@intake/shared/api/workspace';
 import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
@@ -116,6 +119,8 @@ export interface FakeRecord {
   aiRoutingCheck?: AiRoutingCheckView;
   /** Further steps the server lists for this request in any stage (for example the governance steps, which the screen links to). */
   extraActions?: TransitionAction[];
+  /** What the work list says about this request. Default: from the stage (triage needs the coordinator, the rest wait). */
+  work?: { why: WorkReason; group?: 'needsYou' | 'waiting'; domains?: DomainState[] };
 }
 
 export interface FakeCall {
@@ -152,6 +157,14 @@ export class FakeWorkspaceApi {
   failAssign: 'server' | 'conflict' | null = null;
   /** Reads of the list fail (counts down). */
   failQueue = 0;
+  /** `missing`: the server has no work list (404 on the route), so the page shows the old stage list. */
+  workList: 'ok' | 'missing' = 'ok';
+  /** Reads of the work list fail (counts down). */
+  failWork = 0;
+  /** Reads of one request's workspace view fail (counts down). */
+  failView = 0;
+  /** The most the work list returns; a type with more says `truncated`. The real server says 200. */
+  workCap = 200;
   /** The submitter answered nothing wrong: `forbidden` makes every staff route 403. */
   forbidden = false;
   /** A commit saves but publishes nothing (what the server does when the answer is unchanged). */
@@ -212,8 +225,11 @@ export class FakeWorkspaceApi {
   queueReads(): FakeCall[] {
     return this.calls.filter((c) => c.method === 'GET' && c.path.startsWith('/queues/'));
   }
+  workReads(): FakeCall[] {
+    return this.calls.filter((c) => c.method === 'GET' && /^\/queues\/[^/]+\/work$/.test(c.path));
+  }
   pageReads(): FakeCall[] {
-    return this.queueReads().filter((c) => c.params?.['limit'] !== 1);
+    return this.queueReads().filter((c) => c.params?.['limit'] !== 1 && !c.path.endsWith('/work'));
   }
 
   private must(id: string): FakeRecord {
@@ -236,6 +252,20 @@ export class FakeWorkspaceApi {
       attentionReason: r.assignee ? (r.assignee.oid === this.me.oid ? 'Waiting for you' : `Assigned to ${r.assignee.name}`) : r.attention, routedDomains: [],
       version: r.version,
     };
+  }
+
+  /** The work list the way the server builds it: open requests of a type, oldest wait first. */
+  private workItems(mine: boolean): WorkItem[] {
+    const day = 864e5;
+    const queued = new Set(this.definition.workflow.stages.filter((s) => s.queue).map((s) => s.id));
+    return [...this.records.values()]
+      .filter((r) => queued.has(r.stage) && (!mine || r.assignee?.oid === this.me.oid))
+      .map((r): WorkItem => {
+        const base = r.work ?? (r.stage === 'triage' ? { why: { kind: 'chooseReviewers', answered: false } as WorkReason } : r.stage === 'moreInfo' ? { why: { kind: 'waitingRequester' } as WorkReason, group: 'waiting' as const } : r.stage === 'assessment' ? { why: { kind: 'assessment' } as WorkReason } : { why: { kind: 'waitingDomains' } as WorkReason, group: 'waiting' as const });
+        const group = base.group ?? (base.why.kind.startsWith('waiting') ? 'waiting' : 'needsYou');
+        return { ...this.queueItem(r), group, why: base.why, since: new Date(Date.now() - r.ageDays * day).toISOString(), ...(base.domains ? { domains: base.domains } : {}) };
+      })
+      .sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || (a.id < b.id ? -1 : 1));
   }
 
   private fail(config: InternalAxiosRequestConfig, code: ErrorCode, message: string, extra: Partial<ApiErrorBody['error']> = {}): never {
@@ -342,6 +372,18 @@ export class FakeWorkspaceApi {
     }
     if (this.forbidden) this.fail(config, 'FORBIDDEN', 'This is for the intake team.');
 
+    const wm = /^\/queues\/([^/]+)\/work$/.exec(path);
+    if (method === 'GET' && wm) {
+      if (this.workList === 'missing') this.fail(config, 'NOT_FOUND', 'No such route.');
+      if (this.failWork > 0) {
+        this.failWork -= 1;
+        this.fail(config, 'INTERNAL', 'The list could not be read.');
+      }
+      const mine = (config.params as { assignedToMe?: boolean } | undefined)?.assignedToMe === true;
+      const all = this.workItems(mine);
+      return this.ok(config, { typeId: 'innovation', items: all.slice(0, this.workCap), total: all.length, ...(all.length > this.workCap ? { truncated: true as const } : {}) });
+    }
+
     const qm = /^\/queues\/([^/]+)\/stages\/([^/]+)$/.exec(path);
     if (method === 'GET' && qm) {
       if (this.failQueue > 0 && (config.params as { limit?: number } | undefined)?.limit !== 1) {
@@ -362,7 +404,13 @@ export class FakeWorkspaceApi {
     const sub = m[2];
 
     if (method === 'GET' && sub === undefined) return this.ok(config, this.staffResponse(r));
-    if (method === 'GET' && sub === 'workspace') return this.ok(config, this.workspace(r));
+    if (method === 'GET' && sub === 'workspace') {
+      if (this.failView > 0) {
+        this.failView -= 1;
+        this.fail(config, 'INTERNAL', 'The request could not be read.');
+      }
+      return this.ok(config, this.workspace(r));
+    }
     if (method === 'GET' && sub === 'routing') return this.ok(config, this.routing(r));
 
     if (method === 'PUT' && sub === 'assignee') {

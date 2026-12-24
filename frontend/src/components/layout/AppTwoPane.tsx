@@ -49,6 +49,8 @@ export interface AppTwoPaneProps {
   split?: 2 | 3;
   /** Fixed below the scrolling first body (a foot under the left pane). Absent: nothing is drawn, and the output is as before. */
   startFooter?: ReactNode;
+  /** Opt in: the first pane's heading is not seen (the page already says what the list is) and stays the region's name. */
+  startHeadingUnseen?: boolean;
   /** Opt in: the end pane's heading is not seen (a page title already says it) and stays the region's name. */
   endHeadingUnseen?: boolean;
 }
@@ -155,7 +157,7 @@ function useKeepsPlace(body: RefObject<HTMLElement | null>, inner: RefObject<HTM
   }, [body, inner, active]);
 }
 
-export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, endBody, endFooter, tall = false, keepPlace = false, capEndFooter = false, sheet = false, endHeadingUnseen = false, split = 2, startFooter }: AppTwoPaneProps) {
+export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, endBody, endFooter, tall = false, keepPlace = false, capEndFooter = false, sheet = false, endHeadingUnseen = false, startHeadingUnseen = false, split = 2, startFooter }: AppTwoPaneProps) {
   const s = useStyles();
   const twoPane = useMediaQuery(tall ? mediaQuery.desk : mediaQuery.twoPane);
   const startId = useId();
@@ -172,7 +174,7 @@ export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, end
   return (
     <div className={mergeClasses(s.root, rootAtKey)}>
       <section className={mergeClasses(s.pane, paneAtKey)} aria-labelledby={startId}>
-        <h2 id={startId} className={mergeClasses(s.heading, s.fixed)}>
+        <h2 id={startId} className={mergeClasses(s.heading, s.fixed, startHeadingUnseen && s.unseen)}>
           {startHeading}
         </h2>
         <div

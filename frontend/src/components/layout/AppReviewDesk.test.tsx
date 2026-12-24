@@ -368,6 +368,19 @@ describe('options of the review page (fill, sheet, workHeadingUnseen)', () => {
     expect(rulesFor(screen.getByRole('heading', { level: 2, name: 'The request' })).some((r) => /clip-path/.test(r.css))).toBe(false);
   });
 
+  it('startHeadingUnseen: the request pane heading is out of sight, still names the region and stays in the outline; off by default', () => {
+    window_(1440, 900);
+    const a = renderWithProviders(<AppReviewDesk {...props} startHeadingUnseen />);
+    const heading = screen.getByRole('heading', { level: 2, name: 'The request' });
+    expect(rulesFor(heading).some((r) => /clip-path/.test(r.css))).toBe(true);
+    expect(screen.getByRole('region', { name: 'The request' })).toBeInTheDocument();
+    // the work pane's heading is still seen
+    expect(rulesFor(screen.getByRole('heading', { level: 2, name: 'Security review' })).some((r) => /clip-path/.test(r.css))).toBe(false);
+    a.unmount();
+    renderWithProviders(<AppReviewDesk {...props} />);
+    expect(rulesFor(screen.getByRole('heading', { level: 2, name: 'The request' })).some((r) => /clip-path/.test(r.css))).toBe(false);
+  });
+
   it('sheet: the work pane is white with a thin edge, its footer has one thin line above it, and the request pane has no box', () => {
     window_(1440, 900);
     renderWithProviders(<AppReviewDesk {...props} sheet />);

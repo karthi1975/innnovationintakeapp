@@ -3,11 +3,12 @@
  * optimistic: the row changes at once, the one write is made, and a failure puts the row back. The list is
  * not read again after a success (the response is applied to the row).
  */
-import type { QueueItem, QueueResponse } from '@intake/shared/api/workspace';
+import type { QueueItem, QueueResponse, WorkListResponse, WorkspaceView } from '@intake/shared/api/workspace';
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { queueService } from '../../services/queueService.ts';
 import { typesService } from '../../services/typesService.ts';
+import { workspaceService } from '../../services/workspaceService.ts';
 import { useMe } from './useMe.ts';
 
 export const QUEUE_PAGE_SIZE = 25;
@@ -87,5 +88,48 @@ export function useAssignToMe(typeId: string) {
     onSuccess: (res, item) => {
       patchItem(item.id, (i) => ({ ...i, version: res.version, ...(res.assignee ? { assignee: res.assignee } : {}) }));
     },
+  });
+}
+
+export const WORK_KEY = (typeId: string, mine: boolean) => ['queue', typeId, 'work', mine] as const;
+
+/**
+ * Every open request of a type, grouped by who is to act (`GET /api/queues/{typeId}/work`). It is read again every minute and when the
+ * window comes back, but the page decides when a newer list is shown (a reader's rows never move by themselves). A server without the
+ * route answers 404 once and is not asked again at once; the page then shows the old stage list.
+ */
+export function useWorkList(typeId: string | undefined, assignedToMe: boolean) {
+  const qc = useQueryClient();
+  return useQuery<WorkListResponse>({
+    queryKey: WORK_KEY(typeId ?? '', assignedToMe),
+    queryFn: () => queueService.work(typeId ?? '', assignedToMe),
+    enabled: typeId !== undefined && typeId !== '',
+    staleTime: 15_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    // Everything else is retried as the app's one setting says; a missing route is not.
+    retry: (count, error) => {
+      if (toApiFailure(error).status === 404) return false;
+      const set = qc.getDefaultOptions().queries?.retry;
+      return typeof set === 'function' ? set(count, error) : typeof set === 'number' ? count < set : set === true ? true : set === false ? false : count < 3;
+    },
+  });
+}
+
+/** The workspace view of one request, for the preview. Only asked for when the preview needs words the list does not hold. */
+export function useQueuePreview(id: string | undefined, enabled: boolean) {
+  return useQuery<WorkspaceView>({
+    queryKey: ['queue', 'preview', id ?? ''] as const,
+    queryFn: () => workspaceService.get(id ?? ''),
+    enabled: enabled && id !== undefined,
+    staleTime: 15_000,
+  });
+}
+
+/** Assigns a request to somebody, or back to nobody (the way Undo restores it). One write; nothing is changed on screen until it succeeds. */
+export function useWorkAssign() {
+  return useMutation({
+    mutationFn: ({ id, oid, name, expectedVersion }: { id: string; oid: string | null; name?: string; expectedVersion: number }) =>
+      queueService.assign(id, { oid, ...(name !== undefined ? { name } : {}), expectedVersion }),
   });
 }

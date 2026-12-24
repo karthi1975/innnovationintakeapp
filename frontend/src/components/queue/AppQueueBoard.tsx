@@ -46,8 +46,8 @@ const useStyles = makeStyles({
     ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
   },
   why: { ...textStyle.small, color: text.muted, display: 'block' },
-  // The bars are one picture that must not shrink: room for 12 parts. (`shortInput` is the width of a short value, 192 px.)
-  bars: { paddingInline: density.pad.rowH, whiteSpace: 'nowrap', minWidth: density.width.shortInput, textAlign: 'right' },
+  // The bars are one picture that scales down inside its cell, so the cell needs a width of its own (`term` is 160 px: 10 parts at full size).
+  bars: { paddingInline: density.pad.rowH, whiteSpace: 'nowrap', minWidth: density.width.term, textAlign: 'right' },
   pages: { paddingBlock: density.gap.inline, paddingInline: density.pad.rowH },
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
   empty: { ...textStyle.body, color: text.muted, margin: 0 },
