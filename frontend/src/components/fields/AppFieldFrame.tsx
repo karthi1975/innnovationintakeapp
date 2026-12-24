@@ -29,6 +29,12 @@ export interface ControlA11y {
 export const FieldAsideContext = createContext<ReactNode>(null);
 
 /**
+ * Where that content sits: `above` the box (the default, as always) or `below` it, after the patient-details caption, so the
+ * question and its box come first and the caption stays straight under the box (ARCH-evidence-desk ADR-E9).
+ */
+export const FieldAsidePlacementContext = createContext<'above' | 'below'>('above');
+
+/**
  * A layout sets this to `prominent` when one question is all that is on the page (`paged`), so the
  * question text carries the weight of the page. Everywhere else it is `normal`.
  */
@@ -121,6 +127,7 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
   const showTag = useContext(RequirementTagContext);
   const helpOpen = useContext(HelpOpenContext);
   const helpSummary = useContext(HelpSummaryContext);
+  const asideBelow = useContext(FieldAsidePlacementContext) === 'below';
   const uid = useId();
   const ids = {
     id: `${uid}-control`,
@@ -172,7 +179,7 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
           {status}
         </div>
       ) : null}
-      {aside}
+      {asideBelow ? null : aside}
       {error ? (
         <div id={ids.errorId} className={styles.error}>
           <ErrorCircle16Filled aria-hidden />
@@ -190,6 +197,7 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
         </div>
       ) : null}
       {phi.showCaption ? <PhiCaption id={ids.phiId} /> : null}
+      {asideBelow ? aside : null}
     </div>
   );
 }

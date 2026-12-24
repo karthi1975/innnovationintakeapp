@@ -10,7 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { AppButton } from '../common/index.ts';
 import { hasFreeText, PhiStatement, PhiStatementContext } from '../fields/PhiCaption.tsx';
 import { border, pad, radius } from '../common/styles.ts';
-import { density, media, textStyle } from '../../theme/density.ts';
+import { density, media, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { AppErrorSummary } from '../renderer/AppErrorSummary.tsx';
 import type { LayoutContext } from '../renderer/types.ts';
 import { runsOf, sectionGroups } from './chunking.ts';
@@ -112,6 +112,8 @@ const useStyles = makeStyles({
     ...textStyle.heading,
     outlineStyle: 'none',
   },
+  // The first title of a plain form: still the section's name, not drawn (the page above already says where the person is).
+  titleUnseen: visuallyHidden,
   chunk: {
     display: 'flex',
     flexDirection: 'column',
@@ -209,7 +211,7 @@ function SectionedBody({ ctx, layout }: { ctx: LayoutContext; layout: SectionedL
 
   const main = (
     <div className={mergeClasses(styles.main, gap)}>
-      {groups.map(({ section, questions }) => {
+      {groups.map(({ section, questions }, index) => {
         const runs = runsOf(questions, layout.chunkSize);
         return (
           <section
@@ -218,10 +220,10 @@ function SectionedBody({ ctx, layout }: { ctx: LayoutContext; layout: SectionedL
             className={mergeClasses(styles.section, gap)}
             aria-labelledby={`${secId(section.id)}-title`}
           >
-            <Heading id={secId(section.id)} tabIndex={-1} className={styles.sectionTitle}>
+            <Heading id={secId(section.id)} tabIndex={-1} className={mergeClasses(styles.sectionTitle, ctx.plain && index === 0 && styles.titleUnseen)}>
               <span id={`${secId(section.id)}-title`}>{section.title}</span>
             </Heading>
-            {section.intro ? <p style={{ margin: 0 }}>{section.intro}</p> : null}
+            {section.intro && !ctx.plain ? <p style={{ margin: 0 }}>{section.intro}</p> : null}
             {runs.map((run, i) => (
               <div
                 key={run[0]?.id ?? i}

@@ -92,6 +92,8 @@ export interface LayoutContext {
   initialPage?: number | undefined;
   /** `sectioned`: the questions alone. Another screen supplies the outline, the actions and the patient-details reminder. */
   embedded?: boolean | undefined;
+  /** The form speaks once (domain review desk): the first section title is not drawn, no section intros. Off: as always. */
+  plain?: boolean | undefined;
   /** `paged`: the page shown, when the caller owns it (the step in the address). Without it the layout keeps its own. */
   page?: number | undefined;
   /** `paged`: runs after this page validates and before moving on; `false` keeps the person here. */

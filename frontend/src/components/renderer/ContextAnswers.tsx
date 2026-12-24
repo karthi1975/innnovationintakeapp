@@ -30,12 +30,16 @@ const useStyles = makeStyles({
   source: { ...textStyle.small, color: brand.slateGray },
 });
 
-export function ContextAnswers({ rows }: { rows: readonly ContextRow[] }) {
+/**
+ * `plain` (the domain review desk): the rows come after the questions, so the section is named "Earlier answers" and its
+ * title says "Earlier answers (read only)". The default words and place are unchanged.
+ */
+export function ContextAnswers({ rows, plain = false }: { rows: readonly ContextRow[]; plain?: boolean }) {
   const styles = useStyles();
   if (rows.length === 0) return null;
   return (
-    <section className={styles.root} aria-label="From your request">
-      <h2 className={styles.title}>From your request (read only)</h2>
+    <section className={styles.root} aria-label={plain ? 'Earlier answers' : 'From your request'}>
+      <h2 className={styles.title}>{plain ? 'Earlier answers (read only)' : 'From your request (read only)'}</h2>
       <dl className={styles.list}>
         {rows.map((r) => (
           <div key={r.questionId} className={styles.row}>

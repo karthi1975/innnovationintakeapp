@@ -3,8 +3,10 @@
  * working, done, failed. A failure says what could not be done, the cause when known, offers "Try again"
  * and the manual path, and says nothing the person typed has changed. No state shows made-up suggestions.
  */
-import { Spinner, Text, makeStyles } from '@fluentui/react-components';
-import { density } from '../../theme/density.ts';
+import { Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { statusTint } from '../../theme/colors.ts';
+import { density, textStyle } from '../../theme/density.ts';
+import { border, pad, radius } from '../common/styles.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 
 export type AppAiTaskState =
@@ -24,11 +26,33 @@ export interface AppAiTaskStatusProps {
   onTryAgain?: (() => void) | undefined;
   onManual?: (() => void) | undefined;
   manualLabel?: string | undefined;
+  /**
+   * The quiet look for the domain review desk (ARCH-evidence-desk ADR-E9): plain text for the button's row, not a bar.
+   * A failure is short, white with an amber edge, in the same row. Off by default: nothing changes without it.
+   */
+  inline?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
   actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.inline, paddingTop: density.gap.tight },
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  // Inline: text in the button's row; it wraps under the button on a narrow pane.
+  plain: { ...textStyle.body, display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, minWidth: 0 },
+  failed: {
+    ...textStyle.body,
+    display: 'inline-flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: density.gap.inline,
+    rowGap: density.gap.tight,
+    minWidth: 0,
+    backgroundColor: statusTint.warning.background,
+    color: statusTint.warning.foreground,
+    ...border(statusTint.warning.border),
+    ...radius(tokens.borderRadiusMedium),
+    ...pad(density.gap.tight, density.pad.rowH),
+  },
+  failedTitle: { fontWeight: tokens.fontWeightSemibold },
 });
 
 /** "5 other questions need your answer." / "1 question needs your answer." */
@@ -37,9 +61,53 @@ function neededSentence(needed: number, other: boolean): string {
   return needed === 1 ? `1 ${noun} needs your answer.` : `${needed} ${noun.replace('question', 'questions')} need your answer.`;
 }
 
-export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabel = 'Answer the questions myself' }: AppAiTaskStatusProps) {
+export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabel = 'Answer the questions myself', inline = false }: AppAiTaskStatusProps) {
   const styles = useStyles();
   if (task.state === 'notStarted') return null;
+  if (inline) {
+    if (task.state === 'working') {
+      return (
+        <span role="status" aria-live="polite" className={styles.plain}>
+          Drafting from the request. This can take a minute.
+        </span>
+      );
+    }
+    if (task.state === 'done') {
+      const lead =
+        task.count > 0
+          ? `${task.count} ${task.count === 1 ? 'suggestion is' : 'suggestions are'} ready to check.`
+          : (task.found ?? 0) > 0
+            ? 'All suggestions checked.'
+            : task.extras === undefined
+              ? 'There was nothing to suggest.'
+              : task.extras > 0
+                ? 'No answer could be drafted. The brief is below.'
+                : 'The AI found nothing it could back with words from this request.';
+      const title = needed !== undefined && needed > 0 ? `${lead} ${neededSentence(needed, task.count > 0)}` : lead;
+      return (
+        <span role="status" aria-live="polite" className={styles.plain}>
+          {title}
+        </span>
+      );
+    }
+    return (
+      <span role="alert" className={styles.failed}>
+        <span className={styles.failedTitle}>Suggestions could not be produced.</span>
+        <span>{task.cause}</span>
+        <span>Nothing you typed has changed.</span>
+        {onTryAgain ? (
+          <AppButton variant="ghost" onClick={onTryAgain}>
+            Try again
+          </AppButton>
+        ) : null}
+        {onManual ? (
+          <AppButton variant="ghost" onClick={onManual}>
+            {manualLabel}
+          </AppButton>
+        ) : null}
+      </span>
+    );
+  }
   if (task.state === 'working') {
     return (
       <div role="status" aria-live="polite">

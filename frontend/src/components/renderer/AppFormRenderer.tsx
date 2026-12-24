@@ -15,6 +15,7 @@ import type { SponsorFacts } from '@intake/shared/engine/answers/sponsor';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
 import { useApprovedSponsors } from '../../hooks/queries/useSponsors.ts';
 import { createContext, useContext, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { FieldAsidePlacementContext } from '../fields/AppFieldFrame.tsx';
 import { useSponsorContext } from '../fields/SponsorContext.tsx';
 import { formatAnswer } from '../fields/registry.ts';
 import { LAYOUT_REGISTRY } from '../layouts/registry.ts';
@@ -74,6 +75,13 @@ export interface AppFormRendererProps {
   page?: number;
   /** `sectioned`: only the questions (the AI intake page puts the form beside the person's own words). */
   embedded?: boolean;
+  /**
+   * The form speaks once, for the domain review desk (ARCH-evidence-desk ADR-E9): the first section's title is kept for screen
+   * readers but not drawn, section intros are left out, earlier answers come after the questions under "Earlier answers
+   * (read only)", and a draft stands under its box. "Do not enter patient details." stays under every text box. Off by default:
+   * nothing changes without it.
+   */
+  plain?: boolean;
   /** `paged`: called after a page validates and before moving on; resolve `false` to stay (e.g. a save failed). */
   beforeContinue?: (questionIds: readonly QuestionId[]) => Promise<boolean>;
   /** T20 puts the suggestion card here. */
@@ -119,6 +127,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     initialPage,
     page,
     embedded,
+    plain,
     beforeContinue,
     suggestionSlot,
     questionFooter,
@@ -306,6 +315,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     initialPage,
     page,
     embedded,
+    plain,
     beforeContinue,
   };
   const Layout = layout ?? LAYOUT_REGISTRY[view.layout.kind];
@@ -315,8 +325,11 @@ export function AppFormRenderer(props: AppFormRendererProps) {
 
   return (
     <div ref={rootRef} className={styles.root}>
-      <ContextAnswers rows={contextAnswers} />
-      <Layout ctx={ctx} />
+      {plain ? null : <ContextAnswers rows={contextAnswers} />}
+      <FieldAsidePlacementContext.Provider value={plain ? 'below' : 'above'}>
+        <Layout ctx={ctx} />
+      </FieldAsidePlacementContext.Provider>
+      {plain ? <ContextAnswers rows={contextAnswers} plain /> : null}
       {firstConflict && conflict && conflictQuestion ? (
         <AppConflictDialog
           open

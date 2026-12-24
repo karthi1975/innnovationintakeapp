@@ -22,6 +22,12 @@ export interface AppFlagMisroutedProps {
   describeError: (error: unknown) => string;
   /** Who answers the flag, in words. `business analyst` unless the definition says the requester's answers route the request. */
   handler?: 'business analyst' | 'intake coordinator';
+  /**
+   * The quiet look for the domain review desk (ARCH-evidence-desk ADR-E9): only a quiet button; the sentence above it is gone
+   * and its last words, "You can still sign off.", move into the dialog. A sent message and the flags stand on their own
+   * full line below. Off by default: nothing changes without it.
+   */
+  compact?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -30,54 +36,83 @@ const useStyles = makeStyles({
   row: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
   text: { margin: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
   small: { margin: 0, ...textStyle.small },
+  // Compact: the button is alone in its row; what follows it takes the full line below.
+  full: { alignSelf: 'stretch', display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
 });
 
-export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFlag, describeError, handler = 'business analyst' }: AppFlagMisroutedProps) {
+export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFlag, describeError, handler = 'business analyst', compact = false }: AppFlagMisroutedProps) {
   const styles = useStyles();
   const uid = useId();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   // The same person, said the way the definition's process names them.
   const analyst = handler === 'intake coordinator' ? 'intake coordinator' : 'analyst';
+  const reasons = !action.allowed ? <AppReasons id={`${uid}-why`} reasons={action.reasons} fold={5} /> : null;
+  const sentLine = (
+    <div role="status" aria-live="polite">
+      {sent ? <p className={styles.text}>{`Sent to the ${handler}. They decide whether ${domainLabel} stays on this request, and their answer will show here.`}</p> : null}
+    </div>
+  );
+  const list =
+    flags.length > 0 ? (
+      <ul className={styles.list} aria-label="Flags you raised">
+        {flags.map((f) => (
+          <li key={f.id} className={styles.row}>
+            <span>
+              <AppBadge variant={f.status === 'open' ? 'warning' : 'neutral'}>{f.status === 'open' ? `Open: waiting for the ${analyst}` : f.resolution?.kind === 'remove' ? 'Resolved: domain removed' : 'Resolved: domain kept'}</AppBadge>
+            </span>
+            <p className={styles.text}>{`You wrote: “${f.reason}”`}</p>
+            <p className={styles.small}>{`Raised by ${f.by.name}${whenText(f.at) ? ` on ${whenText(f.at)}` : ''}.`}</p>
+            {f.resolution ? <p className={styles.text}>{`${analyst === 'analyst' ? 'Analyst' : 'Intake coordinator'} ${f.resolution.by.name}: “${f.resolution.reason}”`}</p> : null}
+          </li>
+        ))}
+      </ul>
+    ) : null;
+  const dialog = open ? (
+    <AppReasonDialog
+      title={`Flag as misrouted: ${requestName}`}
+      intro={
+        <p className={styles.text}>{`This sends a message to the ${handler}. ${domainLabel} stays on the request until the ${analyst} decides, and governance waits for that answer. ${compact ? 'You can still sign off. ' : ''}The submitter does not see your flag until it is answered.`}</p>
+      }
+      reasonLabel="Why does this not belong with your IT domain?"
+      confirmLabel={`Send flag on ${requestName}`}
+      describeError={describeError}
+      onCancel={() => setOpen(false)}
+      onConfirm={async (reason) => {
+        await onFlag(reason);
+        setSent(true);
+        setOpen(false);
+      }}
+    />
+  ) : null;
+  const button = (
+    <AppButton variant={compact ? 'ghost' : 'secondary'} disabledFocusable={!action.allowed} aria-describedby={!action.allowed ? `${uid}-why` : undefined} onClick={action.allowed ? () => setOpen(true) : undefined}>
+      {`Not for ${domainLabel}? Flag as misrouted…`}
+    </AppButton>
+  );
+
+  if (compact) {
+    // The button is alone in its row; the sent message and the flags take the full line below it.
+    return (
+      <div className={styles.root}>
+        {button}
+        {reasons}
+        <div className={styles.full}>
+          {sentLine}
+          {list}
+        </div>
+        {dialog}
+      </div>
+    );
+  }
   return (
     <div className={styles.root}>
       <p className={styles.text}>{`If ${domainLabel} should not review this request, tell the ${handler}. You can still sign off.`}</p>
-      <AppButton variant="secondary" disabledFocusable={!action.allowed} aria-describedby={!action.allowed ? `${uid}-why` : undefined} onClick={action.allowed ? () => setOpen(true) : undefined}>
-        {`Not for ${domainLabel}? Flag as misrouted…`}
-      </AppButton>
-      {!action.allowed ? <AppReasons id={`${uid}-why`} reasons={action.reasons} fold={5} /> : null}
-      <div role="status" aria-live="polite">
-        {sent ? <p className={styles.text}>{`Sent to the ${handler}. They decide whether ${domainLabel} stays on this request, and their answer will show here.`}</p> : null}
-      </div>
-      {flags.length > 0 ? (
-        <ul className={styles.list} aria-label="Flags you raised">
-          {flags.map((f) => (
-            <li key={f.id} className={styles.row}>
-              <span>
-                <AppBadge variant={f.status === 'open' ? 'warning' : 'neutral'}>{f.status === 'open' ? `Open: waiting for the ${analyst}` : f.resolution?.kind === 'remove' ? 'Resolved: domain removed' : 'Resolved: domain kept'}</AppBadge>
-              </span>
-              <p className={styles.text}>{`You wrote: “${f.reason}”`}</p>
-              <p className={styles.small}>{`Raised by ${f.by.name}${whenText(f.at) ? ` on ${whenText(f.at)}` : ''}.`}</p>
-              {f.resolution ? <p className={styles.text}>{`${analyst === 'analyst' ? 'Analyst' : 'Intake coordinator'} ${f.resolution.by.name}: “${f.resolution.reason}”`}</p> : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {open ? (
-        <AppReasonDialog
-          title={`Flag as misrouted: ${requestName}`}
-          intro={<p className={styles.text}>{`This sends a message to the ${handler}. ${domainLabel} stays on the request until the ${analyst} decides, and governance waits for that answer. The submitter does not see your flag until it is answered.`}</p>}
-          reasonLabel="Why does this not belong with your IT domain?"
-          confirmLabel={`Send flag on ${requestName}`}
-          describeError={describeError}
-          onCancel={() => setOpen(false)}
-          onConfirm={async (reason) => {
-            await onFlag(reason);
-            setSent(true);
-            setOpen(false);
-          }}
-        />
-      ) : null}
+      {button}
+      {reasons}
+      {sentLine}
+      {list}
+      {dialog}
     </div>
   );
 }
