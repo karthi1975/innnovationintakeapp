@@ -57,6 +57,61 @@ export interface QueueResponse extends CountedPagedResponse<QueueItem> {
   stage: { id: StageId; label: string };
 }
 
+// ── work list (ARCH-all-screens ADR-S1, ADR-S2) ──
+
+/**
+ * How far one IT domain has got on a request: the one shape every screen reads (`domainStates` in shared/src/engine/progress).
+ * `assigneeName` and `flagged` are for the intake coordinator and an administrator only; a reviewer's rows omit them.
+ */
+export interface DomainState {
+  domain: DomainId;
+  label: string;
+  state: 'signedOff' | 'working' | 'waiting' | 'again';
+  /** When it was signed off, or else when it was asked. */
+  since: IsoTimestamp;
+  /** Who has the review. Coordinator and admin only. */
+  assigneeName?: string;
+  /** An open misroute flag says it is not for this domain. Coordinator and admin only. */
+  flagged?: true;
+}
+
+/** Why a request is on the work list. One request has one reason: the first that applies. */
+export type WorkReason =
+  | { kind: 'conflict' }
+  | { kind: 'flag'; domain: DomainId; label: string }
+  | { kind: 'chooseReviewers'; answered: boolean }
+  | { kind: 'assessment' }
+  | { kind: 'chooseBody' }
+  | { kind: 'waitingDomains' }
+  | { kind: 'waitingRequester' }
+  | { kind: 'waitingGovernance'; body: string };
+
+export interface WorkItem extends QueueItem {
+  /** `needsYou`: the coordinator is the one to act. `waiting`: somebody else is. */
+  group: 'needsYou' | 'waiting';
+  why: WorkReason;
+  /** The oldest open wait behind `why`. */
+  since: IsoTimestamp;
+  /** Each routed IT domain and where it stands. Absent when none is routed. */
+  domains?: DomainState[];
+}
+
+/**
+ * GET /api/queues/{typeId}/work?assignedToMe=true
+ * Every open request of one type, oldest wait first, grouped by the client. At most 200 are returned; `truncated` is set when
+ * the type has more, and `total` is how many it has. Coordinator and admin only (the `stageQueue` action).
+ */
+export interface WorkListQuery {
+  assignedToMe?: boolean | undefined;
+}
+
+export interface WorkListResponse {
+  typeId: TypeId;
+  items: WorkItem[];
+  total: number;
+  truncated?: true;
+}
+
 // ── assignment ──
 
 /**
@@ -355,6 +410,8 @@ export interface WorkspaceView {
   keptChecks?: KeptCheckView[];
   /** The newest AI routing check; absent when the AI never checked this request. Staff only, never sent to the requester. */
   aiRoutingCheck?: AiRoutingCheckView;
+  /** Each routed IT domain and where it stands, with who has it and any open flag. Absent when none is routed. */
+  domains?: DomainState[];
 }
 
 /** One check the requester kept when sending: they answered a domain-removing option although their own text holds a cue phrase. */

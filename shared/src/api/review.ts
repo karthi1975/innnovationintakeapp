@@ -18,7 +18,7 @@ import type { DomainId, QuestionId, StageId, TypeId } from '../definitions/types
 import type { TriggerKind } from '../engine/routing/types.ts';
 import type { IsoTimestamp } from '../ports/models.ts';
 import type { CountedPagedResponse } from './common.ts';
-import type { MisrouteFlagView } from './workspace.ts';
+import type { DomainState, MisrouteFlagView } from './workspace.ts';
 
 /** The question that holds the governance body (D-4), answered when the BA sends the request to governance. */
 export const GOVERNANCE_BODY_QUESTION_ID = 'gov.body';
@@ -73,6 +73,11 @@ export interface DomainQueueItem {
   /** Who signed off and when, once signed. */
   signedOff?: { by: string; at: IsoTimestamp };
   updatedAt: IsoTimestamp;
+  /**
+   * Every IT domain routed on this request, this one included, and where each stands: names and states only, never who has a
+   * review and never a flag. Absent when none is routed.
+   */
+  domains?: Omit<DomainState, 'assigneeName' | 'flagged'>[];
 }
 
 export interface DomainQueueResponse extends CountedPagedResponse<DomainQueueItem> {

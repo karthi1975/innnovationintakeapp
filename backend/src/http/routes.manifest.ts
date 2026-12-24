@@ -56,6 +56,7 @@ export const ROUTE_MANIFEST: readonly ManifestEntry[] = [
   { id: 'similar.undoNotSimilar', method: 'POST', path: '/api/submissions/{id}/similar/{otherId}/not-similar/undo', entry: 'functions/retrieval/undoNotSimilar.lambda.ts', access: 'write', auth: 'any', action: 'dismissSimilar', authorize: 'usecase' },
   // T13: BA workspace. Staff only (`auth` is the first gate; the matrix row decides the rest).
   { id: 'workspace.queue', method: 'GET', path: '/api/queues/{typeId}/stages/{stage}', entry: 'functions/workspace/queue.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'stageQueue', authorize: 'pipeline' },
+  { id: 'workspace.workList', method: 'GET', path: '/api/queues/{typeId}/work', entry: 'functions/workspace/workList.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'stageQueue', authorize: 'pipeline' },
   { id: 'workspace.assign', method: 'PUT', path: '/api/submissions/{id}/assignee', entry: 'functions/workspace/assign.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'assignRequest', authorize: 'usecase' },
   { id: 'workspace.view', method: 'GET', path: '/api/submissions/{id}/workspace', entry: 'functions/workspace/view.lambda.ts', access: 'read', auth: ['ba', 'admin'], action: 'stageQueue', authorize: 'usecase' },
   { id: 'workspace.confirmCarried', method: 'POST', path: '/api/submissions/{id}/carried/confirm', entry: 'functions/workspace/confirmCarried.lambda.ts', access: 'write', auth: ['ba', 'admin'], action: 'confirmCarried', authorize: 'usecase' },

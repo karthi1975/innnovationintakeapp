@@ -2,6 +2,7 @@
  * The requester's ONE list of IT domains, as data (UX-STEP-AUDIT A7): what the request page draws and what the PDF export writes, so
  * the two cannot drift apart. Pure: it reads only what the submitter projection sends (status and reason, never a domain's answers).
  */
+import { WORKING_STATES } from '@intake/shared/engine/progress/index';
 import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/project';
 import { STATE_WORDS } from '../doors/doorWords.ts';
 import type { AppBadgeVariant } from '../common/AppBadge.tsx';
@@ -60,7 +61,7 @@ export function domainProgress({ routing, reviews, items = [] }: DomainProgressI
     const r = routing.find((x) => x.domain === domain);
     const review = reviews.find((x) => x.domain === domain);
     const mine = items.filter((i) => i.domain === domain);
-    const started = mine.some((i) => i.state === 'inProgress' || i.state === 'complete');
+    const started = mine.some((i) => WORKING_STATES.has(i.state));
     const base = { key: domain, label: r?.label ?? review?.label ?? domain, why: whyOf(r), notes: itemNotes(mine) };
     if (review?.status === 'signedOff') {
       const when = day(review.signedOffAt);

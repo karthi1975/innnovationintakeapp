@@ -3,13 +3,13 @@
 // keyed read per row for what the index does not project (assignee, sign-off, routing reason). No scan.
 import type { DomainQueueItem, DomainQueueQuery, DomainQueueResponse, ReviewStatus } from '@intake/shared/api/review';
 import type { Definition, DomainId } from '@intake/shared/definitions/types';
-import type { DoorsInput } from '@intake/shared/engine/doors/index';
 import type { DomainReviewState } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, SubmissionSummary } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, fromAggregate } from '../submissions/access.ts';
 import type { DoorAwareDeps } from '../submissions/response.ts';
 import { isRemovedReview } from './removed.ts';
+import { doorsInputFor, domainStatesFor } from '../workspace/view.ts';
 import { displayStatus, domainLabelOf, routedReason } from './view.ts';
 
 const DEFAULT_LIMIT = 50;
@@ -74,8 +74,10 @@ async function rowFor(deps: DoorAwareDeps, actor: AuthContext, s: SubmissionSumm
   // An orphan left by an older send (its domain is not routed any more) is not anyone's work, whatever key it is stored under.
   if (isRemovedReview(ws, review)) return null;
   // A sign-off on a door-bearing type is judged against the door's own answers: one door read per row, only for such types.
-  const doorInput = (def.doorRequirements ?? []).length > 0 ? await doorsInputOf(deps, agg.id) : undefined;
+  const doorInput = await doorsInputFor(deps, def, agg.id);
   const stage = def.workflow.stages.find((x) => x.id === agg.stage);
+  // Names and states only (`staff` off): a reviewer never gets who has another domain's review or its flag, and no flag is read here.
+  const domains = domainStatesFor(def, ws, doorInput, false);
   return {
     id: agg.id,
     typeId: agg.typeId,
@@ -93,11 +95,6 @@ async function rowFor(deps: DoorAwareDeps, actor: AuthContext, s: SubmissionSumm
     routedReason: routedReason(def, ws, domain),
     ...(review.status === 'signedOff' && review.signedOffBy && review.signedOffAt ? { signedOff: { by: review.signedOffBy, at: review.signedOffAt } } : {}),
     updatedAt: agg.updatedAt,
+    ...(domains.length > 0 ? { domains } : {}),
   };
-}
-
-async function doorsInputOf(deps: DoorAwareDeps, id: string): Promise<DoorsInput> {
-  if (deps.doors === undefined) throw new Error('This request type has door requirements but the door store is not available.');
-  const state = await deps.doors.load(id);
-  return { doorAnswers: state.answers, progress: state.progress, snapshots: state.snapshots, taggedAttachments: [] };
 }

@@ -51,6 +51,7 @@ const json = (o: unknown): string => JSON.stringify(o);
 
 export const workspaceFixtures: Fixtures<WorkspaceSweepWorld> = {
   'workspace.queue': () => ({ pathParameters: { typeId: 'innovation', stage: 'triage' } }),
+  'workspace.workList': () => ({ pathParameters: { typeId: 'innovation' } }),
   'workspace.assign': (p, w) => ({ pathParameters: { id: rec(w, p, 'assign') }, body: json({ oid: `oid-${p}`, name: p, expectedVersion: 1 }) }),
   'workspace.view': (p, w) => ({ pathParameters: { id: rec(w, p, 'ready') } }),
   'workspace.routingPreview': (p, w) => ({ pathParameters: { id: rec(w, p, 'ready') } }),

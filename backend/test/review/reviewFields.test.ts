@@ -1,6 +1,6 @@
 // T21 (ARCH-evidence-desk ADR-E9): two optional fields on the review page, `actions.signOff.unmetRequirementIds` and
 // `routedReasons`. Nothing new is stored, today's sentences do not change, and a reader who cannot read the review gets neither.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Definition, Question, View } from '@intake/shared/definitions/types';
 import type { DoorRequirement } from '@intake/shared/definitions/doors';
 import { signOffHash } from '@intake/shared/engine/workflow/index';
@@ -13,7 +13,8 @@ import { buildReviewDetail } from '../../src/usecases/review/view.ts';
 import { makeDoorRequest, PEOPLE_DOORS, TYPE_ID } from '../contracts/doors.world.ts';
 import { apiFor, type ApiResult } from '../helpers/api.ts';
 import { buildTestDeps, type TestRuntime } from '../helpers/deps.ts';
-import { ok } from '../workspace/world.ts';
+import { ok, type World } from '../workspace/world.ts';
+import { inReview, makeReviewWorld, signOff } from './world.ts';
 
 const dq = (id: string): Question => ({ id, sectionId: 's1', label: `Door ${id}`, type: 'longText', groups: [1], required: true, scope: 'door' });
 const view = (id: string, questionIds: string[]): View => ({ id, title: id, questionIds, layout: { kind: 'paged', chunkBy: 'question', outline: 'stepLabel', aiEntry: 'none' } }) as unknown as View;
@@ -184,5 +185,96 @@ describe('routedReasons', () => {
       expect(r.status, who).toBe(403);
       expect(JSON.stringify(r.body)).not.toContain('routedReasons');
     }
+  });
+});
+
+// S3 (ARCH-all-screens ADR-S2): each row of the domain queue carries where every routed IT domain stands. A reviewer gets names and states,
+// never another domain's flag and never who has it; nothing is read per row beyond what the row read before.
+describe('domains on the domain queue row', () => {
+  const rowsOf = async (w: World, who: string, domain: string) => ok(await w.call('review.queue', who, { params: { typeId: 'innovation', domain } })).body.items as { id: string; domain: string; domains?: { domain: string; label: string; state: string; since: string }[] }[];
+
+  it('lists each routed domain with its state, the reviewer\'s own included', async () => {
+    const w = await makeReviewWorld();
+    const id = await inReview(w);
+    ok(await signOff(w, id, 'ai'));
+    const row = (await rowsOf(w, 'dana', 'security')).find((r) => r.id === id)!;
+    expect(row.domains?.map((d) => d.domain)).toEqual(expect.arrayContaining(['security', 'ai']));
+    expect(row.domains?.find((d) => d.domain === 'ai')).toMatchObject({ label: 'AI', state: 'signedOff' });
+    expect(row.domains?.find((d) => d.domain === 'security')).toMatchObject({ label: 'Security', state: 'waiting' });
+    expect(row.domains?.every((d) => d.since.length > 0)).toBe(true);
+    expect(Object.keys(row.domains![0]!).sort()).toEqual(['domain', 'label', 'since', 'state']);
+  });
+
+  it('shows a reviewer neither who has another domain\'s review nor another domain\'s flag', async () => {
+    const w = await makeReviewWorld();
+    const id = await inReview(w);
+    const ai = (await w.rt.deps.submissionReader.load(id))!.domainReviews.find((r) => r.domain === 'ai')!;
+    ok(await w.call('review.assign', 'rae', { params: { id, domain: 'ai' }, body: { oid: 'oid-rae', expectedVersion: ai.version ?? 0 } }));
+    const raised = await w.call('review.flag', 'rae', { params: { id, domain: 'ai' }, body: { reason: 'An unmistakable made-up flag reason.' } });
+    expect(raised.status).toBe(201);
+    const r = await w.call('review.queue', 'dana', { params: { typeId: 'innovation', domain: 'security' } });
+    expect(r.status).toBe(200);
+    const text = JSON.stringify(r.body);
+    expect(text).not.toContain('Rae Kim');
+    expect(text).not.toContain('oid-rae');
+    expect(text).not.toContain('unmistakable');
+    expect(text).not.toContain('flagged');
+    expect(text).not.toContain('assigneeName');
+    // The coordinator's view of the same request does carry both.
+    const view = ok(await w.call('workspace.view', 'bea', { params: { id } })).body;
+    expect(view.domains.find((d: { domain: string }) => d.domain === 'ai')).toMatchObject({ assigneeName: 'Rae Kim', flagged: true });
+  });
+
+  it('answers the same states to a coordinator and an administrator reading the domain queue (names and states only)', async () => {
+    const w = await makeReviewWorld();
+    const id = await inReview(w);
+    const a = (await rowsOf(w, 'dana', 'security')).find((r) => r.id === id)!.domains;
+    for (const who of ['bea', 'ada']) expect((await rowsOf(w, who, 'security')).find((r) => r.id === id)!.domains, who).toEqual(a);
+  });
+
+  it('reads nothing more per row for a type without domain questions: one load, no door read, no flag read', async () => {
+    const w = await makeReviewWorld();
+    for (let i = 0; i < 3; i += 1) await inReview(w);
+    expect(((await w.rt.deps.definitions.getPublished('innovation'))!.doorRequirements ?? []).length).toBe(0);
+    const reader = w.rt.deps.submissionReader;
+    const load = vi.spyOn(reader, 'load');
+    const flags = vi.spyOn(reader, 'listMisrouteFlags');
+    const doors = vi.spyOn(w.rt.deps.doors!, 'load');
+    const rows = await rowsOf(w, 'dana', 'security');
+    expect(rows.length).toBe(3);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(flags).not.toHaveBeenCalled();
+    expect(doors).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('who may ask: the domain\'s reviewer, a coordinator and an administrator 200; another domain\'s reviewer and the requester 403; no sign-in 401', async () => {
+    const w = await makeReviewWorld();
+    await inReview(w);
+    const status = async (who: string | undefined) => (await w.call('review.queue', who, { params: { typeId: 'innovation', domain: 'security' } })).status;
+    expect(await Promise.all(['dana', 'bea', 'ada'].map(status))).toEqual([200, 200, 200]);
+    expect(await Promise.all(['lena', 'rae', 'sam'].map(status))).toEqual([403, 403, 403]);
+    expect(await status(undefined)).toBe(401);
+  });
+
+  it('a request with door requirements shows a domain as working once someone saved an answer for it, and not before', async () => {
+    const rt = await buildTestDeps({ people: PEOPLE_DOORS });
+    await rt.deps.definitionStore.putCatalogEntry({ id: TYPE_ID, label: 'Door test', description: 'Test type.', referencePrefix: 'DT', order: 99, publishedVersion: null, version: 1 }, null);
+    await rt.deps.definitionStore.publish(TYPE_ID, gated(), null, 'S3 tests.', 'system:test');
+    const id = (await makeDoorRequest(rt)).id;
+    const call = apiFor(rt.deps);
+    const doors = vi.spyOn(rt.deps.doors!, 'load');
+    const stateOf = async (of: string) => {
+      const rows = ok(await call('review.queue', 'lena', { params: { typeId: TYPE_ID, domain: 'legal' } })).body.items as { id: string; domains?: { domain: string; state: string }[] }[];
+      return rows.find((r) => r.id === id)?.domains?.find((d) => d.domain === of)?.state;
+    };
+    expect(await stateOf('security')).toBe('waiting');
+    expect(await stateOf('legal')).toBe('waiting');
+    // One door read per row for a type that has door requirements, as before: the states come from the read the row already made.
+    expect(doors).toHaveBeenCalledTimes(2);
+    ok(await call('doors.saveAnswers', 'dana', { params: { id }, body: { requirementId: 'security.q', answers: { 'door.sec': 'Reviewed.' }, baseRevs: {}, commit: true } }));
+    expect(await stateOf('security')).toBe('working');
+    expect(await stateOf('legal')).toBe('waiting');
+    vi.restoreAllMocks();
   });
 });

@@ -1,4 +1,5 @@
 export { listQueue } from './queue.ts';
+export { listWork } from './workList.ts';
 export { assignRequest } from './assign.ts';
 export { confirmCarried } from './carried.ts';
 export { addDomains, decideRouting, clearRouting, confirmRouting } from './routingChange.ts';

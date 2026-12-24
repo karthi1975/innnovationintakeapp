@@ -1521,7 +1521,27 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "openedAt": "2026-01-05T09:00:44.000Z",
      "ageDays": 0,
      "routedReason": "The work is not within the scope of an existing service. (\\"Is this work within the scope of an existing service?\\" is No)",
-     "updatedAt": "2026-01-05T09:00:44.000Z"
+     "updatedAt": "2026-01-05T09:00:44.000Z",
+     "domains": [
+      {
+       "domain": "security",
+       "label": "Security",
+       "state": "waiting",
+       "since": "2026-01-05T09:00:44.000Z"
+      },
+      {
+       "domain": "ai",
+       "label": "AI",
+       "state": "waiting",
+       "since": "2026-01-05T09:00:44.000Z"
+      },
+      {
+       "domain": "projectManagement",
+       "label": "Project Management",
+       "state": "waiting",
+       "since": "2026-01-05T09:00:44.000Z"
+      }
+     ]
     }
    ],
    "total": 1,

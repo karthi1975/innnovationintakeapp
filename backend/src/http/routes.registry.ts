@@ -47,6 +47,7 @@ import { route as workspaceRoutingPreview } from '../functions/workspace/routing
 import { route as workspaceUndo } from '../functions/workspace/undo.ts';
 import { route as workspaceView } from '../functions/workspace/view.ts';
 import { route as workspaceQueue } from '../functions/workspace/queue.ts';
+import { route as workspaceWorkList } from '../functions/workspace/workList.ts';
 import { route as reviewAssign } from '../functions/review/assign.ts';
 import { route as reviewFlag } from '../functions/review/flag.ts';
 import { route as reviewGet } from '../functions/review/get.ts';
@@ -109,6 +110,7 @@ export const ROUTES: readonly Route[] = [
   similarNotSimilar,
   similarUndoNotSimilar,
   workspaceQueue,
+  workspaceWorkList,
   workspaceAssign,
   workspaceView,
   workspaceConfirmCarried,
