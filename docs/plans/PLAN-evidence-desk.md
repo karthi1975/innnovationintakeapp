@@ -10,6 +10,12 @@
 - An existing test that breaks and is not named in the task is a defect, not a test to change.
 - Only the IT domain review page gets a new layout. Other screens get the colours, font, solid edges and white warnings only.
 
+## Changed by D-94 (2026-12-23)
+
+- The new design covers every screen. The other screens get their own mock-up, architecture and plan: `WIREFRAME-all-screens.html`, then `ARCH-all-screens.md`.
+- T3: the font list starts with Sofia Pro, then the system font. Only Century Gothic is removed. This replaces the font rule in ADR-E1 and in the T3 acceptance criterion. Layouts must hold with either font.
+- The stops after wave 2 and wave 6 become: the Director is shown the samples and the page, and building goes on. The Director approves before anything reaches the live site.
+
 ## Waves
 
 | Wave | Tasks | In parallel? | Ends when |
