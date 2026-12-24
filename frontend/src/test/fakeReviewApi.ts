@@ -73,6 +73,11 @@ export class FakeReviewApi {
   autoAssign = false;
   /** Queue rows beyond the reviews (for paging). */
   extraRows = 0;
+  /** Further rows of the "needs another look" and "signed off" kinds (the finished fold, the merged read). */
+  extraStale = 0;
+  extraSigned = 0;
+  /** When set, the next queue read fails (once). */
+  queueFailsOnce = false;
   private previous: typeof api.defaults.adapter;
 
   constructor() {
@@ -161,8 +166,19 @@ export class FakeReviewApi {
     return { data, status: 200, statusText: 'OK', headers: {}, config, request: {} };
   }
 
+  private stateOf(status: ReviewDisplayStatus): 'signedOff' | 'waiting' | 'again' {
+    return status === 'signedOff' ? 'signedOff' : status === 'stale' ? 'again' : 'waiting';
+  }
+
+  /** Every routed domain and where it stands, names and states only (never who has a review, never a flag). */
+  private domainStates(own: FakeReview, n: number) {
+    const rows = n === 0 ? this.reviews : [own];
+    return rows.map((x) => ({ domain: x.domain, label: LABELS[x.domain] ?? x.domain, state: this.stateOf(x.status), since: '2026-12-01T09:00:00.000Z' }));
+  }
+
   private queueItem(r: FakeReview, n = 0): DomainQueueItem {
     return {
+      domains: this.domainStates(r, n),
       id: n === 0 ? this.id : `x${n}`, typeId: 'innovation', reference: n === 0 ? this.reference : `INN-2026-1${String(n).padStart(3, '0')}`, title: n === 0 ? this.title : `Extra request ${n}`, submitterName: 'Sam Ortiz',
       stage: { id: this.stage, label: STAGE_LABEL[this.stage] ?? this.stage }, domain: r.domain, reviewStatus: r.status, ...(r.assignee ? { assignee: r.assignee } : {}),
       assignedToMe: r.assignee?.oid === this.me.oid, version: r.version, openedAt: '2026-12-01T09:00:00.000Z', ageDays: 3, routedReason: r.routedReason,
@@ -187,11 +203,21 @@ export class FakeReviewApi {
       const p = (config.params ?? {}) as { status?: string; cursor?: string; limit?: number };
       const status = p.status ?? 'awaiting';
       const mine = this.reviews.filter((r) => r.domain === domain);
-      const rows = [...mine.filter((r) => r.status === status || (status === 'needsReReview' && r.status === 'stale')).map((r) => this.queueItem(r)), ...(status === 'awaiting' ? Array.from({ length: this.extraRows }, (_, i) => this.queueItem(this.review(domain), i + 1)) : [])];
+      if (this.queueFailsOnce) {
+        this.queueFailsOnce = false;
+        this.fail(config, 'INTERNAL', 'The queue could not be read.');
+      }
+      const more = (n: number, kind: ReviewDisplayStatus, from: number) => Array.from({ length: n }, (_, i) => this.queueItem(this.review(domain, { status: kind }), from + i));
+      const rows = [
+        ...mine.filter((r) => r.status === status || (status === 'needsReReview' && r.status === 'stale')).map((r) => this.queueItem(r)),
+        ...(status === 'awaiting' ? Array.from({ length: this.extraRows }, (_, i) => this.queueItem(this.review(domain), i + 1)) : []),
+        ...(status === 'needsReReview' ? more(this.extraStale, 'stale', 500) : []),
+        ...(status === 'signedOff' ? more(this.extraSigned, 'signedOff', 900) : []),
+      ];
       const start = p.cursor ? Number(p.cursor) : 0;
       const limit = p.limit ?? 50;
       const next = start + limit < rows.length ? String(start + limit) : undefined;
-      const count = (s: string) => mine.filter((r) => r.status === s).length + (s === 'awaiting' ? this.extraRows : 0);
+      const count = (s: string) => mine.filter((r) => r.status === s || (s === 'needsReReview' && r.status === 'stale')).length + (s === 'awaiting' ? this.extraRows : s === 'needsReReview' ? this.extraStale : s === 'signedOff' ? this.extraSigned : 0);
       return this.ok(config, { typeId: 'innovation', domain: { id: domain, label: LABELS[domain] ?? domain }, status, counts: { awaiting: count('awaiting'), signedOff: count('signedOff'), needsReReview: count('needsReReview') }, items: rows.slice(start, start + limit), ...(next ? { cursor: next } : {}), total: rows.length });
     }
 

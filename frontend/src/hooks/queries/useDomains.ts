@@ -3,7 +3,7 @@
  * governance steps. A review has its own version (apart from the request's), so a sign-off by one domain never
  * conflicts with another's. Every write answers with the review as it now stands, and that is applied to the page.
  */
-import type { DomainQueueResponse, DomainReviewDetail, ReviewStatus } from '@intake/shared/api/review';
+import type { DomainQueueItem, DomainQueueResponse, DomainReviewDetail, ReviewStatus } from '@intake/shared/api/review';
 import type { SaveAnswersRequest, TransitionRequest } from '@intake/shared/api/submissions';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { domainService } from '../../services/domainService.ts';
@@ -11,17 +11,61 @@ import { submissionService } from '../../services/submissionService.ts';
 import { WORKSPACE_SUBMISSION_KEY, WORKSPACE_VIEW_KEY } from './useWorkspace.ts';
 
 export const DOMAIN_QUEUE_PAGE_SIZE = 25;
+/** The open work of a domain is read in pages of the most the server gives, up to this many requests of each kind. */
+const WORK_PAGE = 50;
+const WORK_CAP = 200;
 export const DOMAIN_QUEUE_KEY = (typeId: string, domain: string) => ['domainQueue', typeId, domain] as const;
 export const REVIEW_KEY = (id: string, domain: string) => ['review', id, domain] as const;
 
 /** One page of the requests routed to one domain, one status at a time. The earlier page stays until the next arrives. */
-export function useDomainQueue(typeId: string | undefined, domain: string | undefined, status: ReviewStatus, cursor: string | undefined) {
+export function useDomainQueue(typeId: string | undefined, domain: string | undefined, status: ReviewStatus, cursor: string | undefined, enabled = true) {
   return useQuery<DomainQueueResponse>({
     queryKey: [...DOMAIN_QUEUE_KEY(typeId ?? '', domain ?? ''), status, cursor ?? 'first'] as const,
     queryFn: () => domainService.queue(typeId ?? '', domain ?? '', { status, cursor, limit: DOMAIN_QUEUE_PAGE_SIZE }),
-    enabled: typeId !== undefined && domain !== undefined,
+    enabled: enabled && typeId !== undefined && domain !== undefined,
     staleTime: 15_000,
     placeholderData: keepPreviousData,
+  });
+}
+
+export interface DomainWork {
+  /** Waiting for review and needs another look, oldest first. */
+  items: DomainQueueItem[];
+  counts: DomainQueueResponse['counts'];
+  domain: DomainQueueResponse['domain'];
+  /** More than the page cap exist: the oldest are shown. */
+  cut: boolean;
+}
+
+async function readAll(typeId: string, domain: string, status: ReviewStatus): Promise<{ items: DomainQueueItem[]; first: DomainQueueResponse; cut: boolean }> {
+  let cursor: string | undefined;
+  let first: DomainQueueResponse | undefined;
+  const items: DomainQueueItem[] = [];
+  do {
+    const page = await domainService.queue(typeId, domain, { status, cursor, limit: WORK_PAGE });
+    first ??= page;
+    items.push(...page.items);
+    cursor = page.cursor;
+  } while (cursor !== undefined && items.length < WORK_CAP);
+  return { items, first, cut: cursor !== undefined };
+}
+
+/**
+ * What needs this domain: the two kinds of open review ("waiting for review", "needs another look"), merged and oldest first. One read of
+ * each; finished requests are not read here. Read again when the window comes back to the front, and once a minute.
+ */
+export function useDomainWork(typeId: string | undefined, domain: string | undefined) {
+  return useQuery<DomainWork>({
+    queryKey: [...DOMAIN_QUEUE_KEY(typeId ?? '', domain ?? ''), 'work'] as const,
+    queryFn: async () => {
+      const [awaiting, again] = await Promise.all([readAll(typeId ?? '', domain ?? '', 'awaiting'), readAll(typeId ?? '', domain ?? '', 'needsReReview')]);
+      const items = [...awaiting.items, ...again.items].sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
+      return { items, counts: again.first.counts, domain: awaiting.first.domain, cut: awaiting.cut || again.cut };
+    },
+    enabled: typeId !== undefined && domain !== undefined,
+    staleTime: 15_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -32,7 +76,8 @@ export function useDomainQueue(typeId: string | undefined, domain: string | unde
 export function useAssignFromQueue(typeId: string, domain: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, oid, version }: { id: string; oid: string; version: number }) => domainService.assign(id, domain, { oid, expectedVersion: version }),
+    // `oid: null` lets the review go again: the way Undo puts an assignment back.
+    mutationFn: ({ id, oid, version }: { id: string; oid: string | null; version: number }) => domainService.assign(id, domain, { oid, expectedVersion: version }),
     onSuccess: async (res, { id }) => {
       qc.setQueryData(REVIEW_KEY(id, domain), res.review);
       await qc.invalidateQueries({ queryKey: DOMAIN_QUEUE_KEY(typeId, domain) });
