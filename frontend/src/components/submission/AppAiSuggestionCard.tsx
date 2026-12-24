@@ -10,7 +10,11 @@ import { makeStyles, tokens } from '@fluentui/react-components';
 import { Sparkle16Regular } from '@fluentui/react-icons';
 import { statusTint } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
+import { AppAiDraft } from '../ai/AppAiDraft.tsx';
+import { DRAFT_AGAIN, GONE_WORDS, READING, useWordsGone } from '../ai/brief/pointParts.tsx';
+import { quoteLead } from '../ai/quoteLead.ts';
 import { AppButton } from '../common/index.ts';
+import { AppEvidenceLink } from '../evidence/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 
 export interface AppAiSuggestionCardProps {
@@ -27,6 +31,20 @@ export interface AppAiSuggestionCardProps {
   onReject: () => void;
   /** The card is focused or pointed at (true) or left (false). */
   onHighlight?: ((on: boolean) => void) | undefined;
+  /**
+   * `desk`, the review desk (ARCH-evidence-desk T13): the one AI look, the words said to be "From this request" with their question, the
+   * words before the AI's reading, "Show in the request" (inside the desk's providers), and a sentence when the words are gone. Off by default.
+   * The props below are read only with it.
+   */
+  look?: 'desk' | undefined;
+  /** Identifies the claim to the request pane, so its button can say "Shown". */
+  claimId?: string | undefined;
+  /** The question whose answer the server found the quote in. */
+  quoteQuestionId?: string | undefined;
+  /** That question's label, for "From this request, for ...". */
+  sourceLabel?: string | undefined;
+  /** Asks for a new draft; given where one may be made. Offered when the words are gone. */
+  onDraftAgain?: (() => void) | undefined;
 }
 
 const useStyles = makeStyles({
@@ -47,7 +65,61 @@ const useStyles = makeStyles({
   actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.inline },
 });
 
-export function AppAiSuggestionCard({ questionLabel, text, quote, busy, hint = true, onUse, onEdit, onReject, onHighlight }: AppAiSuggestionCardProps) {
+export function AppAiSuggestionCard(props: AppAiSuggestionCardProps) {
+  return props.look === 'desk' ? <DeskCard {...props} /> : <PlainCard {...props} />;
+}
+
+/** The card on the review desk: `AppAiDraft`, so an answer is drawn like every other unchecked AI claim. */
+function DeskCard({ questionLabel, text, quote, busy, onUse, onEdit, onReject, onHighlight, claimId, quoteQuestionId, sourceLabel, onDraftAgain }: AppAiSuggestionCardProps) {
+  const gone = useWordsGone(true, quote, quoteQuestionId, sourceLabel);
+  const disabled = busy === true;
+  return (
+    <div
+      onMouseEnter={() => onHighlight?.(true)}
+      onMouseLeave={() => onHighlight?.(false)}
+      onFocus={() => onHighlight?.(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onHighlight?.(false);
+      }}
+    >
+      <AppAiDraft
+        state="draft"
+        name={questionLabel}
+        from={quoteLead('From this request', sourceLabel).trimEnd()}
+        quote={<q>{quote}</q>}
+        evidence={claimId !== undefined ? <AppEvidenceLink claimId={claimId} quote={quote} questionId={quoteQuestionId} label={sourceLabel} /> : undefined}
+        reading={
+          <>
+            <strong>{READING}</strong>
+            {text}
+          </>
+        }
+        actions={
+          <>
+            <AppButton variant="secondary" disabledFocusable={disabled} aria-label={`Use suggestion for ${questionLabel}`} onClick={onUse}>
+              Use
+            </AppButton>
+            <AppButton variant="secondary" disabledFocusable={disabled} aria-label={`Edit suggestion for ${questionLabel}`} onClick={onEdit}>
+              Edit
+            </AppButton>
+            <AppButton variant="ghost" disabledFocusable={disabled} aria-label={`Dismiss suggestion for ${questionLabel}`} onClick={onReject}>
+              Dismiss
+            </AppButton>
+            {gone && onDraftAgain ? (
+              <AppButton variant="ghost" onClick={onDraftAgain}>
+                {DRAFT_AGAIN}
+              </AppButton>
+            ) : null}
+            {/* Use is not blocked: answers are staff only and the reviewer can change them. The card still says so. */}
+            {gone ? <span>{GONE_WORDS}</span> : null}
+          </>
+        }
+      />
+    </div>
+  );
+}
+
+function PlainCard({ questionLabel, text, quote, busy, hint = true, onUse, onEdit, onReject, onHighlight }: AppAiSuggestionCardProps) {
   const styles = useStyles();
   const disabled = busy === true;
   return (

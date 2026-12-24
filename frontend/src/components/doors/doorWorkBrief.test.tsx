@@ -451,6 +451,18 @@ describe('DoorWork look="desk"', () => {
     expect(document.body.textContent).not.toMatch(/no longer in the request/);
   });
 
+  it('passes the look on to the questions: the AI button is quiet, the status is in its row, earlier answers come after the questions', async () => {
+    const user = userEvent.setup();
+    const { doors: d } = setup({ draftContext: withRefs }, undefined, { look: 'desk' });
+    d.suggestions = deskSuggestions();
+    const button = await screen.findByRole('button', { name: 'Draft answers with AI' });
+    expect(button).toHaveAttribute('data-variant', 'ghost');
+    await user.click(button);
+    const status = await screen.findByText(/suggestion.* ready to check|All suggestions checked|No answer could be drafted/);
+    expect(button.parentElement).toContainElement(status);
+    expect(screen.getByRole('region', { name: 'Earlier answers' })).toBeInTheDocument();
+  });
+
   it('puts the checklist in its quiet form: a lone requirement\'s name is not seen, but is still in the page', async () => {
     const hidden = (el: Element) => rulesFor(el).some((r) => /clip-path:\s*inset\(50%\)/.test(r.css));
     const a = setup();

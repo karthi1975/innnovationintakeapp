@@ -236,6 +236,7 @@ function QuestionsWork({
   return (
     <>
       <AppDoorQuestions
+        look={look}
         requirement={r}
         definition={definition}
         viewId={viewId}

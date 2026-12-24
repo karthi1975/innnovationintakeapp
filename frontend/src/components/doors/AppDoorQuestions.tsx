@@ -51,6 +51,12 @@ export interface AppDoorQuestionsProps {
   ai?: DoorAiProps | undefined;
   facts?: Readonly<Record<string, string | number | boolean | undefined>> | undefined;
   phiWarning?: boolean | undefined;
+  /**
+   * `desk`, the review desk's quiet look (ARCH-evidence-desk T13): the AI button and its status in one row, a drafted answer in the one AI look
+   * with "Show in the request", the quiet frame (`AppFormRenderer plain`) and "Saved when you leave the box." Saving is not touched.
+   * Off by default: the coordinator page draws what it drew before.
+   */
+  look?: 'desk' | undefined;
 }
 
 const useStyles = makeStyles({
@@ -71,8 +77,9 @@ const useStyles = makeStyles({
 
 type Local = Record<QuestionId, AnswerValue | undefined>;
 
-export function AppDoorQuestions({ requirement, definition, viewId, answers, answerRevs, audience, onSave, onReload, ai, facts, phiWarning }: AppDoorQuestionsProps) {
+export function AppDoorQuestions({ requirement, definition, viewId, answers, answerRevs, audience, onSave, onReload, ai, facts, phiWarning, look }: AppDoorQuestionsProps) {
   const styles = useStyles();
+  const desk = look === 'desk';
   const [local, setLocal] = useState<Local>({});
   const dirty = useRef(new Set<QuestionId>());
   /** What the person has typed in each question now (the value a save in flight is compared with when it ends). */
@@ -245,6 +252,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
     }
   };
 
+  const aiState = requirement.actions.aiDraft;
   /** A draft waiting for a decision, only under a question with no answer: typed text is never replaced. */
   const openSuggestion = (id: QuestionId): DoorSuggestion | undefined => {
     const s = ai?.suggestions.find((x) => x.requirementId === requirement.requirementId && x.questionId === id && x.status === 'pending' && !handled.has(x.id));
@@ -258,6 +266,15 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         questionLabel={q.label}
         text={formatAnswer(q, s.value)}
         quote={s.quote}
+        {...(desk
+          ? {
+              look: 'desk' as const,
+              claimId: s.id,
+              quoteQuestionId: s.quoteQuestionId,
+              sourceLabel: s.quoteQuestionId !== undefined ? byId.get(s.quoteQuestionId)?.label : undefined,
+              onDraftAgain: aiState?.allowed === true ? ai?.onRequest : undefined,
+            }
+          : {})}
         onUse={() => void decide(s, 'accept')}
         onEdit={() => void decide(s, 'edit')}
         onReject={() => void decide(s, 'reject')}
@@ -280,7 +297,6 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
       ...(q && s ? { suggestion: { text: formatAnswer(q, s.value) } } : {}),
     };
   }
-  const aiState = requirement.actions.aiDraft;
   const aiWhy = whyNot('aiDraft', aiState);
   const markAnswered = async (): Promise<void> => {
     const ok = await save(
@@ -295,13 +311,15 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
       {disabledWhy ? <p style={{ margin: 0 }}>{disabledWhy}</p> : null}
       {ai && aiState ? (
         <div className={styles.actions}>
-          <AppButton variant="secondary" disabledFocusable={!aiState.allowed || ai.task.state === 'working'} onClick={ai.onRequest}>
+          <AppButton variant={desk ? 'ghost' : 'secondary'} disabledFocusable={!aiState.allowed || ai.task.state === 'working'} onClick={ai.onRequest}>
             Draft answers with AI
           </AppButton>
           {aiWhy ? <span>{aiWhy}</span> : null}
+          {/* One row: the button and what it is doing. */}
+          {desk ? <AppAiTaskStatus task={ai.task} onTryAgain={ai.onRequest} inline /> : null}
         </div>
       ) : null}
-      {ai ? <AppAiTaskStatus task={ai.task} onTryAgain={ai.onRequest} /> : null}
+      {ai && !(desk && aiState) ? <AppAiTaskStatus task={ai.task} onTryAgain={ai.onRequest} /> : null}
       {problem ? (
         <div role="alert">
           <AppMessageBar intent="error" title="Not saved.">
@@ -339,8 +357,9 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         beforeContinue={(ids) => save(ids, false)}
         suggestionSlot={suggestionSlot}
         {...(audience === 'staff' ? { embedded: true } : {})}
+        {...(desk ? { plain: true } : {})}
       />
-      {audience === 'staff' && canSave && finalOnSave ? <p style={{ margin: 0 }}>Saved as you go. Only staff can read these answers.</p> : null}
+      {audience === 'staff' && canSave && finalOnSave ? <p style={{ margin: 0 }}>{desk ? 'Saved when you leave the box.' : 'Saved as you go.'} Only staff can read these answers.</p> : null}
       {audience === 'staff' && canSave && !finalOnSave && sharedIds.size > 0 ? (
         <p style={{ margin: 0 }}>{layeredIds.length === 0 ? 'Answers on this requirement are' : 'Answers to some of these questions are'} shared with the person who made the request as soon as they are saved.</p>
       ) : null}
