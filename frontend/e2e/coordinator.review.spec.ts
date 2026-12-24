@@ -22,11 +22,14 @@ test.describe('QA-wave2 faults seen in the browser', () => {
     const reason = 'Legal is right, it is not theirs.';
     await page.getByRole('textbox').last().fill(reason);
     const said = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
-    const sentence = /Takes Legal off this request\.[^.]*\./.exec(said)?.[0] ?? '';
+    const sentence = /Takes Legal off this request\..*?cannot\./.exec(said)?.[0] ?? '';
     note('F1', 'sentence, reviewer, requester', { sentence, reviewer, requesterName });
     expect(sentence, 'the sentence is there').not.toBe('');
-    expect(sentence, 'it names the person who reads the reason: the requester').toContain(requesterName);
-    if (reviewer !== '') expect(sentence, 'the reviewer does not read it').not.toContain(reviewer);
+    expect(sentence, 'it names the person who reads the reason: the requester').toContain(`${requesterName} can read your reason`);
+    if (reviewer !== '') {
+      expect(sentence, 'it names the reviewer as one who cannot').toContain(`${reviewer} cannot`);
+      expect(sentence, 'the reviewer is not said to read it').not.toContain(`${reviewer} can read`);
+    }
     await page.getByRole('button', { name: /^Remove Legal$/ }).click();
     await expect.poll(async () => (await ws(id)).routing.routedDomains).not.toContain('legal');
     // what is true: the requester reads it, the reviewer cannot open the request

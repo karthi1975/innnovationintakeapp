@@ -676,6 +676,7 @@ test.describe('actions from the queue to signed off (these change the sample dat
 // 21: the coordinator page. It is measured on the T1 server and its samples (the ones baseline.json was written from), not on the scripted one,
 // so the same page can be compared with the same numbers. Same lines and buttons: the count of visible links and buttons is equal; and nothing
 // that matters to a reader got worse.
+// The baseline holds 6 links, not 7: "Sign-offs and governance" moved into the Details dialog (plan S14, row 3); coordinator.layout.spec 2k checks it there.
 test.describe('check 21: the coordinator page is as the baseline', () => {
   const stored = JSON.parse(readFileSync(fileURLToPath(new URL('./baseline.json', import.meta.url)), 'utf8')) as { results: Record<string, { contrast: number; otherAxe: number; sidewaysPx: number; links: number; buttons: number }> };
   for (const w of WIDTHS) {

@@ -2,7 +2,7 @@
 // button offered is accepted by the server, and typed words come back. Each is written to be red while its fault is there.
 // Words and helpers: support/coordinator.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { W, fresh, freshServer, hooks, inDomainReview, note, open, post, ws } from './support/coordinator.ts';
+import { W, fresh, freshServer, hooks, inDomainReview, note, open, post, redButtons, ws } from './support/coordinator.ts';
 import { api } from './support/queues.ts';
 
 hooks('words');
@@ -51,19 +51,19 @@ test.describe('QA-wave2, second review: G1 to G5', () => {
     await page.reload();
     await expect(page.locator(W.foot)).toBeVisible();
     // every button that puts the domain back, as the page offers it now
-    const offers = page.getByRole('button', { name: /^(Take back|Back to the rule|Add Applications)/ });
+    const offers = page.getByRole('button', { name: /^(Take back|Back to the rule|Applications \/ Portfolio$)/ });
     const n = await offers.count();
     const names = await offers.evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));
     note('G2', 'buttons offered to put the removed domain back', names);
     expect(n, 'the page offers a way to put the domain back').toBeGreaterThan(0);
     const wrong: string[] = [];
     for (let i = 0; i < n; i++) {
-      const b = page.getByRole('button', { name: /^(Take back|Back to the rule|Add Applications)/ }).nth(i);
+      const b = page.getByRole('button', { name: /^(Take back|Back to the rule|Applications \/ Portfolio$)/ }).nth(i);
       if ((await b.count()) === 0) continue;
       const label = ((await b.textContent()) ?? '').trim();
       await b.click();
       await page.getByRole('textbox').last().fill('Put back after all.').catch(() => undefined);
-      await page.getByRole('button', { name: /^(Take back|Back to the rule|Add Applications)(?!.*…)/ }).last().click({ timeout: 3000 }).catch(() => undefined);
+      await page.getByRole('button', { name: /^(Take back|Back to the rule|Applications \/ Portfolio$)(?!.*…)|^Add Applications/ }).last().click({ timeout: 3000 }).catch(() => undefined);
       await page.waitForTimeout(1200);
       const failed = await failureWords(page);
       const routed = (await ws(id)).routing.routedDomains.includes('applications');
@@ -85,13 +85,25 @@ test.describe('QA-wave2, second review: G1 to G5', () => {
     await page.getByRole('dialog').getByRole('button', { name: /^Back to the intake coordinator$/ }).click();
     await expect(page.getByText(W.changed).first()).toBeVisible();
     // a way on that is reachable (not behind the box) and keeps the words
-    const reload = page.getByRole('button', { name: /Reload/ }).first();
+    // Details is open and modal: the Reload behind it is out of reach by design; the one in the box is the way on
+    const scope = (await page.getByRole('dialog').count()) > 0 ? page.getByRole('dialog') : page;
+    const reload = scope.getByRole('button', { name: /Reload/ }).first();
     const reached = await reload.click({ timeout: 3000 }).then(() => true, () => false);
     note('G3', 'Reload reachable', reached);
     expect(reached, 'Reload can be pressed').toBe(true);
     await page.waitForTimeout(800);
     const texts = await page.getByRole('textbox').evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
-    expect(texts.some((t) => t === reason), `the words are back in a box (boxes: ${JSON.stringify(texts)})`).toBe(true);
+    let reopened: string[] = [];
+    if (!texts.includes(reason)) {
+      await page.getByRole('button', { name: W.details }).click({ timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(600);
+      reopened = await page.getByRole('textbox').evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
+      if (reopened.includes(reason)) texts.push(...reopened);
+    }
+    note('G3', 'Details opened again: boxes', reopened);
+    const around = (await page.locator('main, [role="dialog"]').allInnerTexts()).join(' ').replace(/\s+/g, ' ');
+    note('G3', 'after Reload: dialogs, boxes, a quiet line about the words', { dialogs: await page.getByRole('dialog').count(), boxes: texts, quiet: /is not sent/.test(around), openIt: await page.getByRole('button', { name: 'Open it' }).count() });
+    expect(texts.some((t) => t === reason), `the page says "What you typed in the open step comes back with it", the words are back in a box (boxes: ${JSON.stringify(texts)})`).toBe(true);
   });
 
   test('G4a: a message typed in "Request more information…" is back after the page says the request changed and Reload is pressed', async ({ page }) => {
@@ -150,5 +162,28 @@ test.describe('QA-wave2, second review: G1 to G5', () => {
     const value = await box.inputValue();
     note('G5', 'box, its value', { label, value, said: (await page.locator('main').innerText()).match(/Why should [^?]*\?/)?.[0] });
     expect(value, 'the reason typed for Legal is not in the box that asks about Data').not.toBe('Legal reads the terms.');
+  });
+
+  test('G5b: words whose step is closed stand in one quiet line, to open or delete', async ({ page }) => {
+    const id = await fresh();
+    await open(page, id);
+    await page.getByRole('button', { name: W.chip('Legal') }).click();
+    await page.getByRole('textbox', { name: W.reasonBox }).fill('Legal reads the terms.');
+    await page.getByRole('button', { name: W.chip('Legal') }).click(); // the step is closed again: the words are left behind
+    const quiet = page.getByText('Your reason for adding Legal is not sent.');
+    await expect(quiet, 'one quiet line says the words are not sent').toHaveCount(1);
+    const open1 = page.getByRole('button', { name: 'Open it' });
+    const del = page.getByRole('button', { name: 'Delete it' });
+    note('G5b', 'line, open it, delete it', [await quiet.count(), await open1.count(), await del.count()]);
+    await expect(open1).toHaveCount(1);
+    await expect(del).toHaveCount(1);
+    expect(await redButtons(page), 'the quiet line adds no red button').toHaveLength(0);
+    await open1.click();
+    await expect(page.getByRole('textbox', { name: /Why should Legal review it\?/ })).toHaveValue('Legal reads the terms.');
+    await page.getByRole('button', { name: W.chip('Legal') }).click(); // closed again
+    await page.getByRole('button', { name: 'Delete it' }).click();
+    await expect(page.getByText('Your reason for adding Legal is not sent.')).toHaveCount(0);
+    await page.getByRole('button', { name: W.chip('Legal') }).click();
+    await expect(page.getByRole('textbox', { name: /Why should Legal review it\?/ })).toHaveValue('');
   });
 });

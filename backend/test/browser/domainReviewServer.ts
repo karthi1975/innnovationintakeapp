@@ -159,10 +159,38 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
     }
     return ids;
   };
+  // `/staged?to=governance` (or `decided`): a new request taken the way the samples are: routed, sent to the domains, answered and signed by each, sent to governance (and decided).
+  const staged = async (to: string): Promise<string> => {
+    const id = (await makeRequests(1))[0]!;
+    const call = async (path: string, method: string, body: unknown): Promise<void> => {
+      const r = await fetch(`${api}${path}`, { method, headers: as, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(`${method} ${path} answered ${r.status}: ${await r.text()}`);
+    };
+    const version = async (): Promise<number> => ((await (await fetch(`${api}/api/submissions/${id}/workspace`, { headers: as })).json()) as { version: number }).version;
+    await call(`/api/submissions/${id}/routing/add`, 'POST', { domains: ['security', 'applications'], reason: 'Made up for the check.', expectedVersion: await version() });
+    await call(`/api/submissions/${id}/transitions`, 'POST', { transitionId: 'sendToDomains', expectedVersion: await version() });
+    for (const domain of ['security', 'applications', 'projectManagement'] as const) await driver.answerAndSign(id, domain, 'Made up sign-off.');
+    await driver.toGovernance(id, 'eac');
+    if (to === 'decided') await driver.recordDecision(id, { 'gov.decision': 'approved', 'gov.date': new Date().toISOString().slice(0, 10) });
+    return id;
+  };
   const control = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const m = url.searchParams.get('m');
     if (url.pathname === '/mode' && (m === 'brief' || m === 'answer' || m === 'both' || m === 'fail')) state.mode = m;
+    if (url.pathname === '/staged') {
+      void staged(url.searchParams.get('to') ?? 'governance').then(
+        (id) => {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify([id]));
+        },
+        (e: unknown) => {
+          res.writeHead(500, { 'content-type': 'text/plain' });
+          res.end(String(e));
+        },
+      );
+      return;
+    }
     if (url.pathname === '/new' || url.pathname === '/bulk') {
       const n = Math.min(300, Math.max(1, Number(url.searchParams.get('n') ?? '1')));
       void makeRequests(n, url.searchParams.get('kept') === '1').then(

@@ -1419,13 +1419,13 @@ const SAMPLE = `
       const pane = document.querySelectorAll('[data-pane-body]')[1];
       const prev = ref(pane?.querySelector('h3')?.textContent);
       const dock = (document.querySelector('[data-pane-footer] button, [data-pane-footer] a')?.textContent || '').trim();
-      w.__moments.push({ t: Math.round(performance.now()), focus: onRow, sel, prev, dock });
+      w.__moments.push({ t: Math.round(performance.now()), focus: onRow, sel, prev, dock, url: location.pathname, h1: (document.querySelector('h1')?.textContent || '').trim().slice(0, 40) });
       w.__moment = requestAnimationFrame(loop);
     };
     loop();
   })();
 `;
-type Moment = { t: number; focus: string; sel: string; prev: string; dock: string };
+type Moment = { t: number; focus: string; sel: string; prev: string; dock: string; url: string; h1: string };
 async function sampleAfter(page: Page, leave: () => Promise<void>): Promise<Moment[]> {
   await page.evaluate(SAMPLE);
   await leave();
@@ -1434,10 +1434,13 @@ async function sampleAfter(page: Page, leave: () => Promise<void>): Promise<Mome
   await page.evaluate(() => cancelAnimationFrame((window as unknown as { __moment: number }).__moment));
   return all;
 }
-/** Frames, from the first one that has a row with focus, where the four are not all the same request. */
-function disagreements(moments: Moment[], expectedDock: (ref: string) => string | undefined): { frames: number; disagree: string[] } {
-  const from = moments.findIndex((m) => m.focus !== '');
-  const used = from < 0 ? [] : moments.slice(from);
+/** The queue pages: only their frames are judged. The page being left (a request, a review) is drawn for a while after the address changes. */
+const isQueueFrame = (m: Moment): boolean => (m.url === '/' || m.url === '/domains') && !/^ITR-/.test(m.h1); // the address is the queue's, and the page drawn is not still a request or a review
+/** Frames of the queue page, from the first one that has a row with focus, where the four are not all the same request. */
+function disagreements(moments: Moment[], expectedDock: (ref: string) => string | undefined, judge: (m: Moment) => boolean = isQueueFrame): { frames: number; disagree: string[] } {
+  const queue = moments.filter(judge);
+  const from = queue.findIndex((m) => m.focus !== '');
+  const used = from < 0 ? [] : queue.slice(from);
   const bad = used.filter((m) => !(m.focus === m.sel && m.sel === m.prev) || (expectedDock(m.prev) !== undefined && m.dock !== expectedDock(m.prev)));
   return { frames: used.length, disagree: [...new Set(bad.map((m) => `focus ${m.focus} / selected ${m.sel} / preview ${m.prev} / button "${m.dock}"`))].slice(0, 4) };
 }
@@ -1451,6 +1454,7 @@ test.describe('after the way back: one request at every moment', () => {
         await openQueue(page, 'bea-lin', SIZES.laptop);
         await rowOf(page, 'ITR-2026-0002').first().click();
         await expect(page).toHaveURL(/workspace$/);
+        await expect(page.locator('main h1').first()).toBeVisible(); // the request page's own heading, before the way back is sampled
         if (slow) await page.route((u) => u.pathname.startsWith('/api/queues/'), async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.fallback(); });
         const moments = await sampleAfter(page, async () => {
           if (how === 'the link') await page.getByRole('link', { name: /‹ Work queue/ }).click();
@@ -1475,6 +1479,7 @@ test.describe('after the way back: one request at every moment', () => {
         await openQueue(page, 'reviewer-security', SIZES.laptop, '/domains');
         await rowOf(page, 'ITR-2026-0009').first().click();
         await expect(page).toHaveURL(/\/domains\/security$/);
+        await expect(page.locator('main h1').first()).toBeVisible(); // the review page's own heading, before the way back is sampled
         if (slow) await page.route((u) => u.pathname.startsWith('/api/queues/'), async (route) => { await new Promise((r) => setTimeout(r, 1200)); await route.fallback(); });
         const moments = await sampleAfter(page, async () => {
           if (how === 'the link') await page.getByRole('link', { name: /‹ Domain queue/ }).click();
@@ -1522,6 +1527,7 @@ test.describe('leaving by the menu or by switching person starts at the top', ()
     await openQueue(page, 'bea-lin', SIZES.laptop);
     await rowOf(page, 'ITR-2026-0009').first().click();
     await expect(page).toHaveURL(/workspace$/);
+    await expect(page.locator('main h1').first()).toBeVisible();
     const moments = await sampleAfter(page, async () => {
       await page.getByRole('banner').getByRole('link', { name: 'Work queue' }).click();
     });
@@ -1696,6 +1702,34 @@ test.describe('the strong button and the request behind it', () => {
   });
 });
 
+// The two frames seen once in a full run (no row in focus, no selection, no preview, a button "Sign off for Security") belong to the REVIEW page:
+// the address changes to /domains/security while the queue is still drawn, so sampling that starts at the address also sees the review page
+// arrive. This test makes the review slow to open, samples the way the check once did (from the address), and shows that every frame it would
+// have counted as a disagreement is a frame of the review page, never of the queue.
+test.describe('the two frames: the review page arriving, not the queue', () => {
+  test.beforeAll(freshServer);
+  test('sampled from the address, with a slow review, the disagreeing frames are all on /domains/security', async ({ page }) => {
+    await openQueue(page, 'reviewer-security', SIZES.laptop, '/domains');
+    await page.route((u) => /\/api\/submissions\/[^/]+\/domains\/security$/.test(u.pathname), async (route) => {
+      await new Promise((r) => setTimeout(r, 1200));
+      await route.fallback();
+    });
+    // the sampler runs from before the row is pressed, so it sees the queue, then the review arriving slowly, then the way back
+    const moments = await sampleAfter(page, async () => {
+      await rowOf(page, 'ITR-2026-0009').first().click();
+      await expect(page).toHaveURL(/\/domains\/security$/);
+      await page.getByRole('link', { name: /‹ Domain queue/ }).click({ timeout: 15_000 });
+    });
+    const everything = disagreements(moments, () => 'Open the review', () => true);
+    const where = [...new Set(moments.filter((m) => m.focus === '' && m.sel === '' && m.prev === '').map((m) => `${m.url} | h1 "${m.h1}" | button "${m.dock}"`))];
+    const onQueue = disagreements(moments, () => 'Open the review');
+    note('M1p', 'the old way of counting: frames not one request / the frames with nothing in focus, selected or previewed (address, h1, button) / the new way: queue frames not one request', [everything.disagree.length, where, onQueue.disagree.length]);
+    expect(everything.disagree.length, 'the old way of counting does see frames that disagree').toBeGreaterThan(0);
+    expect(where.every((w) => /^\/submissions\/[^/ ]+\/domains\/security \|/.test(w) || w.startsWith('/domains |')), `every such frame is the review page arriving or the queue still loading: ${where.join(' ;; ')}`).toBe(true);
+    expect(onQueue.disagree, 'on the queue page itself, the four are one request').toEqual([]);
+  });
+});
+
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // The way back after the cached list was dropped (the browser clock is moved past the cache time, no waiting)
 test.describe('the way back after the cached list was dropped', () => {
@@ -1706,6 +1740,7 @@ test.describe('the way back after the cached list was dropped', () => {
       await openQueue(page, 'bea-lin', SIZES.laptop);
       await rowOf(page, 'ITR-2026-0002').first().click();
       await expect(page).toHaveURL(/workspace$/);
+      await expect(page.locator('main h1').first()).toBeVisible();
       await page.clock.fastForward('10:00'); // ten minutes: the list nobody is reading is dropped from the cache
       const moments = await sampleAfter(page, async () => {
         if (how === 'the link') await page.getByRole('link', { name: /‹ Work queue/ }).click();
