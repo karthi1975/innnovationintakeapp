@@ -25,7 +25,7 @@
  */
 import { Field, Textarea, makeStyles } from '@fluentui/react-components';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { useStepText } from './stepText.ts';
+import { useStepWords, useWordsOf } from './stepWords.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import { AppButton, AppMessageBar, type AppButtonVariant } from '../common/index.ts';
@@ -53,13 +53,15 @@ export interface AppReasonStepProps {
   unsavedName?: string | undefined;
   /** Where focus goes back to on Cancel and Escape. Default: whatever had focus when it opened (the button that opened it). */
   opener?: RefObject<HTMLElement | null> | undefined;
-  /** Names this step and what it is about ("decide:legal:false"): words kept across a Reload go back only to the same key, and words typed for another key are not shown here. */
+  /** Names this step and what it is about ("decide:legal:false"). With the page's `StepWords` the words live there under this key: a Reload, a closed step or a changed choice never loses or moves them. */
   keepKey?: string | undefined;
   /** Resolves when it is done (the page closes the step); a rejection's message is shown in the step and the words are kept. */
   onConfirm: (reason: string) => Promise<void> | void;
   onCancel: () => void;
   /** Plain words for a failure; defaults to the error's message. */
   describeError?: ((error: unknown) => string) | undefined;
+  /** Something to press beside a failure ("Reload"), given the error. */
+  afterFailure?: ((error: unknown) => ReactNode) | undefined;
 }
 
 const useStyles = makeStyles({
@@ -86,29 +88,27 @@ export function AppReasonStep({
   onConfirm,
   onCancel,
   describeError,
+  afterFailure,
 }: AppReasonStepProps) {
   const styles = useStyles();
   const uid = useId();
   const box = useRef<HTMLTextAreaElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
-  const keeper = useStepText();
-  // A step that opens after a reload starts with the words typed before it (taken once).
-  const [reason, setReason] = useState(() => (open && keepKey !== undefined ? (keeper?.take(keepKey) ?? '') : ''));
-  const [openedFor, setOpenedFor] = useState<string | undefined>(open ? keepKey : undefined);
+  // With the page's store the words live there, under the key, and nowhere else; without it (the review page) the step keeps its own.
+  const store = useStepWords();
+  const stored = useWordsOf(store, keepKey);
+  const [local, setLocal] = useState('');
+  const keyed = store !== null && keepKey !== undefined;
+  const reason = keyed ? stored : local;
+  const setReason = (text: string): void => (keyed ? store.set(keepKey, text) : setLocal(text));
   const sending = useRef(false);
   const goRef = useRef<HTMLButtonElement>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ text: string; error: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
-  // Words typed stay when the step is closed any way but Cancel or a send (the choice above it changed, a reload): they are here when it opens again.
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      // Words typed for another choice (another domain, another way) are not carried into this one.
-      const back = keepKey === undefined ? undefined : keeper?.take(keepKey);
-      if (back !== undefined) setReason(back);
-      else if (keepKey !== openedFor) setReason('');
-      setOpenedFor(keepKey);
       setFailure(null);
       setBusy(false);
     }
@@ -117,6 +117,12 @@ export function AppReasonStep({
   const typed = reason.trim() !== '';
   const ready = (typed || reasonOptional) && !blockedText;
   useUnsaved(unsavedName, open && typed);
+  // The page asks its store whether a step is open with words in it.
+  useLayoutEffect(() => {
+    if (!open || !keyed) return undefined;
+    store.setOpen(keepKey, true);
+    return () => store.setOpen(keepKey, false);
+  }, [open, keyed, store, keepKey]);
 
   // Take note of the button that opened it, then put the cursor in the box.
   useLayoutEffect(() => {
@@ -125,7 +131,10 @@ export function AppReasonStep({
     returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
     box.current?.focus();
     // The box grows with the words up to a largest height, then scrolls inside itself, so the button below it stays in view.
-    if (box.current) Object.assign(box.current.style, { maxHeight: density.stepBoxMax, overflowY: 'auto' });
+    if (box.current) {
+      Object.assign(box.current.style, { maxHeight: density.stepBoxMax, overflowY: 'auto', height: 'auto' });
+      box.current.style.height = `${box.current.scrollHeight}px`;
+    }
   }, [open]);
 
   // Typing can push the button down: bring it back into view (inside the pane that scrolls) without moving anything that is already in view.
@@ -147,8 +156,7 @@ export function AppReasonStep({
       await onConfirm(reason.trim());
       setReason('');
     } catch (error) {
-      if (keepKey !== undefined) keeper?.fail(reason.trim(), keepKey);
-      setFailure(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
+      setFailure({ text: describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.', error });
     } finally {
       sending.current = false;
       setBusy(false);
@@ -189,7 +197,7 @@ export function AppReasonStep({
         {failure ? (
           <div role="alert">
             <AppMessageBar intent="error" title="It was not done.">
-              {failure}
+              {failure.text} {afterFailure?.(failure.error)}
             </AppMessageBar>
           </div>
         ) : null}

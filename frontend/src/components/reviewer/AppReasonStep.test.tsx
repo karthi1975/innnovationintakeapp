@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { utahHealthTheme } from '../../theme/utahHealthTheme.ts';
 import { UnsavedGuard } from '../layout/unsaved/index.ts';
-import { AppReasonStep, StepTextContext, type AppReasonStepProps, type StepTextKeeper } from './index.ts';
+import { AppReasonStep, StepWords, StepWordsContext, type AppReasonStepProps } from './index.ts';
 
 function Host(props: Partial<AppReasonStepProps> & { guarded?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -299,62 +299,80 @@ describe('AppReasonStep with the page guard', () => {
     expect(box()).toHaveValue('Kept words');
   });
 
-  it('F5: a failed send tells the keeper what was typed, and a step that opens next starts with what the keeper gives', async () => {
-    const user = userEvent.setup();
-    const fail = vi.fn();
-    const keeper: StepTextKeeper = { fail, take: vi.fn().mockReturnValueOnce(undefined).mockReturnValue('From before the reload') };
-    renderIn(
-      <StepTextContext.Provider value={keeper}>
-        <Host keepKey="k1" onConfirm={async () => Promise.reject(new Error('Conflict'))} />
-      </StepTextContext.Provider>,
-    );
-    await user.click(opener());
-    await user.type(box(), 'Typed words');
-    await user.click(doIt());
-    await waitFor(() => expect(fail).toHaveBeenCalledWith('Typed words', 'k1'));
-  });
+  describe("with the page's one store of words (QA G3, G4, G5)", () => {
+    const withStore = (ui: React.ReactElement, store: StepWords) => renderIn(<StepWordsContext.Provider value={store}>{ui}</StepWordsContext.Provider>);
 
-  it('words typed for one choice do not appear in the box of another: only the same key keeps them (F6a, QA round 3)', async () => {
-    const user = userEvent.setup();
-    function Toggle() {
-      const [key, setKey] = useState<string | undefined>('security');
-      const [open, setOpen] = useState(true);
-      return (
-        <>
-          <button type="button" onClick={() => setOpen((o) => !o)}>
-            Switch
-          </button>
-          <button type="button" onClick={() => setKey('legal')}>
-            Other domain
-          </button>
-          <AppReasonStep open={open} keepKey={key} label="Why is it not for Legal?" sentence="x" button="Remove Legal" onConfirm={async () => undefined} onCancel={() => undefined} />
-        </>
-      );
-    }
-    renderIn(<Toggle />);
-    await user.type(box(), 'For Security');
-    await user.click(screen.getByRole('button', { name: 'Switch' }));
-    await user.click(screen.getByRole('button', { name: 'Switch' }));
-    expect(box()).toHaveValue('For Security');
-    await user.click(screen.getByRole('button', { name: 'Switch' }));
-    await user.click(screen.getByRole('button', { name: 'Other domain' }));
-    await user.click(screen.getByRole('button', { name: 'Switch' }));
-    expect(box()).toHaveValue('');
-  });
+    it('every key press is written to the store under the key, and the box shows what the store has', async () => {
+      const user = userEvent.setup();
+      const store = new StepWords();
+      withStore(<Host keepKey="k1" />, store);
+      await user.click(opener());
+      await user.type(box(), 'Typed');
+      expect(store.get('k1')).toBe('Typed');
+      expect(store.hasTyped()).toBe(true);
+      store.set('k1', 'Changed from outside');
+      await waitFor(() => expect(box()).toHaveValue('Changed from outside'));
+    });
 
-  it('the keeper is asked for words only by the step with that key, and told the key when a send fails (F5, QA round 3)', async () => {
-    const user = userEvent.setup();
-    const fail = vi.fn();
-    const take = vi.fn().mockReturnValue(undefined);
-    renderIn(
-      <StepTextContext.Provider value={{ fail, take }}>
-        <Host keepKey="decide:legal:false" onConfirm={async () => Promise.reject(new Error('Conflict'))} />
-      </StepTextContext.Provider>,
-    );
-    await user.click(opener());
-    expect(take).toHaveBeenCalledWith('decide:legal:false');
-    await user.type(box(), 'Typed words');
-    await user.click(doIt());
-    await waitFor(() => expect(fail).toHaveBeenCalledWith('Typed words', 'decide:legal:false'));
+    it('a step that opens shows the words stored for its key at once, long ones included', async () => {
+      const user = userEvent.setup();
+      const store = new StepWords();
+      store.set('k1', 'From before the reload');
+      withStore(<Host keepKey="k1" />, store);
+      await user.click(opener());
+      expect(box()).toHaveValue('From before the reload');
+    });
+
+    it('words of one key never show in the box of another key', async () => {
+      const user = userEvent.setup();
+      const store = new StepWords();
+      store.set('add:legal', 'For Legal');
+      function Two() {
+        const [key, setKey] = useState('add:legal');
+        return (
+          <>
+            <button type="button" onClick={() => setKey('add:data')}>
+              Other
+            </button>
+            <AppReasonStep open keepKey={key} label="Why is it not for Legal?" sentence="x" button="Add" onConfirm={async () => undefined} onCancel={() => undefined} />
+          </>
+        );
+      }
+      withStore(<Two />, store);
+      expect(box()).toHaveValue('For Legal');
+      await user.click(screen.getByRole('button', { name: 'Other' }));
+      expect(box()).toHaveValue('');
+      expect(store.get('add:legal')).toBe('For Legal');
+    });
+
+    it('closing in any way but Cancel or a send keeps the words; Cancel and a successful send delete them; a failed send keeps them', async () => {
+      const user = userEvent.setup();
+      const store = new StepWords();
+      let fail = true;
+      withStore(<Host keepKey="k1" onConfirm={async () => (fail ? Promise.reject(new Error('Conflict')) : undefined)} />, store);
+      await user.click(opener());
+      await user.type(box(), 'Typed words');
+      await user.click(doIt());
+      await screen.findByRole('alert');
+      expect(store.get('k1')).toBe('Typed words');
+      fail = false;
+      await user.click(doIt());
+      await waitFor(() => expect(store.get('k1')).toBe(''));
+      await user.click(opener());
+      await user.type(box(), 'Again');
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(store.get('k1')).toBe('');
+    });
+
+    it('an open step reports itself to the store, and stops when it closes', async () => {
+      const user = userEvent.setup();
+      const store = new StepWords();
+      withStore(<Host keepKey="k1" />, store);
+      await user.click(opener());
+      await user.type(box(), 'x');
+      expect(store.hasTyped()).toBe(true);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(store.hasTyped()).toBe(false);
+    });
   });
 });

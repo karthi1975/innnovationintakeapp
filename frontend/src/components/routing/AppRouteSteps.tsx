@@ -6,6 +6,10 @@ import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
 export const stageTail = (reviewing: boolean, requester: string | undefined): string =>
   reviewing ? `${requester ?? 'The requester'} can read your reason.` : `Nobody is told until you send it. Then ${requester ?? 'The requester'} can read your reason.`;
 
+/** Taking a change back is kept in the history for the intake team; the requester is not shown it (checked against what the server returns to them). */
+const clearTail = (tail: string): string =>
+  tail.startsWith('Nobody is told until you send it.') ? 'Nobody is told until you send it. Only the intake team can read your reason.' : 'Only the intake team can read your reason.';
+
 export interface AppRouteStepsProps {
   row: RoutingDomainRow;
   /** Which way the open decide step goes; null when it is closed. */
@@ -45,7 +49,10 @@ export function AppRouteSteps({ row: r, deciding, clearing, tail, whatIf, effect
         open={clearing}
         keepKey={`clear:${r.domain}`}
         label={manual ? 'Why are you removing it?' : 'Why are you going back to the rule?'}
-        sentence={withEffect(`${manual ? `${r.label} goes back to waiting for your decision.` : `${r.label} goes back to what the rule says.`} ${tail}`, effect ?? whatIf?.({ clear: [r.domain] }))}
+        sentence={withEffect(
+          `${manual ? `${r.label} goes back to waiting for your decision.` : `${r.label} goes back to what the rule says.`} ${clearTail(tail)}`,
+          effect ?? whatIf?.({ clear: [r.domain] }),
+        )}
         button={manual ? `Remove decision for ${r.label}` : `Back to the rule for ${r.label}`}
         describeError={describeError}
         onConfirm={onClear}

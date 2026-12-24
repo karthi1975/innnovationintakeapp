@@ -40,6 +40,8 @@ export interface AppDetailsCornerProps {
   label?: string | undefined;
   /** Asked before the box shuts (Close, Escape, a press outside): a sentence keeps it open and is said inside (words typed in it would be lost). */
   guard?: (() => string | null) | undefined;
+  /** Opens at once (the page started again with a step open in it). */
+  startOpen?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
@@ -62,9 +64,9 @@ export function AppDetailsSection({ title, children }: { title: string; children
   );
 }
 
-export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef, quiet = false, mark = false, guard }: AppDetailsCornerProps) {
+export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef, quiet = false, mark = false, guard, startOpen = false }: AppDetailsCornerProps) {
   const styles = useStyles();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [held, setHeld] = useState<string | null>(null);
   const tryClose = (): void => {
     const why = guard?.() ?? null;

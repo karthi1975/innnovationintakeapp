@@ -135,7 +135,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
         )}
         <AppReasonStep
           open={chosen.length > 0}
-          keepKey={`settle:${chosen.map((d) => d.id).join(',')}`}
+          keepKey={`settle:${step.kind === 'settle' ? step.domains[0] : ''}`}
           label={`Why should ${names.join(' and ')} review it?`}
           sentence={addSentence(names, reviewing, requesterName, whatIf?.({ add: chosen.map((d) => d.id) }))}
           button={`Add ${names.join(' and ')}`}

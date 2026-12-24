@@ -4,6 +4,7 @@
  * reload (to copy). Each is announced as it appears.
  */
 import { Textarea, makeStyles } from '@fluentui/react-components';
+import { useLayoutEffect, useRef } from 'react';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
@@ -16,11 +17,16 @@ const useStyles = makeStyles({
 
 export function FootNotice({ d }: { d: ReturnType<typeof useCoordinatorDesk> }) {
   const styles = useStyles();
+  const box = useRef<HTMLDivElement>(null);
+  // Each time the page says "send or cancel the open step first" it is brought into view (at 390 wide the foot's notice can be below the screen).
+  useLayoutEffect(() => {
+    if (d.refusedSeq > 0) box.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [d.refusedSeq]);
   const changed = d.problem?.kind === 'changed';
   const failed = d.problem?.kind === 'error' ? d.problem : null;
   if (!d.refused && !changed && !failed && d.orphan === null) return null;
   return (
-    <div className={styles.box} data-foot-notice="">
+    <div ref={box} className={styles.box} data-foot-notice="">
       {d.refused ? (
         <p className={styles.muted} role="status">
           Send or cancel the open step first. What you wrote in it is kept.

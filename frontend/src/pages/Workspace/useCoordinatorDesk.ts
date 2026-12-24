@@ -3,9 +3,7 @@
  *
  *  - the autosave of the stage's form, the one version every write uses, and `settled()`, which saves what is typed before a write;
  *  - `run`, the way a write fails in words: "This request changed" with Reload, or "That did not work";
- *  - the ONE open step of the page (ADR-S6): a step of the routing parts, or a step of the foot, or none. Opening one closes the other. When a
- *    reason has been typed in the open one, another cannot be opened: the page says why and the typed words stay (calmer than a question
- *    in the middle of the work, and nothing is ever lost);
+ *  - the ONE open step of the page (ADR-S6). While it has words in it (the `StepWords` store), nothing else is started: the page says why;
  *  - the done note: what was just done, said once.
  * It draws nothing and owns no layout.
  */
@@ -15,13 +13,13 @@ import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import { decisionViewIds } from '@intake/shared/engine/workflow/index';
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { useHasUnsaved, useUnsaved } from '../../components/layout/unsaved/index.ts';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useUnsaved } from '../../components/layout/unsaved/index.ts';
+import type { StepWords } from '../../components/reviewer/index.ts';
 import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
-import { useKeptText, type KeptText } from './useKeptText.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 
 export type Problem = { kind: 'changed' } | { kind: 'error'; title: string; text: string };
@@ -30,8 +28,8 @@ export type OpenStep = { kind: 'none' } | { kind: 'routing'; step: RoutingStep }
 const NONE: OpenStep = { kind: 'none' };
 
 export interface DeskInput {
-  /** Held by the page above, which outlives a reload. */
-  kept?: KeptText | undefined;
+  /** The words of the page's steps, held by the page above: they outlive a reload. */
+  words: StepWords<OpenStep>;
   submission: StaffSubmissionResponse;
   view: WorkspaceView;
   definition: Definition;
@@ -39,11 +37,10 @@ export interface DeskInput {
   onReload: () => void;
 }
 
-export function useCoordinatorDesk({ submission, view, definition, onStep, onReload, kept }: DeskInput) {
+export function useCoordinatorDesk({ submission, view, definition, onStep, onReload, words }: DeskInput) {
   const qc = useQueryClient();
-  const hasUnsaved = useHasUnsaved();
-  // Only a step's own box counts as an open step. An answer that failed to save asks before leaving (UnsavedGuard) but does not block a step.
-  const reasonTyped = (): boolean => hasUnsaved(['answer']);
+  // "Is a step open with words in it?" is one question, asked of the store.
+  const reasonTyped = (): boolean => words.hasTyped();
   const me = useMe();
   const record = submission.submission;
   const id = record.id;
@@ -52,8 +49,10 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
   const [notPublished, setNotPublished] = useState<string | null>(null);
   const [done, setDoneNote] = useState<{ text: string; seq: number } | null>(null);
-  const [open, setOpenValue] = useState<OpenStep>(() => kept?.reopen ?? NONE);
-  const [refused, setRefused] = useState(false);
+  const [openValue, setOpenValue] = useState<OpenStep>(() => words.resume() ?? NONE);
+  const orphan = useSyncExternalStore(words.subscribe, words.toCopy);
+  const open = orphan !== null ? NONE : openValue; // words shown to copy: their step did not come back, nothing is open
+  const [refused, setRefused] = useState(0);
   const [body, setBody] = useState<string | undefined>();
 
   // The decision is recorded on the governance page, never as a form here. Saved answers stay readable.
@@ -62,10 +61,9 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const [viewId, setViewId] = useState<string | undefined>(editable[0]);
   const readCurrent = useReadCurrentStaffAnswers(id);
   const auto = useAutosave({ submissionId: id, viewId: viewId ?? '', definition, initialAnswers: record.answers, initialVersion: submission.version, readCurrent });
-  // An answer that did not save asks before leaving the page (the form here has no guard of its own). It is not a step's box: see `reasonTyped`.
+  // An answer that did not save asks before leaving the page. It is not a step.
   useUnsaved('answer', auto.unsaved > 0 || auto.hasUnsaved(), Math.max(auto.unsaved, 1));
-  // Autosave follows the version only for this page's own writes: each passes the version it got, and the server refuses (409) when anyone
-  // else changed the request. The kept-check dismiss is followed only when it moved the request by exactly one from the version known.
+  // Autosave follows the version only for this page's own writes (the server refuses with 409 when anyone else changed the request).
   const followDismiss = (version: number): void => {
     if (version === auto.version() + 1) auto.setVersion(version);
   };
@@ -81,7 +79,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     const f = toApiFailure(error);
     if (f.code === 'CONFLICT') {
       setProblem({ kind: 'changed' });
-      return 'This request changed since you opened it. Close this and reload.';
+      return 'This request changed since you opened it. Reload to see what is new. What you wrote stays.';
     }
     const fields = f.error?.fieldErrors ? Object.values(f.error.fieldErrors).flat().join(' ') : '';
     return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : fields || f.message;
@@ -105,13 +103,25 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     a.kind === 'routing' && b.kind === 'routing' ? a.step.kind === b.step.kind : a.kind === 'foot' && b.kind === 'foot' ? a.key === b.key : a.kind === b.kind;
   const openStep = (next: OpenStep): void => {
     if (next.kind !== 'none' && open.kind !== 'none' && !sameStep(open, next) && reasonTyped()) {
-      setRefused(true);
+      setRefused((n) => n + 1);
       return;
     }
-    setRefused(false);
-    if (next.kind === 'none') kept?.clear();
+    setRefused(0);
+    words.remember(next);
     setOpenValue(next);
   };
+  /** Before something that is not a step with a box (send, assign): refused while a step has words in it; a step without words closes. */
+  const mayStartOther = (): boolean => {
+    if (reasonTyped()) {
+      setRefused((n) => n + 1);
+      return false;
+    }
+    setRefused(0);
+    if (open.kind !== 'none') openStep(NONE);
+    return true;
+  };
+  // After a Reload: words of a step that did not come back are shown, once, to be copied.
+  useEffect(() => words.takeOrphans(), [words]);
   const routingStep: RoutingStep = open.kind === 'routing' ? open.step : NO_STEP;
   const footKey = open.kind === 'foot' ? open.key : 'none';
   const setRoutingStep = (step: RoutingStep): void => openStep(step.kind === 'none' ? (open.kind === 'routing' ? NONE : open) : { kind: 'routing', step });
@@ -170,13 +180,15 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     auto.setVersion(res.version);
     onStep(`${view.undo.label ?? 'last step'} (undone)`);
   };
-  const assignToMe = (): Promise<void> =>
-    run(async () => {
+  const assignToMe = async (): Promise<void> => {
+    if (!mayStartOther()) return;
+    await run(async () => {
       const oid = me.data?.oid;
       if (!oid) throw new Error('We could not tell who you are.');
       const res = await actions.assignToMe.mutateAsync({ oid, expectedVersion: await settled() });
       auto.setVersion(res.version);
     });
+  };
 
   // ── routing, flags, checks ──
   const decide = async (domain: string, kind: 'override' | 'manual', routed: boolean, reason: string): Promise<void> => {
@@ -187,7 +199,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     const expectedVersion = await settled();
     auto.setVersion((await actions.clearRouting.mutateAsync({ domain, body: { kind, reason, expectedVersion } })).version);
   };
-  /** The domains the server's reply shows as routed that the person did not choose (Project Management joins at two or more). */
+  /** Domains the server's reply shows as routed that the person did not choose. */
   const joined = useRef<string[]>([]);
   const add = async (domains: string[], reason: string): Promise<void> => {
     const expectedVersion = await settled();
@@ -212,10 +224,9 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const dismissCheck = async (questionId: string): Promise<void> => {
     followDismiss((await actions.dismissKeptCheck.mutateAsync(questionId)).version);
   };
-  const { keeper, orphan, clearOrphan } = useKeptText(kept, open);
   const reload = (): void => {
     setProblem(null);
-    kept?.restore();
+    words.markReload();
     void actions.reload().then(onReload);
   };
 
@@ -238,9 +249,12 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     problem,
     setProblem,
     reasonTyped,
-    keeper,
     orphan,
-    clearOrphan,
+    clearOrphan: () => {
+      words.doneCopying();
+      setOpenValue(NONE);
+    },
+    mayStartOther,
     describeError,
     run,
     settled,
@@ -261,7 +275,8 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     setRoutingStep,
     footKey,
     setFootKey,
-    refused,
+    refused: refused > 0,
+    refusedSeq: refused,
     done,
     setDone,
     body,

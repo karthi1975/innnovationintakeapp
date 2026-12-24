@@ -40,6 +40,8 @@ export interface AppAddDomainsProps {
   whatIf?: RoutingWhatIf | undefined;
   rows: readonly RoutingDomainRow[];
   canAdd: boolean;
+  /** A removal can be taken back (routing may be changed in this stage). Where it cannot (the IT domains are reviewing), a removed domain is offered as a plain add instead. Default true. */
+  canChange?: boolean | undefined;
   /** The IT domains are reviewing: an add opens its review at once and the requester can read the reason. */
   reviewing: boolean;
   requesterName?: string | undefined;
@@ -98,12 +100,12 @@ function Mark({ chosen }: { chosen: boolean }) {
   );
 }
 
-export function AppAddDomains({ whatIf, rows, canAdd, reviewing, requesterName, step, onStep, onAdd, onClear, onDone, describeError }: AppAddDomainsProps) {
+export function AppAddDomains({ whatIf, rows, canAdd, canChange = true, reviewing, requesterName, step, onStep, onAdd, onClear, onDone, describeError }: AppAddDomainsProps) {
   const styles = useStyles();
   const allNot = rows.filter((r) => r.routed === false);
   // A domain a person took off looks different from one the rules did not need: it is named with who and when, and can be taken back.
   const byHand = (r: RoutingDomainRow) => (r.mode === 'manual' ? r.manualDecision : r.override);
-  const removed = allNot.filter((r) => byHand(r)?.routed === false);
+  const removed = canChange ? allNot.filter((r) => byHand(r)?.routed === false) : [];
   const not = allNot.filter((r) => !removed.includes(r));
   if (allNot.length === 0) return null;
   const why = (r: RoutingDomainRow): string => (r.reason || r.computedReason) as string;
@@ -178,7 +180,7 @@ export function AppAddDomains({ whatIf, rows, canAdd, reviewing, requesterName, 
       ))}
       <AppReasonStep
         open={chosen.length > 0}
-        keepKey={`add:${chosen.map((r) => r.domain).join(',')}`}
+        keepKey={`add:${step.kind === 'add' ? step.domains[0] : ''}`}
         label={names.length === 1 ? `Why should ${names[0]} review it?` : 'Why should they review it?'}
         sentence={addSentence(names, reviewing, requesterName, whatIf?.({ add: chosen.map((r) => r.domain) }))}
         button={names.length === 1 ? `Add ${names[0]}` : `Add ${names.length} IT domains`}

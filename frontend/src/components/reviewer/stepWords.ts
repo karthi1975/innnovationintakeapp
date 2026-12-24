@@ -1,0 +1,88 @@
+/**
+ * StepWords: the ONE place the words typed in the page's steps live (QA G3, G4, G5). It sits above the page, so it outlives "Reload" (which
+ * starts the page again) and dies with the request. A step's box always shows what is stored under its key and every key press writes there:
+ * there is no second copy in the step. Only Cancel, a send that went through, and leaving the page delete words.
+ *
+ * Which steps are open is told by the steps themselves (`setOpen`), so "is something open and typed?" is one question (`hasTyped`).
+ * After a Reload (`markReload`) the page asks where it was (`resume`) and, once it has drawn, which words belong to a step that did not
+ * come back (`takeOrphans`): those are shown to be copied.
+ */
+import { createContext, useContext, useSyncExternalStore } from 'react';
+
+export class StepWords<Place = unknown> {
+  private where: Place | undefined;
+  private copy: string | null = null;
+  private words = new Map<string, string>();
+  private open = new Set<string>();
+  private pending: string[] = [];
+  private listeners = new Set<() => void>();
+
+  subscribe = (l: () => void): (() => void) => {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  };
+  /** Where the page is (its open step), told by the page; read back after a Reload. */
+  remember(place: Place): void {
+    this.where = place;
+  }
+  private tell(): void {
+    this.listeners.forEach((l) => l());
+  }
+  get(key: string): string {
+    return this.words.get(key) ?? '';
+  }
+  set(key: string, text: string): void {
+    if (this.get(key) === text) return;
+    this.words.set(key, text);
+    this.tell();
+  }
+  delete(key: string): void {
+    if (this.words.delete(key)) this.tell();
+  }
+  setOpen(key: string, on: boolean): void {
+    if (on === this.open.has(key)) return;
+    if (on) this.open.add(key);
+    else this.open.delete(key);
+    this.tell();
+  }
+  /** A step is open and has words in it. */
+  hasTyped(): boolean {
+    return [...this.open].some((k) => this.get(k).trim() !== '');
+  }
+  /** The page is about to start again: remember which steps were open with words. */
+  markReload(): void {
+    this.pending = [...this.open].filter((k) => this.get(k).trim() !== '');
+  }
+  /** Where to open again after a Reload, when words were typed. */
+  resume(): Place | undefined {
+    return this.pending.length > 0 ? this.where : undefined;
+  }
+  /** Once the page has drawn: words of the steps that did not open again are moved to `toCopy`, to be shown. */
+  takeOrphans(): void {
+    const gone = this.pending.filter((k) => !this.open.has(k));
+    this.pending = [];
+    if (gone.length === 0) return;
+    this.copy = gone.map((k) => this.get(k)).join('\n\n');
+    gone.forEach((k) => this.words.delete(k));
+    this.tell();
+  }
+  /** The words to be copied, or null. */
+  toCopy = (): string | null => this.copy;
+  doneCopying(): void {
+    this.copy = null;
+    this.tell();
+  }
+}
+
+export const StepWordsContext = createContext<StepWords | null>(null);
+export const useStepWords = (): StepWords | null => useContext(StepWordsContext);
+
+/** What is stored under a key, kept up to date. Empty when there is no store. */
+export function useWordsOf(store: StepWords | null, key: string | undefined): string {
+  return useSyncExternalStore(
+    store?.subscribe ?? NO_SUBSCRIBE,
+    () => (store && key !== undefined ? store.get(key) : ''),
+    () => '',
+  );
+}
+const NO_SUBSCRIBE = (): (() => void) => () => undefined;

@@ -89,7 +89,7 @@ export function workspaceDefinition(): Definition {
           { viewId: 'round3', roles: ['ba', 'admin'] },
         ]),
         stage('domainReview', 'In domain review', true),
-        stage('disqualified', 'Disqualified', false),
+        { ...stage('disqualified', 'Disqualified', false), kind: 'terminal' },
       ],
       transitions: [],
     },

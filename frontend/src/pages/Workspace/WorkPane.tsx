@@ -83,6 +83,8 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
   const askTarget = definition.workflow.transitions.find((t) => t.id === 'requestInfo')?.to;
   const askedHere = typeof askTarget === 'string' && askTarget === view.stage.id;
   const noteText = d.done?.text ?? stepDone;
+  // A closed request has nothing left to settle.
+  const closed = definition.workflow.stages.find((s) => s.id === view.stage.id)?.kind === 'terminal';
   const rows = routing.rows;
   // Who else joins or goes by the rule with a change, named in each step's sentence before it is sent (the shared engine, run on this page's answers).
   const whatIf = (change: RoutingChange) => changeEffect(definition, record.answers, rows, change);
@@ -95,8 +97,8 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
 
       <AppSettleFirst
         {...press}
-        checks={view.keptChecks ?? []}
-        flags={openFlags}
+        checks={closed ? [] : (view.keptChecks ?? [])}
+        flags={closed ? [] : openFlags}
         addable={routing.canAdd ?? routing.canChange}
         reviewing={reviewing}
         requesterName={requester}
@@ -170,6 +172,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
               whatIf={whatIf}
               rows={rows}
               canAdd={routing.canAdd ?? routing.canChange}
+              canChange={routing.canChange}
               reviewing={reviewing}
               requesterName={requester}
               step={d.routingStep}

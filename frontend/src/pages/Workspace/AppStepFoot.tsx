@@ -48,6 +48,8 @@ export interface AppStepFootProps {
   describeError?: ((error: unknown) => string) | undefined;
   /** A step taken without a box (the strong button) failed: the page says so. A step with a box shows its own failure. */
   onError?: ((error: unknown) => void) | undefined;
+  /** Asked before a step with no box is taken (send, governance): false while another step has words in it, which are then kept. */
+  mayStart?: (() => boolean) | undefined;
   /** Something is to be settled first: its block has the page's red button, so this one is not red. */
   settling?: boolean | undefined;
   /** Above the box of Request more information (the AI follow-ups). */
@@ -106,6 +108,7 @@ export function AppStepFoot({
   onUndo,
   describeError,
   onError,
+  mayStart,
   settling,
   askExtra,
 }: AppStepFootProps) {
@@ -135,7 +138,7 @@ export function AppStepFoot({
   const runningRef = useRef(false);
   const press = (a: TransitionAction): void => {
     if (needsReason(a)) return onOpen(stepKey(a.transitionId));
-    if (runningRef.current) return;
+    if (runningRef.current || mayStart?.() === false) return;
     runningRef.current = true;
     setRunning(true);
     const done = (): void => {

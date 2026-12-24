@@ -34,15 +34,17 @@ import { useTypes } from '../../hooks/queries/useTypes.ts';
 import { useBackToList } from '../../hooks/useBackToList.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
-import { AppStepFoot } from './AppStepFoot.tsx';
+import { AppStepFoot, stepKey } from './AppStepFoot.tsx';
 import { OtherActions } from './OtherActions.tsx';
 import { StaffHistory } from './StaffHistory.tsx';
 import { WorkPane } from './WorkPane.tsx';
 import { deskStep } from './useDeskStep.ts';
 import { useCoordinatorDesk } from './useCoordinatorDesk.ts';
-import type { KeptText } from './useKeptText.ts';
 import { FootNotice } from './FootNotice.tsx';
-import { StepTextContext } from '../../components/reviewer/index.ts';
+import { useAssignFocus } from './useAssignFocus.ts';
+import { StepWordsContext } from '../../components/reviewer/index.ts';
+import type { StepWords } from '../../components/reviewer/index.ts';
+import type { OpenStep } from './useCoordinatorDesk.ts';
 
 export interface WorkspaceLoadedProps {
   submission: StaffSubmissionResponse;
@@ -51,7 +53,7 @@ export interface WorkspaceLoadedProps {
   lastStep: string | null;
   onStep: (label: string | null) => void;
   onReload: () => void;
-  kept?: KeptText | undefined;
+  words: StepWords<OpenStep>;
 }
 
 const useStyles = makeStyles({
@@ -71,9 +73,9 @@ function doneWords(label: string): string {
   return `${label}: done.`;
 }
 
-export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep, onReload, kept }: WorkspaceLoadedProps) {
+export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep, onReload, words }: WorkspaceLoadedProps) {
   const styles = useStyles();
-  const d = useCoordinatorDesk({ submission, view, definition, onStep, onReload, kept });
+  const d = useCoordinatorDesk({ submission, view, definition, onStep, onReload, words });
   const { record, id, me } = d;
   const requestName = record.reference ?? (record.title || 'this request');
   usePageTitle({ request: record.reference, page: 'Request' });
@@ -81,6 +83,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const types = useTypes();
   const doors = useDoorsOverview(id);
   const detailsRef = useRef<HTMLButtonElement>(null);
+  const [assignedLine, pressAssign] = useAssignFocus(view.assignedToMe, d.assignToMe);
   const [moveOpen, setMoveOpen] = useState(false);
   const [toggleSlot, setToggleSlot] = useState<HTMLElement | null>(null);
   const sampleData = definition.rubrics.some((r) => r.status === 'sample');
@@ -111,9 +114,11 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
     body: bodies.find((b) => b.id === d.body)?.label,
     transitions: definition.workflow.transitions,
   });
+  // After a Reload with a step of the Details box open in it, the box opens again on that step.
+  const [startInDetails] = useState(() => step.other.some((a) => d.footKey === stepKey(a.transitionId)));
 
   return (
-    <StepTextContext.Provider value={d.keeper}>
+    <StepWordsContext.Provider value={words as StepWords}>
       <RequestTextProvider answers={found}>
         <EvidenceProvider>
           <div className={styles.page}>
@@ -129,10 +134,14 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                     {`${record.submitter.name}${sent ? `, ${sent}` : ''} \u00B7 `}
                     <span>{stageWords}</span>
                     {' \u00B7 '}
-                    {assignedName ? <span>{view.assignedToMe ? 'Assigned to you' : `Assigned to ${assignedName}`}</span> : null}
+                    {assignedName ? (
+                      <span ref={assignedLine} tabIndex={-1}>
+                        {view.assignedToMe ? 'Assigned to you' : `Assigned to ${assignedName}`}
+                      </span>
+                    ) : null}
                     {assignedName && !view.assignedToMe ? ' \u00B7 ' : null}
                     {view.assignedToMe ? null : (
-                      <AppInlineButton aria-label={`Assign to me, ${requestName}`} aria-disabled={d.actions.assignToMe.isPending || undefined} onClick={() => void d.assignToMe()}>
+                      <AppInlineButton aria-label={`Assign to me, ${requestName}`} aria-disabled={d.actions.assignToMe.isPending || undefined} onClick={pressAssign}>
                         Assign to me
                       </AppInlineButton>
                     )}
@@ -150,6 +159,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                       buttonRef={detailsRef}
                       quiet
                       mark={similarWorthALook}
+                      startOpen={startInDetails}
                       guard={() => (d.reasonTyped() ? 'Send or cancel the open step first. What you wrote in it is kept.' : null)}
                     >
                       {({ close }) => (
@@ -169,6 +179,9 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                               d.setFootKey('none');
                             }}
                             onError={d.stepFailed}
+                            mayStart={d.mayStartOther}
+                            refused={d.refused}
+                            onReload={d.reload}
                             describeError={d.describeError}
                             onMove={me.data && isAdmin(me.data.roles) ? () => close(() => setMoveOpen(true)) : undefined}
                           >
@@ -257,6 +270,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                       d.setFootKey('none');
                     }}
                     onError={d.stepFailed}
+                    mayStart={d.mayStartOther}
                     describeError={d.describeError}
                     settling={(view.keptChecks?.length ?? 0) + view.misrouteFlags.filter((f) => f.status === 'open').length > 0}
                   />
@@ -282,6 +296,6 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           </div>
         </EvidenceProvider>
       </RequestTextProvider>
-    </StepTextContext.Provider>
+    </StepWordsContext.Provider>
   );
 }
