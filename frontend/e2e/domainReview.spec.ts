@@ -677,6 +677,9 @@ test.describe('actions from the queue to signed off (these change the sample dat
 // so the same page can be compared with the same numbers. Same lines and buttons: the count of visible links and buttons is equal; and nothing
 // that matters to a reader got worse.
 // The baseline holds 6 links, not 7: "Sign-offs and governance" moved into the Details dialog (plan S14, row 3); coordinator.layout.spec 2k checks it there.
+// The baseline holds 4 buttons, not 3: "Show full questions" belongs to the request pane (plan S14-coordinator-page.md line 5, AppRequestPane) and is the approved design.
+// A count alone hides a swap, so the NAMES of the visible buttons are checked too, at every width.
+const WORKSPACE_BUTTONS = ['Switch person', 'Details', 'Show full questions', 'Send to governance'];
 test.describe('check 21: the coordinator page is as the baseline', () => {
   const stored = JSON.parse(readFileSync(fileURLToPath(new URL('./baseline.json', import.meta.url)), 'utf8')) as { results: Record<string, { contrast: number; otherAxe: number; sidewaysPx: number; links: number; buttons: number }> };
   for (const w of WIDTHS) {
@@ -693,6 +696,17 @@ test.describe('check 21: the coordinator page is as the baseline', () => {
         note(21, `workspace at ${w.name}: links / buttons now, links / buttons in the baseline`, [m.links, m.buttons, was.links, was.buttons]);
         expect(m.links, 'the same links').toBe(was.links);
         expect(m.buttons, 'the same buttons').toBe(was.buttons);
+        const names = await page.evaluate(() =>
+          [...document.querySelectorAll('button, [role="button"]')]
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              const st = getComputedStyle(el);
+              return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
+            })
+            .map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()),
+        );
+        note(21, `workspace at ${w.name}: the names of the visible buttons`, names);
+        expect(names, 'the same buttons by name, in this order').toEqual(WORKSPACE_BUTTONS);
         expect(m.contrast).toBeLessThanOrEqual(was.contrast);
         expect(m.otherAxe).toBeLessThanOrEqual(was.otherAxe);
         expect(m.sidewaysPx).toBeLessThanOrEqual(was.sidewaysPx);
