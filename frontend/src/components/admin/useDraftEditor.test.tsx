@@ -437,7 +437,7 @@ function rng(seed: number): () => number {
 }
 
 describe('random sequences: two administrators, edits, removals, reorders, failed and lost replies', () => {
-  const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+  const SEEDS = Array.from({ length: Number(process.env['SEEDS'] ?? 40) }, (_, i) => i + 1);
   it.each(SEEDS)('seed %i: nothing foreign is overwritten unseen, no conflict names only you, and the editor ends settled', async (seed) => {
     const rand = rng(seed);
     const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;

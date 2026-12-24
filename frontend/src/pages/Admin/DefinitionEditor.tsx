@@ -27,6 +27,7 @@ import { PublishDialog } from '../../components/admin/PublishDialog.tsx';
 import { QuestionEditor } from '../../components/admin/QuestionEditor.tsx';
 import { RoutingEditor } from '../../components/admin/RoutingEditor.tsx';
 import { RubricView, WorkflowView } from '../../components/admin/ReadOnlyAreas.tsx';
+import { TypingContext } from '../../components/admin/typing.ts';
 import { useDraftEditor } from '../../components/admin/useDraftEditor.ts';
 import { ViewEditor } from '../../components/admin/ViewEditor.tsx';
 import { AREA_NAMES, changedKeys, selectionFromParams, type Selection } from '../../components/admin/editorModel.ts';
@@ -300,165 +301,167 @@ function EditorLoaded({ typeId, type, initial, refreshFailed, onRefresh }: { typ
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.head}>
-        <div>
-          <Text as="h1" className={styles.title}>
-            {type.label}
-          </Text>
-          <p className={styles.sub}>
-            {initial.basedOnVersion ? `Draft from version ${initial.basedOnVersion}` : 'Draft, nothing published yet'} · {changes} {changes === 1 ? 'change' : 'changes'}
+    <TypingContext.Provider value={editor.typing}>
+      <div className={styles.page}>
+        <div className={styles.head}>
+          <div>
+            <Text as="h1" className={styles.title}>
+              {type.label}
+            </Text>
+            <p className={styles.sub}>
+              {initial.basedOnVersion ? `Draft from version ${initial.basedOnVersion}` : 'Draft, nothing published yet'} · {changes} {changes === 1 ? 'change' : 'changes'}
+            </p>
+          </div>
+          <div className={styles.headActions}>
+            {editor.status ? <AppSaveStatus status={editor.status} {...(editor.status.kind === 'failed' ? { onRetry: editor.retry } : {})} /> : <span>No changes sent yet</span>}
+            <Link to={`/admin/types/${typeId}/versions`}>Version history</Link>
+            <AppButton variant="secondary" onClick={() => setDiscarding(true)}>
+              Discard draft…
+            </AppButton>
+            <AppButton
+              variant="primary"
+              aria-describedby={errorsCount > 0 || changes === 0 ? 'publish-blocked' : undefined}
+              disabledFocusable={errorsCount > 0 || changes === 0}
+              onClick={errorsCount > 0 || changes === 0 ? undefined : () => setPublishing(true)}
+            >
+              Publish…
+            </AppButton>
+          </div>
+        </div>
+        <p className={styles.standing}>Changes apply only to requests started after you publish.</p>
+        {errorsCount > 0 || changes === 0 ? (
+          <p id="publish-blocked" className={styles.standing}>
+            {errorsCount > 0 ? `Publishing is unavailable while ${errorsCount} ${errorsCount === 1 ? 'error is' : 'errors are'} open. See Checks.` : 'There is nothing to publish yet.'}
           </p>
-        </div>
-        <div className={styles.headActions}>
-          {editor.status ? <AppSaveStatus status={editor.status} {...(editor.status.kind === 'failed' ? { onRetry: editor.retry } : {})} /> : <span>No changes sent yet</span>}
-          <Link to={`/admin/types/${typeId}/versions`}>Version history</Link>
-          <AppButton variant="secondary" onClick={() => setDiscarding(true)}>
-            Discard draft…
-          </AppButton>
-          <AppButton
-            variant="primary"
-            aria-describedby={errorsCount > 0 || changes === 0 ? 'publish-blocked' : undefined}
-            disabledFocusable={errorsCount > 0 || changes === 0}
-            onClick={errorsCount > 0 || changes === 0 ? undefined : () => setPublishing(true)}
-          >
-            Publish…
-          </AppButton>
-        </div>
-      </div>
-      <p className={styles.standing}>Changes apply only to requests started after you publish.</p>
-      {errorsCount > 0 || changes === 0 ? (
-        <p id="publish-blocked" className={styles.standing}>
-          {errorsCount > 0 ? `Publishing is unavailable while ${errorsCount} ${errorsCount === 1 ? 'error is' : 'errors are'} open. See Checks.` : 'There is nothing to publish yet.'}
-        </p>
-      ) : null}
+        ) : null}
 
-      <div role="status" aria-live="polite">
-        {done ? <AppMessageBar intent="success" title={done} /> : null}
-      </div>
-      {refreshFailed !== null ? (
-        <div role="alert">
-          <AppMessageBar intent="warning" title="We could not refresh the draft. What you see and your edits are still here.">
-            {refreshFailed}{' '}
-            <AppButton variant="secondary" onClick={onRefresh}>
-              Try again
-            </AppButton>
-          </AppMessageBar>
+        <div role="status" aria-live="polite">
+          {done ? <AppMessageBar intent="success" title={done} /> : null}
         </div>
-      ) : null}
-      {editor.conflict ? <ConflictBar conflict={editor.conflict} waiting={editor.conflictsWaiting} onSeeTheirs={editor.seeTheirs} onReapply={editor.reapplyMine} onDismiss={editor.dismissConflict} /> : null}
-      {editor.problem ? (
-        <div role="alert">
-          <AppMessageBar intent="error" title={editor.problem} />
-        </div>
-      ) : null}
-      {editor.notice ? (
-        <div role="status">
-          <AppMessageBar intent="info" title={editor.notice}>
-            <AppButton variant="ghost" onClick={editor.dismissNotice}>
-              Dismiss
-            </AppButton>
-          </AppMessageBar>
-        </div>
-      ) : null}
+        {refreshFailed !== null ? (
+          <div role="alert">
+            <AppMessageBar intent="warning" title="We could not refresh the draft. What you see and your edits are still here.">
+              {refreshFailed}{' '}
+              <AppButton variant="secondary" onClick={onRefresh}>
+                Try again
+              </AppButton>
+            </AppMessageBar>
+          </div>
+        ) : null}
+        {editor.conflict ? <ConflictBar conflict={editor.conflict} waiting={editor.conflictsWaiting} onSeeTheirs={editor.seeTheirs} onReapply={editor.reapplyMine} onDismiss={editor.dismissConflict} /> : null}
+        {editor.problem ? (
+          <div role="alert">
+            <AppMessageBar intent="error" title={editor.problem} />
+          </div>
+        ) : null}
+        {editor.notice ? (
+          <div role="status">
+            <AppMessageBar intent="info" title={editor.notice}>
+              <AppButton variant="ghost" onClick={editor.dismissNotice}>
+                Dismiss
+              </AppButton>
+            </AppMessageBar>
+          </div>
+        ) : null}
 
-      <div className={styles.layout}>
-        <EditorNavigator definition={def} selected={selection} onSelect={(s) => go(s)} changed={changed} added={added ?? undefined} />
-        <div aria-label="Editor" role="region" tabIndex={-1} ref={regionRef}>
-          {rendered}
+        <div className={styles.layout}>
+          <EditorNavigator definition={def} selected={selection} onSelect={(s) => go(s)} changed={changed} added={added ?? undefined} />
+          <div aria-label="Editor" role="region" tabIndex={-1} ref={regionRef}>
+            {rendered}
+          </div>
+          <AppTabs
+            label="Preview, checks and changes"
+            selected={tab}
+            onSelect={(id) => setParam('tab', id)}
+            tabs={[
+              {
+                id: 'preview',
+                label: 'Preview',
+                panel: (
+                  <PreviewPane
+                    definition={def}
+                    viewId={viewId}
+                    onViewChange={(id) => setParam('view', id)}
+                    answers={answers}
+                    onAnswerChange={setAnswer}
+                    highlightId={highlightId}
+                    onClear={() => setHighlightCleared(editor.lastEdited)}
+                  />
+                ),
+              },
+              {
+                id: 'checks',
+                label: 'Checks',
+                note: errorsCount + warnCount === 0 ? 'None' : `${errorsCount} ${errorsCount === 1 ? 'error' : 'errors'}, ${warnCount} ${warnCount === 1 ? 'warning' : 'warnings'}`,
+                panel: (
+                  <ChecksPane
+                    definition={def}
+                    errors={merged.errors}
+                    warnings={merged.warnings}
+                    onGo={(s) => go(s)}
+                    checking={serverLint.isPending}
+                    serverProblem={serverLint.isError ? 'The server could not be asked. The checks shown are from your browser.' : null}
+                    onCheckAgain={() => serverLint.mutate(undefined, { onSuccess: (l) => editor.setLintFromServer(l) })}
+                  />
+                ),
+              },
+              {
+                id: 'changes',
+                label: 'Changes',
+                note: String(changes),
+                panel: (
+                  <ChangesPane
+                    diff={diff}
+                    loading={diffQ.isPending}
+                    failed={diffQ.isError}
+                    comparedTo={diffQ.data?.comparedTo}
+                    published={published.data?.definition}
+                    draft={def}
+                    onGo={(s) => go(s)}
+                    onUndo={(edit) => void editor.send(edit)}
+                    onRetry={() => void diffQ.refetch()}
+                  />
+                ),
+              },
+            ]}
+          />
         </div>
-        <AppTabs
-          label="Preview, checks and changes"
-          selected={tab}
-          onSelect={(id) => setParam('tab', id)}
-          tabs={[
-            {
-              id: 'preview',
-              label: 'Preview',
-              panel: (
-                <PreviewPane
-                  definition={def}
-                  viewId={viewId}
-                  onViewChange={(id) => setParam('view', id)}
-                  answers={answers}
-                  onAnswerChange={setAnswer}
-                  highlightId={highlightId}
-                  onClear={() => setHighlightCleared(editor.lastEdited)}
-                />
-              ),
-            },
-            {
-              id: 'checks',
-              label: 'Checks',
-              note: errorsCount + warnCount === 0 ? 'None' : `${errorsCount} ${errorsCount === 1 ? 'error' : 'errors'}, ${warnCount} ${warnCount === 1 ? 'warning' : 'warnings'}`,
-              panel: (
-                <ChecksPane
-                  definition={def}
-                  errors={merged.errors}
-                  warnings={merged.warnings}
-                  onGo={(s) => go(s)}
-                  checking={serverLint.isPending}
-                  serverProblem={serverLint.isError ? 'The server could not be asked. The checks shown are from your browser.' : null}
-                  onCheckAgain={() => serverLint.mutate(undefined, { onSuccess: (l) => editor.setLintFromServer(l) })}
-                />
-              ),
-            },
-            {
-              id: 'changes',
-              label: 'Changes',
-              note: String(changes),
-              panel: (
-                <ChangesPane
-                  diff={diff}
-                  loading={diffQ.isPending}
-                  failed={diffQ.isError}
-                  comparedTo={diffQ.data?.comparedTo}
-                  published={published.data?.definition}
-                  draft={def}
-                  onGo={(s) => go(s)}
-                  onUndo={(edit) => void editor.send(edit)}
-                  onRetry={() => void diffQ.refetch()}
-                />
-              ),
-            },
-          ]}
-        />
-      </div>
 
-      {publishing ? (
-        <PublishDialog
-          typeLabel={type.label}
-          nextVersion={nextVersion}
-          revision={editor.revision}
-          diff={diff}
-          errors={merged.errors}
-          warnings={merged.warnings}
-          publish={(body) => publish.mutateAsync(body)}
-          onPublished={onPublished}
-          onCancel={() => setPublishing(false)}
-          onReload={() => {
-            setPublishing(false);
-            void adminService.getDraft(typeId).then((r) => r.draft && editor.adopt(r.draft));
-          }}
-        />
-      ) : null}
-      {discarding ? (
-        <DiscardDialog
-          typeLabel={type.label}
-          changes={discardCount.data ? discardCount.data.diff.entries.length : null}
-          countFailed={discardCount.isError}
-          publishedVersion={type.publishedVersion}
-          onCancel={() => setDiscarding(false)}
-          onDiscard={async () => {
-            const res = await discard.mutateAsync();
-            if (res.draft) editor.adopt(res.draft);
-            setDiscarding(false);
-            setDone(`The draft of ${type.label} was discarded.`);
-            go(null);
-          }}
-        />
-      ) : null}
-    </div>
+        {publishing ? (
+          <PublishDialog
+            typeLabel={type.label}
+            nextVersion={nextVersion}
+            revision={editor.revision}
+            diff={diff}
+            errors={merged.errors}
+            warnings={merged.warnings}
+            publish={(body) => publish.mutateAsync(body)}
+            onPublished={onPublished}
+            onCancel={() => setPublishing(false)}
+            onReload={() => {
+              setPublishing(false);
+              void adminService.getDraft(typeId).then((r) => r.draft && editor.adopt(r.draft));
+            }}
+          />
+        ) : null}
+        {discarding ? (
+          <DiscardDialog
+            typeLabel={type.label}
+            changes={discardCount.data ? discardCount.data.diff.entries.length : null}
+            countFailed={discardCount.isError}
+            publishedVersion={type.publishedVersion}
+            onCancel={() => setDiscarding(false)}
+            onDiscard={async () => {
+              const res = await discard.mutateAsync();
+              if (res.draft) editor.adopt(res.draft);
+              setDiscarding(false);
+              setDone(`The draft of ${type.label} was discarded.`);
+              go(null);
+            }}
+          />
+        ) : null}
+      </div>
+    </TypingContext.Provider>
   );
 }
 

@@ -19,7 +19,13 @@ export interface ConflictBarProps {
 }
 
 const mineWords = (e: DefinitionEdit): string => {
-  if (e.op === 'update') return `Your change to ${Object.keys(e.set ?? {}).concat(e.clear ?? []).join(', ') || 'it'}`;
+  if (e.op === 'update') {
+    const names = Object.keys(e.set ?? {}).concat(e.clear ?? []).join(', ') || 'it';
+    // The words themselves, so the person can see what "Reapply mine" would send.
+    const words = Object.values(e.set ?? {}).filter((v): v is string => typeof v === 'string' && v !== '');
+    const shown = words.length === 1 ? ` (“${words[0]!.length > 90 ? `${words[0]!.slice(0, 90)}…` : words[0]}”)` : '';
+    return `Your change to ${names}${shown}`;
+  }
   if (e.op === 'setVisibleWhen') return 'Your change to the show or hide rule';
   if (e.op === 'setRequired') return 'Your change to whether it is required';
   if (e.op === 'remove') return 'Your removal';

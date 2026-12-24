@@ -43,13 +43,29 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
   const [done, setDone] = useState('');
   const [failure, setFailure] = useState<{ title: string; text: string; intent: 'error' | 'warning' } | null>(null);
 
-  // The saved contact changed (this save, a removal, or another administrator's): show what is saved now.
+  // The saved contact changed. Boxes nobody typed in, and the result of this panel's own save, show what is saved now.
+  // Words typed and not saved stay: the saved contact is shown beside them and saving is the choice to replace it.
   const [seenVersion, setSeenVersion] = useState(version);
+  const [seenContact, setSeenContact] = useState(contact);
+  const [ownSave, setOwnSave] = useState(false);
+  const [kept, setKept] = useState(false);
   if (seenVersion !== version) {
     setSeenVersion(version);
-    setName(contact?.name ?? '');
-    setEmail(contact?.email ?? '');
+    setSeenContact(contact);
+    const typed = { name: name.trim(), email: email.trim() };
+    const wasSaved = { name: seenContact?.name ?? '', email: seenContact?.email ?? '' };
+    const untouched = typed.name === wasSaved.name.trim() && typed.email === wasSaved.email.trim();
+    const sameAsNow = typed.name === (contact?.name ?? '').trim() && typed.email === (contact?.email ?? '').trim();
+    if (ownSave || untouched || sameAsNow) {
+      setName(contact?.name ?? '');
+      setEmail(contact?.email ?? '');
+      setKept(false);
+    } else {
+      setKept(true);
+    }
+    setOwnSave(false);
   }
+  const keptNow = kept && !(name.trim() === (contact?.name ?? '').trim() && email.trim() === (contact?.email ?? '').trim());
 
   const send = (next: Contact | null, said: string): void => {
     setFailure(null);
@@ -58,6 +74,7 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
       {
         onSuccess: () => {
           setErrors({});
+          setOwnSave(true);
           setDone(said);
         },
         onError: (error) => {
@@ -65,7 +82,8 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
           setDone('');
           if (f.code === 'CONFLICT') {
             void qc.invalidateQueries({ queryKey: ADMIN_SPONSORS_QUERY_KEY });
-            setFailure({ intent: 'warning', title: 'Someone else changed this contact since you opened it.', text: 'Their version is shown now. Make your change again.' });
+            setKept(true);
+            setFailure({ intent: 'warning', title: 'Someone else changed this contact since you opened it.', text: 'Their version is shown above your words, and your words are kept. Save contact replaces theirs with yours.' });
             return;
           }
           const fields = f.error?.fieldErrors ?? {};
@@ -97,6 +115,13 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
   return (
     <AppPanel title="Who submitters contact to add a sponsor" headingLevel={2}>
       {contact === null ? <p className={styles.body}>Not set. Submitters are told to contact the intake team, with no name or email.</p> : null}
+      {keptNow ? (
+        <div role="status">
+          <AppMessageBar intent="warning" title="Someone else changed this contact while you were typing.">
+            Saved now: {contact === null ? 'no contact' : `${contact.name}, ${contact.email}`}. Your words below are kept. Save contact replaces what is saved with your words.
+          </AppMessageBar>
+        </div>
+      ) : null}
       <form
         className={styles.form}
         onSubmit={(e) => {

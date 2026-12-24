@@ -10,11 +10,12 @@ import type { AdminLintResponse, DraftView } from '@intake/shared/api/admin';
 import { applyEdit, describeEntityKey, entityKeyOf, ID_FIELD, type DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { Definition } from '@intake/shared/definitions/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ADMIN_DRAFT_KEY } from '../../hooks/queries/useAdmin.ts';
 import { adminService } from '../../services/adminService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import type { SaveStatus } from '../layout/index.ts';
+import type { ScreenVersion, TypingApi } from './typing.ts';
 
 export interface EditConflict {
   entity: string;
@@ -39,6 +40,8 @@ export interface DraftEditor {
   conflictsWaiting: number;
   /** One polite line about changes made by someone else that are now in view. */
   notice: string | null;
+  /** For the text boxes: what they started from, and that typed words are being kept (see `typing.ts`). */
+  typing: TypingApi;
   /** Why the last edit was refused, in words (nothing was saved). */
   problem: string | null;
   /** The entity key of the item edited last, for the preview to mark. */
@@ -106,7 +109,11 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const [status, setStatus] = useState<SaveStatus | null>(null);
   const [serverLint, setServerLint] = useState<AdminLintResponse | null>(null);
   const [heldList, setHeldList] = useState<Held[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [noticeRaw, setNoticeRaw] = useState<string | { who: string; n: number } | null>(null);
+  const [kept, setKept] = useState(0);
+  const [resets, setResets] = useState(0);
+  const override = useRef<ScreenVersion | null>(null);
+  const keptIds = useRef(new Set<string>());
   const [problem, setProblem] = useState<string | null>(null);
   const [lastEdited, setLastEdited] = useState<string | null>(null);
   const qc = useQueryClient();
@@ -173,6 +180,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     (draft: DraftView): void => {
       take(draft);
       commit([]);
+      setResets((r) => r + 1);
       refresh();
     },
     [take, commit, refresh],
@@ -265,7 +273,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         const others = Object.entries(res.draft.entityRevs).filter(([k, r]) => k !== res.entity && r.rev > sentBase && r.by !== (self ?? res.draft.updatedBy));
         if (others.length > 0) {
           const who = [...new Set(others.map(([, r]) => r.by))].join(' and ');
-          setNotice(`${who} also changed ${others.length === 1 ? 'another item' : `${others.length} other items`} while you were working. ${others.length === 1 ? 'It is' : 'They are'} included now.`);
+          setNoticeRaw({ who, n: others.length });
         }
         return true;
       } catch (error) {
@@ -308,7 +316,8 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       setStatus(held.current.some((h) => h.kind === 'failed') ? { kind: 'failed' } : { kind: 'saving' });
       pending.current += 1;
       const seq = opts.seq ?? ++seqCounter.current;
-      const seen = opts.seen ?? screen.current.revs[entityKeyOf(edit)]?.rev ?? screen.current.rev;
+      const from = override.current ?? screen.current;
+      const seen = opts.seen ?? from.revs[entityKeyOf(edit)]?.rev ?? from.rev;
       const run = chain.current.then(() => post(edit, seq, seen, opts.base));
       chain.current = run;
       return run;
@@ -353,7 +362,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         const done = !again.ok && again.code === 'NOT_FOUND' && h.edit.op === 'remove';
         if (done && h.edit.op === 'remove') {
           commit(rest);
-          setNotice(`${describeEntityKey(key)} was already removed.`);
+          setNoticeRaw(`${describeEntityKey(key)} was already removed.`);
           continue;
         }
         commit(rest);
@@ -380,6 +389,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       return;
     }
     if (res.draft) take(res.draft);
+    setResets((r) => r + 1);
     // A new edit of an item folds its failed ones in, and clears its conflict: the two never wait together.
     commit(held.current.map((h) => (h === target ? { ...h, theirsShown: true } : h)));
     refresh();
@@ -403,8 +413,39 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const dismissConflict = useCallback((): void => {
     const target = held.current.find((h) => h.kind === 'conflict');
     if (target) commit(held.current.filter((h) => h !== target));
+    setResets((r) => r + 1); // "Keep theirs": the boxes show theirs
     refresh();
   }, [commit, refresh]);
+
+  const typing = useMemo<TypingApi>(
+    () => ({
+      snapshot: () => screen.current,
+      withSeen: (version, run) => {
+        override.current = version;
+        try {
+          return run();
+        } finally {
+          override.current = null;
+        }
+      },
+      keep: (id, on) => {
+        if (on === keptIds.current.has(id)) return;
+        if (on) keptIds.current.add(id);
+        else keptIds.current.delete(id);
+        setKept(keptIds.current.size);
+      },
+      resets,
+    }),
+    [resets],
+  );
+
+  // The notice says what is true: another person's change is in, unless a box you are typing in keeps your words.
+  const notice =
+    typeof noticeRaw === 'string' || noticeRaw === null
+      ? noticeRaw
+      : `${noticeRaw.who} also changed ${noticeRaw.n === 1 ? 'another item' : `${noticeRaw.n} other items`} while you were working. ${
+          kept > 0 ? 'In the box you are typing in, your words are kept until you leave it.' : `${noticeRaw.n === 1 ? 'It is' : 'They are'} included now.`
+        }`;
 
   const conflict: EditConflict | null = first
     ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, theirsShown: first.theirsShown === true }
@@ -418,6 +459,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     serverLint,
     conflict,
     notice,
+    typing,
     problem,
     lastEdited,
     send,
@@ -426,7 +468,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     reapplyMine,
     conflictsWaiting: heldList.filter((h) => h.kind === 'conflict').length,
     dismissConflict,
-    dismissNotice: () => setNotice(null),
+    dismissNotice: () => setNoticeRaw(null),
     adopt,
     setLintFromServer: setServerLint,
   };

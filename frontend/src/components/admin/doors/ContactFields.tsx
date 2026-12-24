@@ -13,6 +13,8 @@ import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppButton } from '../../common/index.ts';
 import { border, pad, radius } from '../../common/styles.ts';
+import { SOMEONE_CHANGED, useTyped } from '../controls.tsx';
+import { useTypingApi } from '../typing.ts';
 import { contactProblems, toContact, type ContactProblems } from './doorModel.ts';
 
 const useStyles = makeStyles({
@@ -38,27 +40,39 @@ export interface ContactFieldsProps {
 
 export function ContactFields({ label, value, onCommit, onRemove, removeLabel }: ContactFieldsProps) {
   const styles = useStyles();
-  const [text, setText] = useState({ name: value?.name ?? '', email: value?.email ?? '', role: value?.role ?? '' });
-  const [seen, setSeen] = useState(value);
+  const typing = useTypingApi();
+  // Each box follows its own saved value, and keeps typed words when it moves under them (see `useTyped`).
+  const name = useTyped(value?.name ?? '');
+  const email = useTyped(value?.email ?? '');
+  const role = useTyped(value?.role ?? '');
+  const boxes = { name, email, role } as const;
   const [touched, setTouched] = useState<Touched>({});
-  if (value !== seen) {
-    setSeen(value);
-    if (value) setText({ name: value.name, email: value.email, role: value.role ?? '' });
-  }
+  const text = { name: name.text, email: email.text, role: role.text };
   const problems = contactProblems(text);
   const shown = (k: keyof ContactProblems): string | undefined => (touched[k] ? problems[k] : undefined);
 
   const leave = (k: keyof ContactProblems): void => {
     setTouched((t) => ({ ...t, [k]: true }));
+    for (const b of Object.values(boxes)) b.settle();
     if (Object.keys(problems).length > 0) return;
     const next = toContact(text);
-    if (value === null || value.name !== next.name || value.email !== next.email || (value.role ?? '') !== (next.role ?? '')) onCommit(next);
+    if (value === null || value.name !== next.name || value.email !== next.email || (value.role ?? '') !== (next.role ?? '')) {
+      // Judged against the oldest version any of the three boxes started from.
+      const from = Object.values(boxes)
+        .map((b) => b.startedAt)
+        .filter((v): v is NonNullable<typeof v> => v !== null)
+        .sort((x, y) => x.rev - y.rev)[0];
+      if (from) typing.withSeen(from, () => onCommit(next));
+      else onCommit(next);
+    }
   };
   const box = (k: keyof ContactProblems, caption: string, optional = false) => {
     const msg = shown(k);
+    const b = boxes[k];
+    const warn = !msg && b.under;
     return (
-      <Field label={`${label}: ${caption}`} {...(optional ? { hint: 'Optional' } : {})} validationState={msg ? 'error' : 'none'} {...(msg ? { validationMessage: msg } : {})}>
-        <Input value={text[k]} {...(k === 'email' ? { type: 'email' as const } : {})} onChange={(_, d) => setText((t) => ({ ...t, [k]: d.value }))} onBlur={() => leave(k)} />
+      <Field label={`${label}: ${caption}`} {...(optional ? { hint: 'Optional' } : {})} validationState={msg ? 'error' : warn ? 'warning' : 'none'} {...(msg ? { validationMessage: msg } : warn ? { validationMessage: SOMEONE_CHANGED } : {})}>
+        <Input value={b.text} {...(k === 'email' ? { type: 'email' as const } : {})} onChange={(_, d) => b.change(d.value)} onBlur={() => leave(k)} />
       </Field>
     );
   };
@@ -139,7 +153,7 @@ export function ContactList({ label, contacts, onChange }: ContactListProps) {
       {contacts.length === 0 && !adding ? <p className={styles.none}>Contact not set yet.</p> : null}
       {contacts.map((c, i) => (
         <ContactFields
-          key={`${i}-${c.email}`}
+          key={i}
           label={`${label} ${i + 1}`}
           value={c}
           onCommit={(next) => onChange(contacts.map((x, j) => (j === i ? next : x)))}
