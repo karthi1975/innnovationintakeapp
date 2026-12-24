@@ -11,7 +11,7 @@
  * tree: no `if` on screen size, evidence or loading may wrap them. When something above the box in use grows, the work pane scrolls by
  * the same amount, so the box stays still.
  */
-import { makeStyles } from '@fluentui/react-components';
+import { makeStyles, mergeClasses } from '@fluentui/react-components';
 import type { ReactNode } from 'react';
 import { density, media } from '../../theme/density.ts';
 import { AppTwoPane } from './AppTwoPane.tsx';
@@ -27,18 +27,29 @@ export interface AppReviewDeskProps {
   workBody: ReactNode;
   /** The sign-off area. Last in the page for keyboard and screen reader; fixed under the work pane in two panes. */
   signOff: ReactNode;
+  /**
+   * Opt in: the desk takes the room its parent leaves (the parent is a column as tall as the window, with the title above) instead of the
+   * window's whole height, so a page with a title over the desk is not taller than the window.
+   */
+  fill?: boolean;
+  /** Opt in: the work pane is one white sheet and the request pane has no box, the sign-off area set off by one thin line. */
+  sheet?: boolean;
+  /** Opt in: the work pane's heading is not seen (the page title says it) and stays the region's name. */
+  workHeadingUnseen?: boolean;
 }
 
 const useStyles = makeStyles({
   // In two panes the desk is exactly as tall as the window under the header, so the panes have a height to scroll inside.
   frame: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, [media.desk]: { height: density.fill } },
+  // The parent is a column that is as tall as the window under the header: the desk is what is left of it.
+  frameFill: { [media.desk]: { height: 'auto', flex: '1 1 auto', minHeight: 0 } },
 });
 
-export function AppReviewDesk({ requestHeading, requestBody, workHeading, workBody, signOff }: AppReviewDeskProps) {
+export function AppReviewDesk({ requestHeading, requestBody, workHeading, workBody, signOff, fill = false, sheet = false, workHeadingUnseen = false }: AppReviewDeskProps) {
   const styles = useStyles();
   return (
-    <div className={styles.frame}>
-      <AppTwoPane tall keepPlace capEndFooter startHeading={requestHeading} startBody={requestBody} endHeading={workHeading} endBody={workBody} endFooter={signOff} />
+    <div className={mergeClasses(styles.frame, fill && styles.frameFill)}>
+      <AppTwoPane tall keepPlace capEndFooter sheet={sheet} endHeadingUnseen={workHeadingUnseen} startHeading={requestHeading} startBody={requestBody} endHeading={workHeading} endBody={workBody} endFooter={signOff} />
     </div>
   );
 }

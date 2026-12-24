@@ -37,6 +37,8 @@ const useStyles = makeStyles({
     ...border(brand.saltFlat),
     ...radius(tokens.borderRadiusMedium),
     backgroundColor: brand.white,
+    // The arrow points right when closed and down when open, in every fold (the `open` attribute is the browser's own).
+    '&[open] > summary > svg:first-child': { transform: 'rotate(90deg)' },
   },
   summary: {
     ...textStyle.body,
@@ -52,8 +54,12 @@ const useStyles = makeStyles({
     ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: `calc(-1 * ${tokens.strokeWidthThicker})` },
   },
   quiet: { ...border('transparent', '0'), ...radius('0'), backgroundColor: 'transparent' },
+  // A fold with no box starts at the text's own left edge (its arrow lines up with the words above and below), not set in by the box's padding.
+  quietSummary: { paddingLeft: '0', paddingRight: '0' },
+  quietBody: { paddingLeft: '0', paddingRight: '0' },
   summaryHidden: { ...visuallyHidden },
   bodyBare: { ...pad('0', '0') },
+  // Points right when closed and down when open (the arrow of the one folding line, in every fold of the app).
   chevron: { flexShrink: 0 },
   note: { marginLeft: 'auto', fontWeight: tokens.fontWeightRegular, color: brand.slateGray, ...textStyle.small },
   body: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, ...pad(density.gap.tight, density.pad.cardH), paddingBottom: density.pad.cardV },
@@ -78,7 +84,7 @@ export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet
   return (
     <details ref={ref} className={mergeClasses(styles.root, (quiet === true || bare === true) && styles.quiet)} open={initiallyOpen} onToggle={onToggle ? (e) => onToggle(e.currentTarget.open) : undefined}>
       <summary
-        className={mergeClasses(styles.summary, bare === true && styles.summaryHidden)}
+        className={mergeClasses(styles.summary, (quiet === true || bare === true) && styles.quietSummary, bare === true && styles.summaryHidden)}
         {...(bare === true ? { tabIndex: -1 } : {})}
         onClick={(e) => {
           if (bare === true) {
@@ -92,7 +98,7 @@ export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet
         <span>{count === undefined ? title : `${title} (${count})`}</span>
         {note ? <span className={styles.note}>{note}</span> : null}
       </summary>
-      <div className={mergeClasses(styles.body, bare === true && styles.bodyBare)}>{children}</div>
+      <div className={mergeClasses(styles.body, (quiet === true || bare === true) && styles.quietBody, bare === true && styles.bodyBare)}>{children}</div>
     </details>
   );
 }

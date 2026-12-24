@@ -516,16 +516,22 @@ describe('what the domain needs: one requirement says it once (ADR-E9)', () => {
       await open();
       await screen.findByRole('textbox', { name: /Which tables are needed/ });
       const needs = screen.getByRole('region', { name: 'What Security needs' });
-      const unseen = (el: Element) => rulesFor(el).some((r) => /clip-path/.test(r.css));
+      // out of sight when it, or a box around it, is clipped away
+      const unseen = (el: Element | null): boolean => el !== null && (rulesFor(el).some((r) => /clip-path/.test(r.css)) || unseen(el.parentElement));
       // the kind word and the requirement's name are in the page for a screen reader, and out of sight
       expect(unseen(within(needs).getByText('Questions'))).toBe(true);
       const heading = within(needs).getByRole('heading', { name: 'Security questions' });
       expect(unseen(heading)).toBe(true);
-      expect(heading.parentElement!.textContent).toContain('Not started');
       expect(document.body.textContent).not.toContain('Your request');
       expect(within(needs).getByText('Work on Security questions').closest('summary')).toHaveAttribute('tabindex', '-1');
-      // what stays: the state, once
-      expect(within(needs).getAllByText('Not started')).toHaveLength(1);
+      // the state: one copy for a screen reader (in the checklist, out of sight) and one seen, on the heading's line, hidden from the reader
+      // so it is not said twice (T18b point 6)
+      const copies = within(needs).getAllByText('Not started');
+      expect(copies).toHaveLength(2);
+      expect(copies.filter(unseen)).toHaveLength(1);
+      const seenCopy = copies.find((c) => !unseen(c))!;
+      expect(seenCopy.closest('[aria-hidden="true"]')).not.toBeNull();
+      expect(within(needs).getByRole('heading', { level: 2, name: 'What Security needs' }).parentElement).toContainElement(seenCopy);
     } finally {
       doors.uninstall();
     }
@@ -537,9 +543,11 @@ describe('what the domain needs: one requirement says it once (ADR-E9)', () => {
       Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], unmetRequirementIds: ['sec.q'] });
       await open();
       const panel = await screen.findByRole('region', { name: 'Your sign-off' });
-      expect(await within(panel).findByText(/Answer the question above\./)).toBeInTheDocument();
+      expect(await within(panel).findByText('First, answer the question above.')).toBeInTheDocument();
       expect(within(panel).queryByText(/Security questions answered/)).toBeNull();
-      expect(within(panel).getByText(/Sign-off is blocked:/)).toBeInTheDocument();
+      // one reason: a plain line on the button's line, no lead and no bullet (T18b point 1)
+      expect(within(panel).queryByText(/Sign-off is blocked:/)).toBeNull();
+      expect(within(panel).queryByRole('list')).toBeNull();
     } finally {
       doors.uninstall();
     }
@@ -551,7 +559,7 @@ describe('what the domain needs: one requirement says it once (ADR-E9)', () => {
       fake.definition.views.find((v) => v.id === 'doorv')!.questionIds = ['dq.a', 'dq.b'];
       Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], unmetRequirementIds: ['sec.q'] });
       await open();
-      expect(await screen.findByText(/Answer the required questions above\./)).toBeInTheDocument();
+      expect(await screen.findByText('First, answer the required questions above.')).toBeInTheDocument();
     } finally {
       doors.uninstall();
     }
@@ -576,7 +584,7 @@ describe('what the domain needs: one requirement says it once (ADR-E9)', () => {
       await open();
       const panel = await screen.findByRole('region', { name: 'Your sign-off' });
       expect(await within(panel).findByText(/Security sign-off needs: Security questions answered/)).toBeInTheDocument();
-      expect(within(panel).queryByText(/Answer the question above|Answer the required questions above/)).toBeNull();
+      expect(within(panel).queryByText(/answer the (required )?questions? above/i)).toBeNull();
     } finally {
       doors.uninstall();
     }
@@ -616,7 +624,10 @@ describe('the states of the page', () => {
   it('blocked: says why beside the button and keeps the note box', async () => {
     fake.of('security').signOffBlocked = ['Security sign-off needs: HECVAT attached'];
     await open();
-    expect(await within(sign()).findByText(/Sign-off is blocked:/)).toBeInTheDocument();
+    // one reason, the server's sentence as it is, in one plain line on the button's line
+    const why = await within(sign()).findByText('Security sign-off needs: HECVAT attached');
+    expect(within(sign()).queryByText(/Sign-off is blocked:/)).toBeNull();
+    expect(within(sign()).getByRole('button', { name: 'Sign off for Security' }).parentElement).toContainElement(why);
     expect(within(sign()).getByRole('textbox', { name: /Comment/ })).toBeEnabled();
     await clean();
   });
@@ -667,5 +678,206 @@ describe('an AI point shown in the request (two panes)', () => {
     } finally {
       doors.uninstall();
     }
+  });
+});
+
+// ── T18b: calm, one focal point, each fact once ──
+
+describe('other IT domains: one line, the names and states one press away (T18b point 11)', () => {
+  const others = () => screen.getByRole('region', { name: 'Other IT domains' });
+  const addPeer = (domain: string, over: Record<string, unknown> = {}) => {
+    const base = fake.of('legal');
+    fake.reviews.push({ ...base, domain, status: 'awaiting', ...over } as never);
+  };
+
+  it('says "1 other, not signed off yet" with one other domain, and the names are in a closed fold', async () => {
+    await open();
+    expect(within(others()).getByText('1 other, not signed off yet')).toBeVisible();
+    const fold = within(others()).getByText('Names and states').closest('details') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(within(fold).getByText('Legal')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['none signed', [], '3 others, none signed off yet'],
+    ['some signed', ['legal'], '1 of 3 others signed off'],
+    ['all signed', ['legal', 'data', 'ai'], 'All 3 others signed off'],
+  ])('counts: %s', async (_n, signed, line) => {
+    addPeer('data');
+    addPeer('ai');
+    for (const d of signed) Object.assign(fake.of(d), { status: 'signedOff', reviewer: 'Someone' });
+    await open();
+    expect(within(others()).getByText(line)).toBeVisible();
+  });
+
+  it('names a domain that needs notice in the open: added by AI and still waiting, or needing another look', async () => {
+    addPeer('data', { routedKind: 'addedByAi' });
+    addPeer('ai', { status: 'needsReReview' });
+    await open();
+    const fold = within(others()).getByText('Names and states').closest('details') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    const notice = within(others()).getByText(/was added by AI and is waiting for review/);
+    expect(notice).toBeVisible();
+    expect(fold.contains(notice)).toBe(false);
+    expect(within(others()).getByText(/ai needs another look/)).toBeVisible();
+  });
+
+  it('names nobody in the open when nothing needs notice, and says so plainly when there is no other domain', async () => {
+    fake.reviews = fake.reviews.filter((r) => r.domain === 'security');
+    await open();
+    expect(within(others()).getByText('No other IT domain is reviewing this request.')).toBeVisible();
+    expect(within(others()).queryByText('Names and states')).toBeNull();
+  });
+
+  it('has no control to sign for another domain, and still the labelled region', async () => {
+    await open();
+    expect(within(others()).queryAllByRole('button')).toHaveLength(0);
+    expect(within(others()).queryAllByRole('checkbox')).toHaveLength(0);
+  });
+});
+
+describe('the state badge sits on the heading line, and only when it says something new (T18b point 6)', () => {
+  const oneQ = () => {
+    withDoorView(fake.definition, 'sectioned');
+    fake.definition.views.find((v) => v.id === 'doorv')!.questionIds = ['dq.a'];
+    const r = requirementView({ requirementId: 'sec.q', domain: 'security', kind: 'questions', label: 'Security questions', viewId: 'doorv', answersFinalOnSave: true, actions: { saveAnswers: allowedAction } });
+    fake.of('security').requirements = [r];
+    const doors = new FakeDoorsApi([r]);
+    doors.install();
+    return { r, doors };
+  };
+
+  it('is not seen while the sign-off line says "First, answer the question above."; the checklist keeps its own copy for a screen reader', async () => {
+    const { doors } = oneQ();
+    try {
+      Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], unmetRequirementIds: ['sec.q'] });
+      await open();
+      await screen.findByText('First, answer the question above.');
+      const needs = screen.getByRole('region', { name: 'What Security needs' });
+      const copies = within(needs).getAllByText('Not started');
+      expect(copies).toHaveLength(1);
+      const hidden = (el: Element | null): boolean => el !== null && (rulesFor(el).some((r) => /clip-path/.test(r.css)) || hidden(el.parentElement));
+      expect(hidden(copies[0]!)).toBe(true);
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it('is seen beside the heading when the sign-off line does not say it, and not said twice to a screen reader', async () => {
+    const { doors } = oneQ();
+    try {
+      await open();
+      const needs = await screen.findByRole('region', { name: 'What Security needs' });
+      const heading = within(needs).getByRole('heading', { level: 2, name: 'What Security needs' });
+      const seen = within(needs).getAllByText('Not started').filter((c) => c.closest('[aria-hidden="true"]') !== null);
+      expect(seen).toHaveLength(1);
+      expect(heading.parentElement).toContainElement(seen[0]!);
+    } finally {
+      doors.uninstall();
+    }
+  });
+});
+
+describe('around the question: one line, and nothing before there is something to say (T18b point 10)', () => {
+  const oneQ = (ids: string[] = ['dq.a'], over: Record<string, unknown> = {}) => {
+    withDoorView(fake.definition, 'sectioned');
+    fake.definition.views.find((v) => v.id === 'doorv')!.questionIds = ids;
+    const r = requirementView({
+      requirementId: 'sec.q', domain: 'security', kind: 'questions', label: 'Security questions', purpose: 'The one question Security needs from a request routed to it.',
+      viewId: 'doorv', answersFinalOnSave: true, actions: { saveAnswers: allowedAction, aiDraft: allowedAction }, ...over,
+    });
+    fake.of('security').requirements = [r];
+    const doors = new FakeDoorsApi([r]);
+    doors.install();
+    return { r, doors };
+  };
+
+  it('with one question: the purpose sentence is gone, and one line under the box is also the box\'s description', async () => {
+    const { doors } = oneQ();
+    try {
+      await open();
+      const box = await screen.findByRole('textbox', { name: /Which tables are needed/ });
+      expect(screen.queryByText(/The one question Security needs/)).toBeNull();
+      const line = 'Saved when you leave the box. Only staff can read it. Do not enter patient details.';
+      expect(screen.getByText(line)).toBeVisible();
+      expect(box).toHaveAccessibleDescription(expect.stringContaining('Do not enter patient details.'));
+      expect(box).toHaveAccessibleDescription(expect.stringContaining('Saved when you leave the box.'));
+      // said once: no second caption, and no separate note
+      expect(screen.getAllByText(/Do not enter patient details/)).toHaveLength(1);
+      expect(screen.queryByText(/Only staff can read these answers/)).toBeNull();
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it('with two questions: the purpose stays, and the notes are as before (one note for the set)', async () => {
+    const { doors } = oneQ(['dq.a', 'dq.b']);
+    try {
+      await open();
+      await screen.findByRole('textbox', { name: /Which tables are needed/ });
+      expect(screen.getByText(/The one question Security needs/)).toBeInTheDocument();
+      expect(screen.getByText(/Only staff can read these answers/)).toBeInTheDocument();
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it('says nothing about a draft before one was made: no context line, no "Brief"', async () => {
+    const { doors } = oneQ();
+    try {
+      await open();
+      await screen.findByRole('textbox', { name: /Which tables are needed/ });
+      expect(screen.queryByText(/^Drafted from this request/)).toBeNull();
+      expect(screen.queryByText('Brief')).toBeNull();
+      expect(screen.queryByText(/The AI found no points/)).toBeNull();
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it('after a draft with no points: one short line, no "Brief" heading, no who-reads note', async () => {
+    const user = userEvent.setup();
+    const { doors } = oneQ(['dq.a'], { draftContext: { mode: 'direct', reason: 'notEnabled', refs: [] } });
+    try {
+      await open();
+      await user.click(await screen.findByRole('button', { name: 'Draft answers with AI' }));
+      expect(await screen.findByText('The AI found no points for the brief.')).toBeVisible();
+      expect(screen.queryByText('Brief')).toBeNull();
+      expect(screen.queryByText(/Nobody has checked it/)).toBeNull();
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it('the quiet button that starts a line is set back to the text edge (Draft answers with AI, and Assign on a phone)', async () => {
+    const { doors } = oneQ();
+    try {
+      await open();
+      const draft = await screen.findByRole('button', { name: 'Draft answers with AI' });
+      expect(rulesFor(draft).some((r) => /margin-left:\s*calc\(-1 \*/.test(r.css) && r.media === '')).toBe(true);
+      const assign = screen.getByRole('button', { name: /^Assign .* to me$/ });
+      expect(rulesFor(assign).some((r) => /margin-left:\s*calc\(-1 \*/.test(r.css) && /max-width: 719px/.test(r.media))).toBe(true);
+    } finally {
+      doors.uninstall();
+    }
+  });
+});
+
+describe('the desk is two sides, not one (T18b points 2, 5 and 8)', () => {
+  it('hides the pane heading "Security review" from the eye and keeps it as the region name', async () => {
+    await open();
+    const region = screen.getByRole('region', { name: 'Security review' });
+    expect(region).toBeInTheDocument();
+    const heading = within(region).getByRole('heading', { level: 2, name: 'Security review' });
+    expect(rulesFor(heading).some((r) => /clip-path/.test(r.css))).toBe(true);
+    // the subtitle under the title still says it, once, to the eye
+    expect(screen.getByText(/^Security review · /)).toBeVisible();
+  });
+
+  it('uses the desk\'s own `fill`: the page sets only its own height, with no rule on its last child', async () => {
+    await open();
+    const page = screen.getByRole('heading', { level: 1 }).closest('div')!.parentElement!.parentElement as HTMLElement;
+    expect(rulesFor(page).some((r) => /height/.test(r.css) && /min-width: 1024px/.test(r.media))).toBe(true);
+    expect(rulesFor(page).some((r) => /> div:last-child/.test(r.selector))).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
+import { rulesFor } from '../../test/cssOf.ts';
 import { requirementView, summaryOf, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { workspaceDefinition } from '../../test/fakeWorkspaceApi.ts';
@@ -719,5 +720,34 @@ describe('AppDoorQuestions', () => {
     );
     expect(screen.getByRole('button', { name: 'Draft answers with AI' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('AI drafting is not set up for this door.')).toBeInTheDocument();
+  });
+});
+
+// T18b point 6 and 10: the quiet checklist of the review desk.
+describe('AppDoorChecklist flat: a lone requirement is not seen at all, and its purpose can be left out', () => {
+  const lone = requirementView({ requirementId: 'sec.q', kind: 'questions', label: 'Security questions', purpose: 'The one question Security needs.', state: 'notStarted', viewId: 'doorv' });
+  const clipped = (el: Element | null): boolean => el !== null && (rulesFor(el).some((r) => /clip-path/.test(r.css)) || clipped(el.parentElement));
+
+  it('puts its name, its state and its kind out of sight and out of the layout, and keeps them for a screen reader', () => {
+    renderWithProviders(<AppDoorChecklist flat requirements={[lone]} renderWork={() => <p>work</p>} />);
+    for (const text of ['Security questions', 'Not started', 'Questions']) expect(clipped(screen.getAllByText(text)[0]!)).toBe(true);
+    const head = screen.getByRole('heading', { name: 'Security questions' }).parentElement!;
+    // the row itself is the clipped box (it takes no room, so it leaves no gap)
+    expect(rulesFor(head).some((r) => /clip-path/.test(r.css))).toBe(true);
+  });
+
+  it('leaves everything in sight when there is more than one requirement', () => {
+    const second = requirementView({ requirementId: 'sec.irq', kind: 'questions', label: 'IRQ', state: 'complete', viewId: 'doorv' });
+    renderWithProviders(<AppDoorChecklist flat requirements={[lone, second]} renderWork={() => <p>work</p>} />);
+    expect(clipped(screen.getByText('Not started'))).toBe(false);
+    expect(clipped(screen.getByRole('heading', { name: 'Security questions' }))).toBe(false);
+  });
+
+  it('drops the purpose of the requirements `hidePurpose` names, and only with `flat`', () => {
+    const { unmount } = renderWithProviders(<AppDoorChecklist flat hidePurpose={(r) => r.requirementId === 'sec.q'} requirements={[lone]} renderWork={() => <p>work</p>} />);
+    expect(screen.queryByText('The one question Security needs.')).toBeNull();
+    unmount();
+    renderWithProviders(<AppDoorChecklist hidePurpose={() => true} requirements={[lone]} renderWork={() => <p>work</p>} />);
+    expect(screen.getByText('The one question Security needs.')).toBeInTheDocument();
   });
 });

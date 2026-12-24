@@ -229,6 +229,8 @@ export function AppDomainBrief({ items, onAddToSignOffNote, onDismiss, look, onD
   const shown = items.filter((i) => !dismissed.has(i.id));
   const desk = look === 'desk';
   const whoReadsId = onAddToSignOffNote ? `${uid}-who` : undefined;
+  // On the desk a brief with no points is one short line: no heading, no note about who reads it, no second sentence.
+  if (desk && items.length === 0) return <p className={styles.note}>The AI found no points for the brief.</p>;
   return (
     <section className={styles.section} aria-labelledby={`${uid}-h`}>
       <p id={`${uid}-h`} ref={headingRef} tabIndex={-1} className={styles.heading}>

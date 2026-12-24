@@ -121,6 +121,12 @@ export function DoorWork(props: DoorWorkProps) {
         headingLevel={headingLevel}
         workStartsOpen={workStartsOpen}
         flat={look === 'desk' ? true : undefined}
+        hidePurpose={
+          look === 'desk'
+            ? // One question: the question itself says what is asked, so the sentence above it is not said again.
+              (r) => r.kind === 'questions' && definition.views.find((v) => v.id === r.viewId)?.questionIds.length === 1
+            : undefined
+        }
       />
       {dialog ? (
         <AppWaiveDialog
@@ -199,7 +205,10 @@ function QuestionsWork({
   const context = r.draftContext;
   const openTo = (rid: string): string => `/submissions/${encodeURIComponent(rid)}/domains/${encodeURIComponent(r.domain)}`;
   // Shown after a draft has run, not while one is working or after it failed (then the existing status says so).
-  const showDraftExtras = hasAi && context !== undefined && task.state !== 'working' && task.state !== 'failed';
+  // On the desk also only once a draft has been made (now, or before): before that, "Drafted from this request only" and "The AI had no points"
+  // would say what has not happened.
+  const draftMade = task.state === 'done' || ofThisRequirement.length > 0;
+  const showDraftExtras = hasAi && context !== undefined && task.state !== 'working' && task.state !== 'failed' && (look !== 'desk' || draftMade);
   const briefItems = mine.flatMap((s) => (s.kind === 'brief' ? [{ id: s.id, text: s.text ?? '', quote: s.quote, quoteLabel: s.quoteLabel, quoteQuestionId: s.quoteQuestionId }] : []));
   const comparisons = mine.flatMap((s) =>
     s.kind === 'comparison'

@@ -44,11 +44,16 @@ export interface AppDoorChecklistProps {
   workStartsOpen?: boolean | undefined;
   /**
    * Opt in, for the review desk: no border or padding on each requirement and its "Work on" fold has no border. And when the domain has exactly one
-   * requirement, its own name, its kind word and its "Work on" line are not seen (the page's heading says what the work is, and the state
-   * badge stays); they stay in the page for a screen reader. Nothing is rebuilt when a second requirement arrives: the work area keeps
+   * requirement, its own name, its state, its kind word and its "Work on" line are not seen (the page's heading says what the work is, and the
+   * page shows the state on that heading's line when it says something the sign-off line does not); they stay in the page for a screen reader. Nothing is rebuilt when a second requirement arrives: the work area keeps
    * the same place in the tree, so what someone has typed in it stays.
    */
   flat?: boolean | undefined;
+  /**
+   * With `flat`: a requirement whose purpose sentence is not shown (the page says it in the question itself, as when there is one
+   * question). Absent: every purpose is shown, as before.
+   */
+  hidePurpose?: ((r: DoorRequirementView) => boolean) | undefined;
 }
 
 const ICONS: Record<RequirementState, ReactElement> = {
@@ -121,7 +126,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedReasons = [], blockedSummary = 'none', headingLevel = 2, workStartsOpen, flat }: AppDoorChecklistProps) {
+export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedReasons = [], blockedSummary = 'none', headingLevel = 2, workStartsOpen, flat, hidePurpose }: AppDoorChecklistProps) {
   const styles = useStyles();
   const Heading = `h${headingLevel}` as const;
   if (requirements.length === 0) return <p className={styles.muted}>No IT domain needs anything from this request.</p>;
@@ -152,7 +157,10 @@ export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedRea
             const unwaive = r.actions.unwaive?.allowed === true && r.state === 'waived';
             return (
               <li key={r.requirementId} className={mergeClasses(styles.item, flat === true && styles.itemFlat)} aria-label={r.label}>
-                <div className={styles.head}>
+                {/* A lone requirement on the desk: its name, its state and its kind are in the page for a screen reader and not seen, because the
+                    page's own heading says what the work is and the page shows the state beside it only when it says something new. The row
+                    is out of the layout too, so it leaves no gap. */}
+                <div className={mergeClasses(styles.head, lone && styles.unseen)}>
                   <Heading className={mergeClasses(styles.name, lone && styles.unseen)}>{r.label}</Heading>
                   <AppBadge variant={word.variant} icon={ICONS[r.state]}>
                     {word.label}
@@ -161,7 +169,7 @@ export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedRea
                 </div>
                 {r.sampleSetup === true ? <AppSampleSetup openQuestions={r.openQuestions} /> : null}
                 {r.reason ? <p className={styles.line}>{r.reason}</p> : null}
-                <p className={styles.purpose}>{r.purpose}</p>
+                {flat === true && hidePurpose?.(r) === true ? null : <p className={styles.purpose}>{r.purpose}</p>}
                 {r.waiver ? <p className={styles.line}>{`Waived by ${r.waiver.by}, ${formatWhen(r.waiver.at)}: “${r.waiver.reason}”`}</p> : null}
                 {r.recordedElsewhere ? <p className={styles.line}>{`Kept outside the app: ${r.recordedElsewhere.location}. Reason: “${r.recordedElsewhere.reason}”`}</p> : null}
                 {blocked.length > 0 ? (

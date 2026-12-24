@@ -17,13 +17,15 @@ import type { DecideDoorSuggestionRequest, DecideDoorSuggestionResponse } from '
 import type { DoorRequirementView, DoorsOverview, SaveDoorAnswersRequest, SaveDoorAnswersResponse } from '@intake/shared/api/doors';
 import type { AnswerValue, Question, QuestionId } from '@intake/shared/definitions/types';
 import { isAnswered, sameValue } from '@intake/shared/engine/answers/index';
-import { makeStyles } from '@fluentui/react-components';
-import { useEffect, useRef, useState } from 'react';
+import { makeStyles, tokens } from '@fluentui/react-components';
+import { FREE_TEXT_FIELD_TYPES } from '@intake/shared/definitions/registries';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DoorSuggestion } from '../../services/doorService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density } from '../../theme/density.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 import { formatAnswer } from '../fields/registry.ts';
+import { PHI_CAPTION } from '../fields/PhiCaption.tsx';
 import { AppFormRenderer } from '../renderer/AppFormRenderer.tsx';
 import type { FormConflict, FormDefinition, QuestionMeta } from '../renderer/types.ts';
 import { AppAiSuggestionCard } from '../submission/AppAiSuggestionCard.tsx';
@@ -73,7 +75,12 @@ const useStyles = makeStyles({
     columnGap: density.gap.inline,
     rowGap: density.gap.inline,
   },
+  // A quiet button that starts a line is set back by its own padding and edge, so its words line up with the text above and below it.
+  pull: { marginLeft: `calc(-1 * (${density.pad.controlH} + ${tokens.strokeWidthThin}))` },
 });
+
+/** On the desk, one box: what saving does and who reads it is said in one line under the box, which is also the box's description. */
+export const SAVED_WORDS = 'Saved when you leave the box. Only staff can read it.';
 
 type Local = Record<QuestionId, AnswerValue | undefined>;
 
@@ -125,6 +132,28 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   const layeredIds = finalOnSave ? [] : viewIds.filter((id) => !sharedIds.has(id));
   const disabledWhy = whyNot('saveAnswers', requirement.actions.saveAnswers);
   const canSave = requirement.actions.saveAnswers?.allowed === true;
+  // Desk, one text box, final on save: the line under the box says "Saved when you leave the box. Only staff can read it. Do not enter patient
+  // details." in one place. It is the question's own caption, so it is directly under the box and is the box's accessible description
+  // (the last sentence stays there), and neither the separate note nor a second caption is drawn.
+  const phiOn = phiWarning ?? true;
+  const oneLine =
+    desk &&
+    audience === 'staff' &&
+    canSave &&
+    finalOnSave &&
+    viewIds.length === 1 &&
+    viewIds.every((id) => {
+      const q = byId.get(id);
+      return q !== undefined && (FREE_TEXT_FIELD_TYPES as readonly string[]).includes(q.type);
+    });
+  const shownDefinition = useMemo(
+    () =>
+      oneLine
+        ? { ...definition, questions: definition.questions.map((q) => (viewIds.includes(q.id) ? { ...q, caption: [q.caption, SAVED_WORDS, phiOn ? PHI_CAPTION : ''].filter(Boolean).join(' ') } : q)) }
+        : definition,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `viewIds` is rebuilt every render; its content is `viewId` and `definition`, both listed
+    [definition, oneLine, phiOn, viewId],
+  );
 
   /**
    * Saves go one after another: a second one starts only when the first has ended, and works out what to send then, with the
@@ -311,7 +340,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
       {disabledWhy ? <p style={{ margin: 0 }}>{disabledWhy}</p> : null}
       {ai && aiState ? (
         <div className={styles.actions}>
-          <AppButton variant={desk ? 'ghost' : 'secondary'} disabledFocusable={!aiState.allowed || ai.task.state === 'working'} onClick={ai.onRequest}>
+          <AppButton className={desk ? styles.pull : undefined} variant={desk ? 'ghost' : 'secondary'} disabledFocusable={!aiState.allowed || ai.task.state === 'working'} onClick={ai.onRequest}>
             Draft answers with AI
           </AppButton>
           {aiWhy ? <span>{aiWhy}</span> : null}
@@ -336,11 +365,11 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         </div>
       ) : null}
       <AppFormRenderer
-        definition={definition}
+        definition={shownDefinition}
         viewId={viewId}
         answers={merged}
         {...(facts ? { facts } : {})}
-        phiWarning={phiWarning ?? true}
+        phiWarning={oneLine ? false : phiOn}
         meta={meta}
         onSubmit={() => void save(viewIds, false)}
         submitLabel="Save answers"
@@ -359,7 +388,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         {...(audience === 'staff' ? { embedded: true } : {})}
         {...(desk ? { plain: true } : {})}
       />
-      {audience === 'staff' && canSave && finalOnSave ? <p style={{ margin: 0 }}>{desk ? 'Saved when you leave the box.' : 'Saved as you go.'} Only staff can read these answers.</p> : null}
+      {audience === 'staff' && canSave && finalOnSave && !oneLine ? <p style={{ margin: 0 }}>{desk ? 'Saved when you leave the box.' : 'Saved as you go.'} Only staff can read these answers.</p> : null}
       {audience === 'staff' && canSave && !finalOnSave && sharedIds.size > 0 ? (
         <p style={{ margin: 0 }}>{layeredIds.length === 0 ? 'Answers on this requirement are' : 'Answers to some of these questions are'} shared with the person who made the request as soon as they are saved.</p>
       ) : null}

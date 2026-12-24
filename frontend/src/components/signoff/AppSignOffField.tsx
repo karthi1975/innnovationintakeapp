@@ -6,7 +6,7 @@
  * reason (Tolerance) and names the request (Slips vs mistakes). Other domains' sign-offs are plain text, see
  * `AppPeerSignOffs`, never a control.
  */
-import { Field, Textarea, makeStyles } from '@fluentui/react-components';
+import { Field, Textarea, makeStyles, mergeClasses } from '@fluentui/react-components';
 import type { ReviewActionState, ReviewDisplayStatus } from '@intake/shared/api/review';
 import { useEffect, useId, useRef, useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
@@ -38,6 +38,13 @@ export interface AppSignOffFieldProps {
   actorName?: string | undefined;
   /** The page's own words for why sign-off is blocked, one line each. Absent or empty: the server's sentence is shown. */
   blockedWords?: readonly string[] | undefined;
+  /**
+   * Opt in, for the review desk: the comment box starts one line tall and becomes three when the person comes to it or has text in it (the same
+   * element, the text kept, and it never shrinks again, so the button does not move under the pointer); one reason is one plain line on the
+   * button's line, "First, " and the page's words ("First, answer the question above."), or the server's sentence as it is; and the
+   * "You can sign off now." line takes no room until it speaks. Off by default: nothing changes without it.
+   */
+  compact?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
@@ -51,10 +58,15 @@ const useStyles = makeStyles({
   button: { flexShrink: 0 },
   record: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0, flexGrow: 1, color: semanticText.primary },
   ready: { margin: 0, minHeight: '1.25em', ...textStyle.small, color: semanticText.muted },
+  readyCompact: { minHeight: '0' },
+  // One line: the button and what it records, or why it is blocked, centred on each other.
+  rowCompact: { alignItems: 'center' },
+  // One line tall to begin with: the field's own minimum height would make it three.
+  oneLine: { minHeight: density.size.control },
   message: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignSelf: 'stretch' },
 });
 
-export function AppSignOffField({ domainLabel, requestName, status, closed, signedOff, withdrawal, signOff, withdraw, onSignOff, onWithdraw, describeError, addedNote, actorName, blockedWords }: AppSignOffFieldProps) {
+export function AppSignOffField({ domainLabel, requestName, status, closed, signedOff, withdrawal, signOff, withdraw, onSignOff, onWithdraw, describeError, addedNote, actorName, blockedWords, compact = false }: AppSignOffFieldProps) {
   const styles = useStyles();
   const uid = useId();
   const [comment, setComment] = useState('');
@@ -80,6 +92,12 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
   }
   const reasons = blockedWords !== undefined && blockedWords.length > 0 ? blockedWords : signOff.reasons;
   const hasComment = comment.trim() !== '';
+  // Compact: the box grows when the person comes to it, and stays grown (the button below must not move when they press it).
+  const [came, setCame] = useState(false);
+  const grown = !compact || came || comment !== '';
+  // One reason is one plain line. The page's own words ("Answer the question above.") follow "First, "; the server's sentence is said as it is.
+  const first = reasons.length === 1 ? reasons[0] : undefined;
+  const oneReason = compact && first !== undefined ? (blockedWords !== undefined && blockedWords.length > 0 ? `First, ${first.charAt(0).toLowerCase()}${first.slice(1)}` : first) : undefined;
 
   const submit = async (): Promise<void> => {
     if (busy) return;
@@ -137,9 +155,16 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
       {!closed && !signed ? (
         <div className={styles.form}>
           <Field label="Comment (optional). The submitter can read it." className={styles.box}>
-            <Textarea value={comment} rows={3} resize="vertical" onChange={(_, d) => setComment(d.value)} />
+            <Textarea
+              value={comment}
+              rows={grown ? 3 : 1}
+              resize="vertical"
+              {...(compact && !grown ? { className: styles.oneLine, textarea: { className: styles.oneLine } } : {})}
+              {...(compact ? { onFocus: () => setCame(true) } : {})}
+              onChange={(_, d) => setComment(d.value)}
+            />
           </Field>
-          <div className={styles.row}>
+          <div className={mergeClasses(styles.row, compact && styles.rowCompact)}>
             <AppButton className={styles.button} variant="primary" disabledFocusable={!signOff.allowed || busy} aria-describedby={`${uid}-record`} onClick={signOff.allowed ? () => void submit() : undefined}>
               {`Sign off for ${domainLabel}`}
             </AppButton>
@@ -153,11 +178,13 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
                     </p>
                     {hasComment ? <p className={styles.line}>Your comment goes with it, and the person who made the request can read it.</p> : null}
                   </>
+                ) : oneReason !== undefined ? (
+                  <p className={styles.line}>{oneReason}</p>
                 ) : (
                   <AppReasons reasons={reasons} fold={5} lead="Sign-off is blocked:" />
                 )}
               </div>
-              <p role="status" data-testid="can-sign" className={styles.ready}>
+              <p role="status" data-testid="can-sign" className={mergeClasses(styles.ready, compact && styles.readyCompact)}>
                 {signOff.allowed && unblocked ? 'You can sign off now.' : ''}
               </p>
             </div>

@@ -30,6 +30,11 @@ export interface AppDraftAnalysisProps {
   submissionId: string;
   domain: string;
   requestName: string;
+  /**
+   * `desk`, the review desk's look: no box around the panel, and no red button (on the desk only "Sign off" is red, so "Confirm score" and
+   * "Confirm my edited score" are plain buttons). Off by default: the older pages draw what they drew.
+   */
+  look?: 'desk' | undefined;
 }
 
 const useStyles = makeStyles({
@@ -45,12 +50,13 @@ const useStyles = makeStyles({
   field: { alignSelf: 'stretch' },
 });
 
-export function AppDraftAnalysis({ submissionId, domain, requestName }: AppDraftAnalysisProps) {
+export function AppDraftAnalysis({ submissionId, domain, requestName, look }: AppDraftAnalysisProps) {
   const score = useDomainScore(submissionId, domain);
-  if (score.isPending) return <AppPanel title="Draft score">Loading the score…</AppPanel>;
+  const flat = look === 'desk';
+  if (score.isPending) return <AppPanel flat={flat} title="Draft score">Loading the score…</AppPanel>;
   if (score.isError) {
     return (
-      <AppPanel title="Draft score">
+      <AppPanel flat={flat} title="Draft score">
         <div role="alert">
           <AppMessageBar intent="warning" title="The score could not be read.">
             Nothing was changed. You can still review and sign off.{' '}
@@ -62,10 +68,10 @@ export function AppDraftAnalysis({ submissionId, domain, requestName }: AppDraft
       </AppPanel>
     );
   }
-  return <Loaded submissionId={submissionId} domain={domain} data={score.data} requestName={requestName} />;
+  return <Loaded submissionId={submissionId} domain={domain} data={score.data} requestName={requestName} desk={flat} />;
 }
 
-function Loaded({ submissionId, domain, data, requestName }: { submissionId: string; domain: string; data: DomainScoreResponse; requestName: string }) {
+function Loaded({ submissionId, domain, data, requestName, desk }: { submissionId: string; domain: string; data: DomainScoreResponse; requestName: string; desk: boolean }) {
   const styles = useStyles();
   const uid = useId();
   const job = useDraftJob(submissionId, { task: 'domainScore', domain }, SCORE_KEY(submissionId, domain));
@@ -81,7 +87,7 @@ function Loaded({ submissionId, domain, data, requestName }: { submissionId: str
 
   if (!rubric) {
     return (
-      <AppPanel title="Draft score">
+      <AppPanel flat={desk} title="Draft score">
         <p className={styles.text}>{`${label} does not score this kind of request.`}</p>
       </AppPanel>
     );
@@ -110,7 +116,7 @@ function Loaded({ submissionId, domain, data, requestName }: { submissionId: str
   const sample = rubric.status === 'sample';
 
   return (
-    <AppPanel title="Draft score" aside={<span className={styles.small}>{`${label} · ${requestName}`}</span>}>
+    <AppPanel flat={desk} title="Draft score" aside={<span className={styles.small}>{`${label} · ${requestName}`}</span>}>
       <div className={styles.stack}>
         {sample ? (
           <AppMessageBar intent="warning" title={rubric.sampleLabel ?? 'SAMPLE RUBRIC — not for decisions'}>
@@ -195,7 +201,7 @@ function Loaded({ submissionId, domain, data, requestName }: { submissionId: str
                   </div>
                   <div className={styles.actions}>
                     <AppButton
-                      variant="primary"
+                      variant={desk ? 'secondary' : 'primary'}
                       disabledFocusable={busy}
                       aria-label={`Confirm my edited score for ${label}`}
                       onClick={() => (editScore === undefined || !editWhy?.trim() ? setProblem('Enter your score and your reasons first. Nothing was changed.') : void run({ decision: 'edit', editedScore: editScore, editedRationale: editWhy }))}
@@ -209,7 +215,7 @@ function Loaded({ submissionId, domain, data, requestName }: { submissionId: str
                 </div>
               ) : (
                 <div className={styles.actions}>
-                  <AppButton variant="primary" disabledFocusable={busy} aria-label={`Confirm the score for ${label}`} onClick={() => void run({ decision: 'accept' })}>
+                  <AppButton variant={desk ? 'secondary' : 'primary'} disabledFocusable={busy} aria-label={`Confirm the score for ${label}`} onClick={() => void run({ decision: 'accept' })}>
                     Confirm score
                   </AppButton>
                   <AppButton variant="secondary" disabledFocusable={busy} aria-label={`Edit the score for ${label}`} onClick={() => {

@@ -3,11 +3,11 @@
  * analyst, not a dead end: it asks for a reason, says what happens next, and afterwards shows the flag as open
  * ("waiting for the analyst") or resolved (kept or removed, with the analyst's reason). Signing off stays possible.
  */
-import { makeStyles } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { ReviewActionState } from '@intake/shared/api/review';
 import type { MisrouteFlagView } from '@intake/shared/api/workspace';
 import { useId, useState } from 'react';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, media, textStyle } from '../../theme/density.ts';
 import { AppBadge, AppButton } from '../common/index.ts';
 import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
 import { AppReasons } from '../reviewer/AppReasons.tsx';
@@ -38,6 +38,12 @@ const useStyles = makeStyles({
   small: { margin: 0, ...textStyle.small },
   // Compact: the button is alone in its row; what follows it takes the full line below.
   full: { alignSelf: 'stretch', display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
+  // Compact: the control is exactly the button until there is something to say below it, so it sits on the same line as what is beside it.
+  rootCompact: { rowGap: '0' },
+  fullOpen: { marginTop: density.gap.field },
+  // On a phone the button starts its own line, so it is set back by its own padding and edge and its words line up with the text.
+  pullNarrow: { [media.narrow]: { marginLeft: `calc(-1 * (${density.pad.controlH} + ${tokens.strokeWidthThin}))` } },
+  reasonsCompact: { marginTop: density.gap.tight },
 });
 
 export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFlag, describeError, handler = 'business analyst', compact = false }: AppFlagMisroutedProps) {
@@ -86,7 +92,7 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
     />
   ) : null;
   const button = (
-    <AppButton variant={compact ? 'ghost' : 'secondary'} disabledFocusable={!action.allowed} aria-describedby={!action.allowed ? `${uid}-why` : undefined} onClick={action.allowed ? () => setOpen(true) : undefined}>
+    <AppButton className={compact ? styles.pullNarrow : undefined} variant={compact ? 'ghost' : 'secondary'} disabledFocusable={!action.allowed} aria-describedby={!action.allowed ? `${uid}-why` : undefined} onClick={action.allowed ? () => setOpen(true) : undefined}>
       {`Not for ${domainLabel}? Flag as misrouted…`}
     </AppButton>
   );
@@ -94,10 +100,10 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
   if (compact) {
     // The button is alone in its row; the sent message and the flags take the full line below it.
     return (
-      <div className={styles.root}>
+      <div className={mergeClasses(styles.root, styles.rootCompact)}>
         {button}
-        {reasons}
-        <div className={styles.full}>
+        {reasons ? <div className={styles.reasonsCompact}>{reasons}</div> : null}
+        <div className={mergeClasses(styles.full, (sent || flags.length > 0) && styles.fullOpen)}>
           {sentLine}
           {list}
         </div>

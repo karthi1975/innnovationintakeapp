@@ -11,7 +11,8 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { useOverflows } from '../../hooks/useOverflows.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { brand } from '../../theme/colors.ts';
-import { density, media, mediaQuery, textStyle } from '../../theme/density.ts';
+import { density, media, mediaQuery, textStyle, visuallyHidden } from '../../theme/density.ts';
+import { border, pad, radius } from '../common/styles.ts';
 
 export interface AppTwoPaneProps {
   /** Heading (h2) and name of the first region. */
@@ -36,6 +37,13 @@ export interface AppTwoPaneProps {
   keepPlace?: boolean;
   /** Opt in: in two panes the end footer is at most 40% of the window tall and scrolls inside itself beyond that. */
   capEndFooter?: boolean;
+  /**
+   * Opt in: the end pane is one white sheet with a thin edge on the page's own tint, and the first pane has no box at all (the two sides no
+   * longer look alike); its footer is set off from the body by one thin line. No box is drawn inside either. Static for the life of the component.
+   */
+  sheet?: boolean;
+  /** Opt in: the end pane's heading is not seen (a page title already says it) and stays the region's name. */
+  endHeadingUnseen?: boolean;
 }
 
 /** The rules of the two-pane layout under one media key: `media.twoPane` (600 tall) or `media.desk` (660 tall). */
@@ -80,6 +88,11 @@ const useStyles = makeStyles({
   paneTwo: paneAt(media.twoPane),
   paneDesk: paneAt(media.desk),
   heading: { ...textStyle.heading },
+  unseen: { ...visuallyHidden },
+  // The end pane as one sheet: white, a thin quiet edge, its body and footer padded inside it (so the scroll bar is at the sheet's edge).
+  sheet: { ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), backgroundColor: brand.white, rowGap: '0', overflow: 'hidden' },
+  sheetBody: { ...pad(density.pad.cardV, density.pad.cardH) },
+  sheetFoot: { ...pad(density.pad.cardV, density.pad.cardH), borderTopWidth: tokens.strokeWidthThin, borderTopStyle: 'solid', borderTopColor: brand.saltFlat },
   fixed: { flexShrink: 0 },
   body: { minWidth: 0 },
   bodyTwo: bodyAt(media.twoPane),
@@ -134,7 +147,7 @@ function useKeepsPlace(body: RefObject<HTMLElement | null>, inner: RefObject<HTM
   }, [body, inner, active]);
 }
 
-export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, endBody, endFooter, tall = false, keepPlace = false, capEndFooter = false }: AppTwoPaneProps) {
+export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, endBody, endFooter, tall = false, keepPlace = false, capEndFooter = false, sheet = false, endHeadingUnseen = false }: AppTwoPaneProps) {
   const s = useStyles();
   const twoPane = useMediaQuery(tall ? mediaQuery.desk : mediaQuery.twoPane);
   const startId = useId();
@@ -163,21 +176,21 @@ export function AppTwoPane({ startHeading, startBody, endHeading, endHeader, end
           <div ref={startInnerRef}>{startBody}</div>
         </div>
       </section>
-      <section className={mergeClasses(s.pane, paneAtKey)} aria-labelledby={endId}>
-        <h2 id={endId} className={mergeClasses(s.heading, s.fixed)}>
+      <section className={mergeClasses(s.pane, paneAtKey, sheet && s.sheet)} aria-labelledby={endId}>
+        <h2 id={endId} className={mergeClasses(s.heading, s.fixed, endHeadingUnseen && s.unseen)}>
           {endHeading}
         </h2>
         {endHeader ? <div className={s.fixed}>{endHeader}</div> : null}
         <div
           ref={endBodyRef}
-          className={mergeClasses(s.body, bodyAtKey, keepPlace && s.keepsPlace, twoPane && s.focusable)}
+          className={mergeClasses(s.body, bodyAtKey, keepPlace && s.keepsPlace, twoPane && s.focusable, sheet && s.sheetBody)}
           data-pane-body=""
           {...(twoPane ? { tabIndex: 0, role: 'group', 'aria-labelledby': endId } : {})}
         >
           {keepPlace ? <div ref={endInnerRef}>{endBody}</div> : endBody}
         </div>
         {endFooter ? (
-          <div className={mergeClasses(s.fixed, capEndFooter && tall && s.footerCapDesk)} data-pane-footer="">
+          <div className={mergeClasses(s.fixed, capEndFooter && tall && s.footerCapDesk, sheet && s.sheetFoot)} data-pane-footer="">
             {endFooter}
           </div>
         ) : null}

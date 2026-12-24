@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { draftScore, FakeAiStaffApi } from '../../../test/fakeAiStaffApi.ts';
+import { has } from '../../../test/cssOf.ts';
 import { renderAi } from '../../../test/renderAi.tsx';
 import { EvidenceProvider, RequestTextProvider, useEvidence } from '../../evidence/index.ts';
 import { AppDraftAnalysis } from './AppDraftAnalysis.tsx';
@@ -299,6 +300,43 @@ describe('each rating shows the words it rests on (ADR-E3)', () => {
     await draftNow(user);
     expect(await axe(container, noContrast)).toHaveNoViolations();
     await user.click(screen.getByRole('button', { name: 'Show in the request: The problem' }));
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});
+
+// T18b point 9: on the review desk only "Sign off" is red.
+describe('look="desk": no second red button', () => {
+  const deskOpen = () => renderAi(<AppDraftAnalysis submissionId="r1" domain="security" requestName="INN-2026-0007" look="desk" />);
+
+  it('"Confirm score" is a plain (secondary) button on the desk', async () => {
+    const user = userEvent.setup();
+    deskOpen();
+    await draftNow(user);
+    expect(screen.getByRole('button', { name: 'Confirm the score for Security' })).toHaveAttribute('data-variant', 'secondary');
+  });
+
+  it('and it is still the red one without the option', async () => {
+    const user = userEvent.setup();
+    open();
+    await draftNow(user);
+    expect(screen.getByRole('button', { name: 'Confirm the score for Security' })).toHaveAttribute('data-variant', 'primary');
+  });
+
+  it('"Confirm my edited score" is plain on the desk too, and no primary button is anywhere in the panel', async () => {
+    const user = userEvent.setup();
+    const { container } = deskOpen();
+    await draftNow(user);
+    await user.click(screen.getByRole('button', { name: 'Edit the score for Security' }));
+    expect(await screen.findByRole('button', { name: 'Confirm my edited score for Security' })).toHaveAttribute('data-variant', 'secondary');
+    expect(container.querySelector('[data-variant="primary"]')).toBeNull();
+  });
+
+  it('has no box around the panel on the desk, and still passes axe', async () => {
+    const user = userEvent.setup();
+    const { container } = deskOpen();
+    await draftNow(user);
+    const panel = screen.getByRole('region', { name: 'Draft score' });
+    expect(has(panel, 'border-top-width', '0(px)?(;|$)')).toBe(true);
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 });

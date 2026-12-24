@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
 import { describe, expect, it } from 'vitest';
+import { has } from '../../test/cssOf.ts';
 import { AppSignOffField, type AppSignOffFieldProps } from './AppSignOffField.tsx';
 
 const props: AppSignOffFieldProps = {
@@ -141,5 +142,88 @@ describe('AppSignOffField accessibility', () => {
     const { container } = render(<AppSignOffField {...waiting} />);
     await user.type(screen.getByRole('textbox'), 'Fine.');
     expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+});
+
+// T18b point 1: `compact`, the sign-off area of the review desk. The comment box starts one line tall and grows when the person comes to it or
+// has text in it (the same element, text kept); the reason sits on the button's line, in words, with no bullet for one reason.
+describe('AppSignOffField compact', () => {
+  const rowsOf = (box: HTMLElement) => Number(box.getAttribute('rows'));
+
+  it('starts with a one-line box, grows to three on focus, and never shrinks while the person is working (the button must not move under the pointer)', async () => {
+    const user = userEvent.setup();
+    render(<AppSignOffField {...waiting} compact />);
+    const box = screen.getByRole('textbox', { name: /Comment \(optional\)/ });
+    expect(rowsOf(box)).toBe(1);
+    await user.click(box);
+    expect(rowsOf(box)).toBe(3);
+    await user.tab();
+    expect(rowsOf(box)).toBe(3);
+  });
+
+  it('grows with text that arrives from the brief, and keeps the same element and its text', async () => {
+    const { rerender } = render(<AppSignOffField {...waiting} compact />);
+    const box = screen.getByRole('textbox');
+    expect(rowsOf(box)).toBe(1);
+    rerender(<AppSignOffField {...waiting} compact addedNote={{ seq: 1, text: 'Kept.' }} />);
+    expect(screen.getByRole('textbox')).toBe(box);
+    expect(box).toHaveValue('Kept.');
+    expect(rowsOf(box)).toBe(3);
+  });
+
+  it('keeps the typed text and the element when the block ends and when it comes back', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<AppSignOffField {...waiting} compact signOff={blocked} blockedWords={['Answer the question above.']} />);
+    const box = screen.getByRole('textbox');
+    await user.type(box, 'My note');
+    rerender(<AppSignOffField {...waiting} compact />);
+    rerender(<AppSignOffField {...waiting} compact signOff={blocked} blockedWords={['Answer the question above.']} />);
+    expect(screen.getByRole('textbox')).toBe(box);
+    expect(box).toHaveValue('My note');
+  });
+
+  it('says the page words on the button line as "First, answer the question above.", with no lead and no bullet', () => {
+    render(<AppSignOffField {...waiting} compact signOff={blocked} blockedWords={['Answer the question above.']} />);
+    const line = screen.getByText('First, answer the question above.');
+    expect(line).toBeVisible();
+    expect(screen.queryByText('Sign-off is blocked:')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+    const button = screen.getByRole('button', { name: 'Sign off for Security' });
+    expect(button).toHaveAccessibleDescription(/First, answer the question above\./);
+    // the same row as the button
+    expect(button.parentElement).toContainElement(line);
+  });
+
+  it('gives the server sentence as it is, in one plain line, when the page has no words of its own', () => {
+    render(<AppSignOffField {...waiting} compact signOff={blocked} />);
+    expect(screen.getByText('Security sign-off needs: Security questions answered')).toBeVisible();
+    expect(screen.queryByText(/^First,/)).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('keeps a list, with its lead, when there are several reasons', () => {
+    render(<AppSignOffField {...waiting} compact signOff={{ allowed: false, reasons: ['Answer the question.', 'Attach the file.'] }} />);
+    expect(screen.getByText('Sign-off is blocked:')).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('adds no empty line of its own for the "You can sign off now." region (the region stays for the announcement)', () => {
+    render(<AppSignOffField {...waiting} compact />);
+    const region = screen.getByTestId('can-sign');
+    expect(region).toHaveAttribute('role', 'status');
+    expect(has(region, 'min-height', '0(px)?(;|$)')).toBe(true);
+    expect(has(region, 'min-height', '1\\.25em')).toBe(false);
+  });
+
+  it('passes axe', async () => {
+    const { container } = render(<AppSignOffField {...waiting} compact signOff={blocked} blockedWords={['Answer the question above.']} />);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('does nothing different without the option: the box is three lines and the reasons keep their lead', () => {
+    render(<AppSignOffField {...waiting} signOff={blocked} blockedWords={['Answer the question above.']} />);
+    expect(rowsOf(screen.getByRole('textbox'))).toBe(3);
+    expect(screen.getByText('Sign-off is blocked:')).toBeVisible();
+    expect(screen.getByText('Answer the question above.')).toBeVisible();
   });
 });

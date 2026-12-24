@@ -14,8 +14,8 @@
  * Affordances (only this domain's own control is a control), Tolerance (withdraw with a reason; a flag is a
  * message, not a dead end), Synthesizability (a stale sign-off says the answers changed).
  */
-import { Spinner, Text, makeStyles } from '@fluentui/react-components';
-import type { DomainReviewDetail } from '@intake/shared/api/review';
+import { Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
+import type { DomainReviewDetail, ReviewPeerView } from '@intake/shared/api/review';
 import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useMemo, useState } from 'react';
@@ -24,6 +24,7 @@ import { AppFilesDisclosure } from '../../components/attachments/index.ts';
 import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar, AppSectionBoundary } from '../../components/common/index.ts';
 import { AppDraftAnalysis } from '../../components/ai/scoring/AppDraftAnalysis.tsx';
 import { AppDoorChecklist, DoorWork } from '../../components/doors/index.ts';
+import { STATE_WORDS } from '../../components/doors/doorWords.ts';
 import { AppFlagMisrouted } from '../../components/flags/index.ts';
 import { AppAiAddedReason } from '../../components/routing/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
@@ -46,19 +47,21 @@ import { density, media, textStyle } from '../../theme/density.ts';
 const TRIGGER_LABEL = { needed: 'Needed', toCheck: 'To check', alsoNeeded: 'Also needed', changedByHand: 'Changed by hand', addedByAi: 'Added automatically by AI' } as const;
 
 const useStyles = makeStyles({
-  // In two panes the page is exactly as tall as the window under the header, and the desk (the last child) takes what the title leaves.
-  // `AppReviewDesk` gives its own frame the full window height, which would push the page past the window by the height of the title, so
-  // the frame is told here to fill the rest instead. (A `fill` option on AppReviewDesk would make this unnecessary.)
-  page: {
-    ...textStyle.body,
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: density.gap.section,
-    [media.desk]: { height: density.fill, '& > div:last-child': { height: 'auto', flex: '1 1 auto', minHeight: 0 } },
-  },
+  // In two panes the page is exactly as tall as the window under the header, and the desk (the last child, with `fill`) takes what the title leaves.
+  page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, [media.desk]: { height: density.fill } },
   work: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, minWidth: 0 },
   why: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignItems: 'flex-start' },
-  people: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight, alignSelf: 'stretch' },
+  // One row from 720 wide; on a phone one under the other, each button starting at the text's own left edge.
+  people: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: density.gap.inline,
+    rowGap: density.gap.tight,
+    alignSelf: 'stretch',
+    [media.narrow]: { flexDirection: 'column', alignItems: 'flex-start' },
+  },
+  pullNarrow: { [media.narrow]: { marginLeft: `calc(-1 * (${density.pad.controlH} + ${tokens.strokeWidthThin}))` } },
   whyList: { margin: 0, paddingLeft: density.pad.cardH, display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
   requestSide: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0 },
   titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
@@ -170,6 +173,17 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   const blockedWords = blockedWordsFor(detail, definition);
   const reasonLines = detail.routedReasons && detail.routedReasons.length >= 2 ? detail.routedReasons : undefined;
   const reasonLong = (detail.routedReason ?? '').length > REASON_OPEN_MAX;
+  // The state of the one requirement, on the heading's line, unless the sign-off line already says the same ("Not started" beside
+  // "First, answer the question above."). The checklist keeps its own copy, out of sight, for a screen reader.
+  const lone = mine?.requirements.length === 1 ? mine.requirements[0] : undefined;
+  const loneWord = lone ? STATE_WORDS[lone.state] : undefined;
+  const sayState = lone !== undefined && loneWord !== undefined && !(blockedWords !== undefined && (lone.state === 'notStarted' || lone.state === 'inProgress'));
+  const stateAside = sayState && loneWord ? (
+    <span aria-hidden>
+      <AppBadge variant={loneWord.variant}>{loneWord.label}</AppBadge>
+    </span>
+  ) : undefined;
+  const noticed = peers.filter(needsNotice);
 
   return (
     <RequestTextProvider answers={found}>
@@ -187,6 +201,9 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
           </div>
 
           <AppReviewDesk
+            fill
+            sheet
+            workHeadingUnseen
             requestHeading="The request"
             requestBody={
               <div className={styles.requestSide}>
@@ -235,6 +252,7 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
                         <Text role="status">{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Nobody has taken this review yet.'}</Text>
                         {detail.assignedToMe || signedOff ? null : (
                           <AppButton
+                            className={styles.pullNarrow}
                             variant="ghost"
                             aria-label={`Assign ${requestName} to me`}
                             disabledFocusable={!detail.actions.assignToMe.allowed || act.assign.isPending}
@@ -272,7 +290,7 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
                 </AppPanel>
 
                 {requirements.length > 0 ? (
-                  <AppPanel flat title={`What ${detail.domainLabel} needs`} headingLevel={2}>
+                  <AppPanel flat title={`What ${detail.domainLabel} needs`} headingLevel={2} aside={stateAside}>
                     {mine && mine.requirements.length > 0 ? (
                       <DoorWork
                         look="desk"
@@ -298,16 +316,25 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
                   </AppPanel>
                 ) : null}
 
-                {scores ? <AppDraftAnalysis submissionId={id} domain={detail.domain} requestName={requestName} /> : null}
+                {scores ? <AppDraftAnalysis submissionId={id} domain={detail.domain} requestName={requestName} look="desk" /> : null}
 
-                <AppPanel flat title="Other IT domains" headingLevel={2} aside={<span>Read only</span>}>
-                  <AppPeerSignOffs peers={peers} />
+                <AppPanel flat title="Other IT domains" headingLevel={2}>
+                  <div className={styles.why}>
+                    <p className={styles.text}>{peerLine(peers)}</p>
+                    {noticed.length > 0 ? <p className={styles.text}>{noticed.map((p) => `${p.label} ${noticeWord(p)}`).join('. ')}.</p> : null}
+                    {peers.length > 0 ? (
+                      <AppDisclosure quiet title="Names and states">
+                        <AppPeerSignOffs peers={peers} />
+                      </AppDisclosure>
+                    ) : null}
+                  </div>
                 </AppPanel>
               </div>
             }
             signOff={
               <AppPanel flat title="Your sign-off" headingLevel={2}>
                 <AppSignOffField
+                  compact
                   domainLabel={detail.domainLabel}
                   requestName={requestName}
                   status={detail.status}
@@ -335,6 +362,20 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
     </RequestTextProvider>
   );
 }
+
+/** One line for the other domains: how many, and how many are signed off. Their names and states are one press away. */
+function peerLine(peers: readonly ReviewPeerView[]): string {
+  const n = peers.length;
+  if (n === 0) return 'No other IT domain is reviewing this request.';
+  const done = peers.filter((p) => p.status === 'signedOff').length;
+  if (done === 0) return n === 1 ? '1 other, not signed off yet' : `${n} others, none signed off yet`;
+  if (done === n) return n === 1 ? '1 other, signed off' : `All ${n} others signed off`;
+  return `${done} of ${n} others signed off`;
+}
+
+/** A domain that needs a look from the reader is named in the open: the AI added it and it is still waiting, or its sign-off needs another look. */
+const needsNotice = (p: ReviewPeerView): boolean => p.status === 'stale' || p.status === 'needsReReview' || (p.addedByAi === true && p.status !== 'signedOff');
+const noticeWord = (p: ReviewPeerView): string => (p.status === 'stale' ? 'has an out of date sign-off' : p.status === 'needsReReview' ? 'needs another look' : 'was added by AI and is waiting for review');
 
 /**
  * "Answer the question above." (ADR-E9) replaces the server's "Security sign-off needs: Security questions answered" only when that is

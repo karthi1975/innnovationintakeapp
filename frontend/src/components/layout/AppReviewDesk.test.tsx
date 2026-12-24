@@ -334,3 +334,68 @@ describe('a domain that goes from one requirement to two keeps the typing', () =
     expect(box.value).toBe('Encrypted at rest.');
   });
 });
+
+// T18b points 2, 5 and 8: the options of the review page. All opt in: without them the desk is what T11 made.
+describe('options of the review page (fill, sheet, workHeadingUnseen)', () => {
+  const props = { requestHeading: 'The request', requestBody: <p>req</p>, workHeading: 'Security review', workBody: <p>work</p>, signOff: <p>sign</p> };
+
+  it('fill: the frame takes what is left of its parent in two panes and does not set a height of its own', () => {
+    window_(1440, 900);
+    const { container } = renderWithProviders(<AppReviewDesk {...props} fill />);
+    const frame = container.firstElementChild!.firstElementChild as HTMLElement;
+    // `height: auto` and `flex: 1 1 auto` replace the window's whole height, under the desk query only.
+    expect(has(frame, 'height', 'auto', DESK)).toBe(true);
+    expect(has(frame, 'flex', '1 1 auto', DESK)).toBe(true);
+    expect(has(frame, 'min-height', '0(px)?', DESK)).toBe(true);
+    expect(rulesFor(frame).some((r) => !DESK.test(r.media) && /(^|;\s*)(height|flex):/.test(r.css))).toBe(false);
+  });
+
+  it('without fill the frame is as it was in T11', () => {
+    window_(1440, 900);
+    const { container } = renderWithProviders(<AppReviewDesk {...props} />);
+    const frame = container.firstElementChild!.firstElementChild as HTMLElement;
+    expect(has(frame, 'height', 'auto', DESK)).toBe(false);
+    expect(rulesFor(frame).some((r) => DESK.test(r.media) && /(^|;\s*)height:/.test(r.css))).toBe(true);
+  });
+
+  it('workHeadingUnseen: the heading is out of sight and still names the region and is in the heading outline', () => {
+    window_(1440, 900);
+    renderWithProviders(<AppReviewDesk {...props} workHeadingUnseen />);
+    const heading = screen.getByRole('heading', { level: 2, name: 'Security review' });
+    expect(rulesFor(heading).some((r) => /clip-path/.test(r.css))).toBe(true);
+    expect(screen.getByRole('region', { name: 'Security review' })).toBeInTheDocument();
+    // the request pane's heading is still seen
+    expect(rulesFor(screen.getByRole('heading', { level: 2, name: 'The request' })).some((r) => /clip-path/.test(r.css))).toBe(false);
+  });
+
+  it('sheet: the work pane is white with a thin edge, its footer has one thin line above it, and the request pane has no box', () => {
+    window_(1440, 900);
+    renderWithProviders(<AppReviewDesk {...props} sheet />);
+    const work = screen.getByRole('region', { name: 'Security review' });
+    const request = screen.getByRole('region', { name: 'The request' });
+    expect(has(work, 'background-color', '(#FFFFFF|#ffffff|rgb\\(255, 255, 255\\))')).toBe(true);
+    expect(has(work, 'border-top-width', '[^;]+')).toBe(true);
+    expect(has(request, 'background-color', '[^;]+')).toBe(false);
+    expect(has(request, 'border-top-width', '[^;]+')).toBe(false);
+    const footer = work.querySelector('[data-pane-footer]') as HTMLElement;
+    expect(has(footer, 'border-top-width', '[^;]+')).toBe(true);
+    expect(has(footer, 'border-top-style', 'solid')).toBe(true);
+    // the body inside the sheet is padded, so the scroll bar is at the sheet's edge
+    expect(has(work.querySelector('[data-pane-body]')!, 'padding-left', '[^;]+')).toBe(true);
+  });
+
+  it('sheet changes nothing about the tree: the same elements before and after the option is switched, and no extra box', () => {
+    window_(1440, 900);
+    const a = renderWithProviders(<AppReviewDesk {...props} />);
+    const plain = a.container.querySelectorAll('*').length;
+    a.unmount();
+    const b = renderWithProviders(<AppReviewDesk {...props} sheet workHeadingUnseen fill />);
+    expect(b.container.querySelectorAll('*').length).toBe(plain);
+  });
+
+  it('passes axe with every option on', async () => {
+    window_(1440, 900);
+    const { container } = renderWithProviders(<AppReviewDesk {...props} sheet workHeadingUnseen fill />);
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});
