@@ -33,7 +33,8 @@
 | Task | Status |
 |---|---|
 | T1 to T8, T17a, T21 | Done and committed |
-| T9, T11, T16, T20 | In progress |
+| T16 | Done and committed. T18 must pass `actorName` (from `useMe`) and `blockedWords` |
+| T9, T11, T20 | In progress |
 | All others | Not started |
 
 ## After this page

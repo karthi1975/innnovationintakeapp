@@ -10,6 +10,7 @@ import { Field, Textarea, makeStyles } from '@fluentui/react-components';
 import type { ReviewActionState, ReviewDisplayStatus } from '@intake/shared/api/review';
 import { useEffect, useId, useRef, useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
+import { text as semanticText } from '../../theme/semantic.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
 import { AppReasons } from '../reviewer/AppReasons.tsx';
@@ -33,6 +34,10 @@ export interface AppSignOffFieldProps {
    * for the reviewer to edit. It only fills the box: it never signs off or saves.
    */
   addedNote?: { seq: number; text: string } | undefined;
+  /** The signed-in person, named in the line beside the button ("by Dana Cho"). Left out of the line when absent: nothing is claimed that is not known. */
+  actorName?: string | undefined;
+  /** The page's own words for why sign-off is blocked, one line each. Absent or empty: the server's sentence is shown. */
+  blockedWords?: readonly string[] | undefined;
 }
 
 const useStyles = makeStyles({
@@ -41,10 +46,15 @@ const useStyles = makeStyles({
   small: { margin: 0, ...textStyle.small },
   form: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, alignSelf: 'stretch', alignItems: 'flex-start' },
   box: { alignSelf: 'stretch' },
+  // The button keeps its place: it is the first thing in the row and does not shrink, so the line beside it can change length freely.
+  row: { display: 'flex', alignItems: 'flex-start', columnGap: density.gap.inline, alignSelf: 'stretch' },
+  button: { flexShrink: 0 },
+  record: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0, flexGrow: 1, color: semanticText.primary },
+  ready: { margin: 0, minHeight: '1.25em', ...textStyle.small, color: semanticText.muted },
   message: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignSelf: 'stretch' },
 });
 
-export function AppSignOffField({ domainLabel, requestName, status, closed, signedOff, withdrawal, signOff, withdraw, onSignOff, onWithdraw, describeError, addedNote }: AppSignOffFieldProps) {
+export function AppSignOffField({ domainLabel, requestName, status, closed, signedOff, withdrawal, signOff, withdraw, onSignOff, onWithdraw, describeError, addedNote, actorName, blockedWords }: AppSignOffFieldProps) {
   const styles = useStyles();
   const uid = useId();
   const [comment, setComment] = useState('');
@@ -60,6 +70,16 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
     setAppliedSeq(addedNote.seq);
     setComment((prev) => (prev.trim() === '' ? addedNote.text : `${prev.replace(/\s+$/, '')}\n${addedNote.text}`));
   }
+
+  // "You can sign off now." is said once, when a block that was there ends. A page that opens ready says nothing.
+  const [wasAllowed, setWasAllowed] = useState(signOff.allowed);
+  const [unblocked, setUnblocked] = useState(false);
+  if (wasAllowed !== signOff.allowed) {
+    setWasAllowed(signOff.allowed);
+    setUnblocked(signOff.allowed);
+  }
+  const reasons = blockedWords !== undefined && blockedWords.length > 0 ? blockedWords : signOff.reasons;
+  const hasComment = comment.trim() !== '';
 
   const submit = async (): Promise<void> => {
     if (busy) return;
@@ -119,10 +139,29 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
           <Field label="Comment (optional). The submitter can read it." className={styles.box}>
             <Textarea value={comment} rows={3} resize="vertical" onChange={(_, d) => setComment(d.value)} />
           </Field>
-          <AppButton variant="primary" disabledFocusable={!signOff.allowed || busy} aria-describedby={!signOff.allowed ? `${uid}-reasons` : undefined} onClick={signOff.allowed ? () => void submit() : undefined}>
-            {`Sign off for ${domainLabel}`}
-          </AppButton>
-          {!signOff.allowed ? <AppReasons id={`${uid}-reasons`} reasons={signOff.reasons} fold={5} lead="Sign-off is blocked:" /> : null}
+          <div className={styles.row}>
+            <AppButton className={styles.button} variant="primary" disabledFocusable={!signOff.allowed || busy} aria-describedby={`${uid}-record`} onClick={signOff.allowed ? () => void submit() : undefined}>
+              {`Sign off for ${domainLabel}`}
+            </AppButton>
+            <div className={styles.record}>
+              <div id={`${uid}-record`}>
+                {signOff.allowed ? (
+                  <>
+                    <p className={styles.line}>
+                      <strong>You are recording: </strong>
+                      {`${requestName} signed off for ${domainLabel}${actorName ? `, by ${actorName}` : ''}, today.`}
+                    </p>
+                    {hasComment ? <p className={styles.line}>Your comment goes with it, and the person who made the request can read it.</p> : null}
+                  </>
+                ) : (
+                  <AppReasons reasons={reasons} fold={5} lead="Sign-off is blocked:" />
+                )}
+              </div>
+              <p role="status" data-testid="can-sign" className={styles.ready}>
+                {signOff.allowed && unblocked ? 'You can sign off now.' : ''}
+              </p>
+            </div>
+          </div>
         </div>
       ) : null}
 
