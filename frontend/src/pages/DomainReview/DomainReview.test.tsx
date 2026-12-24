@@ -498,6 +498,17 @@ describe('why this domain was asked: the reason is in the open when short, folde
     expect(within(panel()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(lines);
   });
 
+  it('a review a colleague holds: "Take over from {name}", then "Taken over from {name}." and no Undo', async () => {
+    const user = userEvent.setup();
+    fake.of('security').assignee = { oid: 'colleague-oid', name: 'Rae Kim' };
+    await open();
+    expect(within(panel()).queryByRole('button', { name: /^Assign to me, / })).toBeNull();
+    await user.click(within(panel()).getByRole('button', { name: /^Take over from Rae Kim, / }));
+    await waitFor(() => expect(fake.writes()).toHaveLength(1));
+    expect(await within(panel()).findByText('Taken over from Rae Kim.')).toBeInTheDocument();
+    expect(within(panel()).queryByRole('button', { name: /Undo|Take over|Assign to me/ })).toBeNull();
+  });
+
   it('Assign to me and the flag are each one press, with nothing to open first', async () => {
     const user = userEvent.setup();
     await open();

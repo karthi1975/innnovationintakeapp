@@ -109,6 +109,8 @@ const useStyles = makeStyles({
   chevron: { gridColumn: '2 / 3', gridRow: '1 / 4', color: text.muted },
   // One line, one height (the height of its button): the note and the bars legend take turns in it, so nothing below it moves.
   line: { ...textStyle.body, color: text.primary, margin: 0, display: 'flex', alignItems: 'center', columnGap: tokens.spacingHorizontalS, minHeight: tokens.spacingVerticalXXXL },
+  // The line belongs to the first group below it: the normal gap between a line and a heading, not the gap between blocks.
+  lineGap: { marginBlockEnd: `calc(${density.gap.inline} - ${density.gap.page})` },
   legend: { ...textStyle.small, color: text.muted },
   // No bars and no note: no line. The status waits above the list, out of the flow, so a note coming moves no row.
   lineWaiting: { position: 'absolute', insetBlockStart: `calc(-1 * ${tokens.spacingVerticalXXXL})`, insetInlineStart: 0 },
@@ -134,13 +136,13 @@ export function RequestWords<R extends QueueRow>({ row, wrapTitle }: { row: R; w
  * It is a polite status, so a reader hears the note. A list with no bars has no line at rest: the status then waits, empty, in the space above the
  * list (out of the flow), and the note takes the line only while it is there.
  */
-export function QueueLine({ newItems, groups, bars = true }: Pick<QueueListProps, 'newItems'> & { groups: readonly QueueGroup[]; bars?: boolean }) {
+export function QueueLine({ newItems, groups, bars = true, gapBelow }: Pick<QueueListProps, 'newItems'> & { groups: readonly QueueGroup[]; bars?: boolean; gapBelow?: string | undefined }) {
   const styles = useStyles();
   const count = newItems?.count ?? 0;
   const hasNote = Boolean(newItems && (newItems.changed || count > 0));
   const hasBars = bars && groups.some((g) => g.rows.some((r) => r.domains && r.domains.length > 0));
   return (
-    <div role="status" className={mergeClasses(styles.line, !hasNote && !hasBars && styles.lineWaiting, !hasNote && styles.legend)}>
+    <div role="status" className={mergeClasses(styles.line, gapBelow ?? styles.lineGap, !hasNote && !hasBars && styles.lineWaiting, !hasNote && styles.legend)}>
       {newItems && hasNote ? (
         <>
           <span>{newItems.changed ? 'The list has changed.' : `${count} new.`}</span>{' '}

@@ -30,6 +30,8 @@ const useStyles = makeStyles({
   // Focus is put here by the page (after "Show it"), not by a key: no ring.
   noRing: { outlineStyle: 'none' },
   groupCell: { paddingTop: density.gap.page, paddingBottom: density.gap.tight, paddingInline: density.pad.rowH, textAlign: 'left', fontWeight: tokens.fontWeightRegular },
+  // The first group sits right under the line above the list: the space between groups is for the groups after it.
+  firstGroup: { paddingTop: 0 },
   heading: { ...textStyle.heading, margin: 0, color: text.primary },
   none: { ...textStyle.body, color: text.muted, margin: 0, paddingTop: density.gap.tight },
   row: {
@@ -39,18 +41,24 @@ const useStyles = makeStyles({
   },
   selected: { backgroundColor: tokens.colorNeutralBackground1Selected, boxShadow: `inset ${tokens.strokeWidthThickest} 0 0 ${brand.red}` },
   what: { textAlign: 'left', fontWeight: tokens.fontWeightRegular, paddingBlock: density.pad.rowV, paddingInline: density.pad.rowH },
+  // The ring is drawn inside the link's own box, in padding made for it, so it never touches the line of words under the title.
   link: {
     display: 'block',
+    paddingBlock: tokens.spacingVerticalXS,
+    paddingInline: tokens.spacingHorizontalXS,
+    marginInline: `calc(-1 * ${tokens.spacingHorizontalXS})`,
     color: action.quiet,
     textDecorationLine: 'none',
     ':hover': { textDecorationLine: 'underline' },
-    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
+    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: `calc(-1 * ${tokens.strokeWidthThicker})` },
   },
   why: { ...textStyle.small, color: text.muted, display: 'block' },
   // The bars are one picture that scales down inside its cell, so the cell needs a width of its own (`term` is 160 px: 10 parts at full size).
   bars: { paddingInline: density.pad.rowH, whiteSpace: 'nowrap', minWidth: density.width.term, textAlign: 'right' },
   pages: { paddingBlock: density.gap.inline, paddingInline: density.pad.rowH },
   stack: { position: 'relative', display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
+  // The line above the list belongs to the first group: the normal gap between a line and a heading, not the gap between sections.
+  lineGap: { marginBlockEnd: `calc(${density.gap.inline} - ${density.gap.section})` },
   empty: { ...textStyle.body, color: text.muted, margin: 0 },
 });
 
@@ -78,13 +86,13 @@ function Row<R extends QueueRow>({ row, selected, props }: { row: R; selected: b
   return <Fragment>{props.wrapRow ? props.wrapRow(tr, row) : tr}</Fragment>;
 }
 
-function BoardGroup<R extends QueueRow>({ group, props }: { group: QueueGroup<R>; props: AppQueueBoardProps<R> }) {
+function BoardGroup<R extends QueueRow>({ group, props, first }: { group: QueueGroup<R>; props: AppQueueBoardProps<R>; first: boolean }) {
   const styles = useStyles();
   const page = usePage(group.rows.length);
   return (
     <tbody>
       <tr>
-        <th colSpan={2} scope="colgroup" className={styles.groupCell}>
+        <th colSpan={2} scope="colgroup" className={mergeClasses(styles.groupCell, first && styles.firstGroup)}>
           <h2 className={mergeClasses(styles.heading, styles.noRing, group.titleUnseen && styles.hidden)} tabIndex={-1} data-list-heading="">
             <GroupTitle title={group.title} count={group.rows.length} />
           </h2>
@@ -128,7 +136,7 @@ export function AppQueueBoard<R extends QueueRow>(props: AppQueueBoardProps<R>) 
   }
   return (
     <div className={styles.stack}>
-      <QueueLine newItems={props.newItems} groups={props.groups} bars={props.barsNote !== false} />
+      <QueueLine newItems={props.newItems} groups={props.groups} bars={props.barsNote !== false} gapBelow={styles.lineGap} />
       <table ref={table} className={styles.table} onKeyDown={onKeyDown}>
         <caption className={styles.hidden}>Requests. Up and Down move between them, Enter opens one.</caption>
         <thead className={styles.hidden}>
@@ -137,8 +145,8 @@ export function AppQueueBoard<R extends QueueRow>(props: AppQueueBoardProps<R>) 
             <th scope="col">Progress</th>
           </tr>
         </thead>
-        {props.groups.map((g) => (
-          <BoardGroup key={g.key} group={g} props={props} />
+        {props.groups.map((g, at) => (
+          <BoardGroup key={g.key} group={g} props={props} first={at === 0} />
         ))}
       </table>
       <TruncatedNote truncated={props.truncated} />

@@ -134,6 +134,9 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   const doors = useDoorsOverview(id);
   // Text kept from the AI brief with "Add to my sign-off note"; the sign-off box appends it. Nothing is signed or saved by it.
   const [addedNote, setAddedNote] = useState<{ seq: number; text: string } | undefined>();
+  // A review a colleague holds can be taken over, and cannot be given back: no Undo is offered.
+  const [tookFrom, setTookFrom] = useState<string | null>(null);
+  const takeWords = detail.assignee && !detail.assignedToMe ? `Take over from ${detail.assignee.name}` : 'Assign to me';
   const requestName = detail.reference ?? (detail.title || 'this request');
   usePageTitle({ request: detail.reference, page: `${detail.domainLabel} review` });
   const backToDomains = useBackToList(id, '/domains', reviewScope(domain));
@@ -287,20 +290,23 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
                       {signedOff && !detail.assignee ? null : (
                         <div className={styles.people}>
                           {/* The first save or the sign-off takes an unassigned review (D-77), so the line says who has it as soon as that happens. */}
-                          <Text role="status">{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Not assigned.'}</Text>
+                          <Text role="status">{tookFrom && detail.assignedToMe ? `Taken over from ${tookFrom}.` : detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Not assigned.'}</Text>
                           {detail.assignedToMe || signedOff ? null : (
                             <AppButton
                               className={styles.pullNarrow}
                               variant="ghost"
-                              aria-label={`Assign to me, ${requestName}`}
+                              aria-label={`${takeWords}, ${requestName}`}
                               disabledFocusable={!detail.actions.assignToMe.allowed || act.assign.isPending}
                               onClick={
                                 detail.actions.assignToMe.allowed && me.data
-                                  ? () => act.assign.mutate({ oid: me.data.oid, expectedVersion: detail.version }, { onError: (e) => void describeError(e) })
+                                  ? () => {
+                                      const from = detail.assignee && !detail.assignedToMe ? detail.assignee.name : null;
+                                      act.assign.mutate({ oid: me.data.oid, expectedVersion: detail.version }, { onSuccess: () => setTookFrom(from), onError: (e) => void describeError(e) });
+                                    }
                                   : undefined
                               }
                             >
-                              Assign to me
+                              {takeWords}
                             </AppButton>
                           )}
                           <AppFlagMisrouted
