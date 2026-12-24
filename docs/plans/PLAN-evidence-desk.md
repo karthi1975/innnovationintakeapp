@@ -39,7 +39,10 @@
 |---|---|
 | T1 to T8, T17a, T21 | Done and committed |
 | T16 | Done and committed. T18 must pass `actorName` (from `useMe`) and `blockedWords` |
-| T9, T11, T20 | In progress |
+| T20 | Done and committed |
+| T9, T14, T15 | Done and reviewed. Committed right after T11, whose `mediaQuery.desk` they need |
+| T10, T11, T12, T22 | In progress |
+| T5b (new, after T12) | `AppAiDraft` takes an optional label and an optional quote, so `AppAiAddedNote` uses it instead of its own copy of the dotted box |
 | All others | Not started |
 
 ## After this page
