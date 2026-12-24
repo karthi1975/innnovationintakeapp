@@ -12,7 +12,7 @@
  * HCI: Perceptibility (stage, owner, save status, privacy), Constraints (a blocked step says why), Tolerance
  * (undo, a reason for every consequential step), Learned helplessness (a stale request says so and offers Reload).
  */
-import { Text, makeStyles } from '@fluentui/react-components';
+import { makeStyles } from '@fluentui/react-components';
 import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
 import type { CarriedItem, WorkspaceView } from '@intake/shared/api/workspace';
 import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
@@ -27,6 +27,7 @@ import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar, AppTabs, ty
 import { DoorWork } from '../../components/doors/index.ts';
 import { AppStaffRequestExport } from '../../components/export/index.ts';
 import { AppSaveStatus } from '../../components/layout/AppSaveStatus.tsx';
+import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
 import type { FormDefinition } from '../../components/renderer/types.ts';
@@ -57,8 +58,6 @@ export interface WorkspaceLoadedProps {
 const useStyles = makeStyles({
   page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
   header: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
-  titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
-  title: { ...textStyle.pageTitle },
   line: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.section, rowGap: density.gap.tight },
   muted: { color: brand.slateGray },
   columns: {
@@ -86,7 +85,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const record = submission.submission;
   const id = record.id;
   const requestName = record.reference ?? (record.title || 'this request');
-  usePageTitle(`${requestName} ${record.title}`.trim());
+  usePageTitle({ request: record.reference, page: 'Request' });
   const actions = useWorkspaceActions(id);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [flagDialog, setFlagDialog] = useState<{ flag: MisrouteFlagView; resolution: 'keep' | 'remove' } | null>(null);
@@ -310,14 +309,15 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <AppLink to="/">Work queue</AppLink>
+        <AppPageTitle
+          title={record.title || 'Untitled idea'}
+          number={record.reference}
+          badge={<AppBadge variant="info">{view.stage.label}</AppBadge>}
+          back={{ to: '/', label: 'Work queue' }}
+          travelId={id}
+          focus={lastStep === null}
+        />
         {['domainReview', 'governance', 'decided'].includes(view.stage.id) ? <AppLink to={`/submissions/${id}/governance`}>Sign-offs and governance</AppLink> : null}
-        <div className={styles.titleRow}>
-          <Text as="h1" className={styles.title}>
-            {`${record.reference ? `${record.reference} ` : ''}${record.title || 'Untitled idea'}`}
-          </Text>
-          <AppBadge variant="info">{view.stage.label}</AppBadge>
-        </div>
         <div className={styles.line}>
           <span>
             {assignedName ? (view.assignedToMe ? 'Assigned to you' : `Assigned to ${assignedName}`) : 'Not assigned'}

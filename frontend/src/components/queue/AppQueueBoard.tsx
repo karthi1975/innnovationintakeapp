@@ -8,21 +8,20 @@
  * row. Here nothing starts a movement. New items by somebody else wait behind `newItems` ("2 new. Show them."), so no row moves under a reader.
  */
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import type { WorkItem } from '@intake/shared/api/workspace';
 import { Fragment, useRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { action, border, text } from '../../theme/semantic.ts';
 import { AppDomainBars } from '../progress/index.ts';
-import { ALL_EMPTY, GROUPS, GroupPages, GroupTitle, NewItemsNote, RequestWords, TruncatedNote, usePage, type QueueListProps } from './AppQueueBlocks.tsx';
-import { countsOf, groupsOf, waitWords } from './waitWords.ts';
+import { ALL_EMPTY, GroupPages, GroupTitle, NewItemsNote, openOnPlainClick, RequestWords, TruncatedNote, usePage, type QueueGroup, type QueueListProps, type QueueRow } from './AppQueueBlocks.tsx';
+import { countsOf } from './waitWords.ts';
 
-export interface AppQueueBoardProps extends QueueListProps {
+export interface AppQueueBoardProps<R extends QueueRow = QueueRow> extends QueueListProps<R> {
   /** The request the preview shows. */
   selectedId?: string | undefined;
   /** A link was focused, or its row was pressed. The caller reads the preview. */
-  onSelect?: ((item: WorkItem) => void) | undefined;
+  onSelect?: ((row: R) => void) | undefined;
 }
 
 const useStyles = makeStyles({
@@ -53,10 +52,11 @@ const useStyles = makeStyles({
   empty: { ...textStyle.body, color: text.muted, margin: 0 },
 });
 
-function Row({ item, selected, props }: { item: WorkItem; selected: boolean; props: AppQueueBoardProps }) {
+function Row<R extends QueueRow>({ row, selected, props }: { row: R; selected: boolean; props: AppQueueBoardProps<R> }) {
   const styles = useStyles();
-  const select = (): void => props.onSelect?.(item);
-  const row = (
+  const select = (): void => props.onSelect?.(row);
+  const href = props.hrefFor(row);
+  const tr = (
     <tr
       className={mergeClasses(styles.row, selected && styles.selected)}
       data-selected={selected || undefined}
@@ -65,23 +65,47 @@ function Row({ item, selected, props }: { item: WorkItem; selected: boolean; pro
       }}
     >
       <th scope="row" className={styles.what}>
-        <Link to={props.hrefFor(item)} className={styles.link} data-queue-link="" aria-current={selected ? 'true' : undefined} onFocus={select}>
-          <RequestWords item={item} wrapTitle={props.wrapTitle} />
+        <Link to={href} className={styles.link} data-queue-link="" aria-current={selected ? 'true' : undefined} onFocus={select} onClick={openOnPlainClick(props.open, row, href)}>
+          <RequestWords row={row} wrapTitle={props.wrapTitle} />
         </Link>
-        <span className={styles.why}>{waitWords(item, props.now)}</span>
+        <span className={styles.why}>{row.words}</span>
       </th>
-      <td className={styles.bars}>{item.domains?.length ? <AppDomainBars counts={countsOf(item.domains)} /> : null}</td>
+      <td className={styles.bars}>{row.domains?.length ? <AppDomainBars counts={countsOf(row.domains)} /> : null}</td>
     </tr>
   );
-  return <Fragment>{props.wrapRow ? props.wrapRow(row, item) : row}</Fragment>;
+  return <Fragment>{props.wrapRow ? props.wrapRow(tr, row) : tr}</Fragment>;
 }
 
-export function AppQueueBoard(props: AppQueueBoardProps) {
+function BoardGroup<R extends QueueRow>({ group, props }: { group: QueueGroup<R>; props: AppQueueBoardProps<R> }) {
+  const styles = useStyles();
+  const page = usePage(group.rows.length);
+  return (
+    <tbody>
+      <tr>
+        <th colSpan={2} scope="colgroup" className={styles.groupCell}>
+          <h2 className={mergeClasses(styles.heading, group.titleUnseen && styles.hidden)}>
+            <GroupTitle title={group.title} count={group.rows.length} />
+          </h2>
+          {group.rows.length === 0 ? <p className={styles.none}>{group.none}</p> : null}
+        </th>
+      </tr>
+      {group.rows.slice(page.start, page.end).map((row) => (
+        <Row key={row.id} row={row} selected={row.id === props.selectedId} props={props} />
+      ))}
+      {page.paged ? (
+        <tr>
+          <td colSpan={2} className={styles.pages}>
+            <GroupPages label={`${group.title} pages`} page={page} total={group.rows.length} />
+          </td>
+        </tr>
+      ) : null}
+    </tbody>
+  );
+}
+
+export function AppQueueBoard<R extends QueueRow>(props: AppQueueBoardProps<R>) {
   const styles = useStyles();
   const table = useRef<HTMLTableElement>(null);
-  const groups = groupsOf(props.items);
-  const pages = [usePage(groups.needsYou.length), usePage(groups.waiting.length)] as const;
-  const lists = [groups.needsYou, groups.waiting] as const;
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -92,11 +116,11 @@ export function AppQueueBoard(props: AppQueueBoardProps) {
     links[Math.min(links.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus();
   };
 
-  if (props.items.length === 0) {
+  if (props.groups.every((g) => g.rows.length === 0)) {
     return (
       <div className={styles.stack}>
         <NewItemsNote newItems={props.newItems} />
-        <p className={styles.empty}>{ALL_EMPTY}</p>
+        <p className={styles.empty}>{props.emptyText ?? ALL_EMPTY}</p>
       </div>
     );
   }
@@ -111,32 +135,9 @@ export function AppQueueBoard(props: AppQueueBoardProps) {
             <th scope="col">Progress</th>
           </tr>
         </thead>
-        {GROUPS.map((group, g) => {
-          const items = lists[g] as WorkItem[];
-          const page = pages[g] as ReturnType<typeof usePage>;
-          return (
-            <tbody key={group.key}>
-              <tr>
-                <th colSpan={2} scope="colgroup" className={styles.groupCell}>
-                  <h2 className={styles.heading}>
-                    <GroupTitle title={group.title} count={items.length} />
-                  </h2>
-                  {items.length === 0 ? <p className={styles.none}>{group.none}</p> : null}
-                </th>
-              </tr>
-              {items.slice(page.start, page.end).map((item) => (
-                <Row key={item.id} item={item} selected={item.id === props.selectedId} props={props} />
-              ))}
-              {page.paged ? (
-                <tr>
-                  <td colSpan={2} className={styles.pages}>
-                    <GroupPages label={`${group.title} pages`} page={page} total={items.length} />
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          );
-        })}
+        {props.groups.map((g) => (
+          <BoardGroup key={g.key} group={g} props={props} />
+        ))}
       </table>
       <TruncatedNote truncated={props.truncated} />
     </div>

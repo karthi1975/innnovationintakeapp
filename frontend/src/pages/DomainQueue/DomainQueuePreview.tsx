@@ -6,6 +6,7 @@
  */
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { DomainQueueItem } from '@intake/shared/api/review';
+import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AppButton } from '../../components/common/AppButton.tsx';
 import { AppDoneNote } from '../../components/common/AppDoneNote.tsx';
@@ -64,7 +65,13 @@ function useWhatItIsFor(item: DomainQueueItem): { label: string; text: string }[
     .slice(0, 2);
 }
 
-export function DomainQueuePreview({ item }: { item: DomainQueueItem }) {
+export interface DomainQueuePreviewProps {
+  item: DomainQueueItem;
+  /** Moment 1: receives the element that holds the title's words, returns it wrapped. Starts no movement. */
+  wrapTitle?: ((title: ReactElement<{ className?: string | undefined }>) => ReactNode) | undefined;
+}
+
+export function DomainQueuePreview({ item, wrapTitle }: DomainQueuePreviewProps) {
   const styles = useStyles();
   const facts = useWhatItIsFor(item);
   const asked = item.ageDays <= 0 ? 'asked today' : `asked ${sinceWords(item.ageDays)} ago`;
@@ -73,7 +80,7 @@ export function DomainQueuePreview({ item }: { item: DomainQueueItem }) {
       <div className={styles.stack}>
         <h3 className={styles.title}>
           {item.reference ? <span className={styles.number}>{item.reference} </span> : null}
-          {item.title || 'Untitled idea'}
+          {wrapTitle ? wrapTitle(<span>{item.title || 'Untitled idea'}</span>) : (item.title || 'Untitled idea')}
         </h3>
         <p className={styles.small}>{`${item.submitterName}, ${asked}`}</p>
       </div>
@@ -98,14 +105,28 @@ export interface DomainQueueDockProps {
   done?: { text: string; undo?: { label: string; onUndo: () => void } | undefined } | undefined;
   busy: boolean;
   onAssign: () => void;
+  /** A plain press on "Open the review" goes here (so the title can travel) instead of following the link; a press with a modifier key still follows it. */
+  onOpen?: ((href: string) => void) | undefined;
 }
 
-export function DomainQueueDock({ item, done, busy, onAssign }: DomainQueueDockProps) {
+export function DomainQueueDock({ item, done, busy, onAssign, onOpen }: DomainQueueDockProps) {
   const styles = useStyles();
   const finished = item.reviewStatus === 'signedOff';
   return (
     <div className={styles.dock}>
-      <Link to={reviewHref(item)} className={styles.open}>
+      <Link
+        to={reviewHref(item)}
+        className={styles.open}
+        onClick={
+          onOpen
+            ? (e: MouseEvent<HTMLAnchorElement>) => {
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                onOpen(reviewHref(item));
+              }
+            : undefined
+        }
+      >
         {finished ? 'Read the review' : 'Open the review'}
       </Link>
       {done ? (

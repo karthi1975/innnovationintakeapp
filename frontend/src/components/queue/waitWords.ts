@@ -1,7 +1,7 @@
 // The words of the work list, worked out from the data alone (ARCH-all-screens Screens 1). Pure: nothing is read here.
 // A row never says "late": no time limit was agreed, so a wait is said with its length and nothing more.
 import type { DomainState, WorkItem } from '@intake/shared/api/workspace';
-import type { DomainCounts } from '../progress/index.ts';
+import type { DomainCounts, StateName } from '../progress/index.ts';
 
 const DAY = 864e5;
 
@@ -51,7 +51,7 @@ export function waitWords(item: WorkItem, now: Date = new Date()): string {
 }
 
 /** The counts the bars draw. */
-export function countsOf(domains: readonly DomainState[] | undefined): DomainCounts {
+export function countsOf(domains: readonly { state: StateName }[] | undefined): DomainCounts {
   const counts: DomainCounts = { signedOff: 0, working: 0, waiting: 0, again: 0 };
   for (const d of domains ?? []) counts[d.state] += 1;
   return counts;
@@ -64,3 +64,23 @@ export function groupsOf(items: readonly WorkItem[]): { needsYou: WorkItem[]; wa
 
 /** One page of a group is 25 rows (D-52). */
 export const GROUP_PAGE = 25;
+
+/** A work item as a row of the list: the words under its title are worked out here, from the data alone. */
+export interface WorkRow {
+  id: string;
+  title: string;
+  reference?: string | undefined;
+  domains?: readonly DomainState[] | undefined;
+  words: string;
+  item: WorkItem;
+}
+
+/** The two groups of the coordinator's work list, ready for `AppQueueBoard` and `AppQueueBlocks`. */
+export function workGroups(items: readonly WorkItem[], now: Date = new Date()): { key: string; title: string; none: string; rows: WorkRow[] }[] {
+  const row = (item: WorkItem): WorkRow => ({ id: item.id, title: item.title, reference: item.reference, domains: item.domains, words: waitWords(item, now), item });
+  const groups = groupsOf(items);
+  return [
+    { key: 'needsYou', title: 'Needs you', none: 'Nothing needs you right now.', rows: groups.needsYou.map(row) },
+    { key: 'waiting', title: 'Waiting on others', none: 'Nobody else is holding a request.', rows: groups.waiting.map(row) },
+  ];
+}

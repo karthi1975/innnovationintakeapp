@@ -22,7 +22,9 @@ import type { SignOffState } from '../../components/ai/summary/AppInsights.tsx';
 import { AppBadge, AppButton, AppLink, AppMessageBar, AppRadioGroup } from '../../components/common/index.ts';
 import { AppDateField, fromIso, toIso } from '../../components/fields/AppDateField.tsx';
 import { fieldEntry } from '../../components/fields/registry.ts';
+import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { ListedTitle } from '../Workspace/ListedTitle.tsx';
 import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
 import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
 import { AppReasons } from '../../components/reviewer/AppReasons.tsx';
@@ -37,8 +39,6 @@ import { density, textStyle } from '../../theme/density.ts';
 
 const useStyles = makeStyles({
   page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
-  titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
-  title: { ...textStyle.pageTitle },
   text: { margin: 0, overflowWrap: 'anywhere' },
   form: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, alignItems: 'flex-start' },
   field: { alignSelf: 'stretch' },
@@ -74,7 +74,13 @@ function GovernanceFor({ id }: { id: string }) {
   );
   if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : failedPage(reads.read);
   if (reads.state === 'failed') return failedPage(reads.read);
-  if (reads.state === 'loading') return <Spinner label="Loading governance…" labelPosition="after" />;
+  if (reads.state === 'loading')
+    return (
+      <>
+        <ListedTitle id={id} page="Governance" back={{ to: `/submissions/${id}/workspace`, label: 'Request' }} />
+        <Spinner label="Loading governance…" labelPosition="after" />
+      </>
+    );
   if (!staffData || !definition.data) return <NotAvailable />;
   // The same elements on every render, so a failed re-read adds the notice without rebuilding the page (what is typed stays).
   return (
@@ -98,7 +104,7 @@ function Loaded({ id, data, definition, peers }: Loaded) {
   const sub = data.submission;
   const act = useGovernanceActions(id);
   const requestName = sub.reference ?? (sub.title || 'this request');
-  usePageTitle(`Governance: ${requestName}`);
+  usePageTitle({ request: sub.reference, page: 'Governance' });
   const stage = definition.workflow.stages.find((s) => s.id === sub.stage);
   const questions = new Map(definition.questions.map((q) => [q.id, q] as const));
   const view = definition.views.find((v) => v.questionIds.includes(GOVERNANCE_DECISION_QUESTION_ID));
@@ -219,12 +225,16 @@ function Loaded({ id, data, definition, peers }: Loaded) {
 
   return (
     <div className={styles.page}>
-      <AppLink to={`/submissions/${id}/workspace`}>‹ Back to the request</AppLink>
-      <div className={styles.titleRow}>
-        <Text as="h1" className={styles.title}>{`Governance: ${requestName}`}</Text>
-        <AppBadge variant={recorded ? 'success' : 'info'}>{stageWord}</AppBadge>
-      </div>
-      <Text>{sub.title || 'Untitled idea'}</Text>
+      <AppPageTitle
+        title={sub.title || 'Untitled idea'}
+        number={sub.reference}
+        line="Governance"
+        badge={<AppBadge variant={recorded ? 'success' : 'info'}>{stageWord}</AppBadge>}
+        back={{ to: `/submissions/${id}/workspace`, label: 'Request' }}
+        travelId={id}
+        focus
+        stay={false}
+      />
 
       <div role="status" aria-live="polite">
         {done ? (

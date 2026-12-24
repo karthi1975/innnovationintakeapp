@@ -8,43 +8,75 @@
  */
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { ChevronRight20Regular } from '@fluentui/react-icons';
-import type { WorkItem } from '@intake/shared/api/workspace';
-import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { brand } from '../../theme/colors.ts';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { action, border, text } from '../../theme/semantic.ts';
 import { AppButton, AppPagination } from '../common/index.ts';
 import { AppDomainBars } from '../progress/index.ts';
-import { countsOf, groupsOf, GROUP_PAGE, waitWords } from './waitWords.ts';
+import { countsOf, GROUP_PAGE } from './waitWords.ts';
 
-export interface QueueListProps {
-  /** Every item the server gave, in its order (oldest wait first). Grouped here. */
-  items: readonly WorkItem[];
-  /** Where a request opens. */
-  hrefFor: (item: WorkItem) => string;
+/**
+ * One row of a list, whatever the list is: the request's number and title, the domains for the bars, and the line under the title.
+ * The caller works out `words` ("Waiting for Security and 2 others, 5 days"); this part draws what it is given.
+ */
+export interface QueueRow {
+  id: string;
+  title: string;
+  reference?: string | undefined;
+  /** For the bars. Only the state of each is read. */
+  domains?: readonly { state: 'signedOff' | 'working' | 'waiting' | 'again' }[] | undefined;
+  words: string;
+}
+
+/** One group of rows: "Needs you", "Waiting on others". `none` is said when it is empty. */
+export interface QueueGroup<R extends QueueRow = QueueRow> {
+  key: string;
+  title: string;
+  none: string;
+  /** Hide the heading from sight; it stays the list's name for a screen reader. For a group a page already names (a fold). */
+  titleUnseen?: boolean | undefined;
+  rows: readonly R[];
+}
+
+export interface QueueListProps<R extends QueueRow = QueueRow> {
+  /** The groups, in the order shown. Each is in the order the server gave (oldest first). */
+  groups: readonly QueueGroup<R>[];
+  /** Where a row opens. */
+  hrefFor: (row: R) => string;
+  /** Said when every group is empty. */
+  emptyText?: string | undefined;
   /** "Showing the 200 oldest." The server cut the list. */
   truncated?: boolean | undefined;
   /** Items by somebody else that arrived while the list is open. They wait behind "2 new. Show them." and no row moves. */
   newItems?: { count: number; onShow: () => void; /** A request on screen changed group or reason, or left the list. Says "The list has changed." whether or not there are new ones. */ changed?: boolean | undefined } | undefined;
   /** Moment 1: receives the element that holds the title, returns it wrapped. Starts no movement. */
-  wrapTitle?: ((title: ReactElement, item: WorkItem) => ReactNode) | undefined;
+  wrapTitle?: ((title: ReactElement<{ className?: string | undefined }>, row: R) => ReactNode) | undefined;
   /** Moment 2: receives the row, returns it wrapped. Starts no movement. */
-  wrapRow?: ((row: ReactElement, item: WorkItem) => ReactNode) | undefined;
-  /** For the days a request has waited. Default: now. */
-  now?: Date | undefined;
+  wrapRow?: ((row: ReactElement<Record<string, unknown>>, item: R) => ReactNode) | undefined;
+  /**
+   * A plain press on a row's link goes here instead of following the link (so the caller can start the travelling title). A press with a
+   * modifier key, or a middle click, still follows the link. Absent: the link is followed.
+   */
+  open?: ((row: R, href: string) => void) | undefined;
 }
 
-export const GROUPS = [
-  { key: 'needsYou', title: 'Needs you', none: 'Nothing needs you right now.' },
-  { key: 'waiting', title: 'Waiting on others', none: 'Nobody else is holding a request.' },
-] as const;
-export type GroupKey = (typeof GROUPS)[number]['key'];
+/** The click handler for a row's link: plain presses go to `open`, the rest to the browser. */
+export function openOnPlainClick<R extends QueueRow>(open: QueueListProps<R>['open'], row: R, href: string): ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined {
+  if (!open) return undefined;
+  return (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    open(row, href);
+  };
+}
 
 export const ALL_EMPTY = 'Nothing is waiting. New requests that need you appear here.';
 
 const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.page },
+  unseen: visuallyHidden,
   heading: { ...textStyle.heading, display: 'flex', alignItems: 'baseline', columnGap: density.gap.inline, color: text.primary },
   count: { ...textStyle.body, color: text.muted, fontWeight: tokens.fontWeightRegular },
   none: { ...textStyle.body, color: text.muted, margin: 0, paddingTop: density.gap.tight },
@@ -75,14 +107,14 @@ const useStyles = makeStyles({
 });
 
 /** The number, a real space, and the title: the link's visible words, and so the start of its spoken name. */
-export function RequestWords({ item, wrapTitle }: { item: WorkItem; wrapTitle?: QueueListProps['wrapTitle'] }) {
+export function RequestWords<R extends QueueRow>({ row, wrapTitle }: { row: R; wrapTitle?: QueueListProps<R>['wrapTitle'] }) {
   const styles = useStyles();
-  const title = <span className={styles.title}>{item.title}</span>;
+  const title = <span className={styles.title}>{row.title}</span>;
   return (
     <>
-      {item.reference ? <span className={mergeClasses(styles.title, styles.number)}>{item.reference}</span> : null}
-      {item.reference ? ' ' : null}
-      {wrapTitle ? wrapTitle(title, item) : title}
+      {row.reference ? <span className={mergeClasses(styles.title, styles.number)}>{row.reference}</span> : null}
+      {row.reference ? ' ' : null}
+      {wrapTitle ? wrapTitle(title, row) : title}
     </>
   );
 }
@@ -142,18 +174,17 @@ export function GroupPages({ label, page, total }: { label: string; page: Return
   );
 }
 
-function Block({ item, href, wrapTitle, now }: { item: WorkItem; href: string; wrapTitle: QueueListProps['wrapTitle']; now: Date | undefined }) {
+function Block<R extends QueueRow>({ row, href, props }: { row: R; href: string; props: QueueListProps<R> }) {
   const styles = useStyles();
-  const counts = countsOf(item.domains);
   return (
-    <Link to={href} className={styles.block}>
+    <Link to={href} className={styles.block} onClick={openOnPlainClick(props.open, row, href)}>
       <span>
-        <RequestWords item={item} wrapTitle={wrapTitle} />
+        <RequestWords row={row} wrapTitle={props.wrapTitle} />
       </span>
-      <span className={styles.why}>{waitWords(item, now)}</span>
-      {item.domains?.length ? (
+      <span className={styles.why}>{row.words}</span>
+      {row.domains?.length ? (
         <span className={styles.bars}>
-          <AppDomainBars counts={counts} />
+          <AppDomainBars counts={countsOf(row.domains)} />
         </span>
       ) : null}
       <ChevronRight20Regular className={styles.chevron} aria-hidden />
@@ -161,49 +192,44 @@ function Block({ item, href, wrapTitle, now }: { item: WorkItem; href: string; w
   );
 }
 
-function BlockGroup({ group, items, page, props }: { group: (typeof GROUPS)[number]; items: WorkItem[]; page: ReturnType<typeof usePage>; props: QueueListProps }) {
+function BlockGroup<R extends QueueRow>({ group, props }: { group: QueueGroup<R>; props: QueueListProps<R> }) {
   const styles = useStyles();
-  const shown = items.slice(page.start, page.end);
+  const page = usePage(group.rows.length);
+  const shown = group.rows.slice(page.start, page.end);
   return (
     <section aria-label={group.title}>
-      <h2 className={styles.heading}>
-        <GroupTitle title={group.title} count={items.length} />
+      <h2 className={mergeClasses(styles.heading, group.titleUnseen && styles.unseen)}>
+        <GroupTitle title={group.title} count={group.rows.length} />
       </h2>
-      {items.length === 0 ? (
+      {group.rows.length === 0 ? (
         <p className={styles.none}>{group.none}</p>
       ) : (
         <ul className={styles.list}>
-          {shown.map((item) => {
+          {shown.map((row) => {
             const li = (
               <li>
-                <Block item={item} href={props.hrefFor(item)} wrapTitle={props.wrapTitle} now={props.now} />
+                <Block row={row} href={props.hrefFor(row)} props={props} />
               </li>
             );
-            return <Fragment key={item.id}>{props.wrapRow ? props.wrapRow(li, item) : li}</Fragment>;
+            return <Fragment key={row.id}>{props.wrapRow ? props.wrapRow(li, row) : li}</Fragment>;
           })}
         </ul>
       )}
-      <GroupPages label={`${group.title} pages`} page={page} total={items.length} />
+      <GroupPages label={`${group.title} pages`} page={page} total={group.rows.length} />
     </section>
   );
 }
 
-export function AppQueueBlocks(props: QueueListProps) {
+export function AppQueueBlocks<R extends QueueRow>(props: QueueListProps<R>) {
   const styles = useStyles();
-  const groups = groupsOf(props.items);
-  const needsPage = usePage(groups.needsYou.length);
-  const waitingPage = usePage(groups.waiting.length);
-  const none = props.items.length === 0;
+  const none = props.groups.every((g) => g.rows.length === 0);
   return (
     <div className={styles.stack}>
       <NewItemsNote newItems={props.newItems} />
       {none ? (
-        <p className={styles.none}>{ALL_EMPTY}</p>
+        <p className={styles.none}>{props.emptyText ?? ALL_EMPTY}</p>
       ) : (
-        <>
-          <BlockGroup group={GROUPS[0]} items={groups.needsYou} page={needsPage} props={props} />
-          <BlockGroup group={GROUPS[1]} items={groups.waiting} page={waitingPage} props={props} />
-        </>
+        props.groups.map((g) => <BlockGroup key={g.key} group={g} props={props} />)
       )}
       <TruncatedNote truncated={props.truncated} />
     </div>

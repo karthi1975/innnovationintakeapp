@@ -1,13 +1,15 @@
 import type { DomainState, WorkItem } from '@intake/shared/api/workspace';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { AppQueueBlocks } from './AppQueueBlocks.tsx';
 import { AppQueueBoard } from './AppQueueBoard.tsx';
-import { countsOf, groupsOf, waitWords, whyWords } from './waitWords.ts';
+import type { QueueGroup, QueueRow } from './AppQueueBlocks.tsx';
+import { rulesFor } from '../../test/cssOf.ts';
+import { countsOf, groupsOf, waitWords, whyWords, workGroups, type WorkRow } from './waitWords.ts';
 
 const NOW = new Date('2026-12-23T12:00:00.000Z');
 const daysAgo = (n: number): string => new Date(NOW.getTime() - n * 864e5).toISOString();
@@ -96,10 +98,16 @@ describe('countsOf and groupsOf', () => {
   });
 });
 
-const board = (props: Partial<React.ComponentProps<typeof AppQueueBoard>> = {}) =>
-  renderWithProviders(<main><AppQueueBoard items={ITEMS} hrefFor={href} now={NOW} {...props} /></main>);
-const blocks = (props: Partial<React.ComponentProps<typeof AppQueueBlocks>> = {}) =>
-  renderWithProviders(<main><AppQueueBlocks items={ITEMS} hrefFor={href} now={NOW} {...props} /></main>);
+type Extra = { items?: WorkItem[]; wrapRow?: (row: ReactElement<Record<string, unknown>>, r: WorkRow) => ReactNode; wrapTitle?: (title: ReactElement<{ className?: string | undefined }>, r: WorkRow) => ReactNode; truncated?: boolean; newItems?: React.ComponentProps<typeof AppQueueBlocks>['newItems']; selectedId?: string; onSelect?: (r: WorkRow) => void; open?: (r: WorkRow, href: string) => void };
+const hrefOf = (r: WorkRow): string => href(r.item);
+const board = ({ items = ITEMS, ...props }: Extra = {}) =>
+  renderWithProviders(<main><AppQueueBoard groups={workGroups(items, NOW)} hrefFor={hrefOf} {...props} /></main>);
+const blocks = ({ items = ITEMS, ...props }: Extra = {}) => {
+  const { selectedId, onSelect, ...own } = props;
+  void selectedId;
+  void onSelect;
+  return renderWithProviders(<main><AppQueueBlocks groups={workGroups(items, NOW)} hrefFor={hrefOf} {...own} /></main>);
+};
 
 describe.each([
   ['AppQueueBoard', board],
@@ -180,13 +188,26 @@ describe.each([
   });
 
   it('hands the row and the title to the wrappers for motion, and starts no movement itself', () => {
-    const wrapRow = vi.fn((row: ReactNode, i: WorkItem) => <Fragment key={i.id}>{row}</Fragment>);
-    const wrapTitle = vi.fn((title: ReactNode, i: WorkItem) => <span data-testid={`t-${i.id}`}>{title}</span>);
+    const wrapRow = vi.fn((row: ReactNode, i: WorkRow) => <Fragment key={i.id}>{row}</Fragment>);
+    const wrapTitle = vi.fn((title: ReactNode, i: WorkRow) => <span data-testid={`t-${i.id}`}>{title}</span>);
     const { container } = draw({ wrapRow, wrapTitle });
     expect(wrapRow).toHaveBeenCalledTimes(3);
-    expect(wrapTitle.mock.calls.map((c) => (c[1] as WorkItem).id).sort()).toEqual(['1', '2', '3']);
+    expect(wrapTitle.mock.calls.map((c) => (c[1] as WorkRow).id).sort()).toEqual(['1', '2', '3']);
     expect(within(screen.getByTestId('t-1')).getByText('Request number 1')).toBeInTheDocument();
     expect(container.querySelector('[style*="view-transition"]')).toBeNull();
+  });
+
+  it('a plain press goes to `open` instead of the link, and a press with a modifier key does not', async () => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    draw({ open });
+    await user.click(screen.getByRole('link', { name: /^ITR-2026-0001 / }));
+    expect(open).toHaveBeenCalledTimes(1);
+    expect((open.mock.calls[0] as [WorkRow, string])[1]).toBe('/submissions/1/workspace');
+    await user.keyboard('{Control>}');
+    await user.click(screen.getByRole('link', { name: /^ITR-2026-0002 / }));
+    await user.keyboard('{/Control}');
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it('shows 25 of a group at a time, with Previous and Next', async () => {
@@ -260,5 +281,41 @@ describe('AppQueueBlocks: a narrow screen', () => {
     blocks();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.getAllByRole('listitem').length).toBe(3);
+  });
+});
+
+describe('a list of plain rows: not only the work list', () => {
+  const rows: QueueRow[] = [
+    { id: 'a', title: 'Visitor badge printers', reference: 'ITR-2026-0009', words: 'Asked 3 days ago', domains: [{ state: 'waiting' }] },
+    { id: 'b', title: 'Survey licences', words: 'Asked today' },
+  ];
+  const groups = [{ key: 'needs', title: 'Needs you', none: 'Nothing needs you right now.', rows }];
+  const props = { groups, hrefFor: (r: QueueRow) => `/review/${r.id}` };
+
+  it.each([
+    ['AppQueueBoard', () => renderWithProviders(<main><AppQueueBoard {...props} /></main>)],
+    ['AppQueueBlocks', () => renderWithProviders(<main><AppQueueBlocks {...props} /></main>)],
+  ] as const)('%s draws one group, the words it is given, and the bars of the states it is given', async (_n, draw) => {
+    const { container } = draw();
+    expect(screen.getByRole('link', { name: /^ITR-2026-0009 Visitor badge printers/ })).toHaveAttribute('href', '/review/a');
+    expect(screen.getByRole('link', { name: /^Survey licences/ })).toBeInTheDocument();
+    expect(screen.getByText('Asked 3 days ago')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '1 IT domain: 1 waiting' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Needs you 2']);
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+
+  it('says its own words when every group is empty', () => {
+    renderWithProviders(<main><AppQueueBlocks groups={[{ ...groups[0]!, rows: [] }]} hrefFor={props.hrefFor} emptyText="Nothing needs Security." /></main>);
+    expect(screen.getByText('Nothing needs Security.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['AppQueueBoard', (g: QueueGroup[]) => renderWithProviders(<main><AppQueueBoard groups={g} hrefFor={props.hrefFor} /></main>)],
+    ['AppQueueBlocks', (g: QueueGroup[]) => renderWithProviders(<main><AppQueueBlocks groups={g} hrefFor={props.hrefFor} /></main>)],
+  ] as const)('%s: a group with titleUnseen keeps its heading for a screen reader but takes no room on screen', (_n, draw) => {
+    draw([{ ...groups[0]!, titleUnseen: true }]);
+    const unseen = screen.getByRole('heading', { level: 2, name: 'Needs you 2' });
+    expect(rulesFor(unseen).some((r) => /clip/.test(r.css))).toBe(true);
   });
 });

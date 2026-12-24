@@ -40,14 +40,14 @@ describe('the domain queue: the page', () => {
   it('holds waiting and needs another look under "Needs you", oldest first, each with why it is there', async () => {
     fake.extraStale = 1;
     renderApp('/domains');
-    const group = await screen.findByRole('region', { name: 'Needs you' });
+    const group = await screen.findByRole('table');
     expect(within(group).getByRole('heading', { level: 2, name: /^Needs you/ })).toHaveTextContent('2');
     const links = within(group).getAllByRole('link');
     expect(links).toHaveLength(2);
-    const row = within(group).getByRole('link', { name: 'INN-2026-0007 Bedside discharge checklist' }).closest('li')!;
+    const row = within(group).getByRole('link', { name: 'INN-2026-0007 Bedside discharge checklist' }).closest('tr')!;
     expect(within(row).getByText(/Routed to Security: this is not an existing service scope\. 3 days · Not assigned/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'INN-2026-0007 Bedside discharge checklist' })).toHaveAttribute('href', '/submissions/r1/domains/security');
-    const other = within(group).getByRole('link', { name: /Extra request 500/ }).closest('li')!;
+    const other = within(group).getByRole('link', { name: /Extra request 500/ }).closest('tr')!;
     expect(within(other).getByText(/Needs another look/)).toBeInTheDocument();
     // one link per row; its spoken name starts with the words on screen
     expect(within(row).getAllByRole('link')).toHaveLength(1);
@@ -62,7 +62,7 @@ describe('the domain queue: the page', () => {
     fake.of('security').routedReason = long;
     desk();
     renderApp('/domains');
-    const row = (await screen.findByRole('link', { name: REQUEST })).closest('li')!;
+    const row = (await screen.findByRole('link', { name: REQUEST })).closest('tr')!;
     const said = within(row).getByText(/3 days · Not assigned/).textContent ?? '';
     expect(said.length).toBeLessThan(150);
     expect(said).toContain('…');
@@ -77,9 +77,10 @@ describe('the domain queue: the page', () => {
     renderApp('/domains');
     await screen.findByRole('link', { name: REQUEST });
     expect(fake.calls.some((c) => c.path.startsWith('/queues') && c.params?.['status'] === 'signedOff')).toBe(false);
-    const fold = screen.getByText(/^Finished/).closest('details')!;
-    expect(within(fold).getByText(/^Finished/)).toHaveTextContent('2');
-    await user.click(within(fold).getByText(/^Finished/));
+    const toggle = screen.getByRole('button', { name: /^Finished/ });
+    const fold = toggle.parentElement!;
+    expect(toggle).toHaveTextContent('2');
+    await user.click(toggle);
     await waitFor(() => expect(within(fold).getAllByRole('link')).toHaveLength(2));
     expect(fake.calls.some((c) => c.params?.['status'] === 'signedOff')).toBe(true);
     expect(within(fold).queryByRole('button', { name: /Assign/ })).toBeNull();
@@ -118,7 +119,7 @@ describe('the domain queue: the page', () => {
     fake.extraRows = 29;
     renderApp('/domains');
     await screen.findByRole('link', { name: REQUEST });
-    const group = screen.getByRole('region', { name: 'Needs you' });
+    const group = screen.getByRole('table');
     await waitFor(() => expect(within(group).getAllByRole('link', { name: /^INN-/ })).toHaveLength(25));
     expect(screen.getByText('Showing 1–25 of 30')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next page of requests' }));
@@ -233,5 +234,138 @@ describe('the domain queue: the preview, from 1024 x 660', () => {
     await screen.findByRole('link', { name: REQUEST });
     expect(screen.queryByRole('region', { name: 'Preview' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Assign to me' })).toBeNull();
+  });
+});
+
+/** A window that is a desk, with or without the system's wish for less motion. */
+const windowOf = (reduce: boolean): void => {
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: /prefers-reduced-motion/.test(q) ? reduce : /min-width/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }));
+};
+interface Made {
+  duration?: number;
+  target: Element;
+}
+let made: Made[] = [];
+const spyOnAnimate = (): void => {
+  made = [];
+  Element.prototype.animate = function (this: Element, _keyframes: Keyframe[], options: KeyframeAnimationOptions = {}) {
+    made.push({ target: this, ...(typeof options.duration === 'number' ? { duration: options.duration } : {}) });
+    const api = { onfinish: null as null | (() => void), oncancel: null as null | (() => void), cancel() {}, finish() {}, persist() {}, effect: { target: this } };
+    setTimeout(() => api.onfinish?.(), 0);
+    return api as unknown as Animation;
+  };
+  Element.prototype.getAnimations = () => [];
+};
+const stopSpying = (): void => {
+  // @ts-expect-error removed again so other tests see a bare jsdom
+  delete Element.prototype.animate;
+  // @ts-expect-error see above
+  delete Element.prototype.getAnimations;
+};
+
+describe('the domain queue: the shared list', () => {
+  afterEach(stopSpying);
+
+  it('draws the list with the shared board from 1024 x 660 and the shared blocks below it, one group "Needs you"', async () => {
+    windowOf(false);
+    const wide = renderApp('/domains');
+    const row = await screen.findByRole('link', { name: REQUEST });
+    expect(row.closest('table')).not.toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: /^Needs you/ })).toBeInTheDocument();
+    wide.unmount();
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }));
+    renderApp('/domains');
+    const block = await screen.findByRole('link', { name: REQUEST });
+    expect(block.closest('table')).toBeNull();
+    expect(block.closest('section')).toHaveAccessibleName('Needs you');
+  });
+
+  it('marks each row so that a step of the person\'s own can slide it (moment 2)', async () => {
+    windowOf(false);
+    fake.extraRows = 1;
+    renderApp('/domains');
+    await screen.findByRole('link', { name: /Extra request 1/ });
+    expect(document.querySelectorAll('[data-moving-row]')).toHaveLength(2);
+  });
+
+  it('opens and closes the fold of the finished requests in place: 160 ms open, 120 ms closing (moment 7)', async () => {
+    const user = userEvent.setup();
+    windowOf(false);
+    spyOnAnimate();
+    fake.extraSigned = 2;
+    renderApp('/domains');
+    await screen.findByRole('link', { name: REQUEST });
+    const toggle = screen.getByRole('button', { name: /^Finished/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(made.some((m) => m.duration === 160)).toBe(true));
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(made.some((m) => m.duration === 120)).toBe(true));
+  });
+
+  it('with reduced motion makes no animation at all: assigning, Undo, the fold, "Show them"', async () => {
+    const user = userEvent.setup();
+    windowOf(true);
+    spyOnAnimate();
+    fake.extraSigned = 1;
+    const view = renderApp('/domains');
+    const preview = await screen.findByRole('region', { name: 'Preview' });
+    await user.click(await within(preview).findByRole('button', { name: 'Assign to me' }));
+    await within(preview).findByText(/Assigned to you\./);
+    await user.click(within(preview).getByRole('button', { name: 'Undo' }));
+    await within(preview).findByRole('button', { name: 'Assign to me' });
+    await user.click(screen.getByRole('button', { name: /^Finished/ }));
+    await screen.findByRole('link', { name: /Extra request 900/ });
+    fake.extraRows = 1;
+    await view.client.invalidateQueries({ queryKey: ['domainQueue'] });
+    await user.click(await screen.findByRole('button', { name: /Show them/ }));
+    await user.click(screen.getByRole('button', { name: /^Finished/ }));
+    expect(made).toHaveLength(0);
+    expect(document.getAnimations?.() ?? []).toHaveLength(0);
+  });
+
+  it('opens the review by a plain press on a row (the title travels), and a press with Ctrl still follows the link', async () => {
+    const user = userEvent.setup();
+    windowOf(false);
+    const view = renderApp('/domains');
+    const link = await screen.findByRole('link', { name: REQUEST });
+    await user.click(link);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/submissions/r1/domains/security'));
+  });
+});
+
+describe('the domain queue: "The list has changed. Show it."', () => {
+  beforeEach(() => windowOf(false));
+
+  it('says so when a request on screen changed under the reader, and Show it brings the new words', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/domains');
+    const row = await screen.findByRole('link', { name: REQUEST });
+    expect(screen.queryByText(/The list has changed/)).toBeNull();
+    fake.of('security').routedReason = 'Routed to Security: a different reason.';
+    await view.client.invalidateQueries({ queryKey: ['domainQueue'] });
+    expect(await screen.findByText(/The list has changed\./)).toBeInTheDocument();
+    // nothing moved or changed under the reader
+    expect(row.closest('tr')).not.toHaveTextContent('a different reason');
+    await user.click(screen.getByRole('button', { name: 'Show it.' }));
+    await waitFor(() => expect(screen.queryByText(/The list has changed/)).toBeNull());
+    expect(screen.getByRole('link', { name: REQUEST }).closest('tr')).toHaveTextContent('a different reason');
+  });
+
+  it('never says so for the person\'s own step: assigning, and Undo', async () => {
+    const user = userEvent.setup();
+    renderApp('/domains');
+    const preview = await screen.findByRole('region', { name: 'Preview' });
+    await user.click(await within(preview).findByRole('button', { name: 'Assign to me' }));
+    await within(preview).findByText(/Assigned to you\./);
+    await waitFor(() => expect(screen.getByRole('link', { name: REQUEST }).closest('tr')).toHaveTextContent('Assigned to you'));
+    expect(screen.queryByText(/The list has changed/)).toBeNull();
+    expect(screen.queryByText(/ new\./)).toBeNull();
+    await user.click(within(preview).getByRole('button', { name: 'Undo' }));
+    await within(preview).findByRole('button', { name: 'Assign to me' });
+    await waitFor(() => expect(screen.getByRole('link', { name: REQUEST }).closest('tr')).toHaveTextContent('Not assigned'));
+    expect(screen.queryByText(/The list has changed/)).toBeNull();
   });
 });

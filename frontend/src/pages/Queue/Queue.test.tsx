@@ -5,6 +5,7 @@ import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { ANA, BEA, FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { has } from '../../test/cssOf.ts';
+import { resetTravel } from '../../components/motion/index.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
 // Dialogs and a long form render slowly when the whole suite runs at once: wait longer, never poll for less.
@@ -12,6 +13,7 @@ configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeWorkspaceApi;
 beforeEach(() => {
+  resetTravel();
   fake = new FakeWorkspaceApi();
   fake.install();
   usePersonaStore.setState({ personaId: 'bea-lin' });
@@ -366,6 +368,70 @@ describe('Queue: a newer list never moves what a reader is reading', () => {
     await client.invalidateQueries({ queryKey: ['queue', 'innovation', 'work'] });
     expect(await screen.findByText(/The list has changed\./)).toBeInTheDocument();
     expect(screen.queryByText('Arrived later')).toBeNull();
+  });
+});
+
+describe('Queue: from the list to the request and back (moments 1 and 2)', () => {
+  it('the request page has its heading from the list before it has read anything, the tab names it by number, and focus is on the heading', async () => {
+    const user = userEvent.setup();
+    work();
+    let release!: () => void;
+    renderApp('/');
+    await open('1');
+    fake.hold = new Promise<void>((r) => (release = r));
+    await user.click(await open('1'));
+    const heading = await screen.findByRole('heading', { level: 1, name: 'INN-2026-0001 Scribe pilot' });
+    expect(screen.getByText('Loading the request…')).toBeInTheDocument();
+    expect(heading).toHaveFocus();
+    expect(document.title).toMatch(/^(\[MOCK\] )?INN-2026-0001 Request · /);
+    expect(document.title).not.toMatch(/Scribe/);
+    release();
+    await waitFor(() => expect(screen.queryByText('Loading the request…')).toBeNull());
+    expect(screen.getByRole('heading', { level: 1, name: /^INN-2026-0001 / })).toHaveFocus();
+    expect(document.title).toMatch(/^(\[MOCK\] )?INN-2026-0001 Request · /);
+    expect(document.title).not.toMatch(/Scribe|Bedside/);
+  });
+
+  it('the person\'s own step, seen when they come back, is simply shown: no "list has changed" line, and the row slides', async () => {
+    const user = userEvent.setup();
+    const animate = vi.fn(() => ({ onfinish: null, cancel: () => {} }));
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }));
+    Object.defineProperty(Element.prototype, 'animate', { value: animate, configurable: true, writable: true });
+    // jsdom has no layout: a row's place is its place among the marked rows.
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = Array.from(document.querySelectorAll('[data-moving-row]')).indexOf(this) * 40;
+      return { top, left: 0, bottom: top + 40, right: 100, width: 100, height: 40, x: 0, y: top, toJSON: () => ({}) };
+    });
+    try {
+      work();
+      const { router } = renderApp('/');
+      await user.click(await open('2'));
+      await waitFor(() => expect(router.state.location.pathname).toBe('/submissions/t1/workspace'));
+      // the step: the request now waits on a governance body
+      fake.records.get('t1')!.work = { why: { kind: 'waitingGovernance', body: 'EAC' }, group: 'waiting' };
+      await router.navigate(-1);
+      await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Needs you 1' })).toBeInTheDocument());
+      expect(screen.getByRole('heading', { level: 2, name: 'Waiting on others 2' })).toBeInTheDocument();
+      expect(screen.queryByText(/The list has changed/)).toBeNull();
+      expect(screen.queryByText(/new\./)).toBeNull();
+      expect(animate).toHaveBeenCalled();
+      expect((animate.mock.calls as unknown as [Keyframe[], KeyframeAnimationOptions][]).every(([frames, o]) => frames.every((f) => Object.keys(f).every((k) => k === 'transform')) && o.duration === 240)).toBe(true);
+    } finally {
+      rect.mockRestore();
+      delete (Element.prototype as { animate?: unknown }).animate;
+    }
+  });
+
+  it('a change to a request the person did not open still waits behind the line', async () => {
+    const user = userEvent.setup();
+    work();
+    const { client, router } = renderApp('/');
+    await user.click(await open('2'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/submissions/t1/workspace'));
+    fake.records.get('c1')!.work = { why: { kind: 'waitingGovernance', body: 'EAC' }, group: 'waiting' };
+    await router.navigate(-1);
+    await client.invalidateQueries({ queryKey: ['queue', 'innovation', 'work'] });
+    expect(await screen.findByText(/The list has changed\./)).toBeInTheDocument();
   });
 });
 

@@ -13,13 +13,15 @@
 import { Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { QueueItem, WorkItem, WorkListResponse } from '@intake/shared/api/workspace';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { flushSync } from 'react-dom';
+import { useNavigate, useSearchParams } from 'react-router';
+import { AppMovingRow, AppTravelTitle, useLastOpened, useOwnAction, useTravel } from '../../components/motion/index.ts';
 import { AppButton, AppLink, AppMessageBar, AppPagination } from '../../components/common/index.ts';
 import { border, pad, radius } from '../../components/common/styles.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { AppReviewDesk } from '../../components/layout/AppReviewDesk.tsx';
-import { AppQueueBlocks, AppQueueBoard, groupsOf } from '../../components/queue/index.ts';
+import { AppQueueBlocks, AppQueueBoard, groupsOf, workGroups, type WorkRow } from '../../components/queue/index.ts';
 import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { QUEUE_PAGE_SIZE, WORK_KEY, useAssignToMe, useQueuePage, useStageCounts, useStaffDefinition, useWorkAssign, useWorkList } from '../../hooks/queries/useQueues.ts';
@@ -270,6 +272,15 @@ const changedUnder = (shown: readonly WorkItem[], latest: readonly WorkItem[]): 
   });
 };
 
+/** The ids of requests on screen that changed group or reason, or left the list. */
+const changedIds = (shown: readonly WorkItem[], latest: readonly WorkItem[]): string[] => {
+  const now = new Map(latest.map((i) => [i.id, i]));
+  return shown.filter((i) => {
+    const l = now.get(i.id);
+    return l === undefined || l.group !== i.group || JSON.stringify(l.why) !== JSON.stringify(i.why);
+  }).map((i) => i.id);
+};
+
 const sameIds = (a: readonly WorkItem[], b: readonly WorkItem[]): number => {
   const have = new Set(a.map((i) => i.id));
   return b.filter((i) => !have.has(i.id)).length;
@@ -301,6 +312,26 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
   const changed = changedUnder(shown.items, latest.items);
   const [note, setNote] = useState<Note | null>(null);
   const [refocus, setRefocus] = useState(0);
+  const navigate = useNavigate();
+  const go = useTravel();
+  const own = useOwnAction();
+  const lastOpened = useLastOpened();
+  // Moment 1: only one element may carry the request's name at a time, the one the person pressed.
+  const [from, setFrom] = useState<'row' | 'preview'>('row');
+  const open = (id: string, href: string, where: 'row' | 'preview'): void => {
+    flushSync(() => setFrom(where));
+    go(id, () => navigate(href));
+  };
+  // Moment 2: a change that is only the request this person just opened and worked on is their own step. It is shown, with the row sliding,
+  // and says nothing; a change to anything else, or a new request, still waits behind the line.
+  const ownStep = lastOpened !== null && added === 0 && changed && changedIds(shown.items, latest.items).every((id) => id === lastOpened);
+  const applied = useRef<WorkListResponse | null>(null);
+  useEffect(() => {
+    if (!ownStep || applied.current === latest) return;
+    applied.current = latest;
+    // Out of the effect: the move measures the rows, changes the list, and measures again, which needs the change drawn at once.
+    queueMicrotask(() => own(() => setShown(latest)));
+  }, [ownStep, latest, own, setShown]);
   const groups = groupsOf(shown.items);
   const picked = shown.items.find((i) => i.id === selected) ?? groups.needsYou[0] ?? groups.waiting[0];
 
@@ -356,11 +387,20 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
     );
   };
 
-  const newItems = added > 0 || changed ? { count: added, changed, onShow: () => setShown(latest) } : undefined;
+  const newItems = added > 0 || (changed && !ownStep) ? { count: added, changed, onShow: () => setShown(latest) } : undefined;
   // A row that has gone stale still opens where the request is now: the step is read from the newest list, and from the row only when the request has left it.
   const fresh = new Map(latest.items.map((i) => [i.id, i]));
-  const hrefFor = (i: WorkItem): string => nextStep(fresh.get(i.id) ?? { ...i, why: { kind: 'assessment' } }).href;
-  const common = { items: shown.items, hrefFor, truncated: shown.truncated === true, newItems };
+  const hrefOfItem = (i: WorkItem): string => nextStep(fresh.get(i.id) ?? { ...i, why: { kind: 'assessment' } }).href;
+  const hrefFor = (r: WorkRow): string => hrefOfItem(r.item);
+  const common = {
+    groups: workGroups(shown.items),
+    hrefFor,
+    truncated: shown.truncated === true,
+    newItems,
+    wrapRow: (row: ReactElement<Record<string, unknown>>, r: WorkRow) => <AppMovingRow id={r.id}>{row}</AppMovingRow>,
+    wrapTitle: (title: ReactElement<{ className?: string | undefined }>, r: WorkRow) => (from === 'row' ? <AppTravelTitle id={r.id}>{title}</AppTravelTitle> : title),
+    open: (r: WorkRow, href: string) => open(r.id, href, 'row'),
+  };
   const busy = assign.isPending;
   const reRead = query.isError && query.data !== undefined ? [{ what: 'the queue', query }] : [];
 
@@ -400,19 +440,20 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
         <div className={styles.listSide}>
           <ReReadNotice failed={reRead} />
           {alertBox}
-          <AppQueueBoard {...common} selectedId={picked?.id} onSelect={(i) => onSelect(i.id)} />
+          <AppQueueBoard {...common} selectedId={picked?.id} onSelect={(r) => onSelect(r.id)} />
         </div>
       }
       workHeading="Preview"
       workHeadingUnseen
-      workBody={picked ? <QueuePreviewBody key={picked.id} item={picked} /> : null}
+      workBody={picked ? <QueuePreviewBody key={picked.id} item={picked} wrapTitle={from === 'preview' ? (t) => <AppTravelTitle id={picked.id}>{t}</AppTravelTitle> : undefined} /> : null}
       signOff={
         picked ? (
           <QueuePreviewDock
             item={picked}
-            href={hrefFor(picked)}
+            href={hrefOfItem(picked)}
             busy={busy}
             onAssign={() => onAssign(picked)}
+            onOpen={(href) => open(picked.id, href, 'preview')}
             done={note?.kind === 'done' && note.id === picked.id ? { text: note.text, undo: note.undo } : undefined}
           />
         ) : null

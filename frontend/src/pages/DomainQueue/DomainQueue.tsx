@@ -8,22 +8,24 @@
  *   step, "Open the review", and a quiet "Assign to me" that says so in place with Undo (a release the server allows: the review is never
  *   locked, D-45). Below that the preview is not drawn and pressing a row opens the review.
  *
- * A reviewer is given names and states of the IT domains on a request, never another domain's flag and never who has it: the server decides
- * that, and this page draws only what it is given. A request that arrives while the list is open waits behind "1 new. Show them." so no row
- * moves under a reader. The tab title is fixed words (the domain's name and the page), never a request.
+ * The list is the shared one (`components/queue`: the board from 1024 x 660, the blocks below it). A reviewer is given names and states of
+ * the IT domains on a request, never another domain's flag and never who has it: the server decides that, and this page draws only what it
+ * is given. What arrives while the list is open waits: a request by somebody else is "1 new. Show them.", and one on screen that changed
+ * or left is "The list has changed. Show it." The person's own step (assign, Undo) never says either. The tab title is fixed words.
  *
- * Motion (docs/design/MOTION-and-titles.md): `wrapTitle` and `wrapRow` are the places for the travelling title and the row that slides
- * (moments 1 and 2). Nothing here starts a movement.
+ * Motion (docs/design/MOTION-and-titles.md): 1, the title travels from the row, or from the preview, to the review page's heading and
+ * back (the same request id as the heading's); 2, "Show them" slides the rows below the new ones; 7, the fold of the finished requests;
+ * 8, the done note (in `AppDoneNote`). Reduced motion makes none of them.
  */
-import { Spinner, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Spinner, makeStyles, tokens } from '@fluentui/react-components';
 import type { DomainQueueItem } from '@intake/shared/api/review';
-import { Fragment, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { AppButton, AppDisclosure, AppMessageBar, AppPagination } from '../../components/common/index.ts';
+import { useState, type ReactElement } from 'react';
+import { flushSync } from 'react-dom';
+import { useNavigate, useSearchParams } from 'react-router';
+import { AppButton, AppMessageBar, AppPagination } from '../../components/common/index.ts';
 import { AppPageTitle, AppReviewDesk, usePageTitle } from '../../components/layout/index.ts';
-import { AppDomainBars } from '../../components/progress/index.ts';
-import { countsOf } from '../../components/queue/index.ts';
-import { GroupPages, GroupTitle, NewItemsNote, TruncatedNote, usePage } from '../../components/queue/AppQueueBlocks.tsx';
+import { AppMovingRow, AppTravelTitle, useOwnAction, useTravel } from '../../components/motion/index.ts';
+import { AppQueueBlocks, AppQueueBoard, type QueueGroup, type QueueRow } from '../../components/queue/index.ts';
 import { DOMAIN_QUEUE_PAGE_SIZE, useAssignFromQueue, useDomainQueue, useDomainWork } from '../../hooks/queries/useDomains.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
@@ -32,9 +34,10 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, mediaQuery, textStyle, media } from '../../theme/density.ts';
-import { action, border, text } from '../../theme/semantic.ts';
-import { border as box, radius } from '../../components/common/styles.ts';
+import { text } from '../../theme/semantic.ts';
+import { border as box } from '../../components/common/styles.ts';
 import { DomainQueueDock, DomainQueuePreview, reviewHref, sinceWords } from './DomainQueuePreview.tsx';
+import { FinishedFold } from './FinishedFold.tsx';
 
 const useStyles = makeStyles({
   // From 1024 x 660 the page is as tall as the window under the header and the desk (the last child, with `fill`) takes what the title leaves.
@@ -42,37 +45,6 @@ const useStyles = makeStyles({
   nav: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, margin: 0, padding: 0, listStyleType: 'none' },
   current: { fontWeight: tokens.fontWeightSemibold, ...box(brand.red), backgroundColor: brand.white },
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
-  heading: { ...textStyle.heading, margin: 0, display: 'flex', alignItems: 'baseline', columnGap: density.gap.inline, color: text.primary },
-  none: { ...textStyle.body, color: text.muted, margin: 0, paddingTop: density.gap.tight },
-  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
-  row: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    columnGap: density.gap.inline,
-    rowGap: density.gap.tight,
-    paddingBlock: density.pad.rowV,
-    paddingInline: density.pad.rowH,
-    cursor: 'pointer',
-    borderBottom: `${tokens.strokeWidthThin} solid ${border.quiet}`,
-    ':hover': { backgroundColor: tokens.colorNeutralBackground1Hover },
-  },
-  selected: { backgroundColor: tokens.colorNeutralBackground1Selected, boxShadow: `inset ${tokens.strokeWidthThickest} 0 0 ${brand.red}` },
-  what: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0, flex: '1 1 auto' },
-  link: {
-    ...textStyle.body,
-    color: action.quiet,
-    fontWeight: tokens.fontWeightSemibold,
-    overflowWrap: 'anywhere',
-    textDecorationLine: 'none',
-    ':hover': { textDecorationLine: 'underline' },
-    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
-  },
-  number: { color: text.muted, fontWeight: tokens.fontWeightRegular },
-  why: { ...textStyle.small, color: text.muted, overflowWrap: 'anywhere' },
-  bars: { flexShrink: 0, whiteSpace: 'nowrap' },
-  fold: { ...radius(tokens.borderRadiusMedium) },
   empty: { ...textStyle.body, color: text.muted, margin: 0 },
 });
 
@@ -90,71 +62,59 @@ export function shortReason(reason: string): string {
 const who = (item: DomainQueueItem): string => (item.assignedToMe ? 'Assigned to you' : item.assignee ? `Assigned to ${item.assignee.name}` : 'Not assigned');
 const dateOf = (iso: string): string => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-interface Wrappers {
-  /** Moment 1: receives the element that holds the title, returns it wrapped. Starts no movement. */
-  wrapTitle?: ((title: ReactElement, item: DomainQueueItem) => ReactNode) | undefined;
-  /** Moment 2: receives the row, returns it wrapped. Starts no movement. */
-  wrapRow?: ((row: ReactElement, item: DomainQueueItem) => ReactNode) | undefined;
-}
-
-interface RowProps extends Wrappers {
+/** A row of the shared list, with the request it came from (it comes back in `hrefFor`, `open`, `wrapTitle`). */
+interface Line extends QueueRow {
   item: DomainQueueItem;
-  selected?: boolean | undefined;
-  onSelect?: ((item: DomainQueueItem) => void) | undefined;
-  /** What the second line says. */
-  words: string;
 }
+const lineOf = (item: DomainQueueItem, words: string): Line => ({
+  id: item.id,
+  title: item.title || 'Untitled idea',
+  reference: item.reference ?? 'Not sent yet',
+  domains: item.domains,
+  words,
+  item,
+});
 
-function Row({ item, selected = false, onSelect, words, wrapTitle, wrapRow }: RowProps) {
-  const styles = useStyles();
-  const select = (): void => onSelect?.(item);
-  const title = <span>{item.title || 'Untitled idea'}</span>;
-  const row = (
-    <li
-      className={mergeClasses(styles.row, selected && styles.selected)}
-      data-selected={selected || undefined}
-      onClick={(e) => {
-        if (!(e.target instanceof Element) || !e.target.closest('a,button')) select();
-      }}
-    >
-      <span className={styles.what}>
-        <Link to={reviewHref(item)} className={styles.link} data-queue-link="" aria-current={selected ? 'true' : undefined} onFocus={select}>
-          <span className={styles.number}>{item.reference ?? 'Not sent yet'}</span> {wrapTitle ? wrapTitle(title, item) : title}
-        </Link>
-        <span className={styles.why}>{words}</span>
-      </span>
-      {item.domains?.length ? (
-        <span className={styles.bars}>
-          <AppDomainBars counts={countsOf(item.domains)} />
-        </span>
-      ) : null}
-    </li>
-  );
-  return <Fragment>{wrapRow ? wrapRow(row, item) : row}</Fragment>;
-}
-
-/** Rows that stay where they are: what was on the page when it opened, plus nothing until "Show them". A row that left the open list is dropped. */
-function useHeldRows(items: readonly DomainQueueItem[] | undefined, key: string) {
-  const [held, setHeld] = useState<{ key: string; ids: string[] | null }>({ key, ids: null });
+/**
+ * Rows that stay where they are: what was on the page when it opened. Who has a request and its version are read live (they are what the
+ * person's own step changes, and never move a row). A request by somebody else waits behind "N new. Show them.", and one on screen that
+ * changed its status or its reason, or left the list, behind "The list has changed. Show it."
+ */
+function useHeldRows(latest: readonly DomainQueueItem[] | undefined, key: string) {
+  const [held, setHeld] = useState<{ key: string; items: readonly DomainQueueItem[] | null }>({ key, items: null });
   let state = held;
   if (held.key !== key) {
-    state = { key, ids: null };
+    state = { key, items: null };
     setHeld(state);
   }
-  if (items !== undefined && state.ids === null) {
-    state = { key, ids: items.map((i) => i.id) };
+  if (latest !== undefined && state.items === null) {
+    state = { key, items: latest };
     setHeld(state);
   }
-  const ids = state.ids ?? [];
-  const byId = new Map((items ?? []).map((i) => [i.id, i]));
-  const shown = ids.flatMap((id) => (byId.has(id) ? [byId.get(id) as DomainQueueItem] : []));
-  const fresh = (items ?? []).filter((i) => !ids.includes(i.id)).length;
-  return { shown, fresh, show: () => setHeld({ key, ids: (items ?? []).map((i) => i.id) }) };
+  const kept = state.items ?? [];
+  const now = new Map((latest ?? []).map((i) => [i.id, i]));
+  const shown = kept.map((i) => {
+    const l = now.get(i.id);
+    if (!l) return i;
+    const { assignee, ...rest } = i;
+    void assignee; // replaced by the live one
+    return { ...rest, assignedToMe: l.assignedToMe, version: l.version, ...(l.assignee ? { assignee: l.assignee } : {}) };
+  });
+  const have = new Set(kept.map((i) => i.id));
+  const added = (latest ?? []).filter((i) => !have.has(i.id)).length;
+  const changed = kept.some((i) => {
+    const l = now.get(i.id);
+    return l === undefined || l.reviewStatus !== i.reviewStatus || l.routedReason !== i.routedReason;
+  });
+  return { shown, added, changed, show: () => setHeld({ key, items: latest ?? [] }) };
 }
 
-export function DomainQueue(props: Wrappers = {}) {
+export function DomainQueue() {
   const styles = useStyles();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const go = useTravel();
+  const own = useOwnAction();
   const me = useMe();
   const types = useTypes();
   const domains = me.data?.domains ?? [];
@@ -170,12 +130,12 @@ export function DomainQueue(props: Wrappers = {}) {
   const [note, setNote] = useState<{ title: string; text: string } | null>(null);
   const [done, setDone] = useState<{ id: string; version: number } | null>(null);
   const [foldOpen, setFoldOpen] = useState(false);
+  // Which of the two named the title that travels: only that one carries the name (one name, one element).
+  const [from, setFrom] = useState<'row' | 'preview'>('row');
   const finishedPages = useCursorPages();
   const finished = useDomainQueue(typeId, domain, 'signedOff', finishedPages.cursor, foldOpen);
-  const list = useRef<HTMLUListElement>(null);
 
   const held = useHeldRows(work.data?.items, `${typeId}/${domain}`);
-  const page = usePage(held.shown.length);
   const selected = held.shown.find((i) => i.id === selectedId) ?? held.shown[0];
 
   const choose = (change: Record<string, string | null>): void => {
@@ -212,14 +172,16 @@ export function DomainQueue(props: Wrappers = {}) {
     assign.mutate({ id: item.id, oid: null, version: done.version }, { onSuccess: () => setDone(null), onError: (e) => failure(item, e, 'put back') });
   };
 
-  const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    const links = Array.from(list.current?.querySelectorAll<HTMLElement>('a[data-queue-link]') ?? []);
-    const at = links.indexOf(e.target as HTMLElement);
-    if (at < 0) return;
-    e.preventDefault();
-    links[Math.min(links.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+  // Moment 1: a plain press opens the review and the title travels; a press with a modifier key follows the link as it is.
+  const openReview = (id: string, href: string, source: 'row' | 'preview'): void => {
+    flushSync(() => setFrom(source));
+    go(id, () => void navigate(href));
   };
+  const wrapRowTitle = (title: ReactElement<{ className?: string | undefined }>, row: Line): ReactElement => (
+    <AppTravelTitle id={from === 'preview' ? `${row.id}~list` : row.id}>{title}</AppTravelTitle>
+  );
+  // Moment 2: marked, so that a step of the person's own that moves rows ("Show them") slides each to its place.
+  const wrapRow = (row: ReactElement<Record<string, unknown>>, line: Line): ReactElement => <AppMovingRow id={line.id}>{row}</AppMovingRow>;
 
   const loading = me.isPending || types.isPending || (domain !== undefined && typeId !== undefined && work.isPending);
   const failed = me.isError || types.isError || work.isError;
@@ -229,74 +191,61 @@ export function DomainQueue(props: Wrappers = {}) {
     return `${i.reviewStatus === 'awaiting' ? '' : 'Needs another look. '}${why}${why.endsWith('…') ? '' : '.'} ${sinceWords(i.ageDays)} · ${who(i)}`;
   };
 
-  const listBody = (
-    <div className={styles.stack}>
-      <NewItemsNote newItems={held.fresh > 0 ? { count: held.fresh, onShow: held.show } : undefined} />
-      <section aria-label="Needs you">
-        <h2 className={styles.heading}>
-          <GroupTitle title="Needs you" count={needsYou} />
-        </h2>
-        {needsYou === 0 ? (
-          <p className={styles.none}>Nothing needs you right now.</p>
-        ) : (
-          <ul ref={list} className={styles.list} onKeyDown={onKeyDown} aria-label="Requests. Up and Down move between them, Enter opens one.">
-            {held.shown.slice(page.start, page.end).map((item) => (
-              <Row key={item.id} item={item} selected={desk && item.id === selected?.id} onSelect={(i) => setSelectedId(i.id)} words={wordsFor(item)} {...props} />
-            ))}
-          </ul>
-        )}
-        <GroupPages label="Needs you pages" page={page} total={needsYou} />
-        <TruncatedNote truncated={work.data?.cut} />
-      </section>
-    </div>
-  );
+  const groups: QueueGroup<Line>[] = [{ key: 'needs', title: 'Needs you', none: 'Nothing needs you right now.', rows: held.shown.map((i) => lineOf(i, wordsFor(i))) }];
+  const newItems = held.added > 0 || held.changed ? { count: held.added, changed: held.changed, onShow: () => own(held.show) } : undefined;
+  const common = {
+    groups,
+    hrefFor: (r: Line) => reviewHref(r.item),
+    emptyText: 'Nothing needs you right now.',
+    truncated: work.data?.cut === true,
+    newItems,
+    wrapTitle: wrapRowTitle,
+    wrapRow,
+    open: (r: Line, href: string) => openReview(r.id, href, 'row'),
+  };
 
-  const fold = (
-    <div className={styles.fold}>
-      <AppDisclosure title="Finished" count={work.data?.counts.signedOff} onToggle={setFoldOpen}>
-        {foldOpen ? (
-          finished.isPending ? (
-            <Spinner size="tiny" label="Loading the finished requests…" labelPosition="after" />
-          ) : finished.isError ? (
-            <p className={styles.empty}>We could not load the finished requests.</p>
-          ) : finished.data.items.length === 0 ? (
-            <p className={styles.empty}>Nothing is finished yet.</p>
-          ) : (
-            <>
-              <ul className={styles.list}>
-                {finished.data.items.map((item) => (
-                  <Row key={item.id} item={item} words={item.signedOff ? `Signed off by ${item.signedOff.by} on ${dateOf(item.signedOff.at)}` : 'Signed off'} {...props} />
-                ))}
-              </ul>
-              <AppPagination
-                label="Finished pages"
-                noun="requests"
-                pageIndex={finishedPages.pageIndex}
-                pageSize={DOMAIN_QUEUE_PAGE_SIZE}
-                count={finished.data.items.length}
-                total={finished.data.total}
-                hasNext={finished.data.cursor !== undefined}
-                loading={finished.isFetching && finished.isPlaceholderData}
-                onPrevious={finishedPages.previous}
-                onNext={() => finishedPages.next(finished.data.cursor)}
-              />
-            </>
-          )
-        ) : null}
-      </AppDisclosure>
-    </div>
-  );
+  const finishedGroups: QueueGroup<Line>[] = [
+    { key: 'finished', title: 'Signed off', titleUnseen: true, none: 'Nothing is finished yet.', rows: (finished.data?.items ?? []).map((i) => lineOf(i, i.signedOff ? `Signed off by ${i.signedOff.by} on ${dateOf(i.signedOff.at)}` : 'Signed off')) },
+  ];
+  // What is in the fold stays while it closes, so that it closes in place; it is only read once it has been opened.
+  const finishedBody = finished.data ? (
+    finished.data.items.length === 0 ? (
+      <p className={styles.empty}>Nothing is finished yet.</p>
+    ) : (
+      <>
+        <AppQueueBlocks groups={finishedGroups} hrefFor={common.hrefFor} wrapTitle={wrapRowTitle} open={common.open} />
+        <AppPagination
+          label="Finished pages"
+          noun="requests"
+          pageIndex={finishedPages.pageIndex}
+          pageSize={DOMAIN_QUEUE_PAGE_SIZE}
+          count={finished.data.items.length}
+          total={finished.data.total}
+          hasNext={finished.data.cursor !== undefined}
+          loading={finished.isFetching && finished.isPlaceholderData}
+          onPrevious={finishedPages.previous}
+          onNext={() => finishedPages.next(finished.data.cursor)}
+        />
+      </>
+    )
+  ) : finished.isError ? (
+    <p className={styles.empty}>We could not load the finished requests.</p>
+  ) : foldOpen ? (
+    <Spinner size="tiny" label="Loading the finished requests…" labelPosition="after" />
+  ) : null;
 
   const body = (
-    <>
-      {listBody}
-      {fold}
-    </>
+    <div className={styles.stack}>
+      {desk ? <AppQueueBoard {...common} selectedId={selected?.id} onSelect={(r) => setSelectedId(r.id)} /> : <AppQueueBlocks {...common} />}
+      <FinishedFold title="Finished" count={work.data?.counts.signedOff} open={foldOpen} onToggle={setFoldOpen}>
+        {finishedBody}
+      </FinishedFold>
+    </div>
   );
 
   return (
     <div className={styles.page}>
-      <AppPageTitle title={label ? `${label} review queue` : 'Domain queue'} line={work.isSuccess ? line(needsYou) : undefined} wrapTitle={undefined} stay={false} />
+      <AppPageTitle title={label ? `${label} review queue` : 'Domain queue'} line={work.isSuccess ? line(needsYou) : undefined} stay={false} />
 
       {domains.length > 1 ? (
         <nav aria-label="IT domains">
@@ -356,11 +305,12 @@ export function DomainQueue(props: Wrappers = {}) {
           requestHeading="Requests"
           requestBody={body}
           workHeading="Preview"
-          workBody={<DomainQueuePreview item={selected} />}
+          workBody={<DomainQueuePreview item={selected} wrapTitle={(title) => <AppTravelTitle id={from === 'preview' ? selected.id : `${selected.id}~preview`}>{title}</AppTravelTitle>} />}
           signOff={
             <DomainQueueDock
               item={selected}
               busy={assign.isPending}
+              onOpen={(href) => openReview(selected.id, href, 'preview')}
               onAssign={() => onAssign(selected)}
               done={done?.id === selected.id ? { text: `Assigned to you. Anyone in ${label ?? 'this domain'} can still sign off.`, undo: { label: 'Undo', onUndo: () => onUndo(selected) } } : undefined}
             />

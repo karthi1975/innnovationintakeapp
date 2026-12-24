@@ -6,6 +6,7 @@
  */
 import { makeStyles, tokens } from '@fluentui/react-components';
 import type { WorkItem } from '@intake/shared/api/workspace';
+import type { ReactElement, ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { AppMarkedText } from '../../components/evidence/AppMarkedText.tsx';
 import { AppButton, AppDoneNote } from '../../components/common/index.ts';
@@ -45,7 +46,7 @@ const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
 });
 
-export function QueuePreviewBody({ item }: { item: WorkItem }) {
+export function QueuePreviewBody({ item, wrapTitle }: { item: WorkItem; wrapTitle?: ((title: ReactElement<{ className?: string | undefined }>) => ReactNode) | undefined }) {
   const styles = useStyles();
   const kind = item.why.kind;
   const needsRead = kind === 'conflict' || kind === 'flag';
@@ -55,7 +56,10 @@ export function QueuePreviewBody({ item }: { item: WorkItem }) {
   return (
     <div className={styles.body}>
       <div className={styles.stack}>
-        <h3 className={styles.title}>{item.reference ? `${item.reference} ${item.title}` : item.title}</h3>
+        <h3 className={styles.title}>
+          {item.reference ? `${item.reference} ` : null}
+          {wrapTitle ? wrapTitle(<span>{item.title}</span>) : item.title}
+        </h3>
         <p className={styles.small}>{item.submitterName}</p>
       </div>
       <p className={styles.why}>{waitWords(item)}</p>
@@ -105,6 +109,8 @@ export interface QueuePreviewDockProps {
   item: WorkItem;
   /** Where the button goes. Default: where the step of `item` is taken (the page gives where the request is now). */
   href?: string | undefined;
+  /** Opens the request. Absent: the page goes there at once. The page uses it to start the travelling title first. */
+  onOpen?: ((href: string) => void) | undefined;
   /** Assign is on its way. */
   busy: boolean;
   onAssign: () => void;
@@ -112,7 +118,7 @@ export interface QueuePreviewDockProps {
   done?: { text: string; undo?: (() => void) | undefined } | undefined;
 }
 
-export function QueuePreviewDock({ item, href, busy, onAssign, done }: QueuePreviewDockProps) {
+export function QueuePreviewDock({ item, href, busy, onAssign, done, onOpen }: QueuePreviewDockProps) {
   const styles = useStyles();
   const navigate = useNavigate();
   const step = nextStep(item);
@@ -120,7 +126,7 @@ export function QueuePreviewDock({ item, href, busy, onAssign, done }: QueuePrev
     <div className={styles.stack}>
       {done ? <AppDoneNote focus text={done.text} undo={done.undo ? { label: 'Undo', onUndo: done.undo } : undefined} /> : null}
       <div className={styles.dock}>
-        <AppButton variant="primary" onClick={() => navigate(href ?? step.href)}>
+        <AppButton variant="primary" onClick={() => (onOpen ?? navigate)(href ?? step.href)}>
           {step.label}
         </AppButton>
         {item.assignedToMe ? (

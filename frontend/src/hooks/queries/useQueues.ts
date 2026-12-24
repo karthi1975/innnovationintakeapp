@@ -105,6 +105,8 @@ export function useWorkList(typeId: string | undefined, assignedToMe: boolean) {
     queryFn: () => queueService.work(typeId ?? '', assignedToMe),
     enabled: typeId !== undefined && typeId !== '',
     staleTime: 15_000,
+    // Coming back to the list after a step, it is read again at once, so the step shows (and its row slides) without waiting for the minute.
+    refetchOnMount: 'always',
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     // Everything else is retried as the app's one setting says; a missing route is not.
@@ -132,4 +134,20 @@ export function useWorkAssign() {
     mutationFn: ({ id, oid, name, expectedVersion }: { id: string; oid: string | null; name?: string; expectedVersion: number }) =>
       queueService.assign(id, { oid, ...(name !== undefined ? { name } : {}), expectedVersion }),
   });
+}
+
+/**
+ * A request's number and title, from a list already in the query cache (the work list, a stage list, the domain queue). The page a row opens
+ * draws its heading from this in its first commit, so the title can travel from the row; it is never taken from the address or from browser
+ * storage. Absent when no list holds the request.
+ */
+export function useListedRequest(id: string): { reference?: string | undefined; title: string } | undefined {
+  const qc = useQueryClient();
+  for (const root of ['queue', 'domainQueue']) {
+    for (const [, data] of qc.getQueriesData<{ items?: readonly { id: string; reference?: string | undefined; title: string }[] }>({ queryKey: [root] })) {
+      const hit = data?.items?.find((i) => i.id === id);
+      if (hit) return { reference: hit.reference, title: hit.title };
+    }
+  }
+  return undefined;
 }

@@ -161,6 +161,8 @@ export class FakeWorkspaceApi {
   workList: 'ok' | 'missing' = 'ok';
   /** Reads of the work list fail (counts down). */
   failWork = 0;
+  /** While set, a read of one request (the submission, its workspace view) waits for it: a page can be looked at while it loads. */
+  hold: Promise<void> | null = null;
   /** Reads of one request's workspace view fail (counts down). */
   failView = 0;
   /** The most the work list returns; a type with more says `truncated`. The real server says 200. */
@@ -350,6 +352,7 @@ export class FakeWorkspaceApi {
     const method = (config.method ?? 'get').toUpperCase();
     const path = (config.url ?? '').replace(/^\/api/, '').split('?')[0] ?? '';
     const body: unknown = typeof config.data === 'string' && config.data ? JSON.parse(config.data) : config.data;
+    if (this.hold && method === 'GET' && /^\/submissions\/[^/]+(\/workspace)?$/.test(path)) await this.hold;
     this.calls.push({ method, path, body, ...(config.params ? { params: config.params as Record<string, unknown> } : {}) });
 
     if (method === 'GET' && path === '/me') return this.ok(config, this.me);

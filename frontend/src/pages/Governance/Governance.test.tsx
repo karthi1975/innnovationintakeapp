@@ -34,7 +34,7 @@ const typeDate = async (user: ReturnType<typeof userEvent.setup>, iso: string) =
 };
 const open = async () => {
   renderApp('/submissions/r1/governance');
-  return screen.findByRole('heading', { level: 1, name: /Governance: INN-2026-0007/ });
+  return screen.findByRole('heading', { level: 1, name: /^INN-2026-0007 / });
 };
 
 describe('after the decision', () => {
@@ -295,7 +295,7 @@ describe('a request pinned to a definition stored before D-90 (still offering "A
   it('cannot record "Approved with conditions": the page has no field for the conditions, so the server\'s reason is shown, nothing is recorded, and after a reload the step stays blocked', async () => {
     const user = userEvent.setup();
     const first = renderApp('/submissions/r1/governance');
-    await screen.findByRole('heading', { level: 1, name: /Governance: INN-2026-0007/ });
+    await screen.findByRole('heading', { level: 1, name: /^INN-2026-0007 / });
     await user.click(await screen.findByRole('radio', { name: 'Approved with conditions' }));
     await typeDate(user, '2026-03-31');
     await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
