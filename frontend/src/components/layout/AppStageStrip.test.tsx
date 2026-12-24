@@ -27,6 +27,18 @@ describe('AppStageStrip: one line of dots (D-55, Discoverability)', () => {
     expect(getComputedStyle(screen.getByRole('list', { name: /stages/i })).display).toBe('flex');
   });
 
+
+  it('draws the line between two circles from edge to edge: it ends at the circle, not behind it', () => {
+    renderWithProviders(<AppStageStrip stages={stages} />);
+    const item = within(screen.getByRole('list', { name: /stages/i })).getAllByRole('listitem')[1]!;
+    const before = rulesFor(item).filter((r) => /::before/.test(r.selector));
+    expect(before.some((r) => /content/.test(r.css))).toBe(true);
+    // The old line was the whole width of the item and ended at the middle of the circle, so it ran under it.
+    expect(before.some((r) => /width:\s*calc\(100% - /.test(r.css))).toBe(true);
+    expect(before.some((r) => /right:\s*calc\(50% \+ /.test(r.css))).toBe(true);
+    expect(before.some((r) => /(^|;\s*)width:\s*100%/.test(r.css))).toBe(false);
+  });
+
   it('names the current stage in text and marks it with aria-current', () => {
     renderWithProviders(<AppStageStrip stages={stages} />);
     const item = screen.getByText('First review').closest('li')!;

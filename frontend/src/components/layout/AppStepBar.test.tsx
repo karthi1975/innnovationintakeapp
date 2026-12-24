@@ -18,6 +18,18 @@ const steps: StepBarStep[] = [
 afterEach(() => vi.unstubAllGlobals());
 
 describe('AppStepBar: numbered, clickable steps (D-52)', () => {
+
+  it('draws the line between two circles from edge to edge: it ends at the circle, not behind it', () => {
+    renderWithProviders(<AppStepBar steps={steps} label="Steps in your request" onSelect={() => {}} />);
+    const item = within(within(screen.getByRole('navigation', { name: 'Steps in your request' })).getByRole('list')).getAllByRole('listitem')[1]!;
+    const before = rulesFor(item).filter((r) => /::before/.test(r.selector));
+    expect(before.some((r) => /content/.test(r.css))).toBe(true);
+    // The old line was the whole width of the item and ended at the middle of the circle, so it ran under it.
+    expect(before.some((r) => /width:\s*calc\(100% - /.test(r.css))).toBe(true);
+    expect(before.some((r) => /right:\s*calc\(50% \+ /.test(r.css))).toBe(true);
+    expect(before.some((r) => /(^|;\s*)width:\s*100%/.test(r.css))).toBe(false);
+  });
+
   it('is one list of numbered items, one per step, with a short name', () => {
     renderWithProviders(<AppStepBar steps={steps} label="Steps in your request" onSelect={() => {}} />);
     const list = within(screen.getByRole('navigation', { name: 'Steps in your request' })).getByRole('list');

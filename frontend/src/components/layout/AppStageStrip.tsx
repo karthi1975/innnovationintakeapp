@@ -53,8 +53,9 @@ const useStyles = makeStyles({
       content: '""',
       position: "absolute",
       top: `calc(${density.size.dot} / 2)`,
-      right: "50%",
-      width: "100%",
+      // From the edge of the circle before to the edge of this one: the line never runs under a circle.
+      right: `calc(50% + ${density.size.dot} / 2)`,
+      width: `calc(100% - ${density.size.dot})`,
       height: tokens.strokeWidthThick,
       backgroundColor: brand.saltFlat,
     },
