@@ -1,7 +1,7 @@
 import { FluentProvider } from '@fluentui/react-components';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -9,7 +9,7 @@ import { LeaveGuard } from '../../submission/LeaveGuard.tsx';
 import { useNavigate } from 'react-router';
 import { useTravel } from '../../motion/index.ts';
 import { utahHealthTheme } from '../../../theme/utahHealthTheme.ts';
-import { UnsavedGuard, useUnsaved } from './index.ts';
+import { UnsavedGuard, useHasUnsaved, useUnsaved } from './index.ts';
 
 /** A box that reports to the page's guard, as a real one does. */
 function Box({ name, label }: { name: string; label: string }) {
@@ -133,6 +133,110 @@ describe('UnsavedGuard with the travelling title', () => {
     await user.click(screen.getByRole('button', { name: 'Leave' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/other'));
     delete (document as unknown as { startViewTransition?: () => void }).startViewTransition;
+  });
+});
+
+describe('useHasUnsaved', () => {
+  function Reader({ sink }: { sink: (ask: () => boolean) => void }) {
+    const ask = useHasUnsaved();
+    useLayoutEffect(() => sink(ask));
+    return null;
+  }
+  it('answers live whether any box holds something, and false outside a guard', async () => {
+    let outside: () => boolean = () => true;
+    render(<Reader sink={(f) => (outside = f)} />);
+    expect(outside()).toBe(false);
+    const user = userEvent.setup();
+    let inside: () => boolean = () => false;
+    const router = createMemoryRouter([
+      {
+        path: '/',
+        element: (
+          <UnsavedGuard>
+            <main>
+              <Reader sink={(f) => (inside = f)} />
+              <Box name="reason" label="Box reason" />
+            </main>
+          </UnsavedGuard>
+        ),
+      },
+    ]);
+    render(
+      <FluentProvider theme={utahHealthTheme}>
+        <RouterProvider router={router} />
+      </FluentProvider>,
+    );
+    expect(inside()).toBe(false);
+    await user.type(screen.getByLabelText('Box reason'), 'a');
+    expect(inside()).toBe(true);
+    await user.clear(screen.getByLabelText('Box reason'));
+    expect(inside()).toBe(false);
+  });
+});
+
+describe('UnsavedGuard: two boxes with the same name', () => {
+  function Twin() {
+    const [shown, setShown] = useState(true);
+    return (
+      <UnsavedGuard>
+        <main>
+          <Box name="reason" label="First" />
+          {shown ? <Box name="reason" label="Second" /> : null}
+          <button type="button" onClick={() => setShown(false)}>
+            Close second
+          </button>
+          <Link to="/other">Other page</Link>
+        </main>
+      </UnsavedGuard>
+    );
+  }
+  const twin = () => {
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: <Twin /> },
+        { path: '/other', element: <p>The other page</p> },
+      ],
+      { initialEntries: ['/'] },
+    );
+    render(
+      <FluentProvider theme={utahHealthTheme}>
+        <RouterProvider router={router} />
+      </FluentProvider>,
+    );
+    return router;
+  };
+
+  it('closing the second box does not remove what the first one reported', async () => {
+    const user = userEvent.setup();
+    const router = twin();
+    await user.type(screen.getByLabelText('First'), 'a');
+    await user.type(screen.getByLabelText('Second'), 'b');
+    await user.click(screen.getByRole('button', { name: 'Close second' }));
+    await user.click(screen.getByRole('link', { name: 'Other page' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('says the name once, however many boxes have it', async () => {
+    const user = userEvent.setup();
+    twin();
+    await user.type(screen.getByLabelText('First'), 'a');
+    await user.type(screen.getByLabelText('Second'), 'b');
+    await user.click(screen.getByRole('link', { name: 'Other page' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Your reason is not saved.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading')).toHaveTextContent('Leave and lose your reason?');
+  });
+
+  it('the first box alone keeps the page guarded after the second was emptied', async () => {
+    const user = userEvent.setup();
+    twin();
+    await user.type(screen.getByLabelText('First'), 'a');
+    await user.type(screen.getByLabelText('Second'), 'b');
+    await user.clear(screen.getByLabelText('Second'));
+    const closing = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(closing);
+    expect(closing.defaultPrevented).toBe(true);
   });
 });
 

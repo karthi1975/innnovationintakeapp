@@ -11,23 +11,33 @@
  * `shouldBlockNavigation`), so a warning in each box would break as soon as two boxes are open. The text is never kept in browser
  * storage (D-38): the warning is the only protection, and "Leave" gives the text up.
  */
-import { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AppLeaveDialog } from '../../submission/AppLeaveDialog.tsx';
 import { useLeaveWarning } from './useLeaveWarning.ts';
 
 interface Entry {
+  /** What the box calls itself, said back in the warning. Several boxes may have the same name. */
+  name: string;
   unsaved: boolean;
   /** How many things are unsaved in this entry (the form's answers); 1 for a box. */
   count: number;
 }
 interface Store {
-  set: (name: string, entry: Entry) => void;
-  remove: (name: string) => void;
+  set: (id: string, entry: Entry) => void;
+  remove: (id: string) => void;
+  hasUnsaved: () => boolean;
 }
 const GuardContext = createContext<Store | null>(null);
 
 /** True inside an `UnsavedGuard`: a part that has its own warning (the form's) reports here instead of adding a second blocker. */
 export const useInsideGuard = (): boolean => useContext(GuardContext) !== null;
+
+/** A function that answers, when it is asked, whether any box on the page holds text that is not saved. False outside an `UnsavedGuard`. */
+export function useHasUnsaved(): () => boolean {
+  const store = useContext(GuardContext);
+  return store ? store.hasUnsaved : NEVER;
+}
+const NEVER = (): boolean => false;
 
 /**
  * Report whether a box holds text that is not saved. `name` is the thing in plain words, without "your": "reason", "note", "comment". It is
@@ -35,10 +45,12 @@ export const useInsideGuard = (): boolean => useContext(GuardContext) !== null;
  */
 export function useUnsaved(name: string, isUnsaved: boolean, count = 1): void {
   const store = useContext(GuardContext);
+  // Each box is its own entry, so two boxes with the same name never overwrite each other.
+  const id = useId();
   useLayoutEffect(() => {
-    store?.set(name, { unsaved: isUnsaved, count: isUnsaved ? count : 0 });
-  }, [store, name, isUnsaved, count]);
-  useLayoutEffect(() => () => store?.remove(name), [store, name]);
+    store?.set(id, { name, unsaved: isUnsaved, count: isUnsaved ? count : 0 });
+  }, [store, id, name, isUnsaved, count]);
+  useLayoutEffect(() => () => store?.remove(id), [store, id]);
 }
 
 /** What the boxes have said so far. `names` is replaced (never changed) on each change, so React can tell when it is new. */
@@ -47,18 +59,19 @@ function createStore() {
   const listeners = new Set<() => void>();
   let names: readonly string[] = [];
   const changed = (): void => {
-    names = [...entries].filter(([, e]) => e.unsaved).map(([name]) => name);
+    // Each name once, in the order the boxes came.
+    names = [...new Set([...entries.values()].filter((e) => e.unsaved).map((e) => e.name))];
     listeners.forEach((l) => l());
   };
   return {
-    set: (name: string, entry: Entry): void => {
-      const was = entries.get(name);
-      if (was && was.unsaved === entry.unsaved && was.count === entry.count) return;
-      entries.set(name, entry);
+    set: (id: string, entry: Entry): void => {
+      const was = entries.get(id);
+      if (was && was.name === entry.name && was.unsaved === entry.unsaved && was.count === entry.count) return;
+      entries.set(id, entry);
       changed();
     },
-    remove: (name: string): void => {
-      if (entries.delete(name)) changed();
+    remove: (id: string): void => {
+      if (entries.delete(id)) changed();
     },
     subscribe: (l: () => void): (() => void) => {
       listeners.add(l);
@@ -77,7 +90,7 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
   return (
     <GuardContext.Provider value={store}>
       {children}
-      <AppLeaveDialog open={warning.blocked} names={names} unsaved={Math.max(names.length, 1)} onStay={warning.stay} onLeave={warning.leave} />
+      {warning.blocked ? <AppLeaveDialog open names={names} unsaved={Math.max(names.length, 1)} onStay={warning.stay} onLeave={warning.leave} /> : null}
     </GuardContext.Provider>
   );
 }
