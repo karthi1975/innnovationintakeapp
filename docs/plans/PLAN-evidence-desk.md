@@ -16,6 +16,11 @@
 - T3: the font list starts with Sofia Pro, then the system font. Only Century Gothic is removed. This replaces the font rule in ADR-E1 and in the T3 acceptance criterion. Layouts must hold with either font.
 - The stops after wave 2 and wave 6 become: the Director is shown the samples and the page, and building goes on. The Director approves before anything reaches the live site.
 
+## Added by D-95 (2026-12-23)
+
+- T22 (new): calm top bar on the test versions, and one thin edge on status badges. Files: `platform/mock/MockBanner.tsx`, `platform/mock/hosted/HostedBanner.tsx`, `components/common/AppStatusBadge.tsx`, their tests.
+- The all-screens mock-up is revised to be calmer and shorter before the Director sees it.
+
 ## Waves
 
 | Wave | Tasks | In parallel? | Ends when |
