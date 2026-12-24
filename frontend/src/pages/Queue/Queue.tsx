@@ -13,10 +13,10 @@
 import { Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { QueueItem, WorkItem, WorkListResponse } from '@intake/shared/api/workspace';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router';
-import { AppMovingRow, AppTravelTitle, useLastOpened, useOwnAction, useTravel } from '../../components/motion/index.ts';
+import { AppMovingRow, AppTravelTitle, useOwnAction, useTravel } from '../../components/motion/index.ts';
 import { AppButton, AppLink, AppMessageBar, AppPagination } from '../../components/common/index.ts';
 import { border, pad, radius } from '../../components/common/styles.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
@@ -26,6 +26,7 @@ import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { QUEUE_PAGE_SIZE, WORK_KEY, useAssignToMe, useQueuePage, useStageCounts, useStaffDefinition, useWorkAssign, useWorkList } from '../../hooks/queries/useQueues.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
+import { stepVersionOf, takeStep } from '../../hooks/stepRecord.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { queueService } from '../../services/queueService.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
@@ -315,23 +316,36 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
   const navigate = useNavigate();
   const go = useTravel();
   const own = useOwnAction();
-  const lastOpened = useLastOpened();
   // Moment 1: only one element may carry the request's name at a time, the one the person pressed.
   const [from, setFrom] = useState<'row' | 'preview'>('row');
   const open = (id: string, href: string, where: 'row' | 'preview'): void => {
     flushSync(() => setFrom(where));
     go(id, () => navigate(href));
   };
-  // Moment 2: a change that is only the request this person just opened and worked on is their own step. It is shown, with the row sliding,
-  // and says nothing; a change to anything else, or a new request, still waits behind the line.
-  const ownStep = lastOpened !== null && added === 0 && changed && changedIds(shown.items, latest.items).every((id) => id === lastOpened);
+  // Moment 2: a row moves only for this person's own step. A step really done is recorded where the server answered (hooks/stepRecord),
+  // with the version it left the request at; on return, a change that is only such requests, each now at exactly that version, is
+  // shown with the row sliding and nothing said. No step done, or another version: somebody else's change, and it waits behind
+  // "The list has changed."
+  const ids = useMemo(() => (changed ? changedIds(shown.items, latest.items) : []), [changed, shown.items, latest.items]);
+  const newest = new Map(latest.items.map((i) => [i.id, i]));
+  const ownStep = added === 0 && ids.length > 0 && ids.every((id) => {
+    const at = stepVersionOf(id);
+    const now = newest.get(id);
+    // A request the step took off the list has no version to read: the step is what is on record, and it is taken as the reason.
+    return at !== undefined && (now === undefined || now.version === at);
+  });
   const applied = useRef<WorkListResponse | null>(null);
   useEffect(() => {
     if (!ownStep || applied.current === latest) return;
     applied.current = latest;
     // Out of the effect: the move measures the rows, changes the list, and measures again, which needs the change drawn at once.
-    queueMicrotask(() => own(() => setShown(latest)));
-  }, [ownStep, latest, own, setShown]);
+    queueMicrotask(() =>
+      own(() => {
+        ids.forEach((id) => takeStep(id));
+        setShown(latest);
+      }),
+    );
+  }, [ownStep, latest, own, setShown, ids]);
   const groups = groupsOf(shown.items);
   const picked = shown.items.find((i) => i.id === selected) ?? groups.needsYou[0] ?? groups.waiting[0];
 

@@ -17,6 +17,7 @@ import type {
 } from '@intake/shared/api/submissions';
 import axios from 'axios';
 import { endpoints } from '../config/api.ts';
+import { recordStep } from '../hooks/stepRecord.ts';
 import { get, patch, post } from './api.ts';
 
 /**
@@ -44,7 +45,13 @@ export const submissionService = {
     get<HistoryResponse>(endpoints.submissionHistory(id), { params: { limit, ...(cursor ? { cursor } : {}) } }),
   get: (id: string): Promise<SubmissionResponse> => get<SubmissionResponse>(endpoints.submission(id)),
   saveAnswers: (id: string, body: SaveAnswersRequest): Promise<SaveAnswersResponse> => patch<SaveAnswersResponse>(endpoints.submissionAnswers(id), body),
-  transition: (id: string, body: SubmitTransitionRequest): Promise<TransitionResponse> => post<TransitionResponse>(endpoints.submissionTransitions(id), body),
+  // Every step a person takes on a request (the workspace, governance, a review) answers here: the step is recorded with the version the
+  // server answered with, so a list can tell this person's own step from somebody else's change when they come back to it.
+  transition: async (id: string, body: SubmitTransitionRequest): Promise<TransitionResponse> => {
+    const res = await post<TransitionResponse>(endpoints.submissionTransitions(id), body);
+    recordStep(id, res.submission.version);
+    return res;
+  },
   markSeen: (id: string): Promise<SeenResponse> => post<SeenResponse>(endpoints.submissionSeen(id), {}),
 };
 

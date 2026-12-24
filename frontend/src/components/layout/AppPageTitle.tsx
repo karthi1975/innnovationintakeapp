@@ -14,7 +14,7 @@
  * under it. Where the heading never leaves the view (the two-pane desk) it never shows.
  */
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { transition } from '../../theme/motion.ts';
 import { border as edge, surface, text as ink } from '../../theme/semantic.ts';
@@ -31,7 +31,8 @@ export interface AppPageTitleProps {
   /** A badge beside the heading (the stage). */
   badge?: ReactNode;
   /** The way back. */
-  back?: { to: string; label: string } | undefined;
+  /** `onClick` lets the page act on a press first (the title travelling back to its row); it may `preventDefault` and navigate itself. */
+  back?: { to: string; label: string; onClick?: ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined } | undefined;
   /**
    * The request's id: the title text is then the title that travels between the list and this page (`AppTravelTitle`, always named here).
    * Only the words travel; the number stays where it is. Needs `<MotionStyles />` high in the app.
@@ -150,7 +151,7 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
   );
   return (
     <div className={styles.root}>
-      {back ? <AppLink to={back.to}>{`\u2039 ${back.label}`}</AppLink> : null}
+      {back ? <AppLink to={back.to} onClick={back.onClick}>{`\u2039 ${back.label}`}</AppLink> : null}
       <div className={styles.row}>
         <h1 ref={headingRef} className={mergeClasses(styles.title, focus && styles.focusable)} {...(focus ? { tabIndex: -1 } : {})}>
           {number ? <span className={styles.number}>{number}</span> : null}

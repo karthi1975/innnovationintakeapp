@@ -11,15 +11,25 @@ import { judgeReads, NotAvailable, ReReadNotice } from '../../components/reviewe
 import { useStaffDefinition } from '../../hooks/queries/useQueues.ts';
 import { isStaffResponse, useWorkspaceSubmission, useWorkspaceView } from '../../hooks/queries/useWorkspace.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
+import { useListedRequest } from '../../hooks/queries/useQueues.ts';
 import { ListedTitle } from './ListedTitle.tsx';
+import { useBackToQueue } from './useBackToQueue.ts';
 import { WorkspaceLoaded } from './WorkspaceLoaded.tsx';
 
-const LOADING = (id: string) => (
-  <>
-    <ListedTitle id={id} page="Request" back={{ to: '/', label: 'Work queue' }} />
-    <Spinner label="Loading the request…" labelPosition="after" />
-  </>
-);
+/**
+ * While the request reads. With its title already drawn from a list, the words alone say so: a spinner is a loop, and the title that
+ * arrived is the sign that the page is on its way. Without a title (a link opened from outside) the spinner stays.
+ */
+function Loading({ id }: { id: string }) {
+  const onClick = useBackToQueue(id);
+  const listed = useListedRequest(id);
+  return (
+    <>
+      <ListedTitle id={id} page="Request" back={{ to: '/', label: 'Work queue', onClick }} />
+      {listed ? <div role="status">Loading the request…</div> : <Spinner label="Loading the request…" labelPosition="after" />}
+    </>
+  );
+}
 
 function Failed({ what, error, onRetry }: { what: string; error: unknown; onRetry: () => void }) {
   const f = toApiFailure(error);
@@ -65,10 +75,10 @@ function WorkspaceFor({ id }: { id: string }) {
   ]);
   if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
   if (reads.state === 'failed') return <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
-  if (reads.state === 'loading') return LOADING(id);
+  if (reads.state === 'loading') return <Loading id={id} />;
   // A request the person submitted themselves is read through the submitter's own pages.
   if (!staffData) return <NotAvailable />;
-  if (!definition.data || !view.data) return LOADING(id);
+  if (!definition.data || !view.data) return <Loading id={id} />;
 
   return (
     <>

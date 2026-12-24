@@ -6,6 +6,8 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { ANA, BEA, FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { has } from '../../test/cssOf.ts';
 import { resetTravel } from '../../components/motion/index.ts';
+import { resetSteps } from '../../hooks/stepRecord.ts';
+import { submissionService } from '../../services/submissionService.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
 // Dialogs and a long form render slowly when the whole suite runs at once: wait longer, never poll for less.
@@ -14,6 +16,7 @@ configure({ asyncUtilTimeout: 4000 });
 let fake: FakeWorkspaceApi;
 beforeEach(() => {
   resetTravel();
+  resetSteps();
   fake = new FakeWorkspaceApi();
   fake.install();
   usePersonaStore.setState({ personaId: 'bea-lin' });
@@ -407,8 +410,10 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
       const { router } = renderApp('/');
       await user.click(await open('2'));
       await waitFor(() => expect(router.state.location.pathname).toBe('/submissions/t1/workspace'));
-      // the step: the request now waits on a governance body
-      fake.records.get('t1')!.work = { why: { kind: 'waitingGovernance', body: 'EAC' }, group: 'waiting' };
+      // the step, really done: the server answers with the version the request is now at
+      const rec = fake.records.get('t1')!;
+      await submissionService.transition('t1', { transitionId: 'startAssessment', expectedVersion: rec.version });
+      rec.work = { why: { kind: 'waitingGovernance', body: 'EAC' }, group: 'waiting' };
       await router.navigate(-1);
       await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Needs you 1' })).toBeInTheDocument());
       expect(screen.getByRole('heading', { level: 2, name: 'Waiting on others 2' })).toBeInTheDocument();
@@ -420,6 +425,35 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
       rect.mockRestore();
       delete (Element.prototype as { animate?: unknown }).animate;
     }
+  });
+
+  it('somebody else changing the request the person opened last is not their step: no step was done, so the list says it changed', async () => {
+    const user = userEvent.setup();
+    work();
+    const { router } = renderApp('/');
+    await user.click(await open('2'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/submissions/t1/workspace'));
+    const rec = fake.records.get('t1')!;
+    rec.version += 1;
+    rec.work = { why: { kind: 'waitingGovernance', body: 'EAC' }, group: 'waiting' };
+    await router.navigate(-1);
+    expect(await screen.findByText(/The list has changed\./)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs you 2' })).toBeInTheDocument();
+  });
+
+  it('a step was done, but somebody else changed the request after it: another version, so the list says it changed', async () => {
+    const user = userEvent.setup();
+    work();
+    const { router } = renderApp('/');
+    await user.click(await open('2'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/submissions/t1/workspace'));
+    const rec = fake.records.get('t1')!;
+    await submissionService.transition('t1', { transitionId: 'startAssessment', expectedVersion: rec.version });
+    fake.externalEdit('t1');
+    rec.work = { why: { kind: 'waitingGovernance', body: 'EAC' }, group: 'waiting' };
+    await router.navigate(-1);
+    expect(await screen.findByText(/The list has changed\./)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Needs you 2' })).toBeInTheDocument();
   });
 
   it('a change to a request the person did not open still waits behind the line', async () => {

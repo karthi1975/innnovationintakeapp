@@ -19,7 +19,8 @@
  */
 import { Spinner, makeStyles, tokens } from '@fluentui/react-components';
 import type { DomainQueueItem } from '@intake/shared/api/review';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { reviewScope, stepVersionOf, takeStep } from '../../hooks/stepRecord.ts';
 import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AppButton, AppMessageBar, AppPagination } from '../../components/common/index.ts';
@@ -80,7 +81,7 @@ const lineOf = (item: DomainQueueItem, words: string): Line => ({
  * person's own step changes, and never move a row). A request by somebody else waits behind "N new. Show them.", and one on screen that
  * changed its status or its reason, or left the list, behind "The list has changed. Show it."
  */
-function useHeldRows(latest: readonly DomainQueueItem[] | undefined, key: string) {
+function useHeldRows(latest: readonly DomainQueueItem[] | undefined, key: string, domain: string | undefined) {
   const [held, setHeld] = useState<{ key: string; items: readonly DomainQueueItem[] | null }>({ key, items: null });
   let state = held;
   if (held.key !== key) {
@@ -102,11 +103,25 @@ function useHeldRows(latest: readonly DomainQueueItem[] | undefined, key: string
   });
   const have = new Set(kept.map((i) => i.id));
   const added = (latest ?? []).filter((i) => !have.has(i.id)).length;
-  const changed = kept.some((i) => {
-    const l = now.get(i.id);
-    return l === undefined || l.reviewStatus !== i.reviewStatus || l.routedReason !== i.routedReason;
-  });
-  return { shown, added, changed, show: () => setHeld({ key, items: latest ?? [] }) };
+  const changedIds = kept
+    .filter((i) => {
+      const l = now.get(i.id);
+      return l === undefined || l.reviewStatus !== i.reviewStatus || l.routedReason !== i.routedReason;
+    })
+    .map((i) => i.id);
+  // The reviewer's own step (hooks/stepRecord): each request that changed has a step on record, and is now at exactly the version
+  // the step left it at, or has left the list because of it. Anything else is somebody else's change.
+  const scope = reviewScope(domain ?? '');
+  const own =
+    added === 0 &&
+    changedIds.length > 0 &&
+    changedIds.every((id) => {
+      const at = stepVersionOf(id, scope);
+      const l = now.get(id);
+      return at !== undefined && (l === undefined || l.version === at);
+    });
+  const changed = changedIds.length > 0 && !own;
+  return { shown, added, changed, ownStep: own, ownIds: changedIds, show: () => setHeld({ key, items: latest ?? [] }) };
 }
 
 export function DomainQueue() {
@@ -135,7 +150,20 @@ export function DomainQueue() {
   const finishedPages = useCursorPages();
   const finished = useDomainQueue(typeId, domain, 'signedOff', finishedPages.cursor, foldOpen);
 
-  const held = useHeldRows(work.data?.items, `${typeId}/${domain}`);
+  const held = useHeldRows(work.data?.items, `${typeId}/${domain}`, domain);
+  // Moment 2: the reviewer's own step is shown at once, the row sliding, and says nothing. (Out of the effect: the move measures, changes, measures.)
+  const ownApplied = useRef<readonly DomainQueueItem[] | undefined>(undefined);
+  useEffect(() => {
+    if (!held.ownStep || ownApplied.current === work.data?.items) return;
+    ownApplied.current = work.data?.items;
+    const scope = reviewScope(domain ?? '');
+    queueMicrotask(() =>
+      own(() => {
+        held.ownIds.forEach((id) => takeStep(id, scope));
+        held.show();
+      }),
+    );
+  });
   const selected = held.shown.find((i) => i.id === selectedId) ?? held.shown[0];
 
   const choose = (change: Record<string, string | null>): void => {

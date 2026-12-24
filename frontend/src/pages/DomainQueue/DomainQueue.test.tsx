@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
+import { recordStep, resetSteps, reviewScope } from '../../hooks/stepRecord.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
@@ -10,6 +11,7 @@ configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeReviewApi;
 beforeEach(() => {
+  resetSteps();
   fake = new FakeReviewApi();
   fake.install();
   usePersonaStore.setState({ personaId: 'reviewer-security' });
@@ -367,5 +369,32 @@ describe('the domain queue: "The list has changed. Show it."', () => {
     await within(preview).findByRole('button', { name: 'Assign to me' });
     await waitFor(() => expect(screen.getByRole('link', { name: REQUEST }).closest('tr')).toHaveTextContent('Not assigned'));
     expect(screen.queryByText(/The list has changed/)).toBeNull();
+  });
+});
+
+describe('the domain queue: only the reviewer\'s own step moves a row without a word', () => {
+  beforeEach(() => windowOf(false));
+  const changeUnder = async (view: ReturnType<typeof renderApp>, record?: 'right' | 'other'): Promise<void> => {
+    const r = fake.of('security');
+    r.routedReason = 'Routed to Security: after the step.';
+    r.version += 1;
+    if (record) recordStep(fake.id, record === 'right' ? r.version : r.version + 1, reviewScope('security'));
+    await view.client.invalidateQueries({ queryKey: ['domainQueue'] });
+  };
+
+  it('a step really done, and the version it left the review at: the row shows it at once, and nothing is said', async () => {
+    const view = renderApp('/domains');
+    await screen.findByRole('link', { name: REQUEST });
+    await changeUnder(view, 'right');
+    await waitFor(() => expect(screen.getByRole('link', { name: REQUEST }).closest('tr')).toHaveTextContent('after the step'));
+    expect(screen.queryByText(/The list has changed/)).toBeNull();
+  });
+
+  it('no step done (somebody else changed it), or another version than the step left: the list says it changed', async () => {
+    const view = renderApp('/domains');
+    await screen.findByRole('link', { name: REQUEST });
+    await changeUnder(view, 'other');
+    expect(await screen.findByText(/The list has changed\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: REQUEST }).closest('tr')).not.toHaveTextContent('after the step');
   });
 });

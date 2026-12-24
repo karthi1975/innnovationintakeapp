@@ -24,6 +24,7 @@ import { AppDateField, fromIso, toIso } from '../../components/fields/AppDateFie
 import { fieldEntry } from '../../components/fields/registry.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { useListedRequest } from '../../hooks/queries/useQueues.ts';
 import { ListedTitle } from '../Workspace/ListedTitle.tsx';
 import { AppAnswerList } from '../../components/reviewer/AppAnswerList.tsx';
 import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
@@ -54,6 +55,12 @@ export function Governance() {
   return <GovernanceFor key={id} id={id} />;
 }
 
+/** With the title already drawn from a list, the words alone say it is loading (a spinner is a loop); without one, the spinner. */
+function LoadingWords({ id }: { id: string }) {
+  const listed = useListedRequest(id);
+  return listed ? <div role="status">Loading governance…</div> : <Spinner label="Loading governance…" labelPosition="after" />;
+}
+
 function GovernanceFor({ id }: { id: string }) {
   const submission = useWorkspaceSubmission(id);
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
@@ -78,7 +85,7 @@ function GovernanceFor({ id }: { id: string }) {
     return (
       <>
         <ListedTitle id={id} page="Governance" back={{ to: `/submissions/${id}/workspace`, label: 'Request' }} />
-        <Spinner label="Loading governance…" labelPosition="after" />
+        <LoadingWords id={id} />
       </>
     );
   if (!staffData || !definition.data) return <NotAvailable />;
