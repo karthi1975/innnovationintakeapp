@@ -32,8 +32,8 @@
 
 | Task | Status |
 |---|---|
-| T1, T2, T6, T7, T8, T21 | Done and committed |
-| T3, T4, T5, T17a | In progress |
+| T1 to T8, T17a, T21 | Done and committed |
+| T9, T11, T16, T20 | In progress |
 | All others | Not started |
 
 ## After this page
