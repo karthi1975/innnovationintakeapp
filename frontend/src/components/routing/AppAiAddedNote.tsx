@@ -11,15 +11,15 @@
  * HCI: Visibility of system status (what the AI did, said once), Recognition over recall (the reason is on the page), Feedforward
  * (the way to undo is named where the person decides). Colour is never the only signal: every mark is a word.
  */
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles } from '@fluentui/react-components';
 import type { AiDecisionView, AiRoutingCheckView } from '@intake/shared/api/workspace';
 import { useId } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { ai as aiLook, text as textColour } from '../../theme/semantic.ts';
+import { text as textColour } from '../../theme/semantic.ts';
 import { AppDisclosure } from '../common/index.ts';
-import { border, pad, radius } from '../common/styles.ts';
 import { AppEvidenceLink } from '../evidence/index.ts';
+import { AppAiDraft } from '../ai/AppAiDraft.tsx';
 import { quoteLead } from '../ai/quoteLead.ts';
 
 export interface AiReasonParts {
@@ -41,19 +41,6 @@ const useStyles = makeStyles({
   text: { margin: 0, ...textStyle.body, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
   muted: { ...textStyle.small, color: brand.slateGray },
   lead: { margin: 0, ...textStyle.small, color: textColour.muted, overflowWrap: 'anywhere' },
-  // The one look of unchecked AI text (AppAiDraft): a dotted 2 px edge on the pale AI surface, with its state in words. No icon.
-  aiBox: {
-    ...border(aiLook.edge, tokens.strokeWidthThick, 'dotted'),
-    ...radius(tokens.borderRadiusMedium),
-    ...pad(density.pad.rowV, density.pad.rowH),
-    backgroundColor: aiLook.surface,
-    color: textColour.ai,
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: density.gap.tight,
-    minWidth: 0,
-  },
-  aiState: { ...textStyle.small, margin: 0, fontWeight: tokens.fontWeightSemibold },
 });
 
 /** The words up to `max` characters, cut after a whole word and ended with "…"; the whole text when it is not longer. */
@@ -81,17 +68,20 @@ function Claim({ claimId, e, link = true }: { claimId: string; e: Evidence; link
   );
 }
 
-/** The AI's one sentence, drawn as unchecked AI text, in its own dotted box. */
+/** The AI's one sentence, drawn as unchecked AI text by the one look (AppAiDraft), with no quote of its own. */
 function AiSentence({ inference }: { inference: string }) {
-  const styles = useStyles();
   return (
-    <div className={styles.aiBox}>
-      <p className={styles.aiState}>Written by AI, not checked</p>
-      <p className={styles.text}>
-        <strong>{"AI's reading: "}</strong>
-        {inference}
-      </p>
-    </div>
+    <AppAiDraft
+      state="draft"
+      stateWords="Written by AI, not checked"
+      name="why it was added"
+      reading={
+        <>
+          <strong>{"AI's reading: "}</strong>
+          {inference}
+        </>
+      }
+    />
   );
 }
 

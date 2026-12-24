@@ -129,7 +129,8 @@ describe('the review page: what the reviewer reads, in order', () => {
       expect([...order].sort((a, b) => a - b)).toEqual(order);
       // The fixed reason would only repeat the badge.
       expect(within(panel()).queryByText(/Added automatically by AI \(route to/)).toBeNull();
-      expect(within(panel()).queryByRole('group')).toBeNull();
+      // The only group is the AI's own box (AppAiDraft names it); nothing else is grouped.
+      expect(within(panel()).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Written by AI for: why it was added']);
       expect(panel().querySelector('details')).toBeNull();
     });
 

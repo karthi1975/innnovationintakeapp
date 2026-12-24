@@ -42,8 +42,8 @@ interface Common {
   name: string;
   /** "From this request, for 'Question':" and the like. Optional. */
   from?: ReactNode;
-  /** The requester's own words that the claim rests on. Always shown before the reading. */
-  quote: ReactNode;
+  /** The requester's own words that the claim rests on. Always shown before the reading. Absent when the claim is only the AI's sentence (its words are drawn elsewhere). */
+  quote?: ReactNode;
   /** The control that shows the words in the request, and the words opened in place. Sits between the quote and the reading. */
   evidence?: ReactNode;
   /** The AI's reading. */
@@ -53,10 +53,19 @@ interface Common {
   className?: string;
 }
 
+/** The two ways to say "unchecked". A closed list, so no caller can write words that hide it. */
+export type UncheckedWords = 'AI draft, not checked' | 'Written by AI, not checked';
+
 export type AppAiDraftProps =
-  | (Common & { state: 'draft'; keptWords?: never })
+  | (Common & {
+      state: 'draft';
+      keptWords?: never;
+      /** Default "AI draft, not checked". "Written by AI, not checked" is for the AI's own sentence about a request (its group name follows). */
+      stateWords?: UncheckedWords;
+    })
   | (Common & {
       state: 'kept';
+      stateWords?: never;
       /** What to say once a person has kept it, for example "Added to your sign-off note". */
       keptWords: string;
     });
@@ -65,11 +74,13 @@ export function AppAiDraft(props: AppAiDraftProps) {
   const styles = useStyles();
   const { name, from, quote, evidence, reading, actions, className } = props;
   const kept = props.state === 'kept';
+  const words: UncheckedWords = props.state === 'draft' && props.stateWords !== undefined ? props.stateWords : 'AI draft, not checked';
+  const lead = words === 'Written by AI, not checked' && !kept ? 'Written by AI' : 'AI draft';
   return (
-    <div role="group" aria-label={`AI draft for: ${name}`} data-ai-state={props.state} className={mergeClasses(styles.card, kept && styles.kept, className)}>
-      <p className={styles.state}>{kept ? props.keptWords : 'AI draft, not checked'}</p>
+    <div role="group" aria-label={`${lead} for: ${name}`} data-ai-state={props.state} className={mergeClasses(styles.card, kept && styles.kept, className)}>
+      <p className={styles.state}>{kept ? props.keptWords : words}</p>
       {from !== undefined ? <p className={styles.from}>{from}</p> : null}
-      <p className={styles.quote}>{quote}</p>
+      {quote !== undefined ? <p className={styles.quote}>{quote}</p> : null}
       {evidence}
       <p className={styles.reading}>{reading}</p>
       {actions !== undefined ? <div className={styles.actions}>{actions}</div> : null}

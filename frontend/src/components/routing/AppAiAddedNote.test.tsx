@@ -108,8 +108,8 @@ const onPage = (ui: React.ReactElement, answers: RequestAnswer[] = ANSWERS) =>
 describe('the AI\'s sentence is drawn as unchecked AI text (ADR-E2)', () => {
   it('has a dotted edge and the words "Written by AI, not checked" in place of "(written by AI)", and draws no icon', () => {
     const { container } = renderWithProviders(<AppAiAddedReason evidence={evidence} inference={ai.inference} criterionShort={ai.criterionShort} />);
-    const label = screen.getByText('Written by AI, not checked');
-    const box = label.parentElement!;
+    const box = screen.getByRole('group', { name: 'Written by AI for: why it was added' });
+    expect(within(box).getByText('Written by AI, not checked')).toBeInTheDocument();
     expect(rulesFor(box).map((r) => r.css).join(';')).toMatch(/border-top-style:\s*dotted/);
     expect(box).toHaveTextContent("AI's reading: The vendor terms need a legal read.");
     expect(box.querySelector('svg')).toBeNull();

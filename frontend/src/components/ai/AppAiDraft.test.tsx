@@ -92,3 +92,44 @@ describe('AppAiDraft: kept', () => {
     expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
   });
 });
+
+describe('AppAiDraft: the other unchecked words, and no quote', () => {
+  const written = { name: 'why it was added', reading: 'The reading: a legal read is needed.', stateWords: 'Written by AI, not checked' } as const;
+
+  it('says "Written by AI, not checked" instead of the default words, with the same dotted edge, and names the group by them', () => {
+    const { container } = renderWithProviders(<AppAiDraft {...written} state="draft" />);
+    const group = screen.getByRole('group', { name: 'Written by AI for: why it was added' });
+    expect(within(group).getByText('Written by AI, not checked')).toBeInTheDocument();
+    expect(screen.queryByText('AI draft, not checked')).toBeNull();
+    expect(plain(group)).toMatch(/border-top-style:\s*dotted/);
+    expect(plain(group)).toContain(hex(ai.surface));
+    expect(group.querySelector('svg')).toBeNull();
+    expect(container.querySelector('[data-ai-state="draft"]')).toBe(group);
+  });
+
+  it('draws no quote line when there is no quote, and keeps the state before the reading', () => {
+    renderWithProviders(<AppAiDraft {...written} state="draft" />);
+    const group = screen.getByRole('group');
+    expect(group.querySelectorAll('p')).toHaveLength(2);
+    const text = group.textContent ?? '';
+    expect(text.indexOf('Written by AI, not checked')).toBeLessThan(text.indexOf('The reading:'));
+  });
+
+  it('keeps today\'s props working: the default words and the default group name', () => {
+    draft();
+    expect(screen.getByRole('group', { name: 'AI draft for: Data privacy' })).toHaveTextContent('AI draft, not checked');
+  });
+
+  it('only the two phrases are offered: free text is a mistake the compiler catches, and a kept draft has no stateWords', () => {
+    // @ts-expect-error not one of the two phrases
+    const free: Parameters<typeof AppAiDraft>[0] = { state: 'draft', name: 'x', reading: 'r', stateWords: 'Checked by AI' };
+    // @ts-expect-error a kept draft says what the caller gives
+    const kept: Parameters<typeof AppAiDraft>[0] = { state: 'kept', keptWords: 'Added', name: 'x', reading: 'r', stateWords: 'Written by AI, not checked' };
+    expect([free.state, kept.state]).toEqual(['draft', 'kept']);
+  });
+
+  it('passes axe', async () => {
+    const { container } = renderWithProviders(<AppAiDraft {...written} state="draft" />);
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+});
