@@ -13,6 +13,7 @@ import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { formatAnswer } from '../fields/registry.ts';
 import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, type DomainProgressInput } from '../submission/domainProgress.ts';
+import { decisionText } from '../submission/format.ts';
 import { holderOf } from '../submission/holder.ts';
 import { baseDefinition, blockContent, longDate, NOT_ANSWERED, SAMPLE_NOTICE, type ExportMeta } from './pdfCommon.ts';
 
@@ -103,8 +104,7 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
       heading: 'The decision',
       lines: v.decision.fields.flatMap((f) => {
         const value = v.decision?.answers[f.id];
-        const choice = typeof value === 'string' ? f.options?.find((o) => o.id === value)?.label : undefined;
-        return value === undefined ? [] : [field(f.label, choice ?? (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : ''))];
+        return value === undefined ? [] : [field(f.label, decisionText(value, f.options))];
       }),
     });
   }

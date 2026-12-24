@@ -325,3 +325,12 @@ describe('the PDF and the request page say the same thing', () => {
     });
   });
 });
+
+describe('the decision in the requester\'s PDF', () => {
+  it('says a typed date in words, the same as the page and the coordinator\'s PDF', () => {
+    const t = textFor(view({ decision: { answers: { 'gov.date': '2026-12-24', 'gov.decision': 'approved' }, fields: [{ id: 'gov.decision', label: 'Decision', options: [{ id: 'approved', label: 'Approved' }] }, { id: 'gov.date', label: 'Date of the decision' }] } }));
+    expect(t).toContain('December 24, 2026');
+    expect(t).not.toContain('2026-12-24');
+    expect(t).toContain('Approved');
+  });
+});

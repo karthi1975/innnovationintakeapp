@@ -25,9 +25,8 @@ import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AppButton, AppMessageBar, AppPagination } from '../../components/common/index.ts';
 import { AppPageTitle, AppReviewDesk, usePageTitle } from '../../components/layout/index.ts';
-import { idsAfter, rememberOpened } from '../../hooks/openedRow.ts';
 import { AppMovingRow, AppTravelTitle, useOwnAction, useTravel } from '../../components/motion/index.ts';
-import { AppQueueBlocks, AppQueueBoard, focusAfterShow, useReturnToRow, type QueueGroup, type QueueRow } from '../../components/queue/index.ts';
+import { AppQueueBlocks, AppQueueBoard, focusAfterShow, useQueueSelection, type QueueGroup, type QueueRow } from '../../components/queue/index.ts';
 import { DOMAIN_QUEUE_PAGE_SIZE, useAssignFromQueue, useDomainQueue, useDomainWork } from '../../hooks/queries/useDomains.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
@@ -161,7 +160,6 @@ export function DomainQueue() {
   usePageTitle(label ? `${label} review queue` : 'Domain queue');
   const assign = useAssignFromQueue(typeId ?? '', domain ?? '');
   const desk = useMediaQuery(mediaQuery.desk);
-  const [selectedId, setSelectedId] = useState<string | undefined>();
   const [note, setNote] = useState<{ title: string; text: string } | null>(null);
   const [done, setDone] = useState<{ id: string; version: number; from?: string } | null>(null);
   const [foldOpen, setFoldOpen] = useState(false);
@@ -184,8 +182,9 @@ export function DomainQueue() {
       }),
     );
   });
-  const back = useReturnToRow('/domains', held.shown.map((i) => i.id), work.data !== undefined && !work.isFetching && !held.ownStep, setSelectedId);
-  const selected = held.shown.find((i) => i.id === (back ?? selectedId)) ?? held.shown[0];
+  // One selection for the page: the arrival from a review, the person's choice, the next row, and focus (components/queue).
+  const selection = useQueueSelection('/domains', held.shown.map((i) => i.id), work.data !== undefined, undefined);
+  const selected = held.shown.find((i) => i.id === selection.selectedId) ?? held.shown[0];
 
   const choose = (change: Record<string, string | null>): void => {
     const next = new URLSearchParams(params);
@@ -196,7 +195,7 @@ export function DomainQueue() {
     finishedPages.reset();
     setNote(null);
     setDone(null);
-    setSelectedId(undefined);
+    selection.select(undefined);
     setParams(next, { replace: true });
   };
 
@@ -224,7 +223,7 @@ export function DomainQueue() {
   // Moment 1: a plain press opens the review and the title travels; a press with a modifier key follows the link as it is.
   const openReview = (id: string, href: string, source: 'row' | 'preview'): void => {
     flushSync(() => setFrom(source));
-    rememberOpened(id, idsAfter(held.shown.map((i) => i.id), id), '/domains', me.data?.oid);
+    selection.opened(id);
     go(id, () => void navigate(href));
   };
   const wrapRowTitle = (title: ReactElement<{ className?: string | undefined }>, row: Line): ReactElement => (
@@ -292,7 +291,7 @@ export function DomainQueue() {
 
   const body = (
     <div className={styles.stack}>
-      {desk ? <AppQueueBoard {...common} selectedId={selected?.id} onSelect={(r) => setSelectedId(r.id)} /> : <AppQueueBlocks {...common} />}
+      {desk ? <AppQueueBoard {...common} selectedId={selected?.id} onSelect={(r) => selection.select(r.id)} /> : <AppQueueBlocks {...common} />}
       <FinishedFold title="Finished" count={work.data?.counts.signedOff} open={foldOpen} onToggle={setFoldOpen}>
         {finishedBody}
       </FinishedFold>

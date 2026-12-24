@@ -31,7 +31,7 @@ import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
 import { ReReadNotice, judgeReads } from '../../components/reviewer/rereads.tsx';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from '../Intake/pageState.tsx';
-import { typedDayWords } from '../../components/common/dates.ts';
+import { decisionText } from '../../components/submission/format.ts';
 
 const useStyles = makeStyles({
   page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
@@ -79,18 +79,6 @@ interface AnswerLine {
   label: string;
   text: string;
   note?: string | undefined;
-}
-
-/** A decision answer in words: a choice by its label, a date as "March 31, 2026", anything else as it is. */
-function decisionText(value: AnswerValue, options: readonly { id: string; label: string }[] | undefined): string {
-  if (typeof value === 'string') {
-    const choice = options?.find((o) => o.id === value);
-    if (choice) return choice.label;
-    const typed = typedDayWords(value, { year: 'always' });
-    if (typed) return typed;
-    return value;
-  }
-  return typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
 }
 
 function lines(def: PinnedDefinition, ids: readonly QuestionId[], answers: Readonly<Record<QuestionId, { value: AnswerValue; provenance?: string | undefined }>>): AnswerLine[] {

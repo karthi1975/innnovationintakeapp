@@ -247,7 +247,7 @@ export function AppQueueBlocks<R extends QueueRow>(props: QueueListProps<R>) {
     <div className={styles.stack}>
       <QueueLine newItems={props.newItems} groups={props.groups} bars={props.barsNote !== false} />
       {none ? (
-        <p className={styles.none}>{props.emptyText ?? ALL_EMPTY}</p>
+        <p className={mergeClasses(styles.none, styles.noRing)} tabIndex={-1} data-list-heading="">{props.emptyText ?? ALL_EMPTY}</p>
       ) : (
         props.groups.map((g) => <BlockGroup key={g.key} group={g} props={props} />)
       )}

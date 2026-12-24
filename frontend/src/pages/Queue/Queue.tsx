@@ -22,12 +22,11 @@ import { AppButton, AppLink, AppMessageBar, AppPagination } from '../../componen
 import { border, pad, radius } from '../../components/common/styles.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { AppReviewDesk } from '../../components/layout/AppReviewDesk.tsx';
-import { AppQueueBlocks, AppQueueBoard, focusAfterShow, groupsOf, useReturnToRow, workGroups, type WorkRow } from '../../components/queue/index.ts';
+import { AppQueueBlocks, AppQueueBoard, focusAfterShow, groupsOf, useQueueSelection, workGroups, type WorkRow } from '../../components/queue/index.ts';
 import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { QUEUE_PAGE_SIZE, WORK_KEY, useAssignToMe, useQueuePage, useStageCounts, useStaffDefinition, useWorkAssign, useWorkList } from '../../hooks/queries/useQueues.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
-import { idsAfter, rememberOpened } from '../../hooks/openedRow.ts';
 import { stepVersionOf, takeStep } from '../../hooks/stepRecord.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { queueService } from '../../services/queueService.ts';
@@ -304,7 +303,7 @@ const withAssignee = (list: WorkListResponse, id: string, change: Pick<WorkItem,
 type Query = ReturnType<typeof useWorkList>;
 type Update = (next: WorkListResponse | ((list: WorkListResponse) => WorkListResponse)) => void;
 
-function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: { typeId: string; mine: boolean; query: Query; shown: WorkListResponse; setShown: Update; selected: string | undefined; onSelect: (id: string) => void }) {
+function WorkView({ typeId, mine, query, shown, setShown, selected, onOpened, onSelect }: { typeId: string; mine: boolean; query: Query; shown: WorkListResponse; setShown: Update; selected: string | undefined; onOpened: (id: string) => void; onSelect: (id: string) => void }) {
   const styles = useStyles();
   const qc = useQueryClient();
   const me = useMe();
@@ -323,8 +322,7 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
   const [from, setFrom] = useState<'row' | 'preview'>('row');
   const open = (id: string, href: string, where: 'row' | 'preview'): void => {
     flushSync(() => setFrom(where));
-    const g = groupsOf(shown.items);
-    rememberOpened(id, idsAfter([...g.needsYou, ...g.waiting].map((i) => i.id), id), '/', me.data?.oid);
+    onOpened(id);
     go(id, () => navigate(href));
   };
   // Moment 2: a row moves only for this person's own step. A step really done is recorded where the server answered (hooks/stepRecord),
@@ -356,10 +354,8 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
     );
   }, [ownStep, latest, own, setShown, ids, addedIds]);
   const groups = groupsOf(shown.items);
-  // Coming back from a request opened here: its row is selected again (in its new place if the person's step moved it, the next row if it left)
-  // and has focus, once the list has settled.
-  const back = useReturnToRow('/', [...groups.needsYou, ...groups.waiting].map((i) => i.id), !query.isFetching && !ownStep, onSelect);
-  const picked = shown.items.find((i) => i.id === (back ?? selected)) ?? groups.needsYou[0] ?? groups.waiting[0];
+  // The one selection comes from the page (useQueueSelection); the row it names is shown, the first row when it is not on this list.
+  const picked = shown.items.find((i) => i.id === selected) ?? groups.needsYou[0] ?? groups.waiting[0];
 
   useEffect(() => {
     if (refocus > 0) document.getElementById('queue-assign')?.focus();
@@ -509,6 +505,7 @@ export function Queue() {
       if (v === null) next.delete(k);
       else next.set(k, v);
     }
+    if ('sel' in change) selection.select(change.sel ?? undefined);
     setParams(next, { replace: true });
   };
 
@@ -523,6 +520,9 @@ export function Queue() {
   const [kept, setKept] = useState<{ key: string; list: WorkListResponse } | undefined>();
   if (work.data && !missing && (kept === undefined || kept.key !== key)) setKept({ key, list: work.data });
   const shown = kept?.key === key ? kept.list : undefined;
+  // One selection for the page, worked out here: the arrival from a request, the person's choice, the next row, and focus (components/queue).
+  const rowIds = shown ? [...groupsOf(shown.items).needsYou, ...groupsOf(shown.items).waiting].map((i) => i.id) : [];
+  const selection = useQueueSelection('/', rowIds, shown !== undefined, params.get('sel') ?? undefined);
   const setShown: Update = (next) => setKept((k) => (k && k.key === key ? { key, list: typeof next === 'function' ? next(k.list) : next } : k));
   const counts = shown ? groupsOf(shown.items) : undefined;
   const line = counts && shown && shown.items.length > 0 ? countsLine(counts.needsYou.length, counts.waiting.length) : undefined;
@@ -563,7 +563,7 @@ export function Queue() {
       ) : null}
 
       {missing ? <StageList typeId={typeId} publishedVersion={type?.publishedVersion ?? undefined} mine={mine} /> : null}
-      {!missing && shown && typeId ? <WorkView key={key} typeId={typeId} mine={mine} query={work} shown={shown} setShown={setShown} selected={params.get('sel') ?? undefined} onSelect={(id) => (params.get('sel') === id ? undefined : choose({ sel: id }))} /> : null}
+      {!missing && shown && typeId ? <WorkView key={key} typeId={typeId} mine={mine} query={work} shown={shown} setShown={setShown} selected={selection.selectedId} onOpened={selection.opened} onSelect={(id) => (selection.selectedId === id ? undefined : choose({ sel: id }))} /> : null}
       {!missing && !loading && !failed && typeId === undefined ? <Text>Nothing is waiting. New requests that need you appear here.</Text> : null}
     </div>
   );

@@ -506,6 +506,20 @@ describe('distinctReasons: the row says what differs between rows, in at most 6 
 describe('the domain queue: back to the row the reviewer came from', () => {
   beforeEach(() => windowOf(false));
 
+  it('first visit with a slow list: focus on the title stays there when the rows arrive', async () => {
+    let letGo!: () => void;
+    fake.holdQueue = new Promise<void>((r) => (letGo = r));
+    renderApp('/domains');
+    const h1 = await screen.findByRole('heading', { level: 1 });
+    h1.tabIndex = -1;
+    h1.focus();
+    fake.holdQueue = null;
+    letGo();
+    await screen.findByRole('link', { name: REQUEST });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(h1).toHaveFocus();
+  });
+
   it('a choice made while the re-read is still coming is never overwritten by what arrives later', async () => {
     const user = userEvent.setup();
     fake.extraRows = 2;
@@ -538,6 +552,17 @@ describe('the domain queue: back to the row the reviewer came from', () => {
     const row = await screen.findByRole('link', { name: REQUEST });
     await waitFor(() => expect(row).toHaveAttribute('aria-current', 'true'));
     await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it('the last review signed off: focus goes to the list heading, not to a button that now means nothing', async () => {
+    const user = userEvent.setup();
+    renderApp('/domains');
+    await user.click(await screen.findByRole('link', { name: REQUEST }));
+    await user.click(await screen.findByRole('button', { name: 'Sign off for Security' }));
+    await screen.findByText(/Signed off by/);
+    await user.click(screen.getByRole('link', { name: /^‹ Domain queue/ }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: REQUEST })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-list-heading'));
   });
 
   it('the reviewer\'s step took the row off the list: the next row is selected and has focus', async () => {

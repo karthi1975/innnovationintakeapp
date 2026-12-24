@@ -1,4 +1,4 @@
-import { configure, act, screen, waitFor, within } from '@testing-library/react';
+import { configure, act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -527,6 +527,78 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     expect(linkOf('3')).not.toHaveAttribute('aria-current', 'true');
     expect(linkOf('2')).toHaveFocus();
     expect(within(screen.getByRole('region', { name: 'Preview' })).getByText(/Portal refresh/)).toBeInTheDocument();
+  });
+
+  it('a press on another row right after the way back is the choice, and stays so', async () => {
+    const user = userEvent.setup();
+    twoPanes();
+    work();
+    renderApp('/');
+    await user.click(await open('3'));
+    await screen.findByText(/^Submitted by /);
+    await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
+    const other = await open('2');
+    // at once: the list has just been drawn, nothing has settled
+    fireEvent.pointerDown(other.closest('tr')!.querySelector('td')!);
+    fireEvent.click(other.closest('tr')!.querySelector('td')!);
+    for (const ms of [0, 50, 150, 400]) {
+      await new Promise((r) => setTimeout(r, ms));
+      expect(linkOf('2')).toHaveAttribute('aria-current', 'true');
+    }
+    expect(linkOf('3')).not.toHaveAttribute('aria-current', 'true');
+  });
+
+  it('more than five minutes on a request (the cached list is gone): the way back still selects the row opened and focuses it', async () => {
+    const user = userEvent.setup();
+    twoPanes();
+    work();
+    const { client } = renderApp('/');
+    await user.click(await open('3'));
+    await screen.findByText(/^Submitted by /);
+    client.removeQueries({ queryKey: ['queue'] });
+    await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
+    const row = await open('3');
+    await waitFor(() => expect(row).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it('the request behind the strong button changes by itself: focus leaves the button for the newly selected row', async () => {
+    const user = userEvent.setup();
+    twoPanes();
+    work();
+    const { client } = renderApp('/');
+    const row = await open('2');
+    // the row is selected (not opened) by a press on its cell
+    const cell = row.closest('tr')!.querySelector('td')!;
+    await user.click(cell);
+    const preview = screen.getByRole('region', { name: 'Preview' });
+    const button = within(preview).getAllByRole('button')[0]!;
+    button.focus();
+    expect(button).toHaveFocus();
+    // the person's own step (slow answer) takes the selected request off the list while focus is on the strong button
+    const goneId = row.getAttribute('data-request-id')!;
+    fake.queue.splice(fake.queue.findIndex((i) => i.id === goneId), 1);
+    fake.records.delete(goneId);
+    recordStep(goneId, 99);
+    await client.invalidateQueries({ queryKey: ['queue'] });
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^INN-2026-0002 / })).toBeNull());
+    await waitFor(() => expect(document.activeElement).not.toBe(button));
+    expect(preview.contains(document.activeElement)).toBe(false);
+    expect(document.activeElement?.tagName).not.toBe('BODY');
+  });
+
+  it('first visit with a slow list: focus on the title stays there when the rows arrive', async () => {
+    twoPanes();
+    work();
+    const letGo = asked();
+    renderApp('/');
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Work queue' });
+    h1.tabIndex = -1;
+    h1.focus();
+    letGo();
+    await open('2');
+    await new Promise((r) => setTimeout(r, 200));
+    expect(h1).toHaveFocus();
   });
 
   it('after the way back the focused row, the selected row and the preview are one request', async () => {

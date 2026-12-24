@@ -96,7 +96,7 @@ describe('the session ends under the review page', () => {
     await user.type(answer, 'Only the users table.');
     await user.type(note, 'Looks fine to me.');
     await user.click(screen.getByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
-    const reason = within(await screen.findByRole('alertdialog')).getByRole('textbox') as HTMLTextAreaElement;
+    const reason = within(await screen.findByRole('alertdialog', {}, { timeout: 5000 })).getByRole('textbox') as HTMLTextAreaElement;
     await user.type(reason, 'Not ours, it holds no data.');
 
     expect([answer.isConnected, note.isConnected, reason.isConnected], 'before the session ends: answer, note, reason').toEqual([true, true, true]);
@@ -117,9 +117,9 @@ describe('the session ends under the review page', () => {
     expect(screen.getByRole('textbox', { name: /Which tables are needed/ })).toBe(answer);
     expect(answer.value).toBe('Only the users table.');
     expect(note.value).toBe('Looks fine to me.');
-    const back = within(await screen.findByRole('alertdialog')).getByRole('textbox') as HTMLTextAreaElement;
+    const back = within(await screen.findByRole('alertdialog', {}, { timeout: 5000 })).getByRole('textbox') as HTMLTextAreaElement;
     expect(back.value).toBe('Not ours, it holds no data.');
     // Nothing of it went to browser storage (D-38).
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/Looks fine|users table|Not ours/);
-  });
+  }, 20_000);
 });

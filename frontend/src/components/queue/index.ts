@@ -5,4 +5,4 @@ export type { QueueGroup, QueueListProps, QueueRow } from './AppQueueBlocks.tsx'
 export { countsOf, daysWords, groupsOf, waitWords, whyWords, workGroups } from './waitWords.ts';
 export type { WorkRow } from './waitWords.ts';
 export { focusAfterShow } from './focusAfterShow.ts';
-export { useReturnToRow } from './useReturnToRow.ts';
+export { useQueueSelection, type QueueSelection } from './useQueueSelection.ts';

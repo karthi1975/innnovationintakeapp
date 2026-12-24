@@ -130,7 +130,7 @@ export function AppQueueBoard<R extends QueueRow>(props: AppQueueBoardProps<R>) 
     return (
       <div className={styles.stack}>
         <QueueLine newItems={props.newItems} groups={props.groups} bars={false} />
-        <p className={styles.empty}>{props.emptyText ?? ALL_EMPTY}</p>
+        <p className={mergeClasses(styles.empty, styles.noRing)} tabIndex={-1} data-list-heading="">{props.emptyText ?? ALL_EMPTY}</p>
       </div>
     );
   }

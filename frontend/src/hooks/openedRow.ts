@@ -14,6 +14,8 @@ export interface OpenedRow {
   list: string;
   /** The person who opened it. */
   who: string | undefined;
+  /** Set by the guard once the arrival at the list was seen to be the way back: a list that mounts later in that visit (after the person is known) still reads it. */
+  confirmed?: boolean;
 }
 
 let opened: OpenedRow | null = null;
@@ -53,10 +55,10 @@ export function survives(row: OpenedRow, from: string | null, to: string): boole
 /** Where the person was before the route they are on now, and who they are. Set after each change of route, so a list drawing in the change still reads the route it came from. */
 let before: string | null = null;
 
-/** What the list reads when it opens: the row remembered, if the person arrived from that request's own pages and is the one who opened it. */
-export function openedFor(list: string, person: string | undefined): OpenedRow | null {
+/** What the list reads when it opens: the row remembered, if the person arrived from that request's own pages. Whether it is the same person is checked by the list, once the person is known. */
+export function openedFor(list: string): OpenedRow | null {
   const row = peekOpened(list);
-  return row !== null && row.who === person && survives(row, before, list) ? row : null;
+  return row !== null && (row.confirmed === true || survives(row, before, list)) ? row : null;
 }
 
 /**
@@ -68,6 +70,7 @@ export function useOpenedRowGuard(): void {
   const oid = useMe().data?.oid;
   useEffect(() => {
     if (opened !== null && (opened.who !== oid || !survives(opened, before, pathname))) takeOpened();
+    else if (opened !== null && pathname === opened.list) opened.confirmed = true;
     if (before !== pathname) before = pathname;
   }, [pathname, oid]);
 }

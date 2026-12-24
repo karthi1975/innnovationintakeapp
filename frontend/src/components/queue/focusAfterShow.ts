@@ -12,6 +12,6 @@ export function focusAfterShow(ids: readonly string[]): void {
         return;
       }
     }
-    document.querySelector<HTMLElement>('h2[data-list-heading]')?.focus();
+    document.querySelector<HTMLElement>('[data-list-heading]')?.focus();
   }, 0);
 }

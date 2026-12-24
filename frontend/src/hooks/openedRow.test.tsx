@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { openedFor, peekOpened, rememberOpened, resetGuard, survives, useOpenedRowGuard } from './openedRow.ts';
+import { peekOpened, rememberOpened, resetGuard, survives, useOpenedRowGuard } from './openedRow.ts';
 
 let oid: string | undefined = 'a';
 vi.mock('./queries/useMe.ts', () => ({ useMe: () => ({ data: oid ? { oid } : undefined }) }));
@@ -51,11 +51,6 @@ describe('the opened row is held only for the way back from that request', () =>
     go('/submissions/r1/workspace');
     go('/');
     expect(peekOpened('/')).not.toBeNull();
-  });
-
-  it('a list opened by somebody else reads nothing', () => {
-    rememberOpened('r1', [], '/', 'a');
-    expect(openedFor('/', 'b')).toBeNull();
   });
 
   it('a different person signing in clears it', () => {
