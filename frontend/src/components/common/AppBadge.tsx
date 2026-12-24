@@ -19,7 +19,9 @@ const tint = (v: AppBadgeVariant) => ({
 });
 
 const useStyles = makeStyles({
-  base: { fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap' },
+  // Fluent draws its own ring inside the badge (`::after`, border colour inherited). With the edge set on the element below, the two
+  // sat side by side as one heavy double line, so the ring is off and the one thin edge is ours.
+  base: { fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap', '::after': { display: 'none' } },
   success: tint('success'),
   warning: tint('warning'),
   danger: tint('danger'),

@@ -72,7 +72,7 @@ Vite 8 rejects `--mode local` for every command, so start the dev server with `-
 
 Browser storage: only the chosen mock persona id may go in `sessionStorage`. Answers never go in `localStorage`, `sessionStorage` or IndexedDB (tests cover the form and the one-screen AI page).
 
-The mock banner is one 24 px striped line: a dark MOCK MODE chip, "Simulated sign-in, directory and data. This computer only.", a "Design gallery" link (the gallery is not in the main navigation), and "Acting as <name> (<role>)" with Switch person. The product header is white, so the two cannot be confused. The patient-details reminder is not repeated here: it belongs to the forms. The person picker is one button per person, grouped under a heading per role.
+The mock banner is one 24 px quiet line (D-95): a cool grey bar (`banner.surface`) with one thin line under it, a small dark MOCK MODE chip, "Simulated sign-in, directory and data. This computer only.", a "Design gallery" link (the gallery is not in the main navigation), and "Acting as <name> (<role>)" with Switch person. Links are the teal used elsewhere, the sentences sit straight on the bar (no backing), and there is no yellow, stripe or gradient: the words, not loud colour, say it is a test version, and it cannot be dismissed. The hosted bar (`TEST SITE`) is the same bar. The product header is white, so the two cannot be confused. The patient-details reminder is not repeated here: it belongs to the forms. The person picker is one button per person, grouped under a heading per role.
 
 ## Components
 

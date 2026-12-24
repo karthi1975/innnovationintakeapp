@@ -46,3 +46,15 @@ export const ai = {
   edge: brand.slateGray,
   surface: '#EEF1F2',
 } as const;
+
+/**
+ * The bar that marks a test version (D-95): a quiet cool grey with one thin line under it, the words in the usual dark text, links
+ * in the teal used everywhere else, and a small dark chip that says what it is. No yellow, no stripes: the words carry the warning.
+ */
+export const banner = {
+  surface: border.quiet,
+  line: brand.granitePeak,
+  text: text.primary,
+  link: action.quiet,
+  chip: { surface: brand.bodyText, text: brand.white },
+} as const;

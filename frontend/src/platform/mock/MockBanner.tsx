@@ -4,16 +4,16 @@ import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-componen
 import type { ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router';
 import { AppButton } from '../../components/common/index.ts';
-import { brand } from '../../theme/colors.ts';
+import { banner } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { roleLabelOf } from '../types.ts';
 import { useOnCount } from './controls/useLocalControls.ts';
 import { findPersona, usePersonaStore } from './personaStore.ts';
 
 /**
- * Persistent, undismissable banner, one 24 px line (D-55). Unmistakable by more than colour: the words
- * MOCK MODE and a striped band the real header never uses (design 6.8). It also holds the way to the design
- * gallery, which is not in the main navigation.
+ * Persistent, undismissable banner, one 24 px line (D-55). Unmistakable by its words, not by loud colour (D-95): a quiet grey bar
+ * with one thin line under it, the dark chip MOCK MODE and the sentence that says what is simulated. The real header is white.
+ * It also holds the way to the design gallery, which is not in the main navigation.
  */
 const useStyles = makeStyles({
   band: {
@@ -26,24 +26,23 @@ const useStyles = makeStyles({
     minHeight: density.size.banner,
     paddingLeft: density.pad.cardH,
     paddingRight: density.pad.cardH,
-    color: brand.bodyText,
-    backgroundColor: brand.wasatchSunrise,
-    backgroundImage: `repeating-linear-gradient(135deg, rgba(0,0,0,0.10) 0, rgba(0,0,0,0.10) ${tokens.spacingHorizontalM}, transparent ${tokens.spacingHorizontalM}, transparent ${tokens.spacingHorizontalL})`,
+    color: banner.text,
+    backgroundColor: banner.surface,
     borderBottomWidth: tokens.strokeWidthThin,
     borderBottomStyle: 'solid',
-    borderBottomColor: brand.bodyText,
+    borderBottomColor: banner.line,
   },
-  // A dark chip: the real header is white, so nothing in the product looks like this.
+  // A small dark chip: the real header is white, so nothing in the product looks like this.
   label: {
     ...textStyle.small,
     fontWeight: tokens.fontWeightBold,
     letterSpacing: '0.08em',
-    color: brand.wasatchSunrise,
-    backgroundColor: brand.bodyText,
+    color: banner.chip.text,
+    backgroundColor: banner.chip.surface,
     paddingLeft: density.gap.inline,
     paddingRight: density.gap.inline,
   },
-  text: { ...textStyle.small, backgroundColor: brand.wasatchSunrise, paddingLeft: density.gap.tight, paddingRight: density.gap.tight },
+  text: { ...textStyle.small },
   grow: { flexGrow: 1 },
   who: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
   link: {
@@ -51,11 +50,10 @@ const useStyles = makeStyles({
     display: 'inline-flex',
     alignItems: 'center',
     minHeight: density.size.target,
-    color: brand.bodyText,
+    color: banner.link,
     fontWeight: tokens.fontWeightSemibold,
-    backgroundColor: brand.wasatchSunrise,
     textDecorationLine: 'underline',
-    ':focus-visible': { outlineWidth: tokens.strokeWidthThick, outlineStyle: 'solid', outlineColor: brand.bodyText },
+    ':focus-visible': { outlineWidth: tokens.strokeWidthThick, outlineStyle: 'solid', outlineColor: banner.link },
   },
   // Compact (hosted) band: tighter gaps; from 72em up the notice is one truncated line so the right-hand group stays on the line.
   compactBand: { columnGap: density.gap.inline },

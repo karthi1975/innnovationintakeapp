@@ -4,7 +4,6 @@ import { Text, makeStyles } from '@fluentui/react-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppButton } from '../../../components/common/index.ts';
 import { density, textStyle } from '../../../theme/density.ts';
-import { brand } from '../../../theme/colors.ts';
 import { MockBanner } from '../MockBanner.tsx';
 import { usePersonaStore } from '../personaStore.ts';
 import { signOut } from './accessApi.ts';
@@ -13,7 +12,7 @@ import { HOSTED_WORDS } from './words.ts';
 
 const useStyles = makeStyles({
   who: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline, whiteSpace: 'nowrap' },
-  text: { ...textStyle.small, backgroundColor: brand.wasatchSunrise, paddingLeft: density.gap.tight, paddingRight: density.gap.tight },
+  text: { ...textStyle.small },
   button: { ...textStyle.small, minHeight: density.size.target, paddingTop: 0, paddingBottom: 0 },
 });
 
