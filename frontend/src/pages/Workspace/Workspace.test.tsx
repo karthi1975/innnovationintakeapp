@@ -50,7 +50,7 @@ describe('Workspace: header, privacy and what the submitter said', () => {
 
   it('shows the submitter\'s round 1 answers read-only beside the work', async () => {
     await open();
-    const panel = screen.getByRole('region', { name: 'What the submitter said' });
+    const panel = screen.getByRole('region', { name: 'The request' });
     expect(within(panel).getByText('Nurses re-enter the same steps in three systems.')).toBeInTheDocument();
     expect(within(panel).queryByRole('textbox')).toBeNull();
   });
@@ -192,13 +192,14 @@ describe('Workspace: the analyst\'s steps', () => {
   it('asks the submitter for more information: a message is required, then one request carries it', async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole('button', { name: /Request more information/ }));
-    const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Request more information INN-2026-0001' }));
-    expect(await within(dialog).findByText('A reason is required.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Request more information…' }));
+    // The step opens in place (no dialog): the box, the sentence of what it does, and the button.
+    const step = screen.getByRole('group', { name: 'Next step' });
+    await user.click(within(step).getByRole('button', { name: 'Request more information' }));
+    expect(await within(step).findByText('Write a reason first.')).toBeInTheDocument();
     expect(writes(/transitions/)).toHaveLength(0);
-    await user.type(within(dialog).getByRole('textbox', { name: /Your message to the submitter/ }), 'Which unit would use it?');
-    await user.click(within(dialog).getByRole('button', { name: 'Request more information INN-2026-0001' }));
+    await user.type(within(step).getByRole('textbox', { name: /Your message to/ }), 'Which unit would use it?');
+    await user.click(within(step).getByRole('button', { name: 'Request more information' }));
     await waitFor(() => expect(writes(/transitions/)).toHaveLength(1));
     expect(writes(/transitions/)[0]?.body).toMatchObject({ transitionId: 'requestInfo', reason: 'Which unit would use it?', expectedVersion: 3 });
     await waitFor(() => expect(screen.getByText('Waiting for the submitter')).toBeInTheDocument());
@@ -208,13 +209,14 @@ describe('Workspace: the analyst\'s steps', () => {
     const user = userEvent.setup();
     await open();
     await user.click(screen.getByRole('button', { name: /^Disqualify/ }));
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(/This closes the request and tells the submitter why/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Disqualify INN-2026-0001' }));
-    expect(await within(dialog).findByText('A reason is required.')).toBeInTheDocument();
+    const dialog = screen.getByRole('group', { name: 'Next step' });
+    expect(within(dialog).getByText(/Ends the request\./)).toBeInTheDocument();
+    expect(within(dialog).getByText(/You cannot undo this/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Disqualify' }));
+    expect(await within(dialog).findByText('Write a reason first.')).toBeInTheDocument();
     expect(writes(/transitions/)).toHaveLength(0);
     await user.type(within(dialog).getByRole('textbox'), 'It duplicates an existing service.');
-    await user.click(within(dialog).getByRole('button', { name: 'Disqualify INN-2026-0001' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Disqualify' }));
     await waitFor(() => expect(writes(/transitions/)).toHaveLength(1));
     expect(writes(/transitions/)[0]?.body).toMatchObject({ transitionId: 'disqualify', reason: 'It duplicates an existing service.' });
   });
@@ -223,8 +225,8 @@ describe('Workspace: the analyst\'s steps', () => {
     const user = userEvent.setup();
     await open();
     await user.click(screen.getByRole('button', { name: /^Disqualify/ }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await user.click(within(screen.getByRole('group', { name: 'Next step' })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('textbox', { name: /Why is it being disqualified/ })).toBeNull();
     expect(writes(/transitions/)).toHaveLength(0);
   });
 
@@ -249,7 +251,7 @@ describe('Workspace: the analyst\'s steps', () => {
 });
 
 describe('Workspace: next steps show only what can apply here, with one primary (W1)', () => {
-  const stepPanel = () => screen.getByRole('region', { name: 'Next steps' });
+  const stepPanel = () => screen.getByRole('group', { name: 'Next step' });
   const primaries = () => within(stepPanel()).getAllByRole('button').filter((b) => b.dataset['variant'] === 'primary');
   const confirmed = { state: 'confirmed', reasons: [] } as unknown as FakeRecord['confirmation'];
   /** Routing confirmed and decided for every domain, so "Send to domain review" is available. */
@@ -277,7 +279,8 @@ describe('Workspace: next steps show only what can apply here, with one primary 
     const send = within(stepPanel()).getByRole('button', { name: 'Send to domain review' });
     expect(send).toHaveAttribute('aria-disabled', 'true');
     expect(send.dataset['variant']).not.toBe('primary');
-    expect(within(stepPanel()).getByText(/Routing has not been confirmed yet/)).toBeInTheDocument();
+    // Innovation is still to be decided, and the sentence says so first; confirming comes after it.
+    expect(within(stepPanel()).getByText(/First, decide about Innovation/)).toBeInTheDocument();
     expect(primaries()).toHaveLength(0);
   });
 
@@ -371,7 +374,7 @@ describe('Workspace: routing (D-11, D-14, D-48)', () => {
     const send = () => screen.getByRole('button', { name: 'Send to domain review' });
     // not confirmed yet: blocked, and the reason is the server's
     expect(send()).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getAllByText(/Routing has not been confirmed yet/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/First, decide about Innovation/).length).toBeGreaterThan(0);
     // decide Innovation, confirm
     await user.click(screen.getByRole('button', { name: 'Route to Innovation…' }));
     await user.type(within(await screen.findByRole('alertdialog')).getByRole('textbox'), 'Licensing interest.');
@@ -388,7 +391,8 @@ describe('Workspace: routing (D-11, D-14, D-48)', () => {
     expect(await screen.findByText('Routing changed after you confirmed it.')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/Confirm routing again/);
     expect(send()).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getAllByText(/Confirm routing again/).length).toBeGreaterThan(1);
+    expect(screen.getAllByText(/Confirm routing again/).length).toBeGreaterThan(0);
+    expect(within(screen.getByRole('group', { name: 'Next step' })).getByText(/First, confirm the routing/)).toBeInTheDocument();
     await user.click(send());
     expect(writes(/transitions/)).toHaveLength(0);
     // confirm again: it goes
@@ -413,16 +417,16 @@ describe('Workspace: undo my last step (D-26)', () => {
     await open();
     expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Start assessment' }));
-    const undo = await screen.findByRole('button', { name: 'Undo Start assessment…' });
-    expect(screen.getByText(/You can undo "Start assessment" until something else happens/)).toBeInTheDocument();
+    const undo = await screen.findByRole('button', { name: 'Undo “Start assessment”…' });
+    // The sentence "You can undo this, with a reason, until something else happens" was said before the step, beside its button.
     await user.click(undo);
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(/The submitter may already have seen/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Undo Start assessment INN-2026-0001' }));
-    expect(await within(dialog).findByText('A reason is required.')).toBeInTheDocument();
+    const dialog = screen.getByRole('group', { name: 'Next step' });
+    expect(within(dialog).getByText(/sees that it was undone, and your reason/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Undo Start assessment' }));
+    expect(await within(dialog).findByText('Write a reason first.')).toBeInTheDocument();
     expect(writes(/undo/)).toHaveLength(0);
     await user.type(within(dialog).getByRole('textbox'), 'Round 2 was not finished.');
-    await user.click(within(dialog).getByRole('button', { name: 'Undo Start assessment INN-2026-0001' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Undo Start assessment' }));
     await waitFor(() => expect(writes(/undo/)).toHaveLength(1));
     expect(writes(/undo/)[0]?.body).toMatchObject({ reason: 'Round 2 was not finished.' });
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull());
@@ -437,7 +441,7 @@ describe('Workspace: undo my last step (D-26)', () => {
 
   it('is offered on arrival when the server says the last step is mine to undo', async () => {
     await open({ undo: { available: true, transitionId: 'disqualify', label: 'Disqualify', reasons: [] } });
-    expect(await screen.findByRole('button', { name: 'Undo Disqualify…' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Undo “Disqualify”…' })).toBeInTheDocument();
   });
 });
 
@@ -447,35 +451,34 @@ describe('Workspace: misroute flags (D-46)', () => {
   it('shows an open flag at the top; keeping or removing needs a reason; resolving takes it off the screen', async () => {
     const user = userEvent.setup();
     await open({ stage: 'assessment', flags: [flag()] });
-    const group = screen.getByRole('group', { name: 'Misroute flag: Security' });
-    expect(within(group).getByText('Security was flagged as misrouted by Rae Kim.')).toBeInTheDocument();
+    const group = screen.getByRole('region', { name: 'Security says it is not for them' });
     expect(within(group).getByText(/Uses only public data/)).toBeInTheDocument();
     await user.click(within(group).getByRole('button', { name: 'Remove Security…' }));
-    const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Remove Security on INN-2026-0001' }));
-    expect(await within(dialog).findByText('A reason is required.')).toBeInTheDocument();
+    const dialog = screen.getByRole('region', { name: 'Security says it is not for them' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remove Security' }));
+    expect(await within(dialog).findByText('Write a reason first.')).toBeInTheDocument();
     expect(writes(/misroute-flags/)).toHaveLength(0);
     await user.type(within(dialog).getByRole('textbox'), 'Only public data is used.');
-    await user.click(within(dialog).getByRole('button', { name: 'Remove Security on INN-2026-0001' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Remove Security' }));
     await waitFor(() => expect(writes(/misroute-flags\/f1/)).toHaveLength(1));
     expect(writes(/misroute-flags\/f1/)[0]).toMatchObject({ method: 'PUT', body: { resolution: 'remove', reason: 'Only public data is used.' } });
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Misroute flag: Security' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Security says it is not for them' })).toBeNull());
   });
 
   it('keeping a domain is the other named action', async () => {
     const user = userEvent.setup();
     await open({ stage: 'assessment', flags: [flag()] });
     await user.click(screen.getByRole('button', { name: 'Keep Security…' }));
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = screen.getByRole('region', { name: 'Security says it is not for them' });
     await user.type(within(dialog).getByRole('textbox'), 'It does use staff data.');
-    await user.click(within(dialog).getByRole('button', { name: 'Keep Security on INN-2026-0001' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Keep Security' }));
     await waitFor(() => expect(writes(/misroute-flags\/f1/)).toHaveLength(1));
     expect(writes(/misroute-flags\/f1/)[0]?.body).toMatchObject({ resolution: 'keep' });
   });
 
   it('shows no flag when none is open', async () => {
     await open({ stage: 'assessment', flags: [{ ...flag(), status: 'resolved' as const }] });
-    expect(screen.queryByRole('group', { name: /Misroute flag/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: /says it is not for them/ })).toBeNull();
   });
 });
 
@@ -557,8 +560,11 @@ describe('an administrator can move one request to another version', () => {
     asAdmin();
     fake.retiredOnUpgrade = ['risk.ai'];
     await open();
+    await user.click(await screen.findByRole('button', { name: /^Details/ }));
     await user.click(await screen.findByRole('button', { name: /to another version/ }));
+    // "Details" closes first; then the move dialog opens, never over another dialog.
     const dialog = await screen.findByRole('alertdialog');
+    expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Move request' }));
     expect(await within(dialog).findByText('Choose a version.')).toBeInTheDocument();
     expect(within(dialog).getByText('Give a reason.')).toBeInTheDocument();
@@ -579,8 +585,12 @@ describe('an administrator can move one request to another version', () => {
     asAdmin();
     fake.upgradeRefusal = { status: 422, message: 'The answers would not be valid.', blockedBy: ['"Cost": enter a number.', '"Name": required.'] };
     await open();
+    await user.click(await screen.findByRole('button', { name: /^Details/ }));
     await user.click(await screen.findByRole('button', { name: /to another version/ }));
+    // "Details" closes first; then the move dialog opens, never over another dialog.
     const dialog = await screen.findByRole('alertdialog');
+    expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
+    await within(dialog).findByRole('option', { name: 'Version 2' });
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Move to' }), '2');
     await user.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Try');
     await user.click(within(dialog).getByRole('button', { name: 'Move request' }));

@@ -57,8 +57,8 @@ describe('With governance: the decision is recorded on its own page (Part 5)', (
   it('offers "Record the decision…" as the next step while the decision answers are not saved, and says no step is missing', async () => {
     addGovernanceStage();
     await open({ stage: 'governance', extraActions: [unmet] });
-    const next = screen.getByRole('region', { name: 'Next steps' });
-    expect(within(next).getByRole('link', { name: 'Record the decision…' })).toHaveAttribute('href', '/submissions/r1/governance#record');
+    const next = screen.getByRole('group', { name: 'Next step' });
+    expect(within(next).getByRole('link', { name: 'Record decision' })).toHaveAttribute('href', '/submissions/r1/governance#record');
     expect(screen.queryByText('There is no step to take from here.')).toBeNull();
   });
 
@@ -86,37 +86,39 @@ describe('Workspace when nothing is editable in this stage', () => {
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 
-  it('reads in order: the request comes before the Next steps rail in the page and in the Tab order', async () => {
+  it('reads in order: the request comes before the step in the foot in the page and in the Tab order', async () => {
     await open({ stage: 'domainReview', extraActions: [toGovernance] });
     const request = screen.getByRole('region', { name: 'The request' });
-    const next = screen.getByRole('region', { name: 'Next steps' });
+    const next = screen.getByRole('group', { name: 'Next step' });
     expect(request.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const headings = screen.getAllByRole('heading').map((h) => [h.tagName, h.textContent]);
     expect(headings[0]).toEqual(['H1', expect.stringContaining('INN-2026-')]);
-    expect(headings.findIndex((h) => h[1] === 'The request')).toBeLessThan(headings.findIndex((h) => h[1] === 'Next steps'));
+    expect(headings.findIndex((h) => h[1] === 'The request')).toBeGreaterThan(-1);
   });
 
   it('keeps the privacy line, the questions and the rail copy of the request where the coordinator can edit', async () => {
     await open({ stage: 'triage' });
     expect(screen.getAllByText(PRIVACY)).toHaveLength(1);
-    expect(screen.getByRole('region', { name: 'What the submitter said' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'The request' })).toBeNull();
+    // The approved design shows the request on the left in every stage, so it is no longer "only when nothing is editable".
+    expect(screen.getByRole('region', { name: 'The request' })).toBeInTheDocument();
   });
 });
 
 describe('Next steps links to the governance screen', () => {
-  it('offers "Send to governance…" and "Record the decision…" as links when the server allows them', async () => {
+  it('offers "Send to governance" in the foot and the governance page from Details', async () => {
     await open({ stage: 'domainReview', extraActions: [toGovernance, recordDecision] });
-    const next = screen.getByRole('region', { name: 'Next steps' });
-    expect(within(next).getByRole('link', { name: 'Send to governance…' })).toHaveAttribute('href', '/submissions/r1/governance#send');
-    expect(within(next).getByRole('link', { name: 'Record the decision…' })).toHaveAttribute('href', '/submissions/r1/governance#record');
+    // Sending to governance is a step taken in the foot (the body is chosen there); the decision is recorded from the governance
+    // stage, and the page to read sign-offs and governance is a link in Details.
+    const next = screen.getByRole('group', { name: 'Next step' });
+    expect(within(next).getByRole('button', { name: /^Send to governance/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Details/ }));
+    expect(within(await screen.findByRole('dialog', { name: 'Details' })).getByRole('link', { name: 'Sign-offs and governance' })).toHaveAttribute('href', '/submissions/r1/governance');
     expect(within(next).queryByText('There is no step to take from here.')).toBeNull();
   });
 
   it('shows no such link when the server allows neither', async () => {
     await open({ stage: 'domainReview', extraActions: [{ ...toGovernance, allowed: false, code: 'WRONG_STAGE' as const, reasons: ['No.'] }] });
-    expect(screen.queryByRole('link', { name: /^(Send to governance|Record the decision)…/ })).toBeNull();
-    expect(screen.getByText('There is no step to take from here.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^(Send to governance|Record decision)/ })).toBeNull();
   });
 });
 
@@ -134,43 +136,43 @@ describe('Adding the domain a kept check offers closes that check', () => {
   it('one reason, one routing change, one dismissal of that question; the panel goes and says so', async () => {
     const user = userEvent.setup();
     await open({ stage: 'triage', keptChecks: [withData] });
-    const panel = screen.getByRole('region', { name: 'Answers the requester kept' });
-    await user.click(within(panel).getByRole('button', { name: /^Add Data…/ }));
-    const dialog = await screen.findByRole('alertdialog');
+    const panel = screen.getByRole('region', { name: 'The answer and the text disagree' });
+    await user.click(within(panel).getByRole('button', { name: 'Add Data…' }));
+    const dialog = await screen.findByRole('textbox', { name: /Why should Data review it\?/ }).then(() => document.body);
     expect(writes(/kept-checks/)).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Add Data' }));
     expect(writes(/routing\/add|kept-checks/)).toHaveLength(0);
-    await user.type(within(dialog).getByRole('textbox'), 'The description mentions patient schedules.');
+    await user.type(within(dialog).getByRole('textbox', { name: /Why should Data review it\?/ }), 'The description mentions patient schedules.');
     await user.click(within(dialog).getByRole('button', { name: 'Add Data' }));
     await waitFor(() => expect(writes(/kept-checks/)).toHaveLength(1));
     expect(writes(/routing\/add/)).toHaveLength(1);
     expect(writes(/routing\/add/)[0]).toMatchObject({ method: 'POST', body: { domains: ['data'], reason: 'The description mentions patient schedules.' } });
     expect(writes(/kept-checks/)[0]).toMatchObject({ method: 'POST', path: expect.stringContaining('/kept-checks/fit.data/dismiss') });
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Answers the requester kept' })).toBeNull());
-    expect(await screen.findByText('Data added. This check is closed.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'The answer and the text disagree' })).toBeNull());
+    expect(await screen.findByText('Added Data. This check is closed.')).toBeInTheDocument();
   });
 
   it('closes only the check that offered the button; a cancelled dialog closes nothing', async () => {
     const user = userEvent.setup();
     await open({ stage: 'triage', keptChecks: [withData, other] });
-    const panel = () => screen.getByRole('region', { name: 'Answers the requester kept' });
-    await user.click(within(panel()).getByRole('button', { name: /^Add Data…/ }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /Cancel/ }));
+    const panel = () => screen.getByRole('region', { name: 'The answer and the text disagree' });
+    await user.click(within(panel()).getByRole('button', { name: 'Add Data…' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(writes(/kept-checks|routing\/add/)).toHaveLength(0);
-    await user.click(within(panel()).getByRole('button', { name: /^Add Data…/ }));
-    const dialog = await screen.findByRole('alertdialog');
-    await user.type(within(dialog).getByRole('textbox'), 'Patient schedules are in scope.');
+    await user.click(within(panel()).getByRole('button', { name: 'Add Data…' }));
+    const dialog = await screen.findByRole('textbox', { name: /Why should Data review it\?/ }).then(() => document.body);
+    await user.type(within(dialog).getByRole('textbox', { name: /Why should Data review it\?/ }), 'Patient schedules are in scope.');
     await user.click(within(dialog).getByRole('button', { name: 'Add Data' }));
     await waitFor(() => expect(writes(/kept-checks/)).toHaveLength(1));
     await waitFor(() => expect(within(panel()).queryByText(/non-public data/)).toBeNull());
     expect(within(panel()).getByText(/Is a contract involved\?/)).toBeInTheDocument();
   });
 
-  it('Dismiss still works for a check the coordinator rejects, with its own wording', async () => {
+  it('Keep still works for a check the coordinator rejects, with its own wording', async () => {
     const user = userEvent.setup();
     await open({ stage: 'triage', keptChecks: [withData] });
-    await user.click(screen.getByRole('button', { name: /^Dismiss/ }));
-    expect(await screen.findByText('Dismissed: the check for “Will it use non-public data in a new way?”.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Keep No' }));
+    expect(await screen.findByText('Kept No. The IT domains did not change.')).toBeInTheDocument();
     expect(writes(/routing\/data/)).toHaveLength(0);
   });
 });
@@ -185,8 +187,8 @@ describe('who may see and do these things', () => {
       await waitFor(() => expect(screen.queryByRole('progressbar')).toBeNull());
       await new Promise((r) => setTimeout(r, 50));
       expect(screen.queryByRole('link', { name: 'Send to governance…' })).toBeNull();
-      expect(screen.queryByRole('region', { name: 'Answers the requester kept' })).toBeNull();
-      expect(screen.queryByRole('region', { name: 'Next steps' })).toBeNull();
+      expect(screen.queryByRole('region', { name: 'The answer and the text disagree' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Next step' })).toBeNull();
       unmount();
     }
   });

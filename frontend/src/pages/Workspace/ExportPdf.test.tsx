@@ -50,6 +50,7 @@ describe('Workspace: Export to PDF', () => {
     doors.install();
     renderApp('/submissions/r1/workspace');
     await screen.findByRole('heading', { level: 1, name: /INN-2026-0009/ });
+    await userEvent.click(await screen.findByRole('button', { name: /^Details/ }));
     await userEvent.click(await screen.findByRole('button', { name: /^Export to PDF/ }));
     await waitFor(() => expect(saved).toEqual(['INN-2026-0009-request.pdf']));
     expect(exportLog).toEqual(['audit', 'render', 'save']);

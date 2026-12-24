@@ -35,9 +35,11 @@ export interface AppSimilarItemProps {
   domainLabel?: string | undefined;
   busy?: boolean;
   onNotSimilar: () => void;
+  /** Opt in: the list around says how it matched once, so a match on words does not say it again. */
+  compact?: boolean | undefined;
 }
 
-export function AppSimilarItem({ item, openTo, domainLabel, busy, onNotSimilar }: AppSimilarItemProps) {
+export function AppSimilarItem({ item, openTo, domainLabel, busy, onNotSimilar, compact }: AppSimilarItemProps) {
   const styles = useStyles();
   const name = nameOf(item);
   const sign = item.domainSignOff;
@@ -47,7 +49,7 @@ export function AppSimilarItem({ item, openTo, domainLabel, busy, onNotSimilar }
         <Text className={styles.title}>{titleLine(item)}</Text>
         <span className={styles.state}>{item.outcome ? `${item.stageLabel}: ${item.outcome}` : item.stageLabel}</span>
       </div>
-      <AppMatchReason matchedBy={item.matchedBy} explanation={item.explanation} />
+      <AppMatchReason matchedBy={item.matchedBy} explanation={item.explanation} omitBy={compact === true && item.matchedBy === 'words'} />
       {sign ? (
         <p className={styles.signOff}>
           {`${domainLabel ?? sign.domain}: ${SIGN_OFF_WORD[sign.status]}`}

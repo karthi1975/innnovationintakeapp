@@ -30,13 +30,14 @@ afterEach(() => {
 const open = async () => {
   const app = renderApp('/submissions/r1/workspace');
   await screen.findByRole('heading', { level: 1, name: /INN-2026-/ });
-  const rail = await screen.findByRole('complementary');
+  await userEvent.click(await screen.findByRole('button', { name: /^Details/ }));
+  const rail = await screen.findByRole('dialog', { name: 'Details' });
   const summary = await within(rail).findByText('Files');
   return { app, rail, summary, details: summary.closest('details') as HTMLDetailsElement };
 };
 
 describe('the analyst workspace: files', () => {
-  it('has a Files area in the side column, closed, that says the submitter will see what is added', async () => {
+  it('has a Files area in the Details corner, closed, that says the submitter will see what is added', async () => {
     const user = userEvent.setup();
     const { summary, details } = await open();
     expect(details.open).toBe(false);

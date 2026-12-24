@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 const valueBox = () => screen.findByRole('textbox', { name: /What value does it bring/ });
-const goToDoors = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole('tab', { name: /IT domain needs/ }));
+const goToDoors = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByText(/What the IT domains need/));
 const installDoors = (requirements: Parameters<typeof requirementView>[0][]) => {
   doors = new FakeDoorsApi(requirements.map((r) => requirementView(r)));
   doors.install();
@@ -90,6 +90,7 @@ describe('Workspace: reopening a request (W4)', () => {
     renderApp('/submissions/r1/workspace');
     await user.clear(await valueBox());
     await user.type(await valueBox(), 'Typed just before the export');
+    await user.click(await screen.findByRole('button', { name: /^Details/ }));
     await user.click(await screen.findByRole('button', { name: /^Export to PDF/ }));
     await waitFor(() => expect(saved).toEqual(['INN-2026-0009-request.pdf']));
     expect(audits).toHaveLength(1);
@@ -130,7 +131,6 @@ describe('Workspace: a colleague changes the request while it is open (W5)', () 
     await user.type(await screen.findByRole('textbox', { name: /How long is access/ }), 'A year');
     await user.tab();
     await waitFor(() => expect(doors!.writes().length).toBeGreaterThan(0));
-    await user.click(await screen.findByRole('tab', { name: /Answers/ }));
     await typeAgainAndExpectConflict(user);
   });
 
@@ -138,7 +138,7 @@ describe('Workspace: a colleague changes the request while it is open (W5)', () 
     const user = userEvent.setup();
     fake.records.get('r1')!.keptChecks = [{ questionId: 'fit.other', questionLabel: 'Is a contract involved?', answerLabel: 'No', phrase: 'contract' }];
     await savedThenRewritten(user);
-    await user.click(await screen.findByRole('button', { name: /^Dismiss: Is a contract involved/ }));
+    await user.click(await screen.findByRole('button', { name: /^Keep No/ }));
     await waitFor(() => expect(fake.writes().some((c) => /dismiss/.test(c.path))).toBe(true));
     await typeAgainAndExpectConflict(user);
   });
@@ -153,8 +153,7 @@ describe('Workspace: a colleague changes the request while it is open (W5)', () 
     await user.type(await screen.findByRole('textbox', { name: /How long is access/ }), 'A year');
     await user.tab();
     await waitFor(() => expect(doors!.writes().length).toBeGreaterThan(0));
-    await user.click(await screen.findByRole('tab', { name: /Answers/ }));
-    await user.click(await screen.findByRole('button', { name: /^Dismiss: Is a contract involved/ }));
+    await user.click(await screen.findByRole('button', { name: /^Keep No/ }));
     await waitFor(() => expect(fake.writes().some((c) => /dismiss/.test(c.path))).toBe(true));
     await user.type(await valueBox(), '!');
     await user.tab();
@@ -309,7 +308,7 @@ describe('Workspace: the form stays put while the page is still loading things (
     expect(screen.queryByRole('tablist')).toBeNull();
     await user.type(box, ' one');
     held.release();
-    await screen.findByRole('tab', { name: /IT domain needs/ });
+    await screen.findByText(/What the IT domains need/);
     await user.type(box, ' two');
     expect(box).toBeInTheDocument();
     expect(box).toHaveFocus();

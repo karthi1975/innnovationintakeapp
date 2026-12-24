@@ -82,6 +82,20 @@ describe('locatePlace', () => {
   });
 });
 
+describe('locatePlace: a whole answer', () => {
+  const answers: RequestAnswer[] = [{ questionId: 'q1', label: 'New agreement', text: 'No' }, { questionId: 'q2', label: 'Other', text: '' }];
+  it('marks a short answer whole when asked by its question, whatever its length', () => {
+    expect(locatePlace(answers, { quote: 'No', questionId: 'q1', whole: true })).toMatchObject({ kind: 'here', questionId: 'q1', range: 'whole', text: 'No' });
+  });
+  it('is gone when that answer has no text, and not shown when the page does not show the question', () => {
+    expect(locatePlace(answers, { quote: 'x', questionId: 'q2', whole: true })).toEqual({ kind: 'gone' });
+    expect(locatePlace(answers, { quote: 'x', questionId: 'zz', whole: true })).toEqual({ kind: 'notShown' });
+  });
+  it('without `whole`, a short quote still cannot be searched', () => {
+    expect(locatePlace(answers, { quote: 'No', questionId: 'q1' })).toEqual({ kind: 'gone' });
+  });
+});
+
 describe('contextAround', () => {
   it('returns short text whole', () => {
     expect(contextAround('short answer', { start: 0, end: 5 })).toBe('short answer');

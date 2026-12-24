@@ -12,7 +12,7 @@ export function daysWords(since: string, now: Date): string {
 }
 
 /** "Security", "Security and Legal", "Security and 2 others": the domains that have not signed off, in the order the server gave. */
-function openDomains(domains: readonly DomainState[] | undefined): string {
+export function openDomains(domains: readonly Pick<DomainState, 'label' | 'state'>[] | undefined): string {
   const open = (domains ?? []).filter((d) => d.state !== 'signedOff').map((d) => d.label);
   if (open.length === 0) return 'the IT domains';
   const [first, second] = open as [string, ...string[]];

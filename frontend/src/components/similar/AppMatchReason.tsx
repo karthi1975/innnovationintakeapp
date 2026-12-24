@@ -26,13 +26,15 @@ const useStyles = makeStyles({
 export interface AppMatchReasonProps {
   matchedBy: SimilarMatchedBy;
   explanation: SimilarExplanation;
+  /** Opt in: the "Matched on ..." line is left out, because the list around it already says it once. Absent: drawn as always. */
+  omitBy?: boolean | undefined;
 }
 
-export function AppMatchReason({ matchedBy, explanation }: AppMatchReasonProps) {
+export function AppMatchReason({ matchedBy, explanation, omitBy }: AppMatchReasonProps) {
   const styles = useStyles();
   return (
     <div className={styles.root}>
-      <p className={styles.by}>{MATCHED_BY[matchedBy]}</p>
+      {omitBy === true ? null : <p className={styles.by}>{MATCHED_BY[matchedBy]}</p>}
       {explanation.kind === 'phrases' ? <p className={styles.text}>{`Shared: ${quoted(explanation.phrases)}`}</p> : null}
       {explanation.kind === 'rareWords' ? <p className={styles.text}>{`Shared uncommon words: ${quoted(explanation.words)}`}</p> : null}
       {explanation.kind === 'meaning' ? (

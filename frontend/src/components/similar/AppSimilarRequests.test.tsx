@@ -20,6 +20,23 @@ const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const coordinator = () => renderAi(<AppSimilarRequests submissionId="r1" />);
 const panel = () => screen.findByRole('region', { name: 'Similar requests' });
 
+describe('compact: in a box that already says how the list was ranked', () => {
+  it('says "Matched on the same words" once, in the head, and keeps the shared phrases of each entry', async () => {
+    renderAi(<AppSimilarRequests submissionId="r1" compact />);
+    const p = await panel();
+    expect(await within(p).findByText('INN-2025-0001 · Past request 1')).toBeInTheDocument();
+    expect(within(p).getAllByText('Matched on the same words')).toHaveLength(1);
+    expect(within(p).getAllByText('Shared: “badge printers”, “check-in”')).toHaveLength(2);
+  });
+
+  it('keeps what an entry says when it differs from the head (a match in meaning)', async () => {
+    fake.lists[''] = similarList([similarItem(4, { matchedBy: 'meaning', explanation: { kind: 'meaning', label: 'Similar in meaning; no shared words', subjectExcerpt: 'A', otherExcerpt: 'B' } })], { rankedBy: 'wordsAndMeaning' });
+    renderAi(<AppSimilarRequests submissionId="r1" compact />);
+    const p = await panel();
+    expect(await within(p).findByText('Matched on similar meaning (AI)')).toBeInTheDocument();
+  });
+});
+
 describe('the coordinator panel (S-A2)', () => {
   it('shows reference, title, stage and outcome, the shared phrases, and "Matched on the same words"', async () => {
     coordinator();

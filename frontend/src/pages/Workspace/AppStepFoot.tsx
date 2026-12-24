@@ -1,0 +1,217 @@
+/**
+ * AppStepFoot: the foot of the coordinator's desk (ARCH-all-screens screen 2, ADR-S5, ADR-S6). One strong action and one sentence; the
+ * quiet steps; undo. A step that needs a reason opens in place, under the buttons, never in a dialog that hides the request.
+ *
+ *   <AppStepFoot submitterName="Sam Ortiz" step={deskStep(...)} transitions={definition.workflow.transitions}
+ *     governanceHref={`/submissions/${id}/governance`} bodies={bodies} body={body} onBody={setBody}
+ *     undo={view.undo} lastStep={lastStep} open={open} onOpen={setOpen} onRun={runStep} onUndo={undoStep} describeError={describe} />
+ *
+ * - `step` comes from `deskStep` (`useDeskStep.ts`): which action is strong, whether it can be used, the sentence beside it.
+ * - The page holds which step is open as ONE value (`open`: 'none', 'undo', or 'step:<transitionId>'), so two are never open. `OtherActions`
+ *   in the corner box reads the same value.
+ * - The sentence of a reason step is built from the workflow's own description of the step and the values sent (`stepSentence`), never
+ *   written by hand beside them: who reads the reason, and whether the step can be undone.
+ * - A step that sends to governance asks which body decides, here, before the button can be used. The body is sent as `governanceBodyId`.
+ * - While somebody else has the request, no button: the sentence says who is awaited. In the stage with governance the strong action is a
+ *   link to the governance page, where the decision is recorded.
+ */
+import { makeStyles } from '@fluentui/react-components';
+import type { TransitionAction } from '@intake/shared/api/submissions';
+import type { UndoAvailability } from '@intake/shared/api/workspace';
+import type { Transition } from '@intake/shared/definitions/types';
+import { useId, type ReactNode } from 'react';
+import { AppButton, AppButtonLink, AppRadioGroup } from '../../components/common/index.ts';
+import { AppReasons, AppReasonStep } from '../../components/reviewer/index.ts';
+import { density, textStyle } from '../../theme/density.ts';
+import { text as textColour } from '../../theme/semantic.ts';
+import type { DeskStep } from './useDeskStep.ts';
+
+export interface AppStepFootProps {
+  submitterName: string;
+  step: DeskStep;
+  /** The workflow's steps, for what each one says to the submitter and whether it can be undone. */
+  transitions?: readonly Transition[] | undefined;
+  governanceHref: string;
+  /** The governance bodies, for the step that sends to governance. */
+  bodies: readonly { id: string; label: string }[];
+  body: string | undefined;
+  onBody: (id: string) => void;
+  undo: UndoAvailability;
+  /** The step the person took on this visit, said when it cannot be undone and why. */
+  lastStep: string | null;
+  /** The one open step: 'none', 'undo' or `step:<transitionId>`. */
+  open: string;
+  onOpen: (key: string) => void;
+  /** Takes the step. A rejection is shown in the step and its words are kept. */
+  onRun: (action: TransitionAction, reason: string | undefined, extra?: { governanceBodyId: string }) => Promise<void>;
+  onUndo: (reason: string) => Promise<void>;
+  describeError?: ((error: unknown) => string) | undefined;
+  /** A step taken without a box (the strong button) failed: the page says so. A step with a box shows its own failure. */
+  onError?: ((error: unknown) => void) | undefined;
+  /** Something is to be settled first: its block has the page's red button, so this one is not red. */
+  settling?: boolean | undefined;
+  /** Above the box of Request more information (the AI follow-ups). */
+  askExtra?: ReactNode;
+}
+
+export const stepKey = (id: string): string => `step:${id}`;
+
+/** True when the step is taken through a box: it needs a reason, or the workflow asks for a slip guard. */
+export const needsReason = (a: TransitionAction): boolean => a.reason === 'required' || a.confirm !== undefined;
+
+const UNDO_WORDS = 'You can undo this, with a reason, until something else happens.';
+
+/** What a reason step records, from the workflow's description of it. */
+export function stepSentence(action: TransitionAction, spec: Transition | undefined, submitterName: string): string {
+  const reads = `${submitterName} ${spec?.reasonVisibleToSubmitter === false ? 'does not read' : 'reads'}`;
+  const undo = spec?.undoable === true ? UNDO_WORDS : 'You cannot undo this.';
+  const first =
+    action.transitionId === 'requestInfo'
+      ? `${reads} your message and the request waits for the reply.`
+      : action.transitionId === 'disqualify'
+        ? `Ends the request. ${reads} your reason.`
+        : `${action.label}. ${reads} your reason.`;
+  return `${first} ${undo}`;
+}
+
+export const reasonLabelFor = (action: TransitionAction, submitterName: string): string =>
+  action.transitionId === 'requestInfo'
+    ? `Your message to ${submitterName}`
+    : action.transitionId === 'disqualify'
+      ? 'Why is it being disqualified?'
+      : action.transitionId === 'reopen'
+        ? 'Why is it being reopened?'
+        : 'Your reason';
+
+const useStyles = makeStyles({
+  foot: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, minWidth: 0 },
+  row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
+  sentence: { ...textStyle.body, margin: 0, color: textColour.primary, flexBasis: '14rem', flexGrow: 1, minWidth: 0 },
+  muted: { ...textStyle.small, margin: 0, color: textColour.muted },
+});
+
+export function AppStepFoot({
+  submitterName,
+  step,
+  transitions,
+  governanceHref,
+  bodies,
+  body,
+  onBody,
+  undo,
+  lastStep,
+  open,
+  onOpen,
+  onRun,
+  onUndo,
+  describeError,
+  onError,
+  settling,
+  askExtra,
+}: AppStepFootProps) {
+  const styles = useStyles();
+  const uid = useId();
+  const spec = (a: TransitionAction): Transition | undefined => transitions?.find((t) => t.id === a.transitionId);
+  const strong = step.action;
+  const sayId = `${uid}-say`;
+  const said = step.available ? step.records : step.sentence;
+  const opened = (a: TransitionAction): boolean => open === stepKey(a.transitionId);
+  const quietOpen = [...step.quiet, ...(strong && step.kind === 'step' && needsReason(strong) ? [strong] : [])].find(opened);
+  const press = (a: TransitionAction): void => {
+    if (needsReason(a)) onOpen(stepKey(a.transitionId));
+    else if (a.transitionId === 'toGovernance' && body !== undefined) void onRun(a, undefined, { governanceBodyId: body }).catch((e: unknown) => onError?.(e));
+    else void onRun(a, undefined).catch((e: unknown) => onError?.(e));
+  };
+
+  return (
+    <div className={styles.foot} role="group" aria-label="Next step" data-steps>
+      {step.kind === 'step' && step.needsBody ? (
+        <AppRadioGroup label="Which governance body decides?" options={bodies.map((b) => ({ value: b.id, label: b.label }))} value={body} onChange={onBody} layout="horizontal" />
+      ) : null}
+      <div className={styles.row}>
+        {strong && step.kind === 'step' ? (
+          <AppButton
+            variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'}
+            disabledFocusable={!step.available}
+            aria-describedby={said ? sayId : undefined}
+            onClick={step.available ? () => press(strong) : undefined}
+          >
+            {needsReason(strong) ? `${strong.label}…` : strong.label}
+          </AppButton>
+        ) : null}
+        {strong && step.kind === 'link' ? (
+          step.available ? (
+            <AppButtonLink variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'} to={governanceHref} aria-describedby={said ? sayId : undefined}>
+              {strong.label}
+            </AppButtonLink>
+          ) : (
+            <AppButton variant={settling || !step.available || quietOpen !== undefined ? 'secondary' : 'primary'} disabledFocusable aria-describedby={said ? sayId : undefined}>
+              {strong.label}
+            </AppButton>
+          )
+        ) : null}
+        {said ? (
+          <p id={sayId} className={styles.sentence}>
+            {said}
+          </p>
+        ) : null}
+      </div>
+      {!step.available && step.reasons.length > 1 ? <AppReasons reasons={step.reasons} fold={0} /> : null}
+
+      <div className={styles.row}>
+        {step.quiet.map((a) => {
+          const blocked = !a.allowed;
+          const why = `${uid}-why-${a.transitionId}`;
+          return (
+            <span key={a.transitionId}>
+              <AppButton
+                variant={a.transitionId === 'disqualify' ? 'dangerQuiet' : 'secondary'}
+                disabledFocusable={blocked}
+                aria-describedby={blocked ? why : undefined}
+                onClick={blocked ? undefined : () => onOpen(stepKey(a.transitionId))}
+              >
+                {`${a.label}…`}
+              </AppButton>
+              {blocked ? <AppReasons id={why} reasons={a.reasons} /> : null}
+            </span>
+          );
+        })}
+        {undo.available ? (
+          <AppButton variant="ghost" onClick={() => onOpen('undo')}>
+            {`Undo “${undo.label ?? 'last step'}”…`}
+          </AppButton>
+        ) : null}
+      </div>
+      {!undo.available && lastStep && undo.reasons.length > 0 ? <p className={styles.muted}>{`You took the step “${lastStep}”. ${undo.reasons.join(' ')}`}</p> : null}
+
+      {quietOpen ? (
+        <AppReasonStep
+          key={quietOpen.transitionId}
+          open
+          label={reasonLabelFor(quietOpen, submitterName)}
+          sentence={[quietOpen.confirm, stepSentence(quietOpen, spec(quietOpen), submitterName)].filter(Boolean).join(' ')}
+          button={quietOpen.label}
+          variant={quietOpen.transitionId === 'disqualify' ? 'danger' : 'primary'}
+          reasonOptional={quietOpen.reason !== 'required'}
+          extra={quietOpen.transitionId === 'requestInfo' ? askExtra : undefined}
+          unsavedName={quietOpen.transitionId === 'requestInfo' ? 'message' : 'reason'}
+          onConfirm={(reason) => onRun(quietOpen, reason === '' ? undefined : reason)}
+          onCancel={() => onOpen('none')}
+          describeError={describeError}
+        />
+      ) : null}
+      {open === 'undo' ? (
+        <AppReasonStep
+          open
+          label="Why are you undoing it?"
+          sentence={`Puts the request back. ${submitterName} sees that it was undone, and your reason. The history keeps both.`}
+          button={`Undo ${undo.label ?? 'last step'}`}
+          variant="danger"
+          onConfirm={(reason) => onUndo(reason)}
+          onCancel={() => onOpen('none')}
+          describeError={describeError}
+        />
+      ) : null}
+    </div>
+  );
+}

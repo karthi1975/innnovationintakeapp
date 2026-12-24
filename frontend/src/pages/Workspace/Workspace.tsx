@@ -14,6 +14,7 @@ import { toApiFailure } from '../../services/submissionService.ts';
 import { useListedRequest } from '../../hooks/queries/useQueues.ts';
 import { ListedTitle } from './ListedTitle.tsx';
 import { useBackToList } from '../../hooks/useBackToList.ts';
+import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
 import { WorkspaceLoaded } from './WorkspaceLoaded.tsx';
 
 /**
@@ -80,18 +81,19 @@ function WorkspaceFor({ id }: { id: string }) {
   if (!staffData) return <NotAvailable />;
   if (!definition.data || !view.data) return <Loading id={id} />;
 
+  // One warning for the page: a reason that is typed and not sent is said before a link would lose it (ADR-S7).
   return (
-    <>
+    <UnsavedGuard>
       <ReReadNotice failed={reads.failed} />
-    <WorkspaceLoaded
-      key={`${staffData.submission.stage}:${reloads}`}
-      submission={staffData}
-      view={view.data}
-      definition={definition.data}
-      lastStep={lastStep}
-      onStep={setLastStep}
-      onReload={() => setReloads((n) => n + 1)}
-    />
-    </>
+      <WorkspaceLoaded
+        key={`${staffData.submission.stage}:${reloads}`}
+        submission={staffData}
+        view={view.data}
+        definition={definition.data}
+        lastStep={lastStep}
+        onStep={setLastStep}
+        onReload={() => setReloads((n) => n + 1)}
+      />
+    </UnsavedGuard>
   );
 }

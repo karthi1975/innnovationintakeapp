@@ -38,23 +38,23 @@ const open = async (stage = 'triage') => {
 describe('the Summary and Follow-ups tabs come from the definition', () => {
   it('shows no tabs where the definition turns neither on', async () => {
     await open();
-    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByText(/^(Summary|Follow-ups)$/)).toBeNull();
   });
 
   it('shows the Follow-ups tab in the stages the definition names, and not the Summary tab', async () => {
     turnOn('followUps', ['triage']);
     turnOn('committeeSummary', ['governance']);
     await open('triage');
-    expect(await screen.findByRole('tab', { name: 'Follow-ups' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Answers' })).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Summary' })).toBeNull();
+    expect((await screen.findAllByText(/^Follow-ups$/))[0]!).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: /What value does it bring/ })).toBeInTheDocument();
+    expect(screen.queryByText(/^Summary$/)).toBeNull();
   });
 
   it('shows the Summary tab in governance and drafts a summary there', async () => {
     const user = userEvent.setup();
     turnOn('committeeSummary', ['governance']);
     await open('governance');
-    await user.click(await screen.findByRole('tab', { name: 'Summary' }));
+    await user.click((await screen.findAllByText(/^Summary$/))[0]!);
     await user.click(await screen.findByRole('button', { name: 'Draft the committee summary with AI' }));
     expect(await screen.findByText('Draft, not confirmed')).toBeInTheDocument();
   });
@@ -62,7 +62,7 @@ describe('the Summary and Follow-ups tabs come from the definition', () => {
   it('does not ask the server for either until its tab is opened', async () => {
     turnOn('followUps', ['triage']);
     await open('triage');
-    await screen.findByRole('tab', { name: 'Follow-ups' });
+    await screen.findAllByText(/^Follow-ups$/);
     expect(ai.calls).toHaveLength(0);
   });
 });
@@ -73,7 +73,7 @@ describe('sending approved follow-ups is the "Request more information" step', (
     turnOn('followUps', ['triage']);
     ai.followUps.followUps = [{ id: 'fu.1', label: 'Who owns the data?', type: 'longText', status: 'approved', editedByAnalyst: false, approvedBy: 'Bea Lin', approvedAt: '2026-12-05T09:00:00.000Z' }];
     await open('triage');
-    await user.click(await screen.findByRole('tab', { name: 'Follow-ups' }));
+    await user.click((await screen.findAllByText(/^Follow-ups$/))[0]!);
     const row = await screen.findByRole('group', { name: 'Approved question: Who owns the data?' });
     await user.click(within(row).getByRole('checkbox'));
     await user.type(screen.getByRole('textbox', { name: /Message to the submitter/ }), 'Two more details, please.');
@@ -87,7 +87,7 @@ describe('sending approved follow-ups is the "Request more information" step', (
     const user = userEvent.setup();
     turnOn('followUps', ['triage']);
     const { container } = await open('triage');
-    await user.click(await screen.findByRole('tab', { name: 'Follow-ups' }));
+    await user.click((await screen.findAllByText(/^Follow-ups$/))[0]!);
     await screen.findByRole('button', { name: 'Propose follow-up questions with AI' });
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });

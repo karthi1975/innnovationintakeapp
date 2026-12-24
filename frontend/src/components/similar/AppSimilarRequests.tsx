@@ -34,6 +34,8 @@ export interface AppSimilarRequestsProps {
   domain?: { id: string; label: string };
   /** False for anyone who may not see it: no call is made. */
   enabled?: boolean;
+  /** Opt in, for a box that already names how the list was ranked: an entry matched on words does not say it again. */
+  compact?: boolean;
 }
 
 /** The plain words for a system that cannot show similar requests yet. */
@@ -92,6 +94,7 @@ export function AppSimilarRequests({
   submissionId,
   domain,
   enabled = true,
+  compact = false,
 }: AppSimilarRequestsProps) {
   const styles = useStyles();
   const query = useSimilar(submissionId, domain?.id, enabled);
@@ -216,6 +219,7 @@ export function AppSimilarRequests({
                   openTo={openTo(item.id)}
                   domainLabel={domain?.label}
                   busy={hide.isPending}
+                  compact={compact && data.rankedBy === "words"}
                   onNotSimilar={() => {
                     hide.reset();
                     hide.mutate(item.id, {

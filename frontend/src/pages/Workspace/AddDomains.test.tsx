@@ -147,30 +147,30 @@ describe('while the IT domains review the request: add only', () => {
     expect(writes(/routing\/add/)[0]?.body).toMatchObject({ domains: ['legal'], reason: 'A contract is mentioned.' });
   });
 
-  it('the kept check\'s "Add Data…" works here too: same dialog with Data ticked, and it closes that check in the same act', async () => {
+  it('the kept check\'s "Add Data…" works here too: the same step in place, and it closes that check in the same act', async () => {
     const user = userEvent.setup();
     await open({ ...reviewing, keptChecks: [kept] });
-    const check = screen.getByRole('region', { name: 'Answers the requester kept' });
-    await user.click(within(check).getByRole('button', { name: /^Add Data…/ }));
-    const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByRole('checkbox', { name: 'Data' })).toBeChecked();
-    await user.type(within(dialog).getByRole('textbox'), 'The description mentions patient schedules.');
-    await user.click(within(dialog).getByRole('button', { name: 'Add Data' }));
+    const check = screen.getByRole('region', { name: 'The answer and the text disagree' });
+    await user.click(within(check).getByRole('button', { name: 'Add Data…' }));
+    // The step opens in place (no dialog, no tick box): the reason asks about the domain the check offered.
+    await user.type(await screen.findByRole('textbox', { name: /Why should Data review it\?/ }), 'The description mentions patient schedules.');
+    await user.click(screen.getByRole('button', { name: 'Add Data' }));
     await waitFor(() => expect(writes(/kept-checks/)).toHaveLength(1));
     expect(writes(/routing\/add/)).toHaveLength(1);
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Answers the requester kept' })).toBeNull());
-    expect(await screen.findByText('Data added. This check is closed.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'The answer and the text disagree' })).toBeNull());
+    expect(await screen.findByText('Added Data. This check is closed.')).toBeInTheDocument();
   });
 
   it('QA 2: Escape on the dialog opened from a kept check gives focus back to that check\'s button, not the panel\'s', async () => {
     const user = userEvent.setup();
     await open({ ...reviewing, keptChecks: [kept] });
-    const check = screen.getByRole('region', { name: 'Answers the requester kept' });
-    const opener = within(check).getByRole('button', { name: /^Add Data…/ });
-    await user.click(opener);
-    await screen.findByRole('alertdialog');
+    const check = screen.getByRole('region', { name: 'The answer and the text disagree' });
+    await user.click(within(check).getByRole('button', { name: 'Add Data…' }));
+    const box = await screen.findByRole('textbox', { name: /Why should Data review it\?/ });
+    await user.click(box);
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: /Why should Data review it\?/ })).toBeNull());
+    const opener = within(screen.getByRole('region', { name: 'The answer and the text disagree' })).getByRole('button', { name: 'Add Data…' });
     await waitFor(() => expect(opener).toHaveFocus());
     expect(within(routing()).getByRole('button', { name: 'Add IT domains…' })).not.toHaveFocus();
   });

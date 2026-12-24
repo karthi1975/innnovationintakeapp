@@ -41,18 +41,21 @@ const open = async (extra: Partial<FakeRecord> = {}, withAi = true) => {
   return app;
 };
 
-describe('the line about who routed a request that needs no confirmation (Part 5)', () => {
-  it('says the requester\'s answers routed it when no domain was added by the AI', async () => {
+describe('a request that needs no confirmation (Part 5)', () => {
+  // The approved design drops the line "The requester's answers routed this request. Nobody has to confirm it." with the confirm step: there
+  // is nothing to confirm, so nothing says so. What stays true is said in the rows: who added a domain, and why.
+  it('asks for no confirmation and says nothing about one', async () => {
     await open({ noConfirmationNeeded: true }, false);
-    const panel = await screen.findByRole('region', { name: 'Routing' });
-    expect(within(panel).getByText('The requester\'s answers routed this request. Nobody has to confirm it.')).toBeInTheDocument();
+    const panel = await screen.findByRole('region', { name: 'IT domains' });
+    expect(within(panel).queryByRole('button', { name: 'Confirm routing' })).toBeNull();
+    expect(screen.queryByText(/Nobody has to confirm it/)).toBeNull();
   });
 
-  it('names the domain the AI added, so the line is true in both cases', async () => {
+  it('names the domain the AI added in its own row, so nothing about who routed it is lost', async () => {
     await open({ noConfirmationNeeded: true, aiRoutingCheck: check('added', [{ domain: 'legal', label: 'Legal' }]) });
-    const panel = await screen.findByRole('region', { name: 'Routing' });
-    expect(within(panel).getByText('The requester\'s answers routed this request, and the AI added Legal. Nobody has to confirm it.')).toBeInTheDocument();
-    expect(within(panel).queryByText('The requester\'s answers routed this request. Nobody has to confirm it.')).toBeNull();
+    const panel = await screen.findByRole('region', { name: 'IT domains' });
+    expect(within(panel).getByText(/Legal/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Added by AI/)).toBeInTheDocument();
   });
 });
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeSimilarApi } from '../../test/fakeSimilarApi.ts';
 import { FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
+import userEvent from '@testing-library/user-event';
 import { renderApp } from '../../test/renderApp.tsx';
 
 configure({ asyncUtilTimeout: 4000 });
@@ -27,20 +28,20 @@ const open = async () => {
   renderApp('/submissions/r1/workspace');
   await screen.findByRole('heading', { level: 1, name: /INN-2026-/ });
 };
+/** The panel is in the Details corner (approved design), so it is asked for once the corner is opened. */
+const openDetails = async () => userEvent.click(await screen.findByRole('button', { name: /^Details/ }));
 const allow = (): void => {
   fake.definition.retrieval = { corpora: [{ id: 'requests', kind: 'requests', audience: 'staff' }] };
 };
 
 describe('the Similar requests panel on the coordinator workspace', () => {
-  it('is shown directly under "Routing" and above "What the submitter said" when the definition has a requests corpus', async () => {
+  it('is shown in the Details corner when the definition has a requests corpus', async () => {
     allow();
     await open();
+    await openDetails();
     const panel = await screen.findByRole('region', { name: 'Similar requests' });
-    const said = screen.getByRole('region', { name: 'What the submitter said' });
-    expect(panel.compareDocumentPosition(said) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const routing = screen.getByRole('region', { name: /^Routing/ });
-    expect(routing.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(await within(panel).findByText('INN-2025-0001 · Past request 1')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: 'Details' })).getByRole('region', { name: 'Similar requests' })).toBe(panel);
+    expect(await within(panel).findByText(/INN-2025-0001/)).toBeInTheDocument();
   });
 
   it('is absent, and makes no call, when the definition has no retrieval corpus', async () => {
@@ -53,6 +54,7 @@ describe('the Similar requests panel on the coordinator workspace', () => {
     allow();
     similar.refuse = { code: 'FORBIDDEN' };
     await open();
+    await openDetails();
     await waitFor(() => expect(similar.reads()).toHaveLength(1));
     expect(screen.queryByRole('region', { name: 'Similar requests' })).toBeNull();
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
@@ -62,7 +64,8 @@ describe('the Similar requests panel on the coordinator workspace', () => {
     allow();
     similar.failNextRead = true;
     await open();
+    await openDetails();
     expect(await screen.findByText('Similar requests could not be loaded.')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'What the submitter said' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /INN-2026-/ })).toBeInTheDocument();
   });
 });

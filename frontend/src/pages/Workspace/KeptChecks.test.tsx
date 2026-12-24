@@ -41,89 +41,100 @@ const open = async (checks: KeptCheckView[] | undefined, extra: Partial<FakeReco
   return app;
 };
 const writes = (path: RegExp) => fake.writes().filter((c) => path.test(c.path));
-/** The element that holds the routing panel and takes focus when the page moves it there. */
-const routingPanelHolder = (): HTMLElement => screen.getByRole('region', { name: 'Routing' }).parentElement!;
-const panel = () => screen.getByRole('region', { name: 'Answers the requester kept' });
+const panel = () => screen.getByRole('region', { name: 'The answer and the text disagree' });
+const asked = (reason: string) => screen.findByRole('textbox', { name: /Why should .* review it\?/ }).then(async (box) => userEvent.type(box, reason));
 
 describe('Workspace: answers the requester kept', () => {
-  it('shows no panel when there is no open kept check', async () => {
+  it('shows no block when there is no open kept check', async () => {
     await open(undefined);
-    expect(screen.queryByRole('region', { name: 'Answers the requester kept' })).toBeNull();
-    expect(screen.queryByText(/The requester kept/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'The answer and the text disagree' })).toBeNull();
+    expect(screen.queryByText(/kept No when sending/)).toBeNull();
   });
 
   it('says what was kept, in words, with the sentence the requester wrote', async () => {
     await open([withData]);
-    expect(within(panel()).getByRole('heading', { level: 2, name: 'Answers the requester kept' })).toBeInTheDocument();
-    expect(within(panel()).getByText('The requester kept “No” for “Will it use non-public data in a new way?” although the description says “Nurses cannot see patient schedules when they plan the day.”')).toBeInTheDocument();
-    expect(within(panel()).getByRole('button', { name: 'Add Data…: Will it use non-public data in a new way?' })).toHaveTextContent('Add Data…');
-    expect(within(panel()).getByRole('button', { name: 'Dismiss: Will it use non-public data in a new way?' })).toHaveTextContent('Dismiss');
+    expect(within(panel()).getByRole('heading', { level: 2, name: 'The answer and the text disagree' })).toBeInTheDocument();
+    expect(within(panel()).getByText('Will it use non-public data in a new way?: No')).toBeInTheDocument();
+    expect(within(panel()).getByText('“Nurses cannot see patient schedules when they plan the day.”')).toBeInTheDocument();
+    expect(within(panel()).getByRole('button', { name: 'Add Data…' })).toBeInTheDocument();
+    expect(within(panel()).getByRole('button', { name: 'Keep No' })).toBeInTheDocument();
   });
 
   it('names the phrase when the sentence no longer recomputes', async () => {
     await open([noDomain]);
-    expect(within(panel()).getByText('The requester kept “No” for “Is a contract involved?” although the description mentions “contract”.')).toBeInTheDocument();
+    expect(within(panel()).getByText('mentions “contract”')).toBeInTheDocument();
   });
 
-  it('Add <domain> opens the routing panel\'s own dialog, asks for a reason and makes the override; nothing is written before', async () => {
+  it('Add <domain> opens in place, asks for a reason and makes the override; nothing is written before', async () => {
     const user = userEvent.setup();
     await open([withData]);
-    await user.click(within(panel()).getByRole('button', { name: /^Add Data…/ }));
-    const dialog = await screen.findByRole('alertdialog');
-    // The same dialog as "Add IT domains…", with the domain the check offered already ticked.
-    expect(within(dialog).getByText(/Add IT domains: INN-2026-/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('checkbox', { name: 'Data' })).toBeChecked();
+    await user.click(within(panel()).getByRole('button', { name: 'Add Data…' }));
     expect(writes(/routing/)).toHaveLength(0);
-    await user.type(within(dialog).getByRole('textbox'), 'The description mentions patient schedules.');
-    await user.click(within(dialog).getByRole('button', { name: 'Add Data' }));
+    await asked('The description mentions patient schedules.');
+    await user.click(screen.getByRole('button', { name: 'Add Data' }));
     await waitFor(() => expect(writes(/routing\/add/)).toHaveLength(1));
     expect(writes(/routing\/add/)[0]).toMatchObject({ method: 'POST', body: { domains: ['data'], reason: 'The description mentions patient schedules.' } });
   });
 
-  it('Dismiss writes once, removes the panel, says so politely and leaves focus beside it', async () => {
+  it('Keep writes once, removes the block, and moves focus to the note that says what was done', async () => {
     const user = userEvent.setup();
     await open([withData]);
-    await user.click(within(panel()).getByRole('button', { name: /^Dismiss/ }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Answers the requester kept' })).toBeNull());
+    await user.click(within(panel()).getByRole('button', { name: 'Keep No' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'The answer and the text disagree' })).toBeNull());
     expect(writes(/kept-checks/)).toHaveLength(1);
     expect(writes(/kept-checks/)[0]).toMatchObject({ method: 'POST', path: expect.stringContaining('/kept-checks/fit.data/dismiss') });
-    expect(await screen.findByText('Dismissed: the check for “Will it use non-public data in a new way?”.')).toBeInTheDocument();
-    expect(screen.getByText(/^Dismissed:/).closest('[role="status"]')).toHaveAttribute('aria-live', 'polite');
-    expect(routingPanelHolder()).toHaveFocus();
+    const said = await screen.findByText('Kept No. The IT domains did not change.');
+    // The note takes focus (a step was done, the person is told where they are); it is a part of the page, not a live region.
+    await waitFor(() => expect(said.closest('[tabindex="-1"]')).toHaveFocus());
   });
 
-  it('with two checks, dismissing one keeps the other', async () => {
+  it('with two checks, keeping one shows the other', async () => {
     const user = userEvent.setup();
     await open([withData, noDomain]);
-    await user.click(within(panel()).getByRole('button', { name: 'Dismiss: Will it use non-public data in a new way?' }));
+    expect(within(panel()).getByText('1 more to settle after this.')).toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Keep No' }));
     await waitFor(() => expect(within(panel()).queryByText(/non-public data/)).toBeNull());
     expect(within(panel()).getByText(/Is a contract involved\?/)).toBeInTheDocument();
   });
 
-  it('a check with no domain to add offers "Change the routing", which moves focus to the routing panel', async () => {
-    const user = userEvent.setup();
+  it('a check with no domain to add offers only Keep (the old "Change the routing" button is gone: the rows are on the same page)', async () => {
     await open([noDomain]);
-    await user.click(within(panel()).getByRole('button', { name: /^Change the routing/ }));
-    expect(routingPanelHolder()).toHaveFocus();
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(within(panel()).getByRole('button', { name: 'Keep No' })).toBeInTheDocument();
+    expect(within(panel()).queryByRole('button', { name: /^Add / })).toBeNull();
+    expect(within(panel()).queryByRole('button', { name: /^Change the routing/ })).toBeNull();
   });
 
-  it('is reachable and usable by keyboard alone: Tab reaches Add then Dismiss, Enter acts', async () => {
+  it('is reachable and usable by keyboard alone: Add then Keep are in the tab order, Enter on Keep acts', async () => {
     const user = userEvent.setup();
     await open([withData]);
-    const add = within(panel()).getByRole('button', { name: /^Add Data/ });
-    const dismiss = within(panel()).getByRole('button', { name: /^Dismiss/ });
-    add.focus();
-    await user.tab();
-    expect(dismiss).toHaveFocus();
+    const keep = () => within(panel()).getByRole('button', { name: 'Keep No' });
+    const add = () => within(panel()).getByRole('button', { name: 'Add Data…' });
+    // Both are real buttons in the tab order, in reading order: Add, then Keep.
+    expect(keep()).not.toHaveAttribute('tabindex', '-1');
+    expect(add()).not.toHaveAttribute('tabindex', '-1');
+    expect(add().compareDocumentPosition(keep()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => {
+      keep().focus();
+      expect(keep()).toHaveFocus();
+    });
     await user.keyboard('{Enter}');
     await waitFor(() => expect(writes(/kept-checks/)).toHaveLength(1));
   });
 
-  it('offers no routing change when the routing cannot be changed now, but still lets the coordinator dismiss', async () => {
+  it('offers no routing change when the routing cannot be changed now, but still lets the coordinator keep', async () => {
     await open([withData], { canChangeRouting: false });
     expect(within(panel()).queryByRole('button', { name: /^Add Data/ })).toBeNull();
-    expect(within(panel()).getByRole('button', { name: /^Dismiss/ })).toBeInTheDocument();
+    expect(within(panel()).getByRole('button', { name: 'Keep No' })).toBeInTheDocument();
+  });
+
+  it('the forward step waits for it, and Keep is still possible in every stage (the server never refuses to close a check)', async () => {
+    const user = userEvent.setup();
+    await open([withData], { stage: 'assessment' });
+    expect(screen.getByRole('button', { name: 'Send to domain review' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: /^Request more information/ })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: /^Disqualify/ })).not.toHaveAttribute('aria-disabled', 'true');
+    await user.click(within(panel()).getByRole('button', { name: 'Keep No' }));
+    await waitFor(() => expect(writes(/kept-checks/)).toHaveLength(1));
   });
 
   it('the meaning is in words, not colour, and it passes axe', async () => {

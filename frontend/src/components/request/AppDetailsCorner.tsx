@@ -13,15 +13,22 @@
  * changed meanwhile). The box fades like every dialog (Fluent's own, reduced motion honoured). Nothing is loaded here.
  */
 import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, makeStyles } from '@fluentui/react-components';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode, type Ref } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { AppButton } from '../common/AppButton.tsx';
 import { AppDialog } from '../common/AppDialog.tsx';
 
+/** What a function given as children may do: shut the box, and run something once it is gone (a dialog that must not open over this one). */
+export interface DetailsCornerApi {
+  close: (then?: () => void) => void;
+}
+
 export interface AppDetailsCornerProps {
-  /** What the page puts in the box. */
-  children: ReactNode;
+  /** What the page puts in the box. A function gets `close`, to shut the box and then run something. */
+  children: ReactNode | ((api: DetailsCornerApi) => ReactNode);
+  /** The "Details" button, so the page can put the cursor back on it. */
+  buttonRef?: Ref<HTMLButtonElement> | undefined;
   /** Short words after "Details" on the button ("2 similar requests"), so the person knows what is inside before opening. */
   hint?: string | undefined;
   /** The button and the box's name. Default "Details". */
@@ -47,12 +54,23 @@ export function AppDetailsSection({ title, children }: { title: string; children
   );
 }
 
-export function AppDetailsCorner({ children, hint, label = 'Details' }: AppDetailsCornerProps) {
+export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef }: AppDetailsCornerProps) {
   const styles = useStyles();
   const [open, setOpen] = useState(false);
+  const close = useCallback((then?: () => void) => {
+    setOpen(false);
+    if (then === undefined) return;
+    // The box leaves after its fade: wait until it is gone from the page, so two dialogs are never there together.
+    const started = Date.now();
+    const wait = (): void => {
+      if (document.querySelector('[role="dialog"]') === null || Date.now() - started > 1500) then();
+      else requestAnimationFrame(wait);
+    };
+    requestAnimationFrame(wait);
+  }, []);
   return (
     <>
-      <AppButton variant="secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <AppButton {...(buttonRef === undefined ? {} : { ref: buttonRef as never })} variant="secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {label}
         {hint === undefined ? null : (
           <>
@@ -61,19 +79,21 @@ export function AppDetailsCorner({ children, hint, label = 'Details' }: AppDetai
           </>
         )}
       </AppButton>
-      <AppDialog open={open} modalType="modal" onOpenChange={(_, data) => setOpen(data.open)}>
-        <DialogSurface aria-label={label}>
-          <DialogBody>
-            <DialogTitle>{label}</DialogTitle>
-            <DialogContent className={styles.content}>{children}</DialogContent>
-            <DialogActions>
-              <AppButton variant="ghost" onClick={() => setOpen(false)}>
-                Close
-              </AppButton>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </AppDialog>
+      {open ? (
+        <AppDialog open modalType="modal" onOpenChange={(_, data) => setOpen(data.open)}>
+          <DialogSurface aria-label={label}>
+            <DialogBody>
+              <DialogTitle>{label}</DialogTitle>
+              <DialogContent className={styles.content}>{typeof children === 'function' ? children({ close }) : children}</DialogContent>
+              <DialogActions>
+                <AppButton variant="ghost" onClick={() => setOpen(false)}>
+                  Close
+                </AppButton>
+              </DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </AppDialog>
+      ) : null}
     </>
   );
 }

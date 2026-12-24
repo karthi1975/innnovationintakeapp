@@ -1,5 +1,7 @@
 export { AppButton } from './AppButton.tsx';
 export type { AppButtonProps, AppButtonVariant } from './AppButton.tsx';
+export { AppButtonLink } from './AppButtonLink.tsx';
+export type { AppButtonLinkProps } from './AppButtonLink.tsx';
 export { AppBadge } from './AppBadge.tsx';
 export type { AppBadgeProps, AppBadgeVariant } from './AppBadge.tsx';
 export { AppCard } from './AppCard.tsx';

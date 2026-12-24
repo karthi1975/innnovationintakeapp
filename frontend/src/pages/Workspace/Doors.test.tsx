@@ -48,7 +48,7 @@ const open = async (requirements = [dataIntake()]) => {
   return app;
 };
 const goToDoors = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole('tab', { name: /IT domain needs/ }));
+  await user.click((await screen.findAllByText(/What the IT domains need/))[0]!);
 };
 
 describe('Workspace: IT domain needs', () => {
@@ -57,15 +57,15 @@ describe('Workspace: IT domain needs', () => {
     renderApp('/submissions/r1/workspace');
     await screen.findByRole('heading', { level: 1, name: /INN-2026-/ });
     await screen.findByRole('textbox', { name: /What value does it bring/ });
-    expect(screen.queryByRole('tab')).toBeNull();
-    expect(screen.queryByText(/IT domain needs/)).toBeNull();
+    expect(screen.queryByText(/IT domains need/)).toBeNull();
+    expect(screen.queryByText(/IT domains need/)).toBeNull();
   });
 
   it('has no tab when the overview is an empty list either', async () => {
     await open([]);
     await screen.findByRole('textbox', { name: /What value does it bring/ });
     await waitFor(() => expect(doors.calls.some((c) => c.method === 'GET' && c.path.endsWith('/doors'))).toBe(true));
-    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByText(/IT domains need/)).toBeNull();
   });
 
   it('adds the tab with a count, keeps the answers tab as it was, and lists each requirement with its state in words', async () => {
@@ -80,7 +80,7 @@ describe('Workspace: IT domain needs', () => {
         reason: 'Opens at In domain review',
       }),
     ]);
-    const tab = await screen.findByRole('tab', { name: /IT domain needs/ });
+    const tab = (await screen.findAllByText(/What the IT domains need/))[0]!.closest('summary')!;
     expect(tab).toHaveTextContent('2');
     expect(await screen.findByRole('textbox', { name: /What value does it bring/ })).toBeInTheDocument();
     await goToDoors(user);

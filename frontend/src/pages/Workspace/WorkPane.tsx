@@ -1,0 +1,213 @@
+/**
+ * WorkPane: the right pane of the coordinator's desk, top to bottom (ARCH-all-screens screen 2):
+ *   what was just done and what went wrong; the one thing to settle first (an answer that disagrees with the requester's own words, or a
+ *   domain that says it is not for them); the stage's form where it has one; the IT domains with their reasons and states, and "Not needed.
+ *   Add one:"; then the folds (what the IT domains need, summary, follow-ups).
+ * A type that asks for its routing to be confirmed keeps the routing panel of before for the rows; every other type has the rows and
+ * the add line of this wave. The page holds the one open step (`useCoordinatorDesk`); this part only draws it.
+ */
+import { makeStyles } from '@fluentui/react-components';
+import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
+import type { WorkspaceView } from '@intake/shared/api/workspace';
+import type { Definition } from '@intake/shared/definitions/types';
+import { decidingAnswers } from '@intake/shared/engine/routing/index';
+import { useMemo } from 'react';
+import { AppButton, AppDoneNote, AppMessageBar } from '../../components/common/index.ts';
+import { useEvidence, useRequestText } from '../../components/evidence/index.ts';
+import type { DomainReasonRef } from '../../components/domainFacts/index.ts';
+import { AppAddDomains, AppDomainRoutes, AppRoutingPanel, AppSettleFirst } from '../../components/routing/index.ts';
+import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
+import { brand } from '../../theme/colors.ts';
+import { density, mediaQuery, textStyle } from '../../theme/density.ts';
+import { StaffForm } from './StaffForm.tsx';
+import { WorkFolds } from './WorkFolds.tsx';
+import type { useCoordinatorDesk } from './useCoordinatorDesk.ts';
+
+type Desk = ReturnType<typeof useCoordinatorDesk>;
+
+export interface WorkPaneProps {
+  d: Desk;
+  submission: StaffSubmissionResponse;
+  view: WorkspaceView;
+  definition: Definition;
+  requestName: string;
+  /** A step was just taken and the page was drawn again: its words, for the done note. */
+  stepDone: string | null;
+  phiWarning: boolean;
+}
+
+const useStyles = makeStyles({
+  pane: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, minWidth: 0 },
+  heading: { ...textStyle.heading, margin: 0 },
+  muted: { color: brand.slateGray, margin: 0 },
+  group: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0 },
+});
+
+export function WorkPane({ d, submission, view, definition, requestName, stepDone, phiWarning }: WorkPaneProps) {
+  const styles = useStyles();
+  const evidence = useEvidence();
+  const requestText = useRequestText();
+  const twoPanes = useMediaQuery(mediaQuery.desk);
+  const record = submission.submission;
+  const routing = view.routing;
+  const requester = record.submitter.name;
+  const reviewing = definition.workflow.routingAddStages?.includes(view.stage.id) === true;
+  const confirms = routing.confirmationNeeded !== false;
+  const openFlags = view.misrouteFlags.filter((f) => f.status === 'open');
+  const deciders = useMemo(() => decidingAnswers(definition, record.answers), [definition, record.answers]);
+
+  // A press on a reason: in two panes the words are marked in the request on the left; in one column they are said under the line.
+  const answerOf = (questionId: string) => requestText?.answers.find((a) => a.questionId === questionId);
+  const press = twoPanes
+    ? {
+        onReason: (ref: DomainReasonRef) => {
+          const a = ref.kind === 'answer' ? answerOf(ref.questionId) : undefined;
+          evidence?.show({
+            claimId: `reason:${ref.kind === 'answer' ? ref.questionId : ref.quote}`,
+            quote: ref.kind === 'answer' ? (a?.text ?? '') : ref.quote,
+            ...(ref.kind === 'answer' ? { questionId: ref.questionId, whole: true } : {}),
+            ...(a ? { label: a.label } : {}),
+          });
+        },
+      }
+    : { wordsUnder: (ref: DomainReasonRef): string | undefined => (ref.kind === 'answer' ? answerOf(ref.questionId)?.text : ref.quote) };
+
+  const noteText = d.done?.text ?? stepDone;
+  const rows = routing.rows;
+  const heading = rows.some((r) => r.routed !== false) ? 'IT domains' : view.stage.id === 'triage' ? 'Who should review it?' : 'IT domains';
+
+  return (
+    <div className={styles.pane}>
+      <div role="status" aria-live="polite">
+        {d.notPublished ? (
+          <AppMessageBar intent="warning" title="Not published">
+            {d.notPublished}
+          </AppMessageBar>
+        ) : null}
+      </div>
+      {d.refused ? (
+        <p className={styles.muted} role="status">
+          Send or cancel the open step first. What you wrote in it is kept.
+        </p>
+      ) : null}
+      {noteText ? <AppDoneNote key={d.done?.seq ?? 'step'} text={noteText} focus /> : null}
+      {d.problem?.kind === 'changed' ? (
+        <div role="alert">
+          <AppMessageBar intent="warning" title="This request changed. Reload to see what is new.">
+            Someone else changed it after you opened it. Nothing you did was lost, and nothing was done twice.{' '}
+            <AppButton variant="secondary" onClick={d.reload}>
+              Reload
+            </AppButton>
+          </AppMessageBar>
+        </div>
+      ) : null}
+      {d.problem?.kind === 'error' ? (
+        <div role="alert">
+          <AppMessageBar intent="error" title={d.problem.title}>
+            {d.problem.text}
+          </AppMessageBar>
+        </div>
+      ) : null}
+
+      <div data-steps>
+        <AppSettleFirst
+          {...press}
+          checks={view.keptChecks ?? []}
+          flags={openFlags}
+          addable={routing.canAdd ?? routing.canChange}
+          reviewing={reviewing}
+          requesterName={requester}
+          step={d.routingStep}
+          onStep={d.setRoutingStep}
+          onAdd={async (domains, reason) => d.add(domains, reason)}
+          onDismiss={d.dismissCheck}
+          onResolveFlag={d.resolveFlag}
+          onDone={(text) => d.setDone(d.addedWords(text))}
+          describeError={d.describeError}
+        />
+      </div>
+
+      <StaffForm
+        definition={definition}
+        answers={record.answers}
+        editable={d.editable}
+        viewId={d.viewId}
+        onView={d.switchView}
+        auto={d.auto}
+        carried={d.carried}
+        carriedBusy={d.actions.confirmCarried.isPending}
+        onConfirmCarried={(items) => void d.confirmCarried(items)}
+        facts={routing.facts}
+        phiWarning={phiWarning}
+        isPrivate={d.isPrivate}
+        visiblePending={d.visiblePending}
+        markBusy={d.actions.commitAnswers.isPending}
+        onMark={(ids) => void d.markAnswered(ids)}
+        onTyped={(qid) => d.setTyped((t) => new Set(t).add(qid))}
+      />
+
+      {rows.length > 0 ? (
+        confirms ? (
+          <AppRoutingPanel
+            routing={routing}
+            aiCheck={view.aiRoutingCheck}
+            requestName={requestName}
+            flaggedDomains={new Set(openFlags.map((f) => f.domain))}
+            describeError={d.describeError}
+            onDecide={d.decide}
+            onAdd={d.add}
+            onClear={d.clear}
+            onConfirm={d.confirmRouting}
+          />
+        ) : (
+          <section className={styles.group} aria-label="IT domains" data-steps>
+            <h2 className={styles.heading}>{heading}</h2>
+            {view.aiRoutingCheck?.line ? <p className={styles.muted}>{view.aiRoutingCheck.line}</p> : null}
+            <AppDomainRoutes
+              {...press}
+              rows={rows}
+              deciders={deciders}
+              states={view.domains}
+              sent={(view.domains?.length ?? 0) > 0}
+              reviewing={reviewing}
+              requesterName={requester}
+              canChange={routing.canChange}
+              blockedReason={['triage', 'assessment'].includes(view.stage.id) ? routing.changeBlockedReason : undefined}
+              flagged={new Set(openFlags.map((f) => f.domain))}
+              step={d.routingStep}
+              onStep={d.setRoutingStep}
+              onDecide={d.decide}
+              onClear={d.clear}
+              onDone={(text) => d.setDone(text)}
+              describeError={d.describeError}
+            />
+            <AppAddDomains
+              rows={rows}
+              canAdd={routing.canAdd ?? routing.canChange}
+              reviewing={reviewing}
+              requesterName={requester}
+              step={d.routingStep}
+              onStep={d.setRoutingStep}
+              onAdd={d.add}
+              onDone={(text) => d.setDone(d.addedWords(text))}
+              describeError={d.describeError}
+            />
+          </section>
+        )
+      ) : null}
+
+      <WorkFolds
+        submission={submission}
+        view={view}
+        definition={definition}
+        requestName={requestName}
+        onSendFollowUps={async (followUpIds, reason) => {
+          const expectedVersion = await d.settled();
+          const res = await d.actions.step.mutateAsync({ transitionId: 'requestInfo', expectedVersion, reason, followUpIds });
+          d.auto.setVersion(res.submission.version);
+          d.onStep('Request more information');
+        }}
+      />
+    </div>
+  );
+}

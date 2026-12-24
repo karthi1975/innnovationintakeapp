@@ -22,6 +22,8 @@ export interface QuoteSource {
   quote: string;
   questionId?: string | undefined;
   label?: string | undefined;
+  /** Mark the whole answer the id names, whatever its length (a reason that points at an answer, not at words in it). */
+  whole?: boolean | undefined;
 }
 
 export type Place =
@@ -50,6 +52,12 @@ function findIn(answer: RequestAnswer, quote: string): QuoteRange | 'whole' | nu
 }
 
 export function locatePlace(answers: readonly RequestAnswer[], source: QuoteSource): Place {
+  if (source.whole === true && source.questionId !== undefined) {
+    const one = answers.find((a) => a.questionId === source.questionId);
+    if (one === undefined) return { kind: 'notShown' };
+    if (one.text === '') return GONE;
+    return { kind: 'here', questionId: one.questionId, label: one.label, text: one.text, range: 'whole', otherCount: 0 };
+  }
   if (normalize(source.quote).length < MIN_QUOTE_LENGTH) return GONE;
   const named = source.questionId === undefined ? undefined : answers.find((a) => a.questionId === source.questionId);
   if (source.questionId !== undefined && named === undefined) return { kind: 'notShown' };

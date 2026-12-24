@@ -132,6 +132,31 @@ function Page({ onOther }: { onOther?: () => void }) {
   );
 }
 
+describe('AppDetailsCorner: closed by what is inside it', () => {
+  it('a function as children gets `close(then)`: the box goes first, then `then` runs, and nothing is open by then', async () => {
+    const user = userEvent.setup();
+    let seen: boolean | null = null;
+    renderWithProviders(
+      <AppDetailsCorner>
+        {({ close }) => (
+          <button type="button" onClick={() => close(() => { seen = document.querySelector('[role="dialog"]') !== null; })}>
+            Move away
+          </button>
+        )}
+      </AppDetailsCorner>,
+    );
+    await user.click(screen.getByRole('button', { name: /^Details/ }));
+    await user.click(await screen.findByRole('button', { name: 'Move away' }));
+    await vi.waitFor(() => expect(seen).toBe(false));
+  });
+
+  it('`buttonRef` is the Details button, so the page can put the cursor back on it', async () => {
+    const ref = { current: null as HTMLButtonElement | null };
+    renderWithProviders(<AppDetailsCorner buttonRef={ref}>x</AppDetailsCorner>);
+    expect(ref.current).toBe(screen.getByRole('button', { name: 'Details' }));
+  });
+});
+
 describe('AppDetailsCorner', () => {
   it('names the button with its visible words first, and opens a box holding what the page gives it', async () => {
     const user = userEvent.setup();

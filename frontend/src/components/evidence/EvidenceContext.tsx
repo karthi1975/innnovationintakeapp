@@ -19,6 +19,8 @@ export interface EvidenceSource {
   quote: string;
   questionId?: string | undefined;
   label?: string | undefined;
+  /** Mark the whole answer the id names, whatever its length. */
+  whole?: boolean | undefined;
 }
 
 export interface EvidenceView {
