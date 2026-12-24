@@ -19,3 +19,5 @@ export { AppInlineButton } from './AppInlineButton.tsx';
 export type { AppInlineButtonProps } from './AppInlineButton.tsx';
 export { AppDialog } from './AppDialog.tsx';
 export { AppSectionBoundary } from './AppSectionBoundary.tsx';
+export { AppDoneNote } from './AppDoneNote.tsx';
+export type { AppDoneNoteProps } from './AppDoneNote.tsx';
