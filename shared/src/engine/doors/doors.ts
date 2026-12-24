@@ -187,19 +187,32 @@ function needPhrase(r: DoorRequirement, st: RequirementStatus): string {
  * whose `blocks` name the target count, and a waiver or completion clears them.
  */
 export function gatingReasons(def: DoorsEngineDef, sub: WorkflowSubmission, doors: DoorsInput, target: GatingTarget, opts: StateOptions = {}): string[] {
+  const unmet = unmetOf(def, sub, doors, target, opts);
+  if (unmet.length === 0) return [];
+  const who = 'signOff' in target ? `${domainLabel(def, target.signOff)} sign-off` : (def.workflow.transitions.find((t) => t.id === target.transitionId)?.label ?? target.transitionId);
+  return [`${who} needs: ${unmet.map((u) => u.phrase).join('; ')}`];
+}
+
+/**
+ * The ids of the requirements `gatingReasons` names for this target, in the same order; [] when nothing blocks. Both read
+ * the same walk, so the list can never name a requirement the sentence leaves out.
+ */
+export function unmetRequirementIds(def: DoorsEngineDef, sub: WorkflowSubmission, doors: DoorsInput, target: GatingTarget, opts: StateOptions = {}): string[] {
+  return unmetOf(def, sub, doors, target, opts).map((u) => u.id);
+}
+
+function unmetOf(def: DoorsEngineDef, sub: WorkflowSubmission, doors: DoorsInput, target: GatingTarget, opts: StateOptions): { id: string; phrase: string }[] {
   const c = makeCtx(def, sub, doors);
-  const need: string[] = [];
+  const need: { id: string; phrase: string }[] = [];
   for (const r of requirementsOf(def)) {
     const blocks = r.settings.blocks;
     if (blocks === null) continue;
     const hit = 'signOff' in target ? blocks.signOff && r.domain === target.signOff : blocks.transitionIds.includes(target.transitionId);
     if (!hit) continue;
     const st = statusIn(c, r, opts);
-    if (st.applicable && !st.satisfied) need.push(needPhrase(r, st));
+    if (st.applicable && !st.satisfied) need.push({ id: r.id, phrase: needPhrase(r, st) });
   }
-  if (need.length === 0) return [];
-  const who = 'signOff' in target ? `${domainLabel(def, target.signOff)} sign-off` : (def.workflow.transitions.find((t) => t.id === target.transitionId)?.label ?? target.transitionId);
-  return [`${who} needs: ${need.join('; ')}`];
+  return need;
 }
 
 // ── sign-off hash ──

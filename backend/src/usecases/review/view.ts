@@ -1,8 +1,8 @@
 // The review as a reviewer reads it: status, why the domain was asked, who else still has to sign, what they may do.
 import type { AiAddedView, DomainReviewDetail, ReviewActionState, ReviewDisplayStatus, ReviewPeerView } from '@intake/shared/api/review';
-import type { DoorsInput } from '@intake/shared/engine/doors/index';
+import { gatingReasons, unmetRequirementIds, type DoorsInput } from '@intake/shared/engine/doors/index';
 import type { Definition, DomainId } from '@intake/shared/definitions/types';
-import { triggerKind, type TriggerKind } from '@intake/shared/engine/routing/index';
+import { labelMapsOf, routedReasonLines, triggerKind, type TriggerKind } from '@intake/shared/engine/routing/index';
 import { evaluateSignOff, signOffHash, evaluateWithdrawSignOff, type DomainReviewState, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { can } from '@intake/shared/policy/index';
 import type { AuthContext } from '@intake/shared/ports/models';
@@ -28,6 +28,18 @@ export function routedReason(def: Definition, ws: WorkflowSubmission, domain: Do
 }
 
 /**
+ * The reason as one line per held reason, or nothing (ADR-E9). Only where the requester's answers route the request, and only when
+ * the lines rebuilt from the stored rule trace, joined, are exactly the sentence above: a decision by hand or a label changed since give none.
+ */
+export function routedReasonList(def: Definition, ws: WorkflowSubmission, domain: DomainId): string[] | undefined {
+  if (def.workflow?.routingConfirmation !== 'none') return undefined;
+  const result = ws.routing?.results.find((r) => r.domain === domain) ?? currentRouting(def, ws).results.find((r) => r.domain === domain);
+  if (!result) return undefined;
+  const { labels, optionLabels } = labelMapsOf(def);
+  return routedReasonLines(result, labels, optionLabels);
+}
+
+/**
  * The trigger label for the reason above: a hand change, else `triggerKind` of the computed result. Only for
  * types whose requester is not asked to confirm routing (the IT request): other types read exactly as before.
  */
@@ -49,6 +61,16 @@ function aiAddedOf(def: Definition, ws: WorkflowSubmission, domain: DomainId): A
 
 const reasonsOf = (d: { allowed: true } | { allowed: false; reasons: string[] }): ReviewActionState => (d.allowed ? { allowed: true, reasons: [] } : { allowed: false, reasons: d.reasons });
 
+/** Adds the ids of the blocking requirements when they are the whole reason sign-off is refused: the refusal is exactly the gating sentence. */
+function withUnmet(def: Definition, ws: WorkflowSubmission, domain: DomainId, state: ReviewActionState, doors: DoorScope | undefined): DetailActions['signOff'] {
+  if (state.allowed || doors === undefined) return state;
+  const target = { signOff: domain };
+  const gating = gatingReasons(def, ws, doors.input, target, doors.options);
+  if (gating.length === 0 || state.reasons.length !== gating.length || state.reasons.some((r, i) => r !== gating[i])) return state;
+  const ids = unmetRequirementIds(def, ws, doors.input, target, doors.options);
+  return ids.length > 0 ? { ...state, unmetRequirementIds: ids } : state;
+}
+
 export function reviewActions(def: Definition, ws: WorkflowSubmission, actor: AuthContext, domain: DomainId, review: DomainReviewState, doors?: DoorScope): DetailActions {
   const open = review.closedAt === undefined;
   const stage = def.workflow.stages.find((s) => s.id === ws.stage);
@@ -63,8 +85,9 @@ export function reviewActions(def: Definition, ws: WorkflowSubmission, actor: Au
       : flagged
         ? { allowed: false, reasons: ['You already flagged this request and the analyst has not answered yet.'] }
         : { allowed: true, reasons: [] };
+  const signOff = reasonsOf(evaluateSignOff(def, ws, actor, domain, doors?.input, doors?.options));
   return {
-    signOff: reasonsOf(evaluateSignOff(def, ws, actor, domain, doors?.input, doors?.options)),
+    signOff: withUnmet(def, ws, domain, signOff, doors),
     withdrawSignOff: reasonsOf(evaluateWithdrawSignOff(def, ws, actor, domain, { reason: 'placeholder' })),
     flagMisrouted,
     assignToMe: !owns.allowed ? { allowed: false, reasons: ['Only a reviewer of this domain can take this review.'] } : signOpen,
@@ -92,6 +115,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
   const stage = def.workflow.stages.find((s) => s.id === ws.stage);
   const kind = routedKind(def, ws, domain);
   const aiAdded = aiAddedOf(def, ws, domain);
+  const routedReasons = routedReasonList(def, ws, domain);
   return {
     submissionId: ws.id,
     ...(ws.reference !== undefined ? { reference: ws.reference } : {}),
@@ -104,6 +128,7 @@ export function buildReviewDetail(def: Definition, ws: WorkflowSubmission, actor
     status: displayStatus(def, ws, review, doors?.input),
     closed: review.closedAt !== undefined,
     routedReason: routedReason(def, ws, domain),
+    ...(routedReasons ? { routedReasons } : {}),
     ...(kind ? { routedKind: kind } : {}),
     ...(aiAdded ? { aiAdded } : {}),
     openedAt: review.openedAt,

@@ -90,6 +90,11 @@ export interface ReviewActionState {
   reasons: string[];
 }
 
+/** The sign-off action. `unmetRequirementIds` is sent only when requirements that block this sign-off are the whole reason it is refused: the ids are ones in `requirements`, in the order the reason names them. */
+export interface SignOffActionState extends ReviewActionState {
+  unmetRequirementIds?: string[];
+}
+
 /** One domain's progress as every reviewer of the request sees it ("Waiting for Security and Legal"). */
 export interface ReviewPeerView {
   domain: DomainId;
@@ -130,6 +135,11 @@ export interface DomainReviewDetail {
   closed: boolean;
   /** Why this domain was routed, in words (D-48): shown first on the page. */
   routedReason: string;
+  /**
+   * `routedReason` as one line per held reason (two or more). Sent only when the lines, joined with a space, equal `routedReason`
+   * exactly; absent for a decision by hand, an AI add, another request type or a label changed since. Same words, nothing stored.
+   */
+  routedReasons?: string[];
   /** The label for that reason: Needed, To check, Also needed, or changed by hand. Absent when the rule did not say. */
   routedKind?: TriggerKind | 'changedByHand' | 'addedByAi';
   /** Set when the AI added this domain: the evidence, the AI's sentence (written by AI), the criterion and the confidence. Reviewers of this domain only. */
@@ -145,7 +155,7 @@ export interface DomainReviewDetail {
   /** The flags this domain raised on the request (hidden from the submitter until resolved). */
   flags: MisrouteFlagView[];
   actions: {
-    signOff: ReviewActionState;
+    signOff: SignOffActionState;
     withdrawSignOff: ReviewActionState;
     flagMisrouted: ReviewActionState;
     assignToMe: ReviewActionState;

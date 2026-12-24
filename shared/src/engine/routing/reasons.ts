@@ -115,7 +115,7 @@ export function describeLeaves(
  * rule's own label for the condition and then the question and the answer given. A leaf with no label reads as the question and the
  * answer alone; a count of other domains reads as its own sentence. Empty when no held leaf cites a question or a fact.
  */
-export function heldClauses(leaves: readonly ExplainLeaf[], labels: ReadonlyMap<string, string>, optionLabels: OptionLabels | undefined, domainLabel: string): string {
+export function heldClauseList(leaves: readonly ExplainLeaf[], labels: ReadonlyMap<string, string>, optionLabels: OptionLabels | undefined, domainLabel: string): string[] {
   const clauses = leaves
     .filter((l) => l.result === true && l.ref !== undefined)
     .map((l) => {
@@ -123,7 +123,33 @@ export function heldClauses(leaves: readonly ExplainLeaf[], labels: ReadonlyMap<
       const isCount = typeof (l.ref as { fact?: unknown }).fact === 'string';
       return isCount || l.label === undefined ? said : `${l.label}: ${said}`;
     });
-  return [...new Set(clauses)].map((c) => `${c}.`).join(' ');
+  return [...new Set(clauses)].map((c) => `${c}.`);
+}
+
+export const heldClauses = (leaves: readonly ExplainLeaf[], labels: ReadonlyMap<string, string>, optionLabels: OptionLabels | undefined, domainLabel: string): string =>
+  heldClauseList(leaves, labels, optionLabels, domainLabel).join(' ');
+
+/** The question labels and option labels of a definition, as the reasons name them. */
+export function labelMapsOf(def: { questions: readonly { id: string; label: string; options?: readonly { id: string; label: string }[] | undefined }[] }): { labels: Map<string, string>; optionLabels: Map<string, ReadonlyMap<string, string>> } {
+  const labels = new Map<string, string>();
+  const optionLabels = new Map<string, ReadonlyMap<string, string>>();
+  for (const q of def.questions) {
+    labels.set(q.id, q.label);
+    if (q.options) optionLabels.set(q.id, new Map(q.options.map((o) => [o.id, o.label])));
+  }
+  return { labels, optionLabels };
+}
+
+/**
+ * One line per held reason of a routed domain (ADR-E9), rebuilt from the stored rule trace, never cut out of the sentence.
+ * Given only when the lines, joined with a space, are exactly the stored `finalReason`, and only for two or more (one line
+ * says nothing the sentence does not). A decision by hand, an AI add, an undecided domain or a label changed since give
+ * `undefined`, and the sentence stands alone.
+ */
+export function routedReasonLines(result: DomainRoutingResult, labels: ReadonlyMap<string, string>, optionLabels: OptionLabels | undefined): string[] | undefined {
+  if (result.computed !== 'routed' || result.final !== true || result.override !== undefined || result.manualDecision !== undefined) return undefined;
+  const lines = heldClauseList(result.trace, labels, optionLabels, result.domainLabel);
+  return lines.length >= 2 && lines.join(' ') === result.finalReason ? lines : undefined;
 }
 
 /**
