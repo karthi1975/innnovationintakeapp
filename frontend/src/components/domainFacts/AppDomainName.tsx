@@ -84,7 +84,7 @@ export function AppDomainName({ facts, now, onReason }: AppDomainNameProps) {
         }}
       >
         <PopoverTrigger disableButtonEnhancement>
-          <AppInlineButton aria-haspopup="dialog" aria-expanded={open} aria-label={`${facts.label}: why, and who has it`}>
+          <AppInlineButton aria-haspopup="dialog" aria-expanded={open} aria-label={`${facts.label}: why, and ${facts.audience === 'staff' ? 'who has it' : 'where it stands'}`}>
             {facts.label}
           </AppInlineButton>
         </PopoverTrigger>

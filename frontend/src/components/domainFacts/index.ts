@@ -10,3 +10,6 @@ export type {
   StaffDomainFacts,
   StaffWhy,
 } from './AppDomainFacts.tsx';
+export { decisionOf, staffFactsOf, whyOf } from './factsOf.ts';
+export { ReasonWords, useOpenerFocus, useReasonPress } from './useReasonPress.tsx';
+export type { ReasonPress } from './useReasonPress.tsx';

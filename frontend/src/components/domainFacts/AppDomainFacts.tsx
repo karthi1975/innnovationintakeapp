@@ -42,6 +42,8 @@ export interface StaffDomainFacts {
   /** From `decidingAnswers`, or from the stored decision. Absent: the record has nothing to say. */
   why?: StaffWhy | undefined;
   state: DomainStateLike;
+  /** The request has not been sent to the IT domains: nothing is waiting yet, so no state and no days are said. */
+  notSent?: true | undefined;
   /** Who flagged it as not theirs, when it is flagged. */
   flaggedBy?: string | undefined;
   /** When it is signed off: who, what it said, and the answers it gave. */
@@ -67,6 +69,7 @@ export interface RequesterDomainFacts {
     assigneeName?: never;
     flagged?: never;
   };
+  notSent?: never;
   flaggedBy?: never;
   signOff?: never;
 }
@@ -154,7 +157,7 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
     );
   } else {
     const lead = requester ? 'Added automatically by AI. Your request says' : 'Added automatically by AI. The request says';
-    const quote = why.quote === undefined ? 'No words from the request were kept.' : said(why.quote, { kind: 'quote', quote: why.quote });
+    const quote = why.quote === undefined ? 'No words from the request were kept.' : said(`\u201C${why.quote}\u201D`, { kind: 'quote', quote: why.quote });
     const draft =
       why.reading !== undefined && facts.audience === 'staff' ? <AppAiDraft state="draft" name={facts.label} reading={why.reading} /> : null;
     rows.push(
@@ -170,7 +173,8 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
   }
 
   const s = facts.state;
-  const word = domainWord(s, { now, requester });
+  const notSent = facts.audience === 'staff' && facts.notSent === true;
+  const word = notSent ? 'Not sent yet' : domainWord(s, { now, requester });
   if (facts.audience === 'staff' && s.state === 'signedOff' && facts.signOff !== undefined) {
     const o = facts.signOff;
     rows.push(
@@ -180,10 +184,10 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
         'signed',
       ),
     );
-    for (const a of o.said ?? []) rows.push(pair(a.question, a.answer, `said-${a.question}`));
+    (o.said ?? []).forEach((a, i) => rows.push(pair(a.question, a.answer, `said-${i}-${a.question}`)));
   } else {
     const staffLine =
-      facts.audience !== 'staff' || s.state === 'signedOff'
+      facts.audience !== 'staff' || s.state === 'signedOff' || notSent
         ? null
         : s.flagged === true
           ? `${facts.flaggedBy ?? 'A reviewer'} says it is not for them.`

@@ -1,7 +1,7 @@
 // S11 (ARCH-all-screens, "New shared parts", ADR-S3): the box behind an IT domain's name. It says why, who has it, and what it said, from the record.
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { AppDomainName, type AppDomainNameProps, type DomainReasonRef, type RequesterDomainFacts, type StaffDomainFacts } from './index.ts';
 
@@ -178,7 +178,7 @@ describe('AppDomainFacts: why, who has it, what it said', () => {
     render(<AppDomainName facts={{ ...rule, why }} now={NOW} onReason={() => {}} />);
     const box = await open(user);
     expect(box).toHaveTextContent('Added automatically by AI. The request says');
-    expect(within(box).getByRole('button', { name: 'we keep patient records' })).toBeInTheDocument();
+    expect(within(box).getByRole('button', { name: '\u201Cwe keep patient records\u201D' })).toBeInTheDocument();
     const draft = within(box).getByRole('group', {
       name: /AI draft for: Security/,
     });
@@ -237,6 +237,44 @@ describe('AppDomainFacts: why, who has it, what it said', () => {
     expect(box).toHaveTextContent('Signed off by Mo Tanaka, December 22');
     expect(box).toHaveTextContent('Fine with the vendor review.');
     expect(box).toHaveTextContent('Is a vendor review done?');
+  });
+});
+
+describe('before the request is sent', () => {
+  it('says "Not sent yet", with no days and nobody to hold it', async () => {
+    const user = userEvent.setup();
+    render(<AppDomainName facts={{ ...rule, notSent: true }} now={NOW} />);
+    const box = await open(user);
+    expect(box).toHaveTextContent('Not sent yet');
+    expect(box.textContent).not.toMatch(/days|has it|Nobody/);
+  });
+});
+
+describe('three small things', () => {
+  it('tells a requester "where it stands", never "who has it"', () => {
+    render(<AppDomainName facts={mine} now={NOW} />);
+    expect(name()).toHaveAccessibleName('Security: why, and where it stands');
+  });
+
+  it('keeps two answers with the same question words apart', async () => {
+    const user = userEvent.setup();
+    const said = [{ question: 'Is it done?', answer: 'Yes' }, { question: 'Is it done?', answer: 'No' }];
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<AppDomainName facts={{ ...signed, signOff: { by: 'Mo Tanaka', said } }} now={NOW} />);
+    await open(user);
+    expect(errors.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([]);
+    errors.mockRestore();
+  });
+
+  it('puts the request\'s words in quotation marks the same way, pressed or not', async () => {
+    const user = userEvent.setup();
+    const why = { by: 'ai' as const, quote: 'we keep patient records' };
+    const { unmount } = render(<AppDomainName facts={{ ...rule, why }} now={NOW} />);
+    expect(await open(user)).toHaveTextContent('\u201Cwe keep patient records\u201D');
+    unmount();
+    render(<AppDomainName facts={{ ...rule, why }} now={NOW} onReason={() => {}} />);
+    const box = await open(user);
+    expect(within(box).getByRole('button', { name: '\u201Cwe keep patient records\u201D' })).toBeInTheDocument();
   });
 });
 
