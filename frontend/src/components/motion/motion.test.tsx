@@ -1,12 +1,13 @@
 // M1 (D-98, docs/design/MOTION-and-titles.md): the parts that move. jsdom has no Web Animations, so a stand-in records what is asked for
 // and lets each animation end; real timing is measured in Chrome. Reduced motion must leave nothing running and nothing held.
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { makeStyles } from '@fluentui/react-components';
-import { duration, transition } from '../../theme/motion.ts';
+import { duration, transition, viewClass } from '../../theme/motion.ts';
+import { surface } from '../../theme/semantic.ts';
 import { has, rulesFor } from '../../test/cssOf.ts';
 import { AppDoneNote } from '../common/AppDoneNote.tsx';
 import { AppDomainBars } from '../progress/AppDomainBars.tsx';
@@ -19,6 +20,7 @@ import {
   AppTravelTitle,
   MotionStyles,
   resetTravel,
+  travelClass,
   useOwnAction,
   useTravel,
   VIEW_TRANSITION_CSS,
@@ -514,6 +516,19 @@ describe('the moving row (moment 2)', () => {
     expect(liveRuns()).toHaveLength(0);
   });
 
+  it('while it moves, and only then, a row has the page background and lies above the others; nothing remains afterwards', async () => {
+    render(<Board />);
+    const el = () => document.querySelector<HTMLElement>('[data-id="a"]')!;
+    fireEvent.click(screen.getByRole('button', { name: 'Move a' })); // synchronous: the flight has not ended yet
+    expect(el().style.backgroundColor).not.toBe('');
+    expect(el().style.zIndex).not.toBe('');
+    expect(el().style.position).toBe('relative');
+    await settle();
+    expect(el().style.backgroundColor).toBe('');
+    expect(el().style.zIndex).toBe('');
+    expect(el().style.position).toBe('');
+  });
+
   it('data that arrives moves nothing', async () => {
     const user = userEvent.setup();
     render(<Board />);
@@ -580,7 +595,7 @@ describe('the travelling title (moment 1)', () => {
     delete (document as unknown as { startViewTransition?: () => void }).startViewTransition;
   });
 
-  it('the title stands on the colour of its page or its card, so it can be read while it crosses other words', () => {
+  it('a title has no background of its own at rest: its colour exists only on the picture that travels, one class per ground', () => {
     render(
       <>
         <AppTravelTitle id="a">
@@ -591,13 +606,22 @@ describe('the travelling title (moment 1)', () => {
         </AppTravelTitle>
       </>,
     );
-    const bg = (name: string) =>
-      rulesFor(screen.getByText(name))
-        .map((r) => r.css.match(/background-color:\s*([^;]+)/)?.[1])
-        .filter(Boolean);
-    expect(bg('Page title')).toHaveLength(1);
-    expect(bg('Card title')).toHaveLength(1);
-    expect(bg('Page title')).not.toEqual(bg('Card title'));
+    for (const name of ['Page title', 'Card title']) {
+      expect(rulesFor(screen.getByText(name)).filter((r) => /background/.test(r.css))).toHaveLength(0);
+    }
+    const group = (c: string) => VIEW_TRANSITION_CSS.match(new RegExp(`::view-transition-group\\(\\*\\.${c}\\)\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+    expect(group(viewClass.page)).toContain(`background-color: ${surface.page}`);
+    expect(group(viewClass.card)).toContain(`background-color: ${surface.card}`);
+  });
+
+  it('travelClass: a heading is named only while its request is the one last opened, like a row; never with reduced motion', () => {
+    expect(travelClass({ id: 'r1', last: 'r1', ground: 'page', reduced: false })).toBe(`${viewClass.travel} ${viewClass.page}`);
+    expect(travelClass({ id: 'r1', last: 'r1', ground: 'card', reduced: false })).toBe(`${viewClass.travel} ${viewClass.card}`);
+    // a page opened from an address, or the browser's back button after a step: nothing was opened, so nothing is named
+    expect(travelClass({ id: 'r1', last: null, ground: 'page', reduced: false })).toBe('none');
+    expect(travelClass({ id: 'r1', last: 'r2', ground: 'page', reduced: false })).toBe('none');
+    expect(travelClass({ id: 'r1', last: 'r2', ground: 'page', reduced: false })).toBe('none');
+    expect(travelClass({ id: 'r1', last: 'r1', ground: 'page', reduced: true })).toBe('none');
   });
 
   it('MotionStyles: the page does not cross-fade, clicks pass through, only the title has a time, and reduced motion switches all off', () => {

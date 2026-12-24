@@ -79,7 +79,7 @@ const NONE = 'none';
 export interface AppTravelTitleProps {
   /** The request's id. */
   id: string;
-  /** The heading on the request's page: always named. A list row is named only while it is the one that was opened. */
+  /** Marks the heading on the request's page. Like a row it is named only while its request is the one last opened. */
   heading?: boolean | undefined;
   /**
    * What the title stands on, so its picture is opaque while it crosses other words: 'page' (the grey page, the default) or 'card' (a white
@@ -92,20 +92,27 @@ export interface AppTravelTitleProps {
 
 const useTitleStyles = makeStyles({
   fit: { width: 'fit-content', maxWidth: '100%' },
-  page: { backgroundColor: surface.page },
-  card: { backgroundColor: surface.card },
 });
 
+/**
+ * The view-transition class of a title, or "none". A title is named only while its request is the one last opened (`useTravel` sets
+ * that before it runs): a heading on a page opened from an address, or reached by the browser's back button, has no partner to meet,
+ * so it is not named and cannot fade out alone. Never named with reduced motion.
+ */
+export function travelClass({ id, last, ground, reduced }: { id: string; last: string | null; ground: 'page' | 'card'; reduced: boolean }): string {
+  return last === id && !reduced ? `${viewClass.travel} ${viewClass[ground]}` : NONE;
+}
+
 /** Wraps the one element that holds a request's title. */
-export function AppTravelTitle({ id, heading = false, ground = 'page', children }: AppTravelTitleProps) {
+export function AppTravelTitle({ id, ground = 'page', children }: AppTravelTitleProps) {
   const styles = useTitleStyles();
   const last = useLastOpened();
   const reduced = useReducedMotion();
   // Named only for the title that was opened, and never with reduced motion: then React starts no view transition at all.
-  const travel = (heading || last === id) && !reduced ? viewClass.travel : NONE;
+  const travel = travelClass({ id, last, ground, reduced });
   return (
     <ViewTransition name={`request-${id}`} default={NONE} share={travel} enter={NONE} exit={NONE} update={NONE}>
-      {cloneElement(children, { className: mergeClasses(styles.fit, styles[ground], children.props.className) })}
+      {cloneElement(children, { className: mergeClasses(styles.fit, children.props.className) })}
     </ViewTransition>
   );
 }
@@ -122,6 +129,8 @@ export const VIEW_TRANSITION_CSS = `
 ::view-transition { pointer-events: none; }
 ::view-transition-group(*.${viewClass.travel}) { animation-duration: ${css.travel}; animation-timing-function: ${curve.move}; }
 ::view-transition-old(*.${viewClass.travel}), ::view-transition-new(*.${viewClass.travel}) { animation-duration: ${css.travel}; }
+::view-transition-group(*.${viewClass.page}) { background-color: ${surface.page}; }
+::view-transition-group(*.${viewClass.card}) { background-color: ${surface.card}; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

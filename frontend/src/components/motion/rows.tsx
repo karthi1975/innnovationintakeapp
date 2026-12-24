@@ -11,6 +11,7 @@
 import { cloneElement, useCallback, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { curve, duration } from '../../theme/motion.ts';
+import { surface } from '../../theme/semantic.ts';
 import { reducedNow } from './useReducedMotion.ts';
 
 const ATTRIBUTE = 'data-moving-row';
@@ -19,6 +20,25 @@ const flights = new Map<string, Animation>();
 const rowsNow = (): Map<string, HTMLElement> =>
   new Map(Array.from(document.querySelectorAll<HTMLElement>(`[${ATTRIBUTE}]`), (el) => [el.getAttribute(ATTRIBUTE) ?? '', el]));
 const where = (rows: Map<string, HTMLElement>): Map<string, DOMRect> => new Map([...rows].map(([id, el]) => [id, el.getBoundingClientRect()]));
+
+/**
+ * While a row flies it must not be see-through (its words would overlap the row it crosses) and it lies above the others (the further it travels, the higher). It keeps
+ * the colour it has at rest (a selected row is darker), or the page's if it has none. All of it is let go when the flight ends or is
+ * cancelled, so nothing remains.
+ */
+function lift(el: HTMLElement, distance: number): () => void {
+  const was = { position: el.style.position, zIndex: el.style.zIndex, backgroundColor: el.style.backgroundColor };
+  const own = getComputedStyle(el);
+  const painted = own.backgroundColor && !/^(transparent|rgba\(\s*0,\s*0,\s*0,\s*0\s*\))$/.test(own.backgroundColor);
+  if (own.position === 'static' || own.position === '') el.style.position = 'relative';
+  el.style.zIndex = String(1 + Math.round(distance)); // the row that travels furthest lies above the ones it crosses
+  el.style.backgroundColor = painted ? own.backgroundColor : surface.page;
+  return () => {
+    el.style.position = was.position;
+    el.style.zIndex = was.zIndex;
+    el.style.backgroundColor = was.backgroundColor;
+  };
+}
 
 /** Run a change a person asked for, and slide every row that it moved. */
 function moveRows(run: () => void): void {
@@ -43,7 +63,9 @@ function moveRows(run: () => void): void {
     const dy = was.top - rect.top;
     if (dx === 0 && dy === 0) return;
     const flight = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: duration.row, easing: curve.move });
+    const drop = lift(el, Math.hypot(dx, dy));
     flights.set(id, flight);
+    flight.oncancel = drop;
     flight.onfinish = () => {
       flight.cancel();
       if (flights.get(id) === flight) flights.delete(id);

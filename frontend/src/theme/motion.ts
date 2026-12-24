@@ -71,7 +71,7 @@ export function transition(moment: 'keep' | 'saved' | 'numbers' | 'titleBar', pr
 }
 
 /** The class names React's `<ViewTransition>` puts on a moving thing; the style sheet gives them their time. */
-export const viewClass = { travel: 'm-travel' } as const;
+export const viewClass = { travel: 'm-travel', page: 'm-ground-page', card: 'm-ground-card' } as const;
 
 /**
  * Moment 11: when each of the `n` curves starts and how long it takes, so the whole picture takes `duration.lines` and no more. The
