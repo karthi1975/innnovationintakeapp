@@ -64,7 +64,7 @@ Moment 11 is the one memorable moment. It shows the real domains of that request
 | Form | The name of this part | Part 2 of 5 |
 | Check | Check and send | What is missing, or where it goes |
 | Reply | Answer 2 questions | Who asked |
-| Sent | Sent | Who has it now |
+| Sent | Your request was sent (or: Your answers were sent) | None: the picture says who has it |
 | Request types, sponsors | Request types, Approved sponsors | The number of each |
 | Editor | The type's name | 3 changes not published |
 
