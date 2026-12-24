@@ -1,7 +1,7 @@
 // One contract suite for the `ItemTable` seam. It runs against `MemoryItemTable` (unit tests) and against
 // DynamoDB Local (npm run test:contracts), which is how the fake is held to the real engine's behaviour.
 import { describe, expect, it } from 'vitest';
-import { TransactionCancelledError, type ItemTable, type TableItem, type TransactOp } from '../../src/adapters/table/ItemTable.ts';
+import { InvalidCursorError, TransactionCancelledError, type ItemTable, type TableItem, type TransactOp } from '../../src/adapters/table/ItemTable.ts';
 
 const uid = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 const put = (pk: string, sk: string, extra: Record<string, unknown> = {}): TransactOp => ({ kind: 'put', item: { pk, sk, ...extra } });
@@ -164,6 +164,18 @@ export function runItemTableContract(name: string, make: () => Promise<{ table: 
         const d2 = await t.query({ pk: 'P', limit: 3, forward: false, ...(d1.cursor ? { cursor: d1.cursor } : {}) });
         expect([...d1.items, ...d2.items].map((i) => i.sk)).toEqual(['5', '4', '3', '2', '1']);
         await expect(t.query({ pk: 'P', limit: 0 })).rejects.toThrow();
+      }));
+
+    it('a page link that is not one this table gave is refused as an invalid cursor, not as a server fault (S8)', () =>
+      withTable(async (t) => {
+        await t.transact(['1', '2', '3'].map((sk) => put('P', sk)));
+        const b64 = (text: string): string => Buffer.from(text).toString('base64url');
+        for (const bad of ['!!!', b64('not json'), b64('[]'), b64('null'), b64('7'), b64('{"nope":1}'), b64('{"pk":1,"sk":2}'), b64('{"pk":"P"}')]) {
+          await expect(t.query({ pk: 'P', limit: 1, cursor: bad }), bad).rejects.toBeInstanceOf(InvalidCursorError);
+        }
+        // A real one still works.
+        const first = await t.query({ pk: 'P', limit: 1 });
+        expect((await t.query({ pk: 'P', limit: 1, cursor: first.cursor! })).items.map((i) => i.sk)).toEqual(['2']);
       }));
 
     it('count matches the query without returning items', () =>

@@ -56,6 +56,8 @@ export interface AiJob {
   status: AiJobStatus;
   requestedBy: string;
   createdAt: IsoTimestamp;
+  /** When a worker moved the job to `running`. A job's age is counted from here once it runs, so one that waited long in the queue is not taken for lost while it works. Absent on jobs saved before it existed. */
+  startedAt?: IsoTimestamp;
   finishedAt?: IsoTimestamp;
   errorCode?: AiErrorCode;
   /** Numbers and ids only: model, promptVersion, tokens, dropped, latencyMs. */
@@ -131,6 +133,8 @@ export interface AiSuggestion {
 export interface AiJobStore {
   createJob(job: AiJob): Promise<void>;
   getJob(submissionId: string, jobId: string): Promise<AiJob | null>;
+  /** Every job of one request (one key-condition query), oldest first. */
+  listJobs(submissionId: string): Promise<AiJob[]>;
   updateJob(job: AiJob, expectedStatus: AiJobStatus): Promise<void>;
   acquireLock(submissionId: string, task: AiJobTask, domain: DomainId | undefined, ttlSeconds: number, nowEpochSeconds: number, owner: string): Promise<boolean>;
   releaseLock(submissionId: string, task: AiJobTask, domain: DomainId | undefined, owner: string): Promise<void>;
@@ -155,6 +159,8 @@ export interface SuggestionStore {
    * belongs to one requirement) or a review domain (`payload.domain`, a domain score belongs to one domain).
    */
   supersedePending(submissionId: string, task: AiTaskKind, exceptJobId: string, scope?: string): Promise<number>;
+  /** Takes back the still pending suggestions of one job (it ended failed after writing them): they are marked replaced by that job itself. Decided ones stay. Returns how many changed. */
+  retractJob(submissionId: string, jobId: string): Promise<number>;
 }
 
 /**

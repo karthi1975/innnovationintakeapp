@@ -46,6 +46,26 @@ export function runAiRepositoryContract(name: string, make: () => Promise<Env>):
       expect(await jobs.getJob('OTHER', 'J1')).toBeNull();
     });
 
+    it('lists the jobs of one request, and only of that request (F3)', async () => {
+      await jobs.createJob(job('J1'));
+      await jobs.createJob(job('J2', { status: 'running', startedAt: '2026-01-05T09:00:05.000Z' }));
+      await jobs.createJob({ ...job('J3'), submissionId: 'OTHERSUB' });
+      expect((await jobs.listJobs(SUB)).map((j) => j.id)).toEqual(['J1', 'J2']);
+      expect((await jobs.listJobs(SUB)).find((j) => j.id === 'J2')?.startedAt).toBe('2026-01-05T09:00:05.000Z');
+      expect(await jobs.listJobs('NONE')).toEqual([]);
+    });
+
+    it('retractJob takes back the pending suggestions of one job only, leaving decided ones and other jobs (F3)', async () => {
+      await suggestions.putMany([sug('J1', 1), sug('J1', 2), sug('J2', 1)]);
+      await suggestions.decide(SUB, suggestionId('J1', 2), { by: 'oid-sam', at: '2026-01-05T10:00:00.000Z', accepted: false, outcome: 'rejected' });
+      expect(await suggestions.retractJob(SUB, 'J1')).toBe(1);
+      const byId = new Map((await suggestions.list(SUB)).map((x) => [x.id, x]));
+      expect(byId.get(suggestionId('J1', 1))?.supersededByJobId).toBe('J1');
+      expect(byId.get(suggestionId('J1', 2))?.supersededByJobId).toBeUndefined();
+      expect(byId.get(suggestionId('J2', 1))?.supersededByJobId).toBeUndefined();
+      expect(await suggestions.retractJob(SUB, 'J1')).toBe(0);
+    });
+
     it('keeps the input text on the job only while it is held there', async () => {
       await jobs.createJob(job('J2', { inputText: 'my idea' }));
       expect((await jobs.getJob(SUB, 'J2'))?.inputText).toBe('my idea');

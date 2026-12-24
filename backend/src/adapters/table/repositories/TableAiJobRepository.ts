@@ -3,7 +3,8 @@ import { ConflictError } from '@intake/shared/ports/errors';
 import type { AiJob, AiJobStatus, AiJobStore, AiJobTask } from '@intake/shared/ports/ai';
 import type { DomainId } from '@intake/shared/definitions/types';
 import { TransactionCancelledError, type ItemTable } from '../ItemTable.ts';
-import { aiJobFromItem, aiJobItem, aiKeys, aiLockItem } from '../mappers/ai.ts';
+import { AI_JOB_PREFIX, aiJobFromItem, aiJobItem, aiKeys, aiLockItem } from '../mappers/ai.ts';
+import { keys } from '../mappers/keys.ts';
 
 export class TableAiJobRepository implements AiJobStore {
   constructor(private readonly table: ItemTable) {}
@@ -20,6 +21,17 @@ export class TableAiJobRepository implements AiJobStore {
   async getJob(submissionId: string, jobId: string): Promise<AiJob | null> {
     const item = await this.table.get(aiKeys.job(submissionId, jobId), { consistent: true });
     return item ? aiJobFromItem(item) : null;
+  }
+
+  async listJobs(submissionId: string): Promise<AiJob[]> {
+    const out: AiJob[] = [];
+    let cursor: string | undefined;
+    do {
+      const r = await this.table.query({ pk: keys.submissionPk(submissionId), sk: { beginsWith: AI_JOB_PREFIX }, consistent: true, ...(cursor ? { cursor } : {}) });
+      out.push(...r.items.map(aiJobFromItem));
+      cursor = r.cursor;
+    } while (cursor);
+    return out;
   }
 
   async updateJob(job: AiJob, expectedStatus: AiJobStatus): Promise<void> {

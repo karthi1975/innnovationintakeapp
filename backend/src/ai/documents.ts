@@ -44,6 +44,7 @@ export const NOT_READ_REASON: Record<DocumentOutcome | 'notScanned' | 'scanning'
   timeout: 'reading it took too long',
   overBudget: 'there was no room left to read it',
   containerRefused: 'it was refused as unsafe to open',
+  busy: 'other files were being read; try again in a minute',
   notScanned: 'it has not been checked for viruses',
   scanning: 'it is still being checked for viruses',
   infected: 'it was blocked by the virus scan',
@@ -75,6 +76,7 @@ export async function prepareDocuments(
   submissionId: string,
   kindIds: readonly DocumentKindId[] | undefined,
   kinds: readonly DocumentKind[] | undefined,
+  requestedBy?: string,
 ): Promise<PreparedDocuments> {
   // No kind named: no file is listed, opened or read.
   if (kindIds === undefined || kindIds.length === 0) return { used: [] };
@@ -125,6 +127,7 @@ export async function prepareDocuments(
         contentType: record.contentType,
         profile: kind?.extractor === 'hecvat4' ? 'hecvat4' : 'generic',
         remainingBudgetChars: budget,
+        ...(requestedBy !== undefined ? { requestedBy } : {}),
         attachmentId: safeId(record.id),
         documentKindId: safeId(kindId),
       });

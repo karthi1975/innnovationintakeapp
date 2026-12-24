@@ -30,7 +30,7 @@ function itRound1(over: Record<string, AnswerValue | null> = {}): Record<string,
     if (a[id] !== undefined) continue;
     if (q.type === 'shortText' || q.type === 'longText') a[id] = 'Some plain words here';
     else if (q.type === 'date') a[id] = '2027-01-15';
-    else if (q.type === 'approvedSponsor') a[id] = { sponsorId: 'x', displayName: 'A Person', name: 'A Person' } as unknown as AnswerValue;
+    else if (q.type === 'approvedSponsor') a[id] = { sponsorId: 'x', displayName: 'A Person' } as unknown as AnswerValue;
   }
   for (const [k, v] of Object.entries(over)) {
     if (v === null) delete a[k];

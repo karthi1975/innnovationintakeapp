@@ -1,6 +1,7 @@
 // In-memory `ItemTable` for AUTOMATED UNIT TESTS ONLY (ARCH ADR-4). It is never used by the local
 // run or a deployed stage. The contract suites hold it to the same behaviour as DynamoDB Local.
 import {
+  InvalidCursorError,
   TransactionCancelledError,
   type CancelReason,
   type Condition,
@@ -24,6 +25,16 @@ function project(item: TableItem, gsi: GsiDescription): TableItem {
   return Object.fromEntries(Object.entries(item).filter(([k]) => keep.has(k))) as TableItem;
 }
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+function decodeOrder(cursor: string): [string, string, string] {
+  try {
+    const value: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    if (Array.isArray(value) && value.length === 3 && value.every((v) => typeof v === 'string')) return value as [string, string, string];
+  } catch {
+    /* fall through */
+  }
+  throw new InvalidCursorError();
+}
 
 export class MemoryItemTable implements ItemTable {
   private readonly items = new Map<string, TableItem>();
@@ -62,7 +73,7 @@ export class MemoryItemTable implements ItemTable {
     const forward = args.forward !== false;
     let rows = this.matching(args);
     if (args.cursor) {
-      const after = JSON.parse(Buffer.from(args.cursor, 'base64url').toString('utf8')) as [string, string, string];
+      const after = decodeOrder(args.cursor);
       rows = rows.filter((r) => {
         const c = cmp(r.order[0], after[0]) || cmp(r.order[1], after[1]) || cmp(r.order[2], after[2]);
         return forward ? c > 0 : c < 0;

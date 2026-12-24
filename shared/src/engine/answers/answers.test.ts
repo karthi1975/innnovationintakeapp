@@ -431,3 +431,64 @@ function sortKeys(v: unknown): unknown {
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortKeys(x)]));
   return v;
 }
+
+// S9: a structured answer holds only the fields its type has, and none of its text is larger than the short-text limit.
+describe('structured answers carry no extra or oversized fields (S9)', () => {
+  const big = 'x'.repeat(1_000_000);
+  const cases: [string, object, unknown][] = [
+    ['money', {}, { amount: 5, currency: 'USD', extra: big }],
+    ['moneyRange', {}, { low: 1, high: 2, currency: 'USD', extra: { deep: [big] } }],
+    ['multiChoice', { options: opts }, { selected: ['a'], extra: big }],
+    ['yesNoDescribe', {}, { value: true, extra: big }],
+    ['person', {}, { displayName: 'Pat', extra: big }],
+    ['approvedSponsor', {}, { displayName: 'Pat', extra: big }],
+    ['table', TBL, { rows: [], extra: big }],
+    ['person', {}, { displayName: big }],
+    ['person', {}, { displayName: 'Pat', oid: big }],
+    ['person', {}, { displayName: 'Pat', mail: big }],
+    ['approvedSponsor', {}, { displayName: 'Pat', title: big }],
+    ['approvedSponsor', {}, { displayName: 'Pat', department: big }],
+    ['approvedSponsor', {}, { displayName: 'Pat', sponsorId: big }],
+  ];
+  it.each(cases)('%s: refused', (type, extra, value) => {
+    expect(validateAnswer(q(type, extra), value).ok).toBe(false);
+  });
+
+  it('answers the interface describes still pass', () => {
+    expect(validateAnswer(q('money'), { amount: 5, currency: 'USD' }).ok).toBe(true);
+    expect(validateAnswer(q('moneyRange'), { low: 1, high: 2, currency: 'USD' }).ok).toBe(true);
+    expect(validateAnswer(q('multiChoice', { options: opts }), { selected: ['other'], other: 'x' }).ok).toBe(true);
+    expect(validateAnswer(q('yesNoDescribe'), { value: false, describe: 'why' }).ok).toBe(true);
+    expect(validateAnswer(q('person'), { oid: 'o', displayName: 'Pat', mail: 'p@example.test', manual: true }).ok).toBe(true);
+    expect(validateAnswer(q('approvedSponsor'), { sponsorId: 's1', displayName: 'Pat', mail: 'p@example.test', title: 'Dr', department: 'Nursing' }).ok).toBe(true);
+    expect(validateAnswer(q('table', TBL), { rows: [{ name: 'a', cost: 1 }] }).ok).toBe(true);
+  });
+});
+
+// F5 (security re-test of S9): every field of a person or sponsor answer is a string within the limit (or `manual: true`), whatever its type.
+describe('person and sponsor fields are all typed and bounded (F5)', () => {
+  const big = 'x'.repeat(200_000);
+  const hidden: [string, string, unknown][] = [
+    ['person', 'title', { nested: [big] }],
+    ['person', 'department', [big]],
+    ['person', 'sponsorId', { id: big }],
+    ['person', 'title', 7],
+    ['person', 'department', true],
+    ['approvedSponsor', 'title', { nested: [big] }],
+    ['approvedSponsor', 'department', [big]],
+    ['approvedSponsor', 'sponsorId', { id: big }],
+    ['approvedSponsor', 'oid', { id: big }],
+    ['approvedSponsor', 'mail', [big]],
+  ];
+  it.each(hidden)('%s.%s with a value that is not a short string is refused', (type, key, value) => {
+    expect(validateAnswer(q(type), { displayName: 'Pat', [key]: value }).ok).toBe(false);
+  });
+
+  it('manual must be exactly true, on both', () => {
+    for (const type of ['person', 'approvedSponsor']) {
+      expect(validateAnswer(q(type), { displayName: 'Pat', manual: true }).ok).toBe(true);
+      expect(validateAnswer(q(type), { displayName: 'Pat', manual: false }).ok).toBe(false);
+      expect(validateAnswer(q(type), { displayName: 'Pat', manual: 'yes' }).ok).toBe(false);
+    }
+  });
+});

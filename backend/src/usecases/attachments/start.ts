@@ -8,6 +8,7 @@ import { roleLabelOf } from '@intake/shared/policy/index';
 import { authorizeUpload, routedDomains } from './access.ts';
 import type { AttachmentDeps } from './deps.ts';
 import { toDto } from './dto.ts';
+import { withRequestLock } from './requestLock.ts';
 import { checkKindExtension, checkLimits, checkType, extensionOfName } from './files.ts';
 
 export const OFF_MESSAGE = 'Attaching files is switched off here because files cannot be checked for viruses yet. Keep the file where it is and say where, if the requirement allows it.';
@@ -29,7 +30,6 @@ export async function startAttachment(deps: AttachmentDeps, actor: AuthContext, 
   }
   const nowMs = Date.parse(deps.clock.now());
   const nowSeconds = Math.floor(nowMs / 1000);
-  checkLimits(deps.attachmentConfig, await deps.attachments.listBySubmission(id), input.size, nowSeconds);
 
   const attachmentId = deps.ids.ulid();
   // The key is ids only. The file name is display metadata and never part of where the bytes live.
@@ -49,8 +49,12 @@ export async function startAttachment(deps: AttachmentDeps, actor: AuthContext, 
     version: 1,
     ...(kindId !== undefined ? { documentKindId: kindId } : {}),
   };
-  const target = await deps.blobs.createUpload(record.blobKey, { contentType: record.contentType, maxBytes: record.size, expiresInSeconds: ATTACHMENT_UPLOAD_SECONDS });
-  await deps.attachments.put(record);
+  const target = await withRequestLock(id, async () => {
+    checkLimits(deps.attachmentConfig, await deps.attachments.listBySubmission(id), input.size, nowSeconds);
+    const made = await deps.blobs.createUpload(record.blobKey, { contentType: record.contentType, maxBytes: record.size, expiresInSeconds: ATTACHMENT_UPLOAD_SECONDS });
+    await deps.attachments.put(record);
+    return made;
+  });
   return {
     attachment: toDto(record, actor, loaded, deps.attachmentConfig),
     upload: { method: 'PUT', url: target.url, fields: target.fields, headers: { 'content-type': record.contentType }, expiresAt: new Date(nowMs + ATTACHMENT_UPLOAD_SECONDS * 1000).toISOString() },

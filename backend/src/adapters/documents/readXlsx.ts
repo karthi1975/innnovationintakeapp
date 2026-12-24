@@ -6,7 +6,7 @@ import ExcelJS from 'exceljs';
 import { OutcomeError } from './OutcomeError.ts';
 import { TextCollector } from './TextCollector.ts';
 import { finish, type DocumentReader } from './readers.ts';
-import { guardZipContainer, readZipEntry, rebuildZip } from './zipGuard.ts';
+import { ZIP_LIMITS, guardZipContainer, readZipEntry, rebuildZip } from './zipGuard.ts';
 
 export const XLSX_LIMITS = {
   rowsPerSheet: 2000,
@@ -126,13 +126,14 @@ const WORKBOOK_PARTS = ['xl/_rels/workbook.xml.rels', 'xl/workbook.xml', 'xl/sha
 /** Keeps only the parts needed to read cell values, shared strings first. Everything else is dropped unread. */
 function sanitize(bytes: Uint8Array): Buffer {
   const entries = guardZipContainer(bytes);
+  const budget = { left: ZIP_LIMITS.maxUncompressedBytes };
   const byName = new Map(entries.map((e) => [e.name, e]));
   const sheets = entries
     .filter((e) => /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name))
     .sort((a, b) => Number(/(\d+)\.xml$/.exec(a.name)?.[1]) - Number(/(\d+)\.xml$/.exec(b.name)?.[1]));
   const wanted = [...WORKBOOK_PARTS.flatMap((n) => byName.get(n) ?? []), ...sheets];
   if (!byName.has('xl/workbook.xml') || sheets.length === 0) throw new OutcomeError('corrupt');
-  return rebuildZip(wanted.map((e) => ({ name: e.name, data: readZipEntry(bytes, e) })));
+  return rebuildZip(wanted.map((e) => ({ name: e.name, data: readZipEntry(bytes, e, budget) })));
 }
 
 export const readXlsx: DocumentReader = async (input, ctx) => {

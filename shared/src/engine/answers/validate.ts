@@ -13,6 +13,14 @@ const bad = (message: string): ValidationResult => ({ ok: false, message });
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const unit = (q: ValidatableQuestion): string => (q.constraints?.unit ? ` ${q.constraints.unit}` : '');
 
+const EXTRA_FIELD = 'This answer has a field this question does not use. Remove it.';
+/** True when the object holds no key beyond `allowed`: a stored answer is only what its type describes, so nothing else can ride along. */
+const onlyKeys = (v: Record<string, unknown>, allowed: readonly string[]): boolean => Object.keys(v).every((k) => allowed.includes(k));
+const TEXT_FIELD_TOO_LONG = `A detail of this answer is too long (limit ${DEFAULT_SHORT_TEXT_MAX} characters). Choose the person again.`;
+const PERSON_KEYS = ['oid', 'displayName', 'mail', 'manual', 'sponsorId', 'title', 'department'] as const;
+/** Every text field of a person or sponsor answer is within the short-text limit. */
+const personTextTooLong = (v: Record<string, unknown>): boolean => PERSON_KEYS.some((k) => typeof v[k] === 'string' && v[k].length > DEFAULT_SHORT_TEXT_MAX);
+
 function checkRange(q: ValidatableQuestion, n: number, what: string): ValidationResult {
   const { min, max } = q.constraints ?? {};
   if (min !== undefined && n < min) return bad(`${what} must be ${min}${unit(q)} or more. Enter a larger number.`);
@@ -40,6 +48,7 @@ function validateMoneyRange(q: ValidatableQuestion, value: unknown): ValidationR
   if (!isObj(value) || !finite(value['low']) || !finite(value['high'])) {
     return bad('Enter a low and a high amount in dollars, for example 2500 and 4000.');
   }
+  if (!onlyKeys(value, ['low', 'high', 'currency'])) return bad(EXTRA_FIELD);
   if (value['currency'] !== 'USD') return bad('Amounts are in US dollars (USD). Enter the amounts in dollars.');
   if (value['low'] < 0 || value['high'] < 0) return bad('Amounts cannot be negative. Enter 0 or more.');
   if (value['low'] > value['high']) return bad('The low amount is higher than the high amount. Swap them or lower the low amount.');
@@ -50,6 +59,7 @@ function validateMoneyRange(q: ValidatableQuestion, value: unknown): ValidationR
 function validateTable(q: ValidatableQuestion, value: unknown): ValidationResult {
   const columns = q.columns ?? [];
   if (!isObj(value) || !Array.isArray(value['rows'])) return bad('Enter the table as a list of rows.');
+  if (!onlyKeys(value, ['rows'])) return bad(EXTRA_FIELD);
   const rows: unknown[] = value['rows'];
   const maxRows = Math.min(q.constraints?.maxRows ?? DEFAULT_TABLE_MAX_ROWS, TABLE_MAX_ROWS_LIMIT);
   if (rows.length > maxRows) {
@@ -92,6 +102,7 @@ export function validateAnswer(q: ValidatableQuestion, value: unknown): Validati
       if (!isObj(value) || typeof value['amount'] !== 'number' || !Number.isFinite(value['amount'])) {
         return bad('Enter an amount in dollars, for example 2500.');
       }
+      if (!onlyKeys(value, ['amount', 'currency'])) return bad(EXTRA_FIELD);
       if (value['currency'] !== 'USD') return bad('Amounts are in US dollars (USD). Enter the amount in dollars.');
       if (value['amount'] < 0) return bad('The amount cannot be negative. Enter 0 or more.');
       return checkRange(q, value['amount'], 'The amount');
@@ -112,6 +123,7 @@ export function validateAnswer(q: ValidatableQuestion, value: unknown): Validati
       if (!isObj(value) || !Array.isArray(value['selected']) || value['selected'].some((s) => typeof s !== 'string')) {
         return bad('Choose one or more of the options.');
       }
+      if (!onlyKeys(value, ['selected', 'other'])) return bad(EXTRA_FIELD);
       const selected = value['selected'] as string[];
       if (new Set(selected).size !== selected.length) return bad('An option is selected twice. Select each option once.');
       for (const s of selected) {
@@ -131,6 +143,7 @@ export function validateAnswer(q: ValidatableQuestion, value: unknown): Validati
       return typeof value === 'boolean' ? OK : bad('Choose Yes or No.');
     case 'yesNoDescribe': {
       if (!isObj(value) || typeof value['value'] !== 'boolean') return bad('Choose Yes or No.');
+      if (!onlyKeys(value, ['value', 'describe'])) return bad(EXTRA_FIELD);
       const d = value['describe'];
       if (d !== undefined) {
         if (typeof d !== 'string') return bad('Write the description as text.');
@@ -144,7 +157,10 @@ export function validateAnswer(q: ValidatableQuestion, value: unknown): Validati
       if (!isObj(value) || typeof value['displayName'] !== 'string' || value['displayName'].trim() === '') {
         return bad("Enter the person's name.");
       }
-      for (const k of ['oid', 'mail']) {
+      if (!onlyKeys(value, PERSON_KEYS)) return bad(EXTRA_FIELD);
+      if (personTextTooLong(value)) return bad(TEXT_FIELD_TOO_LONG);
+      // Every field that may be there is short text, whatever its name: nothing of another type (a list, an object, a number) is stored.
+      for (const k of ['oid', 'mail', 'title', 'department', 'sponsorId']) {
         if (value[k] !== undefined && typeof value[k] !== 'string') return bad("The person's details are not valid. Search for the person again.");
       }
       if (value['manual'] !== undefined && value['manual'] !== true) return bad("The person's details are not valid. Search for the person again.");
@@ -155,6 +171,8 @@ export function validateAnswer(q: ValidatableQuestion, value: unknown): Validati
         return bad("Enter the person's name.");
       }
       const sponsorBad = 'The sponsor details are not valid. Choose the sponsor from the list again.';
+      if (!onlyKeys(value, PERSON_KEYS)) return bad(EXTRA_FIELD);
+      if (personTextTooLong(value)) return bad(TEXT_FIELD_TOO_LONG);
       for (const k of ['oid', 'mail', 'title', 'department']) {
         if (value[k] !== undefined && typeof value[k] !== 'string') return bad(sponsorBad);
       }

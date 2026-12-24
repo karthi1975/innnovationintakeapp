@@ -10,7 +10,7 @@ import type { DiskBlobStore } from './DiskBlobStore.ts';
 
 const PREFIXES = ['/api/local-blobs/', '/local-blobs/'] as const;
 
-const CODE: Record<number, ErrorCode> = { 400: 'VALIDATION', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 413: 'PAYLOAD_TOO_LARGE' };
+const CODE: Record<number, ErrorCode> = { 400: 'VALIDATION', 403: 'FORBIDDEN', 404: 'NOT_FOUND', 409: 'CONFLICT', 413: 'PAYLOAD_TOO_LARGE' };
 
 function fail(res: ServerResponse, status: number, message: string): void {
   const r = errorResponse(CODE[status] ?? 'INTERNAL', message);

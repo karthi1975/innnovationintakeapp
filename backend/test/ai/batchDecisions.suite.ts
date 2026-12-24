@@ -264,6 +264,7 @@ export function runBatchSuite(name: string, env: Env): void {
         putMany: real.putMany.bind(real),
         decide: real.decide.bind(real),
         supersedePending: real.supersedePending.bind(real),
+        retractJob: real.retractJob.bind(real),
         list: async (sid: string) => {
           const items = await real.list(sid);
           if (!raced) {

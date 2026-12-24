@@ -20,7 +20,7 @@ import type {
   TableItem,
   TransactOp,
 } from '../table/ItemTable.ts';
-import { TransactionCancelledError } from '../table/ItemTable.ts';
+import { InvalidCursorError, TransactionCancelledError } from '../table/ItemTable.ts';
 import { gsiByName } from '../table/schema.ts';
 
 const MAX_TRANSACT_OPS = 100;
@@ -73,14 +73,19 @@ function reasonOf(code: string | undefined): CancelReason {
 function encodeCursor(key: Record<string, unknown>): string {
   return Buffer.from(JSON.stringify(key)).toString('base64url');
 }
-function decodeCursor(cursor: string): Record<string, unknown> {
+/** The key a cursor stands for: exactly the key attributes of this query, each a string. Anything else is not a cursor this table gave. */
+function decodeCursor(cursor: string, keyAttributes: readonly string[]): Record<string, unknown> {
   try {
     const value: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      const key = value as Record<string, unknown>;
+      const names = Object.keys(key);
+      if (names.length === keyAttributes.length && keyAttributes.every((k) => typeof key[k] === 'string')) return key;
+    }
   } catch {
     /* fall through */
   }
-  throw new Error('invalid cursor');
+  throw new InvalidCursorError();
 }
 
 export class DynamoItemTable implements ItemTable {
@@ -139,17 +144,24 @@ export class DynamoItemTable implements ItemTable {
     const want = args.limit;
     if (want !== undefined && want < 1) throw new Error('limit must be at least 1');
     const items: TableItem[] = [];
-    let startKey: Record<string, unknown> | undefined = args.cursor ? decodeCursor(args.cursor) : undefined;
+    let startKey: Record<string, unknown> | undefined = args.cursor ? decodeCursor(args.cursor, keyAttributes) : undefined;
     // Ask for one extra item so a cursor is returned only when more really remain.
     do {
-      const out = await this.client.send(
-        new QueryCommand({
-          TableName: this.tableName,
-          ...base,
-          ...(startKey ? { ExclusiveStartKey: startKey } : {}),
-          ...(want !== undefined ? { Limit: want + 1 - items.length } : {}),
-        }),
-      );
+      let out;
+      try {
+        out = await this.client.send(
+          new QueryCommand({
+            TableName: this.tableName,
+            ...base,
+            ...(startKey ? { ExclusiveStartKey: startKey } : {}),
+            ...(want !== undefined ? { Limit: want + 1 - items.length } : {}),
+          }),
+        );
+      } catch (error) {
+        // A well-formed key from another partition or index is refused by the service itself.
+        if (args.cursor && (error as { name?: string }).name === 'ValidationException') throw new InvalidCursorError();
+        throw error;
+      }
       items.push(...((out.Items ?? []) as TableItem[]));
       startKey = out.LastEvaluatedKey;
     } while (startKey && (want === undefined || items.length < want + 1));

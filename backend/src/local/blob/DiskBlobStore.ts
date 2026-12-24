@@ -2,13 +2,13 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 
 // `BlobStore` on the local disk (ARCH ADR-13, "Local run"). Bytes go under `<root>/attachments/<submissionId>/<attachmentId>`
 // (the root is the gitignored `.local/blobs`), beside a small `<attachmentId>.meta.json` holding the content type, size and
-// tags. The key never holds a file name, and a key that is not exactly that shape is refused, so no path can escape the root.
+// tags, and an empty `<attachmentId>.used` marker made when the bytes are accepted and never removed with the file. The key never holds a file name, and a key that is not exactly that shape is refused, so no path can escape the root.
 //
 // Upload and download go through HMAC-signed, short-lived URLs served by the local server (`blobRoutes.ts`), the way a
 // presigned S3 URL works: the signature covers the key, the expiry and the size or file name, so none can be changed.
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import type { BlobStore, UploadTarget } from '@intake/shared/ports/attachments';
@@ -33,7 +33,7 @@ export interface DiskBlobStoreOptions {
   now?: () => number;
 }
 
-export type BlobCheck = { ok: true } | { ok: false; status: 400 | 403 | 404 | 413; message: string };
+export type BlobCheck = { ok: true } | { ok: false; status: 400 | 403 | 404 | 409 | 413; message: string };
 
 export class DiskBlobStore implements BlobStore {
   private readonly root: string;
@@ -147,11 +147,19 @@ export class DiskBlobStore implements BlobStore {
       return { ok: false, status: 413, message: 'This file is larger than the size you said it was.' };
     }
     const { file, meta } = this.paths(key);
+    const used = `${file}.used`;
     await mkdir(dirname(file), { recursive: true });
+    // A link works once: while the object is there, and also after it was removed (the marker stays), the key takes no more bytes.
+    if ((await stat(file).then(() => true, () => false)) || (await stat(used).then(() => true, () => false))) {
+      body.resume();
+      return { ok: false, status: 409, message: 'This file was already uploaded. Start a new upload to replace it.' };
+    }
     const tmp = `${file}.part-${randomBytes(6).toString('hex')}`;
     const out = createWriteStream(tmp);
     let size = 0;
     let tooBig = false;
+    let claimed = false;
+    let linked = false;
     try {
       await new Promise<void>((done, fail) => {
         body.on('data', (chunk: Buffer) => {
@@ -173,11 +181,36 @@ export class DiskBlobStore implements BlobStore {
         await rm(tmp, { force: true });
         return { ok: false, status: 413, message: 'This file is larger than the size you said it was.' };
       }
-      await rename(tmp, file);
+      // Write once: the key is claimed with an exclusive create of the marker, and the object only if the key is still empty (a hard
+      // link fails when the file exists), so the bytes a finished upload left there are never replaced by a second use of the same
+      // signed link, not even after the file was removed. This is what the scan is made against.
+      try {
+        await writeFile(used, '', { flag: 'wx' });
+      } catch (error) {
+        await rm(tmp, { force: true });
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') return { ok: false, status: 409, message: 'This file was already uploaded. Start a new upload to replace it.' };
+        throw error;
+      }
+      claimed = true;
+      try {
+        await link(tmp, file);
+      } catch (error) {
+        await rm(tmp, { force: true });
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+          await rm(used, { force: true });
+          return { ok: false, status: 409, message: 'This file was already uploaded. Start a new upload to replace it.' };
+        }
+        throw error;
+      }
+      linked = true;
+      await rm(tmp, { force: true });
       await writeFile(meta, JSON.stringify({ size, contentType: limit.contentType, tags: {} } satisfies Meta), 'utf8');
       return { ok: true };
     } catch {
+      // Nothing half-made is kept: an object whose details could not be written is removed, and the link is free to be used again.
       await rm(tmp, { force: true });
+      if (linked) await rm(file, { force: true });
+      if (claimed) await rm(used, { force: true });
       return { ok: false, status: 400, message: 'The upload did not finish. Try again.' };
     }
   }

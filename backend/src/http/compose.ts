@@ -7,6 +7,7 @@ import { ConflictError } from '@intake/shared/ports/errors';
 import { safeId, type MetadataEvent } from '@intake/shared/ports/logger';
 import { can } from '@intake/shared/policy/index';
 import type { FieldErrors } from '@intake/shared/api/common';
+import { InvalidCursorError } from '../adapters/table/ItemTable.ts';
 import { DomainError } from './domainError.ts';
 import { badRequest, conflict, errorResponse, forbidden, serverError, unauthorized } from './responses.ts';
 import { findManifestEntry, type ManifestEntry } from './routes.manifest.ts';
@@ -106,6 +107,7 @@ function mapError(error: unknown, deps: HandlerDeps, routeId: ReturnType<typeof 
     if (error.code === 'CONFLICT') deps.logger.warn(conflictEvent(routeId, error.extras.entity));
     return errorResponse(error.code, error.message, error.extras);
   }
+  if (error instanceof InvalidCursorError) return errorResponse('VALIDATION', 'That page link is not valid. Go back to the first page and try again.');
   if (error instanceof ConflictError) {
     deps.logger.warn(conflictEvent(routeId, undefined));
     return conflict('This was changed by someone else. Reload and try again.', error.currentVersion === undefined ? {} : { currentVersion: error.currentVersion });

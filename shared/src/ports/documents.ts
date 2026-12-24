@@ -15,6 +15,7 @@ export const DOCUMENT_OUTCOMES = [
   'timeout',
   'overBudget',
   'containerRefused',
+  'busy',
 ] as const;
 export type DocumentOutcome = (typeof DOCUMENT_OUTCOMES)[number];
 
@@ -25,6 +26,8 @@ export interface DocumentTextInput {
   readonly profile: ExtractionProfile;
   /** How many characters the caller can still spend on the whole job; `<= 0` gives `overBudget`. */
   readonly remainingBudgetChars?: number;
+  /** Who asked (an opaque id, never logged): one person may hold only a few places in the reading queue. */
+  readonly requestedBy?: string;
   /** For the log event only. */
   readonly attachmentId?: SafeId;
   /** For the log event only (a plain string id; this port does not depend on the definitions). */

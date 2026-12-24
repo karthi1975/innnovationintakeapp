@@ -222,6 +222,7 @@ describe('start-up refusals (ARCH-hosted-test 2.4, amended by D-87)', () => {
   it('15. LLM_BASE_URL at the University host, with or without a key', async () => {
     const url = 'https://us.api.openai.com';
     await refusal({ LLM_BASE_URL: url }, [], 'LLM_BASE_URL');
+    await refusal({ LLM_BASE_URL: `${url}.` }, [], 'LLM_BASE_URL');
     await refusal({ LLM_BASE_URL: url, LLM_API_KEY: KEY, LLM_MODEL: 'fake-model-1' }, [], 'LLM_BASE_URL', KEY);
   });
 

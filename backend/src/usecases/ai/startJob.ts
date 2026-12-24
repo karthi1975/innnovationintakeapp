@@ -5,6 +5,7 @@ import type { AiJob, ContextMode, ContextReason, PastContext } from '@intake/sha
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError } from '../../http/domainError.ts';
 import { LOCK_TTL_SECONDS, type AiDeps } from './deps.ts';
+import { settleLostJobsOf } from './lostJob.ts';
 import { epochSeconds } from './shared.ts';
 
 /** What a door draft adds to its job: the context chosen (ADR-A4). `pastContext` is text, kept like `inputText`; `contextRefs` are ids only. */
@@ -17,6 +18,8 @@ export interface JobContext {
 
 /** `inputText` is kept on the job only until it ends (the worker removes it). The model is not called here. */
 export async function startAiJob(deps: AiDeps, actor: AuthContext, submissionId: string, task: AiTaskKind, domain: DomainId | undefined, inputText: string, context?: JobContext, inputLines?: { label: string; text: string }[]): Promise<RequestAiJobResponse> {
+  // An earlier job of this request that was lost in a restart ends here, and its text goes with it.
+  await settleLostJobsOf(deps, submissionId);
   const now = deps.clock.now();
   const jobId = deps.ids.ulid();
   const held = await deps.aiJobs.acquireLock(submissionId, task, domain, LOCK_TTL_SECONDS, epochSeconds(now), jobId);

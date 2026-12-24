@@ -5,6 +5,7 @@ import type { AuthContext } from '@intake/shared/ports/models';
 import { notFound } from '../../http/domainError.ts';
 import { authorizeRead, loadSubmission } from '../submissions/access.ts';
 import type { AiDeps } from './deps.ts';
+import { retractOfFailedJobs, settleLostJob, settleLostJobsOf } from './lostJob.ts';
 import { isChecksTask, storedAiChecks } from '../../ai/tasks/aiChecks.ts';
 import { loadCandidate } from '../retrieval/similarRequests.ts';
 import { isBriefItem, isComparisonPayload, mayAudienceSee, toJobResponse, toSuggestionResponse } from './shared.ts';
@@ -12,7 +13,8 @@ import { isBriefItem, isComparisonPayload, mayAudienceSee, toJobResponse, toSugg
 export async function getAiJob(deps: AiDeps, actor: AuthContext, id: string, jobId: string): Promise<AiJobResponse> {
   const loaded = await loadSubmission(deps, id);
   const audience = authorizeRead(actor, loaded);
-  const job = await deps.aiJobs.getJob(loaded.ws.id, jobId);
+  const stored = await deps.aiJobs.getJob(loaded.ws.id, jobId);
+  const job = stored ? await settleLostJob(deps, stored) : stored;
   // An owner sees a door draft only when they asked for it.
   // A system job (the index job) is not part of the AI job API.
   if (!job || !isAiTaskJob(job) || !(mayAudienceSee(audience, job.task) || (job.task === 'doorDraft' && job.requestedBy === actor.oid))) throw notFound('That AI job was not found.');
@@ -23,7 +25,11 @@ export async function getAiJob(deps: AiDeps, actor: AuthContext, id: string, job
 export async function listAiSuggestions(deps: AiDeps, actor: AuthContext, id: string): Promise<AiSuggestionsResponse> {
   const loaded = await loadSubmission(deps, id);
   const audience = authorizeRead(actor, loaded);
-  const live = (await deps.aiSuggestions.list(loaded.ws.id)).filter((s) => s.supersededByJobId === undefined);
+  const jobs = await settleLostJobsOf(deps, loaded.ws.id);
+  const unretracted = (await deps.aiSuggestions.list(loaded.ws.id)).filter((s) => s.supersededByJobId === undefined);
+  // A failed job never shows live suggestions: any it still has are taken back now (and left out of this answer whether or not that worked).
+  const stale = await retractOfFailedJobs(deps, jobs, unretracted);
+  const live = unretracted.filter((s) => !stale.has(s.jobId));
   // An owner sees a door draft only when they asked for it.
   const mine = new Set<string>();
   if (audience === 'submitter') {
