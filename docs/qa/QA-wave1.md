@@ -88,3 +88,26 @@ Still right: every other step of Parts 2, 3 and 5, and all of Parts 1 and 4.
 - **Sent.** (1) The circle beside each IT domain has no word. (2) "When all have signed off" reads oddly with one domain. (3) On the coordinator's route the title is small and grey, above the number.
 
 **Must stay:** the two groups and the reason in plain words; opening at the right place for the next step; rows that never move under the reader; "First, answer the question above."; "You are recording: ..."; the title and number at the top of every page; a sign-off that stays in view; the two answers side by side in a conflict; typed text that survives a lost session; Undo that says where it was done.
+
+## Recheck of D1 to D12 (2026-12-24, `2e8d396`)
+
+**Verdict: PASS. Safe to go live: yes.** Each defect was looked at again with its own steps, in the hosted build and a real Chrome. Not covered: what follows `2e8d396` (focus ring and one gap in the queue row, "Take over from {name}" on the review page).
+
+| Id | Result | What was seen |
+|---|---|---|
+| D1 | FIXED | Queue and governance page give the same day, also with the browser set to Tokyo and Honolulu |
+| D2 | FIXED | "Only mine" has a tick and a border when on; the empty group says "None of yours waits for others." |
+| D3 | FIXED | The line starts exactly where the header ends, at 1440, 768 and 390 and at four scroll positions |
+| D4 | FIXED | "Assigned to Ana Shah" in the preview, "Take over from Ana Shah", "Taken over from Ana Shah." Undo gives it back to her |
+| D5 | FIXED | The rows stay under "We could not refresh this page."; Try again clears it. The work queue does the same |
+| D6 | FIXED | Requests with the coordinator, waiting for the requester or not taken forward are gone from the list and the count, also when read two to a page. A flagged one stays |
+| D7 | FIXED, as decided | "Take over from Mo Tanaka", then "Taken over from Mo Tanaka." with no Undo |
+| D8 | FIXED | A sign-off without a hash is "Needs another look" in both queues, on the review page and for governance; the coordinator reads which IT domains it waits for |
+| D9 | FIXED | After a colleague signs first: who signed, "Your comment was not sent.", and the comment to copy. After a lost answer the second press shows the sign-off and no error |
+| D10 | FIXED | "Nothing was recorded." once |
+| D11 | FIXED | Focus goes to the changed request, or to the first heading when none is left |
+| D12 | FIXED | "Needs another look" in the queue, the badge and the message |
+
+Nearby: going back to a list, by link or by the browser, selects the opened row and puts focus on it; switching the person keeps nothing. Data made by the live version still reads the same except for the changes above.
+
+Two small notes, neither blocks: after leaving a request by the menu, the next visit to the queue also puts focus on the old row (`frontend/src/hooks/openedRow.ts`, never cleared by other pages); and "Nothing changed. It changed while you were looking" contradicts itself: "You did not get it. Somebody changed it first." is clearer (`pages/Queue/Queue.tsx`, `pages/DomainQueue/DomainQueue.tsx`).
