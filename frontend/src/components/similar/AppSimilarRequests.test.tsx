@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -6,8 +6,6 @@ import { FakeSimilarApi, similarItem, similarList } from '../../test/fakeSimilar
 import { renderAi } from '../../test/renderAi.tsx';
 import { AppSimilarRequests } from './AppSimilarRequests.tsx';
 import { retrievalApplies } from './retrievalApplies.ts';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeSimilarApi;
 beforeEach(() => {

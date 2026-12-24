@@ -1,4 +1,4 @@
-import { configure, act, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -8,8 +8,6 @@ import { resetOpened } from '../../hooks/openedRow.ts';
 import { recordStep, resetSteps, reviewScope } from '../../hooks/stepRecord.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeReviewApi;
 beforeEach(() => {
@@ -451,7 +449,7 @@ describe('the domain queue after a step on the review page, with the old list st
     await user.type(within(dialog).getByRole('textbox'), 'Found a problem.');
     await user.click(within(dialog).getByRole('button', { name: 'Withdraw sign-off on INN-2026-0007' }));
     expect(await screen.findByText(/Withdrawn by Rae Security/)).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: /^‹ Domain queue/ }));
+    await user.click(await screen.findByRole('link', { name: /^‹ Domain queue/ }));
     expect(await screen.findByRole('link', { name: REQUEST })).toBeInTheDocument();
     expect(screen.queryByText(/The list has changed/)).toBeNull();
     expect(screen.queryByText('Nothing needs you right now.')).toBeNull();

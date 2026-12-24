@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AutosaveTimingContext } from '../../../hooks/useAutosave.ts';
 import { routes } from '../../../router/routes.tsx';
 import { FakeSubmissionApi } from '../../../test/fakeSubmissionApi.ts';
+import { KeepFocusToolsAlive } from '../../../components/common/AppDialog.tsx';
 import { utahHealthTheme } from '../../../theme/utahHealthTheme.ts';
 import { usePersonaStore } from '../personaStore.ts';
 import * as hosted from './index.ts';
@@ -64,6 +65,7 @@ function renderGatedForm(client = new QueryClient({ defaultOptions: { queries: {
   return render(
     <QueryClientProvider client={client}>
       <FluentProvider theme={utahHealthTheme}>
+        <KeepFocusToolsAlive />
         <AutosaveTimingContext.Provider value={{ debounceMs: 60_000, retryDelaysMs: [5, 5] }}>
           <PlatformAuthGate>
             <PlatformBanner />
@@ -216,6 +218,7 @@ describe('a dialog is open when the session ends (portals go behind with the app
     return render(
       <QueryClientProvider client={client}>
         <FluentProvider theme={utahHealthTheme}>
+          <KeepFocusToolsAlive />
           <PlatformAuthGate>
             <Page />
           </PlatformAuthGate>
@@ -247,5 +250,9 @@ describe('a dialog is open when the session ends (portals go behind with the app
     await user.keyboard('{Enter}');
     expect(await screen.findByRole('alertdialog', { name: 'Disqualify INN-1' })).toBeVisible();
     expect(screen.getByRole('textbox', { name: /why/i })).toHaveValue('A long reason I typed');
+    // And it stays readable: the focus tools hide everything but the active dialog 250 ms after a dialog opens, so look again after that.
+    await act(async () => { await new Promise((r) => setTimeout(r, 400)); });
+    expect(screen.getByRole('alertdialog', { name: 'Disqualify INN-1' })).toBeVisible();
+    expect(screen.getByRole('textbox', { name: /why/i })).toHaveFocus();
   });
 });

@@ -324,7 +324,7 @@ describe('person field (ADR-9, D-33)', () => {
     const { container } = renderWithProviders(preview('sectioned', { initialAnswers: {} }));
     const sponsor = holder(container, 'q.sponsor');
     await user.type(within(sponsor).getByRole('combobox'), 'zed');
-    expect(await within(sponsor).findByText('The directory search is not working right now.', {}, { timeout: 2000 })).toBeInTheDocument();
+    expect(await within(sponsor).findByText('The directory search is not working right now.')).toBeInTheDocument();
     expect(within(sponsor).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     await user.type(within(sponsor).getByRole('textbox', { name: 'Name' }), 'Zed Zimmer');
     await user.type(within(sponsor).getByRole('textbox', { name: 'Work email' }), 'zed@example.org');
@@ -768,7 +768,7 @@ describe('Enter in a single-line answer box does what Continue does (paged)', ()
       mockDirectory.setDown(true);
       const { sponsor } = await openSponsorStep(user);
       await user.type(sponsor.getByRole('combobox'), 'zed');
-      await sponsor.findByText('The directory search is not working right now.', {}, { timeout: 2000 });
+      await sponsor.findByText('The directory search is not working right now.');
       await user.type(sponsor.getByRole('textbox', { name: 'Name' }), 'Zed Zimmer{Enter}');
       expect(await screen.findByRole('heading', { name: 'Check your answers before sending' })).toBeInTheDocument();
     });

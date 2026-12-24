@@ -1,7 +1,7 @@
 // DoorWork with the domain brief (ARCH-ai-assistance 2.4 C4, screen S-A4): the context line, the brief, the comparisons with past
 // requests and "Add to my sign-off note", all after a draft has run and none of it as an answer.
 import type { DoorRequirementView, DraftContextView } from '@intake/shared/api/doors';
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
 import type { ReactNode } from 'react';
@@ -15,8 +15,6 @@ import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { mediaQuery } from '../../theme/density.ts';
 import { EvidenceProvider, RequestTextProvider, useEvidence, type RequestAnswer } from '../evidence/index.ts';
 import { DoorWork, type DoorWorkProps } from './DoorWork.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const allowed = { allowed: true, reasons: [] };

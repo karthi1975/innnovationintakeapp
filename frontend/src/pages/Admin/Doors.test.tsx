@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
-import { chooseTab, editorRegion, installFakeAdmin, nav, noContrast, openEditor, pick, railPanel } from '../../test/adminHarness.tsx';
+import { chooseTab, editorRegion, installFakeAdmin, nav, navAgain, noContrast, openEditor, pick, railPanel } from '../../test/adminHarness.tsx';
 import { seedDoors } from '../../test/doorsAdminFixture.ts';
 import type { FakeAdminApi } from '../../test/fakeAdminApi.ts';
 
@@ -14,10 +14,10 @@ const open = async (f: FakeAdminApi, search = '') => {
   return openEditor(f, search);
 };
 const goDomain = async (user: User, label: string): Promise<void> => {
-  await user.click(within(within(nav()).getByRole('list', { name: label })).getAllByRole('button')[0]!);
+  await user.click(within(within(await navAgain()).getByRole('list', { name: label })).getAllByRole('button')[0]!);
 };
 const go = async (user: User, name: RegExp | string): Promise<void> => {
-  await user.click(within(nav()).getByRole('button', { name }));
+  await user.click(within(await navAgain()).getByRole('button', { name }));
 };
 const requirement = (id: string) => fake().draftOf().definition.doorRequirements!.find((r) => r.id === id)!;
 const lastEdit = () => fake().edits().at(-1)!.edit;

@@ -1,4 +1,4 @@
-import { act, configure, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -6,8 +6,6 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeAiStaffApi, insightsDraft } from '../../test/fakeAiStaffApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeReviewApi;
 const sign = (domain: string) => Object.assign(fake.of(domain), { status: 'signedOff', reviewer: 'Someone Else', signedOffAt: '2026-12-02T09:00:00.000Z' });

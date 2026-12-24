@@ -69,7 +69,7 @@ jobs:
       # --external-db makes scripts/local-contracts.sh use that endpoint and not start Docker.
       - name: Database-gated tests against DynamoDB Local
         if: hashFiles('scripts/local-contracts.sh') != ''
-        run: npm run test:contracts -- --external-db --maxWorkers=2 --testTimeout=30000 --reporter=default --reporter=json --outputFile=${{ runner.temp }}/contracts.json
+        run: npm run test:contracts -- --external-db --maxWorkers=2 --testTimeout=30000 --reporter=default --reporter=github-actions --reporter=json --outputFile=${{ runner.temp }}/contracts.json
         env:
           DYNAMODB_LOCAL_ENDPOINT: http://127.0.0.1:8000
       # A skipped test here means the database was not used: fail.

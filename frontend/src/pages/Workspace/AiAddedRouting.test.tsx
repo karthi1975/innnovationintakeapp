@@ -1,14 +1,12 @@
 // The coordinator's page when the AI added an IT domain after Send (ARCH ai-routing-adds §8): the marked row with its three-part reason,
 // the one status line, and what the screen says when no check ran. Fake API, made-up data.
 import type { AiRoutingCheckView, RoutingDomainRow } from '@intake/shared/api/workspace';
-import { configure, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeWorkspaceApi, type FakeRecord } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeWorkspaceApi;
 beforeEach(() => {

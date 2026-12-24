@@ -1,12 +1,10 @@
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { FakeAiStaffApi } from '../../../test/fakeAiStaffApi.ts';
 import { renderAi } from '../../../test/renderAi.tsx';
 import { AppFollowUps } from './AppFollowUps.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 let fake: FakeAiStaffApi;
 beforeEach(() => {

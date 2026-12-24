@@ -1,7 +1,7 @@
 /** "Download as PDF" on an issued document from the reviewer's page: it says "Sample" under the same condition as the analyst's workspace. */
 import type { DocumentSnapshotView } from '@intake/shared/api/doors';
 import type { DoorRequirement } from '@intake/shared/definitions/doors';
-import { configure, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportLog, harness, renderedText, resetExportHarness, saved } from '../../test/exportHarness.ts';
@@ -14,8 +14,6 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeDoorsApi, requirementView, summaryOf } from '../../test/fakeDoorsApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 const snap: DocumentSnapshotView = {
   requirementId: 'sec.lbc',

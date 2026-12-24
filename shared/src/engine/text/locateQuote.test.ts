@@ -114,14 +114,16 @@ describe('locateQuote', () => {
     const word = 'The nurses \u201Cspend\u201D hours\n phoning  patients. ';
     const text = word.repeat(Math.ceil(20_000 / word.length)).slice(0, 20_000) + ' needle in the end';
     locateQuote(text, 'needle in the end'); // warm up
-    const t0 = performance.now();
-    const r = locateQuote(text, 'needle in the end');
-    const ms = performance.now() - t0;
-    expect(slice(text, r)).toBe('needle in the end');
-    expect(ms).toBeLessThan(50);
-    const t1 = performance.now();
+    // The fastest of five: a computer that is busy for a moment slows one try, slow code slows them all.
+    const fastest = (run: () => void): number => Math.min(...Array.from({ length: 5 }, () => {
+      const t0 = performance.now();
+      run();
+      return performance.now() - t0;
+    }));
+    expect(slice(text, locateQuote(text, 'needle in the end'))).toBe('needle in the end');
     expect(locateQuote(text, 'not anywhere in this text')).toBeNull();
-    expect(performance.now() - t1).toBeLessThan(50);
+    expect(fastest(() => locateQuote(text, 'needle in the end'))).toBeLessThan(50);
+    expect(fastest(() => locateQuote(text, 'not anywhere in this text'))).toBeLessThan(50);
   });
 });
 

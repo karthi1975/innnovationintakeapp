@@ -14,6 +14,7 @@ import { SUBMISSION_QUERY_KEY } from '../../hooks/queries/useSubmissions.ts';
 import { AutosaveTimingContext } from '../../hooks/useAutosave.ts';
 import { REVIEW_NARRATIVE_QUESTION_ID } from '../../components/routing/RoutingReviewContext.ts';
 import { routes } from '../../router/routes.tsx';
+import { KeepFocusToolsAlive } from '../../components/common/AppDialog.tsx';
 import { utahHealthTheme } from '../../theme/utahHealthTheme.ts';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
 
@@ -34,6 +35,7 @@ function renderWithClient(route: string, { debounceMs = 5, retryDelaysMs = [5, 5
   const result = render(
     <QueryClientProvider client={client}>
       <FluentProvider theme={utahHealthTheme}>
+        <KeepFocusToolsAlive />
         <AutosaveTimingContext.Provider value={{ debounceMs, retryDelaysMs }}>
           <AiPollContext.Provider value={10}>
             <RouterProvider router={router} />
@@ -260,7 +262,7 @@ describe('M14: stale warnings go away once the save works', () => {
   it('the leave dialog closes (and the person moves on) when the save goes through while it is open', async () => {
     const user = userEvent.setup();
     fake.addDraft({}, 'd1');
-    const { router } = renderWithClient('/submissions/d1/edit?step=1', { retryDelaysMs: [200, 200, 200] });
+    const { router } = renderWithClient('/submissions/d1/edit?step=1', { retryDelaysMs: [1000, 1000, 1000] });
     fake.failSaves = 1;
     await user.type(await titleBox(), 'Typed');
     await waitFor(() => expect(screen.getByText(/not saved yet/i)).toBeInTheDocument());
@@ -268,7 +270,7 @@ describe('M14: stale warnings go away once the save works', () => {
       void router.navigate('/home');
     });
     // Blocked while unsaved; the retry succeeds, so there is nothing to lose any more.
-    await waitFor(() => expect(router.state.location.pathname).toBe('/home'), { timeout: 3000 });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/home'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

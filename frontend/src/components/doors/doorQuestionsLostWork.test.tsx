@@ -264,7 +264,8 @@ describe('AppDoorQuestions: revisions, order and "Use" (F3, F11, F12)', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Encounter table')).toBeInTheDocument();
     expect(within(dialog).getByText('typed meanwhile')).toBeInTheDocument();
-    expect(A().value).toBe('typed meanwhile');
+    // The box is behind the open dialog, so it is hidden from screen readers.
+    expect(screen.getByRole('textbox', { name: /Which tables are needed/, hidden: true })).toHaveValue('typed meanwhile');
   });
 
   const conflictOn = (id: string, theirs: string) =>
@@ -293,7 +294,7 @@ describe('AppDoorQuestions: revisions, order and "Use" (F3, F11, F12)', () => {
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Keep mine' }));
     expect(await screen.findByText(/Your text is not saved yet/)).toBeInTheDocument();
-    expect(A().value).toBe('Mine');
+    expect(await screen.findByRole('textbox', { name: /Which tables are needed/ })).toHaveValue('Mine');
     expect(onSave).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));

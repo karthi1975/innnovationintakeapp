@@ -1,12 +1,11 @@
 /** A failed re-read of the requester's request page keeps the page; access refused or a missing request removes it. */
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
 import { failGets, reread } from '../../test/rereads.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
-configure({ asyncUtilTimeout: 4000 });
 let fake: FakeSubmissionApi;
 let undo: (() => void) | undefined;
 beforeEach(() => {

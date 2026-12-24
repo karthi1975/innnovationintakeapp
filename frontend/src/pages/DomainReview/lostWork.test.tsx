@@ -4,7 +4,7 @@
  * (also a failed one), assigning, flagging, a second requirement arriving (and going), and the window crossing 1024 x 660 both ways.
  * Each test types in both boxes first, then does one thing, then checks the very same elements.
  */
-import { act, configure, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -13,8 +13,6 @@ import { briefSuggestion, FakeDoorsApi, requirementView, withDoorView } from '..
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { failGets, reread } from '../../test/rereads.ts';
 import { renderApp, type RenderedApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 const allowed = { allowed: true, reasons: [] };
 const TYPED_ANSWER = 'Only the users table.';
@@ -157,6 +155,7 @@ describe('what is typed stays, in the same elements, with the cursor', () => {
     await user.type(within(dialog).getByRole('textbox'), 'No new access to non-public data.');
     await user.click(within(dialog).getByRole('button', { name: 'Send flag on INN-2026-0007' }));
     expect(await screen.findByText(/Sent to the business analyst/)).toBeInTheDocument();
+    await screen.findByRole('textbox', { name: /Which tables are needed/ }); // the page is readable again after the dialog
     expectSame(boxes, { focus: false });
   });
 

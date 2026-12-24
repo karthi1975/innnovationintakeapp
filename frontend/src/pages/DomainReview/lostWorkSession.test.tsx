@@ -5,7 +5,7 @@
  */
 import { FluentProvider } from '@fluentui/react-components';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, configure, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ import { useHostedSession } from '../../platform/mock/hosted/sessionStore.ts';
 import { routes } from '../../router/routes.tsx';
 import { FakeDoorsApi, requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
+import { KeepFocusToolsAlive } from '../../components/common/AppDialog.tsx';
 import { utahHealthTheme } from '../../theme/utahHealthTheme.ts';
 
 // The api client's 401 handler is the hosted one here (the test alias is the plain mock, which would clear the person).
@@ -23,8 +24,6 @@ vi.mock('@platform', async () => {
   const real = await vi.importActual<typeof import('../../platform/mock/hosted/index.ts')>('../../platform/mock/hosted/index.ts');
   return { ...mock, handleUnauthorized: real.handleUnauthorized };
 });
-
-configure({ asyncUtilTimeout: 4000 });
 
 const { PlatformAuthGate } = hosted;
 type Handler = () => { status: number; body?: unknown };
@@ -65,6 +64,7 @@ function renderGated() {
   return render(
     <QueryClientProvider client={client}>
       <FluentProvider theme={utahHealthTheme}>
+        <KeepFocusToolsAlive />
         <PlatformAuthGate>
           <RouterProvider router={router} />
         </PlatformAuthGate>
@@ -96,7 +96,7 @@ describe('the session ends under the review page', () => {
     await user.type(answer, 'Only the users table.');
     await user.type(note, 'Looks fine to me.');
     await user.click(screen.getByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
-    const reason = within(await screen.findByRole('alertdialog', {}, { timeout: 5000 })).getByRole('textbox') as HTMLTextAreaElement;
+    const reason = within(await screen.findByRole('alertdialog')).getByRole('textbox') as HTMLTextAreaElement;
     await user.type(reason, 'Not ours, it holds no data.');
 
     expect([answer.isConnected, note.isConnected, reason.isConnected], 'before the session ends: answer, note, reason').toEqual([true, true, true]);
@@ -113,13 +113,19 @@ describe('the session ends under the review page', () => {
     expect(screen.queryByRole('alertdialog', { hidden: true })).toBeNull();
 
     await signInAgain(user, 'Tester-One');
-    await waitFor(() => expect(screen.getByRole('textbox', { name: /Comment \(optional\)/ })).toBe(note));
-    expect(screen.getByRole('textbox', { name: /Which tables are needed/ })).toBe(answer);
+    // The page is back (no longer inert), behind the dialog that opened again: so its boxes are looked up with `hidden`.
+    await waitFor(() => expect(note.closest('[inert]')).toBeNull());
+    expect(screen.getByRole('textbox', { name: /Comment \(optional\)/, hidden: true })).toBe(note);
+    expect(screen.getByRole('textbox', { name: /Which tables are needed/, hidden: true })).toBe(answer);
     expect(answer.value).toBe('Only the users table.');
     expect(note.value).toBe('Looks fine to me.');
-    const back = within(await screen.findByRole('alertdialog', {}, { timeout: 5000 })).getByRole('textbox') as HTMLTextAreaElement;
+    const back = within(await screen.findByRole('alertdialog')).getByRole('textbox') as HTMLTextAreaElement;
     expect(back.value).toBe('Not ours, it holds no data.');
+    // Close the dialog: the person can reach both boxes again.
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByRole('textbox', { name: /Comment \(optional\)/ })).toBe(note);
+    expect(screen.getByRole('textbox', { name: /Which tables are needed/ })).toBe(answer);
     // Nothing of it went to browser storage (D-38).
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/Looks fine|users table|Not ours/);
-  }, 20_000);
+  });
 });

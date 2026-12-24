@@ -247,7 +247,7 @@ describe('Suggest answers from my description', () => {
     await user.click(within(heading.closest('section')!).getByRole('button', { name: 'Suggest answers from my description' }));
     fake.ai.suggestions = planned;
     const b = await block();
-    expect(await within(b).findAllByText('Waiting for you', {}, { timeout: 3000 })).toHaveLength(3);
+    expect(await within(b).findAllByText('Waiting for you')).toHaveLength(3);
     expect(within(b).getByRole('status')).toHaveTextContent('3 suggested answers to confirm or change.');
     expect(within(b).getByRole('button', { name: 'Suggest answers again' })).toBeInTheDocument();
   });

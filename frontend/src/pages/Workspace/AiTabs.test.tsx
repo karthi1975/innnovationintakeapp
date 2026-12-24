@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -6,8 +6,6 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeAiStaffApi } from '../../test/fakeAiStaffApi.ts';
 import { FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-
-configure({ asyncUtilTimeout: 4000 });
 
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 let fake: FakeWorkspaceApi;

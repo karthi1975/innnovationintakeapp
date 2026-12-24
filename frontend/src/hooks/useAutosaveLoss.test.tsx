@@ -94,7 +94,7 @@ describe('W10: offline saves fail fast', () => {
     const { result } = setup({ retryDelaysMs: [400, 400, 400] });
     act(() => result.current.change('basics.title', 'Offline'));
     await waitFor(() => expect(result.current.status.kind).toBe('retrying'));
-    await waitFor(() => expect(result.current.status.kind).toBe('saved'), { timeout: 2000 });
+    await waitFor(() => expect(result.current.status.kind).toBe('saved'));
     expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('Offline');
   });
 });
@@ -147,11 +147,11 @@ describe('W11 race: the re-read must not take a version it has not seen the answ
 describe('W16: a lost reply is not someone else\'s change', () => {
   it('does not say "Someone else changed" about the person\'s own earlier answer', async () => {
     fake.loseReplies = 1;
-    const { result } = setup({ retryDelaysMs: [80, 80, 80] });
+    const { result } = setup({ retryDelaysMs: [1000, 1000, 1000] });
     act(() => result.current.change('basics.title', 'A'));
     await waitFor(() => expect(result.current.status.kind).toBe('retrying'));
     act(() => result.current.change('basics.title', 'AB'));
-    await waitFor(() => expect(result.current.status.kind).toBe('saved'), { timeout: 2000 });
+    await waitFor(() => expect(result.current.status.kind).toBe('saved'));
     expect(result.current.conflicts).toEqual({});
     expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('AB');
     expect(result.current.answers['basics.title']).toBe('AB');
@@ -234,24 +234,24 @@ describe('F2: a question whose current value cannot be read is never saved over'
 describe('F14, F15: saving starts again at once, not after the next wait', () => {
   it('when the connection returns', async () => {
     fake.failSaves = 1;
-    const { result } = setup({ retryDelaysMs: [8000, 8000] });
+    const { result } = setup({ retryDelaysMs: [60_000, 60_000] });
     act(() => result.current.change('basics.title', 'Waiting for the network'));
     await waitFor(() => expect(result.current.status.kind).toBe('retrying'));
     act(() => {
       window.dispatchEvent(new Event('online'));
     });
-    await waitFor(() => expect(result.current.status.kind).toBe('saved'), { timeout: 1500 });
+    await waitFor(() => expect(result.current.status.kind).toBe('saved'));
     expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('Waiting for the network');
   });
 
   it('when the person signs in again, even in the middle of a long wait', async () => {
     fake.failSaves = 1;
     fake.failSavesWith = 'unauthorized';
-    const { result } = setup({ retryDelaysMs: [8000, 8000] });
+    const { result } = setup({ retryDelaysMs: [60_000, 60_000] });
     act(() => result.current.change('basics.title', 'Waiting for sign-in'));
     await waitFor(() => expect(result.current.status.kind).toBe('retrying'));
     act(() => announceSignedBackIn());
-    await waitFor(() => expect(result.current.status.kind).toBe('saved'), { timeout: 1500 });
+    await waitFor(() => expect(result.current.status.kind).toBe('saved'));
     expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('Waiting for sign-in');
   });
 });
@@ -267,12 +267,13 @@ describe('R2, R4, R5: after the form goes, nothing new is sent', () => {
 
   it('a retry that was waiting does not start', async () => {
     fake.failSaves = 1;
-    const { result, unmount } = setup({ retryDelaysMs: [60, 60] });
+    // Long enough that the page is gone before the retry is due, also on a slow computer; the sleep below outlasts it.
+    const { result, unmount } = setup({ retryDelaysMs: [1000, 1000] });
     act(() => result.current.change('basics.title', 'Waiting to retry'));
     await waitFor(() => expect(result.current.status.kind).toBe('retrying'));
     const before = fake.patches().length;
     unmount();
-    await sleep(250);
+    await sleep(1300);
     expect(fake.patches()).toHaveLength(before);
     expect(fake.submissions.get('d1')?.answers['basics.title']).toBeUndefined();
   });
@@ -321,15 +322,16 @@ describe('R2, R4, R5: after the form goes, nothing new is sent', () => {
 
 describe('the maximum wait counts from the first unsaved change of each burst', () => {
   it('a new burst after a save waits the pause again instead of sending at every keystroke', async () => {
-    const { result } = setup({ debounceMs: 80, maxWaitMs: 200 });
+    const { result } = setup({ debounceMs: 800, maxWaitMs: 2000 });
     act(() => result.current.change('basics.title', 'A'));
     await waitFor(() => expect(fake.patches()).toHaveLength(1));
-    await sleep(60);
+    await sleep(600);
     for (const text of ['AB', 'ABC', 'ABCD']) {
       act(() => result.current.change('basics.title', text));
-      await sleep(25);
+      await sleep(250);
     }
-    // 75 ms into the new burst, the pause (80 ms) has not ended: nothing more is sent yet.
+    // More than the maximum wait since the first burst began, but only 250 ms since the last key (the pause is 800 ms): nothing more is
+    // sent yet. The times are long so that a slow computer does not end the pause by itself.
     expect(fake.patches()).toHaveLength(1);
     await waitFor(() => expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('ABCD'));
   });
@@ -350,7 +352,7 @@ describe('Send is not held back by an offline flag', () => {
           () => (outcome = 'failed'),
         );
     });
-    await waitFor(() => expect(outcome).not.toBe('pending'), { timeout: 1500 });
+    await waitFor(() => expect(outcome).not.toBe('pending'));
   });
 });
 
@@ -361,11 +363,11 @@ describe('re-read after a refused version recognises what this page itself sent'
       const s = fake.submissions.get('d1')!;
       return { answers: { ...s.answers }, version: s.version };
     };
-    const { result } = setup({ readCurrent, retryDelaysMs: [60, 60, 60] });
+    const { result } = setup({ readCurrent, retryDelaysMs: [1000, 1000, 1000] });
     act(() => result.current.change('basics.title', 'A'));
     await waitFor(() => expect(result.current.status.kind).toBe('retrying'));
     fake.externalEdit('d1', { 'basics.description': 'Colleague text' });
-    await waitFor(() => expect(result.current.status.kind).toBe('saved'), { timeout: 2000 });
+    await waitFor(() => expect(result.current.status.kind).toBe('saved'));
     act(() => result.current.change('basics.title', 'AB'));
     await waitFor(() => expect(fake.submissions.get('d1')?.answers['basics.title']).toBe('AB'));
     expect(result.current.conflicts).toEqual({});
@@ -380,7 +382,7 @@ describe('a re-read after a refused decision recognises words this page sent who
       const s = fake.submissions.get('d1')!;
       return { answers: { ...s.answers }, version: s.version };
     };
-    const { result } = setup({ readCurrent, retryDelaysMs: [8000, 8000] });
+    const { result } = setup({ readCurrent, retryDelaysMs: [60_000, 60_000] });
     act(() => result.current.change('basics.title', 'A'));
     await waitFor(() => expect(result.current.status.kind).toBe('retrying'));
     act(() => result.current.change('basics.title', 'AB'));
