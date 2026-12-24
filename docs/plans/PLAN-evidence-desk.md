@@ -41,8 +41,8 @@
 | T16 | Done and committed. T18 must pass `actorName` (from `useMe`) and `blockedWords` |
 | T20 | Done and committed |
 | T5b, T9 to T15, T22 | Done, reviewed and committed. Everything up to `8a64b3d` is live on the test site since 2026-12-23 |
-| T18 | In progress |
-| All others | Not started |
+| T18 | Done and committed (`bd6d8e2`) |
+| T17b, T19 | In progress |
 
 ## After this page
 
