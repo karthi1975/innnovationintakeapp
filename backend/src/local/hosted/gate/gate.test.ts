@@ -250,6 +250,109 @@ describe('attempt limits', () => {
   });
 });
 
+describe('attempts in flight count before the password check (S1)', () => {
+  it('parallel wrong tries from one client are limited while the slow check is still running', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let calls = 0;
+    const slow = createAccessGate({
+      users: parseUsers(usersText),
+      secret: SECRET,
+      sessionMinutes: 60,
+      now: () => clock,
+      log: () => undefined,
+      verify: async () => {
+        calls += 1;
+        await held;
+        return false;
+      },
+    });
+    const prev = gate;
+    gate = slow;
+    clock = START;
+    const tries = Array.from({ length: 12 }, (_, i) => signIn({ username: `user${i}`, password: 'fake-wrong-pass-0000' }, { 'x-real-ip': '10.7.0.1' }));
+    // Wait until the limited ones have answered; the five allowed are still hashing.
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    const statuses = (await Promise.all(tries)).map((r) => r.status);
+    gate = prev;
+    expect(calls).toBe(5);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(7);
+    expect(statuses.filter((s) => s === 401)).toHaveLength(5);
+  });
+
+  it('a correct sign-in is not counted against the limit afterwards', async () => {
+    fresh();
+    const ip = { 'x-real-ip': '10.7.1.1' };
+    for (let i = 0; i < 3; i += 1) await signIn({ username: 'alice', password: 'fake-wrong-pass-0000' }, ip);
+    for (let i = 0; i < 6; i += 1) expect((await signIn({ username: 'bob.b', password: PW_BOB }, { 'x-real-ip': `10.7.2.${i}` })).status).toBe(204);
+    // 6 right tries did not use up bob's or the site's budget: a wrong one is still just 401.
+    expect((await signIn({ username: 'bob.b', password: 'fake-wrong-pass-0000' }, { 'x-real-ip': '10.7.3.1' })).status).toBe(401);
+    expect((await signIn({ username: 'alice', password: PW_ALICE }, ip)).status).toBe(204);
+  });
+});
+
+describe('tries still being checked give a short wait (F7)', () => {
+  const slowGate = (answer: (p: string) => boolean) => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const g = createAccessGate({
+      users: parseUsers(usersText),
+      secret: SECRET,
+      sessionMinutes: 60,
+      now: () => clock,
+      log: () => undefined,
+      verify: async (p) => {
+        await held;
+        return answer(p);
+      },
+    });
+    return { g, release };
+  };
+  const retryAfter = (r: { headers: Headers }): number => Number(r.headers.get('retry-after'));
+
+  it('eight correct sign-ins at once by one person: the ones turned away are told to wait a few seconds, and can then sign in', async () => {
+    const { g, release } = slowGate((p) => p === PW_ALICE);
+    const prev = gate;
+    gate = g;
+    clock = START;
+    const ip = { 'x-real-ip': '10.8.0.1' };
+    const tries = Array.from({ length: 8 }, () => signIn({ username: 'alice', password: PW_ALICE }, ip));
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    const results = await Promise.all(tries);
+    const limited = results.filter((r) => r.status === 429);
+    expect(results.filter((r) => r.status === 204)).toHaveLength(5);
+    expect(limited).toHaveLength(3);
+    for (const r of limited) expect(retryAfter(r)).toBeLessThanOrEqual(5);
+    // The five were correct, so they used up nothing: the same person signs in again at once.
+    expect((await signIn({ username: 'alice', password: PW_ALICE }, ip)).status).toBe(204);
+    gate = prev;
+  });
+
+  it('parallel wrong tries stay limited exactly as before: five checked, the rest turned away, and afterwards the long wait applies', async () => {
+    const { g, release } = slowGate(() => false);
+    const prev = gate;
+    gate = g;
+    clock = START;
+    const ip = { 'x-real-ip': '10.8.0.2' };
+    const tries = Array.from({ length: 8 }, () => signIn({ username: 'alice', password: 'fake-wrong-pass-0000' }, ip));
+    await new Promise((r) => setTimeout(r, 300));
+    release();
+    const results = await Promise.all(tries);
+    expect(results.filter((r) => r.status === 401)).toHaveLength(5);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(3);
+    const after = await signIn({ username: 'alice', password: PW_ALICE }, ip);
+    expect(after.status).toBe(429);
+    expect(retryAfter(after)).toBeGreaterThan(800);
+    gate = prev;
+  });
+});
+
 describe('what is logged', () => {
   it('records gate events with the user name only when the account exists, and never the password, cookie, hash or address', async () => {
     fresh();

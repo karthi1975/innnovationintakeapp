@@ -83,7 +83,9 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
   if (!job || job.status !== 'queued') return; // a repeat delivery, or nothing to do
 
   // Only one delivery gets queued -> running; a repeat of the message (at-least-once) stops here.
-  if (!(await moveJob(deps, { ...job, status: 'running' }, 'queued'))) return;
+  const startedAt = deps.clock.now();
+  if (!(await moveJob(deps, { ...job, status: 'running', startedAt }, 'queued'))) return;
+  job.startedAt = startedAt;
   try {
     // A system task (ADR-A7): the same lock, states, deadline and metadata log, but no model call, no suggestion and no history event.
     if (!isAiTaskJob(job)) {
@@ -222,6 +224,9 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
       verified: true, // an unverified quote is dropped above, never stored
       ...(job.contextRefs !== undefined ? { contextRefs: job.contextRefs } : {}),
     }));
+    // A job that was settled as lost while it worked writes nothing; and if it is settled between here and its last write, what it wrote
+    // is taken back below, so a job never ends both failed and with live suggestions.
+    if ((await deps.aiJobs.getJob(job.submissionId, job.id))?.status !== 'running') return;
     await deps.aiSuggestions.putMany(suggestions);
     // A staff draft is replaced only by a newer draft: a run that kept nothing leaves the earlier one for the person to deal with.
     if (suggestions.length > 0 || !isStaffTask(job.task)) await deps.aiSuggestions.supersedePending(ws.id, job.task, job.id, scope);
@@ -239,13 +244,17 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
     };
     if (!asked) {
       if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), dropped: 0 }), 'running')) emit(deps, 'info', job, 'succeeded', { dropped: 0 });
+      else await retractIfFailed(deps, job);
     } else if (await moveJob(deps, ended(job, { status: 'succeeded', finishedAt: deps.clock.now(), ...meta }), 'running')) {
       emit(deps, 'info', job, 'succeeded', meta, drops);
       await recordGenerated(deps, ws, job, meta, drops);
+    } else {
+      await retractIfFailed(deps, job);
     }
   } catch (error) {
     const errorCode: AiErrorCode = error instanceof LlmError ? error.errorCode : 'unavailable';
     if (await moveJob(deps, ended(job, { status: 'failed', finishedAt: deps.clock.now(), errorCode }), 'running')) emit(deps, 'warn', job, 'failed', { errorCode });
+    await retractIfFailed(deps, job).catch(() => undefined);
   } finally {
     // Only this job's own lock: if it expired and another job took it, that one stays.
     await deps.aiJobs.releaseLock(job.submissionId, job.task, job.domain, job.id);
@@ -280,6 +289,11 @@ async function generateWithin(deps: AiDeps, request: LlmRequest): Promise<LlmRes
 }
 
 /** One conditional job write. False when the job was no longer in the state this worker expected (a repeat or a late worker). */
+/** A job never ends both failed and with live suggestions: when the stored job is failed, whatever it wrote is taken back. */
+async function retractIfFailed(deps: AiDeps, job: AiJob): Promise<void> {
+  if ((await deps.aiJobs.getJob(job.submissionId, job.id))?.status === 'failed') await deps.aiSuggestions.retractJob(job.submissionId, job.id);
+}
+
 async function moveJob(deps: AiDeps, next: AiJob, expected: AiJobStatus): Promise<boolean> {
   try {
     await deps.aiJobs.updateJob(next, expected);

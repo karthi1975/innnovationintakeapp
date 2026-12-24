@@ -62,6 +62,14 @@ export interface QueryResult {
 /** Why one operation of a transaction was cancelled. */
 export type CancelReason = 'none' | 'conditionFailed' | 'conflict' | 'other';
 
+/** Thrown by `query` for a `cursor` this table did not give (damaged, made up, or from another query). The API answers 400, never 500. */
+export class InvalidCursorError extends Error {
+  constructor() {
+    super('invalid cursor');
+    this.name = 'InvalidCursorError';
+  }
+}
+
 /** Thrown by `transact` when any condition fails; `reasons[i]` belongs to `ops[i]`. */
 export class TransactionCancelledError extends Error {
   readonly reasons: readonly CancelReason[];

@@ -18,6 +18,7 @@ import { outboundFor } from '../llmWiring.ts';
 import { HostedConfigError, loadHostedConfig, startLines, type HostedConfig } from './config.ts';
 import { createAccessGate, type GateEvent } from './gate/gate.ts';
 import { buildHostedRuntime } from './runtime.ts';
+import { settleLostJobsEverywhere } from '../../usecases/ai/lostJob.ts';
 import { prepareHostedData } from './startup.ts';
 import { applyBaseHeaders } from './web/headers.ts';
 import { serveStatic } from './web/static.ts';
@@ -130,6 +131,14 @@ async function main(): Promise<void> {
     now: () => new Date().toISOString(),
     say: (line) => console.log(line),
   });
+  // This is one process with one in-memory queue, so every AI job still queued or running was lost in the restart that just happened:
+  // they all end as failed and give up the request text they held. It has a time limit and never blocks the start.
+  try {
+    const settled = await settleLostJobsEverywhere(runtime.deps, { all: true, timeLimitMs: 20_000 });
+    if (settled > 0) console.log(`Ended ${settled} AI job${settled === 1 ? '' : 's'} lost in the last restart.`);
+  } catch {
+    console.log('Could not check for AI jobs lost in the last restart; they are ended when their request is next read.');
+  }
   const server = createHostedServer({
     local: { deps: runtime.deps, blobs: runtime.blobs, controls: runtime.controls, aiKeyFound: runtime.aiKeyFound, profile: config.seedProfile },
     config,

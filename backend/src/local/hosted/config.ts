@@ -8,6 +8,7 @@ import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describeProfile, LlmProfileError, selectLlmProfile, type CompatibleProfile } from '../../adapters/llm/llmProfile.ts';
 import { usableKey } from '../../adapters/openai/chatCompletionsWire.ts';
+import { UNIVERSITY_HOST, normalizedHost } from '../../adapters/openai/OpenAiCompatibleClient.ts';
 import { ProcessEnvProvider } from '../../adapters/secrets/processEnv.ts';
 import { tableName } from '../../adapters/table/schema.ts';
 import type { SeedProfile } from '../config.ts';
@@ -76,7 +77,6 @@ const HOSTED_NAMES = [
 ] as const;
 const LLM_NAMES = ['LLM_PROVIDER', 'LLM_BASE_URL', 'LLM_MODEL', 'LLM_API_KEY', 'LLM_RESPONSE_FORMAT', 'LLM_REASONING_ALLOWANCE_TOKENS'] as const;
 const UNIVERSITY_NAMES = ['OPENAI_BASE_URL', 'OPENAI_MODEL', 'OPENAI_ALTERNATE_MODEL', 'OPENAI_RESPONSE_FORMAT', 'OPEN_AI_API_KEY'] as const;
-const UNIVERSITY_HOST = 'us.api.openai.com';
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -197,7 +197,7 @@ export async function loadHostedConfig(env: Env, options: LoadOptions = {}): Pro
   if (baseUrl !== undefined) {
     let host = '';
     try {
-      host = new URL(baseUrl).hostname.toLowerCase();
+      host = normalizedHost(new URL(baseUrl).hostname);
     } catch {
       /* shape is checked below, when a key is set */
     }

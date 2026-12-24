@@ -115,7 +115,7 @@ export async function prepareStaffTask(deps: AiDeps, job: AiTaskJob, ws: Workflo
     if (!rubric) throw new Error('no rubric');
     assertRubricMayScore(deps, rubric);
     // D-59: only a score reads files, only of the kinds its config names, and only while uploads exist at all.
-    const docs = deps.capabilities.attachmentsAvailable ? await prepareDocuments(deps, ws.id, config.documentKindIds, def.documentKinds) : { used: [] };
+    const docs = deps.capabilities.attachmentsAvailable ? await prepareDocuments(deps, ws.id, config.documentKindIds, def.documentKinds, job.requestedBy) : { used: [] };
     const withDocs = docs.section ? [...answersOnly, docs.section] : answersOnly;
     const domainLabel = def.domains.find((d) => d.id === domain)?.label ?? domain;
     return {

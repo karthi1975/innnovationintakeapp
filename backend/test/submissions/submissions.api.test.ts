@@ -79,6 +79,16 @@ describe('list mine', () => {
     expect((await call('submissions.listMine', 'sam', { query: { limit: '0' } })).status).toBe(400);
   });
 
+  it('a page link that is damaged or made up is a 400, not a server fault (S8)', async () => {
+    await newDraft('sam');
+    await newDraft('sam');
+    for (const cursor of ['%%%', Buffer.from('{"nope":1}').toString('base64url'), Buffer.from('not json').toString('base64url')]) {
+      const r = await call('submissions.listMine', 'sam', { query: { limit: '1', cursor } });
+      expect(r.status, cursor).toBe(400);
+      expect(r.body.error.code).toBe('VALIDATION');
+    }
+  });
+
   it('carries a total of all my requests, equal to what paging to the end returns; limit is 1 to 50 (D-52)', async () => {
     for (let i = 0; i < 7; i += 1) await newDraft('sam');
     await newDraft('jamie');

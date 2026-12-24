@@ -19,6 +19,8 @@ const USER_MAX_WRONG = 5;
 const SITE_WINDOW_MS = 60 * 60_000;
 const SITE_MAX_WRONG = 30;
 const MAX_TRACKED_KEYS = 10_000;
+/** What a try is told to wait when the limit is reached only because other tries are still being checked: a check takes well under a second. */
+const STILL_CHECKING_WAIT_SECONDS = 2;
 
 /** A gate event for the request log. No free text: the user name appears only when it names an existing account. */
 export interface GateEvent {
@@ -56,6 +58,8 @@ export interface AccessGate {
 /** Wrong tries inside a window, per key. At most `MAX_TRACKED_KEYS` keys; the oldest is dropped first. */
 class AttemptWindow {
   readonly #byKey = new Map<string, number[]>();
+  /** Tries counted but whose password check has not ended yet. They are also in `#byKey`; a correct one is taken back, a wrong one stays. */
+  readonly #pending = new Map<string, number[]>();
   constructor(
     private readonly windowMs: number,
     private readonly max: number,
@@ -68,12 +72,44 @@ class AttemptWindow {
     return kept;
   }
 
-  /** Seconds until one more try is allowed, or 0 when it is allowed now. */
+  /**
+   * Seconds until one more try is allowed, or 0 when it is allowed now. When the limit is reached only because other tries are still
+   * being checked (they may turn out correct and be taken back), the wait is short; once the wrong ones are counted it is the long one.
+   */
   waitSeconds(key: string, now: number): number {
     const recent = this.#recent(key, now);
     if (recent.length < this.max) return 0;
+    const settled = [...recent];
+    for (const t of this.#pending.get(key) ?? []) {
+      const i = settled.indexOf(t);
+      if (i >= 0) settled.splice(i, 1);
+    }
+    if (settled.length < this.max) return STILL_CHECKING_WAIT_SECONDS;
     const frees = (recent[recent.length - this.max] as number) + this.windowMs;
     return Math.max(1, Math.ceil((frees - now) / 1000));
+  }
+
+  #unpend(key: string, at: number): void {
+    const pending = this.#pending.get(key);
+    const i = pending === undefined ? -1 : pending.indexOf(at);
+    if (pending === undefined || i < 0) return;
+    pending.splice(i, 1);
+    if (pending.length === 0) this.#pending.delete(key);
+  }
+
+  /** The check of the try recorded at `at` ended wrong: it stays counted, and no longer counts as "still being checked". */
+  confirm(key: string, at: number): void {
+    this.#unpend(key, at);
+  }
+
+  /** Takes back one try recorded at `at` (a reserved try that turned out to be a correct sign-in). */
+  release(key: string, at: number): void {
+    this.#unpend(key, at);
+    const recent = this.#byKey.get(key);
+    const i = recent === undefined ? -1 : recent.indexOf(at);
+    if (recent === undefined || i < 0) return;
+    recent.splice(i, 1);
+    if (recent.length === 0) this.#byKey.delete(key);
   }
 
   record(key: string, now: number): void {
@@ -81,10 +117,12 @@ class AttemptWindow {
     recent.push(now);
     this.#byKey.delete(key);
     this.#byKey.set(key, recent);
+    this.#pending.set(key, [...(this.#pending.get(key) ?? []), now]);
     while (this.#byKey.size > MAX_TRACKED_KEYS) {
       const oldest = this.#byKey.keys().next().value;
       if (oldest === undefined) break;
       this.#byKey.delete(oldest);
+      this.#pending.delete(oldest);
     }
   }
 }
@@ -200,15 +238,36 @@ export function createAccessGate(options: GateOptions): AccessGate {
       return json(res, 429, { error: 'tooMany', retryAfterSeconds: wait }, { 'retry-after': String(wait) });
     }
 
+    // The try is counted BEFORE the slow hash, in the same step as the limit check (no await between), so tries in flight count and
+    // parallel requests cannot all pass the limit. A correct sign-in takes its try back below.
+    const userKey = name.slice(0, 64);
+    perClient.record(client, at);
+    perUser.record(userKey, at);
+    site.record('site', at);
     // An unknown user name is checked against a dummy hash, so both failures take the same time.
-    const matches = await verify(password, account?.stored ?? (await dummyHash()));
+    let matches = false;
+    try {
+      matches = await verify(password, account?.stored ?? (await dummyHash()));
+    } finally {
+      // A check that ends any way but a correct password leaves the try counted (and no longer "still being checked").
+      if (!matches) {
+        perClient.confirm(client, at);
+        perUser.confirm(userKey, at);
+        site.confirm('site', at);
+      }
+    }
     if (account === undefined || !matches || password.length > MAX_PASSWORD_LENGTH) {
-      perClient.record(client, at);
-      perUser.record(name.slice(0, 64), at);
-      site.record('site', at);
+      if (matches) {
+        perClient.confirm(client, at);
+        perUser.confirm(userKey, at);
+        site.confirm('site', at);
+      }
       log({ level: 'info', kind: 'accessGate', outcome: 'failed', ...logUser });
       return json(res, 401, { error: 'invalid' });
     }
+    perClient.release(client, at);
+    perUser.release(userKey, at);
+    site.release('site', at);
     log({ level: 'info', kind: 'accessGate', outcome: 'signedIn', user: account.username });
     return empty(res, 204, { 'set-cookie': setCookie(cookieFor(account, at), lifetimeSeconds) });
   }

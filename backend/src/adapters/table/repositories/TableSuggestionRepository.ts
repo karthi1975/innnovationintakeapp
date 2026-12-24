@@ -63,4 +63,18 @@ export class TableSuggestionRepository implements SuggestionStore {
     }
     return changed;
   }
+
+  async retractJob(submissionId: string, jobId: string): Promise<number> {
+    let changed = 0;
+    for (const s of await this.list(submissionId)) {
+      if (s.jobId !== jobId || s.decision !== undefined || s.supersededByJobId !== undefined) continue;
+      try {
+        await this.table.transact([{ kind: 'put', item: aiSuggestionItem({ ...s, supersededByJobId: jobId }), condition: { kind: 'attrEquals', attribute: 'status', value: 'pending' } }]);
+        changed += 1;
+      } catch (error) {
+        if (!(error instanceof TransactionCancelledError)) throw error; // decided in the meantime: leave it
+      }
+    }
+    return changed;
+  }
 }

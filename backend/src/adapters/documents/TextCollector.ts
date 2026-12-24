@@ -7,8 +7,12 @@ export class TextCollector {
   private capNote = '';
   private charCut = false;
   truncated = false;
+  readonly limit: number;
 
-  constructor(readonly limit: number) {}
+  // No parameter property: a reader worker loads this file with Node's own type stripping, which only erases types.
+  constructor(limit: number) {
+    this.limit = limit;
+  }
 
   /** Adds one line (joined by newlines). Returns false once the limit is reached; a line that does not fit is cut. */
   add(line: string, locator: string): boolean {

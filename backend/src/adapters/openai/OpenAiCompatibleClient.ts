@@ -12,6 +12,9 @@ import type { ResponseFormat } from './OpenAiHipaaClient.ts';
 
 export const COMPATIBLE_KEY_SECRET_NAME = 'LLM_API_KEY';
 export const UNIVERSITY_HOST = 'us.api.openai.com';
+
+/** A host as the network sees it: lower case, and without the trailing dot of a fully qualified name (`example.com.` is `example.com`). */
+export const normalizedHost = (hostname: string): string => hostname.toLowerCase().replace(/\.+$/, '');
 export const DEFAULT_REASONING_ALLOWANCE_TOKENS = 4096;
 export const MAX_REASONING_ALLOWANCE_TOKENS = 16_384;
 const MAX_TOTAL_OUTPUT_TOKENS = 32_768;
@@ -48,7 +51,7 @@ export function checkCompatibleBaseUrl(raw: string): { baseUrl: string; host: st
   if (url.username !== '' || url.password !== '') throw new CompatibleSettingsError('LLM_BASE_URL must not contain a user name or password.');
   if (url.search !== '' || url.hash !== '') throw new CompatibleSettingsError('LLM_BASE_URL must not contain a query or fragment.');
   if (url.port !== '' && url.port !== '443') throw new CompatibleSettingsError('LLM_BASE_URL must use port 443.');
-  if (url.hostname.toLowerCase() === UNIVERSITY_HOST) {
+  if (normalizedHost(url.hostname) === UNIVERSITY_HOST) {
     throw new CompatibleSettingsError('LLM_BASE_URL must not be the University endpoint. To use the University endpoint, remove LLM_API_KEY.');
   }
   const path = url.pathname.replace(/\/$/, '');
@@ -56,7 +59,7 @@ export function checkCompatibleBaseUrl(raw: string): { baseUrl: string; host: st
     throw new CompatibleSettingsError('LLM_BASE_URL is the service address only, such as https://inference.do-ai.run; the app adds /v1/chat/completions.');
   }
   if (path !== '') throw new CompatibleSettingsError('LLM_BASE_URL is the service address only, with no path.');
-  const host = url.hostname.toLowerCase();
+  const host = normalizedHost(url.hostname);
   return { baseUrl: `https://${host}`, host };
 }
 
