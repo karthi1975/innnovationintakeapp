@@ -232,6 +232,8 @@ export async function runAiJob(deps: AiDeps & Pick<IndexRunDeps, 'retrieval'>, m
       tokensIn: result.usage.inputTokens,
       tokensOut: result.usage.outputTokens,
       dropped,
+      // The count the screen may call "words not found": one reason only. `dropped` above counts all of them (ADR-E7).
+      ...(job.task === 'doorDraft' && drops.by.quote > 0 ? { leftOut: drops.by.quote } : {}),
       latencyMs: result.latencyMs,
       ...(briefErrorCode !== undefined ? { errorCode: briefErrorCode } : {}),
     };

@@ -64,6 +64,8 @@ export interface AiJob {
   tokensIn?: number;
   tokensOut?: number;
   dropped?: number;
+  /** Door draft: how many points were left out because the words they quoted were not found (the `quote` drop reason only; `dropped` counts every reason). Absent when 0 and on jobs saved before it existed. */
+  leftOut?: number;
   latencyMs?: number;
   /**
    * The text the job works on (prefill: the submitter's narrative), kept only while the job is queued

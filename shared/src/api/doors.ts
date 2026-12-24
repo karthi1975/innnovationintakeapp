@@ -56,6 +56,11 @@ export interface DraftContextView {
   mode: ContextMode;
   reason: ContextReason;
   refs: SimilarRequestSummary[];
+  /**
+   * How many AI points were left out of this draft because the words they quoted could not be found. Only for the people who may read the
+   * draft's brief (the coordinator, an admin, a reviewer of that domain). Absent when 0, on a draft made before it existed, and for everyone else.
+   */
+  leftOut?: number;
 }
 
 export interface DoorRequirementView {

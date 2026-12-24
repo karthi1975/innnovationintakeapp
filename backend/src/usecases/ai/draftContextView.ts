@@ -36,7 +36,10 @@ export async function draftContextsFor(deps: DraftContextDeps, scope: DoorScope,
       if (past) refs.push(summaryOf(past));
     }
     const mode = job?.contextMode ?? (stored.length > 0 ? 'retrieval' : 'direct');
-    out.set(r.id, { mode, reason: job?.contextReason ?? (mode === 'retrieval' ? 'retrieval' : 'notEnabled'), refs });
+    // The count is read from the job loaded above (no extra read) and goes only to those who may read this draft's brief: the coordinator, an admin, a reviewer of the domain.
+    const mayCount = actor.roles.includes('ba') || actor.roles.includes('admin') || actor.roles.includes(`domain:${r.domain}`);
+    const leftOut = mayCount && typeof job?.leftOut === 'number' && job.leftOut > 0 ? job.leftOut : undefined;
+    out.set(r.id, { mode, reason: job?.contextReason ?? (mode === 'retrieval' ? 'retrieval' : 'notEnabled'), refs, ...(leftOut !== undefined ? { leftOut } : {}) });
   }
   return out;
 }
