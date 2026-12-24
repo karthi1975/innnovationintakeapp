@@ -11,6 +11,7 @@ import type { DocumentKind } from '@intake/shared/definitions/doors';
 import type { DocumentExtras } from '@intake/shared/engine/doors/index';
 import { useEffect, useMemo, useState } from 'react';
 import { AppDomainBrief, AppDraftContextLine, AppPastComparisons } from '../ai/brief/index.ts';
+import { useEvidence } from '../evidence/index.ts';
 import { DOORS_QUERY_KEY, DOOR_DRAFTS_QUERY_KEY, useDoorActions, useDoorDrafts, useDoorJob, useDoorSnapshot, useDoorSnapshots } from '../../hooks/queries/useDoors.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -59,6 +60,12 @@ export interface DoorWorkProps {
    * offer "Add to my sign-off note", which hands their text here. It never signs off and never saves.
    */
   onAddToSignOffNote?: ((text: string) => void) | undefined;
+  /**
+   * `desk`, the review desk's quiet look (ARCH-evidence-desk): the checklist without boxes, and on each AI point of the brief "Show in the request", a
+   * sentence when its words are gone (then it cannot be added, and "Draft again" is offered), and how many points were left out.
+   * Off by default: the coordinator page and the requester's page draw what they drew before. The brief is below the questions either way.
+   */
+  look?: 'desk' | undefined;
 }
 
 /** What went wrong, in words, for a write on one requirement. */
@@ -69,7 +76,7 @@ export function describeDoorError(error: unknown): string {
 }
 
 export function DoorWork(props: DoorWorkProps) {
-  const { submissionId, requestName, overview, definition, requestAnswers, blockedReasons, blockedSummary = 'none', headingLevel, workStartsOpen } = props;
+  const { submissionId, requestName, overview, definition, requestAnswers, blockedReasons, blockedSummary = 'none', headingLevel, workStartsOpen, look } = props;
   const actions = useDoorActions(submissionId);
   const [dialog, setDialog] = useState<{
     r: DoorRequirementView;
@@ -113,6 +120,7 @@ export function DoorWork(props: DoorWorkProps) {
         blockedSummary={blockedSummary}
         headingLevel={headingLevel}
         workStartsOpen={workStartsOpen}
+        flat={look === 'desk' ? true : undefined}
       />
       {dialog ? (
         <AppWaiveDialog
@@ -154,9 +162,11 @@ function QuestionsWork({
   viewId,
   domainLabel,
   onAddToSignOffNote,
+  look,
 }: DoorWorkProps & { r: DoorRequirementView; viewId: string }) {
   const actions = useDoorActions(submissionId);
   const qc = useQueryClient();
+  const evidence = useEvidence();
   const hasAi = r.actions.aiDraft !== undefined;
   // One object until the answers change: the questions compare it to know when the server's answers moved.
   const shownAnswers = useMemo(() => ({ ...requestAnswers, ...overview.answers }), [requestAnswers, overview.answers]);
@@ -190,7 +200,7 @@ function QuestionsWork({
   const openTo = (rid: string): string => `/submissions/${encodeURIComponent(rid)}/domains/${encodeURIComponent(r.domain)}`;
   // Shown after a draft has run, not while one is working or after it failed (then the existing status says so).
   const showDraftExtras = hasAi && context !== undefined && task.state !== 'working' && task.state !== 'failed';
-  const briefItems = mine.flatMap((s) => (s.kind === 'brief' ? [{ id: s.id, text: s.text ?? '', quote: s.quote, quoteLabel: s.quoteLabel }] : []));
+  const briefItems = mine.flatMap((s) => (s.kind === 'brief' ? [{ id: s.id, text: s.text ?? '', quote: s.quote, quoteLabel: s.quoteLabel, quoteQuestionId: s.quoteQuestionId }] : []));
   const comparisons = mine.flatMap((s) =>
     s.kind === 'comparison'
       ? [
@@ -202,30 +212,29 @@ function QuestionsWork({
             quoteThere: s.quoteThere ?? '',
             quoteHereLabel: s.quoteHereLabel,
             quoteThereLabel: s.quoteThereLabel,
+            quoteHereQuestionId: s.quoteHereQuestionId,
           },
         ]
       : [],
   );
 
+  // Asking again retires every point of the earlier draft, so a claim of that draft that is being shown in the request no longer exists.
+  const requestDraft = (): void => {
+    const shownClaim = evidence?.active?.claimId;
+    if (evidence !== null && shownClaim !== undefined && (drafts.data ?? []).some((x) => x.id === shownClaim)) evidence.clear();
+    setFailure(null);
+    setJobId(undefined);
+    actions.requestAiDraft.mutate(r.requirementId, {
+      onSuccess: (res) => setJobId(res.jobId),
+      onError: (error) => setFailure(toApiFailure(error).message),
+    });
+  };
+  const desk = look === 'desk';
+  // "Draft again" only where the main button would be allowed to ask.
+  const draftAgain = desk && r.actions.aiDraft?.allowed === true ? requestDraft : undefined;
+
   return (
     <>
-      {showDraftExtras ? (
-        <>
-          <AppDraftContextLine context={context} domainLabel={domainLabel ?? 'this IT domain'} openTo={openTo} />
-          <AppDomainBrief
-            items={briefItems}
-            onAddToSignOffNote={onAddToSignOffNote}
-            // Saved as a dismissed suggestion; a failure leaves the point hidden here and it returns on the next read.
-            onDismiss={(sid) =>
-              void actions.decideSuggestion
-                .mutateAsync({ rid: r.requirementId, sid, body: { decision: 'reject' } })
-                .then(() => qc.invalidateQueries({ queryKey: DOOR_DRAFTS_QUERY_KEY(submissionId) }))
-                .catch(() => undefined)
-            }
-          />
-          <AppPastComparisons items={comparisons} refs={context.refs} openTo={openTo} onAddToSignOffNote={onAddToSignOffNote} />
-        </>
-      ) : null}
       <AppDoorQuestions
         requirement={r}
         definition={definition}
@@ -247,14 +256,7 @@ function QuestionsWork({
             ? {
                 suggestions: drafts.data ?? [],
                 task,
-                onRequest: () => {
-                  setFailure(null);
-                  setJobId(undefined);
-                  actions.requestAiDraft.mutate(r.requirementId, {
-                    onSuccess: (res) => setJobId(res.jobId),
-                    onError: (error) => setFailure(toApiFailure(error).message),
-                  });
-                },
+                onRequest: requestDraft,
                 onDecide: async (sid, body) => {
                   const res = await actions.decideSuggestion.mutateAsync({
                     rid: r.requirementId,
@@ -270,6 +272,26 @@ function QuestionsWork({
             : undefined
         }
       />
+      {/* Below the questions: a finished brief never pushes the box someone is typing in. */}
+      {showDraftExtras ? (
+        <>
+          <AppDraftContextLine context={context} domainLabel={domainLabel ?? 'this IT domain'} openTo={openTo} look={look} />
+          <AppDomainBrief
+            items={briefItems}
+            onAddToSignOffNote={onAddToSignOffNote}
+            look={look}
+            onDraftAgain={draftAgain}
+            // Saved as a dismissed suggestion; a failure leaves the point hidden here and it returns on the next read.
+            onDismiss={(sid) =>
+              void actions.decideSuggestion
+                .mutateAsync({ rid: r.requirementId, sid, body: { decision: 'reject' } })
+                .then(() => qc.invalidateQueries({ queryKey: DOOR_DRAFTS_QUERY_KEY(submissionId) }))
+                .catch(() => undefined)
+            }
+          />
+          <AppPastComparisons items={comparisons} refs={context.refs} openTo={openTo} onAddToSignOffNote={onAddToSignOffNote} look={look} onDraftAgain={draftAgain} />
+        </>
+      ) : null}
     </>
   );
 }

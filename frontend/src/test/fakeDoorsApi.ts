@@ -108,17 +108,44 @@ export const summaryOf = (s: DocumentSnapshotView): SnapshotSummary => ({
   missingSectionIds: s.missingSectionIds,
 });
 
-/** A `doorDraft@2` brief point as the suggestions route returns it (no question; `kind: 'brief'`). */
-export const briefSuggestion = (id: string, requirementId: string, text: string, quote: string, quoteLabel?: string): AiSuggestionResponse =>
-  ({ id, jobId: 'job1', task: 'doorDraft', questionId: '', requirementId, proposedValue: '', quote, status: 'pending', kind: 'brief', text, ...(quoteLabel !== undefined ? { quoteLabel } : {}) }) as unknown as AiSuggestionResponse;
+/** A `doorDraft@2` brief point as the suggestions route returns it (no question; `kind: 'brief'`). `quoteQuestionId` is absent on drafts made before it was stored. */
+export const briefSuggestion = (id: string, requirementId: string, text: string, quote: string, quoteLabel?: string, quoteQuestionId?: string): AiSuggestionResponse =>
+  ({
+    id,
+    jobId: 'job1',
+    task: 'doorDraft',
+    questionId: '',
+    requirementId,
+    proposedValue: '',
+    quote,
+    status: 'pending',
+    kind: 'brief',
+    text,
+    ...(quoteLabel !== undefined ? { quoteLabel } : {}),
+    ...(quoteQuestionId !== undefined ? { quoteQuestionId } : {}),
+  }) as unknown as AiSuggestionResponse;
 
-/** A `doorDraft@2` comparison with a past request (`kind: 'comparison'`). */
+/** A `doorDraft@2` comparison with a past request (`kind: 'comparison'`). `quoteHereQuestionId` names the answer of THIS request that `quoteHere` was found in. */
 export const comparisonSuggestion = (
   id: string,
   requirementId: string,
-  c: { requestId: string; point: string; quoteHere?: string; quoteThere: string; quoteHereLabel?: string; quoteThereLabel?: string },
+  c: { requestId: string; point: string; quoteHere?: string; quoteThere: string; quoteHereLabel?: string; quoteThereLabel?: string; quoteHereQuestionId?: string },
 ): AiSuggestionResponse =>
   ({ id, jobId: 'job1', task: 'doorDraft', questionId: '', requirementId, proposedValue: '', quote: '', status: 'pending', kind: 'comparison', ...c }) as unknown as AiSuggestionResponse;
+
+/** A drafted answer to one door question. `quoteQuestionId` is the answer the quote was found in (absent on older drafts). */
+export const answerSuggestion = (id: string, requirementId: string, questionId: string, proposedValue: AnswerValue, quote: string, quoteQuestionId?: string): AiSuggestionResponse =>
+  ({
+    id,
+    jobId: 'job1',
+    task: 'doorDraft',
+    questionId,
+    requirementId,
+    proposedValue,
+    quote,
+    status: 'pending',
+    ...(quoteQuestionId !== undefined ? { quoteQuestionId } : {}),
+  }) as unknown as AiSuggestionResponse;
 
 export class FakeDoorsApi {
   overview: DoorsOverview;

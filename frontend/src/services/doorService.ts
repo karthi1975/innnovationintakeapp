@@ -42,6 +42,13 @@ export interface DoorSuggestion {
   quoteLabel?: string;
   quoteHereLabel?: string;
   quoteThereLabel?: string;
+  /**
+   * The id of the question whose answer in THIS request the quote was found in (`quoteQuestionId` for a drafted answer or a brief
+   * point, `quoteHereQuestionId` for a comparison's `quoteHere`). Absent on drafts made before it was stored. A past request's side
+   * never has one.
+   */
+  quoteQuestionId?: string;
+  quoteHereQuestionId?: string;
 }
 
 export const doorService = {
@@ -79,6 +86,7 @@ export const doorService = {
             kind: 'brief',
             text: s.text ?? '',
             ...(s.quoteLabel !== undefined ? { quoteLabel: s.quoteLabel } : {}),
+            ...(s.quoteQuestionId !== undefined ? { quoteQuestionId: s.quoteQuestionId } : {}),
           },
         ];
       }
@@ -98,6 +106,7 @@ export const doorService = {
             quoteThere: s.quoteThere ?? '',
             ...(here !== undefined && here !== '' ? { quoteHere: here } : {}),
             ...(s.quoteHereLabel !== undefined ? { quoteHereLabel: s.quoteHereLabel } : {}),
+            ...(here !== undefined && here !== '' && s.quoteHereQuestionId !== undefined ? { quoteHereQuestionId: s.quoteHereQuestionId } : {}),
             ...(s.quoteThereLabel !== undefined ? { quoteThereLabel: s.quoteThereLabel } : {}),
           },
         ];
@@ -110,6 +119,7 @@ export const doorService = {
           value: s.editedValue ?? s.proposedValue,
           quote: s.quote,
           status: s.status,
+          ...(s.quoteQuestionId !== undefined ? { quoteQuestionId: s.quoteQuestionId } : {}),
         },
       ];
     });

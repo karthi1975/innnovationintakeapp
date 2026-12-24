@@ -4,7 +4,7 @@ import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
-import { briefSuggestion, FakeDoorsApi, requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
+import { briefSuggestion, comparisonSuggestion, FakeDoorsApi, requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
@@ -52,11 +52,31 @@ describe('Add to my sign-off note', () => {
     await user.click(await screen.findByRole('button', { name: 'Add to my sign-off note: The vendor stores patient notes.' }));
     await user.click(screen.getByRole('button', { name: 'Add to my sign-off note: Access is for outside staff.' }));
     expect(comment).toHaveValue('My own words.\nThe vendor stores patient notes.\nAccess is for outside staff.');
-    expect(screen.getAllByRole('status').filter((s) => s.textContent === 'Added to your sign-off note.')).toHaveLength(2);
+    // Beside each button it says who can read what was added; the requester reads the sign-off comment.
+    expect(screen.getAllByRole('status').filter((s) => s.textContent === 'Added. The person who made the request can read your comment once you sign off.')).toHaveLength(2);
+    expect(screen.getByRole('group', { name: 'AI draft for: The vendor stores patient notes.' })).toHaveAttribute('data-ai-state', 'kept');
     // The reviewer can still edit it, and nothing was sent.
     await user.type(comment, ' Edited.');
     expect(comment).toHaveValue('My own words.\nThe vendor stores patient notes.\nAccess is for outside staff. Edited.');
     expect(within(screen.getByRole('region', { name: 'Your sign-off' })).queryByRole('checkbox')).toBeNull();
+    expect(fake.writes().some((c) => /sign-off/.test(c.path))).toBe(false);
+  });
+
+  it('a comparison with a past request goes into the comment without naming that request, because the requester reads the comment', async () => {
+    const user = userEvent.setup();
+    const req = doors.overview.requirements[0]!;
+    req.draftContext = { mode: 'retrieval', reason: 'retrieval', refs: [{ id: 'p1', reference: 'INN-2026-0003', title: 'Badge printers', stageLabel: 'Decided', outcome: 'Approved' }] };
+    doors.suggestions.push(comparisonSuggestion('c1', 'sec.q', { requestId: 'p1', point: 'Also stored visit notes with a vendor.', quoteHere: 'stores the notes', quoteThere: 'keeps notes' }));
+    renderApp('/submissions/r1/domains/security');
+    await screen.findByRole('heading', { level: 1, name: /INN-2026-0007/ });
+    await user.click(await screen.findByRole('button', { name: 'Draft answers with AI' }));
+    const comment = await screen.findByRole('textbox', { name: /Comment \(optional\)/ });
+    await user.type(comment, 'My own words.');
+    await user.click(await screen.findByText(/Compared with past requests/));
+    await user.click(screen.getByRole('button', { name: /^Add to my sign-off note: comparison with INN-2026-0003 Badge printers/ }));
+    expect((comment as HTMLTextAreaElement).value).toBe('My own words.\nCompared with a past request: Also stored visit notes with a vendor.');
+    expect((comment as HTMLTextAreaElement).value).not.toMatch(/INN-2026-0003|Badge printers/);
+    expect(screen.getByText('Added. Check it before you sign: it is about another request, and the person who made this one can read your comment.')).toBeInTheDocument();
     expect(fake.writes().some((c) => /sign-off/.test(c.path))).toBe(false);
   });
 

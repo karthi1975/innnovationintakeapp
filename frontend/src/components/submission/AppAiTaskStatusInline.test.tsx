@@ -22,9 +22,10 @@ describe('AppAiTaskStatus, option off', () => {
     expect(screen.getByText('Working… reading your description. This can take a minute.')).toBeInTheDocument();
   });
 
-  it('says what it said before when no answer came but a brief did', () => {
+  it('when no answer came but a brief did, says the same as the quiet form: the brief is below (it moved below the questions)', () => {
     renderWithProviders(<AppAiTaskStatus task={{ state: 'done', count: 0, found: 0, extras: 2 }} />);
-    expect(screen.getByText("No answer could be drafted from the request's own words. The brief above is from the same run.")).toBeInTheDocument();
+    expect(screen.getByText('No answer could be drafted. The brief is below.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/brief above/);
   });
 });
 

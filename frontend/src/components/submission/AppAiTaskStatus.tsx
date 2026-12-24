@@ -124,7 +124,7 @@ export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabe
           : task.extras === undefined
             ? 'There was nothing to suggest.'
             : task.extras > 0
-              ? "No answer could be drafted from the request's own words. The brief above is from the same run."
+              ? 'No answer could be drafted. The brief is below.'
               : 'The AI found nothing it could back with words from this request.';
     const title = needed !== undefined && needed > 0 ? `${lead} ${neededSentence(needed, task.count > 0)}` : lead;
     return (
