@@ -14,6 +14,13 @@ export interface DomainState {
 }
 
 /**
+ * The one rule for whether a stored sign-off still stands: it was made against the answers as they are now. A sign-off with no stored hash does
+ * not stand (nothing says what it was made against), so nobody is told it is ready when governance would refuse it. The review page, governance
+ * (`reviewStatuses`), the progress bars and the domain queue all ask this.
+ */
+export const signOffIsCurrent = (stored: string | undefined, now: string | undefined): boolean => stored !== undefined && stored === now;
+
+/**
  * Whether one door requirement means somebody has worked on it: it is in progress, or it is complete and something was saved. A requirement
  * that is complete only because every question is optional, with nothing saved, is not work. The one rule for staff and requester alike.
  */
@@ -24,7 +31,7 @@ export interface DomainStatesInput {
   domains: readonly { domain: DomainId; label: string }[];
   /** The stored domain reviews. */
   reviews: readonly { domain: DomainId; status: 'awaiting' | 'signedOff' | 'needsReReview'; openedAt: string; signedOffAt?: string | undefined; answersHash?: string | undefined }[];
-  /** What the sign-off hash of a domain is on the answers now. Without it a sign-off is never `again` by itself. */
+  /** What the sign-off hash of a domain is on the answers now. Without it a sign-off is never `again` by itself; with it, `signOffIsCurrent` decides. */
   currentHash?: ((domain: DomainId) => string | undefined) | undefined;
   /** The state of each door requirement, per domain. Absent for a type with no domain questions: `working` is then never shown. */
   items?: readonly { domain: DomainId; state: RequirementState; touched?: boolean | undefined }[] | undefined;
@@ -39,8 +46,9 @@ export function domainStates(input: DomainStatesInput): DomainState[] {
     if (review?.status === 'needsReReview') return { domain, label, state: 'again', since: review.signedOffAt ?? since };
     if (review?.status === 'signedOff') {
       const now = input.currentHash?.(domain);
-      const changed = review.answersHash !== undefined && now !== undefined && review.answersHash !== now;
-      return { domain, label, state: changed ? 'again' : 'signedOff', since: review.signedOffAt ?? since };
+      // With no way to read today's hash the sign-off is taken as it was stored; with one, the strict rule applies (a missing stored hash is out of date).
+      const stands = input.currentHash === undefined ? true : signOffIsCurrent(review.answersHash, now);
+      return { domain, label, state: stands ? 'signedOff' : 'again', since: review.signedOffAt ?? since };
     }
     const working = (input.items ?? []).some((i) => i.domain === domain && isWorking(i));
     return { domain, label, state: working ? 'working' : 'waiting', since };

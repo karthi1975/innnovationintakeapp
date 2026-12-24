@@ -8,6 +8,7 @@ import type { Definition, Question, View } from '@intake/shared/definitions/type
 import { mkDef, reqSettings, secIrq, secQuestions } from '@intake/shared/engine/workflow/doorsFixture';
 import { makeDoorRequest, PEOPLE_DOORS, TYPE_ID } from '../contracts/doors.world.ts';
 import { apiFor } from '../helpers/api.ts';
+import { domainReviewItem } from '../../src/adapters/table/mappers/submissions.ts';
 import { buildTestDeps } from '../helpers/deps.ts';
 import { ok } from '../workspace/world.ts';
 
@@ -111,5 +112,21 @@ describe('a sign-off made out of date by a door change', () => {
     await w.rt.deps.submissionWriter.commit({ ...agg, stage: 'decided', previousStage: 'governance', stageEnteredAt: agg.updatedAt }, agg.version, []);
     const q = await queue(w, 'dana', 'security');
     expect(q.counts).toEqual({ awaiting: 0, needsReReview: 0, signedOff: 1 });
+  });
+
+  it('D8: a sign-off with no stored hash is out of date here too, as on the review page and in governance', async () => {
+    const w = await signedSecurity();
+    const agg = (await w.rt.deps.submissionReader.load(w.id))!;
+    const review = agg.domainReviews.find((r) => r.domain === 'security')!;
+    const { answersHash, ...noHash } = review;
+    void answersHash;
+    await w.rt.table.transact([{ kind: 'put', item: domainReviewItem(noHash as typeof review, agg) }]);
+    const again = await queue(w, 'dana', 'security', 'needsReReview');
+    expect(again.items.map((i: { id: string; reviewStatus: string }) => [i.id, i.reviewStatus])).toEqual([[w.id, 'stale']]);
+    expect(again.counts).toEqual({ awaiting: 0, needsReReview: 1, signedOff: 0 });
+    expect((await queue(w, 'dana', 'security', 'signedOff')).items).toEqual([]);
+    // the coordinator's view of the same request agrees: the domain is "needs another look", not signed off
+    const detail = ok(await w.call('review.get', 'dana', { params: { id: w.id, domain: 'security' } })).body;
+    expect(detail.status).toBe('stale');
   });
 });

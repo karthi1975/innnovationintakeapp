@@ -265,7 +265,7 @@ describe('sign-offs, stale hash, governance gating', () => {
     const changed = { ...sub, domainReviews: reviews, answers: { ...sub.answers, 'r3.note': 'changed after sign-off' } };
     expect(allRoutedSignedOff(def, changed).ok).toBe(false);
     const r = refused(evaluateTransition(def, changed, ba, 'toGovernance'));
-    expect(r.reasons.join(' ')).toMatch(/out of date|changed/i);
+    expect(r.reasons.join(' ')).toMatch(/needs another look|changed/i);
   });
 
   it('a hidden answer changing does not make a sign-off stale, but a visible one does', () => {

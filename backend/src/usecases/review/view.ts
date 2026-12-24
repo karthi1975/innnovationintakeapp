@@ -2,6 +2,7 @@
 import type { AiAddedView, DomainReviewDetail, ReviewActionState, ReviewDisplayStatus, ReviewPeerView } from '@intake/shared/api/review';
 import { gatingReasons, unmetRequirementIds, type DoorsInput } from '@intake/shared/engine/doors/index';
 import type { Definition, DomainId } from '@intake/shared/definitions/types';
+import { signOffIsCurrent } from '@intake/shared/engine/progress/index';
 import { labelMapsOf, routedReasonLines, triggerKind, type TriggerKind } from '@intake/shared/engine/routing/index';
 import { evaluateSignOff, signOffHash, evaluateWithdrawSignOff, type DomainReviewState, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { can } from '@intake/shared/policy/index';
@@ -16,7 +17,7 @@ export const domainLabelOf = (def: Pick<Definition, 'domains'>, domain: DomainId
 
 /** `stale` when it was signed against other answers; the engine reaches the same verdict. */
 export function displayStatus(def: Definition, ws: WorkflowSubmission, review: Pick<DomainReviewState, 'status' | 'answersHash' | 'domain'>, doors?: DoorsInput): ReviewDisplayStatus {
-  if (review.status === 'signedOff' && review.answersHash !== signOffHash(def, ws, review.domain, doors)) return 'stale';
+  if (review.status === 'signedOff' && !signOffIsCurrent(review.answersHash, signOffHash(def, ws, review.domain, doors))) return 'stale';
   return review.status;
 }
 

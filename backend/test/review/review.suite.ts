@@ -1,6 +1,7 @@
 // Domain review and governance through the real routes (T21). One suite, run on the in-memory table and on DynamoDB
 // Local, so the single-transaction and concurrency guarantees are proved on the real engine too.
 import { afterEach, describe, expect, it } from 'vitest';
+import { signOffHash } from '@intake/shared/engine/workflow/index';
 import type { ItemTable } from '../../src/adapters/table/ItemTable.ts';
 import { makeAggregate } from '../helpers/aggregates.ts';
 import { ok, versionOf, transition, type World } from '../workspace/world.ts';
@@ -79,6 +80,8 @@ export function runReviewSuite(name: string, env: Env): void {
             extra: { routing: { computedAt: '2026-01-01T00:00:00.000Z', results: [{ domain: 'security', domainLabel: 'Security', final: true, finalReason: 'New data access.' }] } },
             domainReviews: [{ domain: 'security', status: i < 5 ? 'awaiting' : 'signedOff', openedAt: `2026-01-0${i + 1}T09:00:00.000Z`, ...(i >= 5 ? { signedOffBy: 'Dana Cho', signedOffAt: '2026-01-08T09:00:00.000Z' } : {}) }],
           });
+          // A sign-off stands only against the hash it was made on (a stored sign-off with none is out of date), so these carry today's.
+          for (const r of agg.domainReviews) if (r.status === 'signedOff') r.answersHash = signOffHash(w.def, agg as never, 'security');
           await w.rt.deps.submissionWriter.create(agg, []);
           ids.push(agg.id);
         }
@@ -107,11 +110,17 @@ export function runReviewSuite(name: string, env: Env): void {
         // Oldest review first; a signed-off row carries who and when.
         const signed = ok(await queue(w, 'dana', 'security', { status: 'signedOff' })).body.items;
         expect(signed[0].signedOff).toEqual({ by: 'Dana Cho', at: '2026-01-08T09:00:00.000Z' });
-        // Reading the queue is one key-condition query on the domain index plus COUNT queries on it (the table has no scan).
+        // Reading the queue (D6: only rows in a stage where the review is open count): the page is one key-condition query on the domain index, the
+        // two open buckets are read for their rows (100 to a read: the bucket of the page when it did not fit in the page, the other one always),
+        // and the finished count stays one COUNT. The table has no scan. Rows are loaded for the page only.
         w.spy.reset();
         ok(await queue(w, 'dana', 'security', { limit: '2' }));
-        expect(w.spy.queries.filter((q) => q.index === 'GSI3').map((q) => q.pk)).toEqual(['DOMAIN#innovation#security#awaiting']);
-        expect(w.spy.counts.map((c) => `${c.index}:${c.pk}`).sort()).toEqual(['GSI3:DOMAIN#innovation#security#awaiting', 'GSI3:DOMAIN#innovation#security#needsReReview', 'GSI3:DOMAIN#innovation#security#signedOff']);
+        expect(w.spy.queries.filter((q) => q.index === 'GSI3').map((q) => q.pk)).toEqual(['DOMAIN#innovation#security#awaiting', 'DOMAIN#innovation#security#awaiting', 'DOMAIN#innovation#security#needsReReview']);
+        expect(w.spy.counts.map((c) => `${c.index}:${c.pk}`)).toEqual(['GSI3:DOMAIN#innovation#security#signedOff']);
+        // A page that holds the whole bucket is not read twice.
+        w.spy.reset();
+        ok(await queue(w, 'dana', 'security', { limit: '50' }));
+        expect(w.spy.queries.filter((q) => q.index === 'GSI3').map((q) => q.pk)).toEqual(['DOMAIN#innovation#security#awaiting', 'DOMAIN#innovation#security#needsReReview']);
       });
     });
 
@@ -227,7 +236,7 @@ export function runReviewSuite(name: string, env: Env): void {
         expect(q.items[0].reviewStatus).toBe('needsReReview');
         const blocked = await toGovernance(w, id);
         expect(blocked.status).toBe(409);
-        expect(blocked.body.error.blockedBy.join(' ')).toMatch(/Security's sign-off is out of date because the answers changed after it was given/);
+        expect(blocked.body.error.blockedBy.join(' ')).toMatch(/Security's sign-off needs another look because the answers changed after it was given/);
         // A fresh sign-off on the new answers clears it.
         for (const d of domains) ok(await signOff(w, id, d));
         ok(await toGovernance(w, id));

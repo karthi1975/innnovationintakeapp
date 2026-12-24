@@ -2,6 +2,7 @@
 import type { DomainId } from '../../definitions/types.ts';
 import type { AuthContext, HistoryEvent } from '../../ports/models.ts';
 import { doorSignOffHash, gatingReasons } from '../doors/doors.ts';
+import { signOffIsCurrent } from '../progress/domainStates.ts';
 import type { DoorsInput, StateOptions } from '../doors/types.ts';
 import { omit } from './omit.ts';
 import { isRemovedReview } from './removed.ts';
@@ -32,7 +33,7 @@ export function reviewStatuses(def: WorkflowEngineDef, sub: WorkflowSubmission, 
     let state: ReviewState;
     if (!r) state = 'notOpened';
     else if (r.status === 'needsReReview') state = 'stale';
-    else if (r.status === 'signedOff') state = r.answersHash === hash ? 'signedOff' : 'stale';
+    else if (r.status === 'signedOff') state = signOffIsCurrent(r.answersHash, hash) ? 'signedOff' : 'stale';
     else state = 'awaiting';
     return { domain, state };
   });
@@ -50,7 +51,7 @@ export function allRoutedSignedOff(def: WorkflowEngineDef, sub: WorkflowSubmissi
         : `${label} has not been asked to review this request yet.`);
     }
     else if (state === 'awaiting') reasons.push(`${label} has not signed off yet.`);
-    else if (state === 'stale') reasons.push(`${label}'s sign-off is out of date because the answers changed after it was given. ${label} needs to review again.`);
+    else if (state === 'stale') reasons.push(`${label}'s sign-off needs another look because the answers changed after it was given. ${label} needs to review again.`);
   }
   return { ok: reasons.length === 0, reasons };
 }

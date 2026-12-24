@@ -27,9 +27,28 @@ export async function listDomainQueue(deps: DoorAwareDeps, actor: AuthContext, t
 
   const status = query.status ?? 'awaiting';
   const limit = query.limit ?? DEFAULT_LIMIT;
-  const page = await deps.submissionReader.listByDomain(typeId, domain, status, { limit, ...(query.cursor ? { cursor: query.cursor } : {}) });
-  const [awaiting, needsReReview, signedOff] = await Promise.all(REVIEW_STATUSES.map((s) => deps.submissionReader.countByDomain(typeId, domain, s)));
-  const counts: Record<ReviewStatus, number> = { awaiting: awaiting ?? 0, needsReReview: needsReReview ?? 0, signedOff: signedOff ?? 0 };
+  // Only a request in a stage where sign-off is open is work for a domain. A request back with the coordinator, closed or not taken forward
+  // keeps its reviews stored as they were (they come back when it is sent again), so they are left out here, on reading, by the stage the row
+  // carries (every write of a request rewrites its reviews with its summary). No review is loaded for a row that is left out.
+  const closed = new Set(current.workflow.stages.filter((s) => s.signOffOpen !== true).map((s) => s.id));
+  const isOpen = (s: SubmissionSummary): boolean => !closed.has(s.stage);
+  const first = status === 'signedOff' ? undefined : await readOpen(deps, typeId, domain, status, limit, query.cursor, isOpen);
+  const signedOffPage = status === 'signedOff' ? await deps.submissionReader.listByDomain(typeId, domain, status, { limit, ...(query.cursor ? { cursor: query.cursor } : {}) }) : undefined;
+  const page = first?.page ?? (signedOffPage as { items: SubmissionSummary[]; cursor?: string | undefined });
+  // The tab counts. `awaiting` and `needsReReview` are the rows in an open stage: counted from the bucket's own rows (the page itself when it
+  // held the whole bucket, else one read of the bucket, 100 to a read), `signedOff` stays one COUNT.
+  const bucket = async (st: ReviewStatus): Promise<{ raw: number; open: number }> => {
+    if (st === status && first?.whole) return first.whole;
+    const rows = await scanBucket(deps, typeId, domain, st);
+    return { raw: rows.length, open: rows.filter(isOpen).length };
+  };
+  const [awaiting, needsReReview, signedOff] = await Promise.all([bucket('awaiting'), bucket('needsReReview'), deps.submissionReader.countByDomain(typeId, domain, 'signedOff')]);
+  const counts: Record<ReviewStatus, number> = { awaiting: awaiting.open, needsReReview: needsReReview.open, signedOff };
+  // A page that ends where later rows are all left out must not point at an empty page: look ahead only when this bucket has rows left out.
+  let nextCursor = page.cursor;
+  if (first && nextCursor !== undefined && (status === 'awaiting' ? awaiting : needsReReview).raw !== (status === 'awaiting' ? awaiting : needsReReview).open) {
+    nextCursor = (await moreOpen(deps, typeId, domain, status, nextCursor, isOpen)) ? nextCursor : undefined;
+  }
 
   const defs = new Map<number, Definition>();
   const now = Date.parse(deps.clock.now());
@@ -53,11 +72,59 @@ export async function listDomainQueue(deps: DoorAwareDeps, actor: AuthContext, t
   // A leftover open review of a domain that is no longer routed (an older send did not close it) is stored under its status key, so the
   // key counts it. Once one is seen the tab counts are made exact by reading each status in full; the rare path, and it ends when the request is next saved.
   if (dropped) {
-    for (const st of REVIEW_STATUSES) counts[st] = await exactCount(deps, actor, typeId, domain, st, defs, now);
+    for (const st of REVIEW_STATUSES) counts[st] = await exactCount(deps, actor, typeId, domain, st, defs, now, st === 'signedOff' ? undefined : isOpen);
     counts.signedOff -= stale.length;
     counts.needsReReview += stale.length;
   }
-  return { items, total: counts[status], ...(page.cursor ? { cursor: page.cursor } : {}), typeId, domain: { id: domain, label: domainLabelOf(current, domain) }, status, counts };
+  return { items, total: counts[status], ...(nextCursor ? { cursor: nextCursor } : {}), typeId, domain: { id: domain, label: domainLabelOf(current, domain) }, status, counts };
+}
+
+interface OpenPage {
+  page: { items: SubmissionSummary[]; cursor?: string | undefined };
+  /** Set when this one read held the whole bucket: its rows, and how many were in an open stage. */
+  whole?: { raw: number; open: number } | undefined;
+}
+
+/**
+ * One page of a bucket without the rows of closed stages. It reads on until the page holds `limit` rows or the bucket ends (each read asks only
+ * for what is still missing, so the cursor is exact), so a page is never short or empty because of what was left out.
+ */
+async function readOpen(deps: DoorAwareDeps, typeId: string, domain: DomainId, status: ReviewStatus, limit: number, cursor: string | undefined, isOpen: (s: SubmissionSummary) => boolean): Promise<OpenPage> {
+  const items: SubmissionSummary[] = [];
+  let at = cursor;
+  let raw = 0;
+  let next: string | undefined;
+  do {
+    const page = await deps.submissionReader.listByDomain(typeId, domain, status, { limit: Math.max(1, limit - items.length), ...(at ? { cursor: at } : {}) });
+    raw += page.items.length;
+    items.push(...page.items.filter(isOpen));
+    next = page.cursor;
+    at = next;
+  } while (next && items.length < limit);
+  return { page: { items, ...(next ? { cursor: next } : {}) }, ...(cursor === undefined && next === undefined ? { whole: { raw, open: items.length } } : {}) };
+}
+
+/** Whether any row after `cursor` is in an open stage. */
+async function moreOpen(deps: DoorAwareDeps, typeId: string, domain: DomainId, status: ReviewStatus, cursor: string, isOpen: (s: SubmissionSummary) => boolean): Promise<boolean> {
+  let at: string | undefined = cursor;
+  do {
+    const page = await deps.submissionReader.listByDomain(typeId, domain, status, { limit: 50, cursor: at });
+    if (page.items.some(isOpen)) return true;
+    at = page.cursor;
+  } while (at);
+  return false;
+}
+
+/** Every row of one bucket (summaries only, 100 to a read). */
+async function scanBucket(deps: DoorAwareDeps, typeId: string, domain: DomainId, status: ReviewStatus): Promise<SubmissionSummary[]> {
+  const out: SubmissionSummary[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await deps.submissionReader.listByDomain(typeId, domain, status, { limit: 100, ...(cursor ? { cursor } : {}) });
+    out.push(...page.items);
+    cursor = page.cursor;
+  } while (cursor);
+  return out;
 }
 
 /** The stages in which a sign-off still counts: the IT domains' own stage, and governance. Later stages are decided, and earlier ones send the request again. */
@@ -91,20 +158,20 @@ async function staleSignOffs(deps: DoorAwareDeps, actor: AuthContext, typeId: st
   for (const id of open) {
     const agg = await deps.submissionReader.load(id);
     const review = agg?.domainReviews.find((r) => r.domain === domain);
-    // A sign-off with no stored hash cannot be judged: it stays where it is.
-    if (!agg || review?.status !== 'signedOff' || review.answersHash === undefined) continue;
+    // A sign-off with no stored hash is out of date, as it is on the review page and in governance (`signOffIsCurrent`): `rowFor` judges it.
+    if (!agg || review?.status !== 'signedOff') continue;
     const row = await rowFor(deps, actor, { id, typeId, stage: agg.stage } as SubmissionSummary, domain, defs, now);
     if (row?.reviewStatus === 'stale') rows.push(row);
   }
   return rows.sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
 }
 
-async function exactCount(deps: DoorAwareDeps, actor: AuthContext, typeId: string, domain: DomainId, status: ReviewStatus, defs: Map<number, Definition>, now: number): Promise<number> {
+async function exactCount(deps: DoorAwareDeps, actor: AuthContext, typeId: string, domain: DomainId, status: ReviewStatus, defs: Map<number, Definition>, now: number, isOpen?: (s: SubmissionSummary) => boolean): Promise<number> {
   let n = 0;
   let cursor: string | undefined;
   do {
     const page = await deps.submissionReader.listByDomain(typeId, domain, status, { limit: 100, ...(cursor ? { cursor } : {}) });
-    for (const s of page.items) if (await rowFor(deps, actor, s, domain, defs, now)) n += 1;
+    for (const s of page.items) if ((isOpen === undefined || isOpen(s)) && (await rowFor(deps, actor, s, domain, defs, now))) n += 1;
     cursor = page.cursor;
   } while (cursor);
   return n;

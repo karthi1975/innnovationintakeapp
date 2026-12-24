@@ -1,6 +1,6 @@
 // S1 (ARCH-all-screens ADR-S2): one shape of progress for every screen. Pure: no access rule lives here.
 import { describe, expect, it } from 'vitest';
-import { domainStates, domainStatesSentence, isWorking } from './domainStates.ts';
+import { domainStates, domainStatesSentence, isWorking, signOffIsCurrent } from './domainStates.ts';
 
 const A = '2026-12-01T09:00:00.000Z';
 const B = '2026-12-02T09:00:00.000Z';
@@ -61,10 +61,14 @@ describe('domainStates', () => {
     expect(out.find((s) => s.domain === 'security')?.state).toBe('again');
   });
 
-  it('a sign-off with no hash to compare, or no hash stored, stays signedOff', () => {
+  it('D8: with a way to read today\'s hash, a sign-off with no stored hash is out of date (the rule governance uses); without one it is taken as stored', () => {
     const reviews = [{ domain: 'security', status: 'signedOff' as const, openedAt: A, signedOffAt: B, answersHash: 'h1' }, { domain: 'legal', status: 'signedOff' as const, openedAt: A, signedOffAt: B }];
     expect(domainStates({ ...base, reviews }).map((s) => s.state).slice(0, 2)).toEqual(['signedOff', 'signedOff']);
-    expect(domainStates({ ...base, reviews, currentHash: () => 'other' }).map((s) => s.state).slice(0, 2)).toEqual(['again', 'signedOff']);
+    expect(domainStates({ ...base, reviews, currentHash: () => 'other' }).map((s) => s.state).slice(0, 2)).toEqual(['again', 'again']);
+    expect(domainStates({ ...base, reviews, currentHash: () => 'h1' }).map((s) => s.state).slice(0, 2)).toEqual(['signedOff', 'again']);
+    expect(signOffIsCurrent(undefined, 'h')).toBe(false);
+    expect(signOffIsCurrent('h', 'h')).toBe(true);
+    expect(signOffIsCurrent('h', 'g')).toBe(false);
   });
 
   it('leaves out a domain that is no longer on the request, even if a review of it is still stored', () => {
