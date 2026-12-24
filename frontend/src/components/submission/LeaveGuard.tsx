@@ -2,27 +2,26 @@
  * LeaveGuard: the leave-page warnings while anything is unsaved (D-38): the browser's own for a reload or
  * closing the tab, and ours for a link inside the app. Moving between steps of the same form is not leaving,
  * so only a change of page is stopped. Shared by the one-question form and the one-screen AI page.
+ *
+ * A thin user of the page's one warning (`components/layout/unsaved`, ADR-S7): on its own it is that warning, with the words "N unsaved
+ * answers"; inside an `UnsavedGuard` it reports there ("Your answer is not saved.") and adds no second blocker.
  */
-import { useEffect } from 'react';
-import { useBlocker } from 'react-router';
 import type { useAutosave } from '../../hooks/useAutosave.ts';
+import { useInsideGuard, useLeaveWarning, useUnsaved } from '../layout/unsaved/index.ts';
 import { AppLeaveDialog } from './AppLeaveDialog.tsx';
 
-export function LeaveGuard({ auto }: { auto: Pick<ReturnType<typeof useAutosave>, 'hasUnsaved' | 'unsaved'> }) {
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => auto.hasUnsaved() && currentLocation.pathname !== nextLocation.pathname);
-  // The save that was holding the person here went through while the dialog was open: nothing is left to lose, so the
-  // move they asked for goes ahead and the dialog does not go on saying "unsaved" (M14).
-  useEffect(() => {
-    if (blocker.state === 'blocked' && auto.unsaved === 0 && !auto.hasUnsaved()) blocker.proceed();
-  }, [blocker, auto]);
-  useEffect(() => {
-    if (auto.unsaved === 0) return undefined;
-    const warn = (e: BeforeUnloadEvent): void => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [auto.unsaved]);
-  return blocker.state === 'blocked' ? <AppLeaveDialog open unsaved={Math.max(auto.unsaved, 1)} onStay={() => blocker.reset?.()} onLeave={() => blocker.proceed?.()} /> : null;
+type Auto = Pick<ReturnType<typeof useAutosave>, 'hasUnsaved' | 'unsaved'>;
+
+function OwnWarning({ auto }: { auto: Auto }) {
+  const warning = useLeaveWarning({ hasUnsaved: auto.hasUnsaved, count: auto.unsaved });
+  return warning.blocked ? <AppLeaveDialog open unsaved={Math.max(auto.unsaved, 1)} onStay={warning.stay} onLeave={warning.leave} /> : null;
+}
+
+function ReportedWarning({ auto }: { auto: Auto }) {
+  useUnsaved('answer', auto.unsaved > 0 || auto.hasUnsaved(), Math.max(auto.unsaved, 1));
+  return null;
+}
+
+export function LeaveGuard({ auto }: { auto: Auto }) {
+  return useInsideGuard() ? <ReportedWarning auto={auto} /> : <OwnWarning auto={auto} />;
 }

@@ -2,6 +2,8 @@ export { AppAnswerList } from './AppAnswerList.tsx';
 export { AppCarriedForward } from './AppCarriedForward.tsx';
 export { AppPanel } from './AppPanel.tsx';
 export { AppReasonDialog } from './AppReasonDialog.tsx';
+export { AppReasonStep } from './AppReasonStep.tsx';
+export type { AppReasonStepProps } from './AppReasonStep.tsx';
 export { AppReasons } from './AppReasons.tsx';
 export { AppWorkspaceSteps } from './AppWorkspaceSteps.tsx';
 export { NotAvailable } from './NotAvailable.tsx';
