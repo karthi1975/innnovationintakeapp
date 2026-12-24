@@ -112,4 +112,33 @@ describe('StepWords: the one place the words of every open step live', () => {
     expect(w.toCopy()).toBe('Words A\n\nWords B');
     expect(w.held()).toEqual([]);
   });
+
+  it('a step that is offered but whose box is not there yet keeps its words and its place: nothing is used up by reading', () => {
+    const w = new StepWords<string>();
+    w.remember('foot:step:back');
+    w.setOpen('foot:step:back', true);
+    w.set('foot:step:back', 'Typed.');
+    w.markReload();
+    w.setOpen('foot:step:back', false); // the old page goes away
+    expect(w.resume()).toBe('foot:step:back');
+    w.takeOrphans(() => true); // the page offers the step: its box is on its way
+    expect(w.toCopy()).toBeNull();
+    expect(w.get('foot:step:back')).toBe('Typed.');
+    expect(w.resume()).toBe('foot:step:back'); // a second start of the page finds it again
+    w.takeOrphans(() => true);
+    w.setOpen('foot:step:back', true); // the box is really there: the place is no longer pending
+    expect(w.resume()).toBeUndefined();
+    expect(w.get('foot:step:back')).toBe('Typed.');
+  });
+
+  it('a step the page no longer offers is shown to copy before its words are deleted, never silently', () => {
+    const w = new StepWords<string>();
+    w.setOpen('foot:step:back', true);
+    w.set('foot:step:back', 'Typed.');
+    w.markReload();
+    w.setOpen('foot:step:back', false);
+    w.takeOrphans(() => false);
+    expect(w.toCopy()).toBe('Typed.');
+    expect(w.get('foot:step:back')).toBe('');
+  });
 });

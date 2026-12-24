@@ -150,4 +150,12 @@ describe("one red button: while a step with a box is open the foot's strong butt
     expect(screen.getByText(DATA)).toBeInTheDocument();
     expect(variant()).toBe('primary');
   });
+
+  it('the confirm button of an open step is the red one, undo included', async () => {
+    const user = userEvent.setup();
+    await assessment({ undo: { available: true, label: 'Request more information', reasons: [] } as never });
+    await user.click(screen.getByRole('button', { name: /^Undo/ }));
+    await user.type(screen.getByRole('textbox', { name: /Why are you undoing it/ }), 'A reason.');
+    expect(screen.getByRole('button', { name: 'Undo Request more information' })).toHaveAttribute('data-variant', 'primary');
+  });
 });

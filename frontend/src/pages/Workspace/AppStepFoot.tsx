@@ -250,7 +250,6 @@ export function AppStepFoot({
           label="Why are you undoing it?"
           sentence={`Puts the request back. ${submitterName} sees that it was undone, and your reason. The history keeps both.`}
           button={`Undo ${undo.label ?? 'last step'}`}
-          variant="danger"
           onConfirm={(reason) => onUndo(reason)}
           onCancel={() => onOpen('none')}
           describeError={describeError}

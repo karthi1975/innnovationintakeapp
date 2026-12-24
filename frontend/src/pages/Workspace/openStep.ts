@@ -20,3 +20,9 @@ export function sameStep(a: OpenStep, b: OpenStep): boolean {
   if (x.kind === 'flag' && y.kind === 'flag') return x.flagId === y.flagId && x.resolution === y.resolution;
   return true;
 }
+
+/** Whether the page offers the step behind a foot key now (`foot:step:<transitionId>` or `foot:undo`): the server allows it. Other keys have their box in the first drawing. */
+export const stepOffered =
+  (actions: readonly { transitionId: string; allowed: boolean }[], undoAvailable: boolean) =>
+  (key: string): boolean =>
+    key === 'foot:undo' ? undoAvailable : key.startsWith('foot:step:') && actions.some((a) => a.allowed && a.transitionId === key.slice('foot:step:'.length));

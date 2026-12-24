@@ -25,6 +25,7 @@ export class StepWords<Place = unknown> {
   /** Where the page is (its open step), told by the page; read back after a Reload. */
   remember(place: Place): void {
     this.where = place;
+    this.pending = [];
   }
   private tell(): void {
     const next = [...this.words].filter(([k, t]) => t.trim() !== '' && !this.open.has(k)).map(([k]) => k);
@@ -57,8 +58,10 @@ export class StepWords<Place = unknown> {
   }
   setOpen(key: string, on: boolean): void {
     if (on === this.open.has(key)) return;
-    if (on) this.open.add(key);
-    else this.open.delete(key);
+    if (on) {
+      this.open.add(key);
+      this.pending = this.pending.filter((k) => k !== key);
+    } else this.open.delete(key);
     this.tell();
   }
   /**
@@ -76,12 +79,17 @@ export class StepWords<Place = unknown> {
   resume(): Place | undefined {
     return this.pending.length > 0 ? this.where : undefined;
   }
-  /** Once the page has drawn: words of the steps that did not open again are moved to `toCopy`, to be shown. */
-  takeOrphans(): void {
-    const gone = this.pending.filter((k) => !this.open.has(k));
-    this.pending = [];
+  /**
+   * Once the page has drawn: words of a step that did not come back AND that the page does not offer any more (`offered`) are moved to
+   * `toCopy`, to be shown, and then deleted. A step that is offered but whose box is not there yet (Details opens a moment later) keeps its
+   * words and its place, so a second start of the page finds them again; the place is let go when the box is really there (`setOpen`) or the
+   * person chooses another place (`remember`).
+   */
+  takeOrphans(offered: (key: string) => boolean = () => false): void {
+    const gone = this.pending.filter((k) => !this.open.has(k) && !offered(k));
     if (gone.length === 0) return;
-    this.copy = gone.map((k) => this.get(k)).join('\n\n');
+    this.pending = this.pending.filter((k) => !gone.includes(k));
+    this.copy = [this.copy, ...gone.map((k) => this.get(k))].filter((t) => t !== null && t !== '').join('\n\n');
     gone.forEach((k) => this.words.delete(k));
     this.tell();
   }

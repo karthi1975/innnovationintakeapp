@@ -66,11 +66,24 @@ export function AppDetailsSection({ title, children }: { title: string; children
 
 export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef, quiet = false, mark = false, guard, startOpen = false }: AppDetailsCornerProps) {
   const styles = useStyles();
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(false);
   const [held, setHeld] = useState<string | null>(null);
   // The box is gone: the cursor goes back to its button. (The dialog's own "give focus back" is a second try; in a real browser it can have noted an element inside the box.)
   const mine = useId();
-  const wasOpen = useRef(open);
+  const wasOpen = useRef(false);
+  // Opens on `startOpen` (the page started again with a step open in it), but only once the box of the page that went away is gone: two modal
+  // boxes in one drawing leave the new one hidden from assistive technology and the cursor behind it (browser check G3).
+  useEffect(() => {
+    if (!startOpen) return undefined;
+    const started = Date.now();
+    let frame = 0;
+    const wait = (): void => {
+      if (document.querySelector('[role="dialog"]') === null || Date.now() - started > 1500) setOpen(true);
+      else frame = requestAnimationFrame(wait);
+    };
+    frame = requestAnimationFrame(wait);
+    return () => cancelAnimationFrame(frame);
+  }, [startOpen]);
   useEffect(() => {
     if (wasOpen.current && !open) document.querySelector<HTMLElement>(`[data-details-corner="${mine}"]`)?.focus();
     wasOpen.current = open;

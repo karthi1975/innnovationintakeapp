@@ -19,7 +19,7 @@ import type { StepWords } from '../../components/reviewer/index.ts';
 import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
-import { NONE, sameStep, type OpenStep } from './openStep.ts';
+import { NONE, sameStep, stepOffered, type OpenStep } from './openStep.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 
@@ -122,7 +122,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     return true;
   };
   // After a Reload: words of a step that did not come back are shown, once, to be copied.
-  useEffect(() => words.takeOrphans(), [words]);
+  useEffect(() => words.takeOrphans(stepOffered(submission.actions, view.undo.available)), [words, submission.actions, view.undo.available]);
   const routingStep: RoutingStep = open.kind === 'routing' ? open.step : NO_STEP;
   const footKey = open.kind === 'foot' ? open.key : 'none';
   const setRoutingStep = (step: RoutingStep): void => openStep(step.kind === 'none' ? (open.kind === 'routing' ? NONE : open) : { kind: 'routing', step });
