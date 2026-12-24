@@ -32,7 +32,8 @@
 
 | Task | Status |
 |---|---|
-| T2 | Done with the bug fixes, not committed |
+| T1, T2, T6, T7, T8, T21 | Done and committed |
+| T3, T4, T5, T17a | In progress |
 | All others | Not started |
 
 ## After this page
