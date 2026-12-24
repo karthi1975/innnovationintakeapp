@@ -410,6 +410,20 @@ describe('an edit sent after a reply arrived and before React has drawn it', () 
   });
 });
 
+it('Try again ends as Saved when it sends one edit and finds that the last one was already kept (only its reply was lost)', async () => {
+  const { result } = await open();
+  fake.failEdits = 1;
+  await act(async () => { await result.current.send(label('q.size', 'A')); });
+  const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
+  api.defaults.adapter = ((c: { url?: string; data?: string }) =>
+    isEditTo(c, 'q.cost') ? real(c as never).then(() => { throw new AxiosError('Network Error', 'ERR_NETWORK', c as never); }) : real(c as never)) as never;
+  await act(async () => { await result.current.send(label('q.cost', 'B')); });
+  expect(result.current.status).toEqual({ kind: 'failed' });
+  act(() => result.current.retry());
+  await waitFor(() => expect(result.current.status?.kind).toBe('saved'));
+  expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['A', 'B']);
+});
+
 /** A small seeded generator, so a failing run can be repeated. */
 function rng(seed: number): () => number {
   let a = seed >>> 0;

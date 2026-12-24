@@ -360,7 +360,8 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         sentAny = true;
         await send(h.edit, { replay: true, seq: h.seq, seen: h.base });
       }
-      if (!sentAny) refresh();
+      // Always: the last held edit may have been kept already, after the save line was set for the one before it.
+      refresh(sentAny ? clock() : undefined);
     } finally {
       retrying.current = false;
     }
