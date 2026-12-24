@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
+import { rulesFor } from '../../test/cssOf.ts';
 import { AppShell } from './AppShell.tsx';
 
 const nav = [
@@ -32,5 +33,19 @@ describe('AppShell', () => {
     renderWithProviders(<AppShell nav={nav}><p>x</p></AppShell>, { route: '/gallery' });
     expect(screen.getByRole('link', { name: 'Design gallery' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('gives a wrapped header room above the logo at the narrow width only, and none at the bottom edge where the current-page line sits', () => {
+    renderWithProviders(
+      <AppShell nav={nav} user={{ name: 'Ana Shah', roleLabel: 'BA' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    const inner = screen.getByRole('img', { name: 'University of Utah Health' }).parentElement!.parentElement!;
+    const rules = rulesFor(inner);
+    const top = rules.filter((r) => /padding-top: (?!0)/.test(r.css));
+    expect(top.length).toBeGreaterThan(0);
+    expect(top.every((r) => /max-width:\s*719px/.test(r.media))).toBe(true);
+    expect(rules.some((r) => /padding-bottom: (?!0)/.test(r.css))).toBe(false);
   });
 });

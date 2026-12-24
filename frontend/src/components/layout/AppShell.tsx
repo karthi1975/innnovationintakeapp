@@ -64,7 +64,8 @@ const useStyles = makeStyles({
     marginRight: 'auto',
     boxSizing: 'border-box',
     ...pad('0', density.pad.cardH),
-    [media.narrow]: { flexWrap: 'wrap', rowGap: density.gap.tight },
+    // Wrapped to two rows: room above the logo (it touched the red rule) and between the rows. Nothing at the bottom: the current-page line sits on the header's edge.
+    [media.narrow]: { flexWrap: 'wrap', rowGap: density.gap.inline, paddingTop: density.gap.inline },
   },
   brand: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
   logo: { height: density.size.logo, width: 'auto' },
