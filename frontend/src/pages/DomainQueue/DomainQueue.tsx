@@ -184,8 +184,8 @@ export function DomainQueue() {
       }),
     );
   });
-  const back = useReturnToRow(held.shown.map((i) => i.id), work.data !== undefined && !work.isFetching && !held.ownStep);
-  const selected = held.shown.find((i) => i.id === (selectedId ?? back)) ?? held.shown[0];
+  const back = useReturnToRow('/domains', held.shown.map((i) => i.id), work.data !== undefined && !work.isFetching && !held.ownStep, setSelectedId);
+  const selected = held.shown.find((i) => i.id === (back ?? selectedId)) ?? held.shown[0];
 
   const choose = (change: Record<string, string | null>): void => {
     const next = new URLSearchParams(params);
@@ -203,7 +203,7 @@ export function DomainQueue() {
   const failure = (item: DomainQueueItem, error: unknown, what: string): void =>
     setNote({
       title: `${item.reference ?? item.title} was not ${what}.`,
-      text: toApiFailure(error).status === 409 ? 'Nothing changed. It changed while you were looking, so the list was read again.' : 'Nothing changed. Try again in a moment.',
+      text: toApiFailure(error).status === 409 ? 'You did not get it. Somebody changed it first.' : 'Nothing changed. Try again in a moment.',
     });
 
   const onAssign = (item: DomainQueueItem): void => {
@@ -224,7 +224,7 @@ export function DomainQueue() {
   // Moment 1: a plain press opens the review and the title travels; a press with a modifier key follows the link as it is.
   const openReview = (id: string, href: string, source: 'row' | 'preview'): void => {
     flushSync(() => setFrom(source));
-    rememberOpened(id, idsAfter(held.shown.map((i) => i.id), id));
+    rememberOpened(id, idsAfter(held.shown.map((i) => i.id), id), '/domains', me.data?.oid);
     go(id, () => void navigate(href));
   };
   const wrapRowTitle = (title: ReactElement<{ className?: string | undefined }>, row: Line): ReactElement => (

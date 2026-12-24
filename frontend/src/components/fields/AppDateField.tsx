@@ -1,4 +1,5 @@
 /** date: Field frame + DatePicker. Typed entry is always allowed; the answer is an ISO date (year-month-day). */
+import { typedDayWords } from '../common/dates.ts';
 import { makeStyles, tokens } from '@fluentui/react-components';
 import { DatePicker } from '@fluentui/react-datepicker-compat';
 import { useRef, useState, type KeyboardEvent } from 'react';
@@ -7,7 +8,8 @@ import { AppFieldFrame, inputA11y } from './AppFieldFrame.tsx';
 import type { FieldControlProps } from './types.ts';
 import { asText } from './values.ts';
 
-export const formatDate = (_q: Question, value: unknown): string => asText(value);
+/** A date typed as a date, read as words wherever it is shown as an answer ("December 24, 2026"), the same as everywhere else. What is not a date stays as it was typed. */
+export const formatDate = (_q: Question, value: unknown): string => typedDayWords(asText(value), { year: 'always' }) || asText(value);
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 /** The calendar day of a date in the person's own time zone, year-month-day (the same rule the date field saves with). */

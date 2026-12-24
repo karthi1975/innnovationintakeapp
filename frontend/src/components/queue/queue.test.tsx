@@ -166,13 +166,13 @@ describe.each([
     expect(screen.queryByText(/Showing the 200 oldest/)).toBeNull();
   });
 
-  it('never moves rows under a reader: new items by somebody else wait behind "2 new. Show it."', async () => {
+  it('never moves rows under a reader: new items by somebody else wait behind "2 new. Show them."', async () => {
     const user = userEvent.setup();
     const onShow = vi.fn();
     draw({ newItems: { count: 2, onShow } });
     const note = screen.getByRole('status');
-    expect(note).toHaveTextContent('2 new. Show it.');
-    await user.click(within(note).getByRole('button', { name: 'Show it.' }));
+    expect(note).toHaveTextContent('2 new. Show them.');
+    await user.click(within(note).getByRole('button', { name: 'Show them.' }));
     expect(onShow).toHaveBeenCalledTimes(1);
   });
 

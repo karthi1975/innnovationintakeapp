@@ -80,6 +80,8 @@ export class FakeReviewApi {
   extraSigned = 0;
   /** When set, the next queue read fails (once). */
   queueFailsOnce = false;
+  /** Queue reads wait for this while it is set: a slow answer. */
+  holdQueue: Promise<void> | null = null;
   private previous: typeof api.defaults.adapter;
 
   constructor() {
@@ -205,6 +207,7 @@ export class FakeReviewApi {
       const p = (config.params ?? {}) as { status?: string; cursor?: string; limit?: number };
       const status = p.status ?? 'awaiting';
       const mine = this.reviews.filter((r) => r.domain === domain);
+      if (this.holdQueue) await this.holdQueue;
       if (this.queueFailsOnce) {
         this.queueFailsOnce = false;
         this.fail(config, 'INTERNAL', 'The queue could not be read.');

@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { configure, act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -314,7 +314,7 @@ describe('Queue: Assign to me (two panes)', () => {
     fake.failAssign = 'conflict';
     renderApp('/');
     await user.click(await screen.findByRole('button', { name: 'Assign to me' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/changed while you were looking/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Somebody changed it first/);
     await waitFor(() => expect(fake.workReads()).toHaveLength(2));
     expect(fake.records.get('c1')?.assignee).toBeUndefined();
   });
@@ -495,6 +495,69 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     await client.invalidateQueries({ queryKey: ['queue', 'innovation', 'work'] });
     expect(await screen.findByText(/1 new\./)).toBeInTheDocument();
     void user;
+  });
+
+  const asked = () => {
+    let release!: () => void;
+    fake.holdQueue = new Promise<void>((r) => (release = r));
+    return () => {
+      fake.holdQueue = null;
+      release();
+    };
+  };
+  const linkOf = (id: string) => screen.getByRole('link', { name: new RegExp(`^INN-2026-000${id} `) });
+
+  it('a choice made while the re-read is still coming is never overwritten by what arrives later', async () => {
+    const user = userEvent.setup();
+    twoPanes();
+    work();
+    renderApp('/');
+    await user.click(await open('3'));
+    await screen.findByText(/^Submitted by /);
+    const letGo = asked();
+    await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
+    await waitFor(() => expect(linkOf('3')).toHaveAttribute('aria-current', 'true'));
+    await user.keyboard('{Tab}');
+    await act(async () => linkOf('2').focus());
+    await waitFor(() => expect(linkOf('2')).toHaveAttribute('aria-current', 'true'));
+    letGo();
+    await waitFor(() => expect(fake.queueReads().length).toBeGreaterThan(1));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(linkOf('2')).toHaveAttribute('aria-current', 'true');
+    expect(linkOf('3')).not.toHaveAttribute('aria-current', 'true');
+    expect(linkOf('2')).toHaveFocus();
+    expect(within(screen.getByRole('region', { name: 'Preview' })).getByText(/Portal refresh/)).toBeInTheDocument();
+  });
+
+  it('after the way back the focused row, the selected row and the preview are one request', async () => {
+    const user = userEvent.setup();
+    twoPanes();
+    work();
+    renderApp('/');
+    await user.click(await open('3'));
+    await screen.findByText(/^Submitted by /);
+    await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
+    await waitFor(() => expect(linkOf('3')).toHaveFocus());
+    await new Promise((r) => setTimeout(r, 300));
+    const current = screen.getAllByRole('link', { name: /^INN-/ }).filter((l) => l.getAttribute('aria-current') === 'true');
+    expect(current).toEqual([document.activeElement]);
+    expect(within(screen.getByRole('region', { name: 'Preview' })).getByText(/Lab results feed/)).toBeInTheDocument();
+  });
+
+  it('a row opened and then left by the menu is not remembered: the next visit to the list starts where a first visit does', async () => {
+    const user = userEvent.setup();
+    twoPanes();
+    work();
+    renderApp('/');
+    await user.click(await open('3'));
+    await screen.findByText(/^Submitted by /);
+    await user.click(screen.getByRole('link', { name: 'My requests' }));
+    await screen.findByRole('heading', { level: 1, name: /Welcome/ });
+    await user.click(screen.getByRole('link', { name: 'Work queue' }));
+    await open('3');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(linkOf('3')).not.toHaveFocus();
+    expect(linkOf('3')).not.toHaveAttribute('aria-current', 'true');
   });
 
   it('back by the link: the row the person came from is selected again and has focus', async () => {
@@ -888,7 +951,7 @@ describe('Queue: when the server has no work list', () => {
       const row = await rowOf('Request 1');
       const pages = fake.pageReads().length;
       await user.click(within(row).getByRole('button', { name: /Assign INN/ }));
-      expect(await screen.findByText(/changed while you were looking/)).toBeInTheDocument();
+      expect(await screen.findByText(/Somebody changed it first/)).toBeInTheDocument();
       await waitFor(() => expect(fake.pageReads()).toHaveLength(pages + 1));
       expect(within(await rowOf('Request 1')).getByText('Unassigned')).toBeInTheDocument();
     });

@@ -1,4 +1,4 @@
-import { configure, screen, waitFor, within } from '@testing-library/react';
+import { configure, act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -228,7 +228,7 @@ describe('the domain queue: the preview, from 1024 x 660', () => {
     const button = await within(preview).findByRole('button', { name: 'Assign to me' });
     fake.conflictOnce = true;
     await user.click(button);
-    expect(await screen.findByText(/Nothing changed\. It changed while you were looking/)).toBeInTheDocument();
+    expect(await screen.findByText(/You did not get it\. Somebody changed it first\./)).toBeInTheDocument();
   });
 
   it('moves with Up and Down, shows the request that has focus, and Enter opens it', async () => {
@@ -505,6 +505,28 @@ describe('distinctReasons: the row says what differs between rows, in at most 6 
 
 describe('the domain queue: back to the row the reviewer came from', () => {
   beforeEach(() => windowOf(false));
+
+  it('a choice made while the re-read is still coming is never overwritten by what arrives later', async () => {
+    const user = userEvent.setup();
+    fake.extraRows = 2;
+    renderApp('/domains');
+    await user.click(await screen.findByRole('link', { name: REQUEST }));
+    await screen.findByText(/Routed to Security/);
+    let letGo!: () => void;
+    fake.holdQueue = new Promise<void>((r) => (letGo = r));
+    await user.click(await screen.findByRole('link', { name: /^‹ Domain queue/ }));
+    const row = await screen.findByRole('link', { name: REQUEST });
+    await waitFor(() => expect(row).toHaveAttribute('aria-current', 'true'));
+    const other = screen.getAllByRole('link', { name: /Extra request/ })[0]!;
+    await act(async () => other.focus());
+    await waitFor(() => expect(other).toHaveAttribute('aria-current', 'true'));
+    fake.holdQueue = null;
+    letGo();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(other).toHaveAttribute('aria-current', 'true');
+    expect(row).not.toHaveAttribute('aria-current', 'true');
+    expect(other).toHaveFocus();
+  });
 
   it('back by the link: the row is selected again and has focus', async () => {
     const user = userEvent.setup();

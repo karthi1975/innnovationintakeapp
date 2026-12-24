@@ -125,7 +125,7 @@ function StageList({ typeId, publishedVersion, mine }: { typeId: string | undefi
         setNote({
           kind: 'error',
           title: `${name} was not assigned to you.`,
-          text: toApiFailure(error).status === 409 ? 'Nothing changed. It changed while you were looking, so the list was read again.' : 'Nothing changed. Try again in a moment.',
+          text: toApiFailure(error).status === 409 ? 'You did not get it. Somebody changed it first.' : 'Nothing changed. Try again in a moment.',
         }),
     });
   };
@@ -324,7 +324,7 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
   const open = (id: string, href: string, where: 'row' | 'preview'): void => {
     flushSync(() => setFrom(where));
     const g = groupsOf(shown.items);
-    rememberOpened(id, idsAfter([...g.needsYou, ...g.waiting].map((i) => i.id), id));
+    rememberOpened(id, idsAfter([...g.needsYou, ...g.waiting].map((i) => i.id), id), '/', me.data?.oid);
     go(id, () => navigate(href));
   };
   // Moment 2: a row moves only for this person's own step. A step really done is recorded where the server answered (hooks/stepRecord),
@@ -358,8 +358,8 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
   const groups = groupsOf(shown.items);
   // Coming back from a request opened here: its row is selected again (in its new place if the person's step moved it, the next row if it left)
   // and has focus, once the list has settled.
-  const back = useReturnToRow([...groups.needsYou, ...groups.waiting].map((i) => i.id), !query.isFetching && !ownStep);
-  const picked = shown.items.find((i) => i.id === (selected ?? back)) ?? groups.needsYou[0] ?? groups.waiting[0];
+  const back = useReturnToRow('/', [...groups.needsYou, ...groups.waiting].map((i) => i.id), !query.isFetching && !ownStep, onSelect);
+  const picked = shown.items.find((i) => i.id === (back ?? selected)) ?? groups.needsYou[0] ?? groups.waiting[0];
 
   useEffect(() => {
     if (refocus > 0) document.getElementById('queue-assign')?.focus();
@@ -386,7 +386,7 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
         },
         onError: async (error) => {
           const conflict = toApiFailure(error).status === 409;
-          setNote({ kind: 'error', title: `${name} was not assigned to you.`, text: conflict ? 'Nothing changed. It changed while you were looking, so the list was read again.' : 'Nothing changed. Try again in a moment.' });
+          setNote({ kind: 'error', title: `${name} was not assigned to you.`, text: conflict ? 'You did not get it. Somebody changed it first.' : 'Nothing changed. Try again in a moment.' });
           if (conflict) {
             try {
               setShown(await qc.fetchQuery({ queryKey: WORK_KEY(typeId, mine), queryFn: () => queueService.work(typeId, mine), staleTime: 0 }));

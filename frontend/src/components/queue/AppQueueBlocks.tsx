@@ -51,7 +51,7 @@ export interface QueueListProps<R extends QueueRow = QueueRow> {
   emptyText?: string | undefined;
   /** "Showing the 200 oldest." The server cut the list. */
   truncated?: boolean | undefined;
-  /** Items by somebody else that arrived while the list is open. They wait behind "2 new. Show it." and no row moves. */
+  /** Items by somebody else that arrived while the list is open. They wait behind "2 new. Show them." and no row moves. */
   newItems?: { count: number; onShow: () => void; /** A request on screen changed group or reason, or left the list. Says "The list has changed." whether or not there are new ones. */ changed?: boolean | undefined } | undefined;
   /** Moment 1: receives the element that holds the title, returns it wrapped. Starts no movement. */
   wrapTitle?: ((title: ReactElement<{ className?: string | undefined }>, row: R) => ReactNode) | undefined;
@@ -147,7 +147,7 @@ export function QueueLine({ newItems, groups, bars = true, gapBelow }: Pick<Queu
         <>
           <span>{newItems.changed ? 'The list has changed.' : `${count} new.`}</span>{' '}
           <AppButton variant="ghost" onClick={newItems.onShow}>
-            Show it.
+            {newItems.changed || count === 1 ? 'Show it.' : 'Show them.'}
           </AppButton>
         </>
       ) : hasBars ? (

@@ -86,7 +86,7 @@ function decisionText(value: AnswerValue, options: readonly { id: string; label:
   if (typeof value === 'string') {
     const choice = options?.find((o) => o.id === value);
     if (choice) return choice.label;
-    const typed = typedDayWords(value);
+    const typed = typedDayWords(value, { year: 'always' });
     if (typed) return typed;
     return value;
   }

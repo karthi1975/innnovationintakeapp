@@ -2,6 +2,7 @@ import { Outlet } from 'react-router';
 import { PlatformBanner, useCurrentUser } from '@platform';
 import { SponsorProvider } from '../fields/index.ts';
 import { sponsorService } from '../../services/sponsorService.ts';
+import { useOpenedRowGuard } from '../../hooks/openedRow.ts';
 import { isAdmin, isStaff, useMe } from '../../hooks/queries/useMe.ts';
 import { roleLabelOf } from '../../platform/types.ts';
 import { AppShell, type AppShellNavItem } from './AppShell.tsx';
@@ -27,6 +28,7 @@ const REVIEWER_HOME_NAV: readonly AppShellNavItem[] = [{ to: '/home', label: 'Ho
 export function RootLayout() {
   const user = useCurrentUser();
   const me = useMe();
+  useOpenedRowGuard();
   const base = me.data && isAdmin(me.data.roles) ? ADMIN_NAV : me.data && isStaff(me.data.roles) ? STAFF_NAV : NAV;
   // A reviewer of an IT domain also has that domain's queue.
   // Such a person (not intake staff) starts on that queue, so their Home link goes to /home, not to "/".
