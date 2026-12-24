@@ -1,7 +1,7 @@
 # ARCH-all-screens
 
 > Source: `docs/requirements/REQ-innovation-intake-app.md`, decisions **D-90 to D-96**, open points O-37, O-38 and O-39. Look and behaviour: `docs/architecture/WIREFRAME-all-screens.html` ("the mock-up", approved in D-96). Built on `docs/architecture/ARCH-evidence-desk.md`.
-> Date: 2026-12-23. Status: **draft for GATE 1**.
+> Date: 2026-12-23. Status: **approved (D-97)**. The five questions at the end stay open.
 > Read against the working tree at `b7f9e3c` on `evidence-desk`, with other people's uncommitted work in it. T18 (the review page) was not finished.
 
 How sure: **[code]** read in the source. **[run]** taken from a recorded run (`frontend/e2e/baseline.json`). **[unverified]** not checked. I ran no test and opened no browser for this document.
