@@ -235,6 +235,8 @@ export class FakeWorkspaceApi {
   workCap = 200;
   /** The submitter answered nothing wrong: `forbidden` makes every staff route 403. */
   forbidden = false;
+  /** Every answer save fails with a server error (the answer stays unsaved on the page). */
+  failAnswerSave = false;
   /** A commit saves but publishes nothing (what the server does when the answer is unchanged). */
   refusePublish = false;
   /** Include `version` on queue items, as the contract needs for an assignment without an extra read. */
@@ -593,6 +595,7 @@ export class FakeWorkspaceApi {
     }
 
     if (method === 'PATCH' && sub === 'answers') {
+      if (this.failAnswerSave) this.fail(config, 'INTERNAL', 'The answer could not be saved.');
       const req = body as SaveAnswersRequest;
       const view = this.definition.views.find((v) => v.id === req.viewId);
       const fieldErrors: Record<string, string[]> = {};

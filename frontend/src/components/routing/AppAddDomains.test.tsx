@@ -155,10 +155,17 @@ describe('AppAddDomains: what the live page had and the first redesign lost (QA 
 
   it('names who joins by the rule before the send, and says nothing about it when nothing joins (QA B2)', async () => {
     const u = userEvent.setup();
-    renderWithProviders(<Host>{(step, set) => <AppAddDomains rows={[security, legal, privacy]} canAdd reviewing={false} requesterName="Sam Ortiz" step={step} onStep={set} describeError={said} onAdd={async () => {}} joins={(d) => (d.length > 1 ? ['Project Management'] : [])} />}</Host>);
+    renderWithProviders(<Host>{(step, set) => <AppAddDomains rows={[security, legal, privacy]} canAdd reviewing={false} requesterName="Sam Ortiz" step={step} onStep={set} describeError={said} onAdd={async () => {}} whatIf={(c) => ({ joins: (c.add?.length ?? 0) > 1 ? ['Project Management'] : [], leaves: [] })} />}</Host>);
     await click(u, 'Legal');
     expect(screen.getByText('Adds Legal. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
     await click(u, 'Privacy');
     expect(screen.getByText('Adds Legal and Privacy. Project Management joins too. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
+  });
+
+  it('taking a removal back names who else joins before it is sent (QA round 3)', async () => {
+    const u = userEvent.setup();
+    show({ whatIf: () => ({ joins: ['Project Management'], leaves: [] }) });
+    await click(u, /^Take back/);
+    expect(screen.getByText(/Legal goes back to what the rule says\. Project Management joins too\./)).toBeInTheDocument();
   });
 });

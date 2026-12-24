@@ -17,6 +17,7 @@ import { dayWords } from '../common/dates.ts';
 import { ReasonWords, useOpenerFocus, useReasonPress, type DomainReasonRef, type ReasonPress } from '../domainFacts/index.ts';
 import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
 import { addSentence } from './AppAddDomains.tsx';
+import { withEffect, type RoutingWhatIf } from './routingEffect.ts';
 import { NO_STEP, type RoutingStep } from './AppDomainRoutes.tsx';
 
 export interface AppSettleFirstProps extends ReasonPress {
@@ -28,6 +29,8 @@ export interface AppSettleFirstProps extends ReasonPress {
   requesterName?: string | undefined;
   /** A step is open elsewhere on the page (the foot): this block's button is then not the red one. */
   otherStepOpen?: boolean | undefined;
+  /** Who else joins or goes by the rule with a change, said in the step's sentence before it is sent. */
+  whatIf?: RoutingWhatIf | undefined;
   step: RoutingStep;
   onStep: (step: RoutingStep) => void;
   onAdd: (domains: string[], reason: string) => Promise<void>;
@@ -56,7 +59,7 @@ const useStyles = makeStyles({
 
 export function AppSettleFirst(props: AppSettleFirstProps) {
   const styles = useStyles();
-  const { checks, flags, addable, reviewing, requesterName, otherStepOpen = false, step, onStep, onAdd, onDismiss, onResolveFlag, onDone, describeError } = props;
+  const { checks, flags, addable, reviewing, requesterName, otherStepOpen = false, whatIf, step, onStep, onAdd, onDismiss, onResolveFlag, onDone, describeError } = props;
   const press = useReasonPress(props);
   const opener = useOpenerFocus(step.kind === 'settle' || step.kind === 'flag');
   const [failure, setFailure] = useState<string | null>(null);
@@ -134,7 +137,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
           open={chosen.length > 0}
           keepKey={`settle:${chosen.map((d) => d.id).join(',')}`}
           label={`Why should ${names.join(' and ')} review it?`}
-          sentence={addSentence(names, reviewing, requesterName)}
+          sentence={addSentence(names, reviewing, requesterName, whatIf?.({ add: chosen.map((d) => d.id) }))}
           button={`Add ${names.join(' and ')}`}
           describeError={describeError}
           onConfirm={async (reason) => {
@@ -193,7 +196,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
         sentence={
           open === 'keep'
             ? `${f.domainLabel} stays and has to sign off. ${f.by.name} can read your reason.`
-            : `Takes ${f.domainLabel} off this request. ${requesterName ?? 'The requester'} can read your reason. ${f.by.name} cannot.`
+            : withEffect(`Takes ${f.domainLabel} off this request. ${requesterName ?? 'The requester'} can read your reason. ${f.by.name} cannot.`, whatIf?.({ remove: [f.domain] }))
         }
         button={`${open === 'keep' ? 'Keep' : 'Remove'} ${f.domainLabel}`}
         describeError={describeError}

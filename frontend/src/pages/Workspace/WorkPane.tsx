@@ -15,7 +15,8 @@ import { useMemo } from 'react';
 import { AppMessageBar } from '../../components/common/index.ts';
 import { useEvidence, useRequestText } from '../../components/evidence/index.ts';
 import type { DomainReasonRef } from '../../components/domainFacts/index.ts';
-import { joinsWith } from './routingPreview.ts';
+import { changeEffect } from './routingPreview.ts';
+import type { RoutingChange } from '../../components/routing/index.ts';
 import { AppAddDomains, AppDomainRoutes, AppRoutingPanel, AppSettleFirst } from '../../components/routing/index.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { brand } from '../../theme/colors.ts';
@@ -83,6 +84,8 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
   const askedHere = typeof askTarget === 'string' && askTarget === view.stage.id;
   const noteText = d.done?.text ?? stepDone;
   const rows = routing.rows;
+  // Who else joins or goes by the rule with a change, named in each step's sentence before it is sent (the shared engine, run on this page's answers).
+  const whatIf = (change: RoutingChange) => changeEffect(definition, record.answers, rows, change);
   // "Who should review it?" is drawn by the add line itself when nobody is routed; a second heading would only say it again.
   const heading = rows.some((r) => r.routed === true || r.routed === null) ? 'IT domains' : null;
 
@@ -98,6 +101,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
         reviewing={reviewing}
         requesterName={requester}
         otherStepOpen={d.footKey !== 'none'}
+        whatIf={whatIf}
         step={d.routingStep}
         onStep={d.setRoutingStep}
         onAdd={async (domains, reason) => d.add(domains, reason)}
@@ -146,6 +150,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
             <AppDomainRoutes
               {...press}
               rows={rows}
+              whatIf={whatIf}
               deciders={deciders}
               states={view.domains}
               sent={(view.domains?.length ?? 0) > 0}
@@ -162,7 +167,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
               describeError={d.describeError}
             />
             <AppAddDomains
-              joins={(chosen) => joinsWith(definition, record.answers, rows, chosen)}
+              whatIf={whatIf}
               rows={rows}
               canAdd={routing.canAdd ?? routing.canChange}
               reviewing={reviewing}

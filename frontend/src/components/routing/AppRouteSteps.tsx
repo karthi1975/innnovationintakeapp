@@ -1,5 +1,6 @@
 /** The two steps that open in place under a row of `AppDomainRoutes`: decide (route, do not route, remove, add) and take back a decision or override. */
 import type { RoutingDomainRow } from '@intake/shared/api/workspace';
+import { withEffect, type RoutingEffect, type RoutingWhatIf } from './routingEffect.ts';
 import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
 
 export const stageTail = (reviewing: boolean, requester: string | undefined): string =>
@@ -11,13 +12,17 @@ export interface AppRouteStepsProps {
   deciding: { routed: boolean } | null;
   clearing: boolean;
   tail: string;
+  /** Who else joins or goes by the rule with this change, asked per way (decide in, decide out, clear). */
+  whatIf?: RoutingWhatIf | undefined;
+  /** Used where the caller has already asked (the add line's take back). */
+  effect?: RoutingEffect | undefined;
   describeError: (error: unknown) => string;
   onDecide: (routed: boolean, reason: string) => Promise<void>;
   onClear: (reason: string) => Promise<void>;
   onCancel: () => void;
 }
 
-export function AppRouteSteps({ row: r, deciding, clearing, tail, describeError, onDecide, onClear, onCancel }: AppRouteStepsProps) {
+export function AppRouteSteps({ row: r, deciding, clearing, tail, whatIf, effect, describeError, onDecide, onClear, onCancel }: AppRouteStepsProps) {
   const manual = r.mode === 'manual';
   const noWay = deciding?.routed === false;
   return (
@@ -28,8 +33,8 @@ export function AppRouteSteps({ row: r, deciding, clearing, tail, describeError,
         label={noWay ? `Why should ${r.label} not review it?` : `Why should ${r.label} review it?`}
         sentence={
           noWay
-            ? `${manual ? `Records that ${r.label} does not review this request.` : `Takes ${r.label} off this request.`} ${tail}`
-            : `${manual ? `Records that ${r.label} reviews this request.` : `Adds ${r.label}.`} ${tail}`
+            ? withEffect(`${manual ? `Records that ${r.label} does not review this request.` : `Takes ${r.label} off this request.`} ${tail}`, whatIf?.({ remove: [r.domain] }))
+            : withEffect(`${manual ? `Records that ${r.label} reviews this request.` : `Adds ${r.label}.`} ${tail}`, whatIf?.({ add: [r.domain] }))
         }
         button={manual ? (noWay ? `Do not route to ${r.label}` : `Route to ${r.label}`) : noWay ? `Remove ${r.label}` : `Add ${r.label}`}
         describeError={describeError}
@@ -40,7 +45,7 @@ export function AppRouteSteps({ row: r, deciding, clearing, tail, describeError,
         open={clearing}
         keepKey={`clear:${r.domain}`}
         label={manual ? 'Why are you removing it?' : 'Why are you going back to the rule?'}
-        sentence={`${manual ? `${r.label} goes back to waiting for your decision.` : `${r.label} goes back to what the rule says.`} ${tail}`}
+        sentence={withEffect(`${manual ? `${r.label} goes back to waiting for your decision.` : `${r.label} goes back to what the rule says.`} ${tail}`, effect ?? whatIf?.({ clear: [r.domain] }))}
         button={manual ? `Remove decision for ${r.label}` : `Back to the rule for ${r.label}`}
         describeError={describeError}
         onConfirm={onClear}

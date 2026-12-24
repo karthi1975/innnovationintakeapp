@@ -30,6 +30,7 @@ import { AppStateMark } from '../progress/AppStateMark.tsx';
 import { domainWord } from '../progress/stateWords.ts';
 import { AppAiAddedReason } from './AppAiAddedNote.tsx';
 import { AppRouteReasons } from './AppRouteReasons.tsx';
+import type { RoutingWhatIf } from './routingEffect.ts';
 import { AppRouteSteps, stageTail } from './AppRouteSteps.tsx';
 
 export type RoutingStep =
@@ -61,6 +62,8 @@ export interface AppDomainRoutesProps extends ReasonPress {
   step: RoutingStep;
   onStep: (step: RoutingStep) => void;
   onDecide: (domain: string, kind: 'override' | 'manual', routed: boolean, reason: string) => Promise<void>;
+  /** Who else joins or goes by the rule with a change, said in the step's sentence before it is sent. */
+  whatIf?: RoutingWhatIf | undefined;
   onClear: (domain: string, kind: 'override' | 'manual', reason: string) => Promise<void>;
   onDone?: ((text: string) => void) | undefined;
   describeError: (error: unknown) => string;
@@ -131,6 +134,7 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
     onStep,
     onDecide,
     onClear,
+    whatIf,
     onDone,
     describeError,
   } = props;
@@ -243,6 +247,7 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                   deciding={decideOpen}
                   clearing={clearOpen}
                   tail={stageTail(reviewing, requesterName)}
+                  whatIf={whatIf}
                   describeError={describeError}
                   onDecide={async (routed, reason) => {
                     await onDecide(r.domain, kind, routed, reason);

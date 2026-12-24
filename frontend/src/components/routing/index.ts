@@ -24,3 +24,4 @@ export { AppDomainRoutes, NO_STEP } from './AppDomainRoutes.tsx';
 export type { AppDomainRoutesProps, RoutingStep } from './AppDomainRoutes.tsx';
 export { AppAddDomains, addSentence, joinNames } from './AppAddDomains.tsx';
 export type { AppAddDomainsProps } from './AppAddDomains.tsx';
+export type { RoutingChange, RoutingEffect, RoutingWhatIf } from './routingEffect.ts';

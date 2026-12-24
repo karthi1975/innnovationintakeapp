@@ -16,7 +16,7 @@ import { decisionViewIds } from '@intake/shared/engine/workflow/index';
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useHasUnsaved } from '../../components/layout/unsaved/index.ts';
+import { useHasUnsaved, useUnsaved } from '../../components/layout/unsaved/index.ts';
 import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
@@ -62,6 +62,8 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const [viewId, setViewId] = useState<string | undefined>(editable[0]);
   const readCurrent = useReadCurrentStaffAnswers(id);
   const auto = useAutosave({ submissionId: id, viewId: viewId ?? '', definition, initialAnswers: record.answers, initialVersion: submission.version, readCurrent });
+  // An answer that did not save asks before leaving the page (the form here has no guard of its own). It is not a step's box: see `reasonTyped`.
+  useUnsaved('answer', auto.unsaved > 0 || auto.hasUnsaved(), Math.max(auto.unsaved, 1));
   // Autosave follows the version only for this page's own writes: each passes the version it got, and the server refuses (409) when anyone
   // else changed the request. The kept-check dismiss is followed only when it moved the request by exactly one from the version known.
   const followDismiss = (version: number): void => {

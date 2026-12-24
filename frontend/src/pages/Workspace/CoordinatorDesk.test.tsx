@@ -44,6 +44,26 @@ const withKept = () => {
   return open({ stage: 'assessment', rows, confirmation: { state: 'confirmed', reasons: [] } as never, keptChecks: [kept] as never });
 };
 
+describe('an answer that failed to save is not an open step (F17)', () => {
+  it('it does not stop another step from opening, but a typed reason still does', async () => {
+    const user = userEvent.setup();
+    await withKept();
+    fake.failAnswerSave = true;
+    const box = await screen.findByRole('textbox', { name: /What value does it bring/ });
+    await user.type(box, 'Saves nurse time.');
+    await user.tab();
+    await waitFor(() => expect(fake.patches().length).toBeGreaterThan(0));
+    await user.click(screen.getByRole('button', { name: 'Request more information…' }));
+    expect(screen.queryByText('Send or cancel the open step first. What you wrote in it is kept.')).toBeNull();
+    expect(await within(foot()).findByRole('textbox', { name: /Your message to/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add Data…' }));
+    expect(await screen.findByRole('textbox', { name: /Why should Data review it/ })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: /Why should Data review it/ }), 'Because.');
+    await user.click(screen.getByRole('button', { name: 'Request more information…' }));
+    expect(await screen.findByText('Send or cancel the open step first. What you wrote in it is kept.')).toBeInTheDocument();
+  });
+});
+
 describe('the one open step', () => {
   it('another step cannot be opened while a reason is typed; it says why and keeps the words', async () => {
     const user = userEvent.setup();
@@ -198,4 +218,3 @@ describe('what went wrong is said beside the button that was pressed (QA F3, F5)
     expect(writes(/transitions/)).toHaveLength(sent);
   });
 });
-

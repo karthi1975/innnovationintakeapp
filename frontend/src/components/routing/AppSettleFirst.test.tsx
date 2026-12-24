@@ -208,4 +208,24 @@ describe('AppSettleFirst', () => {
     settle({ checks: [] });
     expect(screen.getByRole('button', { name: 'Keep Security\u2026' })).toHaveAttribute('data-variant', 'ghost');
   });
+
+  describe('says who else joins or goes by the rule before it is sent (QA round 3)', () => {
+    const whatIf = (c: { add?: readonly string[]; remove?: readonly string[]; clear?: readonly string[] }) => ({
+      joins: c.add && c.add.length > 0 ? ['Project Management'] : [],
+      leaves: (c.remove?.length ?? 0) + (c.clear?.length ?? 0) > 0 ? ['Project Management'] : [],
+    });
+    it('an add at a disagreement names who joins', async () => {
+      const u = userEvent.setup();
+      settle({ flags: [], whatIf });
+      await click(u, ASK);
+      expect(screen.getByText('Adds Legal. Project Management joins too. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
+    });
+
+    it('removing a flagged domain names who goes with it, and keeping says nothing more', async () => {
+      const u = userEvent.setup();
+      settle({ checks: [], whatIf });
+      await click(u, 'Remove Security\u2026');
+      expect(screen.getByText('Takes Security off this request. Project Management goes too, by the rule. Sam Ortiz can read your reason. Mo Tanaka cannot.')).toBeInTheDocument();
+    });
+  });
 });

@@ -202,4 +202,22 @@ describe('AppDomainRoutes', () => {
     expect(within(list).getByRole('button', { name: 'B: 2' })).toBeInTheDocument();
     expect(within(list).queryByRole('button', { name: /^Remove/ })).toBeNull();
   });
+
+  describe('says who else joins or goes by the rule before it is sent (QA round 3)', () => {
+    const whatIf = (c: { add?: readonly string[]; remove?: readonly string[]; clear?: readonly string[] }) => ({
+      joins: c.add && c.add.length > 0 ? ['Project Management'] : [],
+      leaves: (c.remove?.length ?? 0) + (c.clear?.length ?? 0) > 0 ? ['Project Management'] : [],
+    });
+    it('removing a domain, and going back to the rule', async () => {
+      const u = userEvent.setup();
+      routes([security, row('privacy', 'Privacy', { override: { routed: true, reason: 'Needed.', by: 'Bea Lin' } })], { whatIf });
+      await click(u, 'Remove Security\u2026');
+      expect(screen.getByText('Takes Security off this request. Project Management goes too, by the rule. Nobody is told until you send it. Then Sam Ortiz can read your reason.')).toBeInTheDocument();
+      await click(u, 'Cancel');
+      await click(u, 'Back to the rule for Privacy\u2026');
+      expect(
+        screen.getByText('Privacy goes back to what the rule says. Project Management goes too, by the rule. Nobody is told until you send it. Then Sam Ortiz can read your reason.'),
+      ).toBeInTheDocument();
+    });
+  });
 });

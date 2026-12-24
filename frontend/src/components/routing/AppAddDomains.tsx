@@ -8,6 +8,7 @@
  *     step={step} onStep={setStep} describeError={describe} onAdd={(domains, reason) => addRouting({ domains, reason })}
  *     onDone={(text) => setDone(text)} />
  */
+import { withEffect, type RoutingEffect, type RoutingWhatIf } from './routingEffect.ts';
 import type { RoutingDomainRow } from '@intake/shared/api/workspace';
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { density, media, textStyle } from '../../theme/density.ts';
@@ -24,16 +25,19 @@ import { NO_STEP, type RoutingStep } from './AppDomainRoutes.tsx';
 export const joinNames = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] as string}`);
 
 /** What adding says it records. `requester` is who can read the reason once the review is open. */
-export function addSentence(names: readonly string[], reviewing: boolean, requester: string | undefined, joins: readonly string[] = []): string {
-  const who = joinNames(names) + (joins.length > 0 ? `. ${joinNames(joins)} joins too` : '');
-  return reviewing
-    ? `Adds ${who} and opens ${names.length > 1 ? 'their reviews' : 'the review'} today. ${requester ?? 'The requester'} can read your reason.`
-    : `Adds ${who}. Nobody is told until you send it. Then ${requester ?? 'The requester'} can read your reason.`;
+export function addSentence(names: readonly string[], reviewing: boolean, requester: string | undefined, effect?: RoutingEffect): string {
+  const who = joinNames(names);
+  return withEffect(
+    reviewing
+      ? `Adds ${who} and opens ${names.length > 1 ? 'their reviews' : 'the review'} today. ${requester ?? 'The requester'} can read your reason.`
+      : `Adds ${who}. Nobody is told until you send it. Then ${requester ?? 'The requester'} can read your reason.`,
+    effect,
+  );
 }
 
 export interface AppAddDomainsProps {
-  /** Who joins by the rule when these domains are added (Project Management at two or more others), named before the send. Absent: nothing is said. */
-  joins?: ((domains: string[]) => string[]) | undefined;
+  /** Who else joins or goes by the rule with a change (Project Management follows the count of other domains), named before the send. Absent: nothing is said. */
+  whatIf?: RoutingWhatIf | undefined;
   rows: readonly RoutingDomainRow[];
   canAdd: boolean;
   /** The IT domains are reviewing: an add opens its review at once and the requester can read the reason. */
@@ -94,7 +98,7 @@ function Mark({ chosen }: { chosen: boolean }) {
   );
 }
 
-export function AppAddDomains({ joins, rows, canAdd, reviewing, requesterName, step, onStep, onAdd, onClear, onDone, describeError }: AppAddDomainsProps) {
+export function AppAddDomains({ whatIf, rows, canAdd, reviewing, requesterName, step, onStep, onAdd, onClear, onDone, describeError }: AppAddDomainsProps) {
   const styles = useStyles();
   const allNot = rows.filter((r) => r.routed === false);
   // A domain a person took off looks different from one the rules did not need: it is named with who and when, and can be taken back.
@@ -158,6 +162,7 @@ export function AppAddDomains({ joins, rows, canAdd, reviewing, requesterName, s
           deciding={null}
           clearing
           tail={stageTail(reviewing, requesterName)}
+          effect={whatIf?.({ clear: [clearing.domain] })}
           describeError={describeError}
           onDecide={async () => {}}
           onClear={async (reason) => {
@@ -175,7 +180,7 @@ export function AppAddDomains({ joins, rows, canAdd, reviewing, requesterName, s
         open={chosen.length > 0}
         keepKey={`add:${chosen.map((r) => r.domain).join(',')}`}
         label={names.length === 1 ? `Why should ${names[0]} review it?` : 'Why should they review it?'}
-        sentence={addSentence(names, reviewing, requesterName, joins?.(chosen.map((r) => r.domain)))}
+        sentence={addSentence(names, reviewing, requesterName, whatIf?.({ add: chosen.map((r) => r.domain) }))}
         button={names.length === 1 ? `Add ${names[0]}` : `Add ${names.length} IT domains`}
         unsavedName="reason"
         describeError={describeError}
