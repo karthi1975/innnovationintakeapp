@@ -21,9 +21,12 @@
 |---|---|
 | S1 to S6, T1 | Done and committed |
 | S7 | Done and committed |
-| S8 | Done and committed; it takes the shared list next |
+| S8 | Done and committed, with the shared list |
 | M1 motion parts | Done and committed |
-| M2 motion on the review page | After T18b |
+| M2 motion on the review page | Done and committed (`2fd837c`) |
+| Sent page, moment 11 | Done and committed |
+| S9 and T19 browser checks | Running on `2fd837c` |
+| Independent review of wave 1 | Running on `2fd837c` |
 | All others | Not started |
 
 ## Titles and motion (D-98)
