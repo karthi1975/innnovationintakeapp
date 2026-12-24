@@ -11,8 +11,8 @@ import { useOnCount } from './controls/useLocalControls.ts';
 import { findPersona, usePersonaStore } from './personaStore.ts';
 
 /**
- * Persistent, undismissable banner, one 24 px line (D-55). Unmistakable by its words, not by loud colour (D-95): a quiet grey bar
- * with one thin line under it, the dark chip MOCK MODE and the sentence that says what is simulated. The real header is white.
+ * Persistent, undismissable banner, one short line (D-55). Unmistakable by its words, not by loud colour (D-95): the page's own tone,
+ * no line under it, the small semibold label MOCK MODE and the sentence that says what is simulated. The real header is white.
  * It also holds the way to the design gallery, which is not in the main navigation.
  */
 const useStyles = makeStyles({
@@ -23,25 +23,17 @@ const useStyles = makeStyles({
     alignItems: 'center',
     columnGap: density.gap.section,
     boxSizing: 'border-box',
-    minHeight: density.size.banner,
+    // 24 for the smallest target plus 2 above and 2 below: even space, so nothing touches the header's red rule.
+    minHeight: `calc(${density.size.banner} + ${tokens.spacingVerticalXS})`,
+    paddingTop: tokens.spacingVerticalXXS,
+    paddingBottom: tokens.spacingVerticalXXS,
     paddingLeft: density.pad.cardH,
     paddingRight: density.pad.cardH,
     color: banner.text,
     backgroundColor: banner.surface,
-    borderBottomWidth: tokens.strokeWidthThin,
-    borderBottomStyle: 'solid',
-    borderBottomColor: banner.line,
   },
-  // A small dark chip: the real header is white, so nothing in the product looks like this.
-  label: {
-    ...textStyle.small,
-    fontWeight: tokens.fontWeightBold,
-    letterSpacing: '0.08em',
-    color: banner.chip.text,
-    backgroundColor: banner.chip.surface,
-    paddingLeft: density.gap.inline,
-    paddingRight: density.gap.inline,
-  },
+  // Small semibold words in the same muted slate: no fill, no box, no letter spacing.
+  label: { ...textStyle.small, fontWeight: tokens.fontWeightSemibold },
   text: { ...textStyle.small },
   grow: { flexGrow: 1 },
   who: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
@@ -51,7 +43,7 @@ const useStyles = makeStyles({
     alignItems: 'center',
     minHeight: density.size.target,
     color: banner.link,
-    fontWeight: tokens.fontWeightSemibold,
+    fontWeight: tokens.fontWeightRegular,
     textDecorationLine: 'underline',
     ':focus-visible': { outlineWidth: tokens.strokeWidthThick, outlineStyle: 'solid', outlineColor: banner.link },
   },
@@ -66,7 +58,8 @@ const useStyles = makeStyles({
   // The person and the signed-in user: whole groups, kept together and to the right.
   right: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', marginLeft: 'auto', columnGap: density.gap.inline },
   nowrap: { whiteSpace: 'nowrap' },
-  switch: { ...textStyle.small, minHeight: density.size.target, paddingTop: 0, paddingBottom: 0 },
+  // A quiet teal text button, at least 24 high, with no box.
+  switch: { ...textStyle.small, fontWeight: tokens.fontWeightRegular, minHeight: density.size.target, paddingTop: 0, paddingBottom: 0 },
 });
 
 /** The gallery link. The picker screen is drawn outside the router, where only a plain link works. */
@@ -132,7 +125,7 @@ export function MockBanner({
     persona && showPerson ? (
       <div className={mergeClasses(styles.who, compact && styles.nowrap)}>
         <Text className={styles.text}>{`Acting as ${persona.displayName} (${roleLabelOf(persona)})`}</Text>
-        <AppButton size="small" className={styles.switch} onClick={clear}>
+        <AppButton variant="ghost" size="small" className={styles.switch} onClick={clear}>
           Switch person
         </AppButton>
       </div>

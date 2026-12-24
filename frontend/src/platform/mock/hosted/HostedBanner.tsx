@@ -1,6 +1,6 @@
 export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
 
-import { Text, makeStyles } from '@fluentui/react-components';
+import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppButton } from '../../../components/common/index.ts';
 import { density, textStyle } from '../../../theme/density.ts';
@@ -13,7 +13,7 @@ import { HOSTED_WORDS } from './words.ts';
 const useStyles = makeStyles({
   who: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline, whiteSpace: 'nowrap' },
   text: { ...textStyle.small },
-  button: { ...textStyle.small, minHeight: density.size.target, paddingTop: 0, paddingBottom: 0 },
+  button: { ...textStyle.small, fontWeight: tokens.fontWeightRegular, minHeight: density.size.target, paddingTop: 0, paddingBottom: 0 },
 });
 
 /** The same band as the local banner with the test-site words; no gallery or test-controls links. Shown on every hosted page, sign-in included. */
@@ -40,7 +40,7 @@ export function HostedBanner() {
     phase === 'signedIn' && username ? (
       <div className={styles.who}>
         <Text className={styles.text}>{`Signed in as ${username}`}</Text>
-        <AppButton size="small" className={styles.button} onClick={() => void out()}>
+        <AppButton variant="ghost" size="small" className={styles.button} onClick={() => void out()}>
           {HOSTED_WORDS.signOut}
         </AppButton>
       </div>

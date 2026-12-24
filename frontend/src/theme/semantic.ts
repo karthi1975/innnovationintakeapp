@@ -48,13 +48,12 @@ export const ai = {
 } as const;
 
 /**
- * The bar that marks a test version (D-95): a quiet cool grey with one thin line under it, the words in the usual dark text, links
- * in the teal used everywhere else, and a small dark chip that says what it is. No yellow, no stripes: the words carry the warning.
+ * The bar that marks a test version (D-95): the page's own tone, so it does not read as a band, with no line under it (the header's
+ * red rule closes it). The words are small, muted and regular; links are the teal used everywhere else, underlined. No fill, no chip,
+ * no yellow: the words, not loud colour, say it is a test version.
  */
 export const banner = {
-  surface: border.quiet,
-  line: brand.granitePeak,
-  text: text.primary,
+  surface: surface.page,
+  text: text.muted,
   link: action.quiet,
-  chip: { surface: brand.bodyText, text: brand.white },
 } as const;

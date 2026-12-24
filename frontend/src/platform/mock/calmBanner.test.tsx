@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { rulesFor } from '../../test/cssOf.ts';
-import { banner } from '../../theme/semantic.ts';
+import { banner, surface } from '../../theme/semantic.ts';
 import { HostedBanner } from './hosted/HostedBanner.tsx';
 import { useHostedSession } from './hosted/sessionStore.ts';
 import { MockBanner } from './MockBanner.tsx';
@@ -56,7 +56,7 @@ function expectCalm(region: HTMLElement): void {
     expect(el.getAttribute('style') ?? '').not.toMatch(/gradient|background-image/i);
   }
 }
-const backgrounds = (el: Element): string[] => rulesFor(el).flatMap((r) => (r.css.match(/background-color:\s*[^;]+/g) ?? []).flatMap((s) => coloursIn(s)));
+const backgrounds = (el: Element): string[] => rulesFor(el).filter((r) => !/[:[]/.test(r.selector)).flatMap((r) => (r.css.match(/background-color:\s*[^;]+/g) ?? []).flatMap((s) => coloursIn(s)));
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -66,18 +66,26 @@ beforeEach(() => {
 });
 
 describe('the local test bar', () => {
-  it('has no yellow, no stripes and no gradient, one cool grey with one thin line, and no backing behind any text', () => {
+  it('has no yellow, no stripes and no gradient, sits on the page tone with no line under it, and has no backing, box or chip', () => {
     renderWithProviders(<MockBanner />);
     const region = screen.getByRole('region', { name: 'Mock mode' });
     expectCalm(region);
+    expect(banner.surface).toBe(surface.page);
     expect(backgrounds(region)).toEqual([banner.surface.toUpperCase()]);
-    // Only the dark chip and the buttons carry a fill of their own; the sentences and links sit straight on the bar.
-    for (const el of within(region).getAllByText(/Simulated sign-in|Acting as/)) expect(backgrounds(el)).toEqual([]);
-    for (const link of within(region).getAllByRole('link')) expect(backgrounds(link)).toEqual([]);
-    expect(backgrounds(within(region).getByText('MOCK MODE'))).toEqual([banner.chip.surface.toUpperCase()]);
-    const line = rulesFor(region).map((r) => r.css).join(';');
-    expect(line).toMatch(/border-bottom-width:\s*1px|border-bottom-width:\s*var\(--strokeWidthThin/);
-    expect(coloursIn(line)).toContain(banner.line.toUpperCase());
+    // Nothing inside has a fill: not the label, the sentence, the links or the Switch person button.
+    for (const el of everything(region).slice(1)) expect(backgrounds(el), el.outerHTML.slice(0, 60)).toEqual([]);
+    // No line under the bar (the header's red rule closes it), and no box or border anywhere in it.
+    for (const el of everything(region)) for (const r of rulesFor(el).filter((x) => !/[:[]/.test(x.selector))) expect(coloursIn((r.css.match(/border-[\w-]*color:[^;]+/g) ?? []).join(';')), r.selector).toEqual([]);
+    // The label is small semibold text with no letter spacing, not a chip.
+    const label = within(region).getByText('MOCK MODE');
+    const css = rulesFor(label).map((r) => r.css).join(';');
+    expect(css).toMatch(/font-weight:\s*(600|var\(--fontWeightSemibold)/);
+    expect(css).not.toMatch(/letter-spacing/);
+    // Links are underlined, in the teal.
+    for (const link of within(region).getAllByRole('link')) {
+      expect(rulesFor(link).map((r) => r.css).join(';')).toMatch(/text-decoration-line:\s*underline/);
+      expect(coloursIn(rulesFor(link).map((r) => r.css).join(';'))).toContain(banner.link.toUpperCase());
+    }
   });
 
   it('keeps every word, the region name and no way to dismiss it', () => {
@@ -103,6 +111,7 @@ describe('the hosted test bar', () => {
     const region = screen.getByRole('region', { name: 'Test site notice' });
     expectCalm(region);
     expect(backgrounds(region)).toEqual([banner.surface.toUpperCase()]);
+    for (const el of everything(region).slice(1)) expect(backgrounds(el), el.outerHTML.slice(0, 60)).toEqual([]);
     for (const el of within(region).getAllByText(/Made-up data only|Acting as|Signed in as/)) expect(backgrounds(el)).toEqual([]);
     expect(within(region).getByText('TEST SITE')).toBeVisible();
     expect(within(region).getByText('Made-up data only. Do not enter real patient or personal information.')).toBeVisible();
@@ -121,12 +130,11 @@ describe('the colours of the bar', () => {
   it.each([
     ['text on the bar', banner.text, banner.surface],
     ['link on the bar', banner.link, banner.surface],
-    ['chip words on the chip', banner.chip.text, banner.chip.surface],
   ])('%s is at least 4.5:1', (_n, fg, bg) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
-  it('the line under the bar is at least 3:1 against the page, and none of the bar colours is yellow', () => {
-    expect(ratio(banner.line, '#FFFFFF')).toBeGreaterThanOrEqual(3);
-    for (const c of [banner.surface, banner.line, banner.text, banner.link, banner.chip.surface, banner.chip.text]) expect(isYellow(c.toUpperCase()), c).toBe(false);
+  it('none of the bar colours is yellow, and the bar has only these three tokens', () => {
+    for (const c of [banner.surface, banner.text, banner.link]) expect(isYellow(c.toUpperCase()), c).toBe(false);
+    expect(Object.keys(banner).sort()).toEqual(['link', 'surface', 'text']);
   });
 });
