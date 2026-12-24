@@ -61,11 +61,11 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const auto = useAutosave({ submissionId: id, viewId: viewId ?? '', definition, initialAnswers: record.answers, initialVersion: submission.version, readCurrent });
   // An answer that did not save asks before leaving the page. It is not a step.
   useUnsaved('answer', auto.unsaved > 0 || auto.hasUnsaved(), Math.max(auto.unsaved, 1));
-  // Words in any step, also one left behind when the choice changed, are said before leaving.
-  useUnsaved(
-    'reason',
-    useSyncExternalStore(words.subscribe, () => words.hasTyped()),
-  );
+  const left = useSyncExternalStore(words.subscribe, words.held); // left behind: said before leaving by what they are (an open step says its own)
+  const MESSAGE = 'foot:step:requestInfo';
+  const message = left.includes(MESSAGE);
+  useUnsaved('reason', left.length > (message ? 1 : 0));
+  useUnsaved('message', message);
   // Autosave follows the version only for this page's own writes (the server refuses with 409 when anyone else changed the request).
   const followDismiss = (version: number): void => {
     if (version === auto.version() + 1) auto.setVersion(version);

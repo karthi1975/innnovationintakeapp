@@ -38,7 +38,7 @@ export interface OtherActionsProps {
   /** Asked before a step with no box is taken: false while another step has words in it. */
   mayStart?: (() => boolean) | undefined;
   /** The page said "send or cancel the open step first": said here too, because this box is in front of the page. */
-  refused?: boolean | undefined;
+  refused?: boolean | string | undefined;
   /** Reload, offered inside a step that failed because the request changed (the box is in front of the page, so the page's own button is out of reach). */
   onReload?: (() => void) | undefined;
   /** Present for an administrator: opens the move to another version. */
@@ -71,7 +71,7 @@ export function OtherActions({
   if (steps.length === 0 && !showGovernance && onMove === undefined && children === undefined) return null;
   return (
     <AppDetailsSection title="Other actions">
-      {refused ? <p role="status">Send or cancel the open step first. What you wrote in it is kept.</p> : null}
+      {refused ? <p role="status">{typeof refused === 'string' ? refused : 'Send or cancel the open step first. What you wrote in it is kept.'}</p> : null}
       <div className={styles.list}>
         {showGovernance ? <AppLink to={governanceHref}>Sign-offs and governance</AppLink> : null}
         {steps.map((a) => (

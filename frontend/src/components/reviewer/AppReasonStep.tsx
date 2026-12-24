@@ -181,6 +181,7 @@ export function AppReasonStep({
           <Textarea
             textarea={{ ref: box, ...(keepKey === undefined ? {} : { 'data-step-key': keepKey }) }}
             value={reason}
+            readOnly={busy}
             rows={2}
             resize="vertical"
             onChange={(e, d) => {

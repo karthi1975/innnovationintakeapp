@@ -279,6 +279,20 @@ describe('AppReasonStep with the page guard', () => {
     finish();
   });
 
+  it('H6: the box is read-only while it is sending, so nothing typed then is lost when the send succeeds', async () => {
+    let finish: () => void = () => undefined;
+    const user = userEvent.setup();
+    renderIn(<Host onConfirm={() => new Promise<void>((resolve) => (finish = resolve))} />);
+    await user.click(opener());
+    await user.type(box(), 'Not needed');
+    await user.click(doIt());
+    await screen.findByText('Sending\u2026');
+    expect(box()).toHaveAttribute('readonly');
+    await user.type(box(), ' more');
+    expect(box()).toHaveValue('Not needed');
+    finish();
+  });
+
   it('F6a: closing the step by anything but Cancel or a send keeps what was typed for when it opens again', async () => {
     const user = userEvent.setup();
     function Toggle() {

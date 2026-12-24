@@ -39,11 +39,12 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
   }, [d.refusedSeq]);
   const changed = d.problem?.kind === 'changed';
   const failed = d.problem?.kind === 'error' ? d.problem : null;
-  if (!d.refused && !changed && !failed && d.orphan === null && !held) return null;
+  const refusal = d.refused && (inOpen || held);
+  if (!refusal && !changed && !failed && d.orphan === null && !held) return null;
   return (
     <div ref={box} className={styles.box} data-foot-notice="">
       <HeldWords d={d} view={view} step={step} />
-      {d.refused ? (
+      {refusal ? (
         <p className={styles.muted} role="status">
           {inOpen ? OPEN_STEP : HELD_LINES}
         </p>

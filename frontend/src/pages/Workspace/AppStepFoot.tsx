@@ -21,7 +21,7 @@ import type { UndoAvailability } from '@intake/shared/api/workspace';
 import type { Transition } from '@intake/shared/definitions/types';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AppButton, AppButtonLink, AppRadioGroup } from '../../components/common/index.ts';
-import { AppReasons, AppReasonStep } from '../../components/reviewer/index.ts';
+import { AppReasons, AppReasonStep, type StepWords } from '../../components/reviewer/index.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text as textColour } from '../../theme/semantic.ts';
 import type { DeskStep } from './useDeskStep.ts';
@@ -57,6 +57,14 @@ export interface AppStepFootProps {
 }
 
 export const stepKey = (id: string): string => `step:${id}`;
+
+const OPEN_STEP = 'Send or cancel the open step first. What you wrote in it is kept.';
+/** A step typed INSIDE Details holds Details open (its box is the only place the words are); a step typed on the page does not. */
+export const detailsSaid = (words: Pick<StepWords, 'get'>, other: readonly TransitionAction[], open: string): string | null =>
+  other.some((a) => open === stepKey(a.transitionId) && words.get(`foot:${open}`).trim() !== '') ? OPEN_STEP : null;
+/** The refusal said inside Details: what to do depends on where the typed step is. */
+export const detailsRefusal = (words: Pick<StepWords, 'get' | 'openTyped'>, other: readonly TransitionAction[], open: string): string =>
+  detailsSaid(words, other, open) ?? (words.openTyped() ? 'Close Details, then send or cancel the open step.' : 'Close Details, then open or delete the words left behind.');
 
 /** True when the step is taken through a box: it needs a reason, or the workflow asks for a slip guard. */
 export const needsReason = (a: TransitionAction): boolean => a.reason === 'required' || a.confirm !== undefined;

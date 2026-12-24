@@ -140,7 +140,7 @@ describe('G8: with words typed in the page, a step in Details says why it is ref
     await user.click(screen.getByRole('button', { name: /^Details/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Details' });
     await user.click(within(dialog).getByRole('button', { name: 'Reopen…' }));
-    expect(within(dialog).getByText(REFUSED)).toBeInTheDocument();
+    expect(within(dialog).getByText('Close Details, then send or cancel the open step.')).toBeInTheDocument();
   });
 });
 

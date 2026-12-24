@@ -13,7 +13,7 @@
  * changed meanwhile). The box fades like every dialog (Fluent's own, reduced motion honoured). Nothing is loaded here.
  */
 import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, makeStyles } from '@fluentui/react-components';
-import { useCallback, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { AppButton } from '../common/AppButton.tsx';
@@ -68,6 +68,13 @@ export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef,
   const styles = useStyles();
   const [open, setOpen] = useState(startOpen);
   const [held, setHeld] = useState<string | null>(null);
+  // The box is gone: the cursor goes back to its button. (The dialog's own "give focus back" is a second try; in a real browser it can have noted an element inside the box.)
+  const mine = useId();
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) document.querySelector<HTMLElement>(`[data-details-corner="${mine}"]`)?.focus();
+    wasOpen.current = open;
+  }, [open, mine]);
   const tryClose = (): void => {
     const why = guard?.() ?? null;
     setHeld(why);
@@ -90,6 +97,7 @@ export function AppDetailsCorner({ children, hint, label = 'Details', buttonRef,
         {...(buttonRef === undefined ? {} : { ref: buttonRef as never })}
         variant={quiet ? 'ghost' : 'secondary'}
         aria-haspopup="dialog"
+        data-details-corner={mine}
         onClick={() => {
           setHeld(null);
           setOpen(true);

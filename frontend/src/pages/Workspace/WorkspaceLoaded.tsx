@@ -34,7 +34,7 @@ import { useTypes } from '../../hooks/queries/useTypes.ts';
 import { useBackToList } from '../../hooks/useBackToList.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
-import { AppStepFoot, stepKey } from './AppStepFoot.tsx';
+import { AppStepFoot, detailsRefusal, detailsSaid, stepKey } from './AppStepFoot.tsx';
 import { OtherActions } from './OtherActions.tsx';
 import { StaffHistory } from './StaffHistory.tsx';
 import { WorkPane } from './WorkPane.tsx';
@@ -155,13 +155,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                 }
                 badge={
                   <span className={styles.push}>
-                    <AppDetailsCorner
-                      buttonRef={detailsRef}
-                      quiet
-                      mark={similarWorthALook}
-                      startOpen={startInDetails}
-                      guard={() => (words.openTyped() ? 'Send or cancel the open step first. What you wrote in it is kept.' : null)}
-                    >
+                    <AppDetailsCorner buttonRef={detailsRef} quiet mark={similarWorthALook} startOpen={startInDetails} guard={() => detailsSaid(words, step.other, d.footKey)}>
                       {({ close }) => (
                         <>
                           {retrievalApplies(definition) ? <AppSimilarRequests submissionId={id} compact /> : null}
@@ -180,7 +174,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                             }}
                             onError={d.stepFailed}
                             mayStart={d.mayStartOther}
-                            refused={d.refused}
+                            refused={d.refused ? detailsRefusal(words, step.other, d.footKey) : undefined}
                             onReload={d.reload}
                             describeError={d.describeError}
                             onMove={me.data && isAdmin(me.data.roles) ? () => close(() => setMoveOpen(true)) : undefined}
