@@ -110,7 +110,7 @@ function stepDue(item: WorkItem): { label: string; path: RegExp; lands: (page: P
     case 'chooseBody':
       return { label: 'Send to governance', path: new RegExp(`${base}/workspace$`), lands: (p) => expect(p.getByRole('link', { name: /Send to governance/ }).or(p.getByRole('button', { name: /Send to governance/ })).first()).toBeVisible() };
     case 'chooseReviewers':
-      return { label: 'Decide where', path: new RegExp(`${base}/workspace$`), lands: (p) => expect(p.getByRole('heading', { name: 'Routing' }).and(p.locator('h2'))).toBeVisible().then(() => expect(p.getByRole('button', { name: /Add IT domains/ })).toBeVisible()) };
+      return { label: 'Decide where', path: new RegExp(`${base}/workspace$`), lands: (p) => expect(p.getByRole('heading', { name: 'Who should review it?' }).first()).toBeVisible().then(() => expect(p.getByRole('button', { name: /^Security$/ })).toBeVisible()) };
     case 'waitingGovernance':
       return { label: 'Record the decision', path: new RegExp(`${base}/governance(#.*)?$`), lands: (p) => expect(p.getByRole('heading', { name: 'Record the decision' })).toBeVisible() };
     default:
@@ -206,7 +206,7 @@ test.describe('work queue: reading it', () => {
       await own.getByRole('heading', { level: 1 }).first().waitFor();
       const ownText = squash(await own.locator('main').innerText());
       expect(ownText, `${item.reference}: its page has the same number and title`).toContain(`${item.reference} ${item.title}`);
-      expect(ownText, `${item.reference}: its page says who asked`).toContain(`Submitted by ${item.submitterName}`);
+      expect(ownText, `${item.reference}: its page says who asked`).toContain(`· ${item.submitterName}`);
       const diffs: string[] = [];
       if (item.domains?.length) {
         await own.goto(`/submissions/${item.id}/governance`);
@@ -606,12 +606,9 @@ test.describe('work queue: what changes while it is open', () => {
     const c0 = await pageCounts(page);
     await rowOf(page, item.reference).first().click();
     await expect(page).toHaveURL(new RegExp(`/submissions/${item.id}/workspace$`));
-    await page.getByRole('link', { name: /Send to governance/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/submissions/${item.id}/governance(#.*)?$`));
     await page.getByRole('radio', { name: 'EAC' }).check();
     await page.getByRole('button', { name: 'Send to governance' }).click();
     await expect(page.getByText(/With governance/).first()).toBeVisible({ timeout: 10_000 });
-    await page.getByRole('link', { name: /^‹ Request/ }).click();
     await page.getByRole('link', { name: /‹ Work queue/ }).click();
     await rows(page).first().waitFor();
     // for two seconds after the return, nothing about a change or a new one is said
@@ -818,11 +815,9 @@ test.describe('motion with motion allowed: both pages', () => {
 
     await rowOf(page, item.reference).first().click();
     await expect(page).toHaveURL(new RegExp(`/submissions/${item.id}/workspace$`));
-    await page.getByRole('link', { name: /Send to governance/ }).click();
     await page.getByRole('radio', { name: 'EAC' }).check();
     await page.getByRole('button', { name: 'Send to governance' }).click();
     await expect(page.getByText(/With governance/).first()).toBeVisible({ timeout: 10_000 });
-    await page.getByRole('link', { name: /^‹ Request/ }).click();
     await page.waitForTimeout(500);
     // from here the list is read: forget what ran until now and watch the way back
     await watchAnimations(page);
@@ -886,11 +881,9 @@ test.describe('motion with motion allowed: both pages', () => {
     const item = (await workList()).items.find((i) => i.why.kind === 'chooseBody')!;
     await openQueue(page, 'bea-lin', SIZES.laptop);
     await rowOf(page, item.reference).first().click();
-    await page.getByRole('link', { name: /Send to governance/ }).click();
     await page.getByRole('radio', { name: 'EAC' }).check();
     await page.getByRole('button', { name: 'Send to governance' }).click();
     await expect(page.getByText(/With governance/).first()).toBeVisible({ timeout: 10_000 });
-    await page.getByRole('link', { name: /^‹ Request/ }).click();
     await page.waitForTimeout(500);
     const before = (await workList()).items.filter((i) => i.assignedToMe).map((i) => i.reference);
     await page.getByRole('link', { name: /‹ Work queue/ }).click();
@@ -998,12 +991,10 @@ test.describe('motion asked for less: nothing runs', () => {
     await page.locator('[data-pane-footer]').getByRole('button', { name: 'Undo' }).click();
     await after('undone');
     await rowOf(page, item.reference).first().click();
-    await page.getByRole('link', { name: /Send to governance/ }).click();
     await page.getByRole('radio', { name: 'EAC' }).check();
     await page.getByRole('button', { name: 'Send to governance' }).click();
     await expect(page.getByText(/With governance/).first()).toBeVisible({ timeout: 10_000 });
     await after('sent to governance');
-    await page.getByRole('link', { name: /^‹ Request/ }).click();
     await after('back to the request');
     await page.getByRole('link', { name: /‹ Work queue/ }).click();
     await rows(page).first().waitFor();
@@ -1672,11 +1663,9 @@ test.describe('the strong button and the request behind it', () => {
     const item = (await workList()).items.find((i) => i.why.kind === 'chooseBody')!;
     await openQueue(page, 'bea-lin', SIZES.laptop);
     await rowOf(page, item.reference).first().click();
-    await page.getByRole('link', { name: /Send to governance/ }).click();
     await page.getByRole('radio', { name: 'EAC' }).check();
     await page.getByRole('button', { name: 'Send to governance' }).click();
     await expect(page.getByText(/With governance/).first()).toBeVisible({ timeout: 10_000 });
-    await page.getByRole('link', { name: /^‹ Request/ }).click();
     await page.evaluate(() => {
       const w = window as unknown as { __v2: string[] };
       w.__v2 = [];

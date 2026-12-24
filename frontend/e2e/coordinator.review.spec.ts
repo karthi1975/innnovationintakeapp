@@ -172,3 +172,24 @@ test.describe('QA-wave2 faults seen in the browser', () => {
     expect(disqOpenable, 'another step cannot be opened while it is sent').toBe(false);
   });
 });
+
+// ══ the decision of a decided request stands in one line ═══════════════════════════════════════════════════════════════════════════
+test.describe('a decided request', () => {
+  test.beforeAll(freshServer);
+
+  test('the decision stands in one line, from what the server holds, at the top of the work pane', async ({ page }) => {
+    const mine = await api<{ items: { id: string; reference?: string }[] }>('/api/submissions', 'sam-ortiz');
+    const id = mine.items.find((i) => i.reference === 'ITR-2026-0004')!.id;
+    const answers = (await api<{ submission: { answers: Record<string, string> } }>(`/api/submissions/${id}`, 'bea-lin')).submission.answers;
+    const word = (v: string): string => v.charAt(0).toUpperCase() + v.slice(1);
+    const want = `Decision: ${word(answers['gov.decision']!)}, by ${answers['gov.body']!.toUpperCase()}.`;
+    await open(page, id);
+    const line = workPane(page).getByText(want, { exact: true });
+    await expect(line, `the line "${want}" is on the page`).toHaveCount(1);
+    const r = await rectOf(line);
+    const pane = await rectOf(workPane(page));
+    note('decided', 'the line, its box, the pane top', { want, top: Math.round(r.top), height: Math.round(r.bottom - r.top), paneTop: Math.round(pane.top) });
+    expect(r.bottom - r.top, 'one line high').toBeLessThan(34);
+    expect(r.top - pane.top, 'at the top of the pane').toBeLessThan(60);
+  });
+});

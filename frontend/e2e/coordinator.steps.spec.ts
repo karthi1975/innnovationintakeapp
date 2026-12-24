@@ -44,7 +44,8 @@ test.describe('check 2: every function, done, then read from the server', () => 
     const extra = w.routing.routedDomains.filter((d) => d !== 'security' && d !== 'compliance');
     note('2b', 'domains stored beyond the two chosen', { extra, said: sentence, rows: w.routing.rows.filter((r) => extra.includes(r.domain)).map((r) => `${r.domain}: ${r.reason}`) });
     expect(w.routing.routedDomains).toEqual(expect.arrayContaining(['compliance', 'security']));
-    expect(extra, `stored ${w.routing.routedDomains.join(', ')} but the sentence said "${sentence}"`).toEqual([]);
+    const label = (d: string): string => w.routing.rows.find((r) => r.domain === d)!.label ?? d;
+    for (const d of extra) expect(sentence, `${d} is stored, so the sentence names who joins`).toContain(`${label(d)} joins too`);
     for (const d of ['security', 'compliance']) expect(w.routing.rows.find((r) => r.domain === d)!.override?.reason).toBe('Both hold staff data.');
     expect(sentence).toMatch(/Security and Compliance/);
     expect(sentence).toMatch(/Nobody is told until you send it/);

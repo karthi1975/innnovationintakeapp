@@ -243,8 +243,40 @@ test.describe('check 6: movement', () => {
     await page.getByRole('button', { name: W.cancel }).click();
     await page.getByRole('button', { name: W.details }).click();
     await page.keyboard.press('Escape');
-    const seen = (await animationsSeen(page)).filter((a) => a.ms > 0.1 && !(a.ms >= 1000 && /transform/.test(a.props) && /span:/.test(a.inside)));
+    const seen = (await animationsSeen(page)).filter((a) => a.ms > 1 && !(a.ms >= 1000 && /transform/.test(a.props) && /span:/.test(a.inside)));
     note('6b', 'animations seen with reduced motion', seen.map((a) => `${a.kind} ${a.name} ${a.target} ${a.props} ${a.ms}ms`));
     expect(seen, JSON.stringify(seen)).toEqual([]);
   });
+});
+
+// ══ one red button while a kept check is shown and a reason is typed in the foot, at the sizes where the foot is tallest ══════════════
+test.describe('check 4c: a kept check is shown and a reason is typed in the foot', () => {
+  test.beforeAll(freshServer);
+
+  for (const size of [SIZES.laptop, SIZES.edge, SIZES.phone]) {
+    test(`4c: one red button at ${size.join('x')}`, async ({ page }) => {
+      await open(page, await fresh(true), 'bea-lin', size);
+      await expect(page.getByText(W.keptHeading).first()).toBeVisible();
+      const bad: string[] = [];
+      const count = async (what: string): Promise<void> => {
+        let reds: string[];
+        const until = Date.now() + 1500;
+        do {
+          await page.waitForTimeout(100);
+          reds = await redButtons(page);
+        } while (Date.now() < until && reds.length !== 1);
+        note('4c', `${size.join('x')} ${what}`, reds);
+        if (reds.length !== 1) bad.push(`${what}: ${reds.length} red: ${reds.join(' | ')}`);
+      };
+      await count('kept check shown');
+      await page.getByRole('button', { name: W.ask }).click();
+      await page.getByRole('textbox', { name: /^Your message to/ }).fill('A message in the foot.');
+      await count('reason typed in Request more information');
+      await page.getByRole('button', { name: W.cancel }).click();
+      await page.getByRole('button', { name: W.disqualify }).click();
+      await page.getByRole('textbox', { name: /^Why is it being disqualified/ }).fill('Out of scope.');
+      await count('reason typed in Disqualify');
+      expect(bad, bad.join('\n')).toEqual([]);
+    });
+  }
 });

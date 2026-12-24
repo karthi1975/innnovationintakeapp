@@ -78,7 +78,7 @@ export interface Ws {
   version: number;
   stage: string;
   undo?: { available: boolean };
-  routing: { routedDomains: string[]; rows: { domain: string; routed: boolean; reason: string; override?: { reason: string } }[] };
+  routing: { routedDomains: string[]; rows: { domain: string; label?: string; routed: boolean; reason: string; override?: { reason: string } }[] };
   misrouteFlags: { id: string; domain: string; status?: string; state?: string }[];
 }
 export const ws = async (id: string, as: Who = 'bea-lin'): Promise<Ws> => {
