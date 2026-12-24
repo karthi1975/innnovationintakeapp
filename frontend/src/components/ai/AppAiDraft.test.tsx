@@ -1,0 +1,94 @@
+/**
+ * The one look for unchecked AI text (ARCH-evidence-desk ADR-E2, task T5). Dotted edge = AI wrote it and nobody has checked it.
+ * Solid edge = a person kept it. The requester's words always come before the AI's reading. No sparkle icon.
+ */
+import { screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
+import { axe } from 'vitest-axe';
+import { rulesFor } from '../../test/cssOf.ts';
+import { renderWithProviders } from '../../test/renderWithProviders.tsx';
+import { ai, surface } from '../../theme/semantic.ts';
+import { AppAiDraft } from './AppAiDraft.tsx';
+
+const hex = (h: string): string => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
+const plain = (el: Element): string => rulesFor(el).filter((r) => /^\.[\w-]+$/.test(r.selector)).map((r) => r.css).join(';').toLowerCase();
+
+const base = {
+  name: 'Data privacy',
+  from: 'From this request, for “What data is used?”:',
+  quote: '“Patient names and dates of birth.”',
+  reading: 'The reading: this touches identifiable patient data.',
+  actions: <button type="button">Use</button>,
+};
+const draft = (extra: { state?: 'kept'; keptWords?: string; evidence?: ReactNode } = {}) =>
+  renderWithProviders(extra.state === 'kept' ? <AppAiDraft {...base} state="kept" keptWords={extra.keptWords ?? ''} /> : <AppAiDraft {...base} state="draft" {...(extra.evidence ? { evidence: extra.evidence } : {})} />);
+
+describe('AppAiDraft: draft', () => {
+  it('has a 2 px dotted edge, the pale AI surface and the words "AI draft, not checked"', () => {
+    draft();
+    const group = screen.getByRole('group', { name: 'AI draft for: Data privacy' });
+    const css = plain(group);
+    expect(css).toMatch(/border-top-style:\s*dotted/);
+    expect(css).toMatch(/border-top-width:\s*var\(--strokewidththick\)|border-top-width:\s*2px/);
+    expect(css).toContain(hex(ai.edge));
+    expect(css).toContain(hex(ai.surface));
+    expect(within(group).getByText('AI draft, not checked')).toBeInTheDocument();
+  });
+
+  it('reads in this order: state, source line, the requester\'s quote, then the AI\'s reading, then the buttons', () => {
+    draft();
+    const group = screen.getByRole('group');
+    const order = ['AI draft, not checked', 'From this request', 'Patient names and dates of birth.', 'this touches identifiable patient data', 'Use'];
+    const at = order.map((t) => (group.textContent ?? '').indexOf(t));
+    expect(at.every((n) => n >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it('puts the evidence (the show button and the opened words) between the quote and the reading', () => {
+    draft({ evidence: <button type="button">Show in the request</button> });
+    const text = screen.getByRole('group').textContent ?? '';
+    expect(text.indexOf('Patient names')).toBeLessThan(text.indexOf('Show in the request'));
+    expect(text.indexOf('Show in the request')).toBeLessThan(text.indexOf('The reading:'));
+  });
+
+  it('has no sparkle or other icon of its own', () => {
+    draft();
+    expect(screen.getByRole('group').querySelector('svg')).toBeNull();
+  });
+
+  it('passes axe', async () => {
+    const { container } = draft();
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+});
+
+describe('AppAiDraft: kept', () => {
+  it('has a solid edge on a white card, and says what the caller gives instead of "AI draft, not checked"', () => {
+    draft({ state: 'kept', keptWords: 'Added to your sign-off note' });
+    const group = screen.getByRole('group', { name: 'AI draft for: Data privacy' });
+    const css = plain(group);
+    expect(css).toMatch(/border-top-style:\s*solid/);
+    expect(css).not.toMatch(/dotted/);
+    expect(css).toContain(hex(surface.card));
+    expect(within(group).getByText('Added to your sign-off note')).toBeInTheDocument();
+    expect(screen.queryByText('AI draft, not checked')).toBeNull();
+  });
+
+  it('keeps the quote before the reading', () => {
+    draft({ state: 'kept', keptWords: 'Added to your sign-off note' });
+    const text = screen.getByRole('group').textContent ?? '';
+    expect(text.indexOf('Patient names')).toBeLessThan(text.indexOf('The reading:'));
+  });
+
+  it('a kept draft without words from the caller is a mistake the compiler catches', () => {
+    // @ts-expect-error kept needs keptWords
+    const props: Parameters<typeof AppAiDraft>[0] = { state: 'kept', name: 'x', quote: 'q', reading: 'r' };
+    expect(props.state).toBe('kept');
+  });
+
+  it('passes axe', async () => {
+    const { container } = draft({ state: 'kept', keptWords: 'Added to your sign-off note' });
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+});
