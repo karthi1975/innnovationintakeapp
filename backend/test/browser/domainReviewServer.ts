@@ -20,6 +20,16 @@ import { toWorkflowSubmission } from '../../src/usecases/submissions/workflowSub
 import { applyAiRoutingAdds, SYSTEM_AI_ACTOR } from '../../src/usecases/workspace/aiRoutingAdds.ts';
 import { MemoryItemTable } from '../fakes/memoryItemTable.ts';
 
+
+/** The driver's clock for the control port: real time, never going back. A stepped clock runs ahead of real time (+1 s per event), so a step taken in the page would be stamped before the request's own events and "a later event exists" would refuse Undo. */
+class NowClock extends SteppedClock {
+  private last = 0;
+  override now(): string {
+    this.last = Math.max(Date.now(), this.last + 1);
+    return new Date(this.last).toISOString();
+  }
+}
+
 export const DOMAIN_REVIEW_API_PORT = 3103;
 export const DOMAIN_REVIEW_CONTROL_PORT = 3104;
 
@@ -80,7 +90,7 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
   await runSeed(rt.deps, undefined, { profile: 'frontDoor', itrBrief: true });
 
   // A request of Jamie's that routes Data, Applications and Project Management, with a 300-character problem; the AI then adds Security on that quote.
-  const driver = new ExampleDriver({ deps: rt.deps, clock: new SteppedClock(new Date().toISOString()), personas: PERSONAS });
+  const driver = new ExampleDriver({ deps: rt.deps, clock: new NowClock(), personas: PERSONAS });
   const id = await driver.draft('jamie-doe', {
     ...partA({ title: 'East wing lift signs', narrative: 'Signs that say which lift goes where.', sponsor: 'riley-chen', problem: LONG_PROBLEM, beneficiaries: 'Visitors and unit staff.', outcome: 'Visitors find their unit alone.', success: 'Fewer visitors ask staff the way.', neededBy: 'Within three months' }),
     'route.existingService': 'yes',
@@ -124,15 +134,15 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
   if (!res.ok) throw new Error(`adding Innovation answered ${res.status}: ${await res.text()}`);
 
   // More requests for the queue checks (frontend/e2e/queues.spec.ts): new ones sent by a requester, so they arrive in triage and need the coordinator.
-  // `/new?n=2` makes 2 and answers their ids; `/bulk?n=200` makes that many at once. Titles are made-up words with a number.
+  // `/new?n=2` makes 2 and answers their ids; `/bulk?n=200` makes that many at once. `/new?kept=1` writes text that disagrees with the answers, so the requester keeps a check for the coordinator. Titles are made-up words with a number.
   let made = 0;
-  const makeRequests = async (n: number): Promise<string[]> => {
+  const makeRequests = async (n: number, kept = false): Promise<string[]> => {
     const ids: string[] = [];
     for (let i = 0; i < n; i += 1) {
       made += 1;
       const title = `Sample request ${String(made).padStart(3, '0')} for the queue`;
       const rid = await driver.draft('jamie-doe', {
-        ...partA({ title, narrative: 'A made-up request for the queue checks.', sponsor: 'riley-chen', problem: 'Nurses walk long distances to fetch things.', beneficiaries: 'Unit staff.', outcome: 'Less walking.', success: 'Fewer steps.', neededBy: 'Within three months' }),
+        ...partA({ title, narrative: kept ? 'A made-up request. It will keep patient data and employee data in a new table, under new terms of use.' : 'A made-up request for the queue checks.', sponsor: 'riley-chen', problem: 'Nurses walk long distances to fetch things.', beneficiaries: 'Unit staff.', outcome: 'Less walking.', success: 'Fewer steps.', neededBy: 'Within three months' }),
         'route.existingService': 'yes',
         'route.agreement': 'no',
         'route.newDesign': 'no',
@@ -155,7 +165,7 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
     if (url.pathname === '/mode' && (m === 'brief' || m === 'answer' || m === 'both' || m === 'fail')) state.mode = m;
     if (url.pathname === '/new' || url.pathname === '/bulk') {
       const n = Math.min(300, Math.max(1, Number(url.searchParams.get('n') ?? '1')));
-      void makeRequests(n).then(
+      void makeRequests(n, url.searchParams.get('kept') === '1').then(
         (ids) => {
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify(ids));
