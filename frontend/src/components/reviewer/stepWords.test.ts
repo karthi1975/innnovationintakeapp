@@ -71,4 +71,45 @@ describe('StepWords: the one place the words of every open step live', () => {
     w.markReload();
     expect(w.resume()).toBeUndefined();
   });
+
+  it('held() lists keys with words whose step is not open, and tells the listeners when it changes', () => {
+    const w = new StepWords();
+    let told = 0;
+    w.subscribe(() => told++);
+    expect(w.held()).toEqual([]);
+    w.setOpen('add:data', true);
+    w.set('add:data', 'For Data.');
+    expect(w.held()).toEqual([]);
+    w.setOpen('add:data', false);
+    expect(w.held()).toEqual(['add:data']);
+    const same = w.held();
+    w.set('other', '   ');
+    expect(w.held()).toBe(same); // the same list while nothing changed: safe for useSyncExternalStore
+    w.setOpen('add:data', true);
+    expect(w.held()).toEqual([]);
+    expect(told).toBeGreaterThan(2);
+  });
+
+  it('openTyped() is true only when an OPEN step has words', () => {
+    const w = new StepWords();
+    w.set('a', 'left behind');
+    expect(w.hasTyped()).toBe(true);
+    expect(w.openTyped()).toBe(false);
+    w.setOpen('b', true);
+    expect(w.openTyped()).toBe(false);
+    w.set('b', 'here');
+    expect(w.openTyped()).toBe(true);
+  });
+
+  it("showToCopy() moves one key's words to the copy box and deletes them", () => {
+    const w = new StepWords();
+    w.set('a', 'Words A');
+    w.set('b', 'Words B');
+    w.showToCopy('a');
+    expect(w.toCopy()).toBe('Words A');
+    expect(w.get('a')).toBe('');
+    w.showToCopy('b');
+    expect(w.toCopy()).toBe('Words A\n\nWords B');
+    expect(w.held()).toEqual([]);
+  });
 });

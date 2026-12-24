@@ -4,19 +4,34 @@
  * reload (to copy). Each is announced as it appears.
  */
 import { Textarea, makeStyles } from '@fluentui/react-components';
-import { useLayoutEffect, useRef } from 'react';
+import type { WorkspaceView } from '@intake/shared/api/workspace';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
+import { useStepWords } from '../../components/reviewer/index.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
+import { HeldWords, useHeldKeys } from './HeldWords.tsx';
 import type { useCoordinatorDesk } from './useCoordinatorDesk.ts';
+import type { DeskStep } from './useDeskStep.ts';
 
 const useStyles = makeStyles({
   box: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0, paddingBottom: density.gap.field },
   muted: { ...textStyle.body, margin: 0, color: text.muted },
 });
 
-export function FootNotice({ d }: { d: ReturnType<typeof useCoordinatorDesk> }) {
+const OPEN_STEP = 'Send or cancel the open step first. What you wrote in it is kept.';
+const HELD_LINES = 'Open or delete the words above first. Nothing was sent.';
+
+export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordinatorDesk>; view: WorkspaceView; step: DeskStep }) {
   const styles = useStyles();
+  const words = useStepWords();
+  // The refusal names what holds it back: an open step with words, or else the words left behind (the line above it).
+  const inOpen = useSyncExternalStore(
+    words?.subscribe ?? ((): (() => void) => () => undefined),
+    () => words?.openTyped() ?? false,
+    () => false,
+  );
+  const held = useHeldKeys().length > 0;
   const box = useRef<HTMLDivElement>(null);
   // Each time the page says "send or cancel the open step first" it is brought into view (at 390 wide the foot's notice can be below the screen).
   useLayoutEffect(() => {
@@ -24,12 +39,13 @@ export function FootNotice({ d }: { d: ReturnType<typeof useCoordinatorDesk> }) 
   }, [d.refusedSeq]);
   const changed = d.problem?.kind === 'changed';
   const failed = d.problem?.kind === 'error' ? d.problem : null;
-  if (!d.refused && !changed && !failed && d.orphan === null) return null;
+  if (!d.refused && !changed && !failed && d.orphan === null && !held) return null;
   return (
     <div ref={box} className={styles.box} data-foot-notice="">
+      <HeldWords d={d} view={view} step={step} />
       {d.refused ? (
         <p className={styles.muted} role="status">
-          Send or cancel the open step first. What you wrote in it is kept.
+          {inOpen ? OPEN_STEP : HELD_LINES}
         </p>
       ) : null}
       {changed ? (

@@ -305,6 +305,13 @@ export class FakeWorkspaceApi {
     Object.assign(r.answers, answers);
     r.version += 1;
   }
+  /** Someone else routes a domain: it can no longer be chosen in an add. The version moves on. */
+  externalRoute(id: string, domain: string): void {
+    const r = this.must(id);
+    const row = r.rows.find((x) => x.domain === domain);
+    if (row) row.routed = true;
+    r.version += 1;
+  }
   patches(): FakeCall[] {
     return this.calls.filter((c) => c.method === 'PATCH');
   }

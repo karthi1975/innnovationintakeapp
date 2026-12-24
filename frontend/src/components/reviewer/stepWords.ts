@@ -15,6 +15,7 @@ export class StepWords<Place = unknown> {
   private words = new Map<string, string>();
   private open = new Set<string>();
   private pending: string[] = [];
+  private left: readonly string[] = [];
   private listeners = new Set<() => void>();
 
   subscribe = (l: () => void): (() => void) => {
@@ -26,7 +27,22 @@ export class StepWords<Place = unknown> {
     this.where = place;
   }
   private tell(): void {
+    const next = [...this.words].filter(([k, t]) => t.trim() !== '' && !this.open.has(k)).map(([k]) => k);
+    if (next.join('\n') !== this.left.join('\n')) this.left = next;
     this.listeners.forEach((l) => l());
+  }
+  /** Keys with words whose step is not open (left behind). The same array while nothing changed. */
+  held = (): readonly string[] => this.left;
+  /** An OPEN step has words in it (words left behind do not count). */
+  openTyped(): boolean {
+    return [...this.open].some((k) => this.get(k).trim() !== '');
+  }
+  /** The words under one key are shown to be copied, and deleted. */
+  showToCopy(key: string): void {
+    const text = this.get(key);
+    this.words.delete(key);
+    this.copy = [this.copy, text].filter((t) => t !== null && t !== '').join('\n\n');
+    this.tell();
   }
   get(key: string): string {
     return this.words.get(key) ?? '';

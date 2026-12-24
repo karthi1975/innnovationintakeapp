@@ -160,7 +160,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                       quiet
                       mark={similarWorthALook}
                       startOpen={startInDetails}
-                      guard={() => (d.reasonTyped() ? 'Send or cancel the open step first. What you wrote in it is kept.' : null)}
+                      guard={() => (words.openTyped() ? 'Send or cancel the open step first. What you wrote in it is kept.' : null)}
                     >
                       {({ close }) => (
                         <>
@@ -248,7 +248,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
               }
               signOff={
                 <>
-                  <FootNotice d={d} />
+                  <FootNotice d={d} view={view} step={step} />
                   <AppStepFoot
                     submitterName={record.submitter.name}
                     step={step}

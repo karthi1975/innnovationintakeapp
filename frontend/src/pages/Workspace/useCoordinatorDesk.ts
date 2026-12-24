@@ -38,7 +38,6 @@ export interface DeskInput {
 
 export function useCoordinatorDesk({ submission, view, definition, onStep, onReload, words }: DeskInput) {
   const qc = useQueryClient();
-  // "Is a step open with words in it?" is one question, asked of the store.
   const reasonTyped = (): boolean => words.hasTyped();
   const me = useMe();
   const record = submission.submission;
@@ -104,7 +103,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
 
   // ── the one open step ──
   const openStep = (next: OpenStep): void => {
-    if (next.kind !== 'none' && open.kind !== 'none' && !sameStep(open, next) && reasonTyped()) {
+    if (next.kind !== 'none' && open.kind !== 'none' && !sameStep(open, next) && words.openTyped()) {
       setRefused((n) => n + 1);
       return;
     }
@@ -257,6 +256,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
       setOpenValue(NONE);
     },
     mayStartOther,
+    refuse: () => setRefused((n) => n + 1),
     describeError,
     run,
     settled,

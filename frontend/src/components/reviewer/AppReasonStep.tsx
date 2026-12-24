@@ -179,7 +179,7 @@ export function AppReasonStep({
         {extra}
         <Field label={label} required={!reasonOptional}>
           <Textarea
-            textarea={{ ref: box }}
+            textarea={{ ref: box, ...(keepKey === undefined ? {} : { 'data-step-key': keepKey }) }}
             value={reason}
             rows={2}
             resize="vertical"

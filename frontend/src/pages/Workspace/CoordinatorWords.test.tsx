@@ -209,7 +209,9 @@ describe('another domain or another way is another step (round 5, point 1)', () 
     await user.click(screen.getByRole('button', { name: 'Data' }));
     expect(screen.getByRole('textbox', { name: /Why should Innovation review it/ })).toHaveValue('');
     await user.click(screen.getByRole('button', { name: /^Send to/ }));
-    expect(await screen.findByText(REFUSED)).toBeInTheDocument();
+    // no step holds it now: the sentence points to the line of the words left behind (QA round 6)
+    expect(await screen.findByText('Open or delete the words above first. Nothing was sent.')).toBeInTheDocument();
+    expect(screen.getByText('Your reason for adding Data is not sent.')).toBeInTheDocument();
     expect(writes(/transitions/)).toHaveLength(0);
   });
 });
