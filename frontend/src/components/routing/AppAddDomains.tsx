@@ -10,7 +10,7 @@
  */
 import type { RoutingDomainRow } from '@intake/shared/api/workspace';
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, media, textStyle } from '../../theme/density.ts';
 import { brand } from '../../theme/colors.ts';
 import { action, surface, text } from '../../theme/semantic.ts';
 import { border, radius } from '../common/styles.ts';
@@ -46,7 +46,7 @@ export interface AppAddDomainsProps {
 
 const useStyles = makeStyles({
   line: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0 },
-  lead: { ...textStyle.small, color: text.muted, margin: 0 },
+  lead: { ...textStyle.body, color: text.muted, margin: 0 },
   toggles: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
   why: { ...textStyle.small, color: text.muted, margin: 0 },
   // A domain that can be added: a plus. Chosen: a tick, a solid edge and a bolder name, so colour is never the only sign.
@@ -66,7 +66,15 @@ const useStyles = makeStyles({
     ':hover': { backgroundColor: surface.page, color: action.quietHover },
     ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
   },
-  chosen: { ...border(text.primary, tokens.strokeWidthThin), backgroundColor: surface.page, color: text.primary, fontWeight: tokens.fontWeightSemibold },
+  chosen: { backgroundColor: '#E8F0F1', color: text.primary, fontWeight: tokens.fontWeightSemibold },
+  title: { ...textStyle.heading, margin: 0 },
+  // Nothing is needed yet: every domain to choose from, three to a row (two on a narrow screen).
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    maxWidth: density.width.measure,
+    [media.wide]: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' },
+  },
 });
 
 function Mark({ chosen }: { chosen: boolean }) {
@@ -91,7 +99,13 @@ export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, on
   };
   return (
     <div className={styles.line}>
-      <div role="group" aria-label="Add an IT domain" className={styles.toggles}>
+      {needed ? null : (
+        <>
+          <h2 className={styles.title}>Who should review it?</h2>
+          <p className={styles.lead}>The answers need no IT domain. Add one, ask for more, or end it here.</p>
+        </>
+      )}
+      <div role="group" aria-label="Add an IT domain" className={mergeClasses(styles.toggles, !needed && styles.grid)}>
         {needed ? <p className={styles.lead}>Not needed. Add one:</p> : null}
         {not.map((r) => (
           <button
@@ -111,7 +125,7 @@ export function AppAddDomains({ rows, canAdd, reviewing, requesterName, step, on
       ))}
       <AppReasonStep
         open={chosen.length > 0}
-        label={names.length === 1 ? `Why should ${names[0]} review it?` : 'Why should these IT domains review it?'}
+        label={names.length === 1 ? `Why should ${names[0]} review it?` : 'Why should they review it?'}
         sentence={addSentence(names, reviewing, requesterName)}
         button={names.length === 1 ? `Add ${names[0]}` : `Add ${names.length} IT domains`}
         unsavedName="reason"

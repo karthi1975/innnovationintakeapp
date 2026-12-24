@@ -10,7 +10,7 @@
  * - Every row is an `AppMovingRow`: the page moves rows only for the person's own step, with `useOwnAction`.
  * The part calls back to the page; it calls no server, and a failed callback keeps the typed reason.
  */
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { DomainState, RoutingDomainRow } from '@intake/shared/api/workspace';
 import type { DomainDeciders } from '@intake/shared/engine/routing/index';
 import { density, media, textStyle } from '../../theme/density.ts';
@@ -32,7 +32,6 @@ import { domainWord } from '../progress/stateWords.ts';
 import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
 import { AppAiAddedNote } from './AppAiAddedNote.tsx';
 
-/** The one value the page holds for "which step is open" (ADR-S6): two can never be open. */
 export type RoutingStep =
   | { kind: 'none' }
   | { kind: 'settle'; domains: readonly string[] }
@@ -68,7 +67,16 @@ export interface AppDomainRoutesProps extends ReasonPress {
 }
 
 const useStyles = makeStyles({
-  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
+  list: {
+    listStyleType: 'none',
+    margin: 0,
+    paddingTop: density.gap.field,
+    paddingRight: 0,
+    paddingBottom: 0,
+    paddingLeft: 0,
+    display: 'flex',
+    flexDirection: 'column',
+  },
   row: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0 },
   // One line where it fits: mark, name, state, then the reasons (and a quiet Remove at the end). Narrow: mark, then everything under the name.
   line: {
@@ -76,10 +84,14 @@ const useStyles = makeStyles({
     gridTemplateColumns: `${tokens.spacingHorizontalL} minmax(0, 1fr)`,
     columnGap: density.gap.inline,
     alignItems: 'center',
-    [media.wide]: { gridTemplateColumns: `${tokens.spacingHorizontalL} ${density.width.term} ${density.width.term} minmax(0, 1fr)` },
+    // About 34 px a row in every stage, so five domains read at one look.
+    [media.wide]: {
+      gridTemplateColumns: `${tokens.spacingHorizontalL} ${density.width.term} ${density.width.term} minmax(0, 1fr)`,
+      minHeight: `calc(${density.size.control} + ${tokens.strokeWidthThick})`,
+    },
   },
   mark: { display: 'flex', alignItems: 'center' },
-  name: { ...textStyle.labelDense, minWidth: 0 },
+  name: { ...textStyle.body, minWidth: 0 },
   state: { ...textStyle.small, color: text.muted, gridColumnStart: 2, [media.wide]: { gridColumnStart: 'auto' } },
   reasons: {
     ...textStyle.body,
@@ -94,6 +106,8 @@ const useStyles = makeStyles({
   },
   reason: { fontWeight: tokens.fontWeightRegular },
   end: { marginLeft: 'auto' },
+  quiet: { fontWeight: tokens.fontWeightRegular },
+  blocked: { paddingTop: density.gap.section },
   muted: { ...textStyle.small, color: text.muted, margin: 0 },
   actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight },
 });
@@ -130,10 +144,7 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
   };
   const shown = [...rows].filter((r) => r.routed !== false).sort((a, b) => rank(a) - rank(b));
   if (shown.length === 0) return null;
-  const done = (words: string): void => {
-    onStep(NO_STEP);
-    onDone?.(words);
-  };
+  const done = (words: string): void => (onStep(NO_STEP), onDone?.(words));
   return (
     <>
       <ul className={styles.list} aria-label="IT domains">
@@ -146,16 +157,16 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
           const server = sent ? states?.find((s) => s.domain === r.domain) : undefined;
           const state = server === undefined ? undefined : isFlagged ? { ...server, flagged: true as const } : server;
           const facts = staffFactsOf(r, decider, state, undefined);
-          const undecided = r.routed === null;
-          const word = undecided
-            ? r.mode === 'manual'
-              ? 'Needs your decision'
-              : `Cannot be decided yet.${r.missingFacts.length > 0 ? ` Waiting for: ${r.missingFacts.join('; ')}.` : ''}`
-            : isFlagged
-              ? 'Says it is not for them'
-              : state === undefined
-                ? 'Not sent yet'
-                : domainWord(state, { now });
+          const word =
+            r.routed === null
+              ? r.mode === 'manual'
+                ? 'Needs your decision'
+                : `Cannot be decided yet.${r.missingFacts.length > 0 ? ` Waiting for: ${r.missingFacts.join('; ')}.` : ''}`
+              : isFlagged
+                ? 'Says it is not for them'
+                : state === undefined
+                  ? 'Not sent yet'
+                  : domainWord(state, { now });
           const why = facts.why;
           const onReason = press.handler(r.domain);
           const mayAct = canChange && !isFlagged;
@@ -200,7 +211,7 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                       <AppButton
                         data-opener={`remove-${r.domain}`}
                         variant="ghost"
-                        className={styles.end}
+                        className={mergeClasses(styles.quiet, styles.end)}
                         aria-label={`Remove ${r.label}\u2026`}
                         onClick={() => open(`remove-${r.domain}`, { kind: 'decide', domain: r.domain, routed: false })}
                       >
@@ -211,7 +222,7 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
                       <AppButton
                         data-opener={`clear-${r.domain}`}
                         variant="ghost"
-                        className={r.mode === 'manual' || r.routed !== true ? styles.end : undefined}
+                        className={mergeClasses(styles.quiet, r.mode === 'manual' || r.routed !== true ? styles.end : undefined)}
                         aria-label={`Remove ${kind === 'manual' ? 'decision' : 'override'} for ${r.label}\u2026`}
                         onClick={() => open(`clear-${r.domain}`, { kind: 'clear', domain: r.domain })}
                       >
@@ -283,7 +294,7 @@ export function AppDomainRoutes(props: AppDomainRoutesProps) {
           );
         })}
       </ul>
-      {!canChange && blockedReason ? <p className={styles.muted}>{blockedReason}</p> : null}
+      {!canChange && blockedReason ? <p className={mergeClasses(styles.muted, styles.blocked)}>{blockedReason}</p> : null}
     </>
   );
 }

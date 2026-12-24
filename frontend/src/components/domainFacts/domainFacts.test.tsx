@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
+import { rulesFor } from '../../test/cssOf.ts';
 import { AppDomainName, type AppDomainNameProps, type DomainReasonRef, type RequesterDomainFacts, type StaffDomainFacts } from './index.ts';
 
 const NOW = new Date('2026-12-23T12:00:00Z');
@@ -247,6 +248,16 @@ describe('before the request is sent', () => {
     const box = await open(user);
     expect(box).toHaveTextContent('Not sent yet');
     expect(box.textContent).not.toMatch(/days|has it|Nobody/);
+  });
+});
+
+describe('the name is calm', () => {
+  it('is dark and regular, with a quiet underline: no teal, no bold', () => {
+    render(<AppDomainName facts={rule} now={NOW} />);
+    const css = rulesFor(name()).map((r) => r.css).join(';');
+    expect(css).not.toMatch(/font-weight:\s*var\(--fontWeightSemibold\)|font-weight:\s*600/);
+    expect(css).not.toContain('rgb(31, 74, 80)');
+    expect(css).toMatch(/text-decoration-line:\s*underline/);
   });
 });
 

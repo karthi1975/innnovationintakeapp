@@ -170,7 +170,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
           >{`Remove ${f.domainLabel}\u2026`}</AppButton>
           <AppButton
             data-opener="flag-keep"
-            variant="secondary"
+            variant="ghost"
             onClick={() => {
               opener.mark('flag-keep');
               onStep({ kind: 'flag', flagId: f.id, resolution: 'keep' });

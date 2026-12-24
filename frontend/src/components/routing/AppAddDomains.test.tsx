@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
+import { rulesFor } from '../../test/cssOf.ts';
 import { AppAddDomains, NO_STEP } from './index.ts';
 import { click, Host, legal, privacy, said, security, typeReason } from './routes.fixture.tsx';
 
@@ -83,5 +84,31 @@ describe('AppAddDomains', () => {
     add();
     const g = screen.getByRole('group', { name: 'Add an IT domain' });
     expect(within(g).getByText('Not needed. Add one:')).toBeInTheDocument();
+  });
+
+  it('asks "Why should they review it?" when there are several', async () => {
+    const u = userEvent.setup();
+    add();
+    await click(u, 'Legal');
+    await click(u, 'Privacy');
+    expect(screen.getByText('Why should they review it?')).toBeInTheDocument();
+  });
+
+  it('shows a chosen domain with a soft fill and a bolder name, and no dark border', async () => {
+    const u = userEvent.setup();
+    add();
+    await click(u, 'Legal');
+    const css = rulesFor(screen.getByRole('button', { name: 'Legal' })).map((r) => r.css).join(';');
+    expect(css).toContain('rgb(232, 240, 241)');
+    expect(css).toMatch(/font-weight:\s*(var\(--fontWeightSemibold\)|600)/);
+    expect(css).not.toContain('border-top-color: rgb(');
+  });
+
+  it('when no domain is needed, asks who should review it, with every domain to choose from', () => {
+    renderWithProviders(<Host>{(step, set) => <AppAddDomains rows={[legal, privacy]} canAdd reviewing={false} step={step} onStep={set} describeError={said} onAdd={async () => {}} />}</Host>);
+    expect(screen.getByRole('heading', { name: 'Who should review it?' })).toBeInTheDocument();
+    expect(screen.getByText('The answers need no IT domain. Add one, ask for more, or end it here.')).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Add an IT domain' })).getAllByRole('button')).toHaveLength(2);
+    expect(screen.queryByText('Not needed. Add one:')).toBeNull();
   });
 });

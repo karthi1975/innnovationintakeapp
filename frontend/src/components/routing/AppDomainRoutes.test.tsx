@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import type { RoutingDomainRow } from '@intake/shared/api/workspace';
+import { has, rulesFor } from '../../test/cssOf.ts';
 import { AppDomainRoutes } from './index.ts';
 import { NOW, click, deciders, Host, legal, noContrast, row, said, security, typeReason } from './routes.fixture.tsx';
 
@@ -20,7 +21,18 @@ describe('AppDomainRoutes', () => {
     confidence: 'strong' as const,
   };
   const aiRow = row('legal2', 'Contracts', { override: { routed: true, reason: 'Added automatically by AI.', by: 'AI assistant', source: 'ai', ai } });
-  const base = { deciders, canChange: true, reviewing: false, sent: false, flagged: new Set<string>(), requesterName: 'Sam Ortiz', now: NOW, describeError: said, onDecide: async () => {}, onClear: async () => {} };
+  const base = {
+    deciders,
+    canChange: true,
+    reviewing: false,
+    sent: false,
+    flagged: new Set<string>(),
+    requesterName: 'Sam Ortiz',
+    now: NOW,
+    describeError: said,
+    onDecide: async () => {},
+    onClear: async () => {},
+  };
   const routes = (rows: RoutingDomainRow[], over: Record<string, unknown> = {}) => {
     const p = { onDecide: vi.fn(async () => {}), onClear: vi.fn(async () => {}), onReason: vi.fn(), ...over };
     const r = renderWithProviders(<Host>{(step, set) => <AppDomainRoutes {...base} rows={rows} step={step} onStep={set} {...p} />}</Host>);
@@ -140,5 +152,12 @@ describe('AppDomainRoutes', () => {
     expect(screen.queryByRole('button', { name: 'Remove Security\u2026' })).toBeNull();
     await click(u, 'Cancel');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Security\u2026' })).toHaveFocus());
+  });
+
+  it('keeps "Remove\u2026" quiet and regular, and gives each row one even height', () => {
+    routes([security]);
+    expect(has(screen.getByRole('button', { name: 'Remove Security\u2026' }), 'font-weight', 'var\\(--fontWeightRegular\\)')).toBe(true);
+    const line = screen.getByRole('button', { name: /^Security/ }).closest('[data-row-line]')!;
+    expect(rulesFor(line).some((r) => /min-height/.test(r.css))).toBe(true);
   });
 });

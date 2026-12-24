@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppInlineButton } from '../common/AppInlineButton.tsx';
+import { brand } from '../../theme/colors.ts';
 import { border as edge, surface, text } from '../../theme/semantic.ts';
 import { AppDomainFacts, type AppDomainFactsProps, type DomainReasonRef } from './AppDomainFacts.tsx';
 
@@ -27,6 +28,28 @@ const useStyles = makeStyles({
     boxSizing: 'border-box',
     display: 'grid',
     rowGap: density.gap.field,
+  },
+  // The name leads: dark, regular, with a thin quiet underline. Teal is for the reasons beside it.
+  name: {
+    font: 'inherit',
+    color: text.primary,
+    backgroundColor: 'transparent',
+    cursor: 'pointer',
+    textAlign: 'start',
+    paddingTop: 0,
+    paddingRight: 0,
+    paddingBottom: 0,
+    paddingLeft: 0,
+    borderTopWidth: 0,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
+    borderLeftWidth: 0,
+    textDecorationLine: 'underline',
+    textDecorationThickness: tokens.strokeWidthThin,
+    textDecorationColor: tokens.colorNeutralStroke1,
+    textUnderlineOffset: tokens.strokeWidthThickest,
+    ':hover': { textDecorationColor: text.primary },
+    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
   },
   head: {
     display: 'flex',
@@ -84,9 +107,15 @@ export function AppDomainName({ facts, now, onReason }: AppDomainNameProps) {
         }}
       >
         <PopoverTrigger disableButtonEnhancement>
-          <AppInlineButton aria-haspopup="dialog" aria-expanded={open} aria-label={`${facts.label}: why, and ${facts.audience === 'staff' ? 'who has it' : 'where it stands'}`}>
+          <button
+            type="button"
+            className={styles.name}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-label={`${facts.label}: why, and ${facts.audience === 'staff' ? 'who has it' : 'where it stands'}`}
+          >
             {facts.label}
-          </AppInlineButton>
+          </button>
         </PopoverTrigger>
         <PopoverSurface className={styles.surface} aria-labelledby={titleId} aria-label={undefined}>
           <div className={styles.head}>

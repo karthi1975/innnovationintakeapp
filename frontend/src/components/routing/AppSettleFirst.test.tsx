@@ -175,4 +175,9 @@ describe('AppSettleFirst', () => {
     show({ checks: [check] }, { kind: 'decide', domain: 'security', routed: false });
     expect(screen.getByRole('button', { name: ASK })).toHaveAttribute('data-variant', 'secondary');
   });
+
+  it('keeps "Keep Security\u2026" quiet in the flag block', () => {
+    settle({ checks: [] });
+    expect(screen.getByRole('button', { name: 'Keep Security\u2026' })).toHaveAttribute('data-variant', 'ghost');
+  });
 });
