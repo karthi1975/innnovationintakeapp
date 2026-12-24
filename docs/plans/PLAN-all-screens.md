@@ -21,7 +21,7 @@
 |---|---|
 | S1 to S6, T1 | Done and committed |
 | S7 | Done and committed |
-| S8 | Built, last corrections |
+| S8 | Done and committed; it takes the shared list next |
 | M1 motion parts | Done and committed |
 | M2 motion on the review page | After T18b |
 | All others | Not started |
