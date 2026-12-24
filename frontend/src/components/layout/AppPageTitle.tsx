@@ -16,11 +16,10 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
+import { transition } from '../../theme/motion.ts';
 import { border as edge, surface, text as ink } from '../../theme/semantic.ts';
 import { AppLink } from '../common/AppLink.tsx';
-
-/** Fade time of the line that stays. TODO(M1): take it from `theme/motion.ts` once that exists. */
-const STAY_FADE_MS = 120;
+import { AppTravelTitle } from '../motion/travel.tsx';
 
 export interface AppPageTitleProps {
   /** The heading: at most 5 words for a page, a request's own title for a request. */
@@ -33,6 +32,13 @@ export interface AppPageTitleProps {
   badge?: ReactNode;
   /** The way back. */
   back?: { to: string; label: string } | undefined;
+  /**
+   * The request's id: the title text is then the title that travels between the list and this page (`AppTravelTitle`, always named here).
+   * Only the words travel; the number stays where it is. Needs `<MotionStyles />` high in the app.
+   */
+  travelId?: string | undefined;
+  /** Move focus to the heading when the page opens (a page reached by a press), without scrolling. It is never a tab stop. */
+  focus?: boolean | undefined;
   /** Wraps the title text for the travelling title. It must return its argument inside whatever it adds. */
   wrapTitle?: ((title: ReactNode) => ReactNode) | undefined;
   /** Default true. `false` leaves out the line that stays. */
@@ -43,6 +49,7 @@ const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, minWidth: 0 },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight, minWidth: 0 },
   title: { ...textStyle.pageTitle, overflowWrap: 'anywhere', minWidth: 0 },
+  focusable: { outlineStyle: 'none' },
   number: { color: ink.muted, fontWeight: tokens.fontWeightRegular },
   line: { ...textStyle.body, margin: 0, color: ink.muted },
   stay: {
@@ -57,10 +64,7 @@ const useStyles = makeStyles({
     borderBottomColor: edge.quiet,
     opacity: 0,
     pointerEvents: 'none',
-    transitionProperty: 'opacity',
-    transitionDuration: `${STAY_FADE_MS}ms`,
-    transitionTimingFunction: 'ease-out',
-    '@media (prefers-reduced-motion: reduce)': { transitionDuration: '0ms' },
+    ...transition('titleBar', ['opacity']),
   },
   stayShown: { opacity: 1 },
   stayInner: {
@@ -86,7 +90,7 @@ const useStyles = makeStyles({
 /** Where the sticky product header ends, in CSS pixels (0 when the page has none). */
 const headerBottom = (): number => document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
 
-export function AppPageTitle({ title, number, line, badge, back, wrapTitle, stay = true }: AppPageTitleProps) {
+export function AppPageTitle({ title, number, line, badge, back, travelId, focus = false, wrapTitle, stay = true }: AppPageTitleProps) {
   const styles = useStyles();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const stayRef = useRef<HTMLDivElement>(null);
@@ -132,21 +136,38 @@ export function AppPageTitle({ title, number, line, badge, back, wrapTitle, stay
     };
   }, [stay, top, shown]);
 
+  useEffect(() => {
+    if (focus) headingRef.current?.focus({ preventScroll: true });
+  }, [focus]);
+
   const words = <span>{title}</span>;
+  const traveling = travelId ? (
+    <AppTravelTitle id={travelId} heading>
+      {words}
+    </AppTravelTitle>
+  ) : (
+    words
+  );
   return (
     <div className={styles.root}>
       {back ? <AppLink to={back.to}>{`\u2039 ${back.label}`}</AppLink> : null}
       <div className={styles.row}>
-        <h1 ref={headingRef} className={styles.title}>
+        <h1 ref={headingRef} className={mergeClasses(styles.title, focus && styles.focusable)} {...(focus ? { tabIndex: -1 } : {})}>
           {number ? <span className={styles.number}>{number}</span> : null}
           {number ? ' ' : null}
-          {wrapTitle ? wrapTitle(words) : words}
+          {wrapTitle ? wrapTitle(traveling) : traveling}
         </h1>
         {badge}
       </div>
       {line ? <p className={styles.line}>{line}</p> : null}
       {stay ? (
-        <div ref={stayRef} aria-hidden="true" data-stay={shown ? 'shown' : 'hidden'} className={mergeClasses(styles.stay, shown && styles.stayShown)} style={{ top }}>
+        <div
+          ref={stayRef}
+          aria-hidden="true"
+          data-stay={shown ? 'shown' : 'hidden'}
+          className={mergeClasses(styles.stay, shown && styles.stayShown)}
+          style={{ top }}
+        >
           <div className={styles.stayInner}>
             {number ? <span className={styles.stayNumber}>{number}</span> : null}
             {number ? ' ' : null}

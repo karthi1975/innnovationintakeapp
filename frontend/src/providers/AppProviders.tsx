@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { PlatformAuthGate } from '@platform';
 import { KeepFocusToolsAlive } from '../components/common/AppDialog.tsx';
+import { MotionStyles } from '../components/motion/index.ts';
 import { brand } from '../theme/colors.ts';
 import { utahHealthTheme } from '../theme/utahHealthTheme.ts';
 
@@ -22,6 +23,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       <FluentProvider theme={utahHealthTheme}>
         <KeepFocusToolsAlive />
+        <MotionStyles />
         <PlatformAuthGate>{children}</PlatformAuthGate>
       </FluentProvider>
     </QueryClientProvider>

@@ -114,6 +114,54 @@ describe('AppPageTitle: the heading', () => {
   });
 });
 
+describe('AppPageTitle: the travelling title and focus (M1)', () => {
+  it('travelId wraps the title text in the travelling title, once, inside the heading, and the number stays outside it', () => {
+    show({ number: 'ITR-2026-0004', travelId: 'r1' });
+    const h = screen.getByRole('heading', { level: 1 });
+    expect(h.textContent).toBe(`ITR-2026-0004 ${TITLE}`);
+    const words = within(h).getByText(TITLE);
+    // the element that travels is the title text alone, and it takes the shrink-to-words class
+    expect(words.tagName).toBe('SPAN');
+    expect(words.className).not.toBe('');
+    expect(h.firstElementChild).toHaveTextContent('ITR-2026-0004');
+    expect(h.firstElementChild).not.toContainElement(words);
+  });
+
+  it('a title of 140 characters at 390 px still wraps and is neither cut nor widened', () => {
+    const long = 'Medication robot '.repeat(9).slice(0, 140);
+    show({ title: long, number: 'ITR-2026-0004', travelId: 'r1' });
+    const h = screen.getByRole('heading', { level: 1 });
+    expect(h.textContent).toBe(`ITR-2026-0004 ${long}`);
+    const words = within(h).getByText(long);
+    for (const el of [h, words]) {
+      expect(has(el, 'text-overflow', 'ellipsis')).toBe(false);
+      expect(has(el, 'white-space', 'nowrap')).toBe(false);
+      expect(has(el, 'overflow-x', 'hidden')).toBe(false);
+    }
+    expect(has(h, 'overflow-wrap', 'anywhere')).toBe(true);
+    // not a box that can be wider than its line: no fixed or minimum width, no inline-block that would drop below the number
+    expect(has(words, 'display', 'inline-block')).toBe(false);
+    expect(has(words, 'min-width', '.+')).toBe(false);
+  });
+
+  it('focus puts focus on the heading, without scrolling, and it is not a tab stop', () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'focus');
+    show({ focus: true });
+    const h = screen.getByRole('heading', { level: 1 });
+    expect(h).toHaveFocus();
+    expect(h).toHaveAttribute('tabindex', '-1');
+    expect(spy).toHaveBeenCalledWith({ preventScroll: true });
+    expect(has(h, 'outline-style', 'none')).toBe(true);
+    spy.mockRestore();
+  });
+
+  it('takes no focus unless asked', () => {
+    show();
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus();
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('tabindex');
+  });
+});
+
 describe('AppPageTitle: the line that stays', () => {
   it('is there but hidden while the heading is in view', () => {
     const { container } = show({ number: 'ITR-2026-0004' });
@@ -143,7 +191,8 @@ describe('AppPageTitle: the line that stays', () => {
     const { container } = show();
     const line = stay(container);
     expect(has(line, 'transition-duration', '120ms')).toBe(true);
-    expect(has(line, 'transition-duration', '0ms', /prefers-reduced-motion/)).toBe(true);
+    expect(has(line, 'transition-duration', '0s', /prefers-reduced-motion/)).toBe(true);
+    expect(has(line, 'transition-timing-function', 'cubic-bezier\\(0.1, 0.9, 0.2, 1\\)')).toBe(true);
     expect(has(line, 'opacity', '0')).toBe(true);
   });
 
