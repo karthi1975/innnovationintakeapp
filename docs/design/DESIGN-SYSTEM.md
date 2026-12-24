@@ -80,7 +80,7 @@ The mock banner is one quiet line (D-95), 28 high at desktop: the page's own ton
 
 | Component | Props | Notes |
 |---|---|---|
-| `AppButton` | Fluent `Button` props except `appearance`, `as`; `variant?: 'primary' \| 'secondary' \| 'danger' \| 'ghost'` (default `secondary`); `block?` | 32 high. Use `disabledFocusable` for a blocked action, and state the reason beside it. A screen has one primary |
+| `AppButton` | Fluent `Button` props except `appearance`, `as`; `variant?: 'primary' \| 'secondary' \| 'danger' \| 'dangerQuiet' \| 'ghost'` (default `secondary`); `block?` | 32 high. Use `disabledFocusable` for a blocked action, and state the reason beside it. A screen has one primary, and it is the only red button. `ghost` is the quiet button (dark teal text, no edge). `dangerQuiet` is not a quiet button: it is outlined dark red on white, for a hard-to-undo step such as "Disqualify…", always worded |
 | `AppBadge` | Fluent `Badge` props except `appearance`, `color`; `variant?: 'success' \| 'warning' \| 'danger' \| 'info' \| 'neutral'`; children = the label | Always give a text label |
 | `AppCard` | `title` (required), `headingLevel?: 2 \| 3 \| 4`, `prominent?`, `className?`, `children` | Title is a real heading (16 semibold); the card is a labelled group |
 | `AppMessageBar` | Fluent `MessageBar` props except `children`; `title` (required); `children?` | `intent`: info, success, warning, error |
@@ -358,6 +358,27 @@ Everything under `/admin` is wrapped in `components/reviewer/AdminOnly`; everyon
 - Local sample data: seven made-up sponsors at example.org, labelled "Sample", and the contact "Intake team (sample)" at intake.team@example.org; Riley Chen is made inactive at the end of the seed. A deployed build ships both empty.
 
 **Read-only areas, said plainly**: workflow and rubric ("shown here to read; it cannot be edited yet"). Fully editable: questions, answers, required and show/hide rules, pages (order, membership, layout), routing rules (reason and condition). **Version history**: paged 10 to a page client-side (the API returns the whole list), with who, when, notes and counts; a version opens read-only with its diff.
+
+## Colours by meaning, and the two rules (D-94, D-95)
+
+Colours are named in `theme/semantic.ts` by what they mean, never by what they look like. Each has one meaning.
+
+| Meaning | Name | Value |
+|---|---|---|
+| Page, card | `surface.page`, `surface.card` | the quiet tint and white |
+| Text, muted text, quiet edge | `text.primary`, `text.muted`, `border.quiet` | |
+| The one main button, the brand rule, the logo, the current place | `action.main` | `#BE0000` |
+| Links and quiet buttons | `action.quiet` (hover `quietHover`) | `#1F4A50` dark teal |
+| A step that is hard to undo | `danger` | `#890000`, outlined |
+| The requester's own words | `evidence.mark` | `#FFE9A8` |
+| Unchecked AI text | `ai.edge`, `ai.surface` | slate edge, `#EEF1F2` |
+
+Two rules keep these honest:
+
+1. **Dotted means AI wrote it and nobody has checked it.** An AI draft has a dotted edge and the words "AI draft, not checked". When a person keeps it, the edge turns solid and the words say what happened ("Added to your sign-off note"). Dotted is used for nothing else.
+2. **Yellow is only the requester's words.** The mark that shows where an AI claim comes from in the request is the only yellow in the app. No warning, badge, banner or highlight uses it.
+
+Red is never a link, and "Not started" is neutral grey. The evidence states (the mark, "Show in the request", words that are no longer in the request, and an answer the page does not show) are in the gallery under "Evidence". Titles and movement have their own guide: `docs/design/MOTION-and-titles.md`.
 
 ## Gallery
 

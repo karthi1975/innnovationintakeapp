@@ -139,9 +139,36 @@ describe('Gallery: colours, buttons and the AI look (T17a)', () => {
     expect(within(drafts[1]!).getByText('Added to your sign-off note')).toBeInTheDocument();
   });
 
+  it('shows the mark and all three results of a claim: the words are here, gone, or from an answer the page does not show', () => {
+    renderWithProviders(<Gallery />);
+    const card = screen.getByRole('group', { name: 'Evidence' });
+    const marks = card.querySelectorAll('mark');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]).toHaveTextContent('Patient names and dates of birth');
+    const result = (id: string) => card.querySelector(`[data-evidence-result="${id}"]`) as HTMLElement;
+    expect(within(result('here')).getByRole('button', { name: /Show in the request: What data does it use\?/ })).toBeInTheDocument();
+    expect(within(result('gone')).getByText('These words are no longer in the request, so this point cannot be added.')).toBeInTheDocument();
+    expect(within(result('gone')).queryByRole('button')).toBeNull();
+    expect(within(result('notShown')).getByText('These words are from an answer this page does not show.')).toBeInTheDocument();
+    expect(within(result('notShown')).queryByRole('button')).toBeNull();
+  });
+
+  it('names the two rules: dotted is unchecked AI, and yellow is only the requester\'s words', () => {
+    renderWithProviders(<Gallery />);
+    expect(screen.getByText(/A dotted edge and the words “AI draft, not checked” mean AI wrote it and nobody has checked it/)).toBeInTheDocument();
+    expect(screen.getByText(/Yellow marks the requester's words and nothing else/)).toBeInTheDocument();
+  });
+
+  it('shows "Disqualify…" as the outlined dark red step, not as a quiet button', () => {
+    renderWithProviders(<Gallery />);
+    const card = screen.getByRole('group', { name: 'Buttons' });
+    expect(within(card).getAllByRole('button', { name: 'Disqualify…' })[0]).toHaveAttribute('data-variant', 'dangerQuiet');
+    expect(within(card).getAllByRole('button', { name: 'Change kind…' })[0]).toHaveAttribute('data-variant', 'ghost');
+  });
+
   it('passes axe, colour contrast included, on the new sections', async () => {
     renderWithProviders(<Gallery />);
-    for (const name of ['Buttons', 'Links', 'Colours by meaning', 'AI draft']) {
+    for (const name of ['Buttons', 'Links', 'Colours by meaning', 'AI draft', 'Evidence']) {
       expect(await axe(screen.getByRole('group', { name }), { rules: { 'color-contrast': { enabled: false } } }), name).toHaveNoViolations();
     }
   });

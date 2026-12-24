@@ -13,7 +13,7 @@ import { AppRequestTypePicker, AppSaveStatus, AppStageStrip, AppStepBar, type Sa
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppConflictDialog, FormPreview } from '../../components/renderer/index.ts';
 import { DEMO_DEFINITION } from '../../components/renderer/demo.fixture.ts';
-import { AiDraftStates, ButtonStates, ColourStates, LinkStates } from './EvidenceStates.tsx';
+import { AiDraftStates, ButtonStates, ColourStates, EvidenceResults, LinkStates } from './EvidenceStates.tsx';
 import { FieldStates, PersonSample, SponsorSample } from './FieldStates.tsx';
 import { REQUEST_TYPE_FIXTURE } from '../Home/requestTypes.fixture.ts';
 import { STAGE_FIXTURE } from './stages.fixture.ts';
@@ -77,6 +77,10 @@ export function Gallery() {
 
       <AppCard title="AI draft">
         <AiDraftStates />
+      </AppCard>
+
+      <AppCard title="Evidence">
+        <EvidenceResults />
       </AppCard>
 
       <AppCard title="Status badges">

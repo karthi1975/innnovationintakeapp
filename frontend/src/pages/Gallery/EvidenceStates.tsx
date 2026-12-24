@@ -1,11 +1,12 @@
 /**
  * Gallery sections for the Evidence Desk look: the colours by meaning, links and quiet buttons, the buttons in every
- * variant (unavailable too), and the AI draft in both states (ARCH-evidence-desk T17a). T17b adds the evidence states here.
+ * variant (unavailable too), and the AI draft in both states (ARCH-evidence-desk T17a). T17b adds the evidence states: the mark and the three results of "Show in the request".
  */
 import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import { AppBadge, AppButton, AppInlineButton, AppLink } from '../../components/common/index.ts';
 import type { AppButtonVariant } from '../../components/common/index.ts';
 import { AppAiDraft } from '../../components/ai/AppAiDraft.tsx';
+import { AppEvidenceLink, AppMarkedText, EvidenceProvider, RequestTextProvider, locatePlace, type RequestAnswer } from '../../components/evidence/index.ts';
 import { border, radius } from '../../components/common/styles.ts';
 import { STATE_WORDS } from '../../components/doors/doorWords.ts';
 import { density } from '../../theme/density.ts';
@@ -123,5 +124,43 @@ export function AiDraftStates() {
       <Text>A solid edge means a person kept it.</Text>
       <AppAiDraft {...sample} state="kept" keptWords="Added to your sign-off note" />
     </div>
+  );
+}
+
+const ANSWERS: readonly RequestAnswer[] = [
+  { questionId: 'data.use', label: 'What data does it use?', text: 'Patient names and dates of birth, taken from the clinic list.' },
+  { questionId: 'data.where', label: 'Where is it kept?', text: 'On a shared drive in the clinic.' },
+];
+
+/** One claim for each thing the page can say about where an AI claim's words are. */
+const CLAIMS = [
+  { id: 'here', words: 'Patient names and dates of birth', questionId: 'data.use', say: 'The words are in the request: there is a button to show them.' },
+  { id: 'gone', words: 'Names and phone numbers of staff', questionId: 'data.use', say: 'The words are no longer in the request (someone changed the answer): the card says so, and cannot add the point.' },
+  { id: 'notShown', words: 'A different building', questionId: 'data.elsewhere', say: 'The words are from an answer this page does not show.' },
+] as const;
+
+export function EvidenceResults() {
+  const styles = useStyles();
+  const first = ANSWERS[0]!;
+  const place = locatePlace(ANSWERS, { quote: CLAIMS[0].words, questionId: CLAIMS[0].questionId });
+  return (
+    <RequestTextProvider answers={ANSWERS}>
+      <EvidenceProvider>
+        <div className={styles.stack}>
+          <Text>
+            The mark: the requester&apos;s own words, in yellow and underlined, where an AI claim comes from.{' '}
+            <q>{place.kind === 'here' ? <AppMarkedText text={first.text} range={place.range} on /> : first.text}</q>
+          </Text>
+          <ul className={styles.swatches} aria-label="What a claim says about where its words are">
+            {CLAIMS.map((c) => (
+              <li key={c.id} className={styles.stack} data-evidence-result={c.id}>
+                <Text>{c.say}</Text>
+                <AppEvidenceLink claimId={c.id} quote={c.words} questionId={c.questionId} goneText="These words are no longer in the request, so this point cannot be added." />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </EvidenceProvider>
+    </RequestTextProvider>
   );
 }
