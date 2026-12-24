@@ -123,10 +123,50 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
   const res = await fetch(`${api}/api/submissions/${robot.id}/routing/add`, { method: 'POST', headers: as, body: JSON.stringify({ domains: ['innovation'], reason: 'Sample: a second look from Innovation.', expectedVersion: view.submission.version }) });
   if (!res.ok) throw new Error(`adding Innovation answered ${res.status}: ${await res.text()}`);
 
+  // More requests for the queue checks (frontend/e2e/queues.spec.ts): new ones sent by a requester, so they arrive in triage and need the coordinator.
+  // `/new?n=2` makes 2 and answers their ids; `/bulk?n=200` makes that many at once. Titles are made-up words with a number.
+  let made = 0;
+  const makeRequests = async (n: number): Promise<string[]> => {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i += 1) {
+      made += 1;
+      const title = `Sample request ${String(made).padStart(3, '0')} for the queue`;
+      const rid = await driver.draft('jamie-doe', {
+        ...partA({ title, narrative: 'A made-up request for the queue checks.', sponsor: 'riley-chen', problem: 'Nurses walk long distances to fetch things.', beneficiaries: 'Unit staff.', outcome: 'Less walking.', success: 'Fewer steps.', neededBy: 'Within three months' }),
+        'route.existingService': 'yes',
+        'route.agreement': 'no',
+        'route.newDesign': 'no',
+        'route.nonPublicData': 'no',
+        'basics.involvesPHI': 'no',
+        'route.application': 'no',
+        'route.newProduct': 'no',
+        'route.usesAI': 'no',
+        'route.safety': 'no',
+        'route.effort': 'le80',
+      });
+      await driver.send('jamie-doe', rid);
+      ids.push(rid);
+    }
+    return ids;
+  };
   const control = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const m = url.searchParams.get('m');
     if (url.pathname === '/mode' && (m === 'brief' || m === 'answer' || m === 'both' || m === 'fail')) state.mode = m;
+    if (url.pathname === '/new' || url.pathname === '/bulk') {
+      const n = Math.min(300, Math.max(1, Number(url.searchParams.get('n') ?? '1')));
+      void makeRequests(n).then(
+        (ids) => {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify(ids));
+        },
+        (e: unknown) => {
+          res.writeHead(500, { 'content-type': 'text/plain' });
+          res.end(String(e));
+        },
+      );
+      return;
+    }
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end(state.mode);
   });
