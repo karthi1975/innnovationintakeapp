@@ -381,6 +381,10 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const seeTheirs = useCallback(async (): Promise<void> => {
     const target = held.current.find((h) => h.kind === 'conflict');
     if (!target) return;
+    // Our own saves still on their way move the revision. Read the draft after them, or the read is thrown away
+    // (`take` is skipped while saves are pending) and mine goes out against an old revision and conflicts again.
+    await chain.current.catch(() => false);
+    if (!held.current.includes(target)) return;
     let res;
     try {
       res = await adminService.getDraft(typeId);
@@ -398,6 +402,10 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const reapplyMine = useCallback(async (): Promise<void> => {
     const target = held.current.find((h) => h.kind === 'conflict');
     if (!target) return;
+    // Our own saves still on their way move the revision. Read the draft after them, or the read is thrown away
+    // (`take` is skipped while saves are pending) and mine goes out against an old revision and conflicts again.
+    await chain.current.catch(() => false);
+    if (!held.current.includes(target)) return;
     let res;
     try {
       res = await adminService.getDraft(typeId);

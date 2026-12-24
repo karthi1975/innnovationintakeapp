@@ -249,19 +249,22 @@ describe('Sponsors: edit, status and history', () => {
     await waitFor(() => expect(status()).toHaveTextContent('Robin Sample is active again.'));
   });
 
-  it('shows the conflict bar, then their version, and the change can be made again', async () => {
+  // Changed claim (on purpose): after a conflict the typed words STAY, theirs is shown beside them, and saving again is the
+  // clear choice to replace it. Before, the form was rebuilt with their version, the words were lost, and the bar said
+  // "Their version is shown now. Make your change again."
+  it('shows the conflict bar, keeps the typed words with their version beside them, and saving again replaces it', async () => {
     const user = userEvent.setup();
     await open();
     await user.click(screen.getByRole('button', { name: 'Edit Quinn Example' }));
-    fake.changedElsewhere('sp1', { title: 'Their Title' });
+    fake.changedElsewhere('sp1', { title: 'Their Title', department: 'Their Department' });
     await fill(user, form('Edit Quinn Example'), { department: 'My Department' });
     await user.click(within(form('Edit Quinn Example')).getByRole('button', { name: 'Save sponsor' }));
     expect(await screen.findByText('Someone else changed this sponsor since you opened it.')).toBeInTheDocument();
-    expect(screen.getByText('Their version is shown now. Make your change again.')).toBeInTheDocument();
+    expect(screen.getByText('Their version is shown beside your words, which are kept. Save sponsor replaces theirs with yours.')).toBeInTheDocument();
     const f = form('Edit Quinn Example');
     await waitFor(() => expect(within(f).getByRole('textbox', { name: 'Title' })).toHaveValue('Their Title'));
-    expect(within(f).getByRole('textbox', { name: 'Department' })).toHaveValue('Imaging');
-    await fill(user, f, { department: 'My Department' });
+    expect(within(f).getByRole('textbox', { name: 'Department' })).toHaveValue('My Department');
+    expect(await within(f).findByText(/Someone else changed this to “Their Department” while you were typing/)).toBeInTheDocument();
     await user.click(within(f).getByRole('button', { name: 'Save sponsor' }));
     await waitFor(() => expect(status()).toHaveTextContent('Quinn Example saved.'));
     expect(screen.queryByText('Someone else changed this sponsor since you opened it.')).toBeNull();

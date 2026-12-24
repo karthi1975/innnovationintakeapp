@@ -47,7 +47,8 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
   // Words typed and not saved stay: the saved contact is shown beside them and saving is the choice to replace it.
   const [seenVersion, setSeenVersion] = useState(version);
   const [seenContact, setSeenContact] = useState(contact);
-  const [ownSave, setOwnSave] = useState(false);
+  // What this panel last asked to save (set before the request goes out, so the answer can come in any order).
+  const [sent, setSent] = useState<{ contact: Contact | null } | null>(null);
   const [kept, setKept] = useState(false);
   if (seenVersion !== version) {
     setSeenVersion(version);
@@ -56,29 +57,31 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
     const wasSaved = { name: seenContact?.name ?? '', email: seenContact?.email ?? '' };
     const untouched = typed.name === wasSaved.name.trim() && typed.email === wasSaved.email.trim();
     const sameAsNow = typed.name === (contact?.name ?? '').trim() && typed.email === (contact?.email ?? '').trim();
-    if (ownSave || untouched || sameAsNow) {
+    const isMine = sent !== null && (sent.contact?.name ?? '').trim() === (contact?.name ?? '').trim() && (sent.contact?.email ?? '').trim() === (contact?.email ?? '').trim();
+    if (isMine || untouched || sameAsNow) {
       setName(contact?.name ?? '');
       setEmail(contact?.email ?? '');
       setKept(false);
     } else {
       setKept(true);
     }
-    setOwnSave(false);
+    if (isMine) setSent(null);
   }
   const keptNow = kept && !(name.trim() === (contact?.name ?? '').trim() && email.trim() === (contact?.email ?? '').trim());
 
   const send = (next: Contact | null, said: string): void => {
     setFailure(null);
+    setSent({ contact: next });
     put.mutate(
       { contact: next, expectedVersion: version },
       {
         onSuccess: () => {
           setErrors({});
-          setOwnSave(true);
           setDone(said);
         },
         onError: (error) => {
           const f = toApiFailure(error);
+          setSent(null);
           setDone('');
           if (f.code === 'CONFLICT') {
             void qc.invalidateQueries({ queryKey: ADMIN_SPONSORS_QUERY_KEY });

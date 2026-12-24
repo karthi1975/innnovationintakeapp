@@ -99,7 +99,7 @@ export function Sponsors() {
       {conflict ? (
         <div role="alert">
           <AppMessageBar intent="warning" title="Someone else changed this sponsor since you opened it.">
-            Their version is shown now. Make your change again.
+            Their version is shown beside your words, which are kept. Save sponsor replaces theirs with yours.
           </AppMessageBar>
         </div>
       ) : null}
@@ -119,7 +119,7 @@ export function Sponsors() {
       ) : null}
       {being ? (
         <SponsorForm
-          key={`${being.id}:${being.version}`}
+          key={being.id}
           sponsor={being}
           others={items}
           onCancel={() => {

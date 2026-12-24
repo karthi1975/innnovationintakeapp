@@ -538,3 +538,23 @@ describe('random sequences: two administrators, edits, removals, reorders, faile
     expect(result.current.status?.kind).not.toBe('saving');
   });
 });
+
+describe('Reapply mine while another save of ours is still on its way', () => {
+  it('reads the newest draft after that save, so a second change by someone else does not make the reapply conflict again', async () => {
+    const { result } = await open();
+    fake.otherAdminEdit(label('q.size', 'Theirs 1'));
+    await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
+    expect(result.current.conflict).not.toBeNull();
+    // the reply to a save of another item is slow, and meanwhile the same administrator changes q.size again
+    const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
+    api.defaults.adapter = ((c: { url?: string; data?: string }) => (isEditTo(c, 'q.cost') ? new Promise((r) => setTimeout(r, 150)).then(() => real(c as never)) : real(c as never))) as never;
+    let slow: Promise<boolean> = Promise.resolve(false);
+    act(() => { slow = result.current.send(label('q.cost', 'Cost mine')); });
+    fake.otherAdminEdit(label('q.size', 'Theirs 2'));
+    await act(async () => { await result.current.reapplyMine(); await slow; });
+    await waitFor(() => expect(labelOf('q.size')).toBe('Size mine'));
+    expect(labelOf('q.cost')).toBe('Cost mine');
+    expect(result.current.conflict).toBeNull();
+  });
+});
+

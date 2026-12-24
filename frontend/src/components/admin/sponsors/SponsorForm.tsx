@@ -32,6 +32,8 @@ export function formatDay(iso: string): string {
 }
 
 type FieldKey = 'name' | 'email' | 'department' | 'title';
+const FIELDS = ['name', 'email', 'department', 'title'] as const;
+const savedOf = (s: AdminSponsorDto | null): Record<FieldKey, string> => ({ name: s?.name ?? '', email: s?.email ?? '', department: s?.department ?? '', title: s?.title ?? '' });
 type Errors = Partial<Record<FieldKey, string>>;
 
 const EMPTY: Record<FieldKey, string> = {
@@ -122,6 +124,32 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
     title: sponsor?.title ?? '',
   });
   const [active, setActive] = useState(sponsor?.active ?? true);
+  // What each box showed when typing began. When the saved sponsor changes (someone else, or a conflict answer),
+  // boxes nobody typed in follow it; typed words stay, the saved text is shown beside them, and saving replaces it.
+  const [start, setStart] = useState<Record<FieldKey, string>>(() => savedOf(sponsor));
+  const [startActive, setStartActive] = useState(sponsor?.active ?? true);
+  const [seenVersion, setSeenVersion] = useState(sponsor?.version);
+  if (sponsor && sponsor.version !== seenVersion) {
+    setSeenVersion(sponsor.version);
+    const now = savedOf(sponsor);
+    const nextValues = { ...values };
+    const nextStart = { ...start };
+    for (const k of FIELDS) {
+      if (values[k].trim() === start[k] || values[k].trim() === now[k]) {
+        nextValues[k] = now[k];
+        nextStart[k] = now[k];
+      }
+    }
+    setValues(nextValues);
+    setStart(nextStart);
+    if (active === startActive || active === sponsor.active) {
+      setActive(sponsor.active);
+      setStartActive(sponsor.active);
+    }
+  }
+  const nowSaved = savedOf(sponsor);
+  const underKeys = sponsor ? FIELDS.filter((k) => start[k] !== nowSaved[k] && values[k].trim() !== nowSaved[k]) : [];
+  const activeUnder = sponsor !== null && startActive !== sponsor.active && active !== sponsor.active;
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [focusTick, setFocusTick] = useState(0);
@@ -192,7 +220,12 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
     setValues((v) => ({ ...v, [k]: value }));
     setErrors((e) => ({ ...e, [k]: undefined }));
   };
-  const v = (k: FieldKey) => (errors[k] ? ({ validationState: 'error', validationMessage: errors[k] } as const) : ({ validationState: 'none' } as const));
+  const v = (k: FieldKey) =>
+    errors[k]
+      ? ({ validationState: 'error', validationMessage: errors[k] } as const)
+      : underKeys.includes(k)
+        ? ({ validationState: 'warning', validationMessage: `Someone else changed this to “${nowSaved[k]}” while you were typing. Your words are kept. Save sponsor replaces it with yours.` } as const)
+        : ({ validationState: 'none' } as const);
 
   return (
     <AppPanel title={sponsor ? `Edit ${sponsor.name}` : 'Add a sponsor'} headingLevel={2}>
@@ -226,6 +259,11 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
             { value: 'inactive', label: INACTIVE_LABEL },
           ]}
         />
+        {activeUnder ? (
+          <p role="status" className={styles.note}>
+            Someone else set this sponsor to {sponsor?.active ? 'active' : 'inactive'} while you were choosing. Your choice is kept. Save sponsor replaces theirs with yours.
+          </p>
+        ) : null}
         {failure ? (
           <div role="alert">
             <AppMessageBar intent="error" title="The sponsor was not saved.">
