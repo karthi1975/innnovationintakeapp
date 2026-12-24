@@ -39,6 +39,9 @@ describe('theme/motion: the table of the document', () => {
     expect(curve.enter).toMatch(/^cubic-bezier\(/);
     expect(curve.leave).toMatch(/^cubic-bezier\(/);
     expect(curve.enter).not.toBe(curve.leave);
+    // Fluent's own: coming in is gentle at the start (a fold is not half open after one frame), leaving gentle at the end.
+    expect(curve.enter).toBe('cubic-bezier(0.33, 0, 0.1, 1)');
+    expect(curve.leave).toBe('cubic-bezier(0.8, 0, 0.78, 1)');
   });
   it("gives a Griffel transition of the moment's time, and none with reduced motion", () => {
     const t = transition('keep', ['borderTopColor', 'borderRightColor']) as Record<string, unknown>;
@@ -49,8 +52,7 @@ describe('theme/motion: the table of the document', () => {
   it.each(Array.from({ length: 12 }, (_, i) => i + 1))('draws %s lines in 480 ms in all, no more and no less', (n) => {
     const spans = Array.from({ length: n }, (_, i) => lineTiming(n, i));
     expect(Math.max(...spans.map((s) => s.delay + s.duration))).toBe(duration.lines);
-    // The trunk leaves the request first; no branch starts before it has.
-    expect(Math.min(...spans.map((s) => s.delay))).toBe(duration.linesLead);
+    expect(Math.min(...spans.map((s) => s.delay))).toBe(0);
     for (let i = 1; i < n; i += 1) expect(spans[i]!.delay).toBeGreaterThanOrEqual(spans[i - 1]!.delay);
   });
 });

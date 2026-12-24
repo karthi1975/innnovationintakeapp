@@ -259,7 +259,7 @@ describe('IntakeForm: check your answers and send', () => {
     expect(fake.calls.some((c) => c.path.endsWith('/transitions'))).toBe(false);
   });
 
-  it('Send to the intake team goes to the confirmation with the reference, who has it and what happens next', async () => {
+  it('Send to the intake team goes to the confirmation with the reference and what happens next, each said once', async () => {
     const user = userEvent.setup();
     fake.addDraft(COMPLETE_ROUND1, 'd1');
     const { router } = renderApp('/submissions/d1/review');
@@ -267,9 +267,11 @@ describe('IntakeForm: check your answers and send', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Your request was sent' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/submissions/d1/sent');
     expect(screen.getByText('INN-2026-0007')).toBeInTheDocument();
-    expect(screen.getByText('Bea Lin')).toBeInTheDocument();
+    expect(screen.getByText('Reference number')).toBeInTheDocument();
+    expect(screen.queryByText('Who has it now')).toBeNull();
     expect(screen.getByText('A business analyst reviews your idea and may ask you for more information.')).toBeInTheDocument();
-    expect(screen.getByText(/We do not send email/)).toBeInTheDocument();
+    expect(screen.getByText('We do not send email. If we have a question, it appears on your Home page.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Home' })).toBeInTheDocument();
     expect(fake.submissions.get('d1')?.stage).toBe('triage');
   });
 
@@ -440,7 +442,11 @@ describe('IntakeForm: the step bar and the step in the address (D-52)', () => {
     fake.addDraft({}, 'd1');
     renderApp('/submissions/d1/edit');
     await titleBox();
-    const names = () => screen.getAllByRole('button').map((b) => b.textContent).filter((t) => ['Continue', 'Back', 'Save and finish later'].includes(t ?? ''));
+    const names = () =>
+      screen
+        .getAllByRole('button')
+        .map((b) => b.textContent)
+        .filter((t) => ['Continue', 'Back', 'Save and finish later'].includes(t ?? ''));
     expect(names()).toEqual(['Continue', 'Save and finish later']);
     await user.click(within(bar()).getByRole('button', { name: /^Step 2: / }));
     await screen.findByRole('textbox', { name: /problem or unmet need/i });
@@ -513,7 +519,7 @@ describe('IntakeForm: the approved-sponsor rule uses the list (ARCH-approved-spo
 });
 
 describe('IntakeForm and Sent: where the request went', () => {
-  it('a type whose definition does not route by the requester\'s answers shows no routing block and the usual Send words', async () => {
+  it("a type whose definition does not route by the requester's answers shows no routing block and the usual Send words", async () => {
     fake.addDraft(COMPLETE_ROUND1, 'd1');
     renderApp('/submissions/d1/edit');
     await screen.findByRole('heading', { name: 'Check your answers before sending' });
@@ -521,25 +527,37 @@ describe('IntakeForm and Sent: where the request went', () => {
     expect(screen.getByRole('button', { name: 'Send to the intake team' })).toBeInTheDocument();
   });
 
-  it('the Sent page names the IT domains the request went to', async () => {
+  it('the Sent page names the IT domains the request went to, once, as a list a screen reader hears with its count', async () => {
     fake.add({ id: 'p1', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1 });
     const { router } = renderApp('/');
     await act(() => router.navigate('/submissions/p1/sent', { state: { routedTo: ['Data', 'AI', 'Project Management'] } }));
-    expect(await screen.findByText('Your request was sent to 3 IT domains: Data, AI, Project Management.')).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: 'Sent to 3 IT domains' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Data', 'AI', 'Project Management']);
+    expect(screen.queryByText(/Your request was sent to/)).toBeNull();
   });
 
   it('the Sent page says so when one domain is routed (singular)', async () => {
     fake.add({ id: 'p1', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1 });
     const { router } = renderApp('/');
     await act(() => router.navigate('/submissions/p1/sent', { state: { routedTo: ['Data'] } }));
-    expect(await screen.findByText(/Your request was sent to 1 IT domain: Data\./)).toBeInTheDocument();
+    const list = await screen.findByRole('list', { name: 'Sent to 1 IT domain' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Data']);
   });
 
   it('the Sent page says the intake coordinator has it when no domain was routed', async () => {
     fake.add({ id: 'p1', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1 });
     const { router } = renderApp('/');
     await act(() => router.navigate('/submissions/p1/sent', { state: { routedTo: [] } }));
-    expect(await screen.findByText(/No additional IT domain review is needed based on your answers\. Your request went to the intake coordinator/)).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: 'Your request was sent' });
+    expect(screen.queryByRole('list', { name: /IT domain/ })).toBeNull();
   });
 
   it('the Sent page of a request without that information reads as before', async () => {
@@ -550,8 +568,7 @@ describe('IntakeForm and Sent: where the request went', () => {
   });
 });
 
-
-describe('IntakeForm: the requester\'s routing summary for the IT request, through the projected definition', () => {
+describe("IntakeForm: the requester's routing summary for the IT request, through the projected definition", () => {
   // The fake serves the submitter projection the server builds (projectDefinitionForSubmitter), not the full definition.
   const IT_ANSWERS = {
     'basics.title': 'Faster badge printing',
@@ -574,7 +591,18 @@ describe('IntakeForm: the requester\'s routing summary for the IT request, throu
 
   it('titles the page from the definition: "Your request" for an IT request, "Your idea" for Innovation', async () => {
     fake.def = IT_REQUEST_DEFINITION;
-    fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    fake.types = [
+      {
+        id: IT_REQUEST_DEFINITION.typeId,
+        label: 'IT request',
+        description: '',
+        referencePrefix: 'ITR',
+        order: 2,
+        publishedVersion: 1,
+        startable: true,
+        aiDraft: false,
+      },
+    ];
     fake.addDraft(IT_ANSWERS, 'it1');
     renderApp('/submissions/it1/edit');
     await waitFor(() => expect(document.title).toContain('Your request'));
@@ -583,7 +611,18 @@ describe('IntakeForm: the requester\'s routing summary for the IT request, throu
 
   const setUpIt = (answers: Record<string, unknown>) => {
     fake.def = IT_REQUEST_DEFINITION;
-    fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    fake.types = [
+      {
+        id: IT_REQUEST_DEFINITION.typeId,
+        label: 'IT request',
+        description: '',
+        referencePrefix: 'ITR',
+        order: 2,
+        publishedVersion: 1,
+        startable: true,
+        aiDraft: false,
+      },
+    ];
     fake.addDraft(answers as never, 'it1');
   };
 
@@ -592,7 +631,9 @@ describe('IntakeForm: the requester\'s routing summary for the IT request, throu
     renderApp('/submissions/it1/edit?step=1');
     await screen.findByRole('textbox', { name: /name of your request/i });
     const bar = screen.getByRole('navigation', { name: /steps/i });
-    const names = within(bar).getAllByRole('button').map((b) => (b.textContent ?? '').replace(/^\d+\s*/, '').trim());
+    const names = within(bar)
+      .getAllByRole('button')
+      .map((b) => (b.textContent ?? '').replace(/^\d+\s*/, '').trim());
     expect(names.join('|')).toMatch(/Your request.*Outcome.*IT services.*Design and data.*New work, AI and effort.*Check/);
   });
 
@@ -628,13 +669,26 @@ describe('IntakeForm: the requester\'s routing summary for the IT request, throu
     setUpIt({ ...IT_ANSWERS, 'route.effort': undefined, 'route.newProduct': undefined });
     renderApp('/submissions/it1/review');
     await screen.findByRole('heading', { name: 'Check your answers before sending' });
-    expect(await screen.findByText(/We cannot show \d+ IT domains? yet\. Answer the questions listed above and (they|it) will appear here\./)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/We cannot show \d+ IT domains? yet\. Answer the questions listed above and (they|it) will appear here\./),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Cannot decide yet for/)).toBeNull();
   });
 
   it('shows Data under Needed, AI under To check, and the Send button counts the routed domains', async () => {
     fake.def = IT_REQUEST_DEFINITION;
-    fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    fake.types = [
+      {
+        id: IT_REQUEST_DEFINITION.typeId,
+        label: 'IT request',
+        description: '',
+        referencePrefix: 'ITR',
+        order: 2,
+        publishedVersion: 1,
+        startable: true,
+        aiDraft: false,
+      },
+    ];
     fake.addDraft(IT_ANSWERS, 'it1');
     renderApp('/submissions/it1/review');
     await screen.findByRole('heading', { name: 'Check your answers before sending' });
@@ -673,12 +727,23 @@ describe('IntakeForm: check these answers before sending (C2, S-A1)', () => {
   const AI_QUESTION = 'Will the solution use artificial intelligence or machine learning?';
   const setUp = (answers: Record<string, unknown>) => {
     fake.def = IT_REQUEST_DEFINITION;
-    fake.types = [{ id: IT_REQUEST_DEFINITION.typeId, label: 'IT request', description: '', referencePrefix: 'ITR', order: 2, publishedVersion: 1, startable: true, aiDraft: false }];
+    fake.types = [
+      {
+        id: IT_REQUEST_DEFINITION.typeId,
+        label: 'IT request',
+        description: '',
+        referencePrefix: 'ITR',
+        order: 2,
+        publishedVersion: 1,
+        startable: true,
+        aiDraft: false,
+      },
+    ];
     fake.addDraft(answers as never, 'it1');
   };
   const checkBlock = () => screen.findByRole('region', { name: 'Check these answers before you send' });
 
-  it('shows one check with the requester\'s own sentence quoted, and holds Send with the reason in words', async () => {
+  it("shows one check with the requester's own sentence quoted, and holds Send with the reason in words", async () => {
     setUp(IT);
     renderApp('/submissions/it1/review');
     const block = await checkBlock();

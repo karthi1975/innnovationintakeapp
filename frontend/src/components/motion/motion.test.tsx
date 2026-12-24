@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { makeStyles } from '@fluentui/react-components';
 import { duration, transition } from '../../theme/motion.ts';
-import { has } from '../../test/cssOf.ts';
+import { has, rulesFor } from '../../test/cssOf.ts';
 import { AppDoneNote } from '../common/AppDoneNote.tsx';
 import { AppDomainBars } from '../progress/AppDomainBars.tsx';
 import { AppStateMark } from '../progress/AppStateMark.tsx';
@@ -332,30 +332,29 @@ describe('AppReadingLine (moment 10)', () => {
 
 describe('AppRequestLines (moment 11)', () => {
   const doms = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, label: `Domain ${i + 1}`, state: 'waiting' as const }));
-  const branches = () => runs.filter((r) => 'branch' in (r.el as HTMLElement).dataset);
 
-  it.each([1, 3, 12])('%s domains: a trunk and one branch each, all drawn within 480 ms, and the same names as a plain list', async (n) => {
+  const curves = () => runs.filter((r) => 'curve' in (r.el as unknown as SVGElement).dataset);
+
+  it.each([1, 3, 12])('%s domains: one curve each, all drawn within 480 ms, and the same names as a plain list', async (n) => {
     render(<AppRequestLines request="ITR-2026-0004 Medication robot" domains={doms(n)} animate />);
     const list = screen.getByRole('list', { name: 'IT domains' });
     expect(list.querySelectorAll('li')).toHaveLength(n);
     for (let i = 1; i <= n; i += 1) expect(screen.getByText(`Domain ${i}`)).toBeInTheDocument();
-    expect(branches()).toHaveLength(n);
-    // The trunk (one stub, and a rail at each domain when there are several) comes first; the branches follow; the last ends at 480.
-    const trunk = runs.filter((r) => !('branch' in (r.el as HTMLElement).dataset));
-    expect(trunk).toHaveLength(n > 1 ? n + 1 : 1);
-    for (const r of trunk) expect(r.options.duration).toBe(duration.linesLead);
-    expect(Math.min(...branches().map((r) => r.options.delay as number))).toBe(duration.linesLead);
-    expect(Math.max(...runs.map((r) => (r.options.delay ?? 0) + (r.options.duration as number)))).toBe(duration.lines);
-    for (const r of runs) expect(r.options.fill).toBe('backwards');
     await settle();
+    expect(curves()).toHaveLength(n);
+    expect(runs).toHaveLength(n);
+    expect(Math.max(...runs.map((r) => (r.options.delay ?? 0) + (r.options.duration as number)))).toBe(duration.lines);
+    expect(Math.min(...runs.map((r) => r.options.delay ?? 0))).toBe(0);
+    for (const r of runs) expect(r.options.fill).toBe('backwards');
     expect(liveRuns()).toHaveLength(0);
   });
 
   it('draws once: a later draw of the same page does not draw again', () => {
     const { rerender } = render(<AppRequestLines request="Request" domains={doms(2)} animate />);
     const first = runs.length;
-    rerender(<AppRequestLines request="Request" domains={doms(3)} animate />);
+    rerender(<AppRequestLines request="Request" domains={doms(2)} animate />);
     expect(runs).toHaveLength(first);
+    expect(first).toBe(2);
   });
 
   it('draws nothing with reduced motion, or where the lines are not shown (a narrow screen), and keeps the list', () => {
@@ -367,16 +366,46 @@ describe('AppRequestLines (moment 11)', () => {
     const real = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
       const s = real(el, pseudo);
-      return (el as HTMLElement).hasAttribute('data-stub') ? ({ ...s, display: 'none' } as CSSStyleDeclaration) : s;
+      return (el as HTMLElement).hasAttribute('data-gutter') ? ({ ...s, display: 'none' } as CSSStyleDeclaration) : s;
     });
     render(<AppRequestLines request="Request" domains={doms(3)} animate />);
     expect(runs).toHaveLength(0);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
+  it('a domain that arrives later opens as a line (moment 5) and is not drawn again with the others', async () => {
+    const { rerender } = render(<AppRequestLines request="Request" domains={doms(2)} animate />);
+    await settle();
+    const before = runs.length;
+    rerender(<AppRequestLines request="Request" domains={doms(3)} animate />);
+    expect(screen.getByText('Domain 3')).toBeInTheDocument();
+    const added = runs.slice(before);
+    expect(added).toHaveLength(1);
+    expect(added[0]!.options.duration).toBe(duration.line);
+    expect(Object.keys(added[0]!.keyframes[0]!)).toEqual(['height', 'opacity', 'overflow']);
+    await settle();
+    expect(liveRuns()).toHaveLength(0);
+  });
+
+  it('a domain that arrives later makes no animation with reduced motion', () => {
+    reduced(true);
+    const { rerender } = render(<AppRequestLines request="Request" domains={doms(2)} />);
+    rerender(<AppRequestLines request="Request" domains={doms(3)} />);
+    expect(runs).toHaveLength(0);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('on a narrow screen the request starts at the left edge, like the list under it (not centred)', () => {
+    render(<AppRequestLines request="Request" domains={doms(2)} />);
+    const request = screen.getByText('Request');
+    expect(has(request, 'align-self', 'center', /^$/)).toBe(true);
+    expect(has(request, 'align-self', 'flex-start', /max-width:\s*719px/)).toBe(true);
+  });
+
   it('hides the drawing from screen readers: the names are the only content of the list', () => {
     const { container } = render(<AppRequestLines request="Request" domains={doms(3)} />);
-    expect(container.querySelectorAll('[aria-hidden=true] [data-branch], [aria-hidden=true][data-stub]').length).toBeGreaterThan(0);
+    expect(container.querySelector('[data-gutter]')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('[data-gutter] [data-curve]')).toHaveLength(3);
     expect(screen.getByRole('list', { name: 'IT domains' })).toHaveTextContent('Domain 1Domain 2Domain 3');
   });
 
@@ -549,6 +578,26 @@ describe('the travelling title (moment 1)', () => {
     screen.getByRole('link', { name: 'A title' }).click();
     expect(go).toHaveBeenCalledTimes(1);
     delete (document as unknown as { startViewTransition?: () => void }).startViewTransition;
+  });
+
+  it('the title stands on the colour of its page or its card, so it can be read while it crosses other words', () => {
+    render(
+      <>
+        <AppTravelTitle id="a">
+          <a href="#a">Page title</a>
+        </AppTravelTitle>
+        <AppTravelTitle id="b" ground="card">
+          <a href="#b">Card title</a>
+        </AppTravelTitle>
+      </>,
+    );
+    const bg = (name: string) =>
+      rulesFor(screen.getByText(name))
+        .map((r) => r.css.match(/background-color:\s*([^;]+)/)?.[1])
+        .filter(Boolean);
+    expect(bg('Page title')).toHaveLength(1);
+    expect(bg('Card title')).toHaveLength(1);
+    expect(bg('Page title')).not.toEqual(bg('Card title'));
   });
 
   it('MotionStyles: the page does not cross-fade, clicks pass through, only the title has a time, and reduced motion switches all off', () => {

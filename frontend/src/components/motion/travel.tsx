@@ -12,6 +12,7 @@
 import { makeStaticStyles, makeStyles, mergeClasses } from '@fluentui/react-components';
 import { cloneElement, startTransition, useCallback, useSyncExternalStore, ViewTransition, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
+import { surface } from '../../theme/semantic.ts';
 import { css, curve, viewClass } from '../../theme/motion.ts';
 import { useReducedMotion } from './useReducedMotion.ts';
 
@@ -80,14 +81,23 @@ export interface AppTravelTitleProps {
   id: string;
   /** The heading on the request's page: always named. A list row is named only while it is the one that was opened. */
   heading?: boolean | undefined;
+  /**
+   * What the title stands on, so its picture is opaque while it crosses other words: 'page' (the grey page, the default) or 'card' (a white
+   * pane or card). Give the colour the title has behind it where it starts and where it ends.
+   */
+  ground?: 'page' | 'card' | undefined;
   /** One element that takes a `className`: the title (a link or a heading). It is shrunk to its words, so what travels is the title and not the width of its line. */
   children: ReactElement<{ className?: string | undefined }>;
 }
 
-const useTitleStyles = makeStyles({ fit: { width: 'fit-content', maxWidth: '100%' } });
+const useTitleStyles = makeStyles({
+  fit: { width: 'fit-content', maxWidth: '100%' },
+  page: { backgroundColor: surface.page },
+  card: { backgroundColor: surface.card },
+});
 
 /** Wraps the one element that holds a request's title. */
-export function AppTravelTitle({ id, heading = false, children }: AppTravelTitleProps) {
+export function AppTravelTitle({ id, heading = false, ground = 'page', children }: AppTravelTitleProps) {
   const styles = useTitleStyles();
   const last = useLastOpened();
   const reduced = useReducedMotion();
@@ -95,7 +105,7 @@ export function AppTravelTitle({ id, heading = false, children }: AppTravelTitle
   const travel = (heading || last === id) && !reduced ? viewClass.travel : NONE;
   return (
     <ViewTransition name={`request-${id}`} default={NONE} share={travel} enter={NONE} exit={NONE} update={NONE}>
-      {cloneElement(children, { className: mergeClasses(styles.fit, children.props.className) })}
+      {cloneElement(children, { className: mergeClasses(styles.fit, styles[ground], children.props.className) })}
     </ViewTransition>
   );
 }

@@ -174,7 +174,7 @@ describe('RespondToInfo: answering a request for more information', () => {
     await screen.findByRole('heading', { name: 'Check your answers before sending' });
     await user.click(screen.getByRole('button', { name: 'Send my answers to Ana Shah' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Your answers were sent' })).toBeInTheDocument();
-    expect(screen.getByText('Your answers went to Ana Shah.')).toBeInTheDocument();
+    expect(screen.queryByText('Your answers went to Ana Shah.')).toBeNull();
     expect(router.state.location.pathname).toBe('/submissions/m1/sent');
     const s = fake.submissions.get('m1');
     expect(s?.answers['info.response']).toBe('4 West and 5 East for 8 weeks.');

@@ -31,9 +31,8 @@ export const duration = {
   /** 10. The reading line moves for one period; it repeats until `readingTotal`, then rests. */
   reading: 1000,
   readingTotal: 5000,
-  /** 11. The lines from a request to its IT domains: 480 in all. The trunk leaves the request first (`linesLead`), then each branch takes `lineEach`. */
+  /** 11. The curves from a request to its IT domains: 480 in all, each curve takes `lineEach` (one curve takes all 480). */
   lines: 480,
-  linesLead: 120,
   lineEach: 240,
   /** 12. Numbers that changed fade to the new ones. */
   numbers: 120,
@@ -43,8 +42,8 @@ export const duration = {
 
 /** Easing. Coming in decelerates, leaving accelerates, a move eases both ends. Fluent 2's curves. */
 export const curve = {
-  enter: 'cubic-bezier(0.1, 0.9, 0.2, 1)',
-  leave: 'cubic-bezier(0.9, 0.1, 1, 0.2)',
+  enter: 'cubic-bezier(0.33, 0, 0.1, 1)',
+  leave: 'cubic-bezier(0.8, 0, 0.78, 1)',
   move: 'cubic-bezier(0.33, 0, 0.67, 1)',
 } as const;
 
@@ -75,13 +74,11 @@ export function transition(moment: 'keep' | 'saved' | 'numbers' | 'titleBar', pr
 export const viewClass = { travel: 'm-travel' } as const;
 
 /**
- * Moment 11: when each of the `n` branches starts and how long it takes, so the whole picture takes `duration.lines` and no more. The
- * trunk takes the first `linesLead`; the branches then start one after another, the last one ending exactly at `duration.lines`. With one
- * branch it takes all the time that is left.
+ * Moment 11: when each of the `n` curves starts and how long it takes, so the whole picture takes `duration.lines` and no more. The
+ * curves start one after another, the last one ending exactly at `duration.lines`. With one curve it takes all the time.
  */
 export function lineTiming(n: number, index: number): { delay: number; duration: number } {
-  const room = duration.lines - duration.linesLead;
-  if (n <= 1) return { delay: duration.linesLead, duration: room };
-  const stagger = (room - duration.lineEach) / (n - 1);
-  return { delay: duration.linesLead + Math.round(index * stagger), duration: duration.lineEach };
+  if (n <= 1) return { delay: 0, duration: duration.lines };
+  const stagger = (duration.lines - duration.lineEach) / (n - 1);
+  return { delay: Math.round(index * stagger), duration: duration.lineEach };
 }

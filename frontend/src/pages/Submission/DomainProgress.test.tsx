@@ -36,7 +36,9 @@ describe('the request page: one list of IT domains', () => {
   it('shows exactly one open list with the heading, and no old disclosure for the same domains', async () => {
     fake.add({ id: 'a1', stage: 'domainReview', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1, routing, domainReviews: reviews });
     doors = new FakeDoorsApi([], 'submitter');
-    doors.overview.submitterItems = ids.slice(0, 2).map((d) => ({ requirementId: `${d}.q`, domain: d, label: `${labels[d]} questions`, state: 'notStarted' as const, reason: '' }));
+    doors.overview.submitterItems = ids
+      .slice(0, 2)
+      .map((d) => ({ requirementId: `${d}.q`, domain: d, label: `${labels[d]} questions`, state: 'notStarted' as const, reason: '' }));
     doors.install();
     const { container } = renderApp('/submissions/a1');
     const heading = await screen.findByRole('heading', { name: 'IT domains working on this: 1 of 2 signed off' });
@@ -67,14 +69,19 @@ describe('the request page: one list of IT domains', () => {
 });
 
 describe('the Sent page and Home use the same holder rule', () => {
-  it('Sent says The IT domains once, and says "at the same time" only once', async () => {
+  it('Sent says which domains it went to once, with no status block repeating them, and "at the same time" never', async () => {
     fake.add({ id: 'p1', stage: 'domainReview', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1, routing, domainReviews: reviews });
     const { router } = renderApp('/');
     await act(() => router.navigate('/submissions/p1/sent', { state: { routedTo: ['Data', 'Security'] } }));
-    expect(await screen.findByText('Your request was sent to 2 IT domains: Data, Security.')).toBeInTheDocument();
-    const status = screen.getByLabelText('Where your request is now');
-    expect(within(status).getByText('The IT domains')).toBeInTheDocument();
-    expect(within(status).queryByText('The intake team')).toBeNull();
+    const list = await screen.findByRole('list', { name: 'Sent to 2 IT domains' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Data', 'Security']);
+    expect(screen.queryByLabelText('Where your request is now')).toBeNull();
+    expect(screen.queryByText('The IT domains')).toBeNull();
+    expect((document.body.textContent ?? '').match(/Data/g) ?? []).toHaveLength(1);
     expect((document.body.textContent ?? '').match(/at the same time/g) ?? []).toHaveLength(0);
   });
 
@@ -93,13 +100,29 @@ describe('the Sent page and Home use the same holder rule', () => {
 describe('an IT domain the AI added, on the request page (ARCH ai-routing-adds §8, D-81)', () => {
   const aiRouting = [
     ...routing,
-    { domain: 'ai', label: 'AI', routed: true, reason: 'Added automatically by AI.', addedByAi: true as const, quotes: ['an assistant that reads each referral', 'it ranks them by urgency'] },
+    {
+      domain: 'ai',
+      label: 'AI',
+      routed: true,
+      reason: 'Added automatically by AI.',
+      addedByAi: true as const,
+      quotes: ['an assistant that reads each referral', 'it ranks them by urgency'],
+    },
   ];
   // What a fake API must never be able to put on this page, even if it sent it.
-  const leaky = aiRouting.map((r) => (r.domain === 'ai' ? { ...r, inference: 'SECRET-AI-SENTENCE', criterionText: 'SECRET-CRITERION', criterionId: 'ai.usesAI', confidence: 'strong' } : r));
+  const leaky = aiRouting.map((r) =>
+    r.domain === 'ai' ? { ...r, inference: 'SECRET-AI-SENTENCE', criterionText: 'SECRET-CRITERION', criterionId: 'ai.usesAI', confidence: 'strong' } : r,
+  );
 
   it('lists it in the one list like any other, with "Why:" giving the fixed words and the requester\'s own quotes', async () => {
-    fake.add({ id: 'a1', stage: 'domainReview', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1, routing: leaky, domainReviews: [...reviews, { domain: 'ai', label: 'AI', status: 'awaiting' as const }] });
+    fake.add({
+      id: 'a1',
+      stage: 'domainReview',
+      reference: 'ITR-2026-0001',
+      answers: COMPLETE_ROUND1,
+      routing: leaky,
+      domainReviews: [...reviews, { domain: 'ai', label: 'AI', status: 'awaiting' as const }],
+    });
     doors = new FakeDoorsApi([], 'submitter');
     doors.install();
     const { container } = renderApp('/submissions/a1');
@@ -107,7 +130,9 @@ describe('an IT domain the AI added, on the request page (ARCH ai-routing-adds �
     const list = within(heading.closest('section')!).getByRole('list', { name: /IT domains working on this/ });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     const row = within(list).getByText('AI').closest('li')!;
-    expect(within(row).getByText('Why: Added automatically by AI. Your request says “an assistant that reads each referral” and “it ranks them by urgency”.')).toBeInTheDocument();
+    expect(
+      within(row).getByText('Why: Added automatically by AI. Your request says “an assistant that reads each referral” and “it ranks them by urgency”.'),
+    ).toBeInTheDocument();
     // The ordinary rows are unchanged, and nothing of the AI's own words is on the page.
     expect(within(list).getByText('Why: Data reason')).toBeInTheDocument();
     const text = document.body.textContent ?? '';
@@ -127,8 +152,22 @@ describe('an IT domain the AI added, on the request page (ARCH ai-routing-adds �
 
   it('the history says "IT domain added automatically by AI: AI" in the server\'s words', async () => {
     fake.add({
-      id: 'a3', stage: 'domainReview', reference: 'ITR-2026-0003', answers: COMPLETE_ROUND1, routing: aiRouting, domainReviews: reviews,
-      history: [{ id: 'h1', at: '2026-12-16T10:00:00.000Z', actor: 'AI assistant', action: 'routing.aiAdded', label: 'IT domain added automatically by AI: AI', domain: 'ai' }],
+      id: 'a3',
+      stage: 'domainReview',
+      reference: 'ITR-2026-0003',
+      answers: COMPLETE_ROUND1,
+      routing: aiRouting,
+      domainReviews: reviews,
+      history: [
+        {
+          id: 'h1',
+          at: '2026-12-16T10:00:00.000Z',
+          actor: 'AI assistant',
+          action: 'routing.aiAdded',
+          label: 'IT domain added automatically by AI: AI',
+          domain: 'ai',
+        },
+      ],
     } as never);
     doors = new FakeDoorsApi([], 'submitter');
     doors.install();

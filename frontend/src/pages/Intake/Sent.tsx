@@ -1,37 +1,33 @@
 /**
- * Sent (`/submissions/:id/sent`): the confirmation. Gulf of evaluation: it says the request was received,
- * gives the reference number, says who has it now and what happens next, and says what we do not do
- * ("We do not send email") and where anything needed from the person will appear.
+ * Sent (`/submissions/:id/sent`): the confirmation, each fact said once (D-95). From the top: the heading with the tick, the reference
+ * number, the picture (the request's title, a line to each IT domain it went to, with its mark), one sentence on what happens next, what
+ * we do not do ("We do not send email"), and the way on. The lines are drawn once when it was just sent (`routedTo` comes with the
+ * navigation) and are simply there when the page is opened again; a domain that arrives later (AI still reading) opens as a line
+ * (moment 5), also the first one of a request that had none. Only what the page already receives is used. The sentence on what happens
+ * next is said only where the request's own workflow (its stage strip and its stage's words) makes it true; otherwise the stage's own
+ * words are used.
  */
 import { Text, makeStyles, tokens } from '@fluentui/react-components';
-import { CheckmarkCircle20Filled } from '@fluentui/react-icons';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
-import { border, pad, radius } from '../../components/common/styles.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
-import { holderOf } from '../../components/submission/holder.ts';
-import { AppStatusBlock } from '../../components/submission/index.ts';
+import { AppFold, AppRequestLines } from '../../components/motion/index.ts';
+import { AppStateMark } from '../../components/progress/AppStateMark.tsx';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
-import { statusTint } from '../../theme/colors.ts';
+import type { StateName } from '../../components/progress/stateWords.ts';
+import { text as ink } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
+
+const MARK: Record<'awaiting' | 'signedOff' | 'needsReReview', StateName> = { awaiting: 'waiting', signedOff: 'signedOff', needsReReview: 'again' };
 
 const useStyles = makeStyles({
   page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
   head: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
-  title: { ...textStyle.pageTitle, outlineStyle: 'none' },
-  ok: { color: statusTint.success.border },
-  reference: {
-    display: 'flex',
-    flexDirection: 'column',
-    rowGap: tokens.spacingVerticalXXS,
-    backgroundColor: statusTint.success.background,
-    color: statusTint.success.foreground,
-    ...border(statusTint.success.border),
-    ...radius(tokens.borderRadiusLarge),
-    ...pad(density.pad.cardV, density.pad.cardH),
-  },
+  title: { ...textStyle.pageTitle, margin: 0, outlineStyle: 'none' },
+  reference: { display: 'flex', flexDirection: 'column', rowGap: tokens.spacingVerticalXXS },
+  small: { ...textStyle.small, color: ink.muted },
   referenceNumber: { ...textStyle.heading, letterSpacing: '0.04em' },
   actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.field, rowGap: density.gap.inline },
 });
@@ -43,14 +39,35 @@ export function Sent() {
   const navigate = useNavigate();
   const submission = useSubmission(id);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const state = location.state as { reply?: string; routedTo?: string[] } | null;
+  const state = location.state as { reply?: string; routedTo?: string[]; drawn?: true } | null;
   const reply = state?.reply;
   // Where it went, when the request's answers routed it: the IT domains, or the intake coordinator when none was needed.
   const routedTo = state?.routedTo;
   usePageTitle(reply ? 'Your answers were sent' : 'Your request was sent');
-  const ready = submission.data !== undefined;
+
+  const reviews = submission.data && isSubmitterView(submission.data) ? submission.data.view.domainReviews : undefined;
+  // The domains of the lines: where it went when it was just sent, then any the request has since gained, each with its state when known.
+  const lineDomains = useMemo(() => {
+    if (reply) return [];
+    const byLabel = new Map((reviews ?? []).map((r) => [r.label, r]));
+    const labels = [...(routedTo ?? []), ...(reviews ?? []).map((r) => r.label)];
+    return [...new Set(labels)].map((label) => {
+      const r = byLabel.get(label);
+      return { id: label, label, state: r ? MARK[r.status] : undefined };
+    });
+  }, [reply, routedTo, reviews]);
+
+  // The lines are drawn once: when the page has been drawn with them, the history entry says so, so a reload shows them still.
+  const draws = submission.isSuccess && (routedTo?.length ?? 0) > 0 && state?.drawn !== true && lineDomains.length > 0;
   useEffect(() => {
-    if (ready) headingRef.current?.focus();
+    if (draws) void navigate(`${location.pathname}${location.search}`, { replace: true, state: { ...state, drawn: true } });
+    // Once, when the lines have first been drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draws]);
+
+  const ready = submission.isSuccess;
+  useEffect(() => {
+    if (ready) headingRef.current?.focus({ preventScroll: true });
   }, [ready]);
 
   if (submission.isPending) return <Loading what="your request" />;
@@ -65,46 +82,58 @@ export function Sent() {
       </AppMessageBar>
     );
   }
-  const who = holderOf(v, false);
-  const domainNames = routedTo ?? (reply ? [] : v.domainReviews.map((r) => r.label));
-  const wentTo =
-    routedTo !== undefined && routedTo.length === 0 && !reply
-      ? 'No additional IT domain review is needed based on your answers. Your request went to the intake coordinator, who will tell you how it will be handled.'
-      : domainNames.length > 0
-        ? `Your request was sent to ${domainNames.length} IT ${domainNames.length === 1 ? 'domain' : 'domains'}: ${domainNames.join(', ')}.`
-        : null;
+  const n = lineDomains.length;
+  const strip = v.stageStrip;
+  const inTriage = strip.some((st) => st.id === 'triage' && st.state === 'current') && /coordinator/i.test(v.whatHappensNext);
+  // True only where this request's own workflow says so: a governance stage still ahead, or the coordinator's stage now.
+  const next = reply
+    ? inTriage
+      ? `${reply} reads them and decides who reviews your request.`
+      : v.whatHappensNext
+    : n > 0
+      ? strip.some((st) => st.id === 'governance' && st.state === 'upcoming')
+        ? 'When all have signed off, a governance body decides.'
+        : v.whatHappensNext
+      : inTriage
+        ? 'The intake coordinator decides who reviews it.'
+        : v.whatHappensNext;
   return (
     <div className={styles.page}>
       <div className={styles.head}>
-        <CheckmarkCircle20Filled aria-hidden className={styles.ok} />
+        <AppStateMark state="signedOff" />
         <h1 tabIndex={-1} ref={headingRef} className={styles.title}>
           {reply ? 'Your answers were sent' : 'Your request was sent'}
         </h1>
       </div>
-      {reply ? <Text>{`Your answers went to ${reply}.`}</Text> : null}
+      {/* Without the picture (no IT domain, or a reply) nothing else names the request, so it is named here, once. */}
+      {n === 0 ? <Text className={styles.small}>{v.title || 'Untitled idea'}</Text> : null}
       {v.reference ? (
         <div className={styles.reference}>
-          <Text>Your reference number. Keep it if you need to ask about this request.</Text>
+          <Text className={styles.small}>Reference number</Text>
           <Text className={styles.referenceNumber}>{v.reference}</Text>
         </div>
       ) : null}
-      {wentTo ? <Text>{wentTo}</Text> : null}
-      <AppStatusBlock
-        label="Where your request is now"
-        rows={[
-          { term: 'Request', detail: v.title || 'Untitled idea' },
-          { term: 'Where it is', detail: v.stage.label },
-          { term: 'Who has it now', detail: who },
-          { term: 'What happens next', detail: v.whatHappensNext },
-        ]}
-      />
-      <Text>We do not send email. Anything we need from you appears under “Waiting for you” on the start page when you sign in.</Text>
+      {/* Opens as a line when the first IT domain arrives while the page is open (moment 5); with domains from the start it is simply there. */}
+      <AppFold open={n > 0} moment="line">
+        <div>
+          {n > 0 ? (
+            <AppRequestLines
+              request={v.title || 'Untitled idea'}
+              domains={lineDomains}
+              listLabel={`Sent to ${n} IT ${n === 1 ? 'domain' : 'domains'}`}
+              animate={(routedTo?.length ?? 0) > 0 && state?.drawn !== true}
+            />
+          ) : null}
+        </div>
+      </AppFold>
+      {next ? <Text>{next}</Text> : null}
+      <Text>We do not send email. If we have a question, it appears on your Home page.</Text>
       <div className={styles.actions}>
         <AppButton variant="primary" onClick={() => void navigate(`/submissions/${v.id}`)}>
           See this request
         </AppButton>
         <AppButton variant="secondary" onClick={() => void navigate('/')}>
-          Back to the start page
+          Home
         </AppButton>
       </div>
     </div>

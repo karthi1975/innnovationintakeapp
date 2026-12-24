@@ -192,7 +192,7 @@ describe('AppPageTitle: the line that stays', () => {
     const line = stay(container);
     expect(has(line, 'transition-duration', '120ms')).toBe(true);
     expect(has(line, 'transition-duration', '0s', /prefers-reduced-motion/)).toBe(true);
-    expect(has(line, 'transition-timing-function', 'cubic-bezier\\(0.1, 0.9, 0.2, 1\\)')).toBe(true);
+    expect(has(line, 'transition-timing-function', 'cubic-bezier\\(0.33, 0, 0.1, 1\\)')).toBe(true);
     expect(has(line, 'opacity', '0')).toBe(true);
   });
 
