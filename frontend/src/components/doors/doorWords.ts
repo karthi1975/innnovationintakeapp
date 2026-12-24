@@ -8,7 +8,7 @@ export const STATE_WORDS: Record<RequirementState, { label: string; variant: App
   notApplicable: { label: 'Not needed', variant: 'neutral' },
   mayApply: { label: 'May be needed', variant: 'warning' },
   notOpenYet: { label: 'Not open yet', variant: 'neutral' },
-  notStarted: { label: 'Not started', variant: 'warning' },
+  notStarted: { label: 'Not started', variant: 'neutral' },
   inProgress: { label: 'In progress', variant: 'info' },
   complete: { label: 'Complete', variant: 'success' },
   outOfDate: { label: 'Out of date', variant: 'warning' },

@@ -5,6 +5,7 @@
  */
 import { createDarkTheme, createLightTheme, type Theme } from '@fluentui/react-components';
 import { brand, utahRedRamp } from './colors.ts';
+import { action } from './semantic.ts';
 
 export const FONT_FAMILY = brand.fontFamily;
 
@@ -23,6 +24,11 @@ export const utahHealthTheme: Theme = {
   ...createLightTheme(utahRedRamp),
   fontFamilyBase: FONT_FAMILY,
   ...brandPins,
+  // Links are dark teal; red is not a link colour. Raw Fluent links (error summary, save status, field frame) follow without being edited.
+  colorBrandForegroundLink: action.quiet,
+  colorBrandForegroundLinkHover: action.quietHover,
+  colorBrandForegroundLinkPressed: action.quietHover,
+  colorBrandForegroundLinkSelected: action.quiet,
   colorNeutralBackground3: brand.background,
 };
 

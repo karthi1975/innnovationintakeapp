@@ -18,7 +18,8 @@ export const brand = {
   mountainGreen: '#6CC24A',
   wasatchSunrise: '#FFB81D',
   white: '#FFFFFF',
-  fontFamily: "'Sofia Pro', 'Century Gothic', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif",
+  // The University font first, then the system font (D-94). No web font is shipped or loaded: where Sofia Pro is installed it is used.
+  fontFamily: "'Sofia Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
 } as const;
 
 /**
@@ -27,7 +28,8 @@ export const brand = {
  */
 export const statusTint = {
   success: { background: '#E3F4DA', foreground: '#1E4A0F', border: '#3E7F22' },
-  warning: { background: '#FFF1CC', foreground: '#5C4000', border: '#B47B00' },
+  // White, not a yellow tint: yellow fill means "the requester wrote this" and nothing else. The amber edge and brown text carry the warning.
+  warning: { background: '#FFFFFF', foreground: '#5C4000', border: '#B47B00' },
   danger: { background: '#F9DEDE', foreground: '#6F0000', border: '#890000' },
   info: { background: '#DDEBED', foreground: '#1F4A50', border: '#4F868E' },
   neutral: { background: '#E2E6E6', foreground: '#1A1A1A', border: '#5A6872' },
