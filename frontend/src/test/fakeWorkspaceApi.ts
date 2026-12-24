@@ -106,6 +106,8 @@ export interface FakeRecord {
   canChangeRouting: boolean;
   /** May add a domain even when routing cannot be changed (the add-only stage). Default: as `canChangeRouting`. */
   canAddRouting?: boolean;
+  /** The server's answer when the requester's answers settled the routing and nobody has to confirm it (`confirmationNeeded: false`). */
+  noConfirmationNeeded?: boolean;
   /** What Undo would restore. */
   undoTo?: string;
   /** The checks the requester kept that are still open (the workspace view carries them when there is any). */
@@ -255,6 +257,7 @@ export class FakeWorkspaceApi {
       version: r.version, stage: r.stage, rows: r.rows, routedDomains: r.rows.filter((x) => x.routed === true).map((x) => x.domain),
       pending, determined: pending.length === 0, facts: { 'routing.otherDomainsRouted': 1 }, confirmation: r.confirmation, carriedFacts: [],
       canChange: r.canChangeRouting, canAdd: r.canAddRouting ?? r.canChangeRouting,
+      ...(r.noConfirmationNeeded ? { confirmationNeeded: false as const } : {}),
       ...(r.canChangeRouting ? {} : { changeBlockedReason: r.canAddRouting ? 'While the IT domains review it you can add an IT domain, but not take one off. A reviewer who thinks a domain does not belong flags it, and you decide.' : 'Routing can be changed only while the request is in assessment.' }),
     };
   }

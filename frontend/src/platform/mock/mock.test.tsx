@@ -64,7 +64,7 @@ describe('mock platform', () => {
     const buttons = screen.getAllByRole('button').filter((b) => PERSONAS.some((p) => b.textContent?.startsWith(p.displayName)));
     expect(buttons).toHaveLength(PERSONAS.length);
     for (const b of buttons) expect(b).toHaveAccessibleDescription(/\S/);
-    expect(screen.getByRole('button', { name: 'Dana Cho' })).toHaveAccessibleDescription('Reviews Security requests.');
+    expect(screen.getByRole('button', { name: 'Dana Cho' })).toHaveAccessibleDescription('Reviews Security requests and signs off for the domain.');
   });
 
   it('every person can be reached and chosen from the keyboard', async () => {

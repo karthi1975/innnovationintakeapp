@@ -51,7 +51,7 @@ describe('Keyboard only: the analyst takes a request from the queue to domain re
     expect(fake.records.get('r1')?.assignee?.name).toBe('Bea Lin');
 
     // open the request from its reference
-    await press(user, link('INN-2026-0001'));
+    await press(user, link(/^INN-2026-0001 /));
     await screen.findByRole('heading', { level: 1, name: /Bedside discharge checklist/ });
 
     // read the proposals, then confirm them all

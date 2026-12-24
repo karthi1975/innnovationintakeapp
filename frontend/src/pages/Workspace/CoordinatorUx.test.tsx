@@ -42,6 +42,36 @@ const open = async (partial: Partial<FakeRecord>) => {
   return app;
 };
 
+/** The governance stage of the IT request: its stage is editable by the coordinator, with a decision view that `recordDecision` needs. */
+function addGovernanceStage(): void {
+  const d = fake.definition;
+  d.questions.push({ id: 'gov.outcome', sectionId: 'basics', label: 'What is the decision outcome?', type: 'longText', groups: [], required: true } as never);
+  d.views.push({ id: 'decision', title: 'Decision', questionIds: ['gov.outcome'], layout: { kind: 'sectioned', chunkSize: 5, outline: 'side', context: [], density: 'compact', aiEntry: 'none' } } as never);
+  d.workflow.stages.push({ id: 'governance', label: 'With governance', kind: 'active', owner: 'ba', whatHappensNext: '', queue: true, signOffOpen: true, editable: [{ viewId: 'decision', roles: ['ba', 'admin'] }] } as never);
+  d.workflow.transitions.push({ id: 'recordDecision', label: 'Record decision', from: ['governance'], to: 'decided', roles: ['ba', 'admin'], requires: [{ viewComplete: 'decision' }], reason: 'none' } as never);
+}
+
+describe('With governance: the decision is recorded on its own page (Part 5)', () => {
+  const unmet = { ...recordDecision, allowed: false, code: 'REQUIREMENT_UNMET' as const, reasons: ['Answer "What is the decision outcome?" to continue.'] };
+
+  it('offers "Record the decision…" as the next step while the decision answers are not saved, and says no step is missing', async () => {
+    addGovernanceStage();
+    await open({ stage: 'governance', extraActions: [unmet] });
+    const next = screen.getByRole('region', { name: 'Next steps' });
+    expect(within(next).getByRole('link', { name: 'Record the decision…' })).toHaveAttribute('href', '/submissions/r1/governance#record');
+    expect(screen.queryByText('There is no step to take from here.')).toBeNull();
+  });
+
+  it('does not draw the decision questions here: no form, no "Mark all answered", no "Visible to the submitter"', async () => {
+    addGovernanceStage();
+    await open({ stage: 'governance', extraActions: [unmet] });
+    expect(screen.queryByText('What is the decision outcome?')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Mark all answered/ })).toBeNull();
+    expect(screen.queryByText('Visible to the submitter')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});
+
 describe('Workspace when nothing is editable in this stage', () => {
   it('opens the main column with "The request", leaves out the privacy line, the door views and the rail copy', async () => {
     addDoorView();

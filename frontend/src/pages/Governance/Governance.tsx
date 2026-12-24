@@ -154,6 +154,8 @@ function Loaded({ id, data, definition, peers }: Loaded) {
     setBodyError(undefined);
     try {
       await act.send.mutateAsync({ transitionId: 'toGovernance', expectedVersion: data.version, governanceBodyId: body });
+      // The body chosen here is where "Record the decision" starts; it can still be changed there. The outcome is never pre-chosen.
+      setForm((f) => ({ ...f, 'gov.body': f['gov.body'] ?? body }));
       setDone(`${requestName} was sent to governance.`);
     } catch (error) {
       setProblem(describe(error));

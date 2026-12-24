@@ -14,26 +14,26 @@ const ROLES: readonly Role[] = ['submitter', 'ba', 'reviewer', 'admin'];
 /** One line per role: what that kind of person can do in the app (shown under the role heading). */
 const ROLE_CAN: Record<Role, string> = {
   submitter: 'Sends in ideas, answers questions about them and follows their progress.',
-  ba: 'Reads new requests, asks the submitter questions and moves requests along.',
-  reviewer: 'Reviews requests that touch their domain and records a decision.',
+  ba: 'Reads new requests, asks the submitter questions, moves requests along, sends them to governance and records the decision.',
+  reviewer: 'Reviews requests that touch their domain and signs off for it.',
   admin: 'Manages request types and questions, and can see and change everything.',
 };
 
 /** The server's own words for the people who handle exceptions in the front-door profile: they are intake coordinators, not analysts. */
 const isCoordinator = (p: Persona): boolean => p.fromServer === true && /^intake coordinator/i.test(p.hint);
-const COORDINATOR_CAN = 'Looks at the exceptions: requests that need a person, and domains added or removed by hand.';
+const COORDINATOR_CAN = 'Looks at the exceptions, sends requests to governance and records the decision.';
 
 const PERSON_CAN: Readonly<Record<string, string>> = {
   'sam-ortiz': 'Nursing. Has requests at several stages.',
   'jamie-doe': 'Has one draft idea to finish.',
-  'bea-lin': 'Business analyst. Triages new requests and moves them along.',
+  'bea-lin': 'Business analyst. Triages new requests, sends them to governance and records the decision.',
   'ana-shah': 'Second analyst, for trying out assigning requests.',
   'ada-park': 'Administrator. Manages request types and questions.',
 };
 
 /** One line on what this person can do, from their role and sample data. */
 const describe = (p: Persona): string =>
-  (p.fromServer ? p.hint : undefined) ?? PERSON_CAN[p.id] ?? (p.role === 'reviewer' ? `Reviews ${p.domains.join(' and ')} requests.` : p.hint);
+  (p.fromServer ? p.hint : undefined) ?? PERSON_CAN[p.id] ?? (p.role === 'reviewer' ? `Reviews ${p.domains.join(' and ')} requests and signs off for the domain.` : p.hint);
 
 const useStyles = makeStyles({
   page: {

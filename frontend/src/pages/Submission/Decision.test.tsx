@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { rulesFor } from '../../test/cssOf.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
@@ -77,5 +78,35 @@ describe('the submitter reads what the IT domains said and what was decided', ()
     const { container } = renderApp('/submissions/a1');
     await screen.findByRole('heading', { name: 'The decision' });
     expect(await axe(container, noContrast)).toHaveNoViolations();
+  });
+});
+
+describe('a decided request on its own page (Part 5)', () => {
+  const decided = () =>
+    fake.add({ id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews, decision: { 'gov.body': 'dec', 'gov.decision': 'approved', 'gov.date': '2026-03-31' } });
+
+  it('does not say "Nothing recorded by the intake team yet." next to a recorded decision', async () => {
+    decided();
+    renderApp('/submissions/a1');
+    await screen.findByRole('heading', { name: 'The decision' });
+    expect(screen.queryByText('Nothing recorded by the intake team yet.')).toBeNull();
+  });
+
+  it('still says it for a request in review that has nothing recorded and no decision', async () => {
+    fake.add({ id: 'a2', stage: 'domainReview', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, domainReviews: reviews });
+    renderApp('/submissions/a2');
+    expect(await screen.findByText('Nothing recorded by the intake team yet.')).toBeInTheDocument();
+  });
+
+  it('wears the same badge colour as on Home: Decided is green in both places', async () => {
+    decided();
+    const page = renderApp('/submissions/a1');
+    const title = await screen.findByRole('heading', { level: 1 });
+    const badge = within(title.parentElement as HTMLElement).getByText('Decided');
+    const detail = rulesFor(badge).map((r) => r.css).join('|');
+    page.unmount();
+    renderApp('/');
+    const row = await screen.findByText('Decided');
+    expect(rulesFor(row).map((r) => r.css).join('|')).toBe(detail);
   });
 });

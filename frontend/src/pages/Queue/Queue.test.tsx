@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { ANA, BEA, FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
+import { has } from '../../test/cssOf.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
 // Dialogs and a long form render slowly when the whole suite runs at once: wait longer, never poll for less.
@@ -106,7 +107,7 @@ describe('Queue: the list', () => {
     expect(within(await rowOf('Request 2')).getByText('1 day')).toBeInTheDocument();
     expect(within(await rowOf('Request 2')).getByText('Assigned to Ana Shah')).toBeInTheDocument();
     expect(within(await rowOf('Request 3')).getByText('12 days')).toBeInTheDocument();
-    for (const h of ['Reference', 'Title', 'Submitter', 'Age', 'Assignee', 'What needs attention']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Request', 'Submitter', 'Age', 'Assignee', 'What needs attention']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     const stages = screen.getByRole('navigation', { name: 'Stages' });
     await waitFor(() => expect(within(stages).getByRole('button', { name: /With a business analyst.*3/ })).toBeInTheDocument());
     expect(within(stages).getByRole('button', { name: /Being assessed.*1/ })).toBeInTheDocument();
@@ -115,11 +116,23 @@ describe('Queue: the list', () => {
     expect(within(stages).queryByRole('button', { name: /Draft/ })).toBeNull();
   });
 
+  it('keeps the count of a stage in the colour of its button, so it never fades into the hover fill', async () => {
+    seed(1);
+    renderApp('/');
+    const stages = await screen.findByRole('navigation', { name: 'Stages' });
+    const count = (await within(stages).findAllByText(/^\d+$/))[0]!;
+    expect(has(count, 'color', 'inherit')).toBe(true);
+  });
+
   it('opens a request in the workspace from its reference', async () => {
     seed(1);
     const { router } = renderApp('/');
     const link = await screen.findByRole('link', { name: /INN-2026-0001/ });
     expect(link).toHaveAttribute('href', '/submissions/r1/workspace');
+    // one link per row, holding the reference and the title, and its spoken name starts with the words on screen
+    expect(link).toHaveAccessibleName('INN-2026-0001 Request 1');
+    expect(within(link.closest('tr')!).getAllByRole('link')).toHaveLength(1);
+    expect(screen.queryByRole('columnheader', { name: 'Title' })).toBeNull();
     await userEvent.setup().click(link);
     expect(router.state.location.pathname).toBe('/submissions/r1/workspace');
   });

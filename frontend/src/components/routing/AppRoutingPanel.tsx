@@ -113,6 +113,10 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
   };
   const changed = (r: RoutingDomainRow): RoutingDomainRow['manualDecision'] => (r.mode === 'manual' ? r.manualDecision : r.override);
 
+  // True in both cases: the answers alone routed it, or the AI added a domain after them.
+  const aiAddedLabels = rows.filter((r) => changed(r)?.source === 'ai' && r.routed === true).map((r) => r.label);
+  const joinLabels = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] as string}`);
+
   const dialog = (() => {
     if (!choice) return null;
     const { row } = choice;
@@ -162,7 +166,7 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
       ) : null}
       <div className={styles.confirm}>
         {routing.confirmationNeeded === false ? (
-          <span className={styles.text}>The requester's answers routed this request. Nobody has to confirm it.</span>
+          <span className={styles.text}>{`The requester's answers routed this request${aiAddedLabels.length > 0 ? `, and the AI added ${joinLabels(aiAddedLabels)}` : ''}. Nobody has to confirm it.`}</span>
         ) : confirmation.state === 'confirmed' ? (
           <span className={styles.text}>{`Routing is confirmed${confirmation.by ? ` by ${confirmation.by}` : ''}.`}</span>
         ) : confirmation.state === 'notConfirmed' ? (

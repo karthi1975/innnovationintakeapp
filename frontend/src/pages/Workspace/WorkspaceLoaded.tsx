@@ -16,6 +16,7 @@ import { Text, makeStyles } from '@fluentui/react-components';
 import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
 import type { CarriedItem, WorkspaceView } from '@intake/shared/api/workspace';
 import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
+import { decisionViewIds } from '@intake/shared/engine/workflow/index';
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
@@ -106,7 +107,10 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const sampleData = definition.rubrics.some((r) => r.status === 'sample');
   const doorCount = doors.data?.requirements.length ?? 0;
 
-  const editable = submission.editableViewIds;
+  // The governance decision is recorded on the governance page ("Record the decision…" in Next steps), never as a form here: nothing
+  // typed here would be recorded, and the answers are not visible to the submitter until the decision is. Saved answers stay readable below.
+  const decisionViews = decisionViewIds(definition);
+  const editable = submission.editableViewIds.filter((v) => !decisionViews.includes(v));
   const [viewId, setViewId] = useState<string | undefined>(editable[0]);
   const readCurrent = useReadCurrentStaffAnswers(id);
   const auto = useAutosave({

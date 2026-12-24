@@ -14,9 +14,9 @@ const { PlatformAuthGate } = mock;
 
 const SERVER_LIST = [
   { id: 'sam-ortiz', name: 'Sam Ortiz', email: 's@example.test', roles: ['submitter'], hint: 'Requester A: has a draft' },
-  { id: 'bea-lin', name: 'Bea Lin', email: 'b@example.test', roles: ['ba'], hint: 'Intake coordinator: exceptions only' },
+  { id: 'bea-lin', name: 'Bea Lin', email: 'b@example.test', roles: ['ba'], hint: 'Intake coordinator: handles exceptions, sends requests to governance, records the decision' },
   { id: 'reviewer-data', name: 'Dev Patel', email: 'd@example.test', roles: ['domain:data'], hint: 'Data team: answers and signs off' },
-  { id: 'ada-park', name: 'Ada Park', email: 'a@example.test', roles: ['admin'], hint: 'Admin: records governance decisions' },
+  { id: 'ada-park', name: 'Ada Park', email: 'a@example.test', roles: ['admin'], hint: 'Admin: manages request types and questions' },
 ];
 
 let original: typeof api.defaults.adapter;
@@ -45,11 +45,28 @@ describe('persona picker reads the server list', () => {
     gate();
     const bea = await screen.findByRole('button', { name: 'Bea Lin' });
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Ana Shah' })).toBeNull());
-    expect(bea).toHaveAccessibleDescription('Intake coordinator: exceptions only');
+    expect(bea).toHaveAccessibleDescription('Intake coordinator: handles exceptions, sends requests to governance, records the decision');
     expect(screen.getByRole('button', { name: 'Dev Patel' })).toHaveAccessibleDescription('Data team: answers and signs off');
     const names = ['Sam Ortiz', 'Bea Lin', 'Dev Patel', 'Ada Park'];
     for (const n of names) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Noor Haddad' })).toBeNull();
+  });
+
+  it('says in one line what each kind of person does today (Part 5)', async () => {
+    serve((c) => (c.url === '/local/personas' ? { items: SERVER_LIST } : undefined));
+    gate();
+    await screen.findByRole('button', { name: 'Bea Lin' });
+    await waitFor(() => expect(screen.getByText('Looks at the exceptions, sends requests to governance and records the decision.')).toBeInTheDocument());
+    expect(screen.queryByText(/records a decision/)).toBeNull();
+    expect(screen.queryByText(/exceptions only/)).toBeNull();
+    expect(screen.queryByText(/records governance decisions/)).toBeNull();
+  });
+
+  it('says a reviewer signs off for their domain, and does not say they record a decision, on the built-in list', async () => {
+    serve(() => undefined);
+    gate();
+    expect(await screen.findByText('Reviews requests that touch their domain and signs off for it.')).toBeInTheDocument();
+    expect(screen.getByText('Reads new requests, asks the submitter questions, moves requests along, sends them to governance and records the decision.')).toBeInTheDocument();
   });
 
   it('QA C-3: names the group "Intake coordinator", not "BA", when the server lists a coordinator (the front-door profile)', async () => {
