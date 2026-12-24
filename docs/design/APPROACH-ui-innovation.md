@@ -396,7 +396,7 @@ No route, role, workflow or stored answer changes. Existing API fields keep thei
 
 1. This document and `UI_INNOVATION_BRIEF.md`.
 2. `docs/design/HCI-RULES.md`, `docs/design/DESIGN-current.md`, `docs/design/DESIGN-SYSTEM.md`.
-3. Screenshots `10-queue.jpg`, `11-coordinator.jpg`, `12-why.jpg`, `15-brief.jpg`, `16-signoff-ready.jpg` from `docs/demo/tester-guide/`.
+3. Screenshots `10-queue.png`, `11-coordinator.png`, `12-why.png`, `15-brief.png`, `16-signoff-ready.png` from `docs/demo/tester-guide/`.
 4. If it can read code: `frontend/src/pages/DomainReview/DomainReview.tsx`, `frontend/src/components/ai/brief/AppDomainBrief.tsx`, `frontend/src/components/layout/AppTwoPane.tsx`, `frontend/src/theme/`.
 
 **Do not give it** `.env`, `secrets.enc.env`, anything in `docs/reference/`, or `docs/qa/QA-full-review-2026-12-23.md` (internal).
