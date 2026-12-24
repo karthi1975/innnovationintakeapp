@@ -18,8 +18,16 @@ describe('two-pane breakpoint (guided AI intake)', () => {
     expect(preferred).toMatch(/^calc\(100dvh - /);
     for (const v of density.fill) {
       expect(v).toContain('48px');
-      expect(v).toContain('24px');
+      // The banner's height is one value: the fill is built from the same one the bar uses.
+      expect(v).toContain(density.size.banner);
       expect(v).toContain('var(--spacingVerticalL)');
     }
+  });
+
+  it('has one banner height, 28, used by the fill, the sticky offset and the bar', () => {
+    expect(density.size.banner).toBe('28px');
+    for (const v of density.fill) expect(v).not.toContain('24px');
+    expect(density.stickyTop).toContain(density.size.banner);
+    expect(density.stickyTop).not.toContain('24px');
   });
 });

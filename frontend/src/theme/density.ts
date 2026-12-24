@@ -8,7 +8,7 @@
  *   gaps       4 (tight) · 8 (inline) · 12 (between fields) · 16 (between sections) · 24 (page)
  *   card pad   12 vertical, 16 horizontal
  *   controls   32 high (medium, never large); pointer target at least 24 x 24
- *   chrome     header 48, mock banner 24, list row 44
+ *   chrome     header 48, mock banner 28, list row 44
  *   type       page title 20 semibold · question label 16 semibold (one question on the screen) or
  *              14 semibold (many questions on the screen) · body 14 · small 12 (nothing below 12)
  */
@@ -41,9 +41,12 @@ export const mediaQuery = {
   desk: `(min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.deskHeight}px)`,
 } as const;
 
+/** The height of the test-version bar: the one value the bar, the window fill and the sticky offset all count. */
+const BANNER = u(7);
+
 /** The window height minus the header, the mock banner and the page's top and bottom padding. */
 const fillBy = (unit: 'vh' | 'dvh'): string =>
-  `calc(100${unit} - ${u(12)} - ${u(6)} - ${tokens.spacingVerticalL} - ${tokens.spacingVerticalL})`;
+  `calc(100${unit} - ${u(12)} - ${BANNER} - ${tokens.spacingVerticalL} - ${tokens.spacingVerticalL})`;
 
 export const density = {
   /** Gaps between things. Tokens already on the grid: 4, 8, 12, 16, 24. */
@@ -68,7 +71,7 @@ export const density = {
     /** Smallest pointer target (WCAG 2.2 target size, minimum). */
     target: u(6),
     header: u(12),
-    banner: u(6),
+    banner: BANNER,
     /** A request row in a list. */
     row: u(11),
     logo: u(7),
@@ -112,7 +115,7 @@ export const density = {
   /** The tallest the sign-off area may be in two panes: 40% of the window. A Griffel fallback list like `fill`. */
   deskFooterMax: ['40vh', '40dvh'] as string[],
   /** Sticky offset under the product header and the mock banner. */
-  stickyTop: `calc(${u(12)} + ${u(6)} + ${tokens.spacingVerticalL})`,
+  stickyTop: `calc(${u(12)} + ${BANNER} + ${tokens.spacingVerticalL})`,
 } as const;
 
 /** Type styles. Spread one into `makeStyles`; never set a font size by hand. */

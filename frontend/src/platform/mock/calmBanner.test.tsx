@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { rulesFor } from '../../test/cssOf.ts';
+import { density } from '../../theme/density.ts';
 import { banner, surface } from '../../theme/semantic.ts';
 import { HostedBanner } from './hosted/HostedBanner.tsx';
 import { useHostedSession } from './hosted/sessionStore.ts';
@@ -123,6 +124,22 @@ describe('the hosted test bar', () => {
   it('passes axe', async () => {
     const { container } = renderWithProviders(<HostedBanner />);
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('the height of the bar', () => {
+  it('is exactly density.size.banner, the value the window fill and the sticky offset count, with no extra added by the bar', () => {
+    renderWithProviders(<MockBanner />);
+    const region = screen.getByRole('region', { name: 'Mock mode' });
+    const css = rulesFor(region).map((r) => r.css).join(';');
+    expect(css).toContain(`min-height: ${density.size.banner}`);
+    expect(css).not.toMatch(/min-height:\s*calc/);
+  });
+
+  it('is the same on the hosted bar, signed in, where the buttons are 24 high', () => {
+    renderWithProviders(<HostedBanner />);
+    const region = screen.getByRole('region', { name: 'Test site notice' });
+    expect(rulesFor(region).map((r) => r.css).join(';')).toContain(`min-height: ${density.size.banner}`);
   });
 });
 

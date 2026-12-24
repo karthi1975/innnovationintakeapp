@@ -23,8 +23,8 @@ const useStyles = makeStyles({
     alignItems: 'center',
     columnGap: density.gap.section,
     boxSizing: 'border-box',
-    // 24 for the smallest target plus 2 above and 2 below: even space, so nothing touches the header's red rule.
-    minHeight: `calc(${density.size.banner} + ${tokens.spacingVerticalXS})`,
+    // The one banner height (28): the smallest target is 24, so 2 above and 2 below, and nothing touches the header's red rule.
+    minHeight: density.size.banner,
     paddingTop: tokens.spacingVerticalXXS,
     paddingBottom: tokens.spacingVerticalXXS,
     paddingLeft: density.pad.cardH,
