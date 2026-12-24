@@ -19,9 +19,9 @@
 
 | Task | Status |
 |---|---|
-| S1, S4 | Done |
-| S2, S3, S5 | In progress |
-| M1 motion parts, T1 title parts | In progress |
+| S1 to S6, T1 | Done and committed |
+| S7, S8 | In progress |
+| M1 motion parts | In progress |
 | M2 motion on the review page | After T18b |
 | All others | Not started |
 
