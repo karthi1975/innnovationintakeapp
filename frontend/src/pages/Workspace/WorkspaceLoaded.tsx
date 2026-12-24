@@ -272,7 +272,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
                     onError={d.stepFailed}
                     mayStart={d.mayStartOther}
                     describeError={d.describeError}
-                    settling={(view.keptChecks?.length ?? 0) + view.misrouteFlags.filter((f) => f.status === 'open').length > 0}
+                    settling={(view.keptChecks?.length ?? 0) + view.misrouteFlags.filter((f) => f.status === 'open').length > 0 || d.routingStep.kind !== 'none'}
                   />
                 </>
               }

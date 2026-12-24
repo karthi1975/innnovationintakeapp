@@ -104,15 +104,15 @@ describe('words belong to the choice (G5)', () => {
 });
 
 describe('who can read a take back (G6)', () => {
-  it('Take back and Back to the rule say only the intake team can read the reason, not the requester', async () => {
+  it('Take back and Back to the rule say the requester cannot read the reason', async () => {
     const u = userEvent.setup();
     renderWithProviders(<Page canChange canAdd />);
     await click(u, /^Take back/);
     expect(screen.getByText(/Applications goes back to what the rule says\./)).toBeInTheDocument();
-    expect(screen.getByText(/Only the intake team can read your reason/)).toBeInTheDocument();
+    expect(screen.getByText(/Sam Ortiz cannot read your reason\./)).toBeInTheDocument();
     expect(screen.queryByText(/Sam Ortiz can read/)).toBeNull();
     await click(u, 'Cancel');
     await click(u, 'Back to the rule for Data\u2026');
-    expect(screen.getByText(/Only the intake team can read your reason/)).toBeInTheDocument();
+    expect(screen.getByText(/Sam Ortiz cannot read your reason\./)).toBeInTheDocument();
   });
 });

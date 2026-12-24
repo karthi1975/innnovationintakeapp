@@ -216,7 +216,7 @@ describe('AppDomainRoutes', () => {
       await click(u, 'Cancel');
       await click(u, 'Back to the rule for Privacy\u2026');
       expect(
-        screen.getByText('Privacy goes back to what the rule says. Project Management goes too, by the rule. Nobody is told until you send it. Only the intake team can read your reason.'),
+        screen.getByText('Privacy goes back to what the rule says. Project Management goes too, by the rule. Nobody is told until you send it. Sam Ortiz cannot read your reason.'),
       ).toBeInTheDocument();
     });
   });

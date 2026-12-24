@@ -118,3 +118,36 @@ describe('the line for words that are not in an open step', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
   });
 });
+
+describe("one red button: while a step with a box is open the foot's strong button is not red (B3)", () => {
+  const strong = () => screen.getByRole('button', { name: /^Send to/ });
+  const variant = () => strong().getAttribute('data-variant');
+
+  it('red with nothing open, quiet while an add, a removal or a back-to-the-rule is open, red again when it closes', async () => {
+    const user = userEvent.setup();
+    const by = { routed: true, reason: 'Not needed.', by: 'Bea Lin', at: '2026-01-05T10:00:00.000Z' };
+    await assessment({ rows: routed().map((r) => (r.domain === 'security' ? { ...r, override: by as never } : r)) });
+    expect(variant()).toBe('primary');
+    for (const [open, name] of [
+      ['Innovation', 'Cancel'],
+      ['Remove Security…', 'Cancel'],
+      [/^Back to the rule for Security/, 'Cancel'],
+    ] as const) {
+      await user.click(screen.getByRole('button', { name: open }));
+      expect(variant()).toBe('secondary');
+      expect(strong()).toBeEnabled();
+      await user.click(screen.getByRole('button', { name }));
+      expect(variant()).toBe('primary');
+    }
+  });
+
+  it('with only the quiet line standing Send is the red one', async () => {
+    const user = userEvent.setup();
+    await assessment();
+    await leaveDataBehind(user);
+    expect(variant()).toBe('secondary'); // the add step (Innovation) is still open
+    await user.click(screen.getByRole('button', { name: 'Innovation' }));
+    expect(screen.getByText(DATA)).toBeInTheDocument();
+    expect(variant()).toBe('primary');
+  });
+});
