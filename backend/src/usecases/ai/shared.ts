@@ -60,11 +60,12 @@ export function toSuggestionResponse(s: AiSuggestion): AiSuggestionResponse | nu
     const status = statusOf(s);
     const base = { id: s.id, jobId: s.jobId, task: s.task, questionId: '', requirementId: p.requirementId, proposedValue: '', status, ...(s.decision !== undefined ? { decidedAt: s.decision.at } : {}) };
     return 'text' in p
-      ? { ...base, quote: p.quote, kind: 'brief', text: p.text, ...(p.quoteLabel !== undefined ? { quoteLabel: p.quoteLabel } : {}) }
-      : { ...base, quote: '', kind: 'comparison', point: p.point, requestId: p.requestId, quoteThere: p.quoteThere, ...(p.quoteHere !== undefined ? { quoteHere: p.quoteHere } : {}), ...(p.quoteHereLabel !== undefined ? { quoteHereLabel: p.quoteHereLabel } : {}), ...(p.quoteThereLabel !== undefined ? { quoteThereLabel: p.quoteThereLabel } : {}) };
+      ? { ...base, quote: p.quote, kind: 'brief', text: p.text, ...(p.quoteLabel !== undefined ? { quoteLabel: p.quoteLabel } : {}), ...(str(p.quoteQuestionId) ? { quoteQuestionId: p.quoteQuestionId } : {}) }
+      : { ...base, quote: '', kind: 'comparison', point: p.point, requestId: p.requestId, quoteThere: p.quoteThere, ...(p.quoteHere !== undefined ? { quoteHere: p.quoteHere } : {}), ...(p.quoteHere !== undefined && str(p.quoteHereQuestionId) ? { quoteHereQuestionId: p.quoteHereQuestionId } : {}), ...(p.quoteHereLabel !== undefined ? { quoteHereLabel: p.quoteHereLabel } : {}), ...(p.quoteThereLabel !== undefined ? { quoteThereLabel: p.quoteThereLabel } : {}) };
   }
   if (!(s.task === 'doorDraft' ? isDoorDraftPayload(p) : s.task === 'prefill' && isPrefillPayload(p))) return null;
   const payload = p as PrefillPayload;
+  const sourceId = (payload as { quoteQuestionId?: unknown }).quoteQuestionId;
   const status = statusOf(s);
   return {
     id: s.id,
@@ -74,6 +75,7 @@ export function toSuggestionResponse(s: AiSuggestion): AiSuggestionResponse | nu
     ...(s.task === 'doorDraft' ? { requirementId: (p as DoorDraftPayload).requirementId } : {}),
     proposedValue: payload.value,
     quote: payload.quote,
+    ...(s.task === 'doorDraft' && payload.quote !== '' && str(sourceId) ? { quoteQuestionId: sourceId } : {}),
     ...(payload.notStated === true ? { notStated: true } : {}),
     ...(isMayMean(payload.mayMean) ? { mayMean: { value: payload.mayMean.value, quote: payload.mayMean.quote } } : {}),
     status,

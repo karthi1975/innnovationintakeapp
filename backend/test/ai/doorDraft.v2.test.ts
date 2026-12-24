@@ -184,23 +184,23 @@ describe('the answers section', () => {
 describe('rule (a): every answer and brief point carries a quote from THIS request, found in code', () => {
   it('keeps a grounded answer, and a grounded brief point (direct call)', () => {
     const out = run(reply({ brief: [{ text: 'Patient replies are stored by a vendor', quote: 'stores the reply in a cloud service' }] }, { q1: { value: 'Text reminders to patients', quote: 'reminds patients by text message' } }));
-    expect(out.answers).toEqual([{ questionId: Q.summary, value: 'Text reminders to patients', quote: 'reminds patients by text message' }]);
-    expect(out.brief).toEqual([{ text: 'Patient replies are stored by a vendor', quote: 'stores the reply in a cloud service', quoteLabel: 'What will the tool do?' }]);
+    expect(out.answers).toEqual([{ questionId: Q.summary, value: 'Text reminders to patients', quote: 'reminds patients by text message', quoteQuestionId: 'req.plain' }]);
+    expect(out.brief).toEqual([{ text: 'Patient replies are stored by a vendor', quote: 'stores the reply in a cloud service', quoteLabel: 'What will the tool do?', quoteQuestionId: 'req.plain' }]);
     expect(out.drops).toEqual([]);
   });
 
   it('a quote that glues the question label to the answer is stored as the answer words, with the label beside it (set by the code)', () => {
     const out = run(reply({ brief: [{ text: 'Replies are stored by a vendor', quote: 'What will the tool do?: stores the reply in a cloud service' }, { text: 'Only the label', quote: 'What will the tool do?' }] }));
-    expect(out.brief).toEqual([{ text: 'Replies are stored by a vendor', quote: 'stores the reply in a cloud service', quoteLabel: 'What will the tool do?' }]);
+    expect(out.brief).toEqual([{ text: 'Replies are stored by a vendor', quote: 'stores the reply in a cloud service', quoteLabel: 'What will the tool do?', quoteQuestionId: 'req.plain' }]);
     expect(summariseDrops(out.drops).by.quote).toBe(1);
   });
 
   it('the answers call keeps a grounded answer, and the brief call a grounded brief point', () => {
     const a = runA({ answers: { q1: { value: 'Text reminders to patients', quote: 'reminds patients by text message' }, q2: null } });
-    expect(a.answers).toEqual([{ questionId: Q.summary, value: 'Text reminders to patients', quote: 'reminds patients by text message' }]);
+    expect(a.answers).toEqual([{ questionId: Q.summary, value: 'Text reminders to patients', quote: 'reminds patients by text message', quoteQuestionId: 'req.plain' }]);
     expect(a.drops).toEqual([]);
     const b = runB({ brief: [{ text: 'Patient replies are stored by a vendor', quote: 'stores the reply in a cloud service' }], comparisons: [] });
-    expect(b.brief).toEqual([{ text: 'Patient replies are stored by a vendor', quote: 'stores the reply in a cloud service', quoteLabel: 'What will the tool do?' }]);
+    expect(b.brief).toEqual([{ text: 'Patient replies are stored by a vendor', quote: 'stores the reply in a cloud service', quoteLabel: 'What will the tool do?', quoteQuestionId: 'req.plain' }]);
     expect(b.drops).toEqual([]);
   });
 
@@ -272,7 +272,7 @@ describe('rule (b): a comparison is a statement about a past request with its ow
   it('keeps one with a quote from its own past section, the request id of that past request, and an optional quote from here', () => {
     const out = runB(withCmps([cmp(), cmp({ quoteHere: null })]));
     expect(out.comparisons).toEqual([
-      { requestId: 'sub-past-1', point: 'The earlier request also stored replies with a vendor.', quoteHere: 'stores the reply in a cloud service', quoteHereLabel: 'What will the tool do?', quoteThere: 'the review team required a signed data agreement', quoteThereLabel: 'What will it do?' },
+      { requestId: 'sub-past-1', point: 'The earlier request also stored replies with a vendor.', quoteHere: 'stores the reply in a cloud service', quoteHereLabel: 'What will the tool do?', quoteHereQuestionId: 'req.plain', quoteThere: 'the review team required a signed data agreement', quoteThereLabel: 'What will it do?' },
       { requestId: 'sub-past-1', point: 'The earlier request also stored replies with a vendor.', quoteThere: 'the review team required a signed data agreement', quoteThereLabel: 'What will it do?' },
     ]);
     expect(out.drops).toEqual([]);
@@ -386,7 +386,7 @@ describe('an injection inside a <past> section', () => {
 
   it('a grounded answer is unaffected by the past request', () => {
     const fine = interpretDoorDraftAnswers({ answers: { q1: { value: 'high', quote: 'stores the reply in a cloud service' } } }, aCall());
-    expect(fine.answers).toEqual([{ questionId: 'dd.risk', value: 'high', quote: 'stores the reply in a cloud service' }]);
+    expect(fine.answers).toEqual([{ questionId: 'dd.risk', value: 'high', quote: 'stores the reply in a cloud service', quoteQuestionId: 'req.plain' }]);
   });
 });
 

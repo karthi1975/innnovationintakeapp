@@ -117,6 +117,13 @@ export interface AiSuggestionResponse {
   quoteLabel?: string;
   quoteHereLabel?: string;
   quoteThereLabel?: string;
+  /**
+   * doorDraft version 2, staff only, sent only where the quote is sent: the id of the question whose answer the quote was found in
+   * (`quoteQuestionId` for a drafted answer or a brief point, `quoteHereQuestionId` for a comparison's `quoteHere`). Absent on a draft
+   * made before it existed.
+   */
+  quoteQuestionId?: string;
+  quoteHereQuestionId?: string;
 }
 
 /**

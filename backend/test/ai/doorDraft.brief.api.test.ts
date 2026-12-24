@@ -101,10 +101,10 @@ describe('a door whose task asks for version 2', () => {
     expect(w.fake.requests[1]!.messages[1]!.content).toContain('<past id="P1">');
     const stored = await w.rt.deps.aiSuggestions.list(w.id);
     const payloads = stored.map((s) => s.payload as Record<string, unknown>);
-    expect(payloads.filter((p) => p['kind'] === undefined)).toEqual([{ questionId: Q.summary, value: 'Text reminders to patients', quote: HERE_QUOTE, requirementId: REQUIREMENT }]);
-    expect(payloads.filter((p) => p['kind'] === 'brief')).toEqual([{ kind: 'brief', requirementId: REQUIREMENT, text: 'Patients get text messages.', quote: HERE_QUOTE, quoteLabel: 'What will the tool do?' }]);
+    expect(payloads.filter((p) => p['kind'] === undefined)).toEqual([{ questionId: Q.summary, value: 'Text reminders to patients', quote: HERE_QUOTE, quoteQuestionId: 'req.plain', requirementId: REQUIREMENT }]);
+    expect(payloads.filter((p) => p['kind'] === 'brief')).toEqual([{ kind: 'brief', requirementId: REQUIREMENT, text: 'Patients get text messages.', quote: HERE_QUOTE, quoteLabel: 'What will the tool do?', quoteQuestionId: 'req.plain' }]);
     expect(payloads.filter((p) => p['kind'] === 'comparison')).toEqual([
-      { kind: 'comparison', requirementId: REQUIREMENT, requestId: w.pastId, point: 'An earlier reminder service was reviewed by this team.', quoteHere: HERE_QUOTE, quoteHereLabel: 'What will the tool do?', quoteThere: THERE_QUOTE, quoteThereLabel: 'What will the tool do?' },
+      { kind: 'comparison', requirementId: REQUIREMENT, requestId: w.pastId, point: 'An earlier reminder service was reviewed by this team.', quoteHere: HERE_QUOTE, quoteHereLabel: 'What will the tool do?', quoteHereQuestionId: 'req.plain', quoteThere: THERE_QUOTE, quoteThereLabel: 'What will the tool do?' },
     ]);
     for (const s of stored) expect(s.contextRefs).toEqual([w.pastId]);
   });
@@ -292,7 +292,7 @@ describe('the brief call fails: the drafted answers still arrive', () => {
     expect(job).toMatchObject({ status: 'succeeded', errorCode: 'timeout' });
     expect(w.fake.requests).toHaveLength(2);
     const payloads = await storedPayloads(w);
-    expect(payloads).toEqual([{ questionId: Q.summary, value: 'Text reminders to patients', quote: HERE_QUOTE, requirementId: REQUIREMENT }]);
+    expect(payloads).toEqual([{ questionId: Q.summary, value: 'Text reminders to patients', quote: HERE_QUOTE, quoteQuestionId: 'req.plain', requirementId: REQUIREMENT }]);
     const items = await w.list('dana');
     expect(briefOf(items)).toEqual([]);
     expect(comparisonsOf(items)).toEqual([]);

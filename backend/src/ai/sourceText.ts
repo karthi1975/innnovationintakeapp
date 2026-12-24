@@ -26,6 +26,8 @@ export interface SourceLine {
   /** What a person recognises it by: the question's label. */
   label: string;
   text: string;
+  /** `answers` lines of a door draft: the id of the question the answer belongs to. Never in the prompt; it only says where a kept quote was found. */
+  questionId?: string;
   /** `documents` lines only: which document block it belongs to (D1, D2, ...), the kind's label, and where in the file it is. */
   ref?: string;
   kind?: string;

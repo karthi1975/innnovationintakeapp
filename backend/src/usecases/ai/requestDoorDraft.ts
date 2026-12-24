@@ -47,5 +47,5 @@ export async function requestDoorDraft(deps: DoorDraftContextDeps, actor: AuthCo
 
   // Retrieval or direct inference (ADR-A4), decided here by a rule in code and recorded on the job. A retrieval failure never stops the draft.
   const context = await chooseDoorDraftContext(deps, actor, scope, config, r.domain, options);
-  return startAiJob(deps, actor, ws.id, 'doorDraft', r.domain, source, context, answers.lines.map((l) => ({ label: l.label, text: l.text })));
+  return startAiJob(deps, actor, ws.id, 'doorDraft', r.domain, source, context, answers.lines.map((l) => ({ label: l.label, text: l.text, ...(l.questionId !== undefined ? { questionId: l.questionId } : {}) })));
 }

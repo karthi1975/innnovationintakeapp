@@ -21,6 +21,8 @@ export interface BriefPoint {
   quote: string;
   /** The label of the question the quote was found under (ours, set by the code, never by the model). `quote` is the person's own words only. */
   quoteLabel?: string;
+  /** The id of the question whose answer the quote was found in (set by the code from the matched line, never by the model). Absent on drafts made before it existed. */
+  quoteQuestionId?: string;
 }
 
 /**
@@ -35,6 +37,8 @@ export interface PastComparison {
   /** The labels of the questions the quotes were found under (ours, set by the code). Absent for a past request's title and outcome. */
   quoteHereLabel?: string;
   quoteThereLabel?: string;
+  /** The id of the question whose answer `quoteHere` was found in. Nothing is kept for the past request's side. */
+  quoteHereQuestionId?: string;
 }
 
 /** A drafted answer: the shape of `doorDraft@1` (a question id, the proposed value, its quote from this request). */
@@ -42,6 +46,8 @@ export interface DoorDraftAnswer {
   questionId: string;
   value: unknown;
   quote: string;
+  /** The id of the question whose answer the quote was found in (see {@link BriefPoint.quoteQuestionId}). */
+  quoteQuestionId?: string;
 }
 
 /** What `doorDraft@2` keeps from one model reply. */

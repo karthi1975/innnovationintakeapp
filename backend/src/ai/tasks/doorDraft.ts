@@ -69,7 +69,7 @@ export function doorDraftAnswersSection(def: Pick<Definition, 'questions'>, comm
     const text = formatAnswerText(q, committed[q.id]);
     if (text === '') continue;
     if (size + q.label.length + 2 + text.length + 1 > MAX_DRAFT_SOURCE_LENGTH) break;
-    lines.push({ label: q.label, text });
+    lines.push({ label: q.label, text, questionId: q.id });
     size += q.label.length + 2 + text.length + 1;
   }
   return { tag: 'answers', lines };
@@ -81,8 +81,8 @@ export function doorDraftAnswersSection(def: Pick<Definition, 'questions'>, comm
  * (one "label: text" per line, labels not separable), and is read as flat text, as it always was; an answer that itself spans several lines
  * is then several lines, so a quote that crosses its line break is not found (it errs towards dropping).
  */
-export function answersSectionFromSource(source: string, lines?: readonly { label: string; text: string }[]): SourceSection {
-  if (lines !== undefined && lines.length > 0) return { tag: 'answers', lines: lines.map((l) => ({ label: l.label, text: l.text })) };
+export function answersSectionFromSource(source: string, lines?: readonly { label: string; text: string; questionId?: string }[]): SourceSection {
+  if (lines !== undefined && lines.length > 0) return { tag: 'answers', lines: lines.map((l) => ({ label: l.label, text: l.text, ...(l.questionId !== undefined ? { questionId: l.questionId } : {}) })) };
   return { tag: 'answers', lines: source.split('\n').filter((l) => l.trim() !== '').map((l) => ({ label: '', text: l })) };
 }
 
@@ -381,11 +381,11 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const inPast = (past: readonly SourceSection[], quote: string): boolean => past.some((p) => findQuoteInPast(p, quote) !== undefined);
 
 /** Why a quote that must come from this request does not hold (`problem`), or the quote to store (`kept`: the person's own words, without the question's label, and that label beside it). */
-function ownQuote(quote: string, own: SourceSection, past: readonly SourceSection[]): { problem: PrefillDrop['reason']; kept?: undefined } | { problem?: undefined; kept: QuoteMatch } {
+function ownQuote(quote: string, own: SourceSection, past: readonly SourceSection[]): { problem: PrefillDrop['reason']; kept?: undefined } | { problem?: undefined; kept: QuoteMatch & { quoteQuestionId?: string } } {
   const found = findQuote([own], quote);
   if (!found) return { problem: inPast(past, quote) ? 'copiedFromPast' : 'quote' };
   if (isInstructionShaped(found.quote, found.line.text)) return { problem: 'instructionShaped' };
-  return { kept: { quote: found.quote, ...(found.quoteLabel !== undefined ? { quoteLabel: found.quoteLabel } : {}) } };
+  return { kept: { quote: found.quote, ...(found.quoteLabel !== undefined ? { quoteLabel: found.quoteLabel } : {}), ...(found.line.questionId !== undefined ? { quoteQuestionId: found.line.questionId } : {}) } };
 }
 
 type Own = Pick<DoorDraftV2Built, 'own' | 'past'>;
@@ -415,7 +415,7 @@ function interpretAnswerItems(rawAnswers: Record<string, unknown>, keys: readonl
       drops.push(dropOf('copiedFromPast', question.id));
       continue;
     }
-    answers.push({ questionId: question.id, value: value.value, quote: own1.kept.quote });
+    answers.push({ questionId: question.id, value: value.value, quote: own1.kept.quote, ...(own1.kept.quoteQuestionId !== undefined ? { quoteQuestionId: own1.kept.quoteQuestionId } : {}) });
   }
   return answers;
 }
@@ -470,7 +470,7 @@ function interpretComparisonItems(raw: unknown, { own, past }: Own, contextRefs:
       continue;
     }
     const hereRaw = typeof item['quoteHere'] === 'string' ? item['quoteHere'].trim() : '';
-    let here: QuoteMatch | undefined;
+    let here: (QuoteMatch & { quoteQuestionId?: string }) | undefined;
     if (hereRaw !== '') {
       const checked = ownQuote(hereRaw, own, past);
       if (checked.problem) {
@@ -482,7 +482,7 @@ function interpretComparisonItems(raw: unknown, { own, past }: Own, contextRefs:
     comparisons.push({
       requestId: section.requestId,
       point,
-      ...(here ? { quoteHere: here.quote, ...(here.quoteLabel !== undefined ? { quoteHereLabel: here.quoteLabel } : {}) } : {}),
+      ...(here ? { quoteHere: here.quote, ...(here.quoteLabel !== undefined ? { quoteHereLabel: here.quoteLabel } : {}), ...(here.quoteQuestionId !== undefined ? { quoteHereQuestionId: here.quoteQuestionId } : {}) } : {}),
       quoteThere: there.quote,
       ...(there.quoteLabel !== undefined ? { quoteThereLabel: there.quoteLabel } : {}),
     });
