@@ -1,6 +1,6 @@
 export { AppFold } from './AppFold.tsx';
 export type { AppFoldProps, FoldMoment } from './AppFold.tsx';
-export { AppTravelTitle, MotionStyles, resetTravel, travelClass, useLastOpened, useTravel, VIEW_TRANSITION_CSS } from './travel.tsx';
+export { AppTravelTitle, MotionStyles, resetTravel, travelClass, useLastOpened, useTravel, VIEW_TRANSITION_CSS, LOOPING_PARTS_CSS } from './travel.tsx';
 export type { AppTravelTitleProps } from './travel.tsx';
 export { AppMovingRow, useOwnAction } from './rows.tsx';
 export type { AppMovingRowProps } from './rows.tsx';

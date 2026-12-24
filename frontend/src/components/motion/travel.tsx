@@ -136,7 +136,20 @@ export const VIEW_TRANSITION_CSS = `
 }
 `;
 
-const useStaticStyles = makeStaticStyles(VIEW_TRANSITION_CSS);
+/**
+ * Fluent parts that loop on their own, stood still with reduced motion, once for the whole app. Fluent's own reduced-motion rule slows the
+ * spinner to 1.8 s but still turns it. Spinner: the turning element and its tail with the tail's two arcs. Skeleton: the shimmer. ProgressBar:
+ * the bar that slides while no value is given (a bar with a value does not loop). The words stay: the label is not touched.
+ */
+export const LOOPING_PARTS_CSS = `@media (prefers-reduced-motion: reduce) {
+  .fui-Spinner__spinner, .fui-Spinner__spinner::before, .fui-Spinner__spinner::after,
+  .fui-Spinner__spinnerTail, .fui-Spinner__spinnerTail::before, .fui-Spinner__spinnerTail::after,
+  .fui-SkeletonItem, .fui-SkeletonItem::after, .fui-SkeletonItem::before,
+  .fui-ProgressBar__bar, .fui-ProgressBar__bar::before, .fui-ProgressBar__bar::after { animation: none !important; }
+}
+`;
+
+const useStaticStyles = makeStaticStyles(`${VIEW_TRANSITION_CSS}\n${LOOPING_PARTS_CSS}`);
 
 /** Draw once, high in the app: the page's own cross-fade is switched off and the transitions get their time. */
 export function MotionStyles(): null {

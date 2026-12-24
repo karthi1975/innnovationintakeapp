@@ -23,6 +23,7 @@ import {
   travelClass,
   useOwnAction,
   useTravel,
+  LOOPING_PARTS_CSS,
   VIEW_TRANSITION_CSS,
 } from './index.ts';
 
@@ -633,6 +634,19 @@ describe('the travelling title (moment 1)', () => {
     expect(text).toMatch(/::view-transition\s*\{[^}]*pointer-events:\s*none/);
     expect(text).toContain(`animation-duration: ${duration.travel}ms`);
     expect(text).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^@]*animation:\s*none !important/);
+  });
+});
+
+describe('looping Fluent parts with reduced motion', () => {
+  it('stands the spinner, its two arcs, a skeleton and an indeterminate bar still, once for the whole app, and leaves the label alone', () => {
+    const css = LOOPING_PARTS_CSS;
+    const inReduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(css.startsWith('@media (prefers-reduced-motion: reduce)')).toBe(true);
+    for (const part of ['.fui-Spinner__spinner', '.fui-Spinner__spinnerTail', '.fui-ProgressBar__bar', '.fui-SkeletonItem']) expect(inReduced).toContain(part);
+    for (const pseudo of ['.fui-Spinner__spinnerTail::before', '.fui-Spinner__spinnerTail::after', '.fui-SkeletonItem::after'])
+      expect(inReduced).toContain(pseudo);
+    expect(inReduced).toMatch(/animation:\s*none !important/);
+    expect(inReduced).not.toContain('__label');
   });
 });
 
