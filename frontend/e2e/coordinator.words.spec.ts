@@ -2,7 +2,7 @@
 // button offered is accepted by the server, and typed words come back. Each is written to be red while its fault is there.
 // Words and helpers: support/coordinator.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { W, fresh, freshServer, hooks, inDomainReview, note, open, post, redButtons, ws } from './support/coordinator.ts';
+import { W, fresh, freshServer, history, hooks, inDomainReview, note, open, post, redButtons, ws } from './support/coordinator.ts';
 import { api } from './support/queues.ts';
 
 hooks('words');
@@ -91,19 +91,26 @@ test.describe('QA-wave2, second review: G1 to G5', () => {
     const reached = await reload.click({ timeout: 3000 }).then(() => true, () => false);
     note('G3', 'Reload reachable', reached);
     expect(reached, 'Reload can be pressed').toBe(true);
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1000);
     const texts = await page.getByRole('textbox').evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
-    let reopened: string[] = [];
-    if (!texts.includes(reason)) {
-      await page.getByRole('button', { name: W.details }).click({ timeout: 3000 }).catch(() => undefined);
-      await page.waitForTimeout(600);
-      reopened = await page.getByRole('textbox').evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
-      if (reopened.includes(reason)) texts.push(...reopened);
-    }
-    note('G3', 'Details opened again: boxes', reopened);
-    const around = (await page.locator('main, [role="dialog"]').allInnerTexts()).join(' ').replace(/\s+/g, ' ');
-    note('G3', 'after Reload: dialogs, boxes, a quiet line about the words', { dialogs: await page.getByRole('dialog').count(), boxes: texts, quiet: /is not sent/.test(around), openIt: await page.getByRole('button', { name: 'Open it' }).count() });
+    // getByRole only finds what the accessibility tree offers: a dialog found this way is not aria-hidden
+    const reachable = await page.getByRole('dialog').count();
+    const state = await page.evaluate(() => {
+      const d = document.querySelector('[role="dialog"]');
+      const a = document.activeElement;
+      return { dialog: d !== null, hiddenAncestor: d?.closest('[aria-hidden="true"], [inert]') !== null && d !== null, focusInside: d !== null && a !== null && d.contains(a), focus: (a?.tagName ?? '') + ' ' + (a?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) };
+    });
+    note('G3', 'after Reload: dialogs reachable by role, state, boxes', { reachable, state, boxes: texts });
+    expect(reachable, 'the new Details box is in the accessibility tree (not aria-hidden)').toBeGreaterThan(0);
+    expect(state.hiddenAncestor, 'no aria-hidden or inert ancestor').toBe(false);
+    expect(state.focusInside, `focus is inside the box (focus is on: ${state.focus})`).toBe(true);
     expect(texts.some((t) => t === reason), `the page says "What you typed in the open step comes back with it", the words are back in a box (boxes: ${JSON.stringify(texts)})`).toBe(true);
+    // and the step can be sent with them
+    await page.getByRole('dialog').getByRole('button', { name: /^Back to the intake coordinator$/ }).click({ timeout: 4000 });
+    await expect.poll(async () => (await ws(id)).stage, { timeout: 8000 }).toBe('triage');
+    expect(await failureWords(page), 'no failure is shown').toBe('');
+    const sent = (await history(id)).filter((h) => h.toStage === 'triage').at(-1); // the last move to triage: the first is the requester's own send
+    expect(sent?.reason, 'the words went with the step').toBe(reason);
   });
 
   test('G4a: a message typed in "Request more information…" is back after the page says the request changed and Reload is pressed', async ({ page }) => {

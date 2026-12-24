@@ -27,7 +27,7 @@
 | Sent page, moment 11 | Done and committed |
 | S9 and T19 browser checks | Done: 125 of 125 in one run on `070b132` |
 | Independent review of wave 1 | PASS on `070b132`, three small things left (`docs/qa/QA-wave1.md`) |
-| Wave 2: S10, S11, S12 | Being built (Director said yes on 2026-12-24; going live is asked again) |
+| Wave 2: S10, S11, S12, S14 | Built and checked (`docs/qa/QA-wave2.md`); waits for the Director's yes to go live |
 | All others | Not started |
 
 ## Titles and motion (D-98)
