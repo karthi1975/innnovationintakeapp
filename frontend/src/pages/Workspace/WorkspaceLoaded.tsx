@@ -27,7 +27,7 @@ import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar, AppTabs, ty
 import { DoorWork } from '../../components/doors/index.ts';
 import { AppStaffRequestExport } from '../../components/export/index.ts';
 import { AppSaveStatus } from '../../components/layout/AppSaveStatus.tsx';
-import { useBackToQueue } from './useBackToQueue.ts';
+import { useBackToList } from '../../hooks/useBackToList.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppFormRenderer } from '../../components/renderer/AppFormRenderer.tsx';
@@ -87,7 +87,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const id = record.id;
   const requestName = record.reference ?? (record.title || 'this request');
   usePageTitle({ request: record.reference, page: 'Request' });
-  const backToQueue = useBackToQueue(id);
+  const backToQueue = useBackToList(id, '/');
   const actions = useWorkspaceActions(id);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [flagDialog, setFlagDialog] = useState<{ flag: MisrouteFlagView; resolution: 'keep' | 'remove' } | null>(null);

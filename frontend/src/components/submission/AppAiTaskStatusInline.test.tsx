@@ -80,6 +80,24 @@ describe('AppAiTaskStatus inline', () => {
     expect(has(alert, 'color', hex(statusTint.warning.foreground), undefined)).toBe(true);
   });
 
+  it('failed: sits beside the button as one running paragraph that takes the rest of the row, so the box below does not jump', () => {
+    renderWithProviders(<AppAiTaskStatus task={{ state: 'failed', cause: 'x' }} onTryAgain={() => undefined} inline />);
+    const alert = screen.getByRole('alert');
+    expect(has(alert, 'flex-grow', '1', undefined)).toBe(true);
+    expect(has(alert, 'flex-basis', '[^;]*(rem|em|px)', undefined)).toBe(true);
+    expect(has(alert, 'display', 'block', undefined)).toBe(true);
+    expect(has(alert, 'display', 'inline-flex', undefined)).toBe(false);
+  });
+
+  it('moment 10: while the AI reads, the words stay and one thin line moves under them (no spinner); finished, it rests', () => {
+    const { container, rerender } = renderWithProviders(<AppAiTaskStatus task={{ state: 'working' }} inline />);
+    expect(screen.getByRole('status')).toHaveTextContent('Drafting from the request. This can take a minute.');
+    expect(container.querySelector('[data-reading="on"]')).not.toBeNull();
+    expect(container.querySelector('[role="progressbar"], .fui-Spinner')).toBeNull();
+    rerender(<AppAiTaskStatus task={{ state: 'done', count: 1, found: 1 }} inline />);
+    expect(container.querySelector('[data-reading]')).toBeNull();
+  });
+
   it('passes axe in every state', async () => {
     for (const task of [
       { state: 'working' },

@@ -1,7 +1,7 @@
 import type { AiRoutingCheckView } from '@intake/shared/api/workspace';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { rulesFor } from '../../test/cssOf.ts';
@@ -182,7 +182,7 @@ describe('look="desk": the first quote in view, the rest in a fold (ADR-E9)', ()
   const longEvidence = [{ quote: long, sourceQuestionId: 'strat.problem', sourceLabel: 'What problem does this solve?' }, evidence[1]!];
   const occurrences = (text: string, part: string): number => text.split(part).length - 1;
 
-  it('a quote of 150 characters or fewer is shown whole, in the open, and not repeated in the fold', () => {
+  it('a short quote is shown whole, in the open, and not repeated in the fold', () => {
     const { container } = onPage(<AppAiAddedReason look="desk" evidence={evidence} inference={ai.inference} criterionShort={ai.criterionShort} />);
     const fold = container.querySelector('details')!;
     expect(fold.open).toBe(false);
@@ -201,21 +201,56 @@ describe('look="desk": the first quote in view, the rest in a fold (ADR-E9)', ()
     expect(open).not.toContain('Why that routes here');
   });
 
-  it('a longer quote is cut after a whole word at 150 characters with "…" in the open, and the fold starts with all of it', () => {
+  it('a long quote is clamped to two lines, whole in the page, and "Read all of it" opens it in place (aria-expanded)', async () => {
+    const user = userEvent.setup();
     const { container } = onPage(<AppAiAddedReason look="desk" evidence={longEvidence} inference={ai.inference} criterionShort={ai.criterionShort} />, longAnswers);
     const fold = container.querySelector('details')!;
-    const open = container.textContent!.replace(fold.textContent!, '');
-    const shown = /“([^”]*…)”/.exec(open)?.[1];
-    expect(shown).toBeDefined();
-    const body = shown!.slice(0, -1);
-    expect(body.length).toBeLessThanOrEqual(150);
-    expect(long.startsWith(body)).toBe(true);
-    // After a whole word: the next character in the full quote is a space, or the cut is at the end of a word.
-    expect(long[body.length]).toBe(' ');
-    // The fold starts with all of it, and it is whole exactly once on the page.
-    expect(fold.textContent!.indexOf(long)).toBeGreaterThanOrEqual(0);
-    expect(fold.textContent!.indexOf(long)).toBeLessThan(fold.textContent!.indexOf('we will sign a yearly contract'));
+    const quote = screen.getByText(`“${long}”`);
+    expect(quote.tagName).toBe('P');
+    expect(quote).toHaveAttribute('data-clamped', 'true');
+    // Whole once on the page, never in the fold, so nothing is said twice.
     expect(occurrences(container.textContent!, long)).toBe(1);
+    expect(fold.contains(quote)).toBe(false);
+    const more = screen.getByRole('button', { name: 'Read all of it' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await user.click(more);
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(`“${long}”`)).toHaveAttribute('data-clamped', 'false');
+    await user.click(screen.getByRole('button', { name: 'Show less' }));
+    expect(screen.getByText(`“${long}”`)).toHaveAttribute('data-clamped', 'true');
+  });
+
+  it('a short quote has no "Read all of it"', () => {
+    onPage(<AppAiAddedReason look="desk" evidence={evidence} inference={ai.inference} criterionShort={ai.criterionShort} />);
+    expect(screen.queryByRole('button', { name: 'Read all of it' })).toBeNull();
+  });
+
+  it('moment 7: opening moves the height from two lines to all of them in 160 ms, closing back in 120 ms; only height and overflow', async () => {
+    const user = userEvent.setup();
+    const calls: { frames: Keyframe[]; ms: number }[] = [];
+    const animate = vi.fn((frames: Keyframe[], o: KeyframeAnimationOptions) => {
+      calls.push({ frames, ms: Number(o.duration) });
+      return { cancel: () => undefined, onfinish: null } as unknown as Animation;
+    });
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const h = this.getAttribute('data-clamped') === 'true' ? 40 : 90;
+      return { height: h, width: 300, top: 0, left: 0, right: 300, bottom: h, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    HTMLElement.prototype.animate = animate as unknown as typeof HTMLElement.prototype.animate;
+    try {
+      onPage(<AppAiAddedReason look="desk" evidence={longEvidence} inference={ai.inference} criterionShort={ai.criterionShort} />, longAnswers);
+      await user.click(screen.getByRole('button', { name: 'Read all of it' }));
+      await user.click(screen.getByRole('button', { name: 'Show less' }));
+      const mine = calls.filter((c) => c.frames.some((f) => f.height === '40px') && c.frames.some((f) => f.height === '90px'));
+      expect(mine.map((c) => [c.frames[0]!.height, c.frames[1]!.height, c.ms])).toEqual([
+        ['40px', '90px', 160],
+        ['90px', '40px', 120],
+      ]);
+      expect(mine.every((c) => c.frames.every((f) => Object.keys(f).every((k) => ['height', 'overflow'].includes(k))))).toBe(true);
+    } finally {
+      rect.mockRestore();
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
   });
 
   it('"Show in the request" for the first quote is in the open and marks the whole quote; the others are in the fold', async () => {

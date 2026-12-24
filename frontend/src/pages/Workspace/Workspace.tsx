@@ -13,7 +13,7 @@ import { isStaffResponse, useWorkspaceSubmission, useWorkspaceView } from '../..
 import { toApiFailure } from '../../services/submissionService.ts';
 import { useListedRequest } from '../../hooks/queries/useQueues.ts';
 import { ListedTitle } from './ListedTitle.tsx';
-import { useBackToQueue } from './useBackToQueue.ts';
+import { useBackToList } from '../../hooks/useBackToList.ts';
 import { WorkspaceLoaded } from './WorkspaceLoaded.tsx';
 
 /**
@@ -21,7 +21,7 @@ import { WorkspaceLoaded } from './WorkspaceLoaded.tsx';
  * arrived is the sign that the page is on its way. Without a title (a link opened from outside) the spinner stays.
  */
 function Loading({ id }: { id: string }) {
-  const onClick = useBackToQueue(id);
+  const onClick = useBackToList(id, '/');
   const listed = useListedRequest(id);
   return (
     <>

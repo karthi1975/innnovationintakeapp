@@ -2,9 +2,9 @@
  * The one look for unchecked AI text (ARCH-evidence-desk ADR-E2, task T5). Dotted edge = AI wrote it and nobody has checked it.
  * Solid edge = a person kept it. The requester's words always come before the AI's reading. No sparkle icon.
  */
-import { screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { rulesFor } from '../../test/cssOf.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
@@ -131,5 +131,56 @@ describe('AppAiDraft: the other unchecked words, and no quote', () => {
   it('passes axe', async () => {
     const { container } = renderWithProviders(<AppAiDraft {...written} state="draft" />);
     expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+});
+
+describe('AppAiDraft: moment 6, the dotted edge turns solid (180 ms)', () => {
+  const edge = (c: HTMLElement) => c.querySelector('[data-keep-edge]');
+  const withAnimate = (fn: (calls: { frames: Keyframe[]; ms: number }[]) => void): void => {
+    const calls: { frames: Keyframe[]; ms: number }[] = [];
+    const proto = HTMLElement.prototype as unknown as { animate?: unknown };
+    proto.animate = vi.fn((frames: Keyframe[], o: KeyframeAnimationOptions) => {
+      calls.push({ frames, ms: Number(o.duration) });
+      return { cancel: () => undefined, onfinish: null };
+    });
+    try {
+      fn(calls);
+    } finally {
+      delete proto.animate;
+    }
+  };
+
+  it('keeping a draft fades the dotted edge out over 180 ms (opacity only) while the card is solid at once; the first draw moves nothing', () => {
+    withAnimate((calls) => {
+      const { rerender, container } = render(<AppAiDraft {...base} state="draft" />);
+      expect(calls).toHaveLength(0);
+      expect(edge(container)).toBeNull();
+      rerender(<AppAiDraft {...base} state="kept" keptWords="Kept" />);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.ms).toBe(180);
+      expect(calls[0]!.frames.every((f) => Object.keys(f).every((k) => k === 'opacity' || k === 'offset'))).toBe(true);
+      expect(edge(container)).not.toBeNull();
+      expect(edge(container)).toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByRole('group')).toHaveAttribute('data-ai-state', 'kept');
+    });
+  });
+
+  it('a draft that starts kept, or is only changed, moves nothing', () => {
+    withAnimate((calls) => {
+      const { rerender } = render(<AppAiDraft {...base} state="kept" keptWords="Kept" />);
+      rerender(<AppAiDraft {...base} state="kept" keptWords="Kept again" />);
+      expect(calls).toHaveLength(0);
+    });
+  });
+});
+
+describe('AppAiDraft: text buttons start at the text\'s own left edge', () => {
+  it('the first quiet button of the buttons row, and the one of the evidence slot, are pulled back by their own padding and edge', () => {
+    draft({ evidence: <button type="button" data-variant="ghost">Show</button> });
+    const group = screen.getByRole('group');
+    const actions = within(group).getByRole('button', { name: 'Use' }).parentElement!;
+    expect(rulesFor(actions).some((r) => /data-variant="ghost"\]:first-child/.test(r.selector) && /margin-left:\s*calc\(-1/.test(r.css))).toBe(true);
+    const slot = within(group).getByRole('button', { name: 'Show' }).parentElement!;
+    expect(rulesFor(slot).some((r) => /data-variant="ghost"\]:first-of-type/.test(r.selector) && /margin-left:\s*calc\(-1/.test(r.css))).toBe(true);
   });
 });

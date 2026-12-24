@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { has, rulesFor } from '../../test/cssOf.ts';
 import { AppDisclosure } from './AppDisclosure.tsx';
@@ -78,5 +78,90 @@ describe('AppDisclosure quiet: starts at the left edge of the text around it (T1
     unmount();
     const boxed = render(<AppDisclosure title="Names">body</AppDisclosure>);
     expect(has(details(boxed.container).querySelector('summary')!, 'padding-left', '0(px)?(;|$)')).toBe(false);
+  });
+});
+
+describe('AppDisclosure moves (moment 7): opens in place in 160 ms, closes in 120 ms', () => {
+  type Run = { frames: Keyframe[]; ms: number; finish: () => void; cancelled: boolean };
+  let runs: Run[] = [];
+  const proto = HTMLElement.prototype as unknown as { animate?: unknown };
+  const install = (): void => {
+    runs = [];
+    proto.animate = vi.fn((frames: Keyframe[], o: KeyframeAnimationOptions) => {
+      const run: Run = { frames, ms: Number(o.duration), finish: () => undefined, cancelled: false };
+      const a = { cancel: () => void (run.cancelled = true), onfinish: null as null | (() => void) };
+      run.finish = () => a.onfinish?.();
+      runs.push(run);
+      return a;
+    });
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120);
+  };
+  afterEach(() => {
+    delete proto.animate;
+    vi.restoreAllMocks();
+    window.matchMedia = undefined as unknown as typeof window.matchMedia;
+  });
+
+  it('opening: open at once, the body grows from nothing to its height and fades in, 160 ms, height and opacity only', async () => {
+    install();
+    const user = userEvent.setup();
+    const { container } = render(
+      <AppDisclosure title="Names" moves>
+        body
+      </AppDisclosure>,
+    );
+    await user.click(screen.getByText('Names'));
+    expect(details(container).open).toBe(true);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.ms).toBe(160);
+    expect(runs[0]!.frames[0]).toMatchObject({ height: '0px', opacity: 0 });
+    expect(runs[0]!.frames[1]).toMatchObject({ height: '120px', opacity: 1 });
+    expect(runs[0]!.frames.every((f) => Object.keys(f).every((k) => ['height', 'opacity', 'overflow'].includes(k)))).toBe(true);
+  });
+
+  it('closing: stays open while the body shuts, 120 ms, then closes; the control works during it', async () => {
+    install();
+    const user = userEvent.setup();
+    const { container } = render(
+      <AppDisclosure title="Names" defaultOpen moves>
+        body
+      </AppDisclosure>,
+    );
+    await user.click(screen.getByText('Names'));
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.ms).toBe(120);
+    expect(details(container).open).toBe(true);
+    runs[0]!.finish();
+    expect(details(container).open).toBe(false);
+    // pressed again before the end of a movement: the movement is let go and the press applies at once
+    await user.click(screen.getByText('Names'));
+    await user.click(screen.getByText('Names'));
+    expect(details(container).open).toBe(false);
+    expect(runs.at(-1)!.cancelled || runs.length >= 3).toBe(true);
+  });
+
+  it('with reduced motion nothing is made and it opens and closes at once', async () => {
+    install();
+    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+    const user = userEvent.setup();
+    const { container } = render(
+      <AppDisclosure title="Names" moves>
+        body
+      </AppDisclosure>,
+    );
+    await user.click(screen.getByText('Names'));
+    expect(details(container).open).toBe(true);
+    await user.click(screen.getByText('Names'));
+    expect(details(container).open).toBe(false);
+    expect(runs).toHaveLength(0);
+  });
+
+  it('without the option nothing moves', async () => {
+    install();
+    const user = userEvent.setup();
+    const { container } = render(<AppDisclosure title="Names">body</AppDisclosure>);
+    await user.click(screen.getByText('Names'));
+    expect(details(container).open).toBe(true);
+    expect(runs).toHaveLength(0);
   });
 });

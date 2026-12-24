@@ -236,10 +236,10 @@ describe('sign-off', () => {
     const user = userEvent.setup();
     fake.autoAssign = true;
     await open();
-    expect(await screen.findByText('Nobody has taken this review yet.')).toBeInTheDocument();
+    expect(await screen.findByText('Not assigned.')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Sign off for Security' }));
     expect(await screen.findByText('Assigned to you.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Assign .* to me/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Assign to me, / })).toBeNull();
   });
 
   it('keeps the keyboard order: the comment box, then the Sign off button, then (once signed) Withdraw', async () => {
@@ -413,8 +413,8 @@ describe('after sign-off (QA C-4)', () => {
     await screen.findByText('HECVAT attached');
     expect(screen.getAllByText('Signed off').length).toBeGreaterThan(0);
     expect(screen.queryByText('Not ready yet')).toBeNull();
-    expect(screen.queryByText(/Nobody has taken this review yet/)).toBeNull();
-    expect(screen.queryByRole('button', { name: /Assign .* to me/ })).toBeNull();
+    expect(screen.queryByText(/Not assigned\./)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Assign to me, / })).toBeNull();
   });
 
   it('says the block once, and shows Assign to me, before sign-off', async () => {
@@ -425,7 +425,7 @@ describe('after sign-off (QA C-4)', () => {
     // UX-2: the block is said once, beside the sign-off button; the warning above the checklist is gone.
     expect(screen.queryByText('Not ready yet')).toBeNull();
     expect(screen.getAllByText(/Security sign-off needs: HECVAT attached/)).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /Assign .* to me/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Assign to me, / })).toBeInTheDocument();
   });
 });
 
@@ -485,11 +485,23 @@ describe('why this domain was asked: the reason is in the open when short, folde
     expect(within(panel()).queryByText(lines.join(' '))).toBeNull();
   });
 
+  it('several short reasons still share one line: "Read the reasons (3)", closed, each one a list item inside', async () => {
+    const user = userEvent.setup();
+    const lines = ['Nonpublic data: Yes.', 'Personal data: Yes.', 'Outside people: Yes.'];
+    Object.assign(fake.of('security'), { routedReason: lines.join(' '), routedReasons: lines });
+    await open();
+    expect(lines.join(' ').length).toBeLessThan(160);
+    const fold = within(panel()).getByText('Read the reasons (3)').closest('details') as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    await user.click(within(panel()).getByText('Read the reasons (3)'));
+    expect(within(panel()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(lines);
+  });
+
   it('Assign to me and the flag are each one press, with nothing to open first', async () => {
     const user = userEvent.setup();
     await open();
     expect(panel().querySelector('details')).toBeNull();
-    await user.click(within(panel()).getByRole('button', { name: /Assign .* to me/ }));
+    await user.click(within(panel()).getByRole('button', { name: /^Assign to me, / }));
     await waitFor(() => expect(fake.writes()).toHaveLength(1));
     await user.click(within(panel()).getByRole('button', { name: 'Not for Security? Flag as misrouted…' }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
@@ -553,13 +565,22 @@ describe('what the domain needs: one requirement says it once (ADR-E9)', () => {
     }
   });
 
-  it('says "Answer the required questions above." when the set has more than one question', async () => {
+  it.each([
+    ['both questions are required', [true, true], 'First, answer the required questions above.'],
+    ['one of two is required', [true, false], 'First, answer the required question above.'],
+    ['none is required', [false, false], 'First, answer the questions above.'],
+  ])('counts only the required questions: %s', async (_name, required, words) => {
     const { doors } = oneQuestion();
     try {
       fake.definition.views.find((v) => v.id === 'doorv')!.questionIds = ['dq.a', 'dq.b'];
+      ['dq.a', 'dq.b'].forEach((id, i) => {
+        const q = fake.definition.questions.find((x) => x.id === id)!;
+        if (required[i]) q.required = true;
+        else delete q.required;
+      });
       Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], unmetRequirementIds: ['sec.q'] });
       await open();
-      expect(await screen.findByText('First, answer the required questions above.')).toBeInTheDocument();
+      expect(await screen.findByText(words)).toBeInTheDocument();
     } finally {
       doors.uninstall();
     }
@@ -638,7 +659,7 @@ describe('the states of the page', () => {
     expect(await within(sign()).findByText(/Signed off by Rae Security/)).toBeInTheDocument();
     expect(within(sign()).getByRole('button', { name: 'Withdraw sign-off…' })).toBeInTheDocument();
     expect(within(sign()).queryByRole('textbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Assign .* to me/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Assign to me, / })).toBeNull();
     await clean();
   });
 
@@ -855,7 +876,7 @@ describe('around the question: one line, and nothing before there is something t
       await open();
       const draft = await screen.findByRole('button', { name: 'Draft answers with AI' });
       expect(rulesFor(draft).some((r) => /margin-left:\s*calc\(-1 \*/.test(r.css) && r.media === '')).toBe(true);
-      const assign = screen.getByRole('button', { name: /^Assign .* to me$/ });
+      const assign = screen.getByRole('button', { name: /^Assign to me, / });
       expect(rulesFor(assign).some((r) => /margin-left:\s*calc\(-1 \*/.test(r.css) && /max-width: 719px/.test(r.media))).toBe(true);
     } finally {
       doors.uninstall();

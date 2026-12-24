@@ -8,6 +8,8 @@ import { ChevronRight16Regular } from '@fluentui/react-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
+import { curve, duration } from '../../theme/motion.ts';
+import { reducedNow } from '../motion/useReducedMotion.ts';
 import { border, pad, radius } from './styles.ts';
 
 export interface AppDisclosureProps {
@@ -29,6 +31,12 @@ export interface AppDisclosureProps {
    * screen reader and is no tab stop), because what is inside may be typed in and must not be rebuilt when this changes.
    */
   bare?: boolean | undefined;
+  /**
+   * Opt in, moment 7: what is inside opens in place (160 ms) and closes in place (120 ms), height and opacity only, and the arrow turns.
+   * It is open at once and stays open until the close has finished; a press during a movement lets it go and applies at once. With
+   * reduced motion nothing is made and it opens and closes as the browser does.
+   */
+  moves?: boolean | undefined;
   children: ReactNode;
 }
 
@@ -55,7 +63,7 @@ const useStyles = makeStyles({
   },
   quiet: { ...border('transparent', '0'), ...radius('0'), backgroundColor: 'transparent' },
   // A fold with no box starts at the text's own left edge (its arrow lines up with the words above and below), not set in by the box's padding.
-  quietSummary: { paddingLeft: '0', paddingRight: '0' },
+  quietSummary: { paddingLeft: '0', paddingRight: '0', paddingTop: '0', paddingBottom: '0' },
   quietBody: { paddingLeft: '0', paddingRight: '0' },
   summaryHidden: { ...visuallyHidden },
   bodyBare: { ...pad('0', '0') },
@@ -65,10 +73,12 @@ const useStyles = makeStyles({
   body: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, ...pad(density.gap.tight, density.pad.cardH), paddingBottom: density.pad.cardV },
 });
 
-export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet, bare, children }: AppDisclosureProps) {
+export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet, bare, moves, children }: AppDisclosureProps) {
   const styles = useStyles();
   const ref = useRef<HTMLDetailsElement>(null);
   const touched = useRef(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const running = useRef<Animation | undefined>(undefined);
   // React would rewrite the `open` attribute on every change of the prop, which closes what the person left open.
   // The starting state is therefore given once; later changes are applied by hand and only ever open.
   const [initiallyOpen] = useState(defaultOpen === true || bare === true);
@@ -92,13 +102,35 @@ export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet
             return;
           }
           touched.current = true;
+          const el = ref.current;
+          const body = bodyRef.current;
+          if (moves !== true || !el || !body || reducedNow() || typeof body.animate !== 'function') return;
+          // A press during a movement: it is let go, and the press applies at once (the browser's own toggle).
+          if (running.current) {
+            running.current.cancel();
+            running.current = undefined;
+            return;
+          }
+          e.preventDefault();
+          const opening = !el.open;
+          const full = `${body.scrollHeight}px`;
+          if (opening) el.open = true;
+          const shut = { height: '0px', opacity: 0, overflow: 'hidden' };
+          const wide = { height: full, opacity: 1, overflow: 'hidden' };
+          const run = body.animate(opening ? [shut, wide] : [wide, shut], { duration: opening ? duration.fold : duration.foldClose, easing: opening ? curve.enter : curve.leave });
+          running.current = run;
+          run.onfinish = () => {
+            run.cancel();
+            running.current = undefined;
+            if (!opening) el.open = false;
+          };
         }}
       >
         <ChevronRight16Regular aria-hidden className={styles.chevron} />
         <span>{count === undefined ? title : `${title} (${count})`}</span>
         {note ? <span className={styles.note}>{note}</span> : null}
       </summary>
-      <div className={mergeClasses(styles.body, (quiet === true || bare === true) && styles.quietBody, bare === true && styles.bodyBare)}>{children}</div>
+      <div ref={bodyRef} className={mergeClasses(styles.body, (quiet === true || bare === true) && styles.quietBody, bare === true && styles.bodyBare)}>{children}</div>
     </details>
   );
 }

@@ -8,6 +8,7 @@ import { statusTint } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
+import { AppReadingLine } from '../motion/AppReadingLine.tsx';
 
 export type AppAiTaskState =
   | { state: 'notStarted' }
@@ -34,17 +35,35 @@ export interface AppAiTaskStatusProps {
 }
 
 const useStyles = makeStyles({
-  actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.inline, paddingTop: density.gap.tight },
-  stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
+  actions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    columnGap: density.gap.inline,
+    rowGap: density.gap.inline,
+    paddingTop: density.gap.tight,
+  },
+  stack: {
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: density.gap.tight,
+  },
   // Inline: text in the button's row; it wraps under the button on a narrow pane.
-  plain: { ...textStyle.body, display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, minWidth: 0 },
-  failed: {
+  plain: {
     ...textStyle.body,
     display: 'inline-flex',
-    flexWrap: 'wrap',
     alignItems: 'center',
+    flexWrap: 'wrap',
     columnGap: density.gap.inline,
     rowGap: density.gap.tight,
+    minWidth: 0,
+  },
+  failed: {
+    ...textStyle.body,
+    // One running paragraph that takes the rest of the button's row; a long cause wraps inside it, not under the button.
+    display: 'block',
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '14rem',
     minWidth: 0,
     backgroundColor: statusTint.warning.background,
     color: statusTint.warning.foreground,
@@ -52,6 +71,8 @@ const useStyles = makeStyles({
     ...radius(tokens.borderRadiusMedium),
     ...pad(density.gap.tight, density.pad.rowH),
   },
+  // Moment 10: the line lies on the bottom edge of the words' own line, so the row does not grow while it moves.
+  reading: { position: 'absolute', left: 0, right: 0, bottom: 0, height: tokens.strokeWidthThin, width: 'auto' },
   failedTitle: { fontWeight: tokens.fontWeightSemibold },
 });
 
@@ -69,6 +90,7 @@ export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabe
       return (
         <span role="status" aria-live="polite" className={styles.plain}>
           Drafting from the request. This can take a minute.
+          <AppReadingLine active className={styles.reading} />
         </span>
       );
     }
@@ -92,18 +114,22 @@ export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabe
     }
     return (
       <span role="alert" className={styles.failed}>
-        <span className={styles.failedTitle}>Suggestions could not be produced.</span>
-        <span>{task.cause}</span>
-        <span>Nothing you typed has changed.</span>
+        <span className={styles.failedTitle}>Suggestions could not be produced.</span> <span>{task.cause}</span> <span>Nothing you typed has changed.</span>
         {onTryAgain ? (
-          <AppButton variant="ghost" onClick={onTryAgain}>
-            Try again
-          </AppButton>
+          <>
+            {' '}
+            <AppButton variant="ghost" onClick={onTryAgain}>
+              Try again
+            </AppButton>
+          </>
         ) : null}
         {onManual ? (
-          <AppButton variant="ghost" onClick={onManual}>
-            {manualLabel}
-          </AppButton>
+          <>
+            {' '}
+            <AppButton variant="ghost" onClick={onManual}>
+              {manualLabel}
+            </AppButton>
+          </>
         ) : null}
       </span>
     );

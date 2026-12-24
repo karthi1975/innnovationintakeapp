@@ -20,14 +20,17 @@ import type { AnswerValue, Definition, Question } from '@intake/shared/definitio
 import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
+import { TextAreaRowsContext } from '../../components/fields/AppTextAreaField.tsx';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
-import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar, AppSectionBoundary } from '../../components/common/index.ts';
+import { AppBadge, AppButton, AppDisclosure, AppMessageBar, AppSectionBoundary } from '../../components/common/index.ts';
 import { AppDraftAnalysis } from '../../components/ai/scoring/AppDraftAnalysis.tsx';
 import { AppDoorChecklist, DoorWork } from '../../components/doors/index.ts';
 import { STATE_WORDS } from '../../components/doors/doorWords.ts';
 import { AppFlagMisrouted } from '../../components/flags/index.ts';
 import { AppAiAddedReason } from '../../components/routing/index.ts';
+import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { AppDomainBars, AppStateMark, type DomainCounts, type StateName } from '../../components/progress/index.ts';
 import { AppRequestReader, EvidenceProvider, RequestTextProvider, requestAnswers } from '../../components/evidence/index.ts';
 import { AppReviewDesk } from '../../components/layout/index.ts';
 import { AppPanel } from '../../components/reviewer/AppPanel.tsx';
@@ -38,10 +41,14 @@ import { AppPeerSignOffs, AppSignOffField, REVIEW_STATUS, ReviewFailed, whenText
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { useReview, useReviewActions } from '../../hooks/queries/useDomains.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
-import { useStaffDefinition } from '../../hooks/queries/useQueues.ts';
+import { useListedRequest, useStaffDefinition } from '../../hooks/queries/useQueues.ts';
 import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/useWorkspace.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
+import { KeepSize } from './KeepSize.tsx';
+import { ListedReviewTitle } from './ListedReviewTitle.tsx';
+import { useBackToList } from '../../hooks/useBackToList.ts';
+import { reviewScope } from '../../hooks/stepRecord.ts';
 
 /** The label is always words, never colour alone. */
 const TRIGGER_LABEL = { needed: 'Needed', toCheck: 'To check', alsoNeeded: 'Also needed', changedByHand: 'Changed by hand', addedByAi: 'Added automatically by AI' } as const;
@@ -64,17 +71,34 @@ const useStyles = makeStyles({
   pullNarrow: { [media.narrow]: { marginLeft: `calc(-1 * (${density.pad.controlH} + ${tokens.strokeWidthThin}))` } },
   whyList: { margin: 0, paddingLeft: density.pad.cardH, display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
   requestSide: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0 },
-  titleRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline },
-  title: { ...textStyle.pageTitle },
+  badges: { display: 'inline-flex', alignItems: 'center', columnGap: density.gap.inline },
   text: { margin: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
 });
+
+/** The first box to fill is two lines high when empty (it grows with what is typed), so the whole of it is in view when the page opens. */
+const DESK_BOX_ROWS = 2;
 
 /** A reason this short is said in the open; a longer one is folded, whole (ADR-E9). */
 const REASON_OPEN_MAX = 160;
 
 /** The requester's page is named "Your request"; the reviewer reads someone else's, so here it is "About the request" (UX-6). The pane around it is "The request". */
 const readerTitle = (title: string): string => (title === 'Your request' ? 'About the request' : title);
+
+/**
+ * While the review reads. With its title already drawn from a list, the words alone say so (a spinner is a loop, and the title that
+ * arrived is the sign that the page is on its way); without a title (a link opened from outside) the spinner stays.
+ */
+function Reading({ id, domain }: { id: string; domain: string }) {
+  const listed = useListedRequest(id);
+  if (!listed) return <Spinner label="Loading the review…" labelPosition="after" />;
+  // The words stand where the due line will stand, so the page below does not move when the review arrives.
+  return <ListedReviewTitle id={id} domain={domain} line={<span role="status">Loading the review…</span>} />;
+}
+
+/** The four states of the bar, from a review's own status. */
+const barState = (status: ReviewPeerView['status'], working: boolean): StateName =>
+  status === 'signedOff' ? 'signedOff' : status === 'stale' || status === 'needsReReview' ? 'again' : working ? 'working' : 'waiting';
 
 /** One review at a time: moving to another request or domain starts a fresh page, so the sign-off note and what was read do not carry over. */
 export function DomainReview() {
@@ -88,15 +112,11 @@ function DomainReviewFor({ id, domain }: { id: string; domain: string }) {
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
   const definition = useStaffDefinition(staffData?.submission.typeId, staffData?.definitionVersion);
   const back = '/domains';
-  const reads = judgeReads([
-    { what: 'this review', query: review },
-    { what: 'this request', query: submission },
-    ...(staffData !== undefined ? [{ what: 'the questions', query: definition }] : []),
-  ]);
+  const reads = judgeReads([{ what: 'this review', query: review }, { what: 'this request', query: submission }, ...(staffData !== undefined ? [{ what: 'the questions', query: definition }] : [])]);
   const failedPage = (r: Read) => <ReviewFailed what={r.what} error={r.query.error} onRetry={() => void r.query.refetch()} backTo={back} backLabel="Back to the domain queue" />;
   if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : failedPage(reads.read);
   if (reads.state === 'failed') return failedPage(reads.read);
-  if (reads.state === 'loading') return <Spinner label="Loading the review…" labelPosition="after" />;
+  if (reads.state === 'loading') return <Reading id={id} domain={domain} />;
   if (!staffData || !definition.data || !review.data) return <NotAvailable />;
   // The same elements on every render, so a failed re-read adds the notice without rebuilding the page (what is typed stays).
   return (
@@ -115,7 +135,8 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   // Text kept from the AI brief with "Add to my sign-off note"; the sign-off box appends it. Nothing is signed or saved by it.
   const [addedNote, setAddedNote] = useState<{ seq: number; text: string } | undefined>();
   const requestName = detail.reference ?? (detail.title || 'this request');
-  usePageTitle(`${detail.domainLabel} review: ${requestName}`);
+  usePageTitle({ request: detail.reference, page: `${detail.domainLabel} review` });
+  const backToDomains = useBackToList(id, '/domains', reviewScope(domain));
   const state = REVIEW_STATUS[detail.status];
   const peers = detail.peers.filter((p) => p.domain !== detail.domain);
   const requirements = detail.requirements ?? [];
@@ -143,7 +164,9 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   const deskDefinition = useMemo(
     () => ({
       ...definition,
-      views: definition.views.map((v) => (v.layout.kind === 'sectioned' && v.layout.context.includes('earlierAnswers') ? { ...v, layout: { ...v.layout, context: v.layout.context.filter((c) => c !== 'earlierAnswers') } } : v)),
+      views: definition.views.map((v) =>
+        v.layout.kind === 'sectioned' && v.layout.context.includes('earlierAnswers') ? { ...v, layout: { ...v.layout, context: v.layout.context.filter((c) => c !== 'earlierAnswers') } } : v,
+      ),
     }),
     [definition],
   );
@@ -172,33 +195,47 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   const noteOpen = !detail.closed && !signedOff;
   const blockedWords = blockedWordsFor(detail, definition);
   const reasonLines = detail.routedReasons && detail.routedReasons.length >= 2 ? detail.routedReasons : undefined;
-  const reasonLong = (detail.routedReason ?? '').length > REASON_OPEN_MAX;
+  // Several rules always share one line, "Read the reasons (3)"; one reason is read in the open unless it is long.
+  const reasonLong = reasonLines !== undefined || (detail.routedReason ?? '').length > REASON_OPEN_MAX;
   // The state of the one requirement, on the heading's line, unless the sign-off line already says the same ("Not started" beside
   // "First, answer the question above."). The checklist keeps its own copy, out of sight, for a screen reader.
   const lone = mine?.requirements.length === 1 ? mine.requirements[0] : undefined;
   const loneWord = lone ? STATE_WORDS[lone.state] : undefined;
   const sayState = lone !== undefined && loneWord !== undefined && !(blockedWords !== undefined && (lone.state === 'notStarted' || lone.state === 'inProgress'));
-  const stateAside = sayState && loneWord ? (
-    <span aria-hidden>
-      <AppBadge variant={loneWord.variant}>{loneWord.label}</AppBadge>
-    </span>
-  ) : undefined;
+  const stateAside =
+    sayState && loneWord ? (
+      <span aria-hidden>
+        <AppBadge variant={loneWord.variant}>{loneWord.label}</AppBadge>
+      </span>
+    ) : undefined;
   const noticed = peers.filter(needsNotice);
+  // Moment 3's picture: one part of the bar for each IT domain of this request, this review's own part first among equals. When this
+  // domain signs off its part fills and the tick beside the state is drawn.
+  const ownState = barState(detail.status, mine?.requirements.some((r) => r.state === 'inProgress') === true);
+  const counts = [ownState, ...peers.map((p) => barState(p.status, false))].reduce<DomainCounts>((n, st) => ({ ...n, [st]: n[st] + 1 }), { signedOff: 0, again: 0, working: 0, waiting: 0 });
 
   return (
     <RequestTextProvider answers={found}>
       <EvidenceProvider>
         <div className={styles.page}>
-          <AppLink to="/domains">‹ Domain queue</AppLink>
-          <div className={styles.stack}>
-            <div className={styles.titleRow}>
-              <Text as="h1" className={styles.title}>
-                {`${detail.reference ? `${detail.reference} ` : ''}${detail.title || 'Untitled idea'}`}
-              </Text>
-              <AppBadge variant={state.variant}>{state.word}</AppBadge>
-            </div>
-            <Text>{`${detail.domainLabel} review · ${detail.stage.label}${whenText(detail.openedAt) ? ` · asked on ${whenText(detail.openedAt)}` : ''}`}</Text>
-          </div>
+          <AppPageTitle
+            title={detail.title || 'Untitled idea'}
+            number={detail.reference}
+            badge={
+              <span className={styles.badges}>
+                {/* The tick stands here only once this domain has signed off; until then the place is left out (it is drawn, moment 3, when it turns). */}
+                <span hidden={ownState !== 'signedOff'}>
+                  <AppStateMark state={ownState === 'signedOff' ? 'signedOff' : 'waiting'} />
+                </span>
+                <AppBadge variant={state.variant}>{state.word}</AppBadge>
+                <AppDomainBars counts={counts} />
+              </span>
+            }
+            line={`${detail.domainLabel} review${whenText(detail.openedAt) ? ` · asked on ${whenText(detail.openedAt)}` : ''}`}
+            back={{ to: '/domains', label: 'Domain queue', onClick: backToDomains }}
+            travelId={id}
+            focus
+          />
 
           <AppReviewDesk
             fill
@@ -216,144 +253,148 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
             }
             workHeading={`${detail.domainLabel} review`}
             workBody={
-              <div className={styles.work}>
-                <AppPanel
-                  flat
-                  title={`Why ${detail.domainLabel} was asked`}
-                  headingLevel={2}
-                  aside={detail.routedKind ? <AppBadge variant="neutral">{TRIGGER_LABEL[detail.routedKind]}</AppBadge> : undefined}
-                >
-                  <div className={styles.why}>
-                    {/* An AI add: the first quote, then the fold with the AI's reading and the rule. The fixed reason would only repeat the badge. */}
-                    {detail.routedKind === 'addedByAi' && detail.aiAdded ? (
-                      <AppSectionBoundary what="The reason">
-                        <AppAiAddedReason look="desk" evidence={detail.aiAdded.evidence} inference={detail.aiAdded.inference} criterionShort={detail.aiAdded.criterionShort} />
-                      </AppSectionBoundary>
-                    ) : reasonLong ? (
-                      <AppDisclosure quiet title={reasonLines ? `Read the reasons (${reasonLines.length})` : 'Read the reason'}>
-                        {reasonLines ? (
-                          <ul className={styles.whyList}>
-                            {reasonLines.map((line) => (
-                              <li key={line} className={styles.text}>
-                                {line}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className={styles.text}>{detail.routedReason}</p>
-                        )}
-                      </AppDisclosure>
-                    ) : (
-                      <p className={styles.text}>{detail.routedReason || 'No reason was recorded for this routing.'}</p>
-                    )}
-                    {signedOff && !detail.assignee ? null : (
-                      <div className={styles.people}>
-                        {/* The first save or the sign-off takes an unassigned review (D-77), so the line says who has it as soon as that happens. */}
-                        <Text role="status">{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Nobody has taken this review yet.'}</Text>
-                        {detail.assignedToMe || signedOff ? null : (
-                          <AppButton
-                            className={styles.pullNarrow}
-                            variant="ghost"
-                            aria-label={`Assign ${requestName} to me`}
-                            disabledFocusable={!detail.actions.assignToMe.allowed || act.assign.isPending}
-                            onClick={
-                              detail.actions.assignToMe.allowed && me.data
-                                ? () => act.assign.mutate({ oid: me.data.oid, expectedVersion: detail.version }, { onError: (e) => void describeError(e) })
-                                : undefined
-                            }
-                          >
-                            Assign to me
-                          </AppButton>
-                        )}
-                        <AppFlagMisrouted
-                          compact
-                          domainLabel={detail.domainLabel}
-                          requestName={requestName}
-                          flags={detail.flags}
-                          action={detail.actions.flagMisrouted}
-                          handler={definition.workflow.routingConfirmation === 'none' ? 'intake coordinator' : 'business analyst'}
-                          describeError={describeError}
-                          onFlag={async (reason) => {
-                            await act.flag.mutateAsync({ reason });
-                          }}
-                        />
-                      </div>
-                    )}
-                    {act.assign.isError ? (
-                      <div role="alert">
-                        <AppMessageBar intent="error" title="It was not assigned to you.">
-                          Nothing changed. The review was read again.
-                        </AppMessageBar>
-                      </div>
-                    ) : null}
-                  </div>
-                </AppPanel>
-
-                {requirements.length > 0 ? (
-                  <AppPanel flat title={`What ${detail.domainLabel} needs`} headingLevel={2} aside={stateAside}>
-                    {mine && mine.requirements.length > 0 ? (
-                      <DoorWork
-                        look="desk"
-                        submissionId={id}
-                        requestName={requestName}
-                        overview={mine}
-                        definition={deskDefinition}
-                        requestAnswers={answers}
-                        extras={{ title: detail.title, ...(detail.reference ? { reference: detail.reference } : {}) }}
-                        reference={detail.reference}
-                        requestTitle={detail.title}
-                        sample={definition.rubrics.some((r) => r.status === 'sample')}
-                        phiWarning={me.data?.capabilities.phiWarning ?? true}
-                        blockedReasons={blocked}
-                        headingLevel={3}
-                        workStartsOpen={!signedOff}
-                        domainLabel={detail.domainLabel}
-                        {...(noteOpen ? { onAddToSignOffNote: (text: string) => setAddedNote((prev) => ({ seq: (prev?.seq ?? 0) + 1, text })) } : {})}
-                      />
-                    ) : (
-                      <AppDoorChecklist flat requirements={requirements} requestName={requestName} blockedReasons={blocked} headingLevel={3} />
-                    )}
+              <TextAreaRowsContext.Provider value={DESK_BOX_ROWS}>
+                <div className={styles.work}>
+                  <AppPanel
+                    flat
+                    title={`Why ${detail.domainLabel} was asked`}
+                    headingLevel={2}
+                    aside={detail.routedKind ? <AppBadge variant="neutral">{TRIGGER_LABEL[detail.routedKind]}</AppBadge> : undefined}
+                  >
+                    <div className={styles.why}>
+                      {/* An AI add: the first quote, then the fold with the AI's reading and the rule. The fixed reason would only repeat the badge. */}
+                      {detail.routedKind === 'addedByAi' && detail.aiAdded ? (
+                        <AppSectionBoundary what="The reason">
+                          <AppAiAddedReason look="desk" evidence={detail.aiAdded.evidence} inference={detail.aiAdded.inference} criterionShort={detail.aiAdded.criterionShort} />
+                        </AppSectionBoundary>
+                      ) : reasonLong ? (
+                        <AppDisclosure quiet moves title={reasonLines ? `Read the reasons (${reasonLines.length})` : 'Read the reason'}>
+                          {reasonLines ? (
+                            <ul className={styles.whyList}>
+                              {reasonLines.map((line) => (
+                                <li key={line} className={styles.text}>
+                                  {line}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className={styles.text}>{detail.routedReason}</p>
+                          )}
+                        </AppDisclosure>
+                      ) : (
+                        <p className={styles.text}>{detail.routedReason || 'No reason was recorded for this routing.'}</p>
+                      )}
+                      {signedOff && !detail.assignee ? null : (
+                        <div className={styles.people}>
+                          {/* The first save or the sign-off takes an unassigned review (D-77), so the line says who has it as soon as that happens. */}
+                          <Text role="status">{detail.assignee ? `Assigned to ${detail.assignedToMe ? 'you' : detail.assignee.name}.` : 'Not assigned.'}</Text>
+                          {detail.assignedToMe || signedOff ? null : (
+                            <AppButton
+                              className={styles.pullNarrow}
+                              variant="ghost"
+                              aria-label={`Assign to me, ${requestName}`}
+                              disabledFocusable={!detail.actions.assignToMe.allowed || act.assign.isPending}
+                              onClick={
+                                detail.actions.assignToMe.allowed && me.data
+                                  ? () => act.assign.mutate({ oid: me.data.oid, expectedVersion: detail.version }, { onError: (e) => void describeError(e) })
+                                  : undefined
+                              }
+                            >
+                              Assign to me
+                            </AppButton>
+                          )}
+                          <AppFlagMisrouted
+                            compact
+                            domainLabel={detail.domainLabel}
+                            requestName={requestName}
+                            flags={detail.flags}
+                            action={detail.actions.flagMisrouted}
+                            handler={definition.workflow.routingConfirmation === 'none' ? 'intake coordinator' : 'business analyst'}
+                            describeError={describeError}
+                            onFlag={async (reason) => {
+                              await act.flag.mutateAsync({ reason });
+                            }}
+                          />
+                        </div>
+                      )}
+                      {act.assign.isError ? (
+                        <div role="alert">
+                          <AppMessageBar intent="error" title="It was not assigned to you.">
+                            Nothing changed. The review was read again.
+                          </AppMessageBar>
+                        </div>
+                      ) : null}
+                    </div>
                   </AppPanel>
-                ) : null}
 
-                {scores ? <AppDraftAnalysis submissionId={id} domain={detail.domain} requestName={requestName} look="desk" /> : null}
+                  {requirements.length > 0 ? (
+                    <AppPanel flat title={`What ${detail.domainLabel} needs`} headingLevel={2} aside={stateAside}>
+                      {mine && mine.requirements.length > 0 ? (
+                        <DoorWork
+                          look="desk"
+                          submissionId={id}
+                          requestName={requestName}
+                          overview={mine}
+                          definition={deskDefinition}
+                          requestAnswers={answers}
+                          extras={{ title: detail.title, ...(detail.reference ? { reference: detail.reference } : {}) }}
+                          reference={detail.reference}
+                          requestTitle={detail.title}
+                          sample={definition.rubrics.some((r) => r.status === 'sample')}
+                          phiWarning={me.data?.capabilities.phiWarning ?? true}
+                          blockedReasons={blocked}
+                          headingLevel={3}
+                          workStartsOpen={!signedOff}
+                          domainLabel={detail.domainLabel}
+                          {...(noteOpen ? { onAddToSignOffNote: (text: string) => setAddedNote((prev) => ({ seq: (prev?.seq ?? 0) + 1, text })) } : {})}
+                        />
+                      ) : (
+                        <AppDoorChecklist flat requirements={requirements} requestName={requestName} blockedReasons={blocked} headingLevel={3} />
+                      )}
+                    </AppPanel>
+                  ) : null}
 
-                <AppPanel flat title="Other IT domains" headingLevel={2}>
-                  <div className={styles.why}>
-                    <p className={styles.text}>{peerLine(peers)}</p>
-                    {noticed.length > 0 ? <p className={styles.text}>{noticed.map((p) => `${p.label} ${noticeWord(p)}`).join('. ')}.</p> : null}
-                    {peers.length > 0 ? (
-                      <AppDisclosure quiet title="Names and states">
-                        <AppPeerSignOffs peers={peers} />
-                      </AppDisclosure>
-                    ) : null}
-                  </div>
-                </AppPanel>
-              </div>
+                  {scores ? <AppDraftAnalysis submissionId={id} domain={detail.domain} requestName={requestName} look="desk" /> : null}
+
+                  <AppPanel flat title="Other IT domains" headingLevel={2}>
+                    <div className={styles.why}>
+                      <p className={styles.text}>{peerLine(peers)}</p>
+                      {noticed.length > 0 ? <p className={styles.text}>{noticed.map((p) => `${p.label} ${noticeWord(p)}`).join('. ')}.</p> : null}
+                      {peers.length > 0 ? (
+                        <AppDisclosure quiet moves title="Names and states">
+                          <AppPeerSignOffs peers={peers} />
+                        </AppDisclosure>
+                      ) : null}
+                    </div>
+                  </AppPanel>
+                </div>
+              </TextAreaRowsContext.Provider>
             }
             signOff={
               <AppPanel flat title="Your sign-off" headingLevel={2}>
-                <AppSignOffField
-                  compact
-                  domainLabel={detail.domainLabel}
-                  requestName={requestName}
-                  status={detail.status}
-                  closed={detail.closed}
-                  signedOff={detail.signedOff}
-                  withdrawal={detail.withdrawal}
-                  signOff={detail.actions.signOff}
-                  withdraw={detail.actions.withdrawSignOff}
-                  describeError={describeError}
-                  addedNote={addedNote}
-                  actorName={me.data?.name}
-                  {...(blockedWords ? { blockedWords } : {})}
-                  onSignOff={async (comment) => {
-                    await act.signOff.mutateAsync({ comment, expectedVersion: detail.version });
-                  }}
-                  onWithdraw={async (reason) => {
-                    await act.withdraw.mutateAsync({ reason, expectedVersion: detail.version });
-                  }}
-                />
+                <KeepSize held={signedOff}>
+                  <AppSignOffField
+                    compact
+                    domainLabel={detail.domainLabel}
+                    requestName={requestName}
+                    status={detail.status}
+                    closed={detail.closed}
+                    signedOff={detail.signedOff}
+                    withdrawal={detail.withdrawal}
+                    signOff={detail.actions.signOff}
+                    withdraw={detail.actions.withdrawSignOff}
+                    describeError={describeError}
+                    addedNote={addedNote}
+                    actorName={me.data?.name}
+                    {...(blockedWords ? { blockedWords } : {})}
+                    onSignOff={async (comment) => {
+                      await act.signOff.mutateAsync({ comment, expectedVersion: detail.version });
+                    }}
+                    onWithdraw={async (reason) => {
+                      await act.withdraw.mutateAsync({ reason, expectedVersion: detail.version });
+                    }}
+                  />
+                </KeepSize>
               </AppPanel>
             }
           />
@@ -375,7 +416,8 @@ function peerLine(peers: readonly ReviewPeerView[]): string {
 
 /** A domain that needs a look from the reader is named in the open: the AI added it and it is still waiting, or its sign-off needs another look. */
 const needsNotice = (p: ReviewPeerView): boolean => p.status === 'stale' || p.status === 'needsReReview' || (p.addedByAi === true && p.status !== 'signedOff');
-const noticeWord = (p: ReviewPeerView): string => (p.status === 'stale' ? 'has an out of date sign-off' : p.status === 'needsReReview' ? 'needs another look' : 'was added by AI and is waiting for review');
+const noticeWord = (p: ReviewPeerView): string =>
+  p.status === 'stale' ? 'has an out of date sign-off' : p.status === 'needsReReview' ? 'needs another look' : 'was added by AI and is waiting for review';
 
 /**
  * "Answer the question above." (ADR-E9) replaces the server's "Security sign-off needs: Security questions answered" only when that is
@@ -386,6 +428,9 @@ function blockedWordsFor(detail: DomainReviewDetail, definition: Definition): re
   const unmet = detail.actions.signOff.unmetRequirementIds;
   const only = detail.requirements?.length === 1 ? detail.requirements[0] : undefined;
   if (!only || unmet?.length !== 1 || unmet[0] !== only.requirementId || only.kind !== 'questions' || only.answersFinalOnSave !== true) return undefined;
-  const count = definition.views.find((v) => v.id === only.viewId)?.questionIds.length ?? 1;
-  return [count > 1 ? 'Answer the required questions above.' : 'Answer the question above.'];
+  const ids = definition.views.find((v) => v.id === only.viewId)?.questionIds ?? [];
+  if (ids.length <= 1) return ['Answer the question above.'];
+  // Only the questions that are always required are counted; a set with none says "the questions", not "the required questions".
+  const required = ids.filter((qid) => definition.questions.find((q) => q.id === qid)?.required === true).length;
+  return [required === 0 ? 'Answer the questions above.' : required === 1 ? 'Answer the required question above.' : 'Answer the required questions above.'];
 }

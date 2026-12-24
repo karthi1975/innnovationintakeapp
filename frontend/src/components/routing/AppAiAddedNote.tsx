@@ -11,13 +11,15 @@
  * HCI: Visibility of system status (what the AI did, said once), Recognition over recall (the reason is on the page), Feedforward
  * (the way to undo is named where the person decides). Colour is never the only signal: every mark is a word.
  */
-import { makeStyles } from '@fluentui/react-components';
+import { makeStyles, mergeClasses } from '@fluentui/react-components';
 import type { AiDecisionView, AiRoutingCheckView } from '@intake/shared/api/workspace';
-import { useId } from 'react';
+import { useId, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { brand } from '../../theme/colors.ts';
+import { curve, duration } from '../../theme/motion.ts';
+import { useReducedMotion } from '../motion/useReducedMotion.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text as textColour } from '../../theme/semantic.ts';
-import { AppDisclosure } from '../common/index.ts';
+import { AppButton, AppDisclosure } from '../common/index.ts';
 import { AppEvidenceLink } from '../evidence/index.ts';
 import { AppAiDraft } from '../ai/AppAiDraft.tsx';
 import { quoteLead } from '../ai/quoteLead.ts';
@@ -30,8 +32,8 @@ export interface AiReasonParts {
   criterionShort: string;
 }
 
-/** Longest first quote drawn in the open when the page opts in to `look="desk"` (characters). */
-export const DESK_QUOTE_MAX = 150;
+/** Where a page that cannot measure (no layout) takes a quote to need more than two lines (characters). */
+export const DESK_QUOTE_LINES_GUESS = 90;
 
 const GONE = 'These words are no longer in the request.';
 
@@ -40,17 +42,10 @@ const useStyles = makeStyles({
   claim: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', rowGap: density.gap.tight, minWidth: 0 },
   text: { margin: 0, ...textStyle.body, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
   muted: { ...textStyle.small, color: brand.slateGray },
+  clamped: { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflowX: 'hidden', overflowY: 'hidden' },
+  quoteRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
   lead: { margin: 0, ...textStyle.small, color: textColour.muted, overflowWrap: 'anywhere' },
 });
-
-/** The words up to `max` characters, cut after a whole word and ended with "…"; the whole text when it is not longer. */
-export function cutAfterWord(quote: string, max: number): { text: string; cut: boolean } {
-  if (quote.length <= max) return { text: quote, cut: false };
-  const head = quote.slice(0, max);
-  const atWord = /\s/.test(quote.charAt(max)) ? head : head.replace(/\s+\S*$/, '');
-  const kept = (atWord === '' ? head : atWord).trimEnd();
-  return { text: `${kept}…`, cut: true };
-}
 
 type Evidence = AiReasonParts['evidence'][number];
 
@@ -65,6 +60,71 @@ function Claim({ claimId, e, link = true }: { claimId: string; e: Evidence; link
       </p>
       {link ? <AppEvidenceLink claimId={claimId} quote={e.quote} questionId={e.sourceQuestionId} label={e.sourceLabel} goneText={GONE} /> : null}
     </div>
+  );
+}
+
+/**
+ * The first quote on the desk: its first two lines, and "Read all of it" opens the rest in place (moment 7: height only, 160 ms open,
+ * 120 ms close; none with reduced motion). The whole text is always in the page, so a screen reader reads all of it; the button says
+ * whether it is open (`aria-expanded`). It is shown only when the words need more than two lines.
+ */
+function ClampedQuote({ text, children }: { text: string; children: ReactNode }) {
+  const styles = useStyles();
+  const reduced = useReducedMotion();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const before = useRef<number | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(text.length > DESK_QUOTE_LINES_GUESS);
+
+  // Whether the words need more than two lines, measured while closed and again when the pane changes width.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || open) return undefined;
+    const measure = (): void => {
+      if (el.clientHeight === 0 && el.scrollHeight === 0) return setMore(text.length > DESK_QUOTE_LINES_GUESS);
+      setMore(el.scrollHeight > el.clientHeight + 1);
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(el);
+    return () => watcher.disconnect();
+  }, [open, text]);
+
+  // The press changed the height; it moves from the height it had to the height it has now.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const from = before.current;
+    before.current = undefined;
+    if (!el || from === undefined || reduced || typeof el.animate !== 'function') return;
+    const to = el.getBoundingClientRect().height;
+    if (Math.abs(to - from) < 1) return;
+    const run = el.animate(
+      [
+        { height: `${from}px`, overflow: 'hidden' },
+        { height: `${to}px`, overflow: 'hidden' },
+      ],
+      { duration: open ? duration.fold : duration.foldClose, easing: open ? curve.enter : curve.leave },
+    );
+    run.onfinish = () => run.cancel();
+  }, [open, reduced]);
+
+  const toggle = (): void => {
+    before.current = ref.current?.getBoundingClientRect().height;
+    setOpen((o) => !o);
+  };
+  return (
+    <>
+      <p ref={ref} data-clamped={open ? 'false' : 'true'} className={mergeClasses(styles.text, !open && styles.clamped)}>{`“${text}”`}</p>
+      <div className={styles.quoteRow}>
+        {children}
+        {more || open ? (
+          <AppButton variant="ghost" aria-expanded={open} onClick={toggle}>
+            {open ? 'Show less' : 'Read all of it'}
+          </AppButton>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -99,9 +159,9 @@ function Rule({ criterionShort }: { criterionShort: string }) {
  * The three parts, evidence first. Each quote has "Show in the request"; the AI's sentence is in its own dotted box with its state in words,
  * so it cannot be read without it.
  *
- * `look="desk"` (opt in, for the domain review page): the first quote stays in view with its question on the line above it, whole when it
- * is 150 characters or fewer, else cut after a whole word and ended with "…". Everything else, the AI's reading and the rule go in a
- * closed fold, "Read the AI's reason". When the first quote was cut the fold starts with all of it; when not, it is not repeated.
+ * `look="desk"` (opt in, for the domain review page): the first quote stays in view with its question on the line above it, its first
+ * two lines, with "Read all of it" opening the rest in place. Everything else, the AI's reading and the rule go in a closed fold,
+ * "Read the AI's reason".
  */
 export function AppAiAddedReason({ evidence, inference, criterionShort, look }: AiReasonParts & { look?: 'desk' | undefined }) {
   const styles = useStyles();
@@ -119,16 +179,15 @@ export function AppAiAddedReason({ evidence, inference, criterionShort, look }: 
     );
   }
   const [first, ...rest] = evidence as [Evidence, ...Evidence[]];
-  const shown = cutAfterWord(first.quote, DESK_QUOTE_MAX);
   return (
     <div className={styles.stack}>
       <div className={styles.claim}>
         <p className={styles.lead}>{quoteLead('The request says', first.sourceLabel).trimEnd()}</p>
-        <p className={styles.text}>{`“${shown.text}”`}</p>
-        <AppEvidenceLink claimId={id(0)} quote={first.quote} questionId={first.sourceQuestionId} label={first.sourceLabel} goneText={GONE} />
+        <ClampedQuote text={first.quote}>
+          <AppEvidenceLink claimId={id(0)} quote={first.quote} questionId={first.sourceQuestionId} label={first.sourceLabel} goneText={GONE} />
+        </ClampedQuote>
       </div>
       <AppDisclosure title="Read the AI's reason">
-        {shown.cut ? <Claim claimId={id(0)} e={first} link={false} /> : null}
         {rest.map((e, i) => (
           <Claim key={`${i + 1}-${e.quote}`} claimId={id(i + 1)} e={e} />
         ))}

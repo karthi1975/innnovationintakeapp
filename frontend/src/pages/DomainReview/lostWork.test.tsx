@@ -144,7 +144,7 @@ describe('what is typed stays, in the same elements, with the cursor', () => {
   it('when the review is assigned to the reviewer', async () => {
     const user = userEvent.setup();
     const { boxes } = await openAndType(user);
-    await user.click(screen.getByRole('button', { name: /Assign .* to me/ }));
+    await user.click(screen.getByRole('button', { name: /^Assign to me, / }));
     await screen.findByText('Assigned to you.');
     expectSame(boxes, { focus: false });
   });
