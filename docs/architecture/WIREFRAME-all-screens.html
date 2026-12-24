@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Innovation Intake (mock-up)</title>
+<!--
+  A clickable design aid for D-94 and D-95: the new design on every screen, calm and short. Not app code.
+  The look comes from WIREFRAME-evidence-desk.html (approved, D-93). The requests, people and rules are the app's made-up samples.
+  Nothing is saved or sent, and no network request is made. The routing on the check page and in "Try this rule" is computed here, from the app's published rules.
+  Three ideas: A. every claim opens its evidence. B. every wait has a name. C. every final step says exactly what it records.
+  Three rules (D-95): one strong thing on a screen, each fact once, and everything else one press away.
+-->
+<style>
+  :root {
+    /* Colours from WIREFRAME-evidence-desk.html. Each has one meaning. */
+    --surface-page: #F5F7F7; --surface-card: #FFFFFF; --soft: #E8F0F1;  /* the picked row, an open choice */
+    --text-primary: #1A1A1A; --text-muted: #5A6872;
+    --border-quiet: #E2E6E6; --edge-control: #7E8B93; --rail: #C3CCCF;
+    --brand: #BE0000; --brand-hover: #A00000;            /* the brand rule, the current place, the one main button */
+    --action-quiet: #1F4A50; --action-hover: #16363A;    /* links and quiet buttons */
+    --danger: #890000;
+    --evidence-mark: #FFF0C2;                            /* the requester's own words, nothing else */
+    --ai-edge: #7E8B93;
+    --success-bg: #EDF6E8; --success-fg: #1E4A0F; --success-line: #3E7F22;
+    --warning-line: #B47B00;
+    --edge: 16px; --move: 180ms;
+  }
+  @media (prefers-reduced-motion: reduce) { :root { --move: 0ms; } }
+  @media (min-width: 1024px) and (max-width: 1365px) { :root { --edge: 28px; } }
+  @media (min-width: 1024px) and (max-width: 1199px) { .find kbd { display: none; } button.find { min-width: 0; } }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--surface-page); color: var(--text-primary); font: 14px/21px 'Sofia Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+  h1, h2, h3, p, ul, ol, dl, dd, fieldset, figure { margin: 0; padding: 0; }
+  fieldset { border: 0; min-width: 0; } legend { padding: 0; }
+  ul, ol { list-style: none; }
+  /* Bold is for the page title, a section title, the one key fact and the one main button. */
+  h1 { font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+  h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
+  h3 { font-size: 13px; line-height: 20px; font-weight: 400; color: var(--text-muted); }
+  h1:focus { outline: none; }
+  button, textarea, select, input { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .num, time { font-variant-numeric: tabular-nums; }
+  .small { font-size: 13px; line-height: 19px; }
+  .muted { color: var(--text-muted); }
+  .strong { font-weight: 600; }
+  .text { font-size: 15px; line-height: 23px; max-width: 36em; overflow-wrap: anywhere; }       /* reading text: about 72 characters a line */
+  .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :focus-visible { outline: 2px solid var(--action-quiet); outline-offset: 2px; border-radius: 4px; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .stack.wide { gap: 28px; } .stack.tight { gap: 4px; } .stack.mid { gap: 16px; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .line.between { justify-content: space-between; } .line.nowrap { flex-wrap: nowrap; }
+  .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .facts { color: var(--text-muted); } .ref { white-space: nowrap; }
+
+  /* ---------- Mock-up controls: a black tab on the edge of the window. It takes no height and covers no text. ---------- */
+  .mock { position: fixed; z-index: 60; right: 0; bottom: 0; font-size: 12px; line-height: 16px; }
+  .mock > summary { display: inline-flex; min-height: 28px; padding: 5px 10px; background: #1A1A1A; color: #FFFFFF; border-radius: 4px 0 0 0; white-space: nowrap; cursor: pointer; list-style: none; }
+  .mock > summary::-webkit-details-marker { display: none; }
+  .mock > summary:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -4px; }
+  .mock-panel { position: absolute; right: 8px; bottom: 36px; width: min(460px, calc(100vw - 16px)); max-height: calc(100dvh - 60px); overflow: auto; padding: 12px; background: #1A1A1A; color: #FFFFFF; border: 1px solid #FFFFFF; border-radius: 6px; display: flex; flex-direction: column; gap: 10px; }
+  .mock-panel :focus-visible { outline-color: #FFFFFF; }
+  .mock-panel h2 { font-size: 12px; line-height: 16px; }
+  .mock-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mock button { background: #1A1A1A; color: #FFFFFF; border: 1px solid #8A9298; border-radius: 4px; padding: 3px 8px; min-height: 26px; cursor: pointer; }
+  .mock button:hover { background: #3A3F43; }
+  .mock button[aria-pressed="true"] { background: #FFFFFF; border-color: #FFFFFF; color: #1A1A1A; }
+  .mock-say { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: 48px; width: max-content; max-width: min(420px, calc(100vw - 32px)); font-size: 12px; line-height: 16px; background: #1A1A1A; color: #FFFFFF; padding: 8px 12px; border: 1px solid #FFFFFF; border-radius: 4px; }
+  @media (min-width: 1024px) {
+    .mock { top: 50%; bottom: auto; transform: translateY(-50%); }
+    .mock > summary { writing-mode: vertical-rl; min-height: 0; padding: 10px 3px; border-radius: 4px 0 0 4px; }
+    .mock-panel { right: 28px; top: 50%; bottom: auto; transform: translateY(-50%); }
+  }
+  @media (max-width: 1023px) { html { scroll-padding-bottom: 44px; } body { padding-bottom: 36px; } }
+
+  /* ---------- The app's header ---------- */
+  .skip { position: absolute; left: 12px; top: 8px; transform: translateY(-400%); background: #FFFFFF; color: var(--text-primary); padding: 8px 16px; z-index: 30; }
+  .skip:focus { transform: none; }
+  .app-header { background: var(--surface-card); border-top: 2px solid var(--brand); border-bottom: 1px solid var(--border-quiet); }
+  .app-header-in { display: flex; align-items: center; gap: 4px 16px; min-height: 45px; padding: 0 var(--edge); max-width: 1320px; margin: 0 auto; }
+  .logo { height: 28px; width: auto; display: block; }
+  .product { font-size: 12px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; border-left: 1px solid var(--border-quiet); padding: 4px 0 4px 8px; margin-left: -8px; }
+  .app-nav { display: flex; gap: 4px; flex: 1; }
+  .app-nav a { display: inline-flex; align-items: center; min-height: 32px; padding: 2px 10px 0; color: var(--text-primary); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .app-nav a:hover { text-decoration: underline; }
+  .app-nav a[aria-current] { color: var(--brand); border-bottom-color: var(--brand); }
+  .find { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; min-width: 200px; padding: 0 8px 0 10px; border: 1px solid var(--edge-control); border-radius: 4px; background: #FFFFFF; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+  .find:hover { color: var(--text-primary); border-color: var(--text-muted); }
+  .find kbd { margin-left: auto; font: inherit; font-size: 12px; }
+  .who { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .badge { display: inline-block; font-size: 12px; line-height: 16px; padding: 1px 7px; border: 1px solid var(--rail); border-radius: 9px; color: var(--text-muted); white-space: nowrap; }
+
+  /* ---------- Controls. One red button on a screen; the rest are quiet. ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 12px; border: 1px solid var(--edge-control); border-radius: 4px; background: #FFFFFF; color: var(--text-primary); cursor: pointer; text-align: center; text-decoration: none; }
+  .btn:hover { border-color: var(--text-primary); background: var(--surface-page); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #FFFFFF; font-weight: 600; }
+  .btn.primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+  .btn.danger { border-color: var(--danger); color: var(--danger); font-weight: 600; }
+  .btn.danger:hover { background: var(--danger); color: #FFFFFF; }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--action-quiet); padding: 5px 8px; }
+  .btn.quiet:hover { background: var(--soft); color: var(--action-hover); }
+  .btn[aria-disabled="true"], .btn[aria-disabled="true"]:hover { background: var(--border-quiet); border-color: transparent; color: var(--text-muted); font-weight: 400; cursor: not-allowed; }
+  .link { display: inline; color: var(--action-quiet); text-decoration: underline 1px; text-underline-offset: 3px; background: none; border: 0; padding: 2px 0; min-height: 24px; cursor: pointer; text-align: left; }
+  .link:hover { color: var(--action-hover); text-decoration-thickness: 2px; }
+  a.link { display: inline-block; } .crumb { text-decoration: none; color: var(--text-muted); font-size: 13px; line-height: 20px; } .crumb:hover { text-decoration: underline; }
+  .pull { margin-left: -8px; }
+  .corner { display: inline-flex; align-items: center; gap: 6px; align-self: center; flex: none; min-height: 32px; padding: 4px 8px; margin-right: -8px; border: 0; border-radius: 4px; background: none; color: var(--action-quiet); cursor: pointer; }
+  .corner:hover { background: var(--soft); }
+  /* A name that opens everything about it. */
+  .nm { background: none; border: 0; padding: 2px 0; min-height: 24px; text-align: left; cursor: pointer; text-decoration: underline 1px var(--rail); text-underline-offset: 4px; overflow-wrap: anywhere; }
+  .nm:hover { color: var(--action-quiet); text-decoration-color: currentColor; }
+  textarea, input[type="text"], input[type="password"], input[type="date"], select { display: block; width: 100%; min-height: 32px; padding: 5px 11px; border: 1px solid var(--edge-control); border-radius: 4px; background: #FFFFFF; }
+  textarea { padding: 7px 11px; resize: vertical; }
+  .field > label { display: block; padding-bottom: 4px; }
+  .ask { font-size: 15px; line-height: 23px; padding-bottom: 4px; } legend.ask { display: block; }
+  .hint { font-size: 13px; line-height: 19px; color: var(--text-muted); padding-bottom: 6px; max-width: 36em; }
+  .ask-why { display: inline-grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text-muted); cursor: pointer; vertical-align: bottom; }
+  .ask-why:hover, .ask-why[aria-expanded="true"] { color: var(--action-quiet); background: var(--soft); }
+  input[type="date"]:focus-within { outline: 2px solid var(--action-quiet); outline-offset: 2px; }
+  input[type="date"], select { height: 34px; }
+  .field.bad .seg, .field.bad textarea, .field.bad input[type="text"], .field.bad select { box-shadow: -3px 0 0 var(--danger); }
+  .err { color: var(--danger); padding-top: 4px; }
+  /* Closed answers: the whole row is the target; the native dot stays, and there is no box. */
+  .seg { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .seg label { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; min-width: 72px; padding: 4px 12px 4px 6px; border-radius: 4px; cursor: pointer; }
+  .seg label:hover, .seg label:has(:checked) { background: var(--soft); }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--action-quiet); outline-offset: 2px; }
+  .seg input { margin: 0; accent-color: var(--action-quiet); width: 16px; height: 16px; }
+  .seg input:focus-visible { outline: none; }
+  .tick { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+  .tick input { margin: 0; width: 16px; height: 16px; accent-color: var(--action-quiet); }
+
+  /* ---------- Frames: a plain page, or the desk (two panes, each scrolling, from 1024 x 600) ---------- */
+  .page { max-width: 1320px; margin: 0 auto; padding: 16px var(--edge) 32px; }
+  .narrow > * { max-width: 920px; }
+  .title { padding: 10px var(--edge) 12px; max-width: 1320px; margin: 0 auto; width: 100%; }
+  .title .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .pane-in { padding: 16px var(--edge); }
+  .white { background: var(--surface-card); }
+  .dock { background: var(--surface-card); border-top: 1px solid var(--border-quiet); }
+  .dock .pane-in { padding-top: 12px; padding-bottom: 12px; }
+  @media (min-width: 1024px) and (min-height: 600px) {
+    html.fixed, .fixed body { height: 100%; }
+    .fixed body { display: flex; flex-direction: column; overflow: hidden; }
+    .fixed .app-header { flex: none; }
+    .fixed main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .fixed .title { flex: none; }
+    .desk { --page: min(100%, 1320px); --split: 0.4; flex: 1; min-height: 0; display: grid; grid-template-columns: calc((100% - var(--page)) / 2 + var(--page) * var(--split)) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+    .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+    .pane-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; }
+    .pane-body:focus-visible { outline-offset: -2px; }
+    .pane:first-child .pane-in { max-width: calc(1320px * var(--split)); margin-left: auto; }
+    .pane:last-child .pane-in { max-width: calc(1320px * (1 - var(--split))); padding-left: 28px; }
+    .pane-body > .pane-in { padding-bottom: 32px; }
+    .dock { flex: none; max-height: 52vh; overflow-y: auto; position: relative; }
+  }
+  /* A plain page can carry the same dock at the foot of the window. */
+  .foot { position: sticky; bottom: 0; background: var(--surface-card); border-top: 1px solid var(--border-quiet); z-index: 5; }
+  .foot-in { max-width: 1320px; margin: 0 auto; padding: 12px var(--edge); }
+  .has-foot { min-height: calc(100dvh - 48px); display: flex; flex-direction: column; }
+  .has-foot > .page { flex: 1; width: 100%; }
+  @media (max-width: 1023px), (max-height: 599px) { .foot { position: static; } }
+
+  /* ---------- Who has it: one small shape for a request, tracks for the request's own page ---------- */
+  .shape { flex: none; display: block; }
+  .progress { display: inline-block; vertical-align: middle; }
+  .groups { display: grid; gap: 8px; } .groups > div { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; }
+  .groups dt { font-size: 13px; line-height: 19px; color: var(--text-muted); } .groups dd { grid-column: 2; }
+  .names { display: flex; flex-wrap: wrap; gap: 0 20px; }
+
+  /* The request splits into one track per domain, and the tracks meet again. How far a shape has travelled is its state. */
+  .lanes { display: grid; grid-template-columns: 124px minmax(0, 1fr) 140px; align-items: stretch; max-width: 1120px; }
+  .stop { display: flex; flex-direction: column; justify-content: center; position: relative; }
+  .stop.start::after, .stop.end::before { content: ""; position: absolute; top: 50%; height: 1px; background: var(--rail); }
+  .stop.start::after { right: 0; width: 24px; } .stop.end::before { left: 0; width: 22px; }
+  .stop.end .in { padding-left: 32px; }
+  .lane-list { position: relative; }
+  .lane-list::before, .lane-list::after { content: ""; position: absolute; top: 17px; bottom: 17px; width: 1px; background: var(--rail); }
+  .lane-list::before { left: 0; } .lane-list::after { right: 0; }
+  .lane { --at: 0%; display: grid; grid-template-columns: 178px minmax(0, 1fr); align-items: center; min-height: 34px; padding-left: 16px; }
+  .lane .rail { position: relative; height: 24px; display: flex; align-items: center; }
+  .lane .rail::before { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: var(--rail); }
+  .lane.working { --at: 30%; } .lane.signed { --at: 100%; } .lane.signed .rail::before { background: var(--success-line); }
+  .lane .at { position: absolute; z-index: 1; left: var(--at); display: inline-flex; align-items: center; gap: 6px; padding-right: 10px; background: var(--surface-page); color: var(--text-muted); white-space: nowrap; }
+  .lane.signed .at { left: auto; right: 0; flex-direction: row-reverse; padding: 0 0 0 10px; }
+
+  /* ---------- Lists of requests ---------- */
+  .count-small { font-weight: 400; color: var(--text-muted); }
+  .t { display: block; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; } .s { display: block; font-size: 13px; line-height: 19px; color: var(--text-muted); }
+  .board { width: calc(100% + 12px); margin: -8px 0 0 -12px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  .board th, .board td { text-align: left; padding: 0; vertical-align: middle; font-weight: 400; }
+  .board .group th { padding: 12px 0 4px 12px; }
+  .board .row { cursor: pointer; }
+  .board .row .what { padding: 5px 16px 5px 12px; border-radius: 6px 0 0 6px; } .board .row .go { border-radius: 0 6px 6px 0; text-align: center; }
+  .board .row .pick { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 0; cursor: pointer; }
+  .board .row:hover > * { background: var(--surface-page); }
+  .board .row[aria-selected="true"] > * { background: var(--soft); } .board .row[aria-selected="true"] .t { font-weight: 600; }
+  .open { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--text-muted); } .open:hover { color: var(--action-quiet); background: #FFFFFF; }
+  .blocks > li { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+  .block { flex: 1; padding: 10px 0; color: var(--text-primary); text-decoration: none; } .block .progress { padding-top: 6px; } .block:hover .t { text-decoration: underline; }
+  .journey { display: grid; grid-template-columns: minmax(0, 1fr) 150px 170px; gap: 4px 20px; align-items: center; min-height: 64px; padding: 6px 0; }
+  .journey > .btn, .journey > a.btn { grid-column: 3; justify-self: end; } .journey > .muted { grid-column: 2; }
+  a.t { color: var(--action-quiet); text-decoration: underline 1px var(--rail); text-underline-offset: 4px; padding: 1px 0; } a.t:hover { text-decoration-color: currentColor; }
+
+  /* ---------- The request, read only ---------- */
+  summary { cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 32px; color: var(--action-quiet); list-style: none; }
+  summary::-webkit-details-marker { display: none; } summary:hover { text-decoration: underline; }
+  summary > svg { flex: none; transition: transform var(--move) ease-out; }
+  details[open] > summary > svg { transform: rotate(90deg); }
+  .fold-in { padding: 2px 0 10px 20px; }
+  .answers { display: grid; gap: 20px; } .answer-group { display: grid; gap: 10px; }
+  .answers dt { font-size: 13px; line-height: 19px; color: var(--text-muted); }
+  .answers dd { overflow-wrap: anywhere; } .answers .long dd { font-size: 15px; line-height: 23px; max-width: 36em; white-space: pre-wrap; }
+  .answers .yn { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 0 12px; } .answers .yn dt { line-height: 21px; }
+  .req .answers { padding-top: 12px; } .req .answer-group + .answer-group { margin-top: 0; }
+  .ev { background-color: transparent; color: inherit; text-decoration: underline 1px transparent; text-underline-offset: 4px; text-decoration-skip-ink: none; transition: background-color var(--move) ease-out; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .ev.on { background-color: var(--evidence-mark); text-decoration-color: var(--edge-control); color: var(--text-primary); }
+  .claim .ev.on { text-decoration-color: var(--text-primary); } .claim[aria-pressed="true"] { text-decoration-thickness: 2px; }
+  .words { padding: 4px 0 8px; max-width: 36em; flex-basis: 100%; }
+
+  /* ---------- Coordinator ---------- */
+  .versus { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 4px 28px; } .versus .claim { text-decoration: none; min-width: 24px; }
+  .route { display: grid; grid-template-columns: 18px 168px 176px minmax(0, 1fr); align-items: center; gap: 0 8px; min-height: 34px; }
+  .route .st { color: var(--text-muted); } .route .ev-links { display: flex; flex-wrap: wrap; gap: 0 16px; min-width: 0; }
+  .add-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding-top: 4px; } .add-line > .muted { padding-right: 4px; }
+  .add-line.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); max-width: 640px; margin-left: -8px; }
+  .add { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 8px; border: 0; border-radius: 4px; background: none; color: var(--action-quiet); cursor: pointer; }
+  .add:hover, .add[aria-pressed="true"] { background: var(--soft); } .add[aria-pressed="true"] { font-weight: 600; }
+  .do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .rec { max-width: 760px; }
+  .flash { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 6px 12px; border-radius: 4px; background: var(--success-bg); color: var(--success-fg); }
+  .flash .link { color: inherit; } .flash .shape { position: relative; top: 2px; }
+  .notice { padding: 2px 0 2px 14px; border-left: 3px solid var(--warning-line); }
+  .notice.bad { border-color: var(--danger); }
+  /* AI wrote it and nobody has checked it: one thin dotted edge. Checked: the edge is solid. */
+  .card { padding: 0 0 0 14px; border-left: 2px dotted var(--ai-edge); }
+  .card.kept { border-left-style: solid; }
+
+  /* ---------- Governance ---------- */
+  .differ { display: flex; flex-direction: column; gap: 10px; }
+  .owns { display: grid; gap: 14px; } .own .q { padding: 2px 0 0 22px; } .own details { padding-left: 22px; }
+  .point { text-decoration: underline 2px var(--ai-edge); text-underline-offset: 4px; }
+  .outcomes { display: flex; flex-direction: column; gap: 2px; margin-left: -8px; }
+  .outcomes label { display: flex; gap: 10px; align-items: center; min-height: 36px; padding: 6px 8px; border-radius: 4px; cursor: pointer; font-size: 15px; }
+  .outcomes label:hover, .outcomes label:has(:checked) { background: var(--soft); }
+  .outcomes label:has(:focus-visible) { outline: 2px solid var(--action-quiet); outline-offset: -2px; }
+  .outcomes input { margin: 0; width: 16px; height: 16px; accent-color: var(--action-quiet); } .outcomes input:focus-visible { outline: none; }
+  .restate { min-height: 42px; }
+
+  /* ---------- Requester ---------- */
+  .where { font-size: 15px; line-height: 23px; }
+  .folds { display: grid; justify-items: start; }
+  .form { display: grid; gap: 16px 48px; padding-top: 16px; }
+  @media (min-width: 1024px) { .form { grid-template-columns: 200px minmax(0, 640px); } }
+  .parts { display: flex; flex-direction: column; gap: 2px; margin-left: -8px; }
+  .parts button { display: flex; gap: 8px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 5px 8px; min-height: 36px; cursor: pointer; color: var(--text-muted); }
+  .parts button:hover, .parts button[aria-current] { background: var(--soft); } .parts button[aria-current] { color: var(--text-primary); }
+  .part { display: flex; flex-direction: column; gap: 22px; } .part.read { max-width: 680px; gap: 18px; }
+  .send-to > li { padding: 6px 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 0 16px; align-items: start; }
+  .now { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 6px; margin: 0 -2px; border: 0; border-radius: 4px; background: none; color: var(--action-quiet); cursor: pointer; text-align: left; }
+  .now:hover, .now[aria-expanded="true"] { background: var(--soft); }
+  .edit-here { padding: 4px 0 8px; }
+  .check { display: grid; gap: 24px 56px; }
+  @media (min-width: 1024px) { .check { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+  .check .answer-group { gap: 2px; padding-top: 10px; } .check .answers { gap: 6px; } .check h3 { font-size: 14px; color: var(--text-primary); }
+  .check .answers > div { display: grid; grid-template-columns: 158px minmax(0, 1fr); gap: 0 16px; } .check .answers dt { line-height: 23px; } .check .answers dd { font-size: 15px; line-height: 23px; }
+  .receipt { max-width: 640px; }
+  .refno { font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: 0.04em; }
+
+  /* ---------- Admin ---------- */
+  .editor { grid-template-columns: minmax(0, 1fr); display: grid; gap: 24px; }
+  @media (min-width: 1024px) and (min-height: 600px) { .editor { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 380px); gap: 36px; } }
+  .outline { margin-left: -4px; } .outline ul ul, .outline details > ul { padding: 0 0 6px 12px; }
+  .outline button { display: flex; justify-content: space-between; gap: 8px; width: 100%; min-height: 28px; padding: 3px 8px; border: 0; border-radius: 4px; background: none; text-align: left; cursor: pointer; }
+  .outline button:hover, .outline button[aria-current] { background: var(--soft); }
+  .outline summary { color: var(--text-primary); padding-left: 4px; } .outline .plain-row { padding-left: 24px; min-height: 32px; align-items: center; }
+  .cond { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 8px; align-items: baseline; width: calc(100% + 16px); min-height: 34px; padding: 6px 8px; margin-left: -8px; border: 0; border-radius: 4px; background: none; text-align: left; cursor: pointer; }
+  .cond:hover, .cond[aria-expanded="true"] { background: var(--soft); } .cond[aria-expanded="true"] svg { transform: rotate(90deg); } .cond svg { align-self: center; }
+  .cond-text { padding: 6px 0 6px 20px; } .tests { padding: 4px 0 8px 20px; }
+  .test { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; } .test .line { gap: 4px 16px; }
+  .tabs { flex-wrap: wrap; display: flex; gap: 4px; margin-left: -8px; }
+  .tabs button { background: none; border: 0; border-bottom: 2px solid transparent; min-height: 32px; padding: 4px 8px; cursor: pointer; white-space: nowrap; color: var(--text-muted); }
+  .tabs button[aria-selected="true"] { color: var(--brand); border-bottom-color: var(--brand); }
+  .count { font-size: 20px; line-height: 28px; font-weight: 600; }
+  .diffs summary { min-height: 28px; color: var(--text-primary); }
+
+  /* ---------- The small box, and the command bar ---------- */
+  #why { position: fixed; margin: 0; inset: auto; width: min(360px, calc(100vw - 24px)); max-height: min(460px, calc(100dvh - 24px)); overflow: auto; padding: 14px 16px; border: 1px solid var(--rail); border-radius: 6px; background: #FFFFFF; color: var(--text-primary); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12); }
+  #why.wide { width: min(420px, calc(100vw - 24px)); }
+  #why dl { display: flex; flex-direction: column; gap: 10px; } #why dt { font-size: 13px; line-height: 19px; color: var(--text-muted); }
+  #why h2:focus { outline: none; } #why .card { margin: 2px 0 8px; } #why .fold-in li + li { padding-top: 8px; }
+  dialog { border: 0; border-radius: 6px; padding: 0; color: var(--text-primary); background: #FFFFFF; }
+  dialog::backdrop { background: rgba(26, 26, 26, 0.4); }
+  #cmd { width: min(600px, calc(100vw - 24px)); margin-top: 72px; margin-bottom: auto; max-height: min(520px, calc(100dvh - 96px)); overflow: hidden; }
+  #cmd[open] { display: flex; flex-direction: column; }
+  #cmd input { border: 0; border-bottom: 1px solid var(--border-quiet); border-radius: 0; font-size: 16px; line-height: 22px; padding: 14px 16px; }
+  #cmd input:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--action-quiet); }
+  #cmd .list { overflow: auto; padding: 4px 8px 10px; }
+  #cmd .grp { font-size: 13px; line-height: 19px; color: var(--text-muted); padding: 8px 8px 2px; }
+  #cmd [role="option"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px; min-height: 34px; border-radius: 4px; cursor: pointer; }
+  #cmd [aria-selected="true"] { background: var(--soft); } #cmd [aria-selected="true"] .what { text-decoration: underline 1px; text-underline-offset: 4px; } #cmd .what { min-width: 0; } #cmd .note { flex: 0 1 auto; text-align: right; } #cmd .what + .note:not(:empty) { min-width: 104px; }
+
+  /* ---------- Sign-in and the plain pages ---------- */
+  .gate { min-height: calc(100dvh - 80px); display: grid; place-items: center; padding: 24px 16px; }
+  .gate-in { width: min(340px, 100%); display: flex; flex-direction: column; gap: 20px; }
+  .gate .logo { height: 44px; align-self: flex-start; }
+  .plain { max-width: 680px; padding-top: 24px; }
+  .skel { background: var(--border-quiet); border-radius: 2px; height: 12px; }
+
+  @media (max-width: 1023px) {
+    .app-header-in { flex-wrap: wrap; padding: 6px var(--edge) 2px; }
+    .app-nav { order: 3; flex: 1 1 100%; margin-left: -7px; flex-wrap: wrap; gap: 0 4px; } .app-nav a { padding-left: 7px; padding-right: 7px; }
+    .find { min-width: 0; width: 32px; padding: 0; justify-content: center; margin-left: auto; } .find .txt, .find kbd { display: none; }
+    .who { margin-left: auto; } .find + .who { margin-left: 0; }
+    .lanes { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .stop.start::after, .stop.end::before { display: none; }
+    .stop.end .in { padding-left: 0; } .stop.end .stack { gap: 6px; }
+    .lane-list { margin-left: 6px; } .lane-list::after { display: none; }
+  }
+  @media (max-width: 719px) {
+    .who .badge { display: none; } .app-nav { gap: 0; } .app-header-in:has(.find:not([hidden])) .product { display: none; }
+    .add-line.grid { grid-template-columns: 1fr 1fr; }
+    .do > .btn.quiet { margin-left: -8px; }
+    .lane { grid-template-columns: minmax(0, 1fr); padding: 3px 0 3px 16px; }
+    .lane .rail::before { display: none; }
+    .lane .at, .lane.signed .at { position: static; flex-direction: row; padding: 0; }
+    .versus { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .route { grid-template-columns: 18px minmax(0, 1fr); padding: 6px 0; } .route .st, .route .ev-links { grid-column: 2; }
+    .journey { grid-template-columns: minmax(0, 1fr); padding: 10px 0; } .journey > .btn, .journey > a.btn, .journey > .muted { grid-column: 1; justify-self: start; }
+    .journey > .btn.quiet { margin-left: -8px; }
+    .send-to > li { grid-template-columns: minmax(0, 1fr); } .send-to .dom-name { color: var(--text-muted); font-size: 13px; }
+    .answers .yn { grid-template-columns: minmax(0, 1fr) auto; } .check .answers > .long { grid-template-columns: minmax(0, 1fr); }
+    .parts { flex-direction: row; gap: 2px; margin-left: 0; } .parts li { flex: 1; } .parts button { justify-content: center; padding: 4px 0; }
+    .parts .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Skip to main content</a>
+<header class="app-header" id="head">
+  <div class="app-header-in">
+    <svg class="logo" id="logo" role="img" aria-label="University of Utah Health" viewBox="0 0 582.38 152.91"><g fill="#BE0000" transform="translate(-100.63 -225.96)"><path d="M362.78 255.43v71.77h-13.43v-29.68h-28.76v29.69h-13.23v-71.78h13.23v30.11h28.75v-30.11zM382.58 255.43H427v11.88h-31.19V286h27.29v11.77h-27.29v17.6H428v11.88h-45.42zM484.56 309.81h-26.77l-6.56 17.4h-14.17l26.88-71.77h14.38l26.88 71.77h-14.07zm-22.29-11.67h17.92l-9.06-27.4zM517 255.43h13.3v59.9H558v11.88h-41zM559 255.43h53.86v12.19H592.7v59.59h-13.44v-59.59H559zM683 255.43v71.77h-13.42v-29.68h-28.75v29.69H627.6v-71.78h13.23v30.11h28.75v-30.11z"/><path d="M322.24 369.41v-17.1h4.07v17.1a9.35 9.35 0 0 1-9.69 9.46c-5.24 0-9.73-3.72-9.73-9.46v-17.1H311v17.1a5.62 5.62 0 0 0 11.25 0zM352.53 378.49h-3.76l-11.25-18.73v18.73h-4v-26.18h3.88l11.13 18.58v-18.58h4zM359.1 352.31h4v26.18h-4zM372.33 352.31l5.59 19.45 5.62-19.45h4.18l-7.9 26.18h-3.76l-7.94-26.18zM392.39 352.31h15.77V356h-11.74v7.75h10.26v3.68h-10.26v7.33h12.12v3.69h-16.15zM433 378.49h-4.9l-6.53-9.61h-2.81v9.61h-4.06v-26.18h10.22c5.62 0 8 4.14 8 8.32 0 3.84-1.94 7.56-6.76 8.09zM418.76 356v9.16h5.85c2.93 0 4.1-2.32 4.1-4.56s-1.14-4.6-4-4.6zM442.44 370.89c.08 2.13 2.09 4.29 5.21 4.29s4.67-1.67 4.94-3.57c.15-2.43-1.71-3.69-4.14-4.26l-3.31-.83c-5.62-1.52-6.5-4.71-6.5-7 0-4.48 4-7.48 8.62-7.48 4.83 0 8.51 3 8.51 7.75h-4c0-2.39-1.86-4-4.56-4-2.39 0-4.52 1.44-4.52 3.61 0 1 .38 2.62 3.5 3.42l3.34.87c5.28 1.41 7.48 4.37 7.07 8.13-.38 4.1-3.91 7-8.93 7-5.43 0-9.23-3.72-9.23-8zM461.85 352.31h4v26.18h-4zM470.48 352.31H490v3.76h-7.7v22.42h-4.1v-22.41h-7.71zM502.44 378.49v-12l-10-14.17h4.83l7.22 10.41 7.29-10.41h4.83l-10.07 14.21v12zM542.07 352a13.43 13.43 0 1 1-13.22 13.45A13.27 13.27 0 0 1 542.07 352zm0 22.91a9.48 9.48 0 1 0-9.19-9.46 9.27 9.27 0 0 0 9.19 9.47zM560.43 352.31H576V356h-11.55v7.75h9.12v3.68h-9.12v11h-4zM605.49 369.41v-17.1h4.07v17.1a9.35 9.35 0 0 1-9.69 9.46c-5.24 0-9.73-3.72-9.73-9.46v-17.1h4.1v17.1a5.62 5.62 0 0 0 11.25 0zM614.76 352.31h19.53v3.76h-7.71v22.42h-4.1v-22.41h-7.71zM651.51 372h-10.56l-2.51 6.54h-4.29l9.85-26.23h4.37l9.88 26.18H654zm-9.2-3.61h7.83l-3.91-11zM683 352.31v26.18h-4.1v-11.17h-11.81v11.17h-4v-26.18h4v11.32h11.82v-11.32z"/><path d="M229.91 290.82c2.31-2.19 5-5.29 8.17-7.83M253.55 339.34v9.07l-16.1 16c-22.88-45.34 3.42-64.19 16.1-82.77v21.14l-3-2.87a2.84 2.84 0 0 0-4 .13 2.84 2.84 0 0 0 0 4l7 6.64v7.75l-14.45-.68a2.86 2.86 0 0 0-3 2.72 2.86 2.86 0 0 0 2.62 3.06l14.82.69v8.56L237.78 339a3 3 0 0 0-1.67 3.91 3 3 0 0 0 3.83 1.84l13.59-5.45z"/><path d="M241.19 234.62l4.13 4.41a1.75 1.75 0 0 0 2.46.19 1.75 1.75 0 0 0 .08-2.47l-4.69-5a29.18 29.18 0 0 1 5.64-5.76h20.05v46h-10.31c2-6.37 1.42-13.21-4.15-21.46 15.33 38.33-64.1 37.11-29.72 126.29l-1.8 2.1h-76.26L116 348.41v-76.46h-15.37V226h76.47v46h-15.34v60.93h46v-60.98h-15.34V226h49.3c-16.1 12-25.93 43.08-11.82 64.85 2.31-2.19 5-5.29 8.17-7.83a33 33 0 0 1-3.38-7.8l16.53-6.4a1.88 1.88 0 0 0 1.1-2.41 1.88 1.88 0 0 0-2.41-1.1l-16.09 6.23a46.61 46.61 0 0 1-.61-11.81l16.19-.5a1.85 1.85 0 0 0 1.82-1.87 1.85 1.85 0 0 0-1.91-1.78l-15.72.48a57.57 57.57 0 0 1 2.41-10.39l11.16 3.66a1.81 1.81 0 0 0 2.32-1.07 1.81 1.81 0 0 0-1.14-2.28l-11.11-3.65a50.1 50.1 0 0 1 3.96-7.71z"/></g></svg>
+    <span class="product">Innovation Intake</span>
+    <nav class="app-nav" aria-label="Main" id="nav"></nav>
+    <button type="button" class="find" id="find" aria-label="Search or go to" aria-haspopup="dialog" hidden><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M9.6 9.6L13 13M6 10.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="txt">Search or go to</span><kbd id="find-key" aria-hidden="true"></kbd></button>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+<main id="main" tabindex="-1" style="outline:none"></main>
+
+<div id="why" popover="auto" role="dialog" aria-labelledby="why-title"></div>
+<dialog id="cmd" aria-label="Search or go to">
+  <input type="text" id="cmd-in" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" aria-label="Find a request, go to a page, or do something now" placeholder="Find a request, a page or an action" autocomplete="off" spellcheck="false">
+  <div class="list" id="cmd-list" role="listbox" aria-label="Results"></div>
+  <p class="sr" role="status" id="cmd-say"></p>
+</dialog>
+
+<details class="mock" id="mock"><summary>Mock-up controls</summary><div class="mock-panel" id="mock-panel" role="group" aria-label="Mock-up controls"></div></details>
+<p class="mock-say" id="mock-say" role="status" hidden></p>
+<p class="sr" role="status" aria-live="polite" id="live"></p>
+
+<script>
+(() => {
+  'use strict';
+  /* =====================================================================================================
+     1. Made-up data: the app's own sample requests (backend seed E1 to E9, past requests P1 to P7) and real questions.
+     ===================================================================================================== */
+
+  const NOW = '2026-12-23';
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const when = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${MONTHS[m - 1]} ${d}${y === 2026 ? '' : `, ${y}`}`; };
+  const whenFull = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${MONTHS[m - 1]} ${d}, ${y}`; };
+  const daysSince = (iso) => Math.round((Date.parse(NOW) - Date.parse(iso)) / 864e5);
+  const age = (iso) => { const n = daysSince(iso); return n === 0 ? 'today' : `${n} ${n === 1 ? 'day' : 'days'}`; };
+  const join = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  const PEOPLE = {
+    sam: { name: 'Sam Ortiz', role: 'Submitter' }, jamie: { name: 'Jamie Doe', role: 'Submitter' },
+    bea: { name: 'Bea Lin', role: 'Intake coordinator' }, dana: { name: 'Dana Cho', role: 'Domain reviewer' }, ada: { name: 'Ada Park', role: 'Admin' },
+  };
+  const DOMAINS = [
+    ['ai', 'AI', 'AI', 'Rae Kim'], ['applications', 'Applications / Portfolio', 'Apps', 'Pia Olsen'], ['architecture', 'Architecture', 'Arch.', 'Art Nakamura'],
+    ['compliance', 'Compliance', 'Compl.', 'Cal Reyes'], ['data', 'Data', 'Data', 'Dev Patel'], ['innovation', 'Innovation', 'Innov.', 'Ira Quinn'],
+    ['legal', 'Legal', 'Legal', 'Lena Fox'], ['projectManagement', 'Project Management', 'PM', 'Lee Ortiz'], ['security', 'Security', 'Security', 'Dana Cho'],
+  ].map(([id, label, short, person]) => ({ id, label, short, person }));
+  const D = Object.fromEntries(DOMAINS.map((d) => [d.id, d]));
+
+  const yesUnsure = (q) => (a) => ['yes', 'unsure'].includes(a[q]);
+  const PARTS = [
+    { id: 'about', label: 'Your request', staff: 'About the request' }, { id: 'outcome', label: 'Outcome' }, { id: 'services', label: 'IT services', note: true },
+    { id: 'design', label: 'Design and data', note: true }, { id: 'new', label: 'New work, AI and effort', note: true },
+  ];
+  const UNSURE_NOTE = 'Choose Unsure if you do not know. A specialist will check.';
+  const OWNERS = ['Marcus Lee, Director of Pharmacy', 'Maria Gomez, Clinic Operations', 'Priya Raman, Laboratory Services', 'Morgan Ellis, Nursing Office', 'Daniel Okafor, Student Services', 'Hannah Berg, Learning and Simulation', 'Riley Chen, Facilities'];
+  const KINDS = { newApp: 'New application', changeOrFeature: 'Change or new feature', integration: 'Integration between systems', universityApp: 'University or University of Utah Health application', other: 'Other', unsure: 'Unsure' };
+  const Q = [
+    { id: 'title', part: 'about', type: 'text', short: 'Name of the request', label: 'What is the name of your request?', help: 'Why we ask: people find your request by its name.' },
+    { id: 'owner', part: 'about', type: 'owner', short: 'Business owner', label: 'Business owner', help: 'Why we ask: the intake team needs a named person who owns the request and can speak for it. Choose them from the list of approved sponsors.' },
+    { id: 'problem', part: 'about', type: 'long', short: 'Business problem', label: 'What business problem are you trying to solve?', help: 'Why we ask: reviewers start from the problem, not the solution.' },
+    { id: 'who', part: 'outcome', type: 'long', short: 'Who benefits', label: 'Who will use or benefit from the solution?', help: 'Why we ask: it shows who the request is for.' },
+    { id: 'outcome', part: 'outcome', type: 'long', short: 'Expected outcome', label: 'What outcome do you expect?', help: 'Why we ask: reviewers weigh the request against the result you want.' },
+    { id: 'success', part: 'outcome', type: 'long', short: 'How you will know', label: 'How will you know the project is successful?', help: 'Why we ask: it gives the team something to check the result against.' },
+    { id: 'when', part: 'outcome', type: 'text', optional: true, short: 'When it is needed', label: 'When is the solution needed?', caption: 'A date or a time frame. You can leave this blank.', help: 'Why we ask: it helps the teams plan their time.' },
+    { id: 'else', part: 'outcome', type: 'long', optional: true, short: 'Anything else', label: 'Anything else the reviewers should know?', help: 'You do not have to fill this in. Do not include patient details.' },
+    { id: 'existing', part: 'services', type: 'yn', short: 'Existing IT service', label: 'Can this request be completed entirely through an existing, approved IT service without changing the service?', help: 'Why we ask: work that needs a change to an existing service, or no existing service, gets a security review.' },
+    { id: 'hosted', part: 'services', type: 'yn', short: 'Hosted by the University', label: 'Will the solution be hosted or operated by the University or University of Utah Health?', caption: 'Examples: university servers, cloud subscriptions, virtual machines, containers, or data centers.', help: 'Why we ask: hosting by the University brings a compliance review.', show: (a) => ['no', 'unsure'].includes(a.existing) },
+    { id: 'agreement', part: 'services', type: 'yn', short: 'New or changed agreement', label: 'Will this request require a new or changed agreement?', caption: 'Examples: contract, license, subscription, terms of use, data-use agreement, business associate agreement, or memorandum of understanding.', help: 'Why we ask: agreements are reviewed by Legal.' },
+    { id: 'scope', part: 'services', type: 'yn', short: 'Outside existing service', label: 'Is the request outside the scope of an existing, approved IT service?', help: 'Why we ask: an agreement that stays inside an existing service is already covered.', show: yesUnsure('agreement') },
+    { id: 'design', part: 'design', type: 'yn', short: 'New solution or design', label: 'Does this request require a new solution or a new technical design?', caption: 'Examples: selecting technology, designing infrastructure, or creating a new way for systems to work together.', help: 'Why we ask: new designs are reviewed by Architecture.' },
+    { id: 'nonpublic', part: 'design', type: 'yn', short: 'Nonpublic data', label: 'Will the solution read, create, change, transfer, or store nonpublic data in a new way?', caption: 'Examples: patient, employee, student, financial, research, or confidential business data.', help: 'Why we ask: nonpublic data is reviewed by the Data team.' },
+    { id: 'personal', part: 'design', type: 'yn', short: 'Personal information', label: 'Will it use patient health information or other personal information about people?', caption: 'Examples: patient records, names with dates of birth, home addresses, phone numbers, staff or student ID numbers.', help: 'Why we ask: patient and personal information is always reviewed by Data, Security and Compliance.', show: yesUnsure('nonpublic') },
+    { id: 'outside', part: 'design', type: 'yn', short: 'Outside party', label: 'Will anyone outside the University hold, host, process or receive this information?', caption: 'Examples: a vendor’s cloud service, a contractor, another hospital, a research partner.', help: 'Why we ask: sharing it outside the University is also reviewed by Legal.', show: (a) => yesUnsure('nonpublic')(a) && yesUnsure('personal')(a) },
+    { id: 'phi', part: 'design', type: 'long', short: 'Personal information use', label: 'What patient or personal information would it use, and who would see it?', caption: 'Describe the kinds of information only. Do not enter actual patient details.', help: 'Why we ask: the reviewers check how patient information would be protected.', show: (a) => yesUnsure('nonpublic')(a) && yesUnsure('personal')(a) },
+    { id: 'app', part: 'design', type: 'yn', short: 'An application', label: 'Does this request involve an application?', help: 'Why we ask: application work is reviewed by Applications.' },
+    { id: 'kinds', part: 'design', type: 'multi', short: 'Type of application work', label: 'Which type of application work is involved? Select all that apply.', help: 'Why we ask: it tells Applications what kind of work this is.', show: yesUnsure('app') },
+    { id: 'product', part: 'new', type: 'yn', short: 'New product or service', label: 'Is this request intended to create a new product, service, or invention?', help: 'Why we ask: new products and inventions may be reviewed by Innovation.' },
+    { id: 'value', part: 'new', type: 'yn', short: 'Value to health system', label: 'Could it provide value to the health system?', help: 'Why we ask: Innovation looks at ideas that could help the health system.', show: yesUnsure('product') },
+    { id: 'market', part: 'new', type: 'yn', short: 'Outside use or market', label: 'Could it be used both inside and outside the health system or introduced into the market?', help: 'Why we ask: Innovation looks at ideas that could reach beyond the health system.', show: yesUnsure('product') },
+    { id: 'usesAI', part: 'new', type: 'yn', short: 'Artificial intelligence', label: 'Will the solution use artificial intelligence or machine learning?', caption: 'Examples: generative AI, chatbots, copilots, predictive models, automated recommendations, image recognition, or natural-language processing.', help: 'Why we ask: AI is reviewed by the AI team.' },
+    { id: 'aiwhat', part: 'new', type: 'long', short: 'What the AI would do', label: 'What would the AI do in this request?', help: 'Why we ask: it tells the AI team what the AI would be used for.', show: (a) => a.usesAI === 'yes' },
+    { id: 'safety', part: 'new', type: 'yn', short: 'Patient or staff safety', label: 'Could it affect the safety of patients or staff?', caption: 'Examples: a device used near patients, a change to how medication or clinical alerts are handled, or physical risk to staff.', help: 'Why we ask: anything that could affect safety is always reviewed by Compliance and Legal.' },
+    { id: 'effort', part: 'new', type: 'effort', short: 'IT effort', label: 'How much total IT work do you expect this request to require?', help: 'Why we ask: larger pieces of work are planned by Project Management.' },
+  ];
+  const Qs = Object.fromEntries(Q.map((q) => [q.id, q]));
+  const YNU = [['yes', 'Yes'], ['no', 'No'], ['unsure', 'Unsure']];
+  const VERSIONS = [[3, '2026-11-14', 'Ada Park', 'Compliance and Legal are always asked when safety could be affected.'], [2, '2026-09-02', 'Ada Park', 'Clearer words in three questions.'], [1, '2026-06-15', 'Ada Park', 'First version.']];
+  const optionsOf = (q) => (q.type === 'effort' ? [['le80', '80 hours or less'], ['gt80', 'More than 80 hours'], ['unsure', 'Unsure']] : YNU);
+  const shown = (a) => Q.filter((q) => !q.show || q.show(a));
+  const has = (a, q) => (Array.isArray(a[q.id]) ? a[q.id].length > 0 : (a[q.id] ?? '').trim() !== '');
+  const missing = (a) => shown(a).filter((q) => !q.optional && !has(a, q));
+  const inWords = (q, v) => (v === undefined || v === '' ? 'Not answered' : q.type === 'multi' ? v.map((k) => KINDS[k]).join(', ') : ['yn', 'effort'].includes(q.type) ? optionsOf(q).find((o) => o[0] === v)[1] : v);
+
+  /* ---------- The routing rules, as they are published. Each is "any of these", each of those is "all of these". ---------- */
+  const t = (q, label, ...counts) => ({ q, label, in: counts });
+  const RULES = {
+    security: [[t('existing', 'The request is not entirely within an existing, approved IT service', 'no', 'unsure')], [t('personal', 'The request may use patient or personal information', 'yes', 'unsure')]],
+    compliance: [[t('existing', 'The request is not entirely within an existing, approved IT service', 'no', 'unsure'), t('hosted', 'The solution is hosted or operated by the University', 'yes', 'unsure')], [t('personal', 'The request may use patient or personal information', 'yes', 'unsure')], [t('safety', 'The request could affect the safety of patients or staff', 'yes', 'unsure')]],
+    legal: [
+      [t('agreement', 'A new or changed agreement is needed', 'yes', 'unsure'), t('scope', 'The request is outside the scope of an existing, approved IT service', 'yes', 'unsure')],
+      [t('personal', 'The request may use patient or personal information', 'yes', 'unsure'), t('outside', 'An outside party may hold, host, process or receive the information', 'yes', 'unsure')],
+      [t('personal', 'The request may use patient or personal information', 'yes', 'unsure'), t('agreement', 'A new or changed agreement is needed', 'yes', 'unsure')],
+      [t('safety', 'The request could affect the safety of patients or staff', 'yes', 'unsure')],
+    ],
+    architecture: [[t('design', 'A new solution or a new technical design is needed', 'yes', 'unsure')]],
+    data: [[t('nonpublic', 'Nonpublic data is used in a new way', 'yes', 'unsure')]],
+    applications: [[t('app', 'The request involves an application', 'yes', 'unsure'), t('kinds', 'A type of application work is selected', '*')]],
+    innovation: [[t('product', 'The request may create a new product, service or invention', 'yes', 'unsure'), t('value', 'It could provide value to the health system', 'yes', 'unsure'), t('market', 'It could be used inside and outside the health system, or reach the market', 'yes', 'unsure')]],
+    ai: [[t('usesAI', 'The solution uses artificial intelligence or machine learning', 'yes', 'unsure')]],
+    projectManagement: [[t('effort', 'More than 80 hours of IT work, or not sure', 'gt80', 'unsure')]],
+  };
+  const NOT_NEEDED = {
+    security: 'The request can be completed entirely through an existing, approved IT service, and it does not use patient or personal information.',
+    compliance: 'The request is within an existing service or is not hosted by the University, uses no patient or personal information and does not affect safety.',
+    legal: 'The request needs no new or changed agreement, no patient or personal information goes to an outside party, and it does not affect safety.',
+    architecture: 'The request needs no new solution and no new technical design.', data: 'The solution does not use nonpublic data in a new way.',
+    applications: 'The request does not involve an application.', innovation: 'The request is not a new product, service or invention.',
+    ai: 'The solution does not use artificial intelligence or machine learning.', projectManagement: 'The IT work is 80 hours or less, and fewer than two other IT domains are involved.',
+  };
+  /** Which answers decided against a domain, so a "not needed" opens its evidence too. */
+  const DECIDED_BY = { security: ['existing', 'personal'], compliance: ['hosted', 'personal', 'safety'], legal: ['agreement', 'outside', 'safety'], architecture: ['design'], data: ['nonpublic'], applications: ['app'], innovation: ['product'], ai: ['usesAI'], projectManagement: ['effort'] };
+
+  /** The rules, run on one set of answers. A hidden answer never routes. `by` holds the tests that decided. */
+  function route(answers, rules = RULES) {
+    const a = {}; for (const q of shown(answers)) if (has(answers, q)) a[q.id] = answers[q.id];
+    const hit = (x) => a[x.q] !== undefined && (x.in[0] === '*' || x.in.includes(a[x.q]));
+    const out = {};
+    for (const { id } of DOMAINS) { const met = rules[id].filter((all) => all.length > 0 && all.every(hit)); if (met.length) out[id] = { by: [...new Map(met.map((all) => [all.at(-1).q, all.at(-1)])).values()] }; }
+    const others = Object.keys(out).filter((id) => id !== 'projectManagement');
+    if (others.length >= 2) out.projectManagement = { by: out.projectManagement?.by ?? [], count: others.length };
+    return out;
+  }
+  /** The word check before Send: the requester's own text holds a phrase that points to another answer. */
+  const CUES = ['terms of use', 'data-use agreement', 'business associate agreement', 'memorandum of understanding'];
+  function answerCheck(a) {
+    if (a.agreement !== 'no') return null;
+    for (const id of ['problem', 'outcome', 'else']) for (const s of (a[id] ?? '').split(/(?<=[.!?])\s+/)) if (CUES.some((c) => s.toLowerCase().includes(c))) return { q: id, quote: s };
+    return null;
+  }
+
+  /* ---------- Requests ---------- */
+  const NO = { existing: 'yes', agreement: 'no', design: 'no', nonpublic: 'no', app: 'no', product: 'no', usesAI: 'no', safety: 'no', effort: 'le80' };
+  const E1_FINISH = { design: 'yes', nonpublic: 'no', app: 'yes', kinds: ['newApp'], product: 'no', usesAI: 'no', safety: 'no', effort: 'le80' };
+  const E1 = { title: 'Visitor badge printers for clinic check-in', owner: OWNERS[1], problem: 'Visitors wait in line at the front desk to get a badge, and the desk falls behind at shift change.', who: 'Visitors and front desk staff in our clinics.', outcome: 'Visitors get a badge in under a minute without help from the desk.', success: 'Average check-in time falls from five minutes to one.', when: 'By the end of March', else: 'Visitors wait at the front desk for a paper badge. We would like self-service badge printers at the clinic entrance.', existing: 'no', hosted: 'yes', agreement: 'no' };
+
+  const signed = (on, comment, more = {}) => ({ status: 'signed', on, comment, ...more });
+  const freshRequests = () => {
+    const all = (since) => (a) => Object.fromEntries(Object.keys(route(a)).map((d) => [d, { status: 'waiting', since }]));
+    const make = (r) => { const base = r.stage === 'domainReview' || r.stage === 'governance' || r.stage === 'decided' ? all(r.sent)(r.a) : {}; for (const [d, v] of Object.entries(r.doms ?? {})) base[d] = { since: r.sent, status: 'waiting', ...base[d], ...v }; return { history: [], ...r, doms: base }; };
+    return [
+      make({ id: '0001', by: 'sam', stage: 'domainReview', sent: '2026-12-18', files: ['robot-overview.pdf', 'network-notes.pdf'], flag: { domain: 'innovation', by: 'Ira Quinn', on: '2026-12-22', reason: 'The hospital buys these robots. Nothing new is invented here.' }, similar: [{ ref: 'ITR-2025-0002', title: 'Automated dispensing cabinets on two inpatient units', why: 'Both bring a medication device to inpatient units.', end: 'Approved' }],
+        sum: 'Robots would carry scheduled medications to inpatient rooms. The hospital would buy and operate them.',
+        a: { title: 'Medication robot for inpatient rooms', owner: OWNERS[0], problem: 'Nurses walk long distances to fetch medications, which takes time away from patients.', who: 'Inpatient nurses and the patients they care for.', outcome: 'Scheduled medications reach the room on time and nurses spend more time at the bedside.', success: 'Nurse walking time per shift falls by a quarter, and late medications fall to near zero.', when: 'Pilot on one unit by autumn', else: 'We want a robot that carries scheduled medications to inpatient rooms. The hospital would operate the robots, and we would buy them, not invent them.', existing: 'no', hosted: 'yes', agreement: 'unsure', scope: 'unsure', design: 'yes', nonpublic: 'yes', personal: 'yes', outside: 'no', phi: 'Medication names and room numbers; only the nurse on the unit and the pharmacy would see them.', app: 'yes', kinds: ['integration', 'universityApp'], product: 'no', usesAI: 'yes', aiwhat: 'It would suggest the order of rounds from the medication schedule.', safety: 'yes', effort: 'unsure' },
+        doms: { innovation: { ai: { q: 'else', quote: 'a robot that carries scheduled medications to inpatient rooms', reading: 'The request brings a new kind of service to inpatient units.', rule: 'It may be a new product or service.' } } } }),
+      make({ id: '0002', by: 'jamie', stage: 'domainReview', sent: '2026-12-18', sum: 'Lab results would flow between two systems instead of being copied by hand.', similar: [{ ref: 'ITR-2025-0003', title: 'Interface sending lab orders from the clinic system to a reference lab', why: 'Both connect a lab system to another system.', end: 'Approved' }],
+        a: { title: 'Lab results flow between two systems', owner: OWNERS[2], problem: 'Staff copy lab results between two systems by hand, which is slow and sometimes wrong.', who: 'Lab staff and the clinicians who read the results.', outcome: 'Results appear in the second system within minutes with no copying.', success: 'Hand-copied results fall from about 200 a week to none.', when: 'Within six months', else: 'Lab results are copied by hand between two systems. We want them to flow across on their own.', existing: 'no', hosted: 'no', agreement: 'no', design: 'yes', nonpublic: 'no', app: 'yes', kinds: ['integration'], product: 'no', usesAI: 'no', safety: 'no', effort: 'le80' },
+        doms: { security: signed('2026-12-19', 'The two systems are already inside our network, so no new access is needed.'), architecture: { status: 'working', taken: true } } }),
+      make({ id: '0003', by: 'jamie', stage: 'domainReview', sent: '2026-12-18', mine: true, sum: 'A weekly staffing page, with a short summary written by an AI tool that is already approved.', similar: [{ ref: 'ITR-2025-0004', title: 'Shift coverage report built with an AI assistant', why: 'Both use AI to report on staffing.', end: 'Approved' }],
+        a: { title: 'Weekly staffing dashboard with an approved AI tool', owner: OWNERS[3], problem: 'Unit managers build the weekly staffing summary by hand from several sheets.', who: 'Unit managers and the nursing office.', outcome: 'One dashboard with the gaps and a short summary, ready each Monday.', success: 'Managers spend under 15 minutes a week on the summary instead of two hours.', when: 'No fixed date', else: 'A weekly page that shows staffing gaps by unit, with a short plain-language summary written by the approved AI tool.', ...NO, nonpublic: 'yes', personal: 'no', usesAI: 'yes', aiwhat: 'The approved AI tool would summarise shift gaps in plain words for the weekly meeting.' },
+        doms: { data: signed('2026-12-21', 'Only staffing counts by unit are used, and they stay inside the existing service.', { said: [['What data is used?', 'Staffing counts by unit. No names.']] }), ai: signed('2026-12-22', 'The tool is already approved. Its summary is only a draft that a manager reads before use.', { said: [['Who checks what the AI writes?', 'The unit manager, before it is used.']] }), projectManagement: signed('2026-12-22', 'A small piece of work for one team.') } }),
+      make({ id: '0004', by: 'sam', stage: 'decided', sent: '2026-12-18', moved: '2026-12-21', body: 'EAC', decision: { what: 'Approved', on: '2026-12-22', by: 'Bea Lin' },
+        a: { title: 'Student portal feature with a scheduling integration', owner: OWNERS[4], problem: 'Students email back and forth to find an advising slot.', who: 'Students and advisors.', outcome: 'Students pick an open slot in the portal and it appears in the advisor calendar.', success: 'Scheduling emails per advisor fall by half.', when: 'Before the next term', else: 'Add a feature to the student portal that books advising slots through the scheduling system.', ...NO, existing: 'no', hosted: 'no', app: 'yes', kinds: ['changeOrFeature', 'integration', 'universityApp'] },
+        doms: { security: signed('2026-12-19', 'The scheduling integration should use the existing sign-in. Please review it again before the full roll-out.'), applications: signed('2026-12-19', 'The portal has room for the feature, and the scheduling system has a supported connection.'), projectManagement: signed('2026-12-20', 'One team can deliver it in a few weeks.') } }),
+      make({ id: '0005', by: 'jamie', stage: 'triage', sent: '2026-12-21', sum: 'Two more people need licences for a survey tool the team already has.', drafts: ['Which two people need the licences?', 'Does the current agreement have room for them?'],
+        a: { title: 'Two more licences for the survey tool', owner: OWNERS[5], problem: 'Only three people can use the survey tool, so surveys wait for them.', who: 'The two new users and the people who wait for surveys.', outcome: 'Two more people can run surveys with the tool as it is.', success: 'Surveys wait days less for a licence holder.', when: 'Next month', else: 'Two more people on the team need to use the survey tool we already have, set up as it is today.', ...NO } }),
+      make({ id: '0006', by: 'jamie', stage: 'governance', sent: '2026-12-19', moved: '2026-12-21', body: 'EAC', mine: true, sum: 'A page in the student portal where students book lab equipment themselves.',
+        a: { title: 'Equipment loan booking page for the simulation lab', owner: OWNERS[5], problem: 'Loan requests arrive by email, so the coordinator cannot tell what is free and double bookings happen.', who: 'Lab students and the lab coordinator.', outcome: 'Students see what is free and book it without an email.', success: 'Double bookings fall to none in a term.', when: 'Before the autumn term', else: 'Students borrow cameras and headsets from the lab by emailing the coordinator. We would like a booking page that shows what is free.', ...NO, existing: 'no', hosted: 'no', app: 'yes', kinds: ['changeOrFeature', 'integration', 'universityApp'] },
+        doms: { security: signed('2026-12-20', 'Fine to proceed only if the page uses the university sign-in. We will not accept a separate list of passwords.', { said: [['What is the anticipated security risk classification?', 'Low. The page shows equipment names and loan dates, and nothing about patients.']] }), applications: signed('2026-12-20', 'The booking page can run on the existing portal as it is, and no changes to sign-in are needed.', { said: [['What alternatives were considered?', 'A shared calendar. It cannot show what is free by item.'], ['Which systems must it connect to?', 'The student portal and the lab’s equipment list.']] }), projectManagement: signed('2026-12-21', 'A small piece of work for one team in one term.', { said: [['What is the delivery risk?', 'Low. One team, and the portal is already in place.']] }) },
+        differ: { text: 'Security allows it only with the university sign-in. Applications says sign-in does not change.', a: ['security', 'only if the page uses the university sign-in'], b: ['applications', 'no changes to sign-in are needed'] } }),
+      make({ id: '0007', by: 'sam', stage: 'governance', sent: '2026-12-19', moved: '2026-12-21', body: 'EAC', sum: 'Small screens by each conference room door that show the bookings.',
+        a: { title: 'Room booking screens outside conference rooms', owner: OWNERS[4], problem: 'People walk to a conference room only to find it taken, and the meeting starts late while they look for another room.', who: 'Staff who hold meetings and the team that looks after the building.', outcome: 'The screen by each door shows the day’s bookings, and people go straight to a free room.', success: 'Meetings that start late because of a room mix-up fall to almost none.', when: 'By the start of next quarter', else: 'A small screen by the door of each conference room that shows who has booked the room and when it is free.', ...NO, existing: 'no', hosted: 'no', design: 'yes' },
+        doms: { security: signed('2026-12-20', 'The screens go on their own network segment and show only room bookings, nothing else.'), architecture: signed('2026-12-20', 'A small display service that reads the existing room calendar is enough, and no new platform is needed.'), projectManagement: signed('2026-12-21', 'A small piece of work for one team, with the fitting done by the building team.') } }),
+      make({ id: '0008', by: 'jamie', stage: 'governance', sent: '2026-12-20', moved: '2026-12-22', body: 'EAC', sum: 'One shared inbox for the facilities help desk, in the mail service it already uses.',
+        a: { title: 'Shared inbox tool for the facilities help desk', owner: OWNERS[6], problem: 'Maintenance requests sit in the mailbox of one person who is away, and nobody else sees them, so jobs are missed.', who: 'The facilities help desk team and the people who report problems in the buildings.', outcome: 'Every request lands in one shared inbox, and the team can see who is handling each one.', success: 'Requests that wait more than two days for a reply fall to almost none.', when: 'Within three months', else: 'The help desk already uses the university mail service. We would like a shared inbox in it.', ...NO, nonpublic: 'yes', personal: 'no', app: 'yes', kinds: ['changeOrFeature'] },
+        doms: { data: signed('2026-12-21', 'The inbox holds only the text of maintenance requests, and it stays inside the existing mail service.'), applications: signed('2026-12-21', 'The mail service already supports shared inboxes, so only the rules for giving each request to one person need setting up.'), projectManagement: signed('2026-12-22', 'A small piece of work for one team in a few weeks.') } }),
+      make({ id: '0009', by: 'jamie', stage: 'domainReview', sent: '2026-12-21', sum: 'A vendor tool would predict which clinic bookings run late.', conflict: { q: 'agreement', from: 'else', quote: 'The vendor will host it and wants us to accept their terms of use before we pilot it.', domain: 'legal' },
+        a: { title: 'Late booking forecast for the clinics', owner: OWNERS[1], problem: 'Clinics cannot tell which bookings will run late, so waiting rooms fill up in the afternoon.', who: 'Clinic schedulers and the patients in the waiting room.', outcome: 'Schedulers see which bookings may run late and can move the next ones.', success: 'Afternoon waiting time falls by a third.', when: 'Within a year', else: 'The tool is software that learns from past clinic booking times. The vendor will host it and wants us to accept their terms of use before we pilot it.', ...NO, existing: 'no', hosted: 'no', nonpublic: 'yes', personal: 'no', usesAI: 'yes', aiwhat: 'It would predict which bookings will run late from past booking times.' },
+        doms: { data: signed('2026-12-22', 'Booking times and clinic names only. No names of people.', { said: [['What data is used?', 'Past booking times and clinic names.']] }) } }),
+      make({ id: '0010', by: 'sam', stage: 'moreInfo', sent: '2026-12-21', moved: '2026-12-22', mine: true, sum: 'More seats on an e-learning tool, so each new nurse has their own.', drafts: ['Does each nurse need a seat for the whole year?'],
+        ask: { by: 'Bea Lin', on: '2026-12-22', message: 'Thank you, Sam. I need two things to send this to the right place.', again: ['existing'], follow: ['How many new nurses start each quarter?'] },
+        a: { title: 'More seats on the e-learning tool for new nurses', owner: OWNERS[3], problem: 'New nurses share a few logins to the e-learning tool, so their training is not recorded under their own names.', who: 'New nurses and the staff who train them.', outcome: 'Each new nurse has a seat before the first shift.', success: 'Every new nurse finishes the training in the first two weeks.', when: 'Before the next group starts', else: '', ...NO } }),
+      make({ id: 'd1', by: 'sam', stage: 'draft', a: { ...E1 } }),
+    ];
+  };
+  /** Requests sent last year. Only their answers matter here: the admin page runs a draft rule over them. */
+  const PAST = [
+    ['ITR-2025-0001', 'Badge printers for the urgent care front desk', { ...NO, existing: 'no', hosted: 'yes', design: 'yes', app: 'yes', kinds: ['newApp'] }],
+    ['ITR-2025-0002', 'Automated dispensing cabinets on two inpatient units', { ...NO, existing: 'no', hosted: 'yes', design: 'yes', safety: 'yes' }],
+    ['ITR-2025-0003', 'Interface sending lab orders from the clinic system to a reference lab', { ...NO, design: 'yes', nonpublic: 'yes', personal: 'yes', outside: 'yes', app: 'yes', kinds: ['integration'] }],
+    ['ITR-2025-0004', 'Shift coverage report built with an AI assistant', { ...NO, nonpublic: 'yes', personal: 'yes', outside: 'no', usesAI: 'yes' }],
+    ['ITR-2025-0005', 'Scheduling add-on for the student portal', { ...NO, existing: 'no', hosted: 'no', app: 'yes', kinds: ['changeOrFeature', 'integration', 'universityApp'] }],
+    ['ITR-2025-0006', 'Lighting sensors for a parking garage', { ...NO, existing: 'no', hosted: 'no' }],
+  ].map(([ref, title, a]) => ({ ref, title, a }));
+
+  /* =====================================================================================================
+     2. Small helpers and the parts every screen shares
+     ===================================================================================================== */
+
+  const $ = (id) => document.getElementById(id);
+  const two = matchMedia('(min-width: 1024px) and (min-height: 600px)');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const SVG = 'http://www.w3.org/2000/svg';
+
+  /** h('p.small.muted', { id: 'x' }, 'text', node, [more]) */
+  function h(what, props, ...kids) {
+    if (props === null || typeof props !== 'object' || props instanceof Node || Array.isArray(props)) { kids.unshift(props); props = {}; }
+    const [tag, ...cls] = what.split('.');
+    const n = document.createElement(tag);
+    if (cls.length) n.className = cls.join(' ');
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === false || v === null) continue;
+      if (k === 'class') n.className = `${n.className} ${v}`.trim();
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (k === 'value' || k === 'checked') n[k] = v;
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+    n.append(...kids.flat(3).filter((k) => k !== null && k !== undefined && k !== false && k !== ''));
+    return n;
+  }
+  function svg(w, box, ...shapes) {
+    const s = document.createElementNS(SVG, 'svg'); const [, , bw, bh] = box.split(' ').map(Number);
+    for (const [k, v] of Object.entries({ width: w, height: (w * bh) / bw, viewBox: box, 'aria-hidden': 'true', class: 'shape' })) s.setAttribute(k, v);
+    for (const [name, a] of shapes) { const e = document.createElementNS(SVG, name); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); s.append(e); }
+    return s;
+  }
+  const line = (d, w = 1.5) => ['path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': w }];
+  const chevron = () => svg(12, '0 0 12 12', line('M4 2l4 4-4 4'));
+  const down = () => svg(10, '0 0 10 10', line('M1.5 3.5L5 7l3.5-3.5'));
+
+  /** The shapes. Each stands beside its word, or its word is in the sentence next to it. */
+  const SHAPES = {
+    signed: () => svg(14, '0 0 14 14', ['circle', { cx: 7, cy: 7, r: 7, fill: '#3E7F22' }], ['path', { d: 'M3.8 7.2l2.2 2.2 4.2-4.6', fill: 'none', stroke: '#FFFFFF', 'stroke-width': 1.6 }]),
+    waiting: () => svg(14, '0 0 14 14', ['circle', { cx: 7, cy: 7, r: 6, fill: '#FFFFFF', stroke: '#5A6872', 'stroke-width': 1.5 }]),
+    working: () => svg(14, '0 0 14 14', ['circle', { cx: 7, cy: 7, r: 6, fill: '#FFFFFF', stroke: '#5A6872', 'stroke-width': 1.5 }], ['path', { d: 'M7 1a6 6 0 0 0 0 12z', fill: '#5A6872' }]),
+    again: () => svg(14, '0 0 14 14', ['path', { d: 'M7 1.2l5.8 5.8L7 12.8 1.2 7z', fill: '#FFFFFF', stroke: '#8A5F00', 'stroke-width': 1.5 }]),
+    none: () => svg(14, '0 0 14 14', line('M3.5 7h7', 1.5)),
+    plus: () => svg(12, '0 0 12 12', line('M6 1.5v9M1.5 6h9')),
+    minus: () => svg(12, '0 0 12 12', line('M1.5 6h9')),
+    tick: () => svg(12, '0 0 12 12', line('M1.8 6.4l2.8 2.8 5.6-6.2', 2)),
+    info: () => svg(16, '0 0 16 16', ['circle', { cx: 8, cy: 8, r: 7, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3 }], line('M8 7.2v4.2M8 4.4v1.4', 1.5)),
+    notable: () => svg(16, '0 0 16 16', ['path', { d: 'M8 .8L15.2 8 8 15.2.8 8z', fill: '#FFFFFF', stroke: '#8A5F00', 'stroke-width': 1.3 }], ['path', { d: 'M8 4.4v4.4M8 10.2v1.4', fill: 'none', stroke: '#8A5F00', 'stroke-width': 1.5 }]),
+  };
+
+  /* ---------- State ---------- */
+  let S;
+  const fresh = () => ({ who: 'sam', reqs: freshRequests(), mode: 'normal', pick: {}, onlyMine: false, flash: null, undo: null, open: {}, form: {}, gov: {}, admin: null, ai: true, full: false, sponsorsOff: [6] });
+  const find = (id) => S.reqs.find((r) => r.id === id);
+  const ref = (r) => (r.stage === 'draft' ? 'Not sent yet' : `ITR-2026-${r.id}`);
+  const nameOf = (r) => r.a.title?.trim() || 'Untitled request';
+  const by = (r) => PEOPLE[r.by].name;
+  const staff = () => S.who === 'bea' || S.who === 'ada';
+  const myDomain = () => (S.who === 'dana' ? 'security' : null);
+  const routedOf = (r) => DOMAINS.filter((d) => r.doms[d.id]);
+  const openOf = (r) => routedOf(r).filter((d) => r.doms[d.id].status !== 'signed').sort((x, y) => Date.parse(r.doms[x.id].since) - Date.parse(r.doms[y.id].since));
+  const STAGE = { draft: 'Draft', triage: 'With the intake coordinator', moreInfo: 'Waiting for the requester', domainReview: 'With IT domains', governance: 'With governance', decided: 'Decided', disqualified: 'Not taken forward' };
+
+  /** Every wait has a name: one sentence says who is awaited, and for how long. */
+  function waitSentence(r) {
+    if (r.stage === 'governance') return `Waiting for ${r.body}, ${age(r.moved)}`;
+    if (r.stage === 'moreInfo') return `Waiting for ${by(r)}, ${age(r.moved)}`;
+    const open = openOf(r); const n = open.length;
+    if (!n) return '';
+    return `Waiting for ${n > 2 ? `${open[0].label} and ${n - 1} others` : join(open.map((d) => d.label))}, ${age(r.doms[open[0].id].since)}`;
+  }
+
+  /* ---------- Buttons, lines, notices ---------- */
+  const btn = (label, cls, on, more = {}) => h('button.btn', { type: 'button', class: cls, onclick: on, ...more }, label);
+  const go = (to) => { location.hash = to; };
+  const linkTo = (label, to, more = {}) => h('a.link', { href: `#${to}`, ...more }, label);
+  const outside = (label, words, cls = 'link', more = {}) => h(`button.${cls.split(' ').join('.')}`, { type: 'button', 'data-outside': words, ...more }, label);
+  const badge = (words) => h('span.badge', words);
+  /** Idea C: exactly what the button beside it records. */
+  const rec = (...kids) => h('p.rec', { 'data-rec': true }, ...kids);
+  const say = (text) => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = text; }, 40); };
+
+  /** What was just done, and the way back where the app has one. */
+  const flash = (text, undo) => { S.flash = { text, undo }; };
+  function flashBar() {
+    if (!S.flash || S.flash.beside) return null;
+    const { text, undo } = S.flash;
+    return h('div.flash', { role: 'status', id: 'flash', tabindex: '-1' }, SHAPES.signed(), h('span', text, ' ', undo ? undoButton(undo) : null));
+  }
+  const undoButton = (undo) => h('button.link', { type: 'button', onclick: () => { undo.do(); S.flash = undo.after ? { text: undo.after } : null; paint(); focusOn('flash'); } }, undo.label);
+  /** A step the app can take back is taken from a copy of the request. */
+  function change(r, fn) { const old = structuredClone(r); fn(r); return () => { for (const k of Object.keys(r)) delete r[k]; Object.assign(r, old); }; }
+  const focusOn = (id) => setTimeout(() => $(id)?.focus({ preventScroll: false }), 0);
+
+  /* ---------- Idea B: who has it ---------- */
+  const flagged = (r, id, requester) => !requester && r.flag?.domain === id;
+  const stateOf = (r, id, requester = true) => (flagged(r, id, requester) ? 'again' : r.doms[id]?.status ?? 'none');
+  function wordFor(r, id, requester = false) {
+    const d = r.doms[id]; const days = age(d.since); const ago = days === 'today' ? 'today' : `${days} ago`;
+    if (flagged(r, id, requester)) return 'Says it is not for them';
+    if (d.status === 'signed') return `Signed off ${when(d.on)}`;
+    if (d.status === 'again') return 'Needs another look';
+    if (d.status === 'working') return requester ? 'Working on it' : `Working on it, ${days}`;
+    return requester ? `Asked ${ago}` : `Waiting, ${days}`;
+  }
+  /** One small shape for a whole request: one part per IT domain that is needed. Full is done, half is working, empty is waiting. */
+  function progress(r, requester = false) {
+    const rank = ['signed', 'again', 'working', 'waiting']; const list = routedOf(r).map((d) => stateOf(r, d.id, requester)).sort((a, b) => rank.indexOf(a) - rank.indexOf(b));
+    if (!list.length) return null;
+    const say3 = [['signed', 'signed off'], ['working', 'working on it'], ['waiting', 'waiting'], ['again', 'to look at']].map(([k, w]) => [list.filter((x) => x === k).length, w]).filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+    const W = 15; const w = list.length * W - 3;
+    return h('span.progress', { title: say3.join(', ') }, svg(w, `0 0 ${w} 8`, ...list.flatMap((st, i) => {
+      const x = i * W; if (st === 'signed') return [['rect', { x, y: 0, width: 12, height: 8, rx: 2, fill: '#3E7F22' }]];
+      const edge = ['rect', { x: x + 0.65, y: 0.65, width: 10.7, height: 6.7, rx: 1.6, fill: '#FFFFFF', stroke: st === 'again' ? '#8A5F00' : '#5A6872', 'stroke-width': 1.3 }];
+      return st === 'working' ? [edge, ['rect', { x: x + 0.65, y: 0.65, width: 5.5, height: 6.7, fill: '#5A6872' }]] : st === 'again' ? [edge, ['circle', { cx: x + 6, cy: 4, r: 1.5, fill: '#8A5F00' }]] : [edge];
+    })), h('span.sr', `${plural(list.length, 'IT domain')}: ${say3.join(', ')}`));
+  }
+  /** The names behind the shape, each state said once. */
+  function whoList(r) {
+    const groups = new Map();
+    for (const d of routedOf(r)) { const word = wordFor(r, d.id); const g = groups.get(word) ?? { st: stateOf(r, d.id, false), names: [] }; g.names.push(d.id === myDomain() ? `${d.label} (you)` : d.label); groups.set(word, g); }
+    return h('dl.groups', { 'aria-label': 'IT domains' }, [...groups].sort(([, a], [, b]) => (a.st === 'signed') - (b.st === 'signed')).map(([word, g]) => h('div', SHAPES[g.st](), h('dt.num', word), h('dd', g.names.join(', ')))));
+  }
+  const notNeeded = (r) => DOMAINS.filter((d) => !r.doms[d.id]);
+
+  /** One track per IT domain. `before` and `after`: the picture reads "splits, then meets again". Pressing a name says why it was asked. */
+  function lanes(r, { before, after } = {}) {
+    return h('div.lanes', h('div.stop.start', h('div.in', before)), h('ul.lane-list', { 'aria-label': 'IT domains' }, routedOf(r).map((d) => {
+      const st = stateOf(r, d.id);
+      return h('li.lane', { class: st }, nameLink(r, d.id, true), h('span.rail', h('span.at', SHAPES[st](), h('span.num', st === 'waiting' ? h('span.sr', 'Not started. ') : null, wordFor(r, d.id, true)))));
+    })), h('div.stop.end', h('div.in', after)));
+  }
+
+  /* ---------- Idea A: a claim opens the words it rests on ---------- */
+  /** The text, with the quoted words ready to be marked. */
+  function marked(text, quote, on) {
+    const at = quote ? text.indexOf(quote) : -1;
+    if (at < 0) return [text];
+    return [text.slice(0, at), h(on ? 'mark.ev.on' : 'span.ev', { 'data-quote': quote }, quote), text.slice(at + quote.length)];
+  }
+  function clearMark() {
+    for (const m of document.querySelectorAll('.pane .req .ev.on:not(mark)')) { m.classList.remove('on'); m.removeAttribute('role'); }
+    for (const b of document.querySelectorAll('[data-show][aria-pressed="true"]')) b.setAttribute('aria-pressed', 'false');
+  }
+  let frame = 0;
+  function movePane(box, top) {
+    const from = box.scrollTop; const to = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight));
+    cancelAnimationFrame(frame);
+    if (calm.matches || Math.abs(to - from) < 1) { box.scrollTop = to; return; }
+    const start = performance.now();
+    const step = (now) => { const k = Math.min(1, Math.max(0, now - start) / 180); box.scrollTop = from + (to - from) * (1 - (1 - k) ** 3); if (k < 1) frame = requestAnimationFrame(step); };
+    frame = requestAnimationFrame(step);
+  }
+  /** The reason itself is the button. Two panes: the request moves to that answer and marks it. One column: the words open under it. */
+  function shows(r, qid, { label, quote, mark } = {}) {
+    const q = Qs[qid]; const text = inWords(q, r.a[qid]); const words = label ?? `${q.short}: ${q.type === 'multi' && r.a[qid].length > 1 ? `${r.a[qid].length} types` : text}`;
+    const b = h('button.link', { type: 'button', class: 'claim', 'data-show': qid, 'data-k': `show-${qid}-${quote ? 'q' : 'a'}`, 'aria-label': `${words}. Show it in the request` }, mark ? h('span.ev.on', words) : words);
+    b.addEventListener('click', () => {
+      const row = two.matches ? $(`a-${qid}`) : null;
+      if (row) {
+        const was = b.getAttribute('aria-pressed') === 'true';
+        clearMark();
+        if (was) return;
+        b.setAttribute('aria-pressed', 'true');
+        const word = (quote && [...row.querySelectorAll('.ev')].find((e) => e.dataset.quote === quote)) || row.querySelector('dd > .ev');
+        if (word) { word.classList.add('on'); word.setAttribute('role', 'mark'); }
+        const box = row.closest('.pane-body'); const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        if (top < 8 || top + row.offsetHeight > box.clientHeight - 8) movePane(box, box.scrollTop + top - Math.round(box.clientHeight * 0.3));
+        say(`Marked in the request, under “${q.short}”. ${text.slice(0, 300)}`);
+        return;
+      }
+      const open = b.nextElementSibling?.classList.contains('words');
+      if (open) { b.nextElementSibling.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+      b.setAttribute('aria-expanded', 'true');
+      b.after(h('div.words', h('p.small.muted', q.label), h('p.pre', quote ? marked(text, quote, true) : h('mark.ev.on', text))));
+    });
+    return b;
+  }
+
+  const closed = (q) => ['yn', 'effort'].includes(q.type);
+  /** Short label and answer. The question as it was asked is one press away. */
+  function answerList(r, qs, { quotes = [], full = false, ids = false } = {}) {
+    return h('dl.answers', PARTS.map((p) => qs.filter((q) => q.part === p.id)).filter((g) => g.length).map((g) => h('div.answer-group', g.map((q) => {
+      const text = inWords(q, r.a[q.id]); const mine = quotes.find((x) => x.from === q.id && text.includes(x.quote));
+      return h('div', { class: closed(q) ? 'yn' : 'long', id: ids ? `a-${q.id}` : undefined }, h('dt', full ? q.label : q.short), h('dd', mine ? marked(text, mine.quote) : h('span.ev', text)));
+    }))));
+  }
+  /** The request, read only. Its name is the page's title, so it is not said again here. */
+  function requestPane(r, { fold = false } = {}) {
+    const quotes = [r.conflict, ...Object.values(r.doms).map((d) => d.ai && { from: d.ai.q, quote: d.ai.quote })].filter(Boolean);
+    const qs = shown(r.a).filter((q) => q.id !== 'title' && has(r.a, q));
+    const list = answerList(r, qs, { quotes, full: S.full, ids: true });
+    const full = h('button.link.small', { type: 'button', 'data-k': 'full', 'aria-pressed': String(S.full), onclick: () => { S.full = !S.full; paint(); } }, S.full ? 'Short labels' : 'Full questions');
+    if (!two.matches || fold) return [h('details.req', h('summary', chevron(), 'The request'), h('div', { style: 'padding:4px 0 0 20px' }, full, list))];
+    return [h('section.req', { 'aria-labelledby': 'req-h' }, h('div.line.between', h('h2', { id: 'req-h' }, 'The request'), full), list)];
+  }
+
+  /* ---------- One small box for everything that is one press away. It answers from the record, never from AI. ---------- */
+  let whyFrom = null;
+  const pair = (dt, dd) => h('div', h('dt', dt), h('dd', dd));
+  /** An IT domain's name is the button: why it was asked, who has it, what it said. */
+  const nameLink = (r, id, requester = false) => h('button.nm', { type: 'button', 'aria-haspopup': 'dialog', 'aria-label': `${D[id].label}: why, and who has it`, 'data-why': id, onclick: (e) => openWhy(e.currentTarget, D[id].label, domainFacts(r, id, requester)) }, D[id].label);
+  const answered = (r, q) => h('span', { style: 'display:block' }, `${Qs[q].short}: `, h('mark.ev.on', inWords(Qs[q], r.a[q])));
+  const decidedBy = (r, id) => DECIDED_BY[id].filter((q) => shown(r.a).includes(Qs[q]) && has(r.a, Qs[q]));
+  function domainFacts(r, id, requester) {
+    const dom = r.doms[id];
+    if (!dom) return h('dl', pair('Not asked, because of', decidedBy(r, id).map((q) => answered(r, q))));
+    const why = [];
+    if (dom.added) why.push(pair(`Added by ${dom.added.by}, ${when(dom.added.on)}`, `“${dom.added.reason}”`));
+    else if (dom.ai) why.push(pair(requester ? 'Added automatically by AI. Your request says' : 'Added automatically by AI. The request says', ['“', h('mark.ev.on', dom.ai.quote), '”']), requester ? null : h('div.card', h('p.small.muted', 'AI’s reading, not checked'), h('p', dom.ai.reading)));
+    else {
+      const tests = route(r.a)[id]?.by ?? []; const others = Object.keys(r.doms).filter((x) => x !== 'projectManagement').length;
+      why.push(pair(requester ? 'Asked because you answered' : 'Asked because of', [tests.map((x) => answered(r, x.q)), id === 'projectManagement' && others >= 2 ? h('span', { style: 'display:block' }, `${others} other IT domains are involved.`) : null]));
+    }
+    const now = dom.status === 'signed' ? [pair(requester ? 'Now' : `Signed off by ${D[id].person}, ${when(dom.on)}`, requester ? wordFor(r, id, true) : `“${dom.comment}”`), requester ? null : (dom.said ?? []).map(([q, a]) => pair(q, a))]
+      : [pair('Now', requester ? (dom.status === 'working' ? 'They are working on it.' : 'They have not started yet.') : flagged(r, id, false) ? `${r.flag.by} says it is not for them.` : dom.taken ? `${D[id].person} has it.` : 'Nobody has taken it yet.')];
+    return h('dl', why, now);
+  }
+  function openWhy(from, title, body, cls = '') {
+    const box = $('why');
+    if (box.matches(':popover-open') && whyFrom === from) { box.hidePopover(); return; }
+    whyFrom = from; box.className = cls;
+    box.replaceChildren(h('div.line.between', { style: 'flex-wrap:nowrap;align-items:flex-start;padding-bottom:6px' }, h('h2', { id: 'why-title', tabindex: '-1' }, title), h('button.link', { type: 'button', onclick: () => box.hidePopover() }, 'Close')), ...[body].flat());
+    box.showPopover();
+    const b = from.getBoundingClientRect(); const p = box.getBoundingClientRect();
+    box.style.left = `${Math.max(12, Math.min(cls ? b.right - p.width : b.left, innerWidth - p.width - 12))}px`;
+    box.style.top = `${b.bottom + 6 + p.height < innerHeight ? b.bottom + 6 : Math.max(12, b.top - p.height - 6)}px`;
+    $('why-title').focus({ preventScroll: true });
+  }
+  const fold = (title, body, open = false) => h('details', { open }, h('summary', chevron(), h('span.num', title)), h('div.fold-in', body));
+  const fileList = (r) => h('ul', r.files.map((f) => h('li', outside(f, `${f} opens in a new tab`))));
+  const historyList = (list) => h('ul.stack.tight', list.map(([on, what]) => h('li.num', h('span.muted', `${when(on)}. `), what)));
+  /** The one corner of a staff page. Its shape changes when something in it is worth a look. */
+  function corner(r) {
+    const n = r.similar?.length ?? 0;
+    return h('button.corner', { type: 'button', 'aria-haspopup': 'dialog', 'data-k': 'details', 'aria-label': n ? `Details: ${plural(n, 'similar request')}` : 'Details', onclick: (e) => openWhy(e.currentTarget, 'Details', [
+      S.ai && r.sum ? h('div.card', h('p.small.muted', 'Summary by AI, not checked'), h('p', r.sum)) : null,
+      n ? fold(plural(n, 'similar request'), h('ul', r.similar.map((x) => h('li', h('p', x.title), h('p.small.muted', `${x.why} ${x.end}. `, h('span.ref', x.ref))))), true) : null,
+      r.files ? fold(plural(r.files.length, 'file'), fileList(r)) : null,
+      fold('History', historyList(historyOf(r, false))),
+      h('div', { style: 'padding-top:4px' }, outside('Save as PDF', 'Save as PDF')),
+    ].filter(Boolean), 'wide') }, n ? SHAPES.notable() : SHAPES.info(), 'Details');
+  }
+  /** What happened, newest first. The requester's list leaves out who inside the staff did it, and any open flag. */
+  const askCount = (r) => r.ask.again.length + r.ask.follow.length || 1;
+  function historyOf(r, requester = true) {
+    const n = routedOf(r).length; const who = requester ? 'You' : by(r); const added = routedOf(r).filter((d) => r.doms[d.id].added);
+    return [[r.sent, `${who} sent it${n && !added.length ? `, and the answers took it to ${plural(n, 'IT domain')}` : ''}.`],
+      ...added.map((d) => [r.doms[d.id].added.on, `${r.doms[d.id].added.by} added ${d.label}.`]),
+      ...routedOf(r).filter((d) => r.doms[d.id].status === 'signed').map((d) => [r.doms[d.id].on, `${d.label} signed off.`]),
+      r.flag && !requester ? [r.flag.on, `${r.flag.by} said it is not for ${D[r.flag.domain].label}.`] : null,
+      r.ask ? [r.ask.on, `${r.ask.by} asked ${requester ? 'you' : by(r)} ${plural(askCount(r), 'question')}.`] : null, r.replied ? [r.replied.on, `${who} answered.`] : null,
+      r.stage === 'governance' ? [r.moved, `${requester ? 'It was sent' : 'Bea Lin sent it'} to ${r.body}.`] : null, r.stage === 'decided' ? [r.decision.on, `${r.body} decided: ${r.decision.what}.`] : null, r.out ? [r.out.on, `It was not taken forward: “${r.out.reason}”`] : null,
+    ].filter(Boolean).sort((a, b) => Date.parse(b[0]) - Date.parse(a[0]));
+  }
+
+  /* ---------- Pages that load, are empty, or fail: the same place as the real thing ---------- */
+  function stateOr(what, { empty, ok }) {
+    if (S.mode === 'loading') return h('div.stack.mid', { role: 'status', 'aria-busy': 'true', style: 'padding:16px 0' }, h('p.muted', `Loading ${what}…`), [1, 2, 3, 4].map((n) => h('div.stack', { style: 'padding:6px 0' }, h('div.skel', { style: `width:${52 - n * 5}%` }), h('div.skel', { style: `width:${84 - n * 9}%;opacity:.6` }))));
+    if (S.mode === 'error') return h('div.notice.bad', { role: 'alert', style: 'margin:12px 0' }, h('p', `We could not load ${what}. Check your connection. Nothing you did was lost.`), h('div', { style: 'padding-top:8px' }, btn('Try again', '', () => { S.mode = 'normal'; paint(); })));
+    if (S.mode === 'empty' && empty) return empty;
+    return ok();
+  }
+  /** Two panes on a computer, one column on a phone. */
+  function desk(split, left, right, { leftDock, rightDock, leftLabel, rightLabel, white = 'right' } = {}) {
+    const pane = (kids, side, dockKids, label) => h('section.pane', { class: side === white ? 'white' : 'grey', 'aria-label': label }, h('div.pane-body', { id: `pane-${side}`, ...(two.matches ? { tabindex: '0', role: 'group', 'aria-label': label } : {}) }, h('div.pane-in.stack.wide', kids)), dockKids ? h('div.dock', { id: `dock-${side}` }, h('div.pane-in', dockKids)) : null);
+    return h('div.desk', { style: `--split:${split}` }, pane(left, 'left', leftDock, leftLabel), pane(right, 'right', rightDock, rightLabel));
+  }
+  const crumbs = (label, to) => linkTo(`‹ ${label}`, to, { class: 'crumb' });
+  /** Page title with one quiet line under it, and the corner. */
+  const pageTitle = (up, r, facts) => h('div.title', h('div.line.between.nowrap', h('div', up, h('h1', { tabindex: '-1' }, nameOf(r))), corner(r)), h('p.facts.num', facts));
+  function radios(name, options, value, on) {
+    return h('div.seg', options.map(([v, l]) => h('label', h('input', { type: 'radio', name, value: v, checked: value === v, 'data-k': `${name}-${v}`, onchange: () => on(v) }), h('span', l))));
+  }
+  /** A box for a reason, and the button it opens. */
+  function reasonStep({ id = 'step-why', label, says, button, cls = 'primary', extra, on, doId = 'do-step' }) {
+    const O = S.open; const ready = () => Boolean((O.reason ?? '').trim());
+    return h('div.stack', extra, h('div.field', h('label', { for: id }, label), h('textarea', { id, rows: 2, 'data-k': id, value: O.reason ?? '', oninput: (e) => { O.reason = e.target.value; $(doId).setAttribute('aria-disabled', String(!ready())); } })), rec(says),
+      h('div.do', btn(button, cls, () => { if (ready()) on(O.reason.trim()); }, { id: doId, 'data-k': doId, 'aria-disabled': String(!ready()) }), btn('Cancel', 'quiet', () => { S.open = {}; paint(); })));
+  }
+
+  /* =====================================================================================================
+     3. Staff screens: the queues, the coordinator's desk, governance
+     ===================================================================================================== */
+
+  const STEP = { review: 'Review', settle: 'Settle it', route: 'Decide where', send: 'Send to governance', record: 'Record decision', open: 'Open' };
+  /** Which list a request is on for this person, one sentence on why, and the one next action. */
+  function queueRow(r) {
+    if (['draft', 'decided', 'disqualified'].includes(r.stage)) return null;
+    const mine = myDomain(); const desk = `/submissions/${r.id}/workspace`;
+    if (mine) {
+      const d = r.doms[mine]; if (!d) return null; const to = `/submissions/${r.id}/domains/${mine}`;
+      return d.status !== 'signed' ? { need: true, why: `Asked ${age(d.since) === 'today' ? 'today' : `${age(d.since)} ago`}`, since: d.since, step: STEP.review, to } : { why: waitSentence(r) || 'Every IT domain signed off', since: r.sent, step: STEP.open, to };
+    }
+    if (r.conflict) return { need: true, why: 'The answer and the text disagree', since: r.sent, step: STEP.settle, to: desk };
+    if (r.flag) return { need: true, why: `${D[r.flag.domain].label} says it is not for them`, since: r.flag.on, step: STEP.settle, to: desk };
+    if (r.stage === 'triage') return { need: true, why: r.replied ? `${by(r)} answered. Choose who reviews it` : 'No IT domain needed. Choose who reviews it', since: r.moved ?? r.sent, step: STEP.route, to: desk };
+    if (r.stage === 'domainReview' && !openOf(r).length) return { need: true, why: 'All signed off. Choose who decides', since: r.sent, step: STEP.send, to: desk };
+    if (r.stage === 'governance') return { why: waitSentence(r), since: r.moved, step: STEP.record, to: `/submissions/${r.id}/governance` };
+    return { why: waitSentence(r), since: r.moved ?? r.sent, step: STEP.open, to: desk };
+  }
+  const isMine = (r) => (myDomain() ? r.doms[myDomain()]?.mine : r.mine);
+
+  function queueScreen() {
+    const mine = myDomain();
+    const rows = S.reqs.map((r) => ({ r, ...queueRow(r) })).filter((x) => x.to && (!S.onlyMine || isMine(x.r))).sort((x, y) => Date.parse(x.since) - Date.parse(y.since) || (x.r.id < y.r.id ? -1 : 1));
+    const need = rows.filter((x) => x.need); const rest = rows.filter((x) => !x.need);
+    const key = mine ?? 'all';
+    const picked = rows.find((x) => x.r.id === S.pick[key]) ?? need[0] ?? rest[0];
+    const pick = (id) => { if (S.pick[key] !== id) { S.pick[key] = id; paint(); } };
+    const heads = [['Needs you', need, 'Nothing needs you right now.'], ['Waiting on others', rest, 'Nobody else is holding a request.']];
+    const count = (list) => h('span.num.count-small', String(list.length));
+
+    const board = () => h('table.board', { onkeydown: arrows }, h('caption.sr', `${mine ? 'Requests for Security' : 'Requests'}. Arrow keys move between them, Enter opens one.`),
+      h('colgroup', h('col'), h('col', { style: 'width:156px' }), h('col', { style: 'width:44px' })),
+      h('thead.sr', h('tr', ['Request', 'Progress', 'Open'].map((x) => h('th', { scope: 'col' }, x)))),
+      heads.map(([title, list, none]) => h('tbody', h('tr.group', h('th', { colspan: 3, scope: 'rowgroup' }, h('h2', title, ' ', count(list)), list.length ? null : h('p.muted', none))),
+        list.map((x) => h('tr.row', { 'aria-selected': String(x === picked), onclick: (e) => { if (!e.target.closest('a,button')) pick(x.r.id); } },
+          h('th.what', { scope: 'row' }, h('button.pick', { type: 'button', 'data-k': `pick-${x.r.id}`, 'data-id': x.r.id, onclick: () => pick(x.r.id), onfocus: () => pick(x.r.id), ondblclick: () => go(x.to) }, h('span.t', nameOf(x.r)), h('span.s.num', `${x.why}.`))),
+          h('td', progress(x.r)), h('td.go', h('a.open', { href: `#${x.to}`, 'aria-label': `${x.step}: ${nameOf(x.r)}`, title: x.step }, chevron())))))));
+    const blocks = () => h('div.stack.wide', heads.map(([title, list, none]) => h('section', { 'aria-label': title }, h('h2', { style: 'padding-bottom:4px' }, title, ' ', count(list)), list.length ? h('ul.blocks', list.map((x) => h('li', h('a.block', { href: `#${x.to}` }, h('span.t', nameOf(x.r)), h('span.s.num', `${x.why}.`), progress(x.r), h('span.sr', `. ${x.step}`)), chevron()))) : h('p.muted', none))));
+
+    const title = h('div.title', h('div.head', h('h1', { tabindex: '-1' }, mine ? 'Security review queue' : 'Work queue'), h('button.btn.quiet', { type: 'button', 'data-k': 'mine', 'aria-pressed': String(S.onlyMine), onclick: () => { S.onlyMine = !S.onlyMine; paint(); } }, S.onlyMine ? 'Show everyone’s' : 'Only mine')));
+    const nothing = h('p', { style: 'padding:16px 0' }, mine ? 'Nothing is waiting for Security.' : 'Nothing is waiting. New requests that need you appear here.');
+    if (!two.matches) return h('div', title, h('div.page', { style: 'padding-top:0' }, flashBar(), stateOr('the queue', { empty: nothing, ok: blocks })));
+    const list = [flashBar(), stateOr('the queue', { empty: nothing, ok: () => (rows.length ? board() : nothing) })];
+    const showPreview = S.mode === 'normal' && picked;
+    return [title, desk(0.6, list, showPreview ? preview(picked) : null, { leftLabel: 'Requests', rightLabel: 'Preview', white: 'left', rightDock: showPreview ? previewDock(picked) : null })];
+
+    function arrows(e) {
+      if (e.key === 'Enter' && e.target.classList.contains('pick')) { e.preventDefault(); go(rows.find((x) => x.r.id === e.target.dataset.id).to); return; }
+      if (!['ArrowDown', 'ArrowUp'].includes(e.key) || !e.target.classList.contains('pick')) return;
+      e.preventDefault();
+      const all = [...document.querySelectorAll('.pick')]; const next = all[all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)];
+      next?.focus();
+    }
+  }
+  const fact = (dt, ...dd) => h('div', h('dt.small.muted', dt), h('dd.text', dd));
+  /** What is needed to decide, and no more: what clashes, who has it, what it is for. */
+  function preview({ r }) {
+    const mine = myDomain(); const c = r.conflict;
+    return [h('div', h('h2', nameOf(r)), h('p.small.muted.num', `${ref(r)} · ${by(r)}, ${when(r.sent)}`)),
+      mine ? h('dl', fact('Asked because of', (route(r.a)[mine]?.by ?? []).map((x) => answered(r, x.q)))) : null,
+      !mine && c ? h('dl.stack', fact(Qs[c.q].short, h('mark.ev.on', inWords(Qs[c.q], r.a[c.q]))), fact(Qs[c.from].short, '“', h('mark.ev.on', c.quote), '”')) : null,
+      !mine && r.flag ? h('dl', fact(`${r.flag.by}, ${D[r.flag.domain].label}`, `“${r.flag.reason}”`)) : null, r.stage === 'moreInfo' ? h('dl', fact(`${r.ask.by} asked`, `“${r.ask.message}”`)) : null,
+      routedOf(r).length ? whoList(r) : null,
+      c && !mine ? null : h('dl.stack.mid', [['problem', 'Business problem'], ['outcome', 'Expected outcome']].map(([q, l]) => fact(l, r.a[q])))].filter(Boolean);
+  }
+  function assign(r) {
+    const d = myDomain(); const undo = change(r, () => { if (d) Object.assign(r.doms[d], { mine: true, taken: true }); else r.mine = true; });
+    S.flash = { text: 'Assigned to you.', beside: true, undo: { label: 'Undo', do: undo } };
+    paint(); say(S.flash.text);
+  }
+  /** Said where it happened, so the page does not move. */
+  const yours = () => (S.flash?.beside ? h('span', { id: 'flash', tabindex: '-1' }, 'Assigned to you. ', undoButton(S.flash.undo)) : 'Assigned to you');
+  function previewDock({ r, step, to }) {
+    const d = myDomain(); const done = d && r.doms[d].status === 'signed';
+    return h('div.do', h('a.btn.primary', { href: `#${to}`, 'data-k': 'open' }, step === STEP.open ? 'Open the request' : step), done ? null : isMine(r) ? h('span.small.muted', yours()) : btn('Assign to me', 'quiet', () => assign(r), { 'data-k': 'assign' }));
+  }
+
+  /* ---------- The coordinator's desk ---------- */
+  function workspaceScreen(r) {
+    const O = S.open; const adding = DOMAINS.map((d) => d.id).filter((id) => O.add?.includes(id)); const canAdd = (r.stage === 'triage' || r.stage === 'domainReview') && !O.settling && !O.flag;
+    const title = pageTitle(crumbs('Work queue', '/'), r, [`${ref(r)} · ${by(r)}, ${when(r.sent)} · ${STAGE[r.stage]}`, r.mine ? [' · ', yours()] : [' · ', h('button.link', { type: 'button', onclick: () => assign(r) }, 'Assign to me')]]);
+
+    const doAdd = (ids) => (reason) => {
+      const was = r.stage; for (const id of ids) r.doms[id] = { status: 'waiting', since: NOW, added: { by: PEOPLE[S.who].name, on: NOW, reason } };
+      let pm = '';
+      if (Object.keys(r.doms).filter((x) => x !== 'projectManagement').length >= 2 && !r.doms.projectManagement) { r.doms.projectManagement = { status: 'waiting', since: NOW }; pm = ' Project Management joins too, because two or more IT domains are involved.'; }
+      if (r.conflict && ids.includes(r.conflict.domain)) r.conflict = null;
+      S.open = {}; flash(`Added ${join(ids.map((i) => D[i].label))}.${pm}${was === 'triage' ? ' Not sent yet.' : ''}`); paint(); focusOn('flash');
+    };
+    const addSays = (ids) => (r.stage === 'triage' ? `Adds ${join(ids.map((i) => D[i].label))}. Nobody is told until you send it.` : `Adds ${join(ids.map((i) => D[i].label))} and opens ${ids.length > 1 ? 'their reviews' : 'the review'} today. ${by(r)} can read your reason.`);
+
+    /* One thing to settle: an answer that clashes with the text, or a domain that says it is not for them. */
+    const c = r.conflict; const f = r.flag; const fl = f && D[f.domain].label;
+    const settle = c ? h('section.stack', { 'aria-labelledby': 'settle-h' }, h('h2', { id: 'settle-h' }, 'The answer and the text disagree'),
+      h('dl.versus', h('div', h('dt.small.muted', Qs[c.q].short), h('dd.text', shows(r, c.q, { label: inWords(Qs[c.q], r.a[c.q]), mark: true }))), h('div', h('dt.small.muted', Qs[c.from].short), h('dd.text', shows(r, c.from, { label: c.quote, quote: c.quote, mark: true })))),
+      O.settling ? reasonStep({ id: 'why-add', doId: 'do-add', label: 'Why should Legal review it?', says: addSays(['legal']), button: 'Add Legal', on: doAdd(['legal']) })
+        : h('div.do', btn('Add Legal…', 'primary', () => { S.open = { settling: true }; paint(); focusOn('why-add'); }, { 'data-k': 'settle' }), btn('Keep No', 'quiet', () => { r.conflict = null; flash('Kept No. The IT domains did not change.'); paint(); focusOn('flash'); }), h('span.small.muted', `${by(r)} was asked before sending, and kept No.`)))
+      : f ? h('section.stack', { 'aria-labelledby': 'settle-h' }, h('h2', { id: 'settle-h' }, `${fl} says it is not for them`), h('p.text', `“${f.reason}”`), 
+        O.flag ? reasonStep({ label: O.flag === 'remove' ? `Why does ${fl} not need to review it?` : `Why should ${fl} review it?`, says: O.flag === 'remove' ? `Takes ${fl} off this request. ${by(r)} can read your reason.` : `${fl} stays and has to sign off. ${f.by} can read your reason.`, button: O.flag === 'remove' ? `Remove ${fl}` : `Keep ${fl}`,
+          on: () => { const gone = O.flag === 'remove'; r.flag = null; if (gone) delete r.doms[f.domain]; S.open = {}; flash(gone ? `Removed ${fl}.` : `Kept ${fl}.`); paint(); focusOn('flash'); } })
+          : h('div.do', btn(`Remove ${fl}…`, 'primary', () => { S.open = { flag: 'remove' }; paint(); focusOn('step-why'); }, { 'data-k': 'settle' }), btn(`Keep ${fl}…`, 'quiet', () => { S.open = { flag: 'keep' }; paint(); focusOn('step-why'); }), h('span.small.muted', `${f.by}, ${when(f.on)}`))) : null;
+
+    const row = (d) => {
+      const dom = r.doms[d.id]; const st = stateOf(r, d.id, false); const others = Object.keys(r.doms).filter((x) => x !== 'projectManagement').length;
+      const why = dom.added ? h('span', `Added by ${dom.added.by}`) : dom.ai ? shows(r, dom.ai.q, { label: `Added by AI: “${dom.ai.quote.slice(0, 28)}…”`, quote: dom.ai.quote })
+        : [(route(r.a)[d.id]?.by ?? []).map((x) => shows(r, x.q)), d.id === 'projectManagement' && others >= 2 ? h('span', `${others} other IT domains`) : null];
+      return h('li.route', SHAPES[st](), nameLink(r, d.id), h('span.st.num', r.stage === 'triage' ? 'Not sent yet' : wordFor(r, d.id)), h('span.ev-links', why, r.stage === 'triage' && dom.added ? h('button.link', { type: 'button', 'aria-label': `Remove ${d.label}`, onclick: () => { S.open = { remove: d.id }; paint(); focusOn('step-why'); } }, 'Remove…') : null));
+    };
+    const need = routedOf(r); const not = notNeeded(r);
+    /* Not needed: names only. Pressing one adds it, and then says why the answers did not ask for it. */
+    const more = canAdd && not.length ? h('div.add-line', { class: need.length ? '' : 'grid', role: 'group', 'aria-label': 'Add an IT domain' }, need.length ? h('span.muted', 'Not needed. Add one:') : null, not.map((d) => { const on = adding.includes(d.id); return h('button.add', { type: 'button', 'data-k': `add-${d.id}`, 'aria-pressed': String(on), 'aria-label': `Add ${d.label}`, onclick: () => { O.add = on ? adding.filter((x) => x !== d.id) : [...adding, d.id]; paint(); } }, on ? SHAPES.tick() : SHAPES.plus(), d.label); })) : null;
+    const routing = r.stage === 'moreInfo' ? h('section.stack', { 'aria-labelledby': 'routing-h' }, h('h2', { id: 'routing-h' }, `${r.ask.by} asked`), h('p.text.pre', r.ask.message), [...r.ask.again.map((q) => Qs[q].label), ...r.ask.follow].map((x) => h('p.text', x))) : h('section.stack', { 'aria-labelledby': 'routing-h' }, h('h2', { id: 'routing-h' }, need.length ? 'IT domains' : r.stage === 'triage' ? 'Who should review it?' : 'No IT domain'), !need.length && r.stage === 'triage' ? h('p.muted', 'The answers need no IT domain. Add one, ask for more, or end it here.') : null, need.length ? h('ul.routes', need.map(row)) : null, more);
+    return [title, desk(0.4, requestPane(r), [flashBar(), ...[stateOr('the IT domains', { ok: () => [settle, routing] })].flat()].filter(Boolean), { leftLabel: 'The request', rightLabel: 'Your work', rightDock: S.mode === 'normal' ? workDock(r, { adding, doAdd, addSays }) : null })];
+  }
+
+  const BODIES = ['DEC', 'EAC', 'TISG', 'AAC', 'DG'];
+  /** The foot of the desk: the step from here, and a sentence with exactly what it does. */
+  function workDock(r, { adding, doAdd, addSays }) {
+    const O = S.open; const open = (o, id = 'step-why') => () => { S.open = o; paint(); focusOn(id); };
+    if (O.undoing) return reasonStep({ id: 'undo-why', doId: 'do-undo', label: `Why are you undoing “${r.last.label}”?`, says: `Puts the request back. ${by(r)} can see that it was undone, and your reason.`, button: 'Undo it', on: () => { const back = r.last.undo; S.open = {}; back(); flash(`Undone. ${STAGE[r.stage]}.`); paint(); focusOn('flash'); } });
+    if (O.remove) { const L = D[O.remove].label; return reasonStep({ label: `Why does ${L} not need to review it?`, says: `Takes ${L} off. They were not told about it.`, button: `Remove ${L}`, on: () => { delete r.doms[O.remove]; S.open = {}; flash(`Removed ${L}.`); paint(); focusOn('flash'); } }); }
+    if (O.step) {
+      const ask = O.step === 'ask'; const label = ask ? 'Request more information' : 'Disqualify';
+      const draft = ask && S.ai && r.drafts && !O.reason ? h('div', h('button.link', { type: 'button', 'data-k': 'use-draft', onclick: () => { O.reason = r.drafts.join('\n'); O.drafted = true; paint(); focusOn('step-why'); } }, `Start from AI’s draft (${plural(r.drafts.length, 'question')})`)) : O.drafted ? h('p.small.muted', 'Drafted by AI, not checked. Change it as you like.') : null;
+      return reasonStep({ label: ask ? `Your message to ${by(r)}` : 'Why is it being disqualified?', extra: draft, says: ask ? 'The request waits for the reply. You can undo this until something else happens.' : `Ends the request. ${by(r)} reads your reason. You can undo this until something else happens.`, button: label, cls: ask ? 'primary' : 'danger',
+        on: (words) => { const undo = change(r, () => { r.moved = NOW; if (ask) { r.stage = 'moreInfo'; r.ask = { by: PEOPLE[S.who].name, on: NOW, message: words, again: [], follow: [] }; } else { r.stage = 'disqualified'; r.out = { reason: words, on: NOW }; } }); r.last = { label, undo }; S.open = {}; flash(ask ? 'Sent.' : 'Not taken forward.'); paint(); focusOn('flash'); } });
+    }
+    if (O.settling || O.flag) return null;
+    if (adding.length) {
+      const names = adding.map((i) => D[i].label);
+      const because = h('p.small.muted', 'Not asked before, because of ', join([...new Set(adding.flatMap((i) => decidedBy(r, i)))].map((q) => `${Qs[q].short}: ${inWords(Qs[q], r.a[q])}`)), '.');
+      return reasonStep({ id: 'why-add', doId: 'do-add', extra: because, label: names.length > 1 ? 'Why should they review it?' : `Why should ${names[0]} review it?`, says: addSays(adding), button: names.length > 1 ? `Add ${names.length} IT domains` : `Add ${names[0]}`, on: doAdd(adding) });
+    }
+    const undoLink = r.last ? h('button.link', { type: 'button', onclick: open({ undoing: true }, 'undo-why') }, `Undo “${r.last.label}”…`) : null;
+    if (r.stage === 'triage') {
+      const n = routedOf(r).length;
+      return h('div.stack', n ? rec(`Sends it to ${join(routedOf(r).map((d) => d.label))} today. You cannot undo this.`) : null,
+        h('div.do', n ? btn('Send to domain review', 'primary', () => { r.stage = 'domainReview'; r.moved = NOW; r.last = null; for (const d of routedOf(r)) r.doms[d.id].since = NOW; flash(`Sent to ${join(routedOf(r).map((d) => d.label))}.`); paint(); focusOn('flash'); }, { 'data-k': 'send' }) : null, btn('Request more information…', '', open({ step: 'ask' })), btn('Disqualify…', 'quiet', open({ step: 'end' }))));
+    }
+    if (r.stage === 'domainReview') {
+      const wait = r.conflict ? 'First, settle the answer above.' : r.flag ? `First, decide about ${D[r.flag.domain].label}.` : openOf(r).length ? `${waitSentence(r)}.` : '';
+      const step = btn('Send to governance', wait || !O.body ? 'later' : 'primary', () => { if (wait || !O.body) return; Object.assign(r, { stage: 'governance', body: O.body, moved: NOW, last: null }); S.open = {}; flash(`Sent to ${r.body}.`); paint(); focusOn('flash'); }, { 'aria-disabled': String(Boolean(wait || !O.body)), 'aria-describedby': wait || O.body ? 'not-yet' : 'body-q', 'data-k': 'send' });
+      if (wait) return h('div.do', step, h('span.num', { id: 'not-yet' }, wait));
+      return h('div.stack', h('fieldset', h('legend.ask', { id: 'body-q' }, 'Which governance body decides?'), radios('body', BODIES.map((x) => [x, x]), O.body, (v) => { O.body = v; paint(); })), h('div.do', step, O.body ? h('span', { id: 'not-yet', 'data-rec': true }, `Goes to ${O.body} to decide. You cannot undo this.`) : null));
+    }
+    if (r.stage === 'moreInfo') return h('div.do', h('span.num', `${waitSentence(r)}.`), undoLink);
+    if (r.stage === 'governance') return h('div.do', h('a.btn.primary', { href: `#/submissions/${r.id}/governance` }, 'Record decision'), h('span.num', `${waitSentence(r)}.`));
+    if (r.stage === 'decided') return h('p.num', decisionLine(r));
+    return h('div.do', h('span', `“${r.out?.reason}”`), undoLink);
+  }
+
+  /* ---------- Governance: what was said, then what is decided ---------- */
+  const OUTCOMES = [['Approved', ''], ['Declined', ''], ['Deferred', 'It is looked at later, or kept in the backlog.'], ['Needs further investigation', 'The governance body wants more facts first.']];
+  const decisionLine = (r) => `${r.decision.what} by ${r.body}, ${whenFull(r.decision.on)}. Recorded by ${r.decision.by}.`;
+  function governanceScreen(r) {
+    const G = (S.gov[r.id] ??= { body: r.body ?? 'EAC', date: NOW, what: null, insight: 'draft' });
+    const title = pageTitle(crumbs('The request', `/submissions/${r.id}/workspace`), r, [`${ref(r)} · ${by(r)}, ${when(r.sent)} · ${r.stage === 'governance' ? `With ${r.body} since ${when(r.moved)}` : STAGE[r.stage]}`, !two.matches && r.stage === 'governance' ? [' · ', h('button.link', { type: 'button', onclick: () => { $('dec-h').scrollIntoView(); $('dec-h').setAttribute('tabindex', '-1'); $('dec-h').focus({ preventScroll: true }); } }, 'Go to the decision')] : null]);
+    const ds = routedOf(r).map((d) => d.id); const differ = r.differ && S.ai && (r.stage === 'governance' ? G.insight !== 'rejected' : G.insight === 'kept') ? r.differ : null;
+    const pairOf = differ ? [differ.a, differ.b] : []; const rest = ds.filter((id) => !pairOf.some(([x]) => x === id));
+    const own = (id, point) => { const x = r.doms[id]; const text = x.comment ?? ''; const at = point ? text.indexOf(point) : -1;
+      return h('li.own', { id: `own-${id}` }, h('p.line', SHAPES[stateOf(r, id)](), h('span', D[id].label), h('span.small.muted.num', x.status === 'signed' ? `${D[id].person}, ${when(x.on)}` : wordFor(r, id))), h('p.text.q', text ? ['“', at < 0 ? text : [text.slice(0, at), h('span.point', point), text.slice(at + point.length)], '”'] : 'Nothing yet.'),
+        x.said ? fold(plural(x.said.length, 'answer'), h('dl.stack', x.said.map(([q, a]) => fact(q, a)))) : null); };
+    const said = h('section.stack.mid', { 'aria-labelledby': 'said-h' }, h('h2', { id: 'said-h' }, 'What the IT domains said'),
+      differ ? h('div.card.differ', { class: G.insight === 'kept' ? 'kept' : '' }, h('p.small.muted', G.insight === 'kept' ? 'You confirmed that these two disagree.' : 'These two may disagree. AI draft, not checked.'), h('ul.owns', pairOf.map(([id, point]) => own(id, point))),
+        G.insight === 'draft' ? h('div.do', btn('Confirm', '', () => { G.insight = 'kept'; paint(); }, { 'data-k': 'confirm', 'aria-label': 'Confirm that they disagree' }), btn('Reject', 'quiet', () => { G.insight = 'rejected'; paint(); }, { 'aria-label': 'Reject: they do not disagree' }), h('span.small.muted', 'Only you see this until you confirm it.')) : null) : null,
+      h('ul.owns', rest.map((id) => own(id))));
+    const left = [flashBar(), said, ...requestPane(r, { fold: true })].filter(Boolean);
+
+    const set = (k, v) => { G[k] = v; paint(); }; const note = OUTCOMES.find(([o]) => o === G.what)?.[1];
+    const right = r.stage === 'decided' ? [h('section.stack', { 'aria-labelledby': 'dec-h' }, h('h2', { id: 'dec-h' }, r.decision.what), h('p.num', `By ${r.body}, ${whenFull(r.decision.on)}. Recorded by ${r.decision.by}.`),
+      S.who !== 'ada' ? h('p.muted', 'Recorded by mistake? An admin can reopen it.') : S.open.reopen ? reasonStep({ id: 'reopen-why', doId: 'do-reopen', label: 'Why is it being reopened?', says: `Sends it back to the intake coordinator. ${by(r)} can read your reason. The old decision stays in the history.`, button: 'Reopen', on: () => { r.stage = 'triage'; r.moved = NOW; S.open = {}; delete S.gov[r.id]; flash('Reopened.'); go(`/submissions/${r.id}/workspace`); } }) : h('div', btn('Reopen…', '', () => { S.open = { reopen: true }; paint(); focusOn('reopen-why'); })), h('p', linkTo('Back to the work queue', '/')))]
+      : r.stage !== 'governance' ? [h('h2', 'Record the decision'), h('p', 'Governance opens when every IT domain has signed off.')]
+      : [h('section.stack.mid', { 'aria-labelledby': 'dec-h' }, h('h2', { id: 'dec-h' }, 'Record the decision'),
+        h('div.outcomes', { role: 'radiogroup', 'aria-labelledby': 'dec-h' }, OUTCOMES.map(([o]) => h('label', h('input', { type: 'radio', name: 'what', value: o, checked: G.what === o, 'data-k': `what-${o}`, onchange: () => set('what', o) }), h('span', o)))),
+        h('div.line', { style: 'gap:12px 20px' }, h('div.field', h('label', { for: 'gov-body' }, 'Decided by'), h('select', { id: 'gov-body', 'data-k': 'gov-body', style: 'width:112px', onchange: (e) => set('body', e.target.value) }, BODIES.map((b) => h('option', { value: b, selected: b === G.body }, b)))), h('div.field', h('label', { for: 'gov-date' }, 'On'), h('input', { type: 'date', id: 'gov-date', 'data-k': 'gov-date', value: G.date, max: NOW, style: 'width:150px', onchange: (e) => set('date', e.target.value || NOW) }))),
+        h('div.restate', { role: 'status', id: 'restate' }, G.what ? rec(h('span.num', `Records “${G.what}” by ${G.body}, ${whenFull(G.date)}.`), note ? ` ${note}` : '', ` ${by(r)} reads it at once. Only an admin can reopen it.`) : h('p.muted', 'Choose what was decided.')),
+        h('div', btn('Record decision', 'primary', () => { if (!G.what) return; Object.assign(r, { stage: 'decided', body: G.body, moved: G.date, decision: { what: G.what, on: G.date, by: PEOPLE[S.who].name } }); flash('The decision was recorded.'); paint(); focusOn('flash'); }, { 'aria-disabled': String(!G.what), 'aria-describedby': 'restate', 'data-k': 'record' })))];
+    return [title, desk(0.6, stateOr('what the domains said', { ok: () => left }), right, { leftLabel: 'What the IT domains said', rightLabel: 'The decision' })];
+  }
+
+  /* =====================================================================================================
+     4. The requester: home, one request, the form, the check, the reply, the receipt
+     Nothing here shows an AI sentence, a score, an open flag or a staff note.
+     ===================================================================================================== */
+
+  const signedCount = (r) => routedOf(r).filter((d) => stateOf(r, d.id) === 'signed').length;
+  /** One sentence for where it is, one for what comes next. */
+  function whereLine(r) {
+    const n = routedOf(r).length; const k = signedCount(r);
+    if (r.stage === 'moreInfo') return [`${r.ask.by} asked you ${plural(askCount(r), 'question')}, ${age(r.ask.on) === 'today' ? 'today' : `${age(r.ask.on)} ago`}.`, 'The request waits until you answer.'];
+    if (r.stage === 'domainReview') return [`With ${plural(n, 'IT domain')}, ${k === 0 ? 'none signed off yet' : k === n ? 'all signed off' : `${k} signed off`}.`, k === n ? 'Next, the intake coordinator sends it to governance.' : 'Next, a governance body decides.'];
+    if (r.stage === 'governance') return [`With governance (${r.body}), ${age(r.moved)}.`, 'Next, you read the decision here.'];
+    if (r.stage === 'decided') return [`${r.decision.what} by ${r.body} on ${when(r.decision.on)}.`, ''];
+    if (r.stage === 'triage') return [`With the intake coordinator, ${age(r.moved ?? r.sent)}.`, 'Next, they decide who reviews it. They may ask you for more.'];
+    if (r.stage === 'disqualified') return ['Not taken forward.', r.out ? `“${r.out.reason}”` : ''];
+    const left = missing(r.a).length; return [left ? `Draft. ${plural(left, 'question')} left.` : 'Draft. Ready to check and send.', ''];
+  }
+
+  function homeScreen() {
+    const mine = S.mode === 'empty' ? [] : S.reqs.filter((r) => r.by === S.who); const rank = ['moreInfo', 'draft', 'triage', 'domainReview', 'governance', 'decided', 'disqualified'];
+    const list = [...mine].sort((a, b) => rank.indexOf(a.stage) - rank.indexOf(b.stage)); const need = list.filter((r) => rank.indexOf(r.stage) < 2); const rest = list.filter((r) => rank.indexOf(r.stage) >= 2);
+    const start = btn('Start an IT request', need.length ? '' : 'primary', () => { if (!find('d2')) S.reqs.push({ id: 'd2', by: S.who, stage: 'draft', a: {}, doms: {}, history: [] }); go('/submissions/d2/edit?step=1'); }, { 'data-k': 'start' });
+    /* One strong button: the first thing that needs them. */
+    const act = (r, i) => (r.stage === 'moreInfo' ? h('a.btn', { class: i ? '' : 'primary', href: `#/submissions/${r.id}/respond`, 'data-k': i ? undefined : 'answer', 'aria-label': `Answer ${plural(askCount(r), 'question')}: ${nameOf(r)}` }, `Answer ${plural(askCount(r), 'question')}`)
+      : r.stage === 'draft' ? h('a.btn', { class: i ? '' : 'primary', href: `#/submissions/${r.id}/${missing(r.a).length ? 'edit' : 'review'}`, 'aria-label': `Continue: ${nameOf(r)}` }, 'Continue') : null);
+    const item = (r, i) => h('li.journey', h('div', r.stage === 'draft' || r.stage === 'moreInfo' ? h('p.t', nameOf(r)) : h('a.t', { href: `#/submissions/${r.id}` }, nameOf(r)), h('p.s.num', whereLine(r)[0])), progress(r, true), act(r, i));
+    const body = () => (list.length ? [need.length ? h('section', { 'aria-labelledby': 'need-h' }, h('h2', { id: 'need-h' }, 'Needs you'), h('ul', need.map(item))) : null, rest.length ? h('section', { 'aria-labelledby': 'way-h' }, h('h2', { id: 'way-h' }, need.length ? 'On its way' : 'Your requests'), h('ul', rest.map(item))) : null] : h('p', 'You have not sent a request yet.'));
+    return h('div.page.stack.wide.narrow', h('div.line.between', h('div', h('h1', { tabindex: '-1' }, 'Home'), h('p.muted', 'We do not send email. Look here for questions and decisions.')), start), flashBar(), stateOr('your requests', { ok: body }));
+  }
+
+  function requestScreen(r) {
+    const n = routedOf(r).length; const [now, next] = whereLine(r); const over = r.stage === 'decided'; const not = notNeeded(r); const qs = shown(r.a).filter((q) => q.id !== 'title' && has(r.a, q));
+    const stop = (shape, name, note) => h('div', h('p.line.nowrap', { style: 'gap:6px' }, SHAPES[shape](), name), note ? h('p.small.muted.num', { style: 'padding-left:20px' }, note) : null);
+    return h('div.page.stack.wide', h('div', crumbs('Home', '/'), h('h1', { tabindex: '-1' }, nameOf(r)), h('p.facts.num', ref(r))), flashBar(),
+      stateOr('your request', { ok: () => [
+        h('div.line', { style: 'gap:12px 20px' }, h('p.where.num', h('span.strong', now), ' ', next), r.stage === 'moreInfo' ? h('a.btn.primary', { href: `#/submissions/${r.id}/respond` }, 'Answer') : null),
+        n ? lanes(r, { before: stop('signed', 'Sent', when(r.sent)), after: h('div.stack.mid', stop(over ? 'signed' : r.stage === 'governance' ? 'working' : 'waiting', 'Governance'), stop(over ? 'signed' : 'waiting', 'Decided')) }) : null,
+        h('div.folds', fold(`Your answers (${qs.length})`, answerList(r, qs)), n && not.length ? fold(`Not needed (${not.length})`, h('ul.names', not.map((d) => h('li', nameLink(r, d.id, true))))) : null, r.files ? fold(`Files (${r.files.length})`, fileList(r)) : null, fold(`History (${historyOf(r).length})`, historyList(historyOf(r))))] }));
+  }
+
+  /* ---------- The form ---------- */
+  const clock = () => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  let saving = 0;
+  function saved() { const s = $('saved'); if (!s) return; s.textContent = 'Saving…'; clearTimeout(saving); saving = setTimeout(() => { const x = $('saved'); if (x) x.textContent = `Saved ${clock()}`; }, 500); }
+  /** One question, drawn the same way on the form, on the check page, on the reply page and in the admin preview. "Why we ask" is behind the small corner. */
+  function field(q, a, { onset, bad, prefix = 'f', label = q.label, caption = q.caption, help = q.help } = {}) {
+    const id = `${prefix}-${q.id}`; const note = caption ? `${id}-n` : undefined;
+    const set = (v, redraw) => { a[q.id] = v; saved(); onset?.(v, redraw); };
+    const extra = caption ? h('p.hint', { id: note }, caption) : null;
+    const reason = help ? h('p.hint', { hidden: true, id: `${id}-w` }, help.replace(/^Why we ask: /, '').replace(/^./, (c) => c.toUpperCase())) : null;
+    const why = help ? h('button.ask-why', { type: 'button', 'aria-expanded': 'false', 'aria-controls': `${id}-w`, 'aria-label': `Why we ask: ${label}`, title: 'Why we ask', onclick: (e) => { reason.hidden = !reason.hidden; e.currentTarget.setAttribute('aria-expanded', String(!reason.hidden)); } }, SHAPES.info()) : null;
+    const err = bad ? h('p.err', { id: `${id}-e` }, 'Answer this question to continue.') : null;
+    const tag = [label, q.optional ? h('span.muted', ' (optional)') : null];
+    if (closed(q)) return h('fieldset.field', { class: bad ? 'bad' : '', id }, h('legend.ask', tag, why), reason, extra, radios(id, optionsOf(q), a[q.id], (v) => set(v, true)), err);
+    if (q.type === 'multi') return h('fieldset.field', { class: bad ? 'bad' : '', id }, h('legend.ask', tag, why), reason, extra, h('div.seg', Object.entries(KINDS).map(([v, l]) => h('label', h('input', { type: 'checkbox', 'data-k': `${id}-${v}`, checked: (a[q.id] ?? []).includes(v), onchange: (e) => set(e.target.checked ? [...(a[q.id] ?? []), v] : (a[q.id] ?? []).filter((x) => x !== v), true) }), h('span', l)))), err);
+    const base = { id: `${id}-i`, 'data-k': `${id}-i`, 'aria-describedby': bad ? `${id}-e` : note, 'aria-invalid': bad ? 'true' : undefined, value: a[q.id] ?? '', oninput: (e) => set(e.target.value, false) };
+    const box = q.type === 'long' ? h('textarea', { rows: 3, ...base }) : q.type === 'owner' ? h('select', { id: base.id, 'data-k': base['data-k'], onchange: (e) => set(e.target.value, false) }, h('option', { value: '' }, 'Choose a business owner'), OWNERS.filter((o, i) => !S.sponsorsOff.includes(i) || a[q.id] === o).map((o) => h('option', { value: o, selected: a[q.id] === o }, o))) : h('input', { type: 'text', ...base });
+    return h('div.field', { class: bad ? 'bad' : '', id }, h('div.ask', h('label', { for: base.id }, tag), why), reason, extra, box, err);
+  }
+  const partDone = (a, p) => !missing(a).some((q) => q.part === p.id);
+
+  function formScreen(r, query) {
+    const F = S.form; const step = Math.min(5, Math.max(1, Number(query.get('step')) || PARTS.findIndex((p) => !partDone(r.a, p)) + 1 || 1)); const part = PARTS[step - 1];
+    const qs = shown(r.a).filter((q) => q.part === part.id); const bad = F.tried === part.id ? missing(r.a).filter((q) => q.part === part.id) : [];
+    const to = (n) => { F.tried = null; go(n > 5 ? `/submissions/${r.id}/review` : `/submissions/${r.id}/edit?step=${n}`); };
+    const next = () => { const gaps = missing(r.a).filter((q) => q.part === part.id); if (gaps.length) { F.tried = part.id; paint(); const first = $(`f-${gaps[0].id}`); (first.querySelector('.seg input,textarea,select,input') ?? first).focus(); return; } to(step + 1); };
+    return h('div.has-foot', h('div.page', h('div.line.between', h('h1', { tabindex: '-1' }, r.a.title?.trim() || 'New request'), h('span.small.muted', { id: 'saved', role: 'status' }, 'Draft saved')),
+      h('div.form', h('nav', { 'aria-label': 'Parts of your request' }, h('ol.parts', [...PARTS, { id: 'check', label: 'Check and send' }].map((p, i) => { const done = p.id !== 'check' && partDone(r.a, p); const here = i + 1 === step; return h('li', h('button', { type: 'button', 'aria-current': here ? 'step' : undefined, onclick: () => to(i + 1) }, SHAPES[here ? 'working' : done ? 'signed' : 'waiting'](), h('span.txt', p.label), h('span.sr', here ? '' : done ? ', answered' : ', not answered yet'))); }))),
+        h('form.part', { novalidate: true, 'aria-labelledby': 'part-h', onsubmit: (e) => { e.preventDefault(); next(); } }, h('div', h('h2', { id: 'part-h', tabindex: '-1' }, part.label), h('p.muted', part.note ? 'Not sure? Choose Unsure, and a specialist will check.' : 'Do not include patient details.')), bad.length ? h('p.err', { role: 'alert' }, `${plural(bad.length, 'question')} still ${bad.length === 1 ? 'needs' : 'need'} an answer.`) : null,
+          qs.map((q) => field(q, r.a, { bad: bad.includes(q), onset: (_, redraw) => { if (redraw || F.tried) paint(); } })), h('button', { type: 'submit', hidden: true }, 'Continue')))),
+      h('div.foot', h('div.foot-in.do', btn('Continue', 'primary', next), step > 1 ? btn('Back', '', () => to(step - 1)) : null, btn('Finish later', 'quiet', () => { flash('Saved as a draft.'); go('/'); }))));
+  }
+
+  function checkScreen(r) {
+    const F = S.form; const a = r.a; const gaps = missing(a); const to = route(a); const ids = DOMAINS.filter((d) => to[d.id]); const not = DOMAINS.filter((d) => !to[d.id]);
+    const c = answerCheck(a); const held = c && F.kept !== c.quote; const stepOf = (q) => `/submissions/${r.id}/edit?step=${PARTS.findIndex((p) => p.id === Qs[q].part) + 1}`;
+    const edit = (key, q) => () => { F.editing = F.editing === key ? null : key; F.old = { ...F.old, [q]: a[q] }; paint(); };
+    const done = (q) => (v) => {
+      const now = route(r.a); const gone = Object.keys(to).filter((x) => !now[x]); const came = Object.keys(now).filter((x) => !to[x]); const old = F.old?.[q]; F.editing = null;
+      const words = [came.length ? `Now also ${join(came.map((x) => D[x].label))}.` : '', gone.length ? `No longer ${join(gone.map((x) => D[x].label))}.` : ''].filter(Boolean).join(' ');
+      flash(`${Qs[q].short}: ${inWords(Qs[q], v)}. ${words || 'It goes to the same places.'}`, { label: 'Undo', do: () => { r.a[q] = old; }, after: `${Qs[q].short}: ${inWords(Qs[q], old)} again.` }); paint(); focusOn('flash');
+    };
+    /** Label and answer; the answer is the button that changes it. */
+    const line = (key, q) => { const on = F.editing === key;
+      return [h('p', `${Qs[q].short}: `, h('button.now', { type: 'button', 'data-k': `ch-${key}`, 'aria-expanded': String(on), 'aria-label': `${Qs[q].short}: ${inWords(Qs[q], a[q])}. Change it`, onclick: edit(key, q) }, inWords(Qs[q], a[q]), down())),
+        on ? h('div.edit-here', field(Qs[q], a, { prefix: 'e', help: null, onset: (v) => { if (Qs[q].type !== 'multi') done(q)(v); else paint(); } })) : null]; };
+    const used = new Set(ids.flatMap((d) => to[d.id].by.map((x) => x.q)));
+    const label = gaps.length ? 'Send the request' : ids.length ? `Send to ${plural(ids.length, 'IT domain')}` : 'Send to the intake coordinator';
+    const send = () => {
+      if (gaps.length || held) return;
+      const nth = S.reqs.filter((x) => /^\d+$/.test(x.id)).length; r.id = String(nth + 1).padStart(4, '0');
+      Object.assign(r, { sent: NOW, stage: ids.length ? 'domainReview' : 'triage', doms: Object.fromEntries(ids.map((d) => [d.id, { status: 'waiting', since: NOW }])), conflict: c ? { q: 'agreement', from: c.q, quote: c.quote, domain: 'legal' } : undefined });
+      S.form = {}; go(`/submissions/${r.id}/sent`);
+    };
+    const goesTo = h('section.stack', { 'aria-labelledby': 'go-h' }, h('h2', { id: 'go-h' }, 'Where it goes'),
+      gaps.length ? h('div.notice', h('p', `${plural(gaps.length, 'question')} still ${gaps.length === 1 ? 'needs' : 'need'} an answer.`), gaps.length === 1 ? h('div', { style: 'padding-top:8px' }, field(gaps[0], a, { prefix: 'g', help: null, onset: (v, redraw) => { if (redraw) paint(); } })) : h('ul', gaps.map((q) => h('li', linkTo(q.short, stepOf(q.id)))))) : null,
+      ids.length ? h('ul.send-to', ids.map((d) => h('li', h('span.dom-name', d.label), h('div', to[d.id].by.map((x) => line(`${d.id}-${x.q}`, x.q)), to[d.id].count ? h('p.muted', `Because of the ${to[d.id].count} others`) : null)))) : gaps.length ? null : h('p', 'To the intake coordinator, who decides who reviews it.'),
+      not.length && !gaps.length ? fold(`${not.length} not needed`, h('p', join(not.map((d) => d.label)))) : null);
+    const check = c ? h('section.stack', { 'aria-labelledby': 'chk-h' }, h('h2', { id: 'chk-h' }, 'Is this answer right?'), h('p.text', `${Qs.agreement.short}: `, h('mark.ev.on', 'No'), '. But you wrote “', h('mark.ev.on', c.quote), '”'),
+      held ? h('div.do', btn('Change to Yes', '', () => { a.agreement = 'yes'; flash(`${Qs.agreement.short}: Yes.`, { label: 'Undo', do: () => { a.agreement = 'no'; delete a.scope; }, after: `${Qs.agreement.short}: No again.` }); paint(); }, { 'data-k': 'to-yes' }), btn('No is right', '', () => { F.kept = c.quote; paint(); }, { 'data-k': 'keep-no' })) : h('div.do', h('span', 'You kept No.'), btn('Undo', 'quiet', () => { F.kept = null; paint(); }))) : null;
+    /* Answers already shown as a reason on the left are not repeated here. */
+    const others = PARTS.map((p) => [p, shown(a).filter((q) => q.part === p.id && q.id !== 'title' && has(a, q) && !used.has(q.id) && !(c && q.id === 'agreement'))]).filter(([, qs]) => qs.length);
+    const answers = h('section', { 'aria-labelledby': 'all-h' }, h('h2', { id: 'all-h' }, 'Your other answers'), others.map(([p, qs]) => h('div.answer-group', h('div.line.between', h('h3', p.label), linkTo('Change', stepOf(qs[0].id), { 'aria-label': `Change: ${p.label}` })), h('dl.answers', qs.map((q) => h('div', { class: closed(q) ? 'yn' : 'long' }, h('dt', q.short), h('dd', inWords(q, a[q.id]))))))));
+    const phone = !matchMedia('(min-width: 1024px)').matches;
+    return h('div.has-foot', h('div.page.stack.mid', h('div.line.between', h('h1', { tabindex: '-1' }, nameOf(r)), h('span.small.muted', { id: 'saved', role: 'status' }, 'Draft saved')), flashBar(), h('div.check', h('div.stack.wide', check, goesTo), phone ? fold('Your other answers', answers) : answers)),
+      h('div.foot', h('div.foot-in.stack', gaps.length || held ? h('p', { id: 'hold' }, gaps.length ? 'First, answer what is missing.' : 'First, check the answer above.') : rec(ids.length > 1 ? 'They all start today. ' : ids.length ? 'They start today. ' : '', 'After sending you can read it, but not change it.'),
+        h('div.do', btn(label, gaps.length || held ? 'later' : 'primary', send, { 'aria-disabled': String(Boolean(gaps.length || held)), 'aria-describedby': gaps.length || held ? 'hold' : undefined, 'data-k': 'send' }), btn('Back', '', () => go(`/submissions/${r.id}/edit?step=5`)), btn('Finish later', 'quiet', () => { flash('Saved as a draft.'); go('/'); })))));
+  }
+
+  function replyScreen(r) {
+    const F = (S.form.reply ??= { text: '', follow: {} }); const who = r.ask.by; const first = who.split(' ')[0];
+    for (const q of r.ask.again) (F.was ??= {})[q] ??= inWords(Qs[q], r.a[q]);
+    const ready = () => Boolean(F.text.trim() && r.ask.follow.every((q) => (F.follow[q] ?? '').trim()));
+    const show = () => { const b = $('do-reply'); b.setAttribute('aria-disabled', String(!ready())); $('reply-line').textContent = says(); };
+    const says = () => (ready() ? `They go to ${who}. After sending you can read them, but not change them.` : 'Answer every question to send.');
+    const send = () => { if (!ready()) return; Object.assign(r, { stage: 'triage', moved: NOW, replied: { to: who, on: NOW, text: F.text }, last: null }); S.form = {}; go(`/submissions/${r.id}/sent`); };
+    const before = shown(r.a).filter((q) => q.id !== 'title' && has(r.a, q) && !r.ask.again.includes(q.id));
+    return h('div.has-foot', h('div.page.stack.mid', h('div', crumbs('Home', '/'), h('div.line.between', h('h1', { tabindex: '-1' }, `Questions from ${who}`), h('span.small.muted', { id: 'saved', role: 'status' }, 'Saved as you go')), h('p.facts', nameOf(r))),
+      h('div.part.read', h('p.text', `“${r.ask.message}”`), r.ask.again.map((q) => field(Qs[q], r.a, { prefix: 'r', help: null, caption: [`You answered ${F.was[q]}. Is that still right?`, Qs[q].caption].filter(Boolean).join(' '), onset: () => {} })),
+        r.ask.follow.map((q, i) => h('div.field', h('div.ask', h('label', { for: `fu-${i}` }, q)), h('input', { type: 'text', id: `fu-${i}`, value: F.follow[q] ?? '', oninput: (e) => { F.follow[q] = e.target.value; saved(); show(); } }))),
+        h('div.field', h('div.ask', h('label', { for: 'resp' }, `Your reply to ${first}`)), h('p.hint', 'Do not include patient details.'), h('textarea', { id: 'resp', rows: 3, value: F.text, oninput: (e) => { F.text = e.target.value; saved(); show(); } })),
+        fold(`What you told us before (${before.length})`, answerList(r, before)))),
+      h('div.foot', h('div.foot-in.do', btn('Send my answers', 'primary', send, { id: 'do-reply', 'aria-disabled': String(!ready()), 'aria-describedby': 'reply-line' }), btn('Finish later', 'quiet', () => go('/')), h('span', { id: 'reply-line', 'data-rec': true }, says()))));
+  }
+
+  /** Your request, restated: its number, who has it, and what comes next. */
+  function sentScreen(r) {
+    const n = routedOf(r).length; const reply = r.replied;
+    return h('div.page', { style: 'padding-top:32px' }, h('section.receipt.stack.mid', { 'aria-labelledby': 'sent-h' }, h('div', h('h1.line', { id: 'sent-h', tabindex: '-1' }, SHAPES.signed(), reply ? 'Your answers were sent' : 'Your request was sent'), h('p.facts', nameOf(r))),
+      h('div', h('p.small.muted', 'Reference number'), h('p.refno.num', ref(r))),
+      h('div.stack', n && !reply ? progress(r, true) : null, h('p.text', reply ? `${reply.to} reads them and decides who reviews your request.` : n ? `With ${join(routedOf(r).map((d) => d.label))}. When all have signed off, a governance body decides.` : 'The intake coordinator decides who reviews it.'), h('p.text', 'We do not send email. If we have a question, it appears on your Home page.')),
+      h('div.do', h('a.btn.primary', { href: `#/submissions/${r.id}` }, 'See this request'), h('a.btn.quiet', { href: '#/' }, 'Home'))));
+  }
+
+  /* =====================================================================================================
+     5. Admin: outline, edit, live preview, "Try this rule", versions and sponsors
+     ===================================================================================================== */
+
+  /** The draft holds one change: also ask Legal when the work is hosted outside the University. */
+  const freshAdmin = () => { const rules = structuredClone(RULES); rules.legal.push([{ q: 'hosted', label: 'The solution is not hosted or operated by the University', in: ['no'], isNew: true }]); return { rules, sel: 'rule:legal', open: rules.legal.length - 1, tab: 'try', q: {}, reason: {}, asking: false }; };
+  const tried = () => [...S.reqs.filter((r) => /^\d+$/.test(r.id)).map((r) => ({ ref: ref(r), title: nameOf(r), a: r.a })), ...PAST];
+  /** The dry run: today's rules and the draft's, on the same answers. No AI: the same rule code runs twice. */
+  function dryRun(rules) {
+    const all = tried(); const diffs = [];
+    for (const r of all) { const old = route(r.a); const now = route(r.a, rules); const plus = Object.keys(now).filter((d) => !old[d]); const minus = Object.keys(old).filter((d) => !now[d]); if (plus.length || minus.length) diffs.push({ r, plus, minus, now, old }); }
+    const load = (rs) => (d) => all.filter((r) => route(r.a, rs)[d]).length;
+    return { all, diffs, before: load(RULES), after: load(rules) };
+  }
+  const RULE_REASON = { legal: 'The request may need a new or changed agreement outside an existing service, or patient or personal information may go to an outside party or be covered by an agreement, or it could affect the safety of patients or staff.' };
+  const either = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} or ${a.at(-1)}`);
+
+  function adminScreen() {
+    const A = (S.admin ??= freshAdmin()); const [kind, id] = A.sel.split(':');
+    const ruleChanged = (d) => JSON.stringify(A.rules[d].map((c) => c.map((x) => [x.q, x.in]))) !== JSON.stringify(RULES[d].map((c) => c.map((x) => [x.q, x.in])));
+    const changes = DOMAINS.filter((d) => ruleChanged(d.id) || A.reason[d.id]).length + Object.keys(A.q).length;
+    const pick = (sel) => { A.sel = sel; A.open = null; if (!sel.startsWith('rule') && A.tab === 'try') A.tab = 'preview'; if (sel.startsWith('rule')) A.tab = 'try'; paint(); };
+    const item = (sel, label, note) => h('li', h('button', { type: 'button', 'data-k': sel, 'aria-current': A.sel === sel ? 'true' : undefined, onclick: () => pick(sel) }, h('span', label), note ? h('span.small.muted', note) : null));
+    const part = (title, open, items) => h('details', { open }, h('summary', chevron(), title), h('ul', items));
+    const outline = h('nav.outline', { 'aria-label': 'Areas of the definition' }, part('Routing', kind === 'rule', DOMAINS.map((d) => item(`rule:${d.id}`, d.label, ruleChanged(d.id) ? 'Changed' : ''))), PARTS.map((p) => part(p.staff ?? p.label, kind === 'q' && Qs[id].part === p.id, Q.filter((q) => q.part === p.id).map((q) => item(`q:${q.id}`, q.short, A.q[q.id] ? 'Changed' : '')))), h('ul', ['IT domain needs', 'Stages and steps'].map((x) => h('li', outside(x, x, 'plain-row')))));
+
+    let edit;
+    if (kind === 'rule') {
+      const rule = A.rules[id];
+      /* Each condition is a sentence. Press it, and only that one opens its answers to tick. */
+      const is = (x) => `${Qs[x.q].short} is ${x.in[0] === '*' ? 'answered' : x.in.length ? either(x.in.map((v) => inWords(Qs[x.q], v))) : 'never counted'}`;
+      const test = (x, i, j) => h('div.test', h('span', Qs[x.q].short), x.in[0] === '*' ? h('span.muted', 'is answered') : h('span.line', optionsOf(Qs[x.q]).map(([v, l]) => h('label.tick', h('input', { type: 'checkbox', 'data-k': `t-${i}-${j}-${v}`, 'aria-label': `${Qs[x.q].short} is ${l}`, checked: x.in.includes(v), onchange: (e) => { x.in = optionsOf(Qs[x.q]).map(([o]) => o).filter((o) => (o === v ? e.target.checked : x.in.includes(o))); A.asking = false; paint(); say(tryLine(dryRun(A.rules))); } }), l))));
+      edit = h('section.stack.mid', { 'aria-labelledby': 'edit-h' }, h('h2', { id: 'edit-h' }, `Ask ${D[id].label} when one of these is true`),
+        h('ol.rule', rule.map((all, i) => h('li', h('button.cond', { type: 'button', 'data-k': `cond-${i}`, 'aria-expanded': String(A.open === i), onclick: () => { A.open = A.open === i ? null : i; paint(); } }, chevron(), h('span', all.map(is).join(', and '), all.some((x) => x.isNew) ? h('span.small.muted', ' New') : null)), A.open === i ? h('div.tests', all.map((x, j) => test(x, i, j))) : null)), id === 'projectManagement' ? h('li.cond-text', 'Two or more other IT domains are needed') : null, h('li', outside('Add a condition…', 'Add a condition', 'btn.quiet.pull'))),
+        fold('Reason people read', h('textarea', { id: 'reason', rows: 4, 'aria-label': 'Reason people read when it is routed', 'data-k': 'reason', value: A.reason[id] ?? RULE_REASON[id] ?? RULES[id].flat().map((x) => `${x.label}.`).join(' '), oninput: (e) => { A.reason[id] = e.target.value; } })));
+    } else {
+      const q = Qs[id]; const now = { ...q, ...A.q[id] };
+      const set = (k) => (e) => { A.q[id] = { ...A.q[id], [k]: e.target.value }; const n = { ...q, ...A.q[id] }; $('live-q')?.replaceChildren(field({ ...q }, S.form.try ??= {}, { prefix: 'p', label: n.label, caption: n.caption, help: n.help })); };
+      const readers = DOMAINS.filter((d) => A.rules[d.id].some((c) => c.some((x) => x.q === id))).map((d) => d.label);
+      edit = h('section.stack.mid', { 'aria-labelledby': 'edit-h' }, h('div', h('h2', { id: 'edit-h' }, q.short), h('p.small.muted', readers.length ? `Decides for ${join(readers)}` : 'Decides nothing')), [['label', 'The question', 2], ['caption', 'Examples under it', 3], ['help', 'Why we ask', 2]].map(([k, l, rows]) => h('div.field', h('label', { for: `ed-${k}` }, l), h('textarea', { id: `ed-${k}`, 'data-k': `ed-${k}`, rows, value: now[k] ?? '', oninput: set(k) }))));
+    }
+
+    const run = dryRun(A.rules);
+    const TABS = [['try', 'Try this rule'], ['preview', 'Preview'], ['checks', 'Checks'], ['changes', 'Changes']].filter(([k]) => k !== 'try' || kind === 'rule');
+    const tabs = h('div.tabs', { role: 'tablist', 'aria-label': 'Preview, checks and changes', onkeydown: (e) => { const i = TABS.findIndex(([k]) => k === A.tab) + ({ ArrowRight: 1, ArrowLeft: -1 }[e.key] ?? 0); if (!['ArrowRight', 'ArrowLeft'].includes(e.key) || !TABS[i]) return; A.tab = TABS[i][0]; paint(); focusOn(`tab-${A.tab}`); } }, TABS.map(([k, l]) => h('button', { type: 'button', role: 'tab', id: `tab-${k}`, 'data-k': `tab-${k}`, 'aria-selected': String(A.tab === k), tabindex: A.tab === k ? '0' : '-1', 'aria-controls': 'tab-panel', onclick: () => { A.tab = k; paint(); } }, l)));
+    const panels = {
+      preview: () => h('div.part', { id: 'live-q' }, (kind === 'q' ? [id] : [...new Set(A.rules[id].flat().map((x) => x.q))].slice(0, 3)).map((q) => { const n = { ...Qs[q], ...A.q[q] }; return field(Qs[q], S.form.try ??= {}, { prefix: 'p', label: n.label, caption: n.caption, help: n.help }); })),
+      checks: () => h('p', 'No problems found. All 51 stored examples still route as they should.'),
+      changes: () => h('ul.stack', changes ? [DOMAINS.filter((d) => ruleChanged(d.id)).map((d) => h('li', d.id === 'legal' && A.rules.legal.some((c) => c.some((x) => x.isNew && x.in.length)) ? `Legal is also asked when Hosted by the University is ${either(A.rules.legal.at(-1)[0].in.map((v) => inWords(Qs.hosted, v)))}.` : `The rule for ${d.label} changed.`)), Object.keys(A.q).map((q) => h('li', `The words of “${Qs[q].short}” changed.`))] : h('li', 'Nothing has changed.')),
+      try: () => tryPanel(run, id),
+    };
+    const sent = run.all.filter((r) => r.ref.startsWith('ITR')).length;
+    const versions = h('button.link', { type: 'button', 'aria-haspopup': 'dialog', onclick: (e) => openWhy(e.currentTarget, 'Version history', h('ul.stack', [...(A.published ? [[4, NOW, 'Ada Park', 'Legal is also asked when the University does not host it.']] : []), ...VERSIONS].map(([v, on, who, what], i) => h('li', h('p', outside(`Version ${v}`, `Version ${v} opens read only`), i ? null : ' Latest'), h('p', what), h('p.small.muted.num', `${who}, ${whenFull(on)}`)))), 'wide') }, 'Version history');
+    return h('div.has-foot', h('div.page.stack.mid', h('div.line.between', h('div.line', h('h1', { tabindex: '-1' }, 'IT request'), badge(A.published ? 'Published' : 'Draft of version 4')), h('div.do', h('span.small.muted', { id: 'saved', role: 'status' }, 'Saved'), versions)), flashBar(),
+      stateOr('the draft', { ok: () => h('div.editor', outline, edit, h('section.stack.mid', { 'aria-label': 'Preview, checks and changes' }, tabs, h('div', { role: 'tabpanel', id: 'tab-panel', 'aria-labelledby': `tab-${A.tab}` }, (panels[A.tab] ?? panels.preview)()))) })),
+      h('div.foot', h('div.foot-in.do', A.asking ? [h('div', { style: 'flex:1 1 420px' }, rec(`Publishes version 4, with ${plural(changes, 'change')}. New requests use it. The ${sent} already sent keep their routing. You cannot edit or delete it afterwards.`)), btn('Publish version 4', 'primary', () => { A.published = true; A.asking = false; flash('Published version 4.'); paint(); focusOn('flash'); }, { 'data-k': 'publish' }), btn('Cancel', 'quiet', () => { A.asking = false; paint(); })]
+        : A.published ? h('span', 'Version 4 is published.') : [btn('Publish…', 'primary', () => { if (!changes) return; A.asking = true; paint(); }, { 'aria-disabled': String(!changes), 'data-k': 'publish' }), h('button.btn.quiet', { type: 'button', 'data-outside': 'Discard draft' }, 'Discard draft…')])));
+  }
+  const tryLine = (run) => (run.diffs.length ? `${run.diffs.length} of ${run.all.length} past requests would change.` : `None of the ${run.all.length} past requests would change.`);
+  /** The number, what it does to this domain, then the titles. Each title opens the answers that decided. */
+  function tryPanel({ all, diffs, before, after }, id) {
+    const kinds = new Map();
+    for (const x of diffs) for (const [d, way] of [...x.plus.map((d) => [d, 'plus']), ...x.minus.map((d) => [d, 'minus'])]) { const k = `${way}:${d}`; kinds.set(k, [...(kinds.get(k) ?? []), x]); }
+    const one = (x, d, way) => h('details', h('summary', chevron(), h('span', x.r.title)), h('div.fold-in', h('p.small.muted.num', x.r.ref), (way === 'plus' ? x.now : x.old)[d].by.map((b) => h('p', `${Qs[b.q].short}: `, h('mark.ev.on', inWords(Qs[b.q], x.r.a[b.q])))), d === 'projectManagement' ? h('p', 'Two or more IT domains are now involved.') : null));
+    return h('div.stack.mid', h('div', h('p', h('span.count.num', diffs.length ? `${diffs.length} of ${all.length}` : 'None'), diffs.length ? ' past requests would change' : ` of the ${all.length} past requests would change`), before(id) === after(id) ? null : h('p.num', `${D[id].label} would review ${after(id)}, not ${before(id)}.`)),
+      [...kinds].sort(([a], [b]) => b.endsWith(id) - a.endsWith(id)).map(([k, list]) => { const [way, d] = k.split(':'); return h('section.diffs', h('h3.line', { style: 'gap:6px' }, SHAPES[way](), `${D[d].label} ${way === 'plus' ? 'added' : 'left out'} (${list.length})`), list.map((x) => one(x, d, way))); }));
+  }
+  function typesScreen() {
+    return h('div.page.stack.wide.narrow', h('h1', { tabindex: '-1' }, 'Request types'), flashBar(), h('ul', h('li.journey', h('div', h('p.t', 'IT request'), h('p.s', 'Version 3 is published. A draft has 1 change.')), null, h('a.btn.primary', { href: '#/admin/types/itRequest' }, 'Edit the draft')), h('li.journey', h('div', h('p.t', 'Innovation'), h('p.s', 'Not ready yet.')))));
+  }
+  function sponsorsScreen() {
+    const off = S.sponsorsOff;
+    return h('div.page.stack.wide.narrow', h('div.line.between', h('div', h('h1', { tabindex: '-1' }, 'Approved sponsors'), h('p.muted', 'Requesters choose their business owner from the active ones.')), outside('Add a sponsor…', 'Add a sponsor', 'btn')), flashBar(), stateOr('the sponsors', { empty: h('p', 'No sponsors yet. Nobody can send a request until one is added.'), ok: () => h('ul', OWNERS.map((o, i) => { const [name, ...what] = o.split(', '); const out = off.includes(i);
+      const flip = () => { S.sponsorsOff = out ? off.filter((x) => x !== i) : [...off, i]; flash(`${name} is ${out ? 'active' : 'inactive'}.`, { label: 'Undo', do: () => { S.sponsorsOff = off; }, after: 'Undone.' }); paint(); };
+      return h('li.journey', h('div', h('p.t', name), h('p.s', what.join(', '))), h('span.muted', out ? 'Inactive' : 'Active'), btn(out ? 'Make active' : 'Make inactive', 'quiet', flip, { 'data-k': `sp-${i}`, 'aria-label': `${out ? 'Make active' : 'Make inactive'}: ${name}` })); })) }));
+  }
+
+  /* =====================================================================================================
+     6. The frame: header, command bar, plain pages, addresses, mock-up controls
+     ===================================================================================================== */
+
+  const navOf = () => ({ sam: [['Home', '/']], jamie: [['Home', '/']], bea: [['Work queue', '/'], ['My requests', '/home']], dana: [['Home', '/home'], ['Domain queue', '/domains']], ada: [['Work queue', '/'], ['My requests', '/home'], ['Request types', '/admin'], ['Sponsors', '/admin/sponsors']] })[S.who];
+  const isStaffish = () => S.who !== 'sam' && S.who !== 'jamie';
+  const KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+  function drawHeader(path) {
+    $('head').hidden = path === '/signin';
+    $('nav').replaceChildren(...navOf().map(([label, to]) => h('a', { href: `#${to}`, 'aria-current': path === to || (to === '/admin' && path.startsWith('/admin/types')) || (to === '/domains' && path === '/' && S.who === 'dana') ? 'page' : undefined }, label)));
+    $('find').hidden = !isStaffish();
+    $('find-key').textContent = KEY;
+    $('who').replaceChildren(h('span', PEOPLE[S.who].name), badge(PEOPLE[S.who].role));
+  }
+
+  /* ---------- Command bar: find, go, and what you may do now. No AI. Before you type it offers only the next steps and the pages. ---------- */
+  function commands() {
+    const list = []; const here = /submissions\/(\w+)/.exec(location.hash)?.[1];
+    for (const r of S.reqs) {
+      const q = r.stage === 'decided' || r.stage === 'disqualified' ? (staff() ? { to: `/submissions/${r.id}/governance`, why: r.decision ? `${r.decision.what} by ${r.body}` : 'Not taken forward' } : null) : queueRow(r); if (!q) continue;
+      if (q.step && q.step !== STEP.open) list.push({ group: here === r.id ? 'On this request' : 'You can do now', label: `${q.step === STEP.settle ? 'Settle' : q.step}: ${nameOf(r)}`, note: ref(r), run: () => go(q.to) });
+      if (staff() && !r.mine && r.stage !== 'decided') list.push({ group: here === r.id ? 'On this request' : 'You can do now', label: `Assign to me: ${nameOf(r)}`, note: ref(r), low: true, run: () => assign(r) });
+      list.push({ group: 'Requests', label: nameOf(r), note: `${ref(r)} · ${q.why}`, low: true, run: () => go(q.step === STEP.record ? `/submissions/${r.id}/workspace` : q.to) });
+    }
+    for (const [label, to] of navOf()) list.push({ group: 'Pages', label, note: '', run: () => go(to) });
+    if (S.who === 'ada') list.push({ group: 'Pages', label: 'Try a routing rule', note: '', run: () => go('/admin/types/itRequest') });
+    return list;
+  }
+  let hits = []; let at = 0;
+  function openCommand() { if (!isStaffish() || $('cmd').open) return; $('why').hidePopover?.(); $('cmd').showModal(); $('cmd-in').value = ''; drawCommand(); $('cmd-in').focus(); }
+  function drawCommand() {
+    const words = $('cmd-in').value.toLowerCase().trim().split(/\s+/).filter(Boolean); const all = commands().filter((c) => words.every((w) => `${c.label} ${c.note}`.toLowerCase().includes(w)));
+    const pick = (g, n) => all.filter((c) => c.group === g && (words.length || !c.low)).slice(0, words.length ? 12 : n);
+    const groups = [['On this request', 3], ['You can do now', 4], ['Requests', 5], ['Pages', 5]].map(([g, n]) => [g, pick(g, n)]).filter(([, l]) => l.length);
+    hits = groups.flatMap(([, l]) => l); at = 0;
+    $('cmd-list').replaceChildren(...groups.map(([g, l]) => h('div', { role: 'group', 'aria-label': g }, h('p.grp', { 'aria-hidden': 'true' }, g), l.map((c) => { const i = hits.indexOf(c); return h('div', { role: 'option', id: `opt-${i}`, 'aria-selected': 'false', onclick: () => runCommand(i), onmousemove: () => { if (at !== i) { at = i; markHit(); } } }, h('span.what', c.label), h('span.small.muted.note', c.note)); }))), ...(hits.length ? [] : [h('p', { style: 'padding:16px' }, `Nothing matches “${$('cmd-in').value.trim()}”.`)]));
+    markHit(); $('cmd-say').textContent = plural(hits.length, 'result');
+  }
+  function markHit() { for (const o of $('cmd-list').querySelectorAll('[role="option"]')) o.setAttribute('aria-selected', String(o.id === `opt-${at}`)); $('cmd-in').setAttribute('aria-activedescendant', hits.length ? `opt-${at}` : ''); $(`opt-${at}`)?.scrollIntoView({ block: 'nearest' }); }
+  function runCommand(i) { const c = hits[i]; if (!c) return; $('cmd').close(); c.run(); }
+
+  /* ---------- Plain pages ---------- */
+  function signInScreen() {
+    const problem = S.form.signin;
+    const submit = (e) => { e.preventDefault(); const f = new FormData(e.target); if (!f.get('u') || !f.get('p')) { S.form.signin = true; paint(); focusOn('signin-bad'); return; } S.form = {}; go('/'); };
+    const logo = $('logo').cloneNode(true); logo.removeAttribute('id');
+    return h('div.gate', h('div.gate-in', logo, h('div', h('p.product', { style: 'border:0;padding:0;margin:0' }, 'Innovation Intake'), h('h1', { tabindex: '-1' }, 'Sign in to the test site')),
+      h('form.stack.mid', { novalidate: true, onsubmit: submit }, problem ? h('p.notice.bad', { role: 'alert', id: 'signin-bad', tabindex: '-1' }, 'Enter your user name and password.') : null, h('div.field', h('label', { for: 'u' }, 'User name'), h('input', { type: 'text', id: 'u', name: 'u', autocomplete: 'off' })), h('div.field', h('label', { for: 'p' }, 'Password'), h('input', { type: 'password', id: 'p', name: 'p', autocomplete: 'off' })), h('button.btn.primary', { type: 'submit' }, 'Sign in')),
+      h('p.small.muted', 'No password? Ask the person who invited you. This site holds made-up data only: do not enter real patient or personal information.')));
+  }
+  const plain = (title, ...kids) => h('div.page', h('div.plain.stack.mid', h('h1', { tabindex: '-1' }, title), kids));
+  const noAccess = (why) => plain('You cannot open this page', h('p', why), h('div', h('a.btn.primary', { href: '#/' }, 'Go to Home')));
+  const notFound = () => plain('We could not find that page', h('p', 'The address may be wrong. Nothing was lost.'), h('div.do', h('a.btn.primary', { href: '#/' }, 'Go to Home'), isStaffish() ? btn('Search', 'quiet', openCommand) : null));
+
+  /* ---------- Addresses, the same as the app's ---------- */
+  const where = () => { const [path, query = ''] = (location.hash.slice(1) || '/').split('?'); return { path, query: new URLSearchParams(query) }; };
+  function screenFor(path, query) {
+    if (path === '/signin') return [signInScreen(), 'Sign in'];
+    if (path === '/no-access') return [noAccess('Request types are for administrators.'), 'Not available'];
+    if (path === '/') return staff() || S.who === 'dana' ? [queueScreen(), S.who === 'dana' ? 'Security review queue' : 'Work queue'] : [homeScreen(), 'Home'];
+    if (path === '/home') return [homeScreen(), 'Home'];
+    if (path === '/domains') return S.who === 'dana' ? [queueScreen(), 'Security review queue'] : [noAccess('Domain queues are for the reviewers of an IT domain.'), 'Not available'];
+    if (path.startsWith('/admin')) return S.who !== 'ada' ? [noAccess('Request types are for administrators.'), 'Not available'] : path === '/admin' ? [typesScreen(), 'Request types'] : path === '/admin/types/itRequest' ? [adminScreen(), 'Edit IT request'] : path === '/admin/sponsors' ? [sponsorsScreen(), 'Approved sponsors'] : [notFound(), 'Page not found'];
+    const m = /^\/submissions\/(\w+)(?:\/([\w/]+))?$/.exec(path); const r = m && find(m[1]);
+    if (!m) return [notFound(), 'Page not found'];
+    if (!r) return [plain('We could not find that request', h('p', 'It may have been removed, or the link is wrong.'), h('div', h('a.btn.primary', { href: '#/' }, 'Go to Home'))), 'Not found'];
+    const page = m[2] ?? '';
+    if (page === 'workspace' || page === 'governance') return !staff() ? [noAccess('Only intake staff can open this page.'), 'Not available'] : page === 'workspace' ? [workspaceScreen(r), `Workspace: ${ref(r)}`] : [governanceScreen(r), `Governance: ${ref(r)}`];
+    if (page.startsWith('domains/')) return [plain(`Security review: ${nameOf(r)}`, h('p', 'The IT domain review page is the first mock-up, which is already approved.'), h('div', h('a.btn.primary', { href: 'WIREFRAME-evidence-desk.html' }, 'Open the approved mock-up'))), 'Security review'];
+    if (r.by !== S.who) return [plain('You cannot open this request', h('p', 'You can only open requests you sent.'), h('div', h('a.btn.primary', { href: '#/' }, 'Go to Home'))), 'Not available'];
+    const editable = r.stage === 'draft';
+    if (page === 'edit' && editable) return [formScreen(r, query), 'Your request'];
+    if (page === 'review' && editable) return [checkScreen(r), 'Check and send'];
+    if (page === 'respond' && r.stage === 'moreInfo') return [replyScreen(r), 'Answer the questions'];
+    if (page === 'sent' && !editable) return [sentScreen(r), r.replied ? 'Your answers were sent' : 'Your request was sent'];
+    if (editable) return [formScreen(r, query), 'Your request'];
+    return [requestScreen(r), 'Your request'];
+  }
+  let painted = '';
+  function paint() {
+    const { path, query } = where(); const same = painted === location.hash;
+    const k = same ? (document.activeElement?.dataset?.k ?? document.activeElement?.id) : null; const caret = document.activeElement?.selectionStart;
+    const tops = same ? Object.fromEntries([...document.querySelectorAll('.pane-body')].map((p) => [p.id, p.scrollTop])) : {}; const folds = same ? [...document.querySelectorAll('#main details')].map((d) => d.open) : []; const said = same ? [...document.querySelectorAll('#main .ask-why[aria-expanded="true"]')].map((b) => b.getAttribute('aria-controls')) : [];
+    if ($('why').matches(':popover-open')) $('why').hidePopover();
+    const [view, title] = screenFor(path, query);
+    drawHeader(path);
+    $('main').replaceChildren(...[view].flat().filter(Boolean));
+    document.documentElement.classList.toggle('fixed', Boolean(document.querySelector('.desk')));
+    document.title = `${title} · Innovation Intake (mock-up)`;
+    if (same) {
+      const now = [...document.querySelectorAll('#main details')]; if (now.length === folds.length) now.forEach((d, i) => { d.open = folds[i]; });
+      for (const id of said) if ($(id)) { $(id).hidden = false; document.querySelector(`[aria-controls="${CSS.escape(id)}"]`)?.setAttribute('aria-expanded', 'true'); }
+      for (const [id, top] of Object.entries(tops)) if ($(id)) $(id).scrollTop = top;
+      if (k) { const n = document.querySelector(`[data-k="${CSS.escape(k)}"]`) ?? $(k); n?.focus({ preventScroll: true }); if (n?.matches('textarea,input[type="text"]') && caret !== null) n.setSelectionRange(caret, caret); }
+    } else { window.scrollTo(0, 0); if (painted !== '') document.querySelector('#main h1')?.focus({ preventScroll: true }); if (S.flash) say(S.flash.text); }
+    painted = location.hash; if (S.flash) S.flash.seen = true;
+    drawMock(path);
+  }
+  addEventListener('hashchange', () => { if ($('cmd').open) $('cmd').close(); S.open = {}; if (S.flash?.seen) S.flash = null; paint(); });
+
+  /* ---------- Mock-up controls ---------- */
+  const SCREENS = [
+    ['bea', '/', 'Work queue'], ['dana', '/domains', 'Domain queue'], ['bea', '/submissions/0009/workspace', 'Coordinator: settle an answer'], ['bea', '/submissions/0005/workspace', 'Coordinator: decide where'], ['bea', '/submissions/0003/workspace', 'Coordinator: send to governance'],
+    ['bea', '/submissions/0006/governance', 'Governance'], ['sam', '/', 'Home'], ['jamie', '/submissions/0002', 'Request page'], ['sam', '/submissions/d1/edit?step=3', 'Form'], ['sam', '/submissions/d1/review', 'Check and send', (s) => Object.assign(s.reqs.find((r) => r.id === 'd1').a, E1_FINISH)],
+    ['sam', '/submissions/d1/review', 'Check: an answer to check', (s) => Object.assign(s.reqs.find((r) => r.id === 'd1').a, E1_FINISH, { else: 'We would like self-service badge printers. The vendor asks us to accept their terms of use.' })], ['sam', '/submissions/0010/respond', 'Reply'],
+    ['sam', '/submissions/0011/sent', 'Sent', (s) => { const r = s.reqs.find((x) => x.id === 'd1'); Object.assign(r.a, E1_FINISH); Object.assign(r, { id: '0011', stage: 'domainReview', sent: NOW, doms: Object.fromEntries(Object.keys(route(r.a)).map((d) => [d, { status: 'waiting', since: NOW }])) }); }],
+    ['ada', '/admin/types/itRequest', 'Admin editor'], ['sam', '/signin', 'Sign-in'], ['sam', '/admin', 'No access'], ['bea', '/nowhere', 'Not found'],
+    ['bea', '/submissions/0001/workspace', 'Coordinator: not for us'], ['ada', '/admin/sponsors', 'Sponsors'],
+  ];
+  function jump(who, to, before) { const keep = S.mode; S = fresh(); S.mode = keep; S.who = who; before?.(S); $('mock').open = false; if ($('cmd').open) $('cmd').close(); painted = '-'; if (location.hash === `#${to}`) paint(); else go(to); }
+  function drawMock(path) {
+    history.replaceState({ who: S.who }, '');
+    const b = (label, on, pressed) => h('button', { type: 'button', onclick: on, 'aria-pressed': pressed === undefined ? undefined : String(pressed) }, label);
+    const row = (title, kids) => h('div.stack.tight', h('h2', title), h('div.mock-row', kids));
+    $('mock-panel').replaceChildren(
+      row('Person', [['sam', 'Requester'], ['jamie', 'Requester'], ['bea', 'Coordinator'], ['dana', 'Reviewer'], ['ada', 'Admin']].map(([w, l]) => b(`${l}: ${PEOPLE[w].name}`, () => { S.who = w; S.flash = null; S.open = {}; $('mock').open = false; painted = '-'; if (location.hash === '#/') paint(); else go('/'); }, S.who === w))),
+      row('Go to a screen (starts it fresh)', SCREENS.map(([w, to, l, f]) => b(l, () => jump(w, to, f)))),
+      row('Show this page as', [['normal', 'Normal'], ['loading', 'Loading'], ['empty', 'Empty'], ['error', 'Failed to load']].map(([m, l]) => b(l, () => { S.mode = m; $('mock').open = false; paint(); }, S.mode === m))),
+      row('AI', [b(S.ai ? 'On' : 'Off', () => { S.ai = !S.ai; paint(); }, S.ai), b('Start over', () => { S = Object.assign(fresh(), { who: S.who }); $('mock').open = false; painted = '-'; if (location.hash === '#/') paint(); else go('/'); })]),
+      h('p', 'Not drawn, because it stays as it is: the file itself, the PDF, adding a sponsor, an old version. The IT domain review page is the first mock-up.'));
+    void path;
+  }
+  let hush;
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-outside]'); if (!t) return;
+    e.preventDefault(); $('mock-say').hidden = false; $('mock-say').textContent = `${t.dataset.outside}. It stays as it is today, so it is not drawn here.`;
+    clearTimeout(hush); hush = setTimeout(() => { $('mock-say').hidden = true; }, 5000);
+  });
+  $('find').addEventListener('click', openCommand);
+  $('cmd-in').addEventListener('input', drawCommand);
+  $('cmd-in').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (hits.length) at = (at + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; markHit(); } else if (e.key === 'Enter') { e.preventDefault(); runCommand(at); }
+  });
+  $('cmd').addEventListener('click', (e) => { if (e.target === $('cmd')) $('cmd').close(); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && isStaffish()) { e.preventDefault(); if ($('cmd').open) $('cmd').close(); else openCommand(); }
+    if (e.key === 'Escape' && !$('cmd').open && !$('why').matches(':popover-open')) { $('mock').open = false; clearMark(); }
+  });
+  two.addEventListener('change', () => { painted = '-'; paint(); });
+  addEventListener('popstate', (e) => { if (e.state?.who && e.state.who !== S.who) S.who = e.state.who; });
+
+  S = fresh();
+  if (history.state?.who) S.who = history.state.who;
+  if (!location.hash) history.replaceState(null, '', '#/');
+  paint();
+})();
+</script>
+</body>
+</html>
