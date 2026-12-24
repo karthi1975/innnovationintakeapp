@@ -282,9 +282,9 @@ const changedIds = (shown: readonly WorkItem[], latest: readonly WorkItem[]): st
   }).map((i) => i.id);
 };
 
-const sameIds = (a: readonly WorkItem[], b: readonly WorkItem[]): number => {
+const newIds = (a: readonly WorkItem[], b: readonly WorkItem[]): string[] => {
   const have = new Set(a.map((i) => i.id));
-  return b.filter((i) => !have.has(i.id)).length;
+  return b.filter((i) => !have.has(i.id)).map((i) => i.id);
 };
 
 /** Which of this person's rows changed under their own hand: only the assignee. */
@@ -309,7 +309,7 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
   const assign = useWorkAssign();
   // `shown` is the list as the reader sees it (kept by the page). A newer one waits behind "N new. Show them."; the person's own step is applied to both.
   const latest = query.data ?? shown;
-  const added = sameIds(shown.items, latest.items);
+  const addedIds = useMemo(() => newIds(shown.items, latest.items), [shown.items, latest.items]);
   const changed = changedUnder(shown.items, latest.items);
   const [note, setNote] = useState<Note | null>(null);
   const [refocus, setRefocus] = useState(0);
@@ -328,12 +328,16 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
   // "The list has changed."
   const ids = useMemo(() => (changed ? changedIds(shown.items, latest.items) : []), [changed, shown.items, latest.items]);
   const newest = new Map(latest.items.map((i) => [i.id, i]));
-  const ownStep = added === 0 && ids.length > 0 && ids.every((id) => {
-    const at = stepVersionOf(id);
-    const now = newest.get(id);
-    // A request the step took off the list has no version to read: the step is what is on record, and it is taken as the reason.
-    return at !== undefined && (now === undefined || now.version === at);
-  });
+  const mineAll = (list: string[]): boolean =>
+    list.every((id) => {
+      const at = stepVersionOf(id);
+      const now = newest.get(id);
+      // A request the step took off the list has no version to read: the step is what is on record, and it is taken as the reason.
+      return at !== undefined && (now === undefined || now.version === at);
+    });
+  // A request the step brought back (an undo) counts the same: it arrives with the version the step left it at.
+  const ownStep = ids.length + addedIds.length > 0 && mineAll(ids) && mineAll(addedIds);
+  const added = ownStep ? 0 : addedIds.length;
   const applied = useRef<WorkListResponse | null>(null);
   useEffect(() => {
     if (!ownStep || applied.current === latest) return;
@@ -341,11 +345,11 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
     // Out of the effect: the move measures the rows, changes the list, and measures again, which needs the change drawn at once.
     queueMicrotask(() =>
       own(() => {
-        ids.forEach((id) => takeStep(id));
+        [...ids, ...addedIds].forEach((id) => takeStep(id));
         setShown(latest);
       }),
     );
-  }, [ownStep, latest, own, setShown, ids]);
+  }, [ownStep, latest, own, setShown, ids, addedIds]);
   const groups = groupsOf(shown.items);
   const picked = shown.items.find((i) => i.id === selected) ?? groups.needsYou[0] ?? groups.waiting[0];
 

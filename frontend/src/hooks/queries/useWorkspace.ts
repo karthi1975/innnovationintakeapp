@@ -5,6 +5,7 @@
  */
 import type { SubmissionResponse, StaffSubmissionResponse, TransitionRequest } from '@intake/shared/api/submissions';
 import type { ConfirmCarriedRequest, ResolveFlagRequest, RoutingAddRequest, RoutingClearRequest, RoutingDecideRequest, UndoRequest, WorkspaceView } from '@intake/shared/api/workspace';
+import { listsChanged } from './listsChanged.ts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import type { AnswerValue } from '@intake/shared/definitions/types';
@@ -63,15 +64,20 @@ export function useWorkspaceActions(id: string) {
   };
   /** Read both again (after a step or an undo, which change the stage and what can be edited). */
   const reload = async (): Promise<void> => {
-    await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) })]);
+    await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }), listsChanged(qc)]);
   };
 
   /** What the person may do next depends on answers, routing and confirmations: ask for the steps again. */
-  const refreshSteps = (): Promise<void> => qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) });
+  const refreshSteps = async (): Promise<void> => {
+    await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }), listsChanged(qc)]);
+  };
 
   const assignToMe = useMutation({
     mutationFn: async ({ oid, expectedVersion }: { oid: string; expectedVersion: number }) => queueService.assign(id, { oid, expectedVersion }),
-    onSuccess: (res) => patchView((w) => ({ ...w, ...(res.assignee ? { assignee: res.assignee, assignedToMe: true } : {}) })),
+    onSuccess: (res) => {
+      patchView((w) => ({ ...w, ...(res.assignee ? { assignee: res.assignee, assignedToMe: true } : {}) }));
+      void listsChanged(qc);
+    },
   });
   const confirmCarried = useMutation({
     mutationFn: (body: ConfirmCarriedRequest) => workspaceService.confirmCarried(id, body),

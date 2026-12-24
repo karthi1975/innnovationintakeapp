@@ -8,6 +8,7 @@ import type { SaveAnswersRequest, TransitionRequest } from '@intake/shared/api/s
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { domainService } from '../../services/domainService.ts';
 import { submissionService } from '../../services/submissionService.ts';
+import { listsChanged } from './listsChanged.ts';
 import { WORKSPACE_SUBMISSION_KEY, WORKSPACE_VIEW_KEY } from './useWorkspace.ts';
 
 export const DOMAIN_QUEUE_PAGE_SIZE = 25;
@@ -24,6 +25,8 @@ export function useDomainQueue(typeId: string | undefined, domain: string | unde
     queryFn: () => domainService.queue(typeId ?? '', domain ?? '', { status, cursor, limit: DOMAIN_QUEUE_PAGE_SIZE }),
     enabled: enabled && typeId !== undefined && domain !== undefined,
     staleTime: 15_000,
+    // Coming back to the queue after a step, the list is read again at once.
+    refetchOnMount: 'always',
     placeholderData: keepPreviousData,
   });
 }
@@ -64,6 +67,8 @@ export function useDomainWork(typeId: string | undefined, domain: string | undef
     },
     enabled: typeId !== undefined && domain !== undefined,
     staleTime: 15_000,
+    // Coming back to the queue after a step (a sign-off, a withdrawal), the list is read again at once, not when it is 15 seconds old.
+    refetchOnMount: 'always',
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   });
@@ -104,6 +109,8 @@ export function useReviewActions(id: string, domain: string) {
   const qc = useQueryClient();
   const apply = (review: DomainReviewDetail): void => {
     qc.setQueryData(REVIEW_KEY(id, domain), review);
+    // The review's status, its assignee or its version moved: the queue (and the finished fold, and Home) read again.
+    void listsChanged(qc);
   };
   const reread = (): Promise<void> => qc.invalidateQueries({ queryKey: REVIEW_KEY(id, domain) });
   return {
@@ -122,7 +129,9 @@ export function useReviewActions(id: string, domain: string) {
     }),
     flag: useMutation({
       mutationFn: (body: { reason: string }) => domainService.flag(id, domain, body),
-      onSuccess: reread,
+      onSuccess: async () => {
+        await Promise.all([reread(), listsChanged(qc)]);
+      },
     }),
   };
 }
@@ -132,7 +141,7 @@ export function useGovernanceActions(id: string) {
   const qc = useQueryClient();
   // The insights button's reasons depend on the stage ('ai' 'summary', as SUMMARY_KEY in useAiStaff), so they are read again too.
   const reload = async (): Promise<void> => {
-    await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }), qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), qc.invalidateQueries({ queryKey: ['review', id] }), qc.invalidateQueries({ queryKey: ['ai', 'summary', id] })]);
+    await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }), qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), qc.invalidateQueries({ queryKey: ['review', id] }), qc.invalidateQueries({ queryKey: ['ai', 'summary', id] }), listsChanged(qc)]);
   };
   return {
     send: useMutation({ mutationFn: (body: TransitionRequest) => submissionService.transition(id, body), onSuccess: reload }),

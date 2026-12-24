@@ -102,26 +102,26 @@ function useHeldRows(latest: readonly DomainQueueItem[] | undefined, key: string
     return { ...rest, assignedToMe: l.assignedToMe, version: l.version, ...(l.assignee ? { assignee: l.assignee } : {}) };
   });
   const have = new Set(kept.map((i) => i.id));
-  const added = (latest ?? []).filter((i) => !have.has(i.id)).length;
+  const addedIds = (latest ?? []).filter((i) => !have.has(i.id)).map((i) => i.id);
   const changedIds = kept
     .filter((i) => {
       const l = now.get(i.id);
       return l === undefined || l.reviewStatus !== i.reviewStatus || l.routedReason !== i.routedReason;
     })
     .map((i) => i.id);
-  // The reviewer's own step (hooks/stepRecord): each request that changed has a step on record, and is now at exactly the version
-  // the step left it at, or has left the list because of it. Anything else is somebody else's change.
+  // The reviewer's own step (hooks/stepRecord): each request that changed, or arrived (a withdrawal brings one back), has a step on record
+  // and is now at exactly the version the step left it at, or has left the list because of it. Anything else is somebody else's change.
   const scope = reviewScope(domain ?? '');
-  const own =
-    added === 0 &&
-    changedIds.length > 0 &&
-    changedIds.every((id) => {
+  const mineAll = (ids: string[]): boolean =>
+    ids.every((id) => {
       const at = stepVersionOf(id, scope);
       const l = now.get(id);
       return at !== undefined && (l === undefined || l.version === at);
     });
+  const own = changedIds.length + addedIds.length > 0 && mineAll(changedIds) && mineAll(addedIds);
+  const added = own ? 0 : addedIds.length;
   const changed = changedIds.length > 0 && !own;
-  return { shown, added, changed, ownStep: own, ownIds: changedIds, show: () => setHeld({ key, items: latest ?? [] }) };
+  return { shown, added, changed, ownStep: own, ownIds: [...changedIds, ...addedIds], show: () => setHeld({ key, items: latest ?? [] }) };
 }
 
 export function DomainQueue() {

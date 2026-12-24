@@ -398,3 +398,44 @@ describe('the domain queue: only the reviewer\'s own step moves a row without a 
     expect(screen.getByRole('link', { name: REQUEST }).closest('tr')).not.toHaveTextContent('after the step');
   });
 });
+
+describe('the domain queue after a step on the review page, with the old list still in the cache (real use)', () => {
+  beforeEach(() => windowOf(false));
+
+  const signOffAndGoBack = async (user: ReturnType<typeof userEvent.setup>) => {
+    const view = renderApp('/domains');
+    await screen.findByRole('link', { name: REQUEST });
+    await user.click(screen.getByRole('link', { name: REQUEST }));
+    await user.click(await screen.findByRole('button', { name: 'Sign off for Security' }));
+    await screen.findByText(/Signed off by/);
+    await user.click(screen.getByRole('link', { name: /^‹ Domain queue/ }));
+    return view;
+  };
+
+  it('sign off, then back: the row has left "Needs you" and the fold counts it, and nothing is said', async () => {
+    const user = userEvent.setup();
+    await signOffAndGoBack(user);
+    await waitFor(() => expect(screen.queryByRole('link', { name: REQUEST })).toBeNull());
+    expect(screen.queryByText(/The list has changed/)).toBeNull();
+    expect(screen.getByText('Nothing needs you right now.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Finished \(1\)/ })).toBeInTheDocument();
+  });
+
+  it('withdraw, then back: the row is back under "Needs you", and nothing is said', async () => {
+    const user = userEvent.setup();
+    fake.of('security').status = 'signedOff';
+    renderApp('/domains');
+    await screen.findByText('Nothing needs you right now.');
+    await user.click(await screen.findByRole('button', { name: /Finished \(1\)/ }));
+    await user.click(await screen.findByRole('link', { name: REQUEST }));
+    await user.click(await screen.findByRole('button', { name: 'Withdraw sign-off…' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.type(within(dialog).getByRole('textbox'), 'Found a problem.');
+    await user.click(within(dialog).getByRole('button', { name: 'Withdraw sign-off on INN-2026-0007' }));
+    expect(await screen.findByText(/Withdrawn by Rae Security/)).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /^‹ Domain queue/ }));
+    expect(await screen.findByRole('link', { name: REQUEST })).toBeInTheDocument();
+    expect(screen.queryByText(/The list has changed/)).toBeNull();
+    expect(screen.queryByText('Nothing needs you right now.')).toBeNull();
+  });
+});

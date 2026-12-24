@@ -6,7 +6,7 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { ANA, BEA, FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { has } from '../../test/cssOf.ts';
 import { resetTravel } from '../../components/motion/index.ts';
-import { resetSteps } from '../../hooks/stepRecord.ts';
+import { recordStep, resetSteps } from '../../hooks/stepRecord.ts';
 import { submissionService } from '../../services/submissionService.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
@@ -454,6 +454,27 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     await router.navigate(-1);
     expect(await screen.findByText(/The list has changed\./)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Needs you 2' })).toBeInTheDocument();
+  });
+
+  it('a request the person\'s own step brought back to the list (an undo) arrives without a word, and one nobody stepped on is "new"', async () => {
+    const user = userEvent.setup();
+    work();
+    fake.add({ id: 'b1', title: 'Back again', stage: 'draft' });
+    const { router, client } = renderApp('/');
+    await screen.findByRole('link', { name: /^INN-2026-0002 / });
+    await router.navigate('/submissions/t1/workspace');
+    await screen.findByRole('heading', { level: 1, name: /^INN-2026-0002 / });
+    const rec = fake.records.get('b1')!;
+    rec.stage = 'triage';
+    recordStep('b1', rec.version);
+    await router.navigate('/');
+    await waitFor(() => expect(screen.getByText('Back again')).toBeInTheDocument());
+    expect(screen.queryByText(/ new\./)).toBeNull();
+    // somebody else's arrival: nothing on record
+    fake.add({ id: 'n1', title: 'Somebody else added', stage: 'triage' });
+    await client.invalidateQueries({ queryKey: ['queue', 'innovation', 'work'] });
+    expect(await screen.findByText(/1 new\./)).toBeInTheDocument();
+    void user;
   });
 
   it('a change to a request the person did not open still waits behind the line', async () => {

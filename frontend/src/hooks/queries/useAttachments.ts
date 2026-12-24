@@ -1,6 +1,7 @@
 /** File attachments on a request: the list, the upload (start, send, complete), the download link and removal (page -> hook -> service). */
 import type { AttachmentDto, ListAttachmentsResponse, RemoveAttachmentRequest, RetagAttachmentRequest } from '@intake/shared/api/attachments';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { listsChanged } from './listsChanged.ts';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { contentTypeOf } from '../../services/attachmentRules.ts';
 import { attachmentService } from '../../services/attachmentService.ts';
@@ -50,7 +51,7 @@ export function useAttachments(id: string | undefined, enabled = true) {
     const before = seen.current;
     const turnedReady = items.some((f) => f.status === 'clean' && f.documentKindId !== null && (before.get(f.id)?.status === 'scanning' || before.get(f.id)?.status === 'uploading'));
     seen.current = new Map(items.map((f) => [f.id, { status: f.status, tagged: f.documentKindId !== null }]));
-    if (turnedReady) void qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) });
+    if (turnedReady) void Promise.all([qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) }), listsChanged(qc)]);
   }, [items, id, qc]);
   /** `stalled`: a file is still being checked after the limit, so the list no longer refreshes by itself. */
   return { ...query, stalled, refresh };
@@ -82,7 +83,7 @@ export function useUploadFile(id: string): (file: File, options?: UploadOptions)
       });
       await attachmentService.putBytes(started.upload, file, (sent, total) => options.onProgress?.(sent, total), options.signal);
       const done = await attachmentService.complete(id, started.attachment.id);
-      await Promise.all([qc.invalidateQueries({ queryKey: ATTACHMENTS_QUERY_KEY(id) }), qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ATTACHMENTS_QUERY_KEY(id) }), qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) }), listsChanged(qc)]);
       return done.attachment;
     },
     [id, qc],
@@ -92,7 +93,7 @@ export function useUploadFile(id: string): (file: File, options?: UploadOptions)
 export function useAttachmentActions(id: string) {
   const qc = useQueryClient();
   const refresh = async (): Promise<void> => {
-    await Promise.all([qc.invalidateQueries({ queryKey: ATTACHMENTS_QUERY_KEY(id) }), qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) })]);
+    await Promise.all([qc.invalidateQueries({ queryKey: ATTACHMENTS_QUERY_KEY(id) }), qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) }), listsChanged(qc)]);
   };
   return {
     /** The short-lived link to the file's bytes. */

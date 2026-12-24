@@ -9,6 +9,7 @@ import type {
   WaiveRequirementRequest,
 } from '@intake/shared/api/doors';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { listsChanged } from './listsChanged.ts';
 import { doorService } from '../../services/doorService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { WORKSPACE_SUBMISSION_KEY, WORKSPACE_VIEW_KEY } from './useWorkspace.ts';
@@ -46,6 +47,8 @@ export function useDoorActions(id: string) {
       qc.invalidateQueries({ queryKey: ['review', id] }),
       qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }),
       qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }),
+      // A door's answers are part of what a sign-off covers: a change can make one out of date, and so move the request in the queues.
+      listsChanged(qc),
     ]);
   };
   /**

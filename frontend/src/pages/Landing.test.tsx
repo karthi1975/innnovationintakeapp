@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../platform/mock/personaStore.ts';
+import { has } from '../test/cssOf.ts';
 import { renderApp } from '../test/renderApp.tsx';
 import { installWithDomainQueues, type DomainQueuesHarness } from '../test/withDomainQueues.ts';
 
@@ -22,6 +23,8 @@ describe('Landing: where a person starts is decided from their roles (UX-3, audi
     const heading = await screen.findByRole('heading', { level: 1, name: /review queue|Domain queue/ });
     await waitFor(() => expect(router.state.location.pathname).toBe('/domains'));
     await waitFor(() => expect(document.activeElement).toBe(heading));
+    // focus put there by the redirect shows no ring, as on every other page's heading
+    expect(has(heading, 'outline-style', 'none')).toBe(true);
     expect(screen.queryByRole('heading', { name: /^Welcome/ })).toBeNull();
     // the redirect replaces "/" so Back does not bounce
     expect(router.state.historyAction).toBe('REPLACE');
