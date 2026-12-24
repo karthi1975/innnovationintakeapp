@@ -28,6 +28,8 @@ export interface QueueRow {
   /** For the bars. Only the state of each is read. */
   domains?: readonly { state: 'signedOff' | 'working' | 'waiting' | 'again' }[] | undefined;
   words: string;
+  /** Who holds the request, when somebody else does. Said on the one-column rows only; the desk says it in the preview. */
+  holder?: string | undefined;
 }
 
 /** One group of rows: "Needs you", "Waiting on others". `none` is said when it is empty. */
@@ -49,10 +51,12 @@ export interface QueueListProps<R extends QueueRow = QueueRow> {
   emptyText?: string | undefined;
   /** "Showing the 200 oldest." The server cut the list. */
   truncated?: boolean | undefined;
-  /** Items by somebody else that arrived while the list is open. They wait behind "2 new. Show them." and no row moves. */
+  /** Items by somebody else that arrived while the list is open. They wait behind "2 new. Show it." and no row moves. */
   newItems?: { count: number; onShow: () => void; /** A request on screen changed group or reason, or left the list. Says "The list has changed." whether or not there are new ones. */ changed?: boolean | undefined } | undefined;
   /** Moment 1: receives the element that holds the title, returns it wrapped. Starts no movement. */
   wrapTitle?: ((title: ReactElement<{ className?: string | undefined }>, row: R) => ReactNode) | undefined;
+  /** Default true. `false` leaves out the line that says what a bar is (a second list on the same page, where it was said already). */
+  barsNote?: boolean | undefined;
   /** Moment 2: receives the row, returns it wrapped. Starts no movement. */
   wrapRow?: ((row: ReactElement<Record<string, unknown>>, item: R) => ReactNode) | undefined;
   /**
@@ -75,8 +79,10 @@ export function openOnPlainClick<R extends QueueRow>(open: QueueListProps<R>['op
 export const ALL_EMPTY = 'Nothing is waiting. New requests that need you appear here.';
 
 const useStyles = makeStyles({
-  stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.page },
+  stack: { position: 'relative', display: 'flex', flexDirection: 'column', rowGap: density.gap.page },
   unseen: visuallyHidden,
+  // Focus is put here by the page (after "Show it"), not by a key: no ring.
+  noRing: { outlineStyle: 'none' },
   heading: { ...textStyle.heading, display: 'flex', alignItems: 'baseline', columnGap: density.gap.inline, color: text.primary },
   count: { ...textStyle.body, color: text.muted, fontWeight: tokens.fontWeightRegular },
   none: { ...textStyle.body, color: text.muted, margin: 0, paddingTop: density.gap.tight },
@@ -101,8 +107,11 @@ const useStyles = makeStyles({
   why: { ...textStyle.small, color: text.muted, gridColumn: '1 / 2' },
   bars: { gridColumn: '1 / 2' },
   chevron: { gridColumn: '2 / 3', gridRow: '1 / 4', color: text.muted },
-  // Empty, it is a live region that takes no room (and no gap in the column around it).
-  note: { ...textStyle.body, color: text.primary, margin: 0, minHeight: 0, ':empty': { position: 'absolute' } },
+  // One line, one height (the height of its button): the note and the bars legend take turns in it, so nothing below it moves.
+  line: { ...textStyle.body, color: text.primary, margin: 0, display: 'flex', alignItems: 'center', columnGap: tokens.spacingHorizontalS, minHeight: tokens.spacingVerticalXXXL },
+  legend: { ...textStyle.small, color: text.muted },
+  // No bars and no note: no line. The status waits above the list, out of the flow, so a note coming moves no row.
+  lineWaiting: { position: 'absolute', insetBlockStart: `calc(-1 * ${tokens.spacingVerticalXXXL})`, insetInlineStart: 0 },
   truncated: { ...textStyle.small, color: text.muted, margin: 0 },
 });
 
@@ -119,19 +128,28 @@ export function RequestWords<R extends QueueRow>({ row, wrapTitle }: { row: R; w
   );
 }
 
-/** The one line that says new items are waiting. A polite status that stays in the page (empty when nothing is new), so a reader hears it. */
-export function NewItemsNote({ newItems }: Pick<QueueListProps, 'newItems'>) {
+/**
+ * The one line above a list. At rest it says what a bar is ("Each bar is one IT domain. Green means signed off.") when the list has bars; when
+ * something is new, the note stands there instead. Its height never changes and it is the only gap, so no row moves when a note comes or goes.
+ * It is a polite status, so a reader hears the note. A list with no bars has no line at rest: the status then waits, empty, in the space above the
+ * list (out of the flow), and the note takes the line only while it is there.
+ */
+export function QueueLine({ newItems, groups, bars = true }: Pick<QueueListProps, 'newItems'> & { groups: readonly QueueGroup[]; bars?: boolean }) {
   const styles = useStyles();
   const count = newItems?.count ?? 0;
+  const hasNote = Boolean(newItems && (newItems.changed || count > 0));
+  const hasBars = bars && groups.some((g) => g.rows.some((r) => r.domains && r.domains.length > 0));
   return (
-    <div role="status" className={styles.note}>
-      {newItems && (newItems.changed || count > 0) ? (
+    <div role="status" className={mergeClasses(styles.line, !hasNote && !hasBars && styles.lineWaiting, !hasNote && styles.legend)}>
+      {newItems && hasNote ? (
         <>
-          {newItems.changed ? 'The list has changed.' : `${count} new.`}{' '}
+          <span>{newItems.changed ? 'The list has changed.' : `${count} new.`}</span>{' '}
           <AppButton variant="ghost" onClick={newItems.onShow}>
-            {newItems.changed ? 'Show it.' : 'Show them.'}
+            Show it.
           </AppButton>
         </>
+      ) : hasBars ? (
+        'Each bar is one IT domain. Green means signed off.'
       ) : null}
     </div>
   );
@@ -177,11 +195,11 @@ export function GroupPages({ label, page, total }: { label: string; page: Return
 function Block<R extends QueueRow>({ row, href, props }: { row: R; href: string; props: QueueListProps<R> }) {
   const styles = useStyles();
   return (
-    <Link to={href} className={styles.block} onClick={openOnPlainClick(props.open, row, href)}>
+    <Link to={href} className={styles.block} data-request-id={row.id} onClick={openOnPlainClick(props.open, row, href)}>
       <span>
         <RequestWords row={row} wrapTitle={props.wrapTitle} />
       </span>
-      <span className={styles.why}>{row.words}</span>
+      <span className={styles.why}>{row.holder ? `${row.words} · Assigned to ${row.holder}` : row.words}</span>
       {row.domains?.length ? (
         <span className={styles.bars}>
           <AppDomainBars counts={countsOf(row.domains)} />
@@ -198,7 +216,7 @@ function BlockGroup<R extends QueueRow>({ group, props }: { group: QueueGroup<R>
   const shown = group.rows.slice(page.start, page.end);
   return (
     <section aria-label={group.title}>
-      <h2 className={mergeClasses(styles.heading, group.titleUnseen && styles.unseen)}>
+      <h2 className={mergeClasses(styles.heading, styles.noRing, group.titleUnseen && styles.unseen)} tabIndex={-1} data-list-heading="">
         <GroupTitle title={group.title} count={group.rows.length} />
       </h2>
       {group.rows.length === 0 ? (
@@ -225,7 +243,7 @@ export function AppQueueBlocks<R extends QueueRow>(props: QueueListProps<R>) {
   const none = props.groups.every((g) => g.rows.length === 0);
   return (
     <div className={styles.stack}>
-      <NewItemsNote newItems={props.newItems} />
+      <QueueLine newItems={props.newItems} groups={props.groups} bars={props.barsNote !== false} />
       {none ? (
         <p className={styles.none}>{props.emptyText ?? ALL_EMPTY}</p>
       ) : (

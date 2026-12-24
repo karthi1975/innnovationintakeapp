@@ -115,6 +115,8 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
   };
 
   const signed = status === 'signedOff';
+  // After a failure that the re-read overtook (a colleague signed first, or the answer was lost): the typed comment, when the sign-off did not take it.
+  const notSent = failure !== null && signed && comment.trim() !== '' && (signedOff?.comment ?? '').trim() !== comment.trim() ? comment : '';
   const outOfDate = status === 'stale' || status === 'needsReReview';
   useEffect(() => {
     if (!justSigned || !signed) return;
@@ -134,7 +136,7 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
       ) : null}
 
       {outOfDate ? (
-        <AppMessageBar intent="warning" title={`${domainLabel}'s sign-off is out of date.`}>
+        <AppMessageBar intent="warning" title={`${domainLabel}'s sign-off needs another look.`}>
           {status === 'stale' ? 'The answers changed after it was given. Look at them again, then sign off again.' : 'This request needs another look. Review it again, then sign off again.'}
         </AppMessageBar>
       ) : null}
@@ -192,7 +194,19 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
         </div>
       ) : null}
 
-      {failure ? (
+      {/* The re-read overtook the failure: it is signed off now, so there is nothing to try again. What was typed and not used stays to copy. */}
+      {failure && signed && notSent !== '' ? (
+        <div className={styles.message}>
+          <p className={styles.line} role="status">
+            Your comment was not sent.
+          </p>
+          <Field label="Your comment, not sent. You can copy it." className={styles.box}>
+            <Textarea value={notSent} readOnly rows={3} resize="vertical" />
+          </Field>
+        </div>
+      ) : null}
+
+      {failure && !signed ? (
         <div role="alert" className={styles.box}>
           <AppMessageBar intent="error" title="It was not signed off.">
             {failure}

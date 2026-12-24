@@ -31,6 +31,7 @@ import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
 import { ReReadNotice, judgeReads } from '../../components/reviewer/rereads.tsx';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from '../Intake/pageState.tsx';
+import { typedDayWords } from '../../components/common/dates.ts';
 
 const useStyles = makeStyles({
   page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
@@ -85,8 +86,8 @@ function decisionText(value: AnswerValue, options: readonly { id: string; label:
   if (typeof value === 'string') {
     const choice = options?.find((o) => o.id === value);
     if (choice) return choice.label;
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+    const typed = typedDayWords(value);
+    if (typed) return typed;
     return value;
   }
   return typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';

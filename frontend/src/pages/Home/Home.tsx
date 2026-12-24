@@ -18,6 +18,7 @@ import { useMe } from '../../hooks/queries/useMe.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
 import { useCursorPages } from '../../hooks/useCursorPages.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
+import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
 import { domainService } from '../../services/domainService.ts';
 import { WaitingForYou, type DomainWork } from './WaitingForYou.tsx';
 import { YourRequests } from './YourRequests.tsx';
@@ -59,8 +60,9 @@ function useDomainWork(): DomainWork {
     })),
   });
   if (domains.length === 0) return { state: 'ready', rows: [] };
-  if (types.isPending || results.some((r) => r.isPending)) return { state: 'loading', rows: [] };
-  if (types.isError || results.some((r) => r.isError)) return { state: 'error', rows: [] };
+  // A re-read that fails keeps what was read before: the error is for a read that has nothing to show.
+  if ((types.isPending && types.data === undefined) || results.some((r) => r.isPending)) return { state: 'loading', rows: [] };
+  if ((types.isError && types.data === undefined) || results.some((r) => r.isError && r.data === undefined)) return { state: 'error', rows: [] };
   const rows = domains.map((domain) => {
     const mine = results.flatMap((r, i) => (pairs[i]?.domain === domain && r.data ? [r.data] : []));
     return { domain, label: mine[0]?.domain.label ?? domain, count: mine.reduce((n, d) => n + d.counts.awaiting, 0) };
@@ -96,8 +98,11 @@ export function Home() {
       </Text>
 
       <div className={styles.top}>
-        {waiting.isSuccess ? (
-          <WaitingForYou items={waitingItems} resumes={resumes} domainWork={domainWork} />
+        {waiting.data !== undefined ? (
+          <div>
+            <ReReadNotice failed={waiting.isError ? [{ what: 'what is waiting for you', query: waiting }] : []} />
+            <WaitingForYou items={waitingItems} resumes={resumes} domainWork={domainWork} />
+          </div>
         ) : waiting.isError ? (
           <div role="alert">
             <AppMessageBar intent="error" title="We could not load what is waiting for you.">
@@ -130,11 +135,12 @@ export function Home() {
         </section>
       </div>
 
+      {mine.data !== undefined && mine.isError ? <ReReadNotice failed={[{ what: 'your requests', query: mine }]} /> : null}
       <YourRequests
         state={
-          mine.isPending
+          mine.data === undefined && mine.isPending
             ? { kind: 'loading' }
-            : mine.isError
+            : mine.data === undefined
               ? { kind: 'error', message: 'Your requests are safe; we just could not read them right now.', onRetry: () => void mine.refetch() }
               : { kind: 'ready', items: mine.data.items }
         }

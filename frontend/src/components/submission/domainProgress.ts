@@ -6,6 +6,7 @@ import { isWorking } from '@intake/shared/engine/progress/index';
 import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/project';
 import { STATE_WORDS } from '../doors/doorWords.ts';
 import type { AppBadgeVariant } from '../common/AppBadge.tsx';
+import { dayWords } from '../common/dates.ts';
 
 export interface DomainProgressInput {
   routing: SubmitterView['routing'];
@@ -28,10 +29,7 @@ export interface DomainProgressRow {
 
 function day(iso: string | undefined): string {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+  return dayWords(iso, { locale: 'en-GB' });
 }
 
 function itemNotes(items: readonly SubmitterDoorItem[]): string[] {

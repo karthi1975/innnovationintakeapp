@@ -10,6 +10,7 @@
  * a reader), Learned helplessness (loading, empty, failed and failed re-read each in words), Tolerance (a failed assign changes nothing;
  * Undo puts the request back as it was).
  */
+import { Checkmark16Regular } from '@fluentui/react-icons';
 import { Spinner, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { QueueItem, WorkItem, WorkListResponse } from '@intake/shared/api/workspace';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,11 +22,12 @@ import { AppButton, AppLink, AppMessageBar, AppPagination } from '../../componen
 import { border, pad, radius } from '../../components/common/styles.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { AppReviewDesk } from '../../components/layout/AppReviewDesk.tsx';
-import { AppQueueBlocks, AppQueueBoard, groupsOf, workGroups, type WorkRow } from '../../components/queue/index.ts';
+import { AppQueueBlocks, AppQueueBoard, focusAfterShow, groupsOf, useReturnToRow, workGroups, type WorkRow } from '../../components/queue/index.ts';
 import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { QUEUE_PAGE_SIZE, WORK_KEY, useAssignToMe, useQueuePage, useStageCounts, useStaffDefinition, useWorkAssign, useWorkList } from '../../hooks/queries/useQueues.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
+import { idsAfter, rememberOpened } from '../../hooks/openedRow.ts';
 import { stepVersionOf, takeStep } from '../../hooks/stepRecord.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { queueService } from '../../services/queueService.ts';
@@ -36,6 +38,7 @@ import { brand } from '../../theme/colors.ts';
 import { border as edge } from '../../theme/semantic.ts';
 import { density, media, mediaQuery, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { QueuePreviewBody, QueuePreviewDock, nextStep } from './QueuePreview.tsx';
+import { dayWords } from '../../components/common/dates.ts';
 
 const useStyles = makeStyles({
   // In two panes the page is as tall as the window under the header and the desk takes what the title leaves.
@@ -73,7 +76,7 @@ const ageWords = (days: number): string => {
 };
 const sinceText = (iso: string): string => {
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? '' : `In this stage since ${at.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  return Number.isNaN(at.getTime()) ? '' : `In this stage since ${dayWords(iso, { year: 'always' })}`;
 };
 
 /**
@@ -320,6 +323,8 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
   const [from, setFrom] = useState<'row' | 'preview'>('row');
   const open = (id: string, href: string, where: 'row' | 'preview'): void => {
     flushSync(() => setFrom(where));
+    const g = groupsOf(shown.items);
+    rememberOpened(id, idsAfter([...g.needsYou, ...g.waiting].map((i) => i.id), id));
     go(id, () => navigate(href));
   };
   // Moment 2: a row moves only for this person's own step. A step really done is recorded where the server answered (hooks/stepRecord),
@@ -351,7 +356,10 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
     );
   }, [ownStep, latest, own, setShown, ids, addedIds]);
   const groups = groupsOf(shown.items);
-  const picked = shown.items.find((i) => i.id === selected) ?? groups.needsYou[0] ?? groups.waiting[0];
+  // Coming back from a request opened here: its row is selected again (in its new place if the person's step moved it, the next row if it left)
+  // and has focus, once the list has settled.
+  const back = useReturnToRow([...groups.needsYou, ...groups.waiting].map((i) => i.id), !query.isFetching && !ownStep);
+  const picked = shown.items.find((i) => i.id === (selected ?? back)) ?? groups.needsYou[0] ?? groups.waiting[0];
 
   useEffect(() => {
     if (refocus > 0) document.getElementById('queue-assign')?.focus();
@@ -374,7 +382,7 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
         onSuccess: (res) => {
           patchBoth(item.id, { assignedToMe: true, version: res.version, ...(res.assignee ? { assignee: res.assignee } : {}) });
           const undo = before?.oid !== undefined || before === undefined ? () => onUndo(item, res.version, before) : undefined;
-          setNote({ kind: 'done', id: item.id, text: 'Assigned to you.', undo });
+          setNote({ kind: 'done', id: item.id, text: before ? `Taken over from ${before.name}.` : 'Assigned to you.', undo });
         },
         onError: async (error) => {
           const conflict = toApiFailure(error).status === 409;
@@ -405,13 +413,16 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
     );
   };
 
-  const newItems = added > 0 || (changed && !ownStep) ? { count: added, changed, onShow: () => setShown(latest) } : undefined;
+  const newItems = added > 0 || (changed && !ownStep) ? { count: added, changed, onShow: () => {
+      focusAfterShow([...addedIds, ...ids]);
+      setShown(latest);
+    } } : undefined;
   // A row that has gone stale still opens where the request is now: the step is read from the newest list, and from the row only when the request has left it.
   const fresh = new Map(latest.items.map((i) => [i.id, i]));
   const hrefOfItem = (i: WorkItem): string => nextStep(fresh.get(i.id) ?? { ...i, why: { kind: 'assessment' } }).href;
   const hrefFor = (r: WorkRow): string => hrefOfItem(r.item);
   const common = {
-    groups: workGroups(shown.items),
+    groups: workGroups(shown.items, new Date(), mine),
     hrefFor,
     truncated: shown.truncated === true,
     newItems,
@@ -463,7 +474,7 @@ function WorkView({ typeId, mine, query, shown, setShown, selected, onSelect }: 
       }
       workHeading="Preview"
       workHeadingUnseen
-      workBody={picked ? <QueuePreviewBody key={picked.id} item={picked} wrapTitle={from === 'preview' ? (t) => <AppTravelTitle id={picked.id}>{t}</AppTravelTitle> : undefined} /> : null}
+      workBody={picked ? <QueuePreviewBody key={picked.id} item={picked} hideAssignee={note?.kind === 'done' && note.id === picked.id} wrapTitle={from === 'preview' ? (t) => <AppTravelTitle id={picked.id}>{t}</AppTravelTitle> : undefined} /> : null}
       signOff={
         picked ? (
           <QueuePreviewDock
@@ -520,7 +531,7 @@ export function Queue() {
     <div className={mergeClasses(styles.page, !missing && desk && styles.pageDesk)}>
       <div className={styles.top}>
         <AppPageTitle title="Work queue" stay={false} line={line} />
-        <AppButton variant="ghost" aria-pressed={mine} onClick={() => choose({ mine: mine ? null : '1', sel: null })}>
+        <AppButton variant={mine ? 'secondary' : 'ghost'} {...(mine ? { icon: <Checkmark16Regular aria-hidden /> } : {})} aria-pressed={mine} onClick={() => choose({ mine: mine ? null : '1', sel: null })}>
           {missing ? 'Assigned to me' : 'Only mine'}
         </AppButton>
       </div>

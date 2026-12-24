@@ -69,6 +69,8 @@ export class FakeReviewApi {
   definition = structuredClone(INNOVATION_DEFINITION) as typeof INNOVATION_DEFINITION;
   /** The next write on a review fails with a conflict (once). */
   conflictOnce = false;
+  /** A colleague changed the request: the next step (a transition) is refused with a CONFLICT. */
+  conflictOnTransition = false;
   /** Like the server since D-77: a sign-off on an unassigned review makes the caller its assignee (off by default). */
   autoAssign = false;
   /** Queue rows beyond the reviews (for paging). */
@@ -275,7 +277,7 @@ export class FakeReviewApi {
       const req = body as TransitionRequest;
       const action = this.staffResponse().actions.find((a) => a.transitionId === req.transitionId);
       if (!action?.allowed) this.fail(config, 'REQUIREMENT_UNMET', 'That step is blocked.', { blockedBy: action?.reasons ?? [] });
-      if (req.expectedVersion !== this.version) this.fail(config, 'CONFLICT', 'Someone else changed this request.', { currentVersion: this.version, entity: 'submission' });
+      if (this.conflictOnTransition || req.expectedVersion !== this.version) this.fail(config, 'CONFLICT', 'Someone else changed this request.', { currentVersion: this.version, entity: 'submission' });
       if (req.transitionId === 'toGovernance') {
         if (!req.governanceBodyId) this.fail(config, 'VALIDATION', 'Pick the governance body.');
         this.stage = 'governance';

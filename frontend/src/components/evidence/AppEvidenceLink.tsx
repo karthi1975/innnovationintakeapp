@@ -41,7 +41,7 @@ export interface AppEvidenceLinkProps {
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', rowGap: density.gap.tight, minWidth: 0 },
-  both: { display: 'inline-grid', alignItems: 'center', justifyItems: 'center' },
+  both: { display: 'inline-grid', alignItems: 'center', justifyItems: 'start' },
   one: { gridArea: '1 / 1' },
   hidden: { visibility: 'hidden' },
   note: { ...textStyle.small, margin: 0, color: textColour.muted },

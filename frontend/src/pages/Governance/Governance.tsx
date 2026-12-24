@@ -20,7 +20,7 @@ import { AppConfirmedScores } from '../../components/ai/scoring/AppConfirmedScor
 import { AppCommitteeSummary } from '../../components/ai/summary/AppCommitteeSummary.tsx';
 import type { SignOffState } from '../../components/ai/summary/AppInsights.tsx';
 import { AppBadge, AppButton, AppLink, AppMessageBar, AppRadioGroup } from '../../components/common/index.ts';
-import { AppDateField, fromIso, toIso } from '../../components/fields/AppDateField.tsx';
+import { AppDateField, toIso } from '../../components/fields/AppDateField.tsx';
 import { fieldEntry } from '../../components/fields/registry.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
@@ -37,6 +37,7 @@ import { useStaffDefinition } from '../../hooks/queries/useQueues.ts';
 import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/useWorkspace.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density, textStyle } from '../../theme/density.ts';
+import { typedDayWords } from '../../components/common/dates.ts';
 
 const useStyles = makeStyles({
   page: { ...textStyle.body, display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.read },
@@ -47,7 +48,7 @@ const useStyles = makeStyles({
 });
 
 /** "16 December 2026": a saved year-month-day in words. Empty for text that is not a date. */
-const inWords = (iso: string): string => fromIso(iso)?.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) ?? '';
+const inWords = (iso: string): string => typedDayWords(iso, { locale: 'en-GB' });
 
 /** One request at a time: moving to another request starts a fresh page, so the choices made do not carry over. */
 export function Governance() {
@@ -204,7 +205,9 @@ function Loaded({ id, data, definition, peers }: Loaded) {
       await act.record.mutateAsync({ transitionId: 'recordDecision', expectedVersion: saved.version });
       setDone(`The decision for ${requestName} was recorded. The submitter can now read it.`);
     } catch (error) {
-      setProblem(`${describe(error)} Nothing was recorded.`);
+      const said = describe(error);
+      // The conflict sentence already says it; it is said once.
+      setProblem(said.endsWith('Nothing was recorded.') ? said : `${said} Nothing was recorded.`);
     }
   };
 

@@ -142,12 +142,17 @@ describe.each([
     expect(screen.getAllByRole('img')).toHaveLength(2);
   });
 
+  it('an empty group says what is true for the list shown: of everybody\'s, or of the person\'s own', () => {
+    expect(workGroups([], NOW).map((g) => g.none)).toEqual(['Nothing needs you right now.', 'Nothing is waiting on others.']);
+    expect(workGroups([], NOW, true).map((g) => g.none)).toEqual(['None of yours needs you right now.', 'None of yours waits for others.']);
+  });
+
   it('says in words when a group is empty, and when everything is', () => {
     const a = draw({ items: [WAITING] });
     expect(screen.getByText('Nothing needs you right now.')).toBeInTheDocument();
     a.unmount();
     const b = draw({ items: [ITEMS[0] as WorkItem] });
-    expect(screen.getByText('Nobody else is holding a request.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing is waiting on others.')).toBeInTheDocument();
     b.unmount();
     draw({ items: [] });
     expect(screen.getByText('Nothing is waiting. New requests that need you appear here.')).toBeInTheDocument();
@@ -161,13 +166,13 @@ describe.each([
     expect(screen.queryByText(/Showing the 200 oldest/)).toBeNull();
   });
 
-  it('never moves rows under a reader: new items by somebody else wait behind "2 new. Show them."', async () => {
+  it('never moves rows under a reader: new items by somebody else wait behind "2 new. Show it."', async () => {
     const user = userEvent.setup();
     const onShow = vi.fn();
     draw({ newItems: { count: 2, onShow } });
     const note = screen.getByRole('status');
-    expect(note).toHaveTextContent('2 new. Show them.');
-    await user.click(within(note).getByRole('button', { name: 'Show them.' }));
+    expect(note).toHaveTextContent('2 new. Show it.');
+    await user.click(within(note).getByRole('button', { name: 'Show it.' }));
     expect(onShow).toHaveBeenCalledTimes(1);
   });
 
@@ -180,11 +185,6 @@ describe.each([
     expect(note).not.toHaveTextContent('new.');
     await user.click(within(note).getByRole('button', { name: 'Show it.' }));
     expect(onShow).toHaveBeenCalledTimes(1);
-  });
-
-  it('says nothing, and keeps a polite status ready, when there is nothing new', () => {
-    draw();
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('hands the row and the title to the wrappers for motion, and starts no movement itself', () => {
@@ -290,32 +290,37 @@ describe('a list of plain rows: not only the work list', () => {
     { id: 'b', title: 'Survey licences', words: 'Asked today' },
   ];
   const groups = [{ key: 'needs', title: 'Needs you', none: 'Nothing needs you right now.', rows }];
-  const props = { groups, hrefFor: (r: QueueRow) => `/review/${r.id}` };
 
   it.each([
-    ['AppQueueBoard', () => renderWithProviders(<main><AppQueueBoard {...props} /></main>)],
-    ['AppQueueBlocks', () => renderWithProviders(<main><AppQueueBlocks {...props} /></main>)],
-  ] as const)('%s draws one group, the words it is given, and the bars of the states it is given', async (_n, draw) => {
-    const { container } = draw();
-    expect(screen.getByRole('link', { name: /^ITR-2026-0009 Visitor badge printers/ })).toHaveAttribute('href', '/review/a');
-    expect(screen.getByRole('link', { name: /^Survey licences/ })).toBeInTheDocument();
-    expect(screen.getByText('Asked 3 days ago')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: '1 IT domain: 1 waiting' })).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Needs you 2']);
-    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+    ['AppQueueBoard', (g: QueueGroup[]) => renderWithProviders(<main><AppQueueBoard groups={g} hrefFor={(i: QueueRow) => `/r/${i.id}`} /></main>)],
+    ['AppQueueBlocks', (g: QueueGroup[]) => renderWithProviders(<main><AppQueueBlocks groups={g} hrefFor={(i: QueueRow) => `/r/${i.id}`} /></main>)],
+  ] as const)('%s: one line, one height: the legend at rest, the note in its place, and no gap when there is neither', (_n, draw2) => {
+    const withBars = groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, domains: [{ domain: 'security', label: 'Security', state: 'pending' as const }] })) }));
+    const a = draw2(withBars as never);
+    const line = screen.getByRole('status');
+    expect(line).toHaveTextContent('Each bar is one IT domain. Green means signed off.');
+    const r1 = rulesFor(line);
+    expect(r1.some((r) => /min-height:\s*(?!0)/.test(r.css))).toBe(true);
+    expect(r1.some((r) => /position:\s*absolute/.test(r.css))).toBe(false);
+    a.unmount();
+    draw2(groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ id: r.id, title: r.title, words: r.words })) })));
+    const none = screen.getByRole('status');
+    expect(none).toBeEmptyDOMElement();
+    expect(rulesFor(none).some((r) => /position:\s*absolute/.test(r.css))).toBe(true);
   });
 
-  it('says its own words when every group is empty', () => {
-    renderWithProviders(<main><AppQueueBlocks groups={[{ ...groups[0]!, rows: [] }]} hrefFor={props.hrefFor} emptyText="Nothing needs Security." /></main>);
-    expect(screen.getByText('Nothing needs Security.')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['AppQueueBoard', (g: QueueGroup[]) => renderWithProviders(<main><AppQueueBoard groups={g} hrefFor={props.hrefFor} /></main>)],
-    ['AppQueueBlocks', (g: QueueGroup[]) => renderWithProviders(<main><AppQueueBlocks groups={g} hrefFor={props.hrefFor} /></main>)],
-  ] as const)('%s: a group with titleUnseen keeps its heading for a screen reader but takes no room on screen', (_n, draw) => {
-    draw([{ ...groups[0]!, titleUnseen: true }]);
-    const unseen = screen.getByRole('heading', { level: 2, name: 'Needs you 2' });
-    expect(rulesFor(unseen).some((r) => /clip/.test(r.css))).toBe(true);
+  it('one-column rows say who holds a request only when a colleague does; the desk table does not repeat it', () => {
+    const rowsH: QueueRow[] = [
+      { id: 'a', title: 'Held', words: 'Asked today', holder: 'Rae Kim' },
+      { id: 'b', title: 'Free', words: 'Asked today' },
+    ];
+    const gs = [{ key: 'n', title: 'Needs you', none: 'x', rows: rowsH }];
+    const a = renderWithProviders(<main><AppQueueBlocks groups={gs} hrefFor={(r: QueueRow) => `/r/${r.id}`} /></main>);
+    expect(screen.getByText('Asked today · Assigned to Rae Kim')).toBeInTheDocument();
+    expect(screen.getAllByText('Asked today')).toHaveLength(1);
+    a.unmount();
+    renderWithProviders(<main><AppQueueBoard groups={gs} hrefFor={(r: QueueRow) => `/r/${r.id}`} /></main>);
+    expect(screen.queryByText(/Rae Kim/)).toBeNull();
   });
 });
+

@@ -25,8 +25,9 @@ import { flushSync } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AppButton, AppMessageBar, AppPagination } from '../../components/common/index.ts';
 import { AppPageTitle, AppReviewDesk, usePageTitle } from '../../components/layout/index.ts';
+import { idsAfter, rememberOpened } from '../../hooks/openedRow.ts';
 import { AppMovingRow, AppTravelTitle, useOwnAction, useTravel } from '../../components/motion/index.ts';
-import { AppQueueBlocks, AppQueueBoard, type QueueGroup, type QueueRow } from '../../components/queue/index.ts';
+import { AppQueueBlocks, AppQueueBoard, focusAfterShow, useReturnToRow, type QueueGroup, type QueueRow } from '../../components/queue/index.ts';
 import { DOMAIN_QUEUE_PAGE_SIZE, useAssignFromQueue, useDomainQueue, useDomainWork } from '../../hooks/queries/useDomains.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
@@ -39,6 +40,8 @@ import { text } from '../../theme/semantic.ts';
 import { border as box } from '../../components/common/styles.ts';
 import { DomainQueueDock, DomainQueuePreview, reviewHref, sinceWords } from './DomainQueuePreview.tsx';
 import { FinishedFold } from './FinishedFold.tsx';
+import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
+import { dayWords } from '../../components/common/dates.ts';
 
 const useStyles = makeStyles({
   // From 1024 x 660 the page is as tall as the window under the header and the desk (the last child, with `fill`) takes what the title leaves.
@@ -53,15 +56,32 @@ const useStyles = makeStyles({
 export const humanize = (id: string): string => id.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
 
 const line = (n: number): string => (n === 0 ? 'Nothing needs you' : `${n} ${n === 1 ? 'needs' : 'need'} you`);
-/** The first sentence of why a request was asked, cut after a whole word at about 100 characters: the row says it in short, the preview in full. */
-export function shortReason(reason: string): string {
-  const first = reason.split(/(?<=[.!?])\s/)[0]?.trim() ?? '';
-  if (first.length <= 100) return first.replace(/\.$/, '');
-  const cut = first.slice(0, 100);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).replace(/[\s,;:.]+$/, '')}…`;
+/** The first sentence of a reason, without its full stop. */
+const firstSentence = (reason: string): string => (reason.split(/(?<=[.!?])\s/)[0] ?? '').trim().replace(/\.$/, '');
+
+/**
+ * What each row says about why it is here: only what differs from the other rows, in at most 6 whole words. The words every row shares
+ * (the rule that asked for the review) are left out: they are said in full in the preview, and said again on every row they made the
+ * rows look alike. Rows with the same reason say nothing about it; one row alone says its first 6 words.
+ */
+export function distinctReasons(reasons: readonly string[]): string[] {
+  const words = reasons.map((r) => firstSentence(r).split(/\s+/).filter(Boolean));
+  const shared = (() => {
+    if (words.length < 2) return 0;
+    const first = words[0] ?? [];
+    let n = 0;
+    while (n < first.length && words.every((w) => w[n] === first[n])) n += 1;
+    return n;
+  })();
+  return words.map((w) => {
+    const rest = w.slice(shared);
+    if (rest.length === 0) return '';
+    const head = rest.slice(0, 6).join(' ').replace(/[\s,;:.]+$/, '');
+    return rest.length > 6 ? `${head}…` : head;
+  });
 }
 const who = (item: DomainQueueItem): string => (item.assignedToMe ? 'Assigned to you' : item.assignee ? `Assigned to ${item.assignee.name}` : 'Not assigned');
-const dateOf = (iso: string): string => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const dateOf = (iso: string): string => dayWords(iso, { year: 'always' });
 
 /** A row of the shared list, with the request it came from (it comes back in `hrefFor`, `open`, `wrapTitle`). */
 interface Line extends QueueRow {
@@ -121,7 +141,7 @@ function useHeldRows(latest: readonly DomainQueueItem[] | undefined, key: string
   const own = changedIds.length + addedIds.length > 0 && mineAll(changedIds) && mineAll(addedIds);
   const added = own ? 0 : addedIds.length;
   const changed = changedIds.length > 0 && !own;
-  return { shown, added, changed, ownStep: own, ownIds: [...changedIds, ...addedIds], show: () => setHeld({ key, items: latest ?? [] }) };
+  return { shown, added, changed, ownStep: own, ownIds: [...changedIds, ...addedIds], changedIds, addedIds, show: () => setHeld({ key, items: latest ?? [] }) };
 }
 
 export function DomainQueue() {
@@ -143,7 +163,7 @@ export function DomainQueue() {
   const desk = useMediaQuery(mediaQuery.desk);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [note, setNote] = useState<{ title: string; text: string } | null>(null);
-  const [done, setDone] = useState<{ id: string; version: number } | null>(null);
+  const [done, setDone] = useState<{ id: string; version: number; from?: string } | null>(null);
   const [foldOpen, setFoldOpen] = useState(false);
   // Which of the two named the title that travels: only that one carries the name (one name, one element).
   const [from, setFrom] = useState<'row' | 'preview'>('row');
@@ -164,7 +184,8 @@ export function DomainQueue() {
       }),
     );
   });
-  const selected = held.shown.find((i) => i.id === selectedId) ?? held.shown[0];
+  const back = useReturnToRow(held.shown.map((i) => i.id), work.data !== undefined && !work.isFetching && !held.ownStep);
+  const selected = held.shown.find((i) => i.id === (selectedId ?? back)) ?? held.shown[0];
 
   const choose = (change: Record<string, string | null>): void => {
     const next = new URLSearchParams(params);
@@ -191,7 +212,7 @@ export function DomainQueue() {
     setNote(null);
     assign.mutate(
       { id: item.id, oid, version: item.version },
-      { onSuccess: (res) => setDone({ id: item.id, version: res.review.version }), onError: (e) => failure(item, e, 'assigned to you') },
+      { onSuccess: (res) => setDone({ id: item.id, version: res.review.version, ...(item.assignee && !item.assignedToMe ? { from: item.assignee.name } : {}) }), onError: (e) => failure(item, e, 'assigned to you') },
     );
   };
   const onUndo = (item: DomainQueueItem): void => {
@@ -203,6 +224,7 @@ export function DomainQueue() {
   // Moment 1: a plain press opens the review and the title travels; a press with a modifier key follows the link as it is.
   const openReview = (id: string, href: string, source: 'row' | 'preview'): void => {
     flushSync(() => setFrom(source));
+    rememberOpened(id, idsAfter(held.shown.map((i) => i.id), id));
     go(id, () => void navigate(href));
   };
   const wrapRowTitle = (title: ReactElement<{ className?: string | undefined }>, row: Line): ReactElement => (
@@ -212,15 +234,21 @@ export function DomainQueue() {
   const wrapRow = (row: ReactElement<Record<string, unknown>>, line: Line): ReactElement => <AppMovingRow id={line.id}>{row}</AppMovingRow>;
 
   const loading = me.isPending || types.isPending || (domain !== undefined && typeId !== undefined && work.isPending);
-  const failed = me.isError || types.isError || work.isError;
+  // A read that fails with nothing to show is the full error; a re-read that fails keeps the list under a notice (as the work queue does).
+  const hasList = work.data !== undefined;
+  const failed = me.isError || types.isError || (work.isError && !hasList);
   const needsYou = held.shown.length;
-  const wordsFor = (i: DomainQueueItem): string => {
-    const why = shortReason(i.routedReason) || 'No reason recorded';
-    return `${i.reviewStatus === 'awaiting' ? '' : 'Needs another look. '}${why}${why.endsWith('…') ? '' : '.'} ${sinceWords(i.ageDays)} · ${who(i)}`;
+  const reasons = distinctReasons(held.shown.map((i) => i.routedReason));
+  const wordsFor = (i: DomainQueueItem, at: number): string => {
+    const why = reasons[at] ?? '';
+    return `${i.reviewStatus === 'awaiting' ? '' : 'Needs another look. '}${why ? `${why}${why.endsWith('…') ? '' : '.'} ` : ''}${sinceWords(i.ageDays)} · ${who(i)}`;
   };
 
-  const groups: QueueGroup<Line>[] = [{ key: 'needs', title: 'Needs you', none: 'Nothing needs you right now.', rows: held.shown.map((i) => lineOf(i, wordsFor(i))) }];
-  const newItems = held.added > 0 || held.changed ? { count: held.added, changed: held.changed, onShow: () => own(held.show) } : undefined;
+  const groups: QueueGroup<Line>[] = [{ key: 'needs', title: 'Needs you', none: 'Nothing needs you right now.', rows: held.shown.map((i, at) => lineOf(i, wordsFor(i, at))) }];
+  const newItems = held.added > 0 || held.changed ? { count: held.added, changed: held.changed, onShow: () => {
+      focusAfterShow([...held.addedIds, ...held.changedIds]);
+      own(held.show);
+    } } : undefined;
   const common = {
     groups,
     hrefFor: (r: Line) => reviewHref(r.item),
@@ -241,7 +269,7 @@ export function DomainQueue() {
       <p className={styles.empty}>Nothing is finished yet.</p>
     ) : (
       <>
-        <AppQueueBlocks groups={finishedGroups} hrefFor={common.hrefFor} wrapTitle={wrapRowTitle} open={common.open} />
+        <AppQueueBlocks barsNote={false} groups={finishedGroups} hrefFor={common.hrefFor} wrapTitle={wrapRowTitle} open={common.open} />
         <AppPagination
           label="Finished pages"
           noun="requests"
@@ -273,7 +301,7 @@ export function DomainQueue() {
 
   return (
     <div className={styles.page}>
-      <AppPageTitle title={label ? `${label} review queue` : 'Domain queue'} line={work.isSuccess ? line(needsYou) : undefined} stay={false} />
+      <AppPageTitle title={label ? `${label} review queue` : 'Domain queue'} line={hasList ? line(needsYou) : undefined} stay={false} />
 
       {domains.length > 1 ? (
         <nav aria-label="IT domains">
@@ -322,9 +350,11 @@ export function DomainQueue() {
         </div>
       ) : null}
 
+      {hasList ? <ReReadNotice failed={work.isError ? [{ what: 'the queue', query: work }] : []} /> : null}
+
       {!me.isPending && domains.length === 0 ? <p className={styles.empty}>You do not review for any IT domain.</p> : null}
 
-      {work.isSuccess && desk && selected ? (
+      {hasList && desk && selected ? (
         <AppReviewDesk
           fill
           split={3}
@@ -340,12 +370,19 @@ export function DomainQueue() {
               busy={assign.isPending}
               onOpen={(href) => openReview(selected.id, href, 'preview')}
               onAssign={() => onAssign(selected)}
-              done={done?.id === selected.id ? { text: `Assigned to you. Anyone in ${label ?? 'this domain'} can still sign off.`, undo: { label: 'Undo', onUndo: () => onUndo(selected) } } : undefined}
+              done={
+                done?.id === selected.id
+                  ? done.from
+                    ? // Taken from a colleague: there is no way to give it back, so no Undo is offered.
+                      { text: `Taken over from ${done.from}.` }
+                    : { text: `Assigned to you. Anyone in ${label ?? 'this domain'} can still sign off.`, undo: { label: 'Undo', onUndo: () => onUndo(selected) } }
+                  : undefined
+              }
             />
           }
         />
       ) : null}
-      {work.isSuccess && !(desk && selected) ? body : null}
+      {hasList && !(desk && selected) ? body : null}
     </div>
   );
 }

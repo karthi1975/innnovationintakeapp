@@ -227,3 +227,51 @@ describe('AppSignOffField compact', () => {
     expect(screen.getByText('Answer the question above.')).toBeVisible();
   });
 });
+
+// D9: the answer to a sign-off is a failure, but the review (read again) is signed off.
+describe('AppSignOffField after a failure that the re-read overtakes', () => {
+  const failing = { ...props, onSignOff: async () => { throw new Error('This review changed since you opened it.'); }, describeError: (e: unknown) => (e as Error).message };
+  const signedBy = (who: string, comment?: string) => ({ ...props, status: 'signedOff' as AppSignOffFieldProps['status'], signedOff: { by: who, at: '2026-12-03T09:00:00.000Z', ...(comment ? { comment } : {}) }, withdraw: { allowed: true, reasons: [] } });
+
+  it('a colleague signed first: says who, drops "It was not signed off", and keeps the typed comment visible to copy, said as not sent', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<AppSignOffField {...failing} />);
+    await user.type(screen.getByRole('textbox'), 'My own words.');
+    await user.click(screen.getByRole('button', { name: 'Sign off for Security' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('It was not signed off.');
+    rerender(<AppSignOffField {...failing} {...signedBy('Rae Security')} />);
+    expect(screen.getByText(/Signed off by Rae Security/)).toBeInTheDocument();
+    expect(screen.queryByText('It was not signed off.')).toBeNull();
+    expect(screen.getByText(/Your comment was not sent/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Your comment/ })).toHaveValue('My own words.');
+    expect(screen.getByRole('textbox', { name: /Your comment/ })).toHaveAttribute('readonly');
+  });
+
+  it('the answer was lost but the sign-off carries the same comment: no failure, no "not sent"', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<AppSignOffField {...failing} />);
+    await user.type(screen.getByRole('textbox'), 'Same.');
+    await user.click(screen.getByRole('button', { name: 'Sign off for Security' }));
+    await screen.findByRole('alert');
+    rerender(<AppSignOffField {...failing} {...signedBy('Dana Cho', 'Same.')} />);
+    expect(screen.queryByText('It was not signed off.')).toBeNull();
+    expect(screen.queryByText(/not sent/)).toBeNull();
+  });
+
+  it('with no comment typed there is nothing to keep, and the failure is still dropped once it is signed', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<AppSignOffField {...failing} />);
+    await user.click(screen.getByRole('button', { name: 'Sign off for Security' }));
+    await screen.findByRole('alert');
+    rerender(<AppSignOffField {...failing} {...signedBy('Rae Security')} />);
+    expect(screen.queryByText('It was not signed off.')).toBeNull();
+    expect(screen.queryByText(/not sent/)).toBeNull();
+  });
+
+  it('a failure while it is still not signed is shown as before', async () => {
+    const user = userEvent.setup();
+    render(<AppSignOffField {...failing} />);
+    await user.click(screen.getByRole('button', { name: 'Sign off for Security' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('It was not signed off.');
+  });
+});

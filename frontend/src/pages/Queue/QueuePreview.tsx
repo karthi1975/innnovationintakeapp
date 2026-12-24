@@ -46,7 +46,10 @@ const useStyles = makeStyles({
   stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
 });
 
-export function QueuePreviewBody({ item, wrapTitle }: { item: WorkItem; wrapTitle?: ((title: ReactElement<{ className?: string | undefined }>) => ReactNode) | undefined }) {
+/** Who has the request, in words. */
+export const assigneeWords = (item: WorkItem): string => (item.assignedToMe ? 'Assigned to you' : item.assignee ? `Assigned to ${item.assignee.name}` : 'Not assigned');
+
+export function QueuePreviewBody({ item, wrapTitle, hideAssignee = false }: { item: WorkItem; wrapTitle?: ((title: ReactElement<{ className?: string | undefined }>) => ReactNode) | undefined; /** The done note beside already says who has it now. */ hideAssignee?: boolean }) {
   const styles = useStyles();
   const kind = item.why.kind;
   const needsRead = kind === 'conflict' || kind === 'flag';
@@ -61,6 +64,7 @@ export function QueuePreviewBody({ item, wrapTitle }: { item: WorkItem; wrapTitl
           {wrapTitle ? wrapTitle(<span>{item.title}</span>) : item.title}
         </h3>
         <p className={styles.small}>{item.submitterName}</p>
+        {hideAssignee ? null : <p className={styles.small}>{assigneeWords(item)}</p>}
       </div>
       <p className={styles.why}>{waitWords(item)}</p>
       {needsRead && view.isPending ? <p className={styles.small}>Loading…</p> : null}
@@ -129,11 +133,9 @@ export function QueuePreviewDock({ item, href, busy, onAssign, done, onOpen }: Q
         <AppButton variant="primary" onClick={() => (onOpen ?? navigate)(href ?? step.href)}>
           {step.label}
         </AppButton>
-        {item.assignedToMe ? (
-          done ? null : <span className={styles.small}>Assigned to you</span>
-        ) : (
+        {item.assignedToMe ? null : (
           <AppButton variant="ghost" id="queue-assign" disabledFocusable={busy} onClick={busy ? undefined : onAssign}>
-            Assign to me
+            {item.assignee ? `Take over from ${item.assignee.name}` : 'Assign to me'}
           </AppButton>
         )}
       </div>

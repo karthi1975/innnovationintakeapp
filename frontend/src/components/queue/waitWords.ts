@@ -72,15 +72,17 @@ export interface WorkRow {
   reference?: string | undefined;
   domains?: readonly DomainState[] | undefined;
   words: string;
+  holder?: string | undefined;
   item: WorkItem;
 }
 
 /** The two groups of the coordinator's work list, ready for `AppQueueBoard` and `AppQueueBlocks`. */
-export function workGroups(items: readonly WorkItem[], now: Date = new Date()): { key: string; title: string; none: string; rows: WorkRow[] }[] {
-  const row = (item: WorkItem): WorkRow => ({ id: item.id, title: item.title, reference: item.reference, domains: item.domains, words: waitWords(item, now), item });
+/** `mine`: the list is only this person's own, so an empty group says "None of yours ...", which is what is true of it. */
+export function workGroups(items: readonly WorkItem[], now: Date = new Date(), mine = false): { key: string; title: string; none: string; rows: WorkRow[] }[] {
+  const row = (item: WorkItem): WorkRow => ({ id: item.id, title: item.title, reference: item.reference, domains: item.domains, words: waitWords(item, now), holder: !item.assignedToMe && item.assignee ? item.assignee.name : undefined, item });
   const groups = groupsOf(items);
   return [
-    { key: 'needsYou', title: 'Needs you', none: 'Nothing needs you right now.', rows: groups.needsYou.map(row) },
-    { key: 'waiting', title: 'Waiting on others', none: 'Nobody else is holding a request.', rows: groups.waiting.map(row) },
+    { key: 'needsYou', title: 'Needs you', none: mine ? 'None of yours needs you right now.' : 'Nothing needs you right now.', rows: groups.needsYou.map(row) },
+    { key: 'waiting', title: 'Waiting on others', none: mine ? 'None of yours waits for others.' : 'Nothing is waiting on others.', rows: groups.waiting.map(row) },
   ];
 }

@@ -17,7 +17,7 @@
 import { Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { DomainReviewDetail, ReviewPeerView } from '@intake/shared/api/review';
 import type { AnswerValue, Definition, Question } from '@intake/shared/definitions/types';
-import { isAnswered } from '@intake/shared/engine/answers/index';
+import { isAnswered, isRequired, resolveVisibility } from '@intake/shared/engine/answers/index';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 import { TextAreaRowsContext } from '../../components/fields/AppTextAreaField.tsx';
@@ -193,7 +193,7 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   // The note box is there and editable while the domain's work is open and unsigned, even while sign-off is blocked (the Sign off
   // button stays blocked); what is typed stays in the box until sign-off.
   const noteOpen = !detail.closed && !signedOff;
-  const blockedWords = blockedWordsFor(detail, definition);
+  const blockedWords = blockedWordsFor(detail, definition, { ...answers, ...(doors.data?.answers ?? {}) });
   const reasonLines = detail.routedReasons && detail.routedReasons.length >= 2 ? detail.routedReasons : undefined;
   // Several rules always share one line, "Read the reasons (3)"; one reason is read in the open unless it is long.
   const reasonLong = reasonLines !== undefined || (detail.routedReason ?? '').length > REASON_OPEN_MAX;
@@ -417,20 +417,25 @@ function peerLine(peers: readonly ReviewPeerView[]): string {
 /** A domain that needs a look from the reader is named in the open: the AI added it and it is still waiting, or its sign-off needs another look. */
 const needsNotice = (p: ReviewPeerView): boolean => p.status === 'stale' || p.status === 'needsReReview' || (p.addedByAi === true && p.status !== 'signedOff');
 const noticeWord = (p: ReviewPeerView): string =>
-  p.status === 'stale' ? 'has an out of date sign-off' : p.status === 'needsReReview' ? 'needs another look' : 'was added by AI and is waiting for review';
+  p.status === 'stale' || p.status === 'needsReReview' ? 'needs another look' : 'was added by AI and is waiting for review';
 
 /**
  * "Answer the question above." (ADR-E9) replaces the server's "Security sign-off needs: Security questions answered" only when that is
  * the whole reason: the server names exactly one unmet requirement, it is the domain's only requirement, its kind is questions, and its
  * answers are final when saved. In every other case, and with an older server, the server's own sentence is shown (returns undefined).
  */
-function blockedWordsFor(detail: DomainReviewDetail, definition: Definition): readonly string[] | undefined {
+function blockedWordsFor(detail: DomainReviewDetail, definition: Definition, answers: Record<string, AnswerValue>): readonly string[] | undefined {
   const unmet = detail.actions.signOff.unmetRequirementIds;
   const only = detail.requirements?.length === 1 ? detail.requirements[0] : undefined;
   if (!only || unmet?.length !== 1 || unmet[0] !== only.requirementId || only.kind !== 'questions' || only.answersFinalOnSave !== true) return undefined;
   const ids = definition.views.find((v) => v.id === only.viewId)?.questionIds ?? [];
   if (ids.length <= 1) return ['Answer the question above.'];
-  // Only the questions that are always required are counted; a set with none says "the questions", not "the required questions".
-  const required = ids.filter((qid) => definition.questions.find((q) => q.id === qid)?.required === true).length;
-  return [required === 0 ? 'Answer the questions above.' : required === 1 ? 'Answer the required question above.' : 'Answer the required questions above.'];
+  // The words say what is required right now: a question that is required by a condition counts when the condition holds with the answers
+  // as they stand, and one that is not shown counts for nothing (the same rule the form draws "(required)" by).
+  const { visible, answers: effective } = resolveVisibility(definition, answers);
+  const required = ids.filter((qid) => {
+    const q = definition.questions.find((x) => x.id === qid);
+    return q !== undefined && visible.has(qid) && isRequired(q, effective);
+  }).length;
+  return [required === 0 ? 'Answer the questions above.' : required === 1 ? 'Answer the question above.' : 'Answer the required questions above.'];
 }

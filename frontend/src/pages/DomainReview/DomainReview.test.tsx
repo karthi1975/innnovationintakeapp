@@ -287,9 +287,10 @@ describe('sign-off', () => {
   it('flags a sign-off made on older answers, in words', async () => {
     Object.assign(fake.of('security'), { status: 'stale', reviewer: 'Rae Security', signedOffAt: '2026-12-02T09:00:00.000Z' });
     await open();
-    expect(await screen.findByText("Security's sign-off is out of date.")).toBeInTheDocument();
+    expect(await screen.findByText("Security's sign-off needs another look.")).toBeInTheDocument();
     expect(screen.getByText(/The answers changed after it was given/)).toBeInTheDocument();
-    expect(screen.getByText('Out of date: answers changed after sign-off')).toBeInTheDocument();
+    expect(screen.getAllByText('Needs another look').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/out of date/i)).toBeNull();
     expect(screen.getByRole('button', { name: 'Sign off for Security' })).toBeInTheDocument();
   });
 });
@@ -567,7 +568,7 @@ describe('what the domain needs: one requirement says it once (ADR-E9)', () => {
 
   it.each([
     ['both questions are required', [true, true], 'First, answer the required questions above.'],
-    ['one of two is required', [true, false], 'First, answer the required question above.'],
+    ['one of two is required', [true, false], 'First, answer the question above.'],
     ['none is required', [false, false], 'First, answer the questions above.'],
   ])('counts only the required questions: %s', async (_name, required, words) => {
     const { doors } = oneQuestion();
@@ -578,6 +579,29 @@ describe('what the domain needs: one requirement says it once (ADR-E9)', () => {
         if (required[i]) q.required = true;
         else delete q.required;
       });
+      Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], unmetRequirementIds: ['sec.q'] });
+      await open();
+      expect(await screen.findByText(words)).toBeInTheDocument();
+    } finally {
+      doors.uninstall();
+    }
+  });
+
+  it.each([
+    ['one required and one optional, a third optional', { 'dq.a': true, 'dq.b': undefined, 'dq.c': undefined }, 'First, answer the question above.'],
+    ['a condition that holds now counts: two required', { 'dq.a': true, 'dq.b': { eq: [{ answer: 'strat.problem' }, 'Nurses re-enter the same steps in three systems.'] } }, 'First, answer the required questions above.'],
+    ['a condition that does not hold now is not counted: one required', { 'dq.a': true, 'dq.b': { eq: [{ answer: 'strat.problem' }, 'Something else.'] } }, 'First, answer the question above.'],
+    ['a condition alone that does not hold: none required', { 'dq.a': { eq: [{ answer: 'strat.problem' }, 'Something else.'] }, 'dq.b': undefined }, 'First, answer the questions above.'],
+  ])('the words match what is required now: %s', async (_name, required, words) => {
+    const { doors } = oneQuestion();
+    try {
+      fake.definition.views.find((v) => v.id === 'doorv')!.questionIds = Object.keys(required);
+      if (Object.keys(required).includes('dq.c')) fake.definition.questions.push({ ...fake.definition.questions.find((x) => x.id === 'dq.b')!, id: 'dq.c' });
+      for (const [id, req] of Object.entries(required)) {
+        const q = fake.definition.questions.find((x) => x.id === id)!;
+        if (req === undefined) delete q.required;
+        else q.required = req as never;
+      }
       Object.assign(fake.of('security'), { signOffBlocked: ['Security sign-off needs: Security questions answered'], unmetRequirementIds: ['sec.q'] });
       await open();
       expect(await screen.findByText(words)).toBeInTheDocument();

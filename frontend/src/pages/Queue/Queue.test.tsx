@@ -6,6 +6,7 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { ANA, BEA, FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { has } from '../../test/cssOf.ts';
 import { resetTravel } from '../../components/motion/index.ts';
+import { resetOpened } from '../../hooks/openedRow.ts';
 import { recordStep, resetSteps } from '../../hooks/stepRecord.ts';
 import { submissionService } from '../../services/submissionService.ts';
 import { renderApp } from '../../test/renderApp.tsx';
@@ -17,6 +18,7 @@ let fake: FakeWorkspaceApi;
 beforeEach(() => {
   resetTravel();
   resetSteps();
+  resetOpened();
   fake = new FakeWorkspaceApi();
   fake.install();
   usePersonaStore.setState({ personaId: 'bea-lin' });
@@ -268,14 +270,28 @@ describe('Queue: Assign to me (two panes)', () => {
     expect(screen.queryByText(/Assigned to you\./)).toBeNull();
   });
 
-  it('Undo gives it back to the colleague who had it', async () => {
+  it('the preview says who has the request; a colleague\'s is taken over by name, and Undo gives it back to them', async () => {
     const user = userEvent.setup();
     fake.add({ id: 'c1', title: 'Held by Ana', assignee: ANA });
     renderApp('/');
-    await user.click(await screen.findByRole('button', { name: 'Assign to me' }));
+    const preview = await screen.findByRole('region', { name: 'Preview' });
+    expect(within(preview).getByText('Assigned to Ana Shah')).toBeInTheDocument();
+    // the button says what it does; nothing here says "Assign to me" for somebody else's request
+    expect(screen.queryByRole('button', { name: 'Assign to me' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Take over from Ana Shah' }));
     expect(fake.records.get('c1')?.assignee).toMatchObject({ oid: BEA.oid });
+    expect(await screen.findByText('Taken over from Ana Shah.')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(fake.records.get('c1')?.assignee).toMatchObject({ oid: ANA.oid, name: ANA.name }));
+    expect(await within(preview).findByText('Assigned to Ana Shah')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Take over from Ana Shah' })).toBeInTheDocument();
+  });
+
+  it('the preview says "Not assigned" for a request nobody has', async () => {
+    work();
+    renderApp('/');
+    const preview = await screen.findByRole('region', { name: 'Preview' });
+    expect(within(preview).getByText('Not assigned')).toBeInTheDocument();
   });
 
   it('a failed write says so and changes nothing', async () => {
@@ -313,7 +329,7 @@ describe('Queue: Assign to me (two panes)', () => {
 });
 
 describe('Queue: a newer list never moves what a reader is reading', () => {
-  it('keeps the rows, says "1 new. Show them.", and shows the new one only when asked', async () => {
+  it('keeps the rows, says "1 new. Show it.", and shows the new one only when asked', async () => {
     const user = userEvent.setup();
     work();
     const { client } = renderApp('/');
@@ -324,10 +340,12 @@ describe('Queue: a newer list never moves what a reader is reading', () => {
     expect(screen.queryByText('Arrived later')).toBeNull();
     expect(screen.getAllByRole('link', { name: /^INN-/ })).toHaveLength(3);
     expect(screen.getByText('2 need you, 1 waits for others')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show them.' }));
+    await user.click(screen.getByRole('button', { name: 'Show it.' }));
     expect(await screen.findByText('Arrived later')).toBeInTheDocument();
     expect(screen.getByText('3 need you, 1 waits for others')).toBeInTheDocument();
     expect(screen.queryByText(/1 new\./)).toBeNull();
+    // the button that was pressed is gone: focus goes to the first new row, not to the page
+    await waitFor(() => expect(screen.getByRole('link', { name: /Arrived later/ })).toHaveFocus());
   });
 
   it('a request that left the list stays on screen, the line says "The list has changed. Show it.", and the row still opens', async () => {
@@ -345,6 +363,8 @@ describe('Queue: a newer list never moves what a reader is reading', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: /^INN-2026-0002 / })).toBeNull());
     expect(screen.queryByText(/The list has changed\./)).toBeNull();
     expect(router.state.location.pathname).toBe('/');
+    // the row that changed is gone: focus goes to the list's heading, not to the page
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: /^Needs you/ })).toHaveFocus());
   });
 
   it('a request whose reason changed keeps its row; the line says the list changed; the stale row opens where the request is now', async () => {
@@ -477,6 +497,63 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     void user;
   });
 
+  it('back by the link: the row the person came from is selected again and has focus', async () => {
+    const user = userEvent.setup();
+    work();
+    const { router } = renderApp('/');
+    await user.click(await open('3'));
+    await screen.findByText(/^Submitted by /);
+    await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'), { timeout: 4000 });
+    const row = await open('3');
+    await waitFor(() => expect(row).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(screen.getAllByRole('link', { name: /^INN-/ }).filter((l) => l.getAttribute('aria-current') === 'true')).toHaveLength(1);
+  });
+
+  it('back by the browser: the same row, selected and focused, whatever the address says', async () => {
+    const user = userEvent.setup();
+    work();
+    const { router } = renderApp('/');
+    await user.click(await open('2'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/submissions/t1/workspace'));
+    await router.navigate('/');
+    const row = await open('2');
+    await waitFor(() => expect(row).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it('a step that moved the row to the other group: it is found in its new place, selected and focused', async () => {
+    const user = userEvent.setup();
+    work();
+    renderApp('/');
+    await user.click(await open('2'));
+    const rec = fake.records.get('t1')!;
+    await submissionService.transition('t1', { transitionId: 'startAssessment', expectedVersion: rec.version });
+    rec.work = { why: { kind: 'waitingGovernance', body: 'EAC' }, group: 'waiting' };
+    await screen.findByText(/^Submitted by /);
+    await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Needs you 1' })).toBeInTheDocument());
+    const row = await open('2');
+    await waitFor(() => expect(row).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it('a request that left the list: the next row is selected and focused', async () => {
+    const user = userEvent.setup();
+    work();
+    renderApp('/');
+    await user.click(await open('2'));
+    fake.records.delete('t1');
+    fake.queue.splice(fake.queue.findIndex((i) => i.id === 't1'), 1);
+    recordStep('t1', 99);
+    await screen.findByText(/^Submitted by /);
+    await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
+    const next = await open('3');
+    await waitFor(() => expect(next).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(next).toHaveFocus());
+  });
+
   it('a change to a request the person did not open still waits behind the line', async () => {
     const user = userEvent.setup();
     work();
@@ -547,6 +624,24 @@ describe('Queue: every state of the screen', () => {
     expect(fake.workReads().at(-1)?.params).toMatchObject({ assignedToMe: true });
     expect(screen.getByRole('link', { name: /^INN-2026-0002 / })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Only mine' })).toHaveAttribute('aria-pressed', 'true');
+    // on is seen as well as heard: a tick before the words, and none when it is off
+    expect(screen.getByRole('button', { name: 'Only mine' }).querySelector('svg')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Only mine' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Only mine' })).toHaveAttribute('aria-pressed', 'false'));
+    expect(screen.getByRole('button', { name: 'Only mine' }).querySelector('svg')).toBeNull();
+  });
+
+  it('with "Only mine" on, an empty group says so for what is shown: "None of yours ..."', async () => {
+    const user = userEvent.setup();
+    work();
+    // only the conflict request is mine: it needs me, and nothing of mine waits for others
+    fake.records.get('c1')!.assignee = BEA;
+    renderApp('/');
+    await open('1');
+    expect(screen.queryByText('None of yours waits for others.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Only mine' }));
+    expect(await screen.findByText('None of yours waits for others.')).toBeInTheDocument();
+    expect(screen.queryByText(/Nobody else is holding/)).toBeNull();
   });
 
   it('says in its own words when nothing is assigned to you', async () => {

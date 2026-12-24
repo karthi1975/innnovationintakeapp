@@ -92,7 +92,7 @@ describe('governance is blocked until every IT domain has signed', () => {
     Object.assign(fake.of('legal'), { status: 'stale', reviewer: 'Lena Fox' });
     await open();
     expect((await screen.findAllByText('Waiting for Legal.')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Out of date: answers changed after sign-off').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Needs another look').length).toBeGreaterThan(0);
   });
 
   it('is blocked by an open misroute flag and points to where it is resolved', async () => {
@@ -194,6 +194,17 @@ describe('recording the decision', () => {
     const panel = screen.getByRole('heading', { name: 'The decision' }).closest('section')!;
     expect(within(panel).getByText('Needs further investigation')).toBeInTheDocument();
     expect(within(panel).queryByText(/conditions/i)).toBeNull();
+  });
+
+  it('D10: a conflict says "Nothing was recorded." once, not twice', async () => {
+    const user = userEvent.setup();
+    await open();
+    await user.click(await screen.findByRole('radio', { name: 'Deferred' }));
+    await typeDate(user, '2026-04-02');
+    fake.conflictOnTransition = true;
+    await user.click(screen.getByRole('button', { name: 'Record decision for INN-2026-0007' }));
+    const said = await screen.findByText(/This request changed since you opened it/);
+    expect((said.textContent ?? '').match(/Nothing was recorded\./g)).toHaveLength(1);
   });
 
   it('records "Deferred" the same way, with the request moving to Decided', async () => {

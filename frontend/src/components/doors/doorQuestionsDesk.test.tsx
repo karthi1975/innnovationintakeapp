@@ -11,6 +11,7 @@ import { axe } from 'vitest-axe';
 import type { DoorSuggestion } from '../../services/doorService.ts';
 import { requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { workspaceDefinition } from '../../test/fakeWorkspaceApi.ts';
+import { has } from '../../test/cssOf.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { mediaQuery } from '../../theme/density.ts';
 import { EvidenceProvider, RequestTextProvider, useEvidence } from '../evidence/index.ts';
@@ -75,6 +76,12 @@ describe('AppDoorQuestions look="desk": the AI row', () => {
     const status = screen.getByText('1 suggestion is ready to check.');
     expect(button.parentElement).toContainElement(status);
     expect(document.querySelector('.fui-MessageBar, .fui-Spinner')).toBeNull();
+  });
+
+  it('the row starts what is beside the button at the button\'s top: the first line of a message (top), so a failure stands on the button\'s own line', () => {
+    show(props({}, { state: 'failed', cause: 'It did not answer.' }, []), true);
+    const row = screen.getByRole('button', { name: 'Draft answers with AI' }).parentElement!;
+    expect(has(row, 'align-items', 'flex-start')).toBe(true);
   });
 
   it('says what is happening in the row, and a failure in the row with a quiet Try again', async () => {

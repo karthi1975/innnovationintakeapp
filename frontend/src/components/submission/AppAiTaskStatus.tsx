@@ -8,6 +8,7 @@ import { statusTint } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
+import { shortCause } from './failureWords.ts';
 import { AppReadingLine } from '../motion/AppReadingLine.tsx';
 
 export type AppAiTaskState =
@@ -73,6 +74,8 @@ const useStyles = makeStyles({
   },
   // Moment 10: the line lies on the bottom edge of the words' own line, so the row does not grow while it moves.
   reading: { position: 'absolute', left: 0, right: 0, bottom: 0, height: tokens.strokeWidthThin, width: 'auto' },
+  // A button in running text takes the height of a word, so a line with it is no taller than the others.
+  inlineButton: { minHeight: '0', height: 'auto', paddingTop: '0', paddingBottom: '0', verticalAlign: 'baseline' },
   failedTitle: { fontWeight: tokens.fontWeightSemibold },
 });
 
@@ -114,11 +117,11 @@ export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabe
     }
     return (
       <span role="alert" className={styles.failed}>
-        <span className={styles.failedTitle}>Suggestions could not be produced.</span> <span>{task.cause}</span> <span>Nothing you typed has changed.</span>
+        <span className={styles.failedTitle}>Nothing was drafted.</span> <span>{shortCause(task.cause)}</span> <span>Your answers are as they were.</span>
         {onTryAgain ? (
           <>
             {' '}
-            <AppButton variant="ghost" onClick={onTryAgain}>
+            <AppButton className={styles.inlineButton} variant="ghost" onClick={onTryAgain}>
               Try again
             </AppButton>
           </>
@@ -126,7 +129,7 @@ export function AppAiTaskStatus({ task, needed, onTryAgain, onManual, manualLabe
         {onManual ? (
           <>
             {' '}
-            <AppButton variant="ghost" onClick={onManual}>
+            <AppButton className={styles.inlineButton} variant="ghost" onClick={onManual}>
               {manualLabel}
             </AppButton>
           </>

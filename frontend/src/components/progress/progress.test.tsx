@@ -1,6 +1,6 @@
 // S4 (ARCH-all-screens ADR-S2): the five shapes, the bars and the state words. Props use the `DomainState` shape of the document.
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { statusTint } from '../../theme/colors.ts';
 import { surface, text } from '../../theme/semantic.ts';
@@ -21,6 +21,16 @@ const d = (over: Partial<DomainStateLike> & { domain: string }): DomainStateLike
 
 /** The drawing with every colour taken out: what is left is the geometry, which is all a reader without colour has. */
 const geometry = (svg: Element): string => svg.outerHTML.replace(/(fill|stroke)="[^"]*"/g, '').replace(/ class="[^"]*"/g, '').replace(/ style="[^"]*"/g, '');
+
+// The days in these words are the reader's own: the fixtures are written for a reader in UTC, so the test says so.
+const was = process.env['TZ'];
+beforeAll(() => {
+  process.env['TZ'] = 'UTC';
+});
+afterAll(() => {
+  if (was === undefined) delete process.env['TZ'];
+  else process.env['TZ'] = was;
+});
 
 describe('AppStateMark: five shapes that differ without colour', () => {
   const marks: [string, boolean][] = [...STATES.map((s) => [s, false] as [string, boolean]), ['waiting', true]];

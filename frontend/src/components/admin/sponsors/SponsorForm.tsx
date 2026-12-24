@@ -17,6 +17,7 @@ import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppButton, AppDisclosure, AppMessageBar, AppRadioGroup } from '../../common/index.ts';
 import { AppPanel } from '../../reviewer/index.ts';
+import { dayWords } from '../../common/dates.ts';
 
 const MAX_TEXT = 120;
 const MAX_EMAIL = 254;
@@ -27,8 +28,7 @@ export const INACTIVE_LABEL = 'Inactive: stays on requests that already name thi
 
 /** "March 2, 2026". The one date shape of this screen. */
 export function formatDay(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return dayWords(iso, { year: 'always' }) || iso;
 }
 
 type FieldKey = 'name' | 'email' | 'department' | 'title';

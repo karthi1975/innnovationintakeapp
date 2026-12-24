@@ -2,6 +2,7 @@
 import type { DocBlock } from '@intake/shared/engine/doors/index';
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { PDF_DEFAULT_STYLE, PDF_STYLES } from './pdfStyles.ts';
+import { dayWords } from '../common/dates.ts';
 
 export const NOT_ANSWERED = 'Not answered yet';
 export const SAMPLE_NOTICE = 'Sample: this contains sample data and is not for decisions.';
@@ -17,9 +18,9 @@ export interface ExportMeta {
   exportedOn: string;
 }
 
-/** "March 4, 2026", always in UTC so the same instant reads the same everywhere. */
+/** "March 4, 2026", in the reader's own zone, like every date on screen. */
 export function longDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  return dayWords(iso, { year: 'always' });
 }
 
 export function footerFor(meta: ExportMeta): NonNullable<TDocumentDefinitions['footer']> {

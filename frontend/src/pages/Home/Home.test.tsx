@@ -5,6 +5,7 @@ import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
 import { has } from '../../test/cssOf.ts';
+import { MY_SUBMISSIONS_QUERY_KEY } from '../../hooks/queries/useSubmissions.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
 let fake: FakeSubmissionApi;
@@ -231,6 +232,21 @@ describe('Home: Your requests from GET /api/submissions?scope=mine', () => {
     expect(screen.getByRole('button', { name: 'Start an Innovation request' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('You have not sent in any requests yet.')).toBeInTheDocument();
+  });
+
+  it('a re-read that fails keeps "Waiting for you" and says so, instead of blanking it', async () => {
+    const user = userEvent.setup();
+    fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, infoRequest: { message: 'Which units?', askedQuestionIds: [], askedBy: 'Ana Shah', at: new Date().toISOString() } });
+    const { client } = renderApp('/');
+    await screen.findByRole('region', { name: /^Waiting for you$/ });
+    fake.failReads = 1;
+    await client.invalidateQueries({ queryKey: [...MY_SUBMISSIONS_QUERY_KEY, 'waiting'] });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('We could not refresh this page.');
+    expect(screen.getByRole('region', { name: /^Waiting for you$/ })).toBeInTheDocument();
+    expect(screen.queryByText('We could not load what is waiting for you.')).toBeNull();
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
   it('shows a request the analyst asked about prominently, with a button that opens the reply', async () => {

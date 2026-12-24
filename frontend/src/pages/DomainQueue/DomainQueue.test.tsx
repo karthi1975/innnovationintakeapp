@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
+import { distinctReasons } from './DomainQueue.tsx';
+import { resetOpened } from '../../hooks/openedRow.ts';
 import { recordStep, resetSteps, reviewScope } from '../../hooks/stepRecord.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
@@ -12,6 +14,7 @@ configure({ asyncUtilTimeout: 4000 });
 let fake: FakeReviewApi;
 beforeEach(() => {
   resetSteps();
+  resetOpened();
   fake = new FakeReviewApi();
   fake.install();
   usePersonaStore.setState({ personaId: 'reviewer-security' });
@@ -47,7 +50,9 @@ describe('the domain queue: the page', () => {
     const links = within(group).getAllByRole('link');
     expect(links).toHaveLength(2);
     const row = within(group).getByRole('link', { name: 'INN-2026-0007 Bedside discharge checklist' }).closest('tr')!;
-    expect(within(row).getByText(/Routed to Security: this is not an existing service scope\. 3 days · Not assigned/)).toBeInTheDocument();
+    // the two rows ask for the same reason: it is said once, in the preview, and the row says what differs (here nothing)
+    expect(within(row).getByText(/^3 days · Not assigned/)).toBeInTheDocument();
+    expect(within(row).queryByText(/existing service scope/)).toBeNull();
     expect(screen.getByRole('link', { name: 'INN-2026-0007 Bedside discharge checklist' })).toHaveAttribute('href', '/submissions/r1/domains/security');
     const other = within(group).getByRole('link', { name: /Extra request 500/ }).closest('tr')!;
     expect(within(other).getByText(/Needs another look/)).toBeInTheDocument();
@@ -128,16 +133,16 @@ describe('the domain queue: the page', () => {
     await waitFor(() => expect(within(group).getAllByRole('link', { name: /^INN-/ })).toHaveLength(5));
   });
 
-  it('does not move a row when a request arrives: it says "1 new. Show them." and waits', async () => {
+  it('does not move a row when a request arrives: it says "1 new. Show it." and waits', async () => {
     const user = userEvent.setup();
     const view = renderApp('/domains');
     await screen.findByRole('link', { name: REQUEST });
     fake.extraRows = 1;
     await view.client.invalidateQueries({ queryKey: ['domainQueue'] });
-    await screen.findByRole('button', { name: /Show them/ });
+    await screen.findByRole('button', { name: /Show it/ });
     expect(screen.getByText(/1 new/)).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /^INN-/ })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: /Show them/ }));
+    await user.click(screen.getByRole('button', { name: /Show it/ }));
     expect(screen.getAllByRole('link', { name: /^INN-/ })).toHaveLength(2);
     expect(screen.queryByText(/1 new/)).toBeNull();
   });
@@ -185,6 +190,17 @@ describe('the domain queue: the preview, from 1024 x 660', () => {
     const preview = await screen.findByRole('region', { name: 'Preview' });
     expect(await within(preview).findByText('Nurses re-enter the same steps in three systems.')).toBeInTheDocument();
     expect(fake.calls.some((c) => c.method === 'GET' && c.path === '/submissions/r1')).toBe(true);
+  });
+
+  it('a review a colleague holds: "Take over from {name}", then "Taken over from {name}." and no Undo', async () => {
+    const user = userEvent.setup();
+    fake.of('security').assignee = { oid: 'colleague-oid', name: 'Rae Kim' };
+    renderApp('/domains');
+    const preview = await screen.findByRole('region', { name: 'Preview' });
+    expect(within(preview).queryByRole('button', { name: 'Assign to me' })).toBeNull();
+    await user.click(await within(preview).findByRole('button', { name: 'Take over from Rae Kim' }));
+    expect(await within(preview).findByText('Taken over from Rae Kim.')).toBeInTheDocument();
+    expect(within(preview).queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('assigns against the version on the row, says so once beside the button, and Undo puts it back', async () => {
@@ -307,7 +323,7 @@ describe('the domain queue: the shared list', () => {
     await waitFor(() => expect(made.some((m) => m.duration === 120)).toBe(true));
   });
 
-  it('with reduced motion makes no animation at all: assigning, Undo, the fold, "Show them"', async () => {
+  it('with reduced motion makes no animation at all: assigning, Undo, the fold, "Show it"', async () => {
     const user = userEvent.setup();
     windowOf(true);
     spyOnAnimate();
@@ -322,7 +338,7 @@ describe('the domain queue: the shared list', () => {
     await screen.findByRole('link', { name: /Extra request 900/ });
     fake.extraRows = 1;
     await view.client.invalidateQueries({ queryKey: ['domainQueue'] });
-    await user.click(await screen.findByRole('button', { name: /Show them/ }));
+    await user.click(await screen.findByRole('button', { name: /Show it/ }));
     await user.click(screen.getByRole('button', { name: /^Finished/ }));
     expect(made).toHaveLength(0);
     expect(document.getAnimations?.() ?? []).toHaveLength(0);
@@ -354,6 +370,8 @@ describe('the domain queue: "The list has changed. Show it."', () => {
     await user.click(screen.getByRole('button', { name: 'Show it.' }));
     await waitFor(() => expect(screen.queryByText(/The list has changed/)).toBeNull());
     expect(screen.getByRole('link', { name: REQUEST }).closest('tr')).toHaveTextContent('a different reason');
+    // the button that was pressed is gone: focus is on the row that changed, not on the page
+    await waitFor(() => expect(screen.getByRole('link', { name: REQUEST })).toHaveFocus());
   });
 
   it('never says so for the person\'s own step: assigning, and Undo', async () => {
@@ -439,3 +457,79 @@ describe('the domain queue after a step on the review page, with the old list st
     expect(screen.queryByText('Nothing needs you right now.')).toBeNull();
   });
 });
+
+describe('the domain queue when a read in the background fails', () => {
+  beforeEach(() => windowOf(false));
+
+  it('keeps the list and says it could not be read again, with Try again that reads it', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/domains');
+    await screen.findByRole('link', { name: REQUEST });
+    fake.queueFailsOnce = true;
+    await view.client.invalidateQueries({ queryKey: ['domainQueue'] });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('We could not refresh this page.');
+    // the list is still there
+    expect(screen.getByRole('link', { name: REQUEST })).toBeInTheDocument();
+    expect(screen.queryByText('We could not load the queue.')).toBeNull();
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByRole('link', { name: REQUEST })).toBeInTheDocument();
+  });
+
+  it('the first load that fails, with nothing to show, is still the full error', async () => {
+    fake.queueFailsOnce = true;
+    renderApp('/domains');
+    expect(await screen.findByText('We could not load the queue.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: REQUEST })).toBeNull();
+  });
+});
+
+describe('distinctReasons: the row says what differs between rows, in at most 6 whole words', () => {
+  const same = 'The request is not entirely within an existing, approved IT service: "Can this request be completed with it?"';
+  it('the words every row shares are left out; what is left is cut after 6 whole words', () => {
+    const out = distinctReasons([`${same} Yes, but only for staff in the east building today.`, `${same} No.`]);
+    expect(out[0]).toBe('Yes, but only for staff in…');
+    expect(out[1]).toBe('No');
+  });
+
+  it('rows that give the same reason say nothing about it', () => {
+    expect(distinctReasons([same, same, same])).toEqual(['', '', '']);
+  });
+
+  it('one row has nothing to differ from: its first 6 whole words', () => {
+    expect(distinctReasons(['Routed to Security: this is not an existing service scope.'])).toEqual(['Routed to Security: this is not…']);
+    expect(distinctReasons([''])).toEqual(['']);
+  });
+});
+
+describe('the domain queue: back to the row the reviewer came from', () => {
+  beforeEach(() => windowOf(false));
+
+  it('back by the link: the row is selected again and has focus', async () => {
+    const user = userEvent.setup();
+    fake.extraRows = 2;
+    renderApp('/domains');
+    await user.click(await screen.findByRole('link', { name: REQUEST }));
+    await screen.findByText(/Routed to Security/);
+    await user.click(await screen.findByRole('link', { name: /^‹ Domain queue/ }));
+    const row = await screen.findByRole('link', { name: REQUEST });
+    await waitFor(() => expect(row).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it('the reviewer\'s step took the row off the list: the next row is selected and has focus', async () => {
+    const user = userEvent.setup();
+    fake.extraRows = 2;
+    renderApp('/domains');
+    await user.click(await screen.findByRole('link', { name: REQUEST }));
+    await user.click(await screen.findByRole('button', { name: 'Sign off for Security' }));
+    await screen.findByText(/Signed off by/);
+    await user.click(screen.getByRole('link', { name: /^‹ Domain queue/ }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: REQUEST })).toBeNull());
+    const next = screen.getAllByRole('link', { name: /Extra request/ })[0]!;
+    await waitFor(() => expect(next).toHaveAttribute('aria-current', 'true'));
+    await waitFor(() => expect(next).toHaveFocus());
+  });
+});
+

@@ -56,20 +56,41 @@ describe('AppAiTaskStatus inline', () => {
     expect(screen.getByRole('status')).toHaveTextContent('All suggestions checked.');
   });
 
-  it('failed: short, with its cause, "Nothing you typed has changed." and a quiet Try again, said at once', async () => {
+  it('failed: "Nothing was drafted.", the cause in one short sentence, "Your answers are as they were." and a quiet Try again, said at once', async () => {
     const user = userEvent.setup();
     const onTryAgain = vi.fn();
     const { container } = renderWithProviders(<AppAiTaskStatus task={{ state: 'failed', cause: 'The AI service did not answer.' }} onTryAgain={onTryAgain} inline />);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Suggestions could not be produced.');
-    expect(alert).toHaveTextContent('The AI service did not answer.');
-    expect(alert).toHaveTextContent('Nothing you typed has changed.');
+    expect(alert).toHaveTextContent('Nothing was drafted. The AI service did not answer. Your answers are as they were.');
+    expect(alert).not.toHaveTextContent('Suggestions could not be produced');
+    expect(alert).not.toHaveTextContent('Nothing you typed has changed');
     expect(alert).not.toHaveTextContent('answer the questions yourself');
     expect(container.querySelector('.fui-MessageBar')).toBeNull();
     const retry = screen.getByRole('button', { name: 'Try again' });
     expect(retry).toHaveAttribute('data-variant', 'ghost');
     await user.click(retry);
     expect(onTryAgain).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['not_configured', 'AI help is not set up on this system, so it could not read your idea. You can answer the questions yourself.', 'AI help is not set up here.'],
+    ['timeout', 'The AI service took too long to answer. Try again, or answer the questions yourself.', 'The AI service took too long.'],
+    ['rate_limited', 'The AI service is busy right now. Wait a minute and try again, or answer the questions yourself.', 'The AI service is busy. Wait a minute.'],
+    ['unavailable', 'The AI service could not be reached. Try again later, or answer the questions yourself.', 'The AI service did not answer.'],
+    ['invalid_output', 'The AI service sent back something we could not use. Try again, or answer the questions yourself.', 'The AI sent back something unusable.'],
+  ])('failed, cause %s: the server\'s long sentence is said in at most 8 words', (_code, long, short) => {
+    renderWithProviders(<AppAiTaskStatus task={{ state: 'failed', cause: long }} inline />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(`Nothing was drafted. ${short} Your answers are as they were.`);
+    expect(short.split(' ').length).toBeLessThanOrEqual(8);
+  });
+
+  it('failed: a cause that is already short stays as it is; a long unknown one gives way to a neutral true sentence', () => {
+    const { unmount } = renderWithProviders(<AppAiTaskStatus task={{ state: 'failed', cause: 'Another draft is running.' }} inline />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Nothing was drafted. Another draft is running. Your answers are as they were.');
+    unmount();
+    renderWithProviders(<AppAiTaskStatus task={{ state: 'failed', cause: 'Something went wrong while the service was talking to the model for a very long time. More words follow.' }} inline />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Nothing was drafted. The draft could not be made. Your answers are as they were.');
   });
 
   it('failed: white fill, amber edge, dark text (the warning tint); never yellow', () => {
@@ -96,6 +117,13 @@ describe('AppAiTaskStatus inline', () => {
     expect(container.querySelector('[role="progressbar"], .fui-Spinner')).toBeNull();
     rerender(<AppAiTaskStatus task={{ state: 'done', count: 1, found: 1 }} inline />);
     expect(container.querySelector('[data-reading]')).toBeNull();
+  });
+
+  it('failed: the buttons in the running text take the height of a word, so the line with them is no taller', () => {
+    renderWithProviders(<AppAiTaskStatus task={{ state: 'failed', cause: 'x' }} onTryAgain={() => undefined} onManual={() => undefined} inline />);
+    for (const b of screen.getAllByRole('button')) {
+      expect(has(b, 'min-height', '0(px)?', undefined)).toBe(true);
+    }
   });
 
   it('passes axe in every state', async () => {

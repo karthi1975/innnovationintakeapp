@@ -5,7 +5,7 @@
  * shows, so the caller reads the preview for `onSelect` and draws it in the other pane.
  *
  * Motion (moments 1 and 2 of docs/design/MOTION-and-titles.md) is the caller's: `wrapTitle` and `wrapRow` wrap the title element and the
- * row. Here nothing starts a movement. New items by somebody else wait behind `newItems` ("2 new. Show them."), so no row moves under a reader.
+ * row. Here nothing starts a movement. New items by somebody else wait behind `newItems` ("2 new. Show it."), so no row moves under a reader.
  */
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { Fragment, useRef, type KeyboardEvent } from 'react';
@@ -14,7 +14,7 @@ import { brand } from '../../theme/colors.ts';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { action, border, text } from '../../theme/semantic.ts';
 import { AppDomainBars } from '../progress/index.ts';
-import { ALL_EMPTY, GroupPages, GroupTitle, NewItemsNote, openOnPlainClick, RequestWords, TruncatedNote, usePage, type QueueGroup, type QueueListProps, type QueueRow } from './AppQueueBlocks.tsx';
+import { ALL_EMPTY, GroupPages, GroupTitle, QueueLine, openOnPlainClick, RequestWords, TruncatedNote, usePage, type QueueGroup, type QueueListProps, type QueueRow } from './AppQueueBlocks.tsx';
 import { countsOf } from './waitWords.ts';
 
 export interface AppQueueBoardProps<R extends QueueRow = QueueRow> extends QueueListProps<R> {
@@ -27,6 +27,8 @@ export interface AppQueueBoardProps<R extends QueueRow = QueueRow> extends Queue
 const useStyles = makeStyles({
   table: { width: '100%', borderCollapse: 'collapse' },
   hidden: visuallyHidden,
+  // Focus is put here by the page (after "Show it"), not by a key: no ring.
+  noRing: { outlineStyle: 'none' },
   groupCell: { paddingTop: density.gap.page, paddingBottom: density.gap.tight, paddingInline: density.pad.rowH, textAlign: 'left', fontWeight: tokens.fontWeightRegular },
   heading: { ...textStyle.heading, margin: 0, color: text.primary },
   none: { ...textStyle.body, color: text.muted, margin: 0, paddingTop: density.gap.tight },
@@ -48,7 +50,7 @@ const useStyles = makeStyles({
   // The bars are one picture that scales down inside its cell, so the cell needs a width of its own (`term` is 160 px: 10 parts at full size).
   bars: { paddingInline: density.pad.rowH, whiteSpace: 'nowrap', minWidth: density.width.term, textAlign: 'right' },
   pages: { paddingBlock: density.gap.inline, paddingInline: density.pad.rowH },
-  stack: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
+  stack: { position: 'relative', display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
   empty: { ...textStyle.body, color: text.muted, margin: 0 },
 });
 
@@ -65,7 +67,7 @@ function Row<R extends QueueRow>({ row, selected, props }: { row: R; selected: b
       }}
     >
       <th scope="row" className={styles.what}>
-        <Link to={href} className={styles.link} data-queue-link="" aria-current={selected ? 'true' : undefined} onFocus={select} onClick={openOnPlainClick(props.open, row, href)}>
+        <Link to={href} className={styles.link} data-queue-link="" data-request-id={row.id} aria-current={selected ? 'true' : undefined} onFocus={select} onClick={openOnPlainClick(props.open, row, href)}>
           <RequestWords row={row} wrapTitle={props.wrapTitle} />
         </Link>
         <span className={styles.why}>{row.words}</span>
@@ -83,7 +85,7 @@ function BoardGroup<R extends QueueRow>({ group, props }: { group: QueueGroup<R>
     <tbody>
       <tr>
         <th colSpan={2} scope="colgroup" className={styles.groupCell}>
-          <h2 className={mergeClasses(styles.heading, group.titleUnseen && styles.hidden)}>
+          <h2 className={mergeClasses(styles.heading, styles.noRing, group.titleUnseen && styles.hidden)} tabIndex={-1} data-list-heading="">
             <GroupTitle title={group.title} count={group.rows.length} />
           </h2>
           {group.rows.length === 0 ? <p className={styles.none}>{group.none}</p> : null}
@@ -119,14 +121,14 @@ export function AppQueueBoard<R extends QueueRow>(props: AppQueueBoardProps<R>) 
   if (props.groups.every((g) => g.rows.length === 0)) {
     return (
       <div className={styles.stack}>
-        <NewItemsNote newItems={props.newItems} />
+        <QueueLine newItems={props.newItems} groups={props.groups} bars={false} />
         <p className={styles.empty}>{props.emptyText ?? ALL_EMPTY}</p>
       </div>
     );
   }
   return (
     <div className={styles.stack}>
-      <NewItemsNote newItems={props.newItems} />
+      <QueueLine newItems={props.newItems} groups={props.groups} bars={props.barsNote !== false} />
       <table ref={table} className={styles.table} onKeyDown={onKeyDown}>
         <caption className={styles.hidden}>Requests. Up and Down move between them, Enter opens one.</caption>
         <thead className={styles.hidden}>

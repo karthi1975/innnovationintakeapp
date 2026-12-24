@@ -133,7 +133,7 @@ export function DomainQueueDock({ item, done, busy, onAssign, onOpen }: DomainQu
         <AppDoneNote text={done.text} undo={done.undo} />
       ) : item.assignedToMe || finished ? null : (
         <AppButton variant="ghost" disabledFocusable={busy} onClick={busy ? undefined : onAssign}>
-          Assign to me
+          {item.assignee ? `Take over from ${item.assignee.name}` : 'Assign to me'}
         </AppButton>
       )}
     </div>

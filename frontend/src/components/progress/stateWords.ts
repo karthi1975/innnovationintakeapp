@@ -1,5 +1,7 @@
 // The words of the five shapes (ARCH-all-screens ADR-S2), said the same on every screen. Pure: no data is read here.
 
+import { dayWords } from '../common/dates.ts';
+
 /** The four states of a needed IT domain. An open flag is a mark on top of one of them, not a fifth state. */
 export type StateName = 'signedOff' | 'working' | 'waiting' | 'again';
 
@@ -35,11 +37,9 @@ const DAY = 864e5;
 const daysBetween = (iso: string, now: Date): number => Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / DAY));
 const age = (days: number): string => (days === 0 ? 'today' : `${days} ${days === 1 ? 'day' : 'days'}`);
 
-/** "December 20", or "March 2, 2025" when it is not this year. UTC, so the same date reads the same everywhere. */
+/** "December 20", or "March 2, 2025" when it is not this year. In the reader's own zone (components/common/dates.ts). */
 export function dateWords(iso: string, now: Date): string {
-  const d = new Date(iso);
-  const sameYear = d.getUTCFullYear() === now.getUTCFullYear();
-  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' });
+  return dayWords(iso, { now });
 }
 
 export interface WordOptions {

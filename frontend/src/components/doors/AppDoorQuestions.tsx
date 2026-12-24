@@ -71,7 +71,8 @@ const useStyles = makeStyles({
   actions: {
     display: 'flex',
     flexWrap: 'wrap',
-    alignItems: 'center',
+    // What sits beside the button starts at the button's top, so the first line of a failure (it runs to several lines) is on the button's own line.
+    alignItems: 'flex-start',
     columnGap: density.gap.inline,
     rowGap: density.gap.inline,
   },

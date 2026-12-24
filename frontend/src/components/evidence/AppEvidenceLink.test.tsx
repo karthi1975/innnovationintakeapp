@@ -105,6 +105,8 @@ describe('AppEvidenceLink in two panes', () => {
     expect(show.parentElement).toBe(shown.parentElement);
     expect(has(show.parentElement as Element, 'display', '(inline-)?grid')).toBe(true);
     expect(has(show, 'grid-area', '1\\s*/\\s*1')).toBe(true);
+    // Both words start at the left of the cell: the shorter one is not centred, so it stands at the text's own left edge.
+    expect(has(show.parentElement as Element, 'justify-items', 'start')).toBe(true);
     expect(has(shown, 'grid-area', '1\\s*/\\s*1')).toBe(true);
     expect(shown).toHaveAttribute('aria-hidden', 'true');
     expect(has(shown, 'visibility', 'hidden')).toBe(true);
