@@ -45,6 +45,7 @@ import { useListedRequest, useStaffDefinition } from '../../hooks/queries/useQue
 import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/useWorkspace.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
+import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
 import { KeepSize } from './KeepSize.tsx';
 import { ListedReviewTitle } from './ListedReviewTitle.tsx';
 import { useBackToList } from '../../hooks/useBackToList.ts';
@@ -218,6 +219,7 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
   const counts = [ownState, ...peers.map((p) => barState(p.status, false))].reduce<DomainCounts>((n, st) => ({ ...n, [st]: n[st] + 1 }), { signedOff: 0, again: 0, working: 0, waiting: 0 });
 
   return (
+    <UnsavedGuard>
     <RequestTextProvider answers={found}>
       <EvidenceProvider>
         <div className={styles.page}>
@@ -407,6 +409,7 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
         </div>
       </EvidenceProvider>
     </RequestTextProvider>
+    </UnsavedGuard>
   );
 }
 

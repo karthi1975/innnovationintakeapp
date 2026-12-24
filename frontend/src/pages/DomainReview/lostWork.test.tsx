@@ -212,6 +212,8 @@ describe('moving to another request starts a fresh page', () => {
     await act(async () => {
       await app.router.navigate('/submissions/r1/domains/legal');
     });
+    // The note would be lost, so the page asks first; the person leaves.
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave' }));
     // the reviewer of Security may not read Legal: nothing of the note is on the page
     await waitFor(() => expect(screen.queryByDisplayValue(TYPED_NOTE)).toBeNull());
     expect(screen.queryByDisplayValue(TYPED_ANSWER)).toBeNull();

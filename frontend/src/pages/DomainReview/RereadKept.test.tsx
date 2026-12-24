@@ -61,6 +61,8 @@ describe('the review page when moving to another review (R3)', () => {
     const app = renderApp('/submissions/r1/domains/security');
     await user.type(await note(), 'Note for security');
     await act(async () => void app.router.navigate('/submissions/r1/domains/legal'));
+    // The note would be lost, so the page asks first; the person leaves.
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave' }));
     await waitFor(() => expect(screen.getByRole('textbox', { name: /Comment \(optional\)/ })).toHaveValue(''));
   });
 });

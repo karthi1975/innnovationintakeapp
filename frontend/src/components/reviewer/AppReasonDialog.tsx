@@ -7,6 +7,7 @@ import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, F
 import { useId, useState, type ReactNode } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
+import { useUnsaved } from '../layout/unsaved/index.ts';
 
 export interface AppReasonDialogProps {
   title: string;
@@ -43,6 +44,8 @@ export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText 
   const [problem, setProblem] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A reason typed and not sent is lost by leaving (ADR-S7).
+  useUnsaved('reason', reason.trim() !== '');
 
   const submit = async (): Promise<void> => {
     if (busy) return;

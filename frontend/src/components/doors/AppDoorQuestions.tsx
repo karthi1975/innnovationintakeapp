@@ -24,6 +24,7 @@ import type { DoorSuggestion } from '../../services/doorService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density } from '../../theme/density.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
+import { useUnsaved } from '../layout/unsaved/index.ts';
 import { formatAnswer } from '../fields/registry.ts';
 import { PHI_CAPTION } from '../fields/PhiCaption.tsx';
 import { AppFormRenderer } from '../renderer/AppFormRenderer.tsx';
@@ -103,6 +104,10 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   /** The question whose "Keep mine" could not read the latest answers: the problem message then offers Try again for it. */
   const [retryMine, setRetryMine] = useState<QuestionId | null>(null);
   const [handled, setHandled] = useState<ReadonlySet<string>>(new Set());
+  // The refs above do not draw: typing and every save that ends say it again, so the page learns that what was typed is saved (or that a save failed).
+  const [unsaved, setUnsaved] = useState(false);
+  // An answer typed and not saved yet, or one whose save failed, is lost by leaving (ADR-S7). Saved answers do not warn.
+  useUnsaved('answer', unsaved);
 
   // When the server's answers change (a reload), what is saved is shown from the server again; unsaved typing stays.
   // An unsaved question keeps the revision its text was written against, so a colleague's change to it is a conflict
@@ -162,6 +167,8 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
    */
   const save = (ids: readonly QuestionId[], commit: boolean): Promise<boolean> => {
     const run = queue.current.then(() => saveNow(ids, commit));
+    const drawn = (): void => setUnsaved(dirty.current.size > 0 || failed.current.size > 0);
+    void run.then(drawn, drawn);
     queue.current = run.then(
       () => undefined,
       () => undefined,
@@ -379,6 +386,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         onChange={(id, value) => {
           if (!canSave) return;
           dirty.current.add(id);
+          setUnsaved(true);
           typed.current[id] = value;
           setMarked(false);
           setLocal((prev) => ({ ...prev, [id]: value }));

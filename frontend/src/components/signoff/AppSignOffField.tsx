@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { text as semanticText } from '../../theme/semantic.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
+import { useUnsaved } from '../layout/unsaved/index.ts';
 import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
 import { AppReasons } from '../reviewer/AppReasons.tsx';
 import { whenText } from './signoffWords.ts';
@@ -92,6 +93,8 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
   }
   const reasons = blockedWords !== undefined && blockedWords.length > 0 ? blockedWords : signOff.reasons;
   const hasComment = comment.trim() !== '';
+  // A comment typed and not signed off is lost by leaving (ADR-S7); signing clears it.
+  useUnsaved('comment', hasComment);
   // Compact: the box grows when the person comes to it, and stays grown (the button below must not move when they press it).
   const [came, setCame] = useState(false);
   const grown = !compact || came || comment !== '';
