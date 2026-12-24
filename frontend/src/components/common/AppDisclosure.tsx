@@ -3,11 +3,11 @@
  * keyboard and screen-reader operable without scripting. The title carries a count so the size of what is
  * inside is known before it is opened; `note` is a short state ("being written", "1 new").
  */
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { ChevronRight16Regular } from '@fluentui/react-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { brand } from '../../theme/colors.ts';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { border, pad, radius } from './styles.ts';
 
 export interface AppDisclosureProps {
@@ -22,6 +22,13 @@ export interface AppDisclosureProps {
   defaultOpen?: boolean | undefined;
   /** Called when the person opens or closes it (for content that is only fetched once wanted). */
   onToggle?: ((open: boolean) => void) | undefined;
+  /** Opt in: no border and no fill, for a fold inside a pane that is already a card. The `details` element and its line stay. */
+  quiet?: boolean | undefined;
+  /**
+   * Opt in: held open with its line hidden from the eye. The `details` element and the line stay in the page (the line is read by a
+   * screen reader and is no tab stop), because what is inside may be typed in and must not be rebuilt when this changes.
+   */
+  bare?: boolean | undefined;
   children: ReactNode;
 }
 
@@ -44,27 +51,40 @@ const useStyles = makeStyles({
     '::-webkit-details-marker': { display: 'none' },
     ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: `calc(-1 * ${tokens.strokeWidthThicker})` },
   },
+  quiet: { ...border('transparent', '0'), ...radius('0'), backgroundColor: 'transparent' },
+  summaryHidden: { ...visuallyHidden },
+  bodyBare: { ...pad('0', '0') },
   chevron: { flexShrink: 0 },
   note: { marginLeft: 'auto', fontWeight: tokens.fontWeightRegular, color: brand.slateGray, ...textStyle.small },
   body: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, ...pad(density.gap.tight, density.pad.cardH), paddingBottom: density.pad.cardV },
 });
 
-export function AppDisclosure({ title, count, note, defaultOpen, onToggle, children }: AppDisclosureProps) {
+export function AppDisclosure({ title, count, note, defaultOpen, onToggle, quiet, bare, children }: AppDisclosureProps) {
   const styles = useStyles();
   const ref = useRef<HTMLDetailsElement>(null);
   const touched = useRef(false);
   // React would rewrite the `open` attribute on every change of the prop, which closes what the person left open.
   // The starting state is therefore given once; later changes are applied by hand and only ever open.
-  const [initiallyOpen] = useState(defaultOpen === true);
+  const [initiallyOpen] = useState(defaultOpen === true || bare === true);
   useEffect(() => {
     const el = ref.current;
     if (defaultOpen === true && !touched.current && el && !el.open) el.open = true;
   }, [defaultOpen]);
+  // A bare fold is held open. It stays open when it stops being bare (what is inside was just typed in).
+  useEffect(() => {
+    const el = ref.current;
+    if (bare === true && el && !el.open) el.open = true;
+  }, [bare]);
   return (
-    <details ref={ref} className={styles.root} open={initiallyOpen} onToggle={onToggle ? (e) => onToggle(e.currentTarget.open) : undefined}>
+    <details ref={ref} className={mergeClasses(styles.root, (quiet === true || bare === true) && styles.quiet)} open={initiallyOpen} onToggle={onToggle ? (e) => onToggle(e.currentTarget.open) : undefined}>
       <summary
-        className={styles.summary}
-        onClick={() => {
+        className={mergeClasses(styles.summary, bare === true && styles.summaryHidden)}
+        {...(bare === true ? { tabIndex: -1 } : {})}
+        onClick={(e) => {
+          if (bare === true) {
+            e.preventDefault();
+            return;
+          }
           touched.current = true;
         }}
       >
@@ -72,7 +92,7 @@ export function AppDisclosure({ title, count, note, defaultOpen, onToggle, child
         <span>{count === undefined ? title : `${title} (${count})`}</span>
         {note ? <span className={styles.note}>{note}</span> : null}
       </summary>
-      <div className={styles.body}>{children}</div>
+      <div className={mergeClasses(styles.body, bare === true && styles.bodyBare)}>{children}</div>
     </details>
   );
 }

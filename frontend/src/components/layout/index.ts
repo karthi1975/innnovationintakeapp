@@ -10,3 +10,5 @@ export { AppStepBar } from './AppStepBar.tsx';
 export type { AppStepBarProps, StepBarStep } from './AppStepBar.tsx';
 export { AppTwoPane } from './AppTwoPane.tsx';
 export type { AppTwoPaneProps } from './AppTwoPane.tsx';
+export { AppReviewDesk } from './AppReviewDesk.tsx';
+export type { AppReviewDeskProps } from './AppReviewDesk.tsx';

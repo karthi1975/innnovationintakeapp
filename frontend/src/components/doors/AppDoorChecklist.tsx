@@ -7,13 +7,13 @@
  * not behind a disclosure: adding the file is the whole task.
  * HCI: Perceptibility, Discoverability, Constraints, Learned helplessness, Equity.
  */
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { CheckmarkCircle16Regular, Circle16Regular, Clock16Regular, Info16Regular, Subtract16Regular, Warning16Regular } from '@fluentui/react-icons';
 import type { DoorActionName, DoorRequirementView } from '@intake/shared/api/doors';
 import type { RequirementState } from '@intake/shared/engine/doors/index';
 import type { ReactElement, ReactNode } from 'react';
 import { brand } from '../../theme/colors.ts';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { AppBadge, AppButton, AppDisclosure, AppMessageBar } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { formatWhen } from '../submission/format.ts';
@@ -42,6 +42,13 @@ export interface AppDoorChecklistProps {
    * rule (open until the review is signed off), so a complete requirement does not hide the brief and the draft button.
    */
   workStartsOpen?: boolean | undefined;
+  /**
+   * Opt in, for the review desk: no border or padding on each requirement and its "Work on" fold has no border. And when the domain has exactly one
+   * requirement, its own name, its kind word and its "Work on" line are not seen (the page's heading says what the work is, and the state
+   * badge stays); they stay in the page for a screen reader. Nothing is rebuilt when a second requirement arrives: the work area keeps
+   * the same place in the tree, so what someone has typed in it stays.
+   */
+  flat?: boolean | undefined;
 }
 
 const ICONS: Record<RequirementState, ReactElement> = {
@@ -85,6 +92,8 @@ const useStyles = makeStyles({
     ...pad(density.pad.rowV, density.pad.rowH),
     backgroundColor: brand.white,
   },
+  itemFlat: { ...border('transparent', '0'), ...radius('0'), ...pad('0', '0'), backgroundColor: 'transparent' },
+  unseen: { ...visuallyHidden },
   head: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -112,7 +121,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedReasons = [], blockedSummary = 'none', headingLevel = 2, workStartsOpen }: AppDoorChecklistProps) {
+export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedReasons = [], blockedSummary = 'none', headingLevel = 2, workStartsOpen, flat }: AppDoorChecklistProps) {
   const styles = useStyles();
   const Heading = `h${headingLevel}` as const;
   if (requirements.length === 0) return <p className={styles.muted}>No IT domain needs anything from this request.</p>;
@@ -120,6 +129,7 @@ export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedRea
   // A requirement that does not apply folds into one line at the end; one the person may still waive or restore stays a row.
   const folded = requirements.filter((r) => r.state === 'notApplicable' && !waivable(r));
   const rows = requirements.filter((r) => !folded.includes(r));
+  const lone = flat === true && requirements.length === 1;
   return (
     <div className={styles.stack}>
       {blockedSummary === 'top' && blockedReasons.length > 0 ? (
@@ -141,13 +151,13 @@ export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedRea
             const waive = r.actions.waive?.allowed === true && r.state !== 'waived';
             const unwaive = r.actions.unwaive?.allowed === true && r.state === 'waived';
             return (
-              <li key={r.requirementId} className={styles.item} aria-label={r.label}>
+              <li key={r.requirementId} className={mergeClasses(styles.item, flat === true && styles.itemFlat)} aria-label={r.label}>
                 <div className={styles.head}>
-                  <Heading className={styles.name}>{r.label}</Heading>
+                  <Heading className={mergeClasses(styles.name, lone && styles.unseen)}>{r.label}</Heading>
                   <AppBadge variant={word.variant} icon={ICONS[r.state]}>
                     {word.label}
                   </AppBadge>
-                  <span className={styles.kind}>{KIND_WORDS[r.kind]}</span>
+                  <span className={mergeClasses(styles.kind, lone && styles.unseen)}>{KIND_WORDS[r.kind]}</span>
                 </div>
                 {r.sampleSetup === true ? <AppSampleSetup openQuestions={r.openQuestions} /> : null}
                 {r.reason ? <p className={styles.line}>{r.reason}</p> : null}
@@ -166,7 +176,7 @@ export function AppDoorChecklist({ requirements, renderWork, onWaive, blockedRea
               ) : null}
               {workable && r.kind === 'requiredDocument' ? <div className={styles.work}>{renderWork(r)}</div> : null}
               {workable && r.kind !== 'requiredDocument' ? (
-                <AppDisclosure title={`Work on ${r.label}`} defaultOpen={workStartsOpen ?? r.state !== 'complete'}>
+                <AppDisclosure title={`Work on ${r.label}`} defaultOpen={workStartsOpen ?? r.state !== 'complete'} quiet={flat === true} bare={lone}>
                   <div className={styles.work}>{renderWork(r)}</div>
                 </AppDisclosure>
               ) : null}

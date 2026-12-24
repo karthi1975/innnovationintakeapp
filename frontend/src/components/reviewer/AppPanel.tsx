@@ -13,6 +13,8 @@ export interface AppPanelProps {
   title: string;
   headingLevel?: 2 | 3 | 4;
   prominent?: boolean;
+  /** Opt in: no border, no padding, no fill, and the aside follows the title instead of sitting at the far right. For the review desk. */
+  flat?: boolean;
   /** Shown on the right of the title line (a count, a state word). */
   aside?: ReactNode;
   children: ReactNode;
@@ -31,16 +33,18 @@ const useStyles = makeStyles({
     ...textStyle.body,
   },
   prominent: { borderTopWidth: density.size.rule, borderTopColor: brand.red },
+  flat: { ...border('transparent', '0'), ...radius('0'), ...pad('0', '0'), backgroundColor: 'transparent' },
+  headFlat: { justifyContent: 'flex-start' },
   head: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: density.gap.inline },
   title: { ...textStyle.heading },
 });
 
-export function AppPanel({ title, headingLevel = 2, prominent, aside, children }: AppPanelProps) {
+export function AppPanel({ title, headingLevel = 2, prominent, flat, aside, children }: AppPanelProps) {
   const styles = useStyles();
   const id = useId();
   return (
-    <section aria-labelledby={id} className={mergeClasses(styles.root, prominent && styles.prominent)}>
-      <div className={styles.head}>
+    <section aria-labelledby={id} className={mergeClasses(styles.root, prominent && !flat && styles.prominent, flat && styles.flat)}>
+      <div className={mergeClasses(styles.head, flat && styles.headFlat)}>
         <Text as={`h${headingLevel}`} id={id} className={styles.title}>
           {title}
         </Text>

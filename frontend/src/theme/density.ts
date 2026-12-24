@@ -20,7 +20,7 @@ export const GRID = 4;
 const u = (units: number): string => `${units * GRID}px`;
 
 /** The breakpoints, in CSS pixels. Narrow is a phone or a very small window; wide fits two columns. */
-export const BREAKPOINT = { narrow: 720, wide: 1024, paneHeight: 600 } as const;
+export const BREAKPOINT = { narrow: 720, wide: 1024, paneHeight: 600, deskHeight: 660 } as const;
 
 /** Media-query keys for Griffel's `makeStyles`. Written here so no screen has its own pixel number. */
 export const media = {
@@ -30,12 +30,15 @@ export const media = {
   belowWide: `@media (max-width: ${BREAKPOINT.wide - 1}px)`,
   /** Two panes that scroll on their own need room: wide and tall enough (400% zoom is neither). */
   twoPane: `@media (min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
+  /** The review desk has a sign-off area under its work pane, so it needs 60 px more than the request form (ARCH-evidence-desk ADR-E5). */
+  desk: `@media (min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.deskHeight}px)`,
 } as const;
 
 /** `matchMedia` queries for behaviour that cannot be done in CSS (the step bar collapsing to a menu). */
 export const mediaQuery = {
   narrow: `(max-width: ${BREAKPOINT.narrow - 1}px)`,
   twoPane: `(min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
+  desk: `(min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.deskHeight}px)`,
 } as const;
 
 /** The window height minus the header, the mock banner and the page's top and bottom padding. */
@@ -106,6 +109,8 @@ export const density = {
   scrollTop: u(20),
   /** Height that fills the window under the app chrome. A Griffel fallback list: `vh` first, `dvh` where supported. */
   fill: [fillBy('vh'), fillBy('dvh')] as string[],
+  /** The tallest the sign-off area may be in two panes: 40% of the window. A Griffel fallback list like `fill`. */
+  deskFooterMax: ['40vh', '40dvh'] as string[],
   /** Sticky offset under the product header and the mock banner. */
   stickyTop: `calc(${u(12)} + ${u(6)} + ${tokens.spacingVerticalL})`,
 } as const;
