@@ -134,7 +134,8 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
             <span className={styles.muted}>{`${requesterName ?? 'The requester'} kept ${check.answerLabel} when sending.`}</span>
           </div>
         )}
-        {lost ? <LostNotice earlier={!ownLost} state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} /> : null}
+        {lost && ownLost ? <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} /> : null}
+        {lost && !ownLost ? <p className={styles.muted}>Reload first.</p> : null}
         {failure === null ? null : (
           <div role="alert">
             <AppMessageBar intent="error" title="It was not done.">

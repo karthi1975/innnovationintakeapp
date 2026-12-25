@@ -18,6 +18,7 @@ import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
 import { StepWords } from '../../components/reviewer/index.ts';
 import type { OpenStep } from './useCoordinatorDesk.ts';
 import { WorkspaceLoaded } from './WorkspaceLoaded.tsx';
+import { WorkspaceReadAgain } from './WorkspaceReadAgain.tsx';
 
 /**
  * While the request reads. With its title already drawn from a list, the words alone say so: a spinner is a loop, and the title that
@@ -85,6 +86,7 @@ function WorkspaceFor({ id }: { id: string }) {
   return (
     <UnsavedGuard>
       <ReReadNotice failed={reads.failed} />
+      <WorkspaceReadAgain id={id} words={words}>
       <WorkspaceLoaded
         key={`${staffData.submission.stage}:${reloads}`}
         submission={staffData}
@@ -95,6 +97,7 @@ function WorkspaceFor({ id }: { id: string }) {
         onStep={setLastStep}
         onReload={() => setReloads((n) => n + 1)}
       />
+      </WorkspaceReadAgain>
     </UnsavedGuard>
   );
 }

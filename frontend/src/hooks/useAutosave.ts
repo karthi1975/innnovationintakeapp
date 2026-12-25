@@ -464,5 +464,5 @@ export function useAutosave(opts: AutosaveOptions) {
 
   // When the form goes away nothing new is sent: a save already in flight may finish, but no retry, queued batch or follow-up
   // save starts (`alive` is false). Leaving with unsaved words is the leave dialog's decision, and "Leave" means they are given up.
-  return { answers, change, adopt, editCount, isUnsaved, hold, catchUp, setVersion, valueOf, flush, retry, status, unsaved, conflicts, resolveConflict, fieldErrors, problem, version: () => version.current, hasUnsaved: () => dirty.current.size > 0 };
+  return { answers, change, adopt, editCount, isUnsaved, hold, catchUp, setVersion, valueOf, flush, retry, status, unsaved, conflicts, resolveConflict, fieldErrors, problem, version: () => version.current, unsavedAnswers: (): Record<QuestionId, AnswerValue | null> => Object.fromEntries(dirty.current), hasUnsaved: () => dirty.current.size > 0 };
 }

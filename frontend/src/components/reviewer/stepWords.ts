@@ -14,6 +14,7 @@ export class StepWords<Place = unknown> {
   private copy: string | null = null;
   private words = new Map<string, string>();
   private open = new Set<string>();
+  private answers: Record<string, unknown> = {};
   private pending: string[] = [];
   private left: readonly string[] = [];
   private listeners = new Set<() => void>();
@@ -91,6 +92,20 @@ export class StepWords<Place = unknown> {
     this.pending = this.pending.filter((k) => !gone.includes(k));
     this.copy = [this.copy, ...gone.map((k) => this.get(k))].filter((t) => t !== null && t !== '').join('\n\n');
     gone.forEach((k) => this.words.delete(k));
+    this.tell();
+  }
+  /** The answers typed in the stage's form and not saved, when the page is rebuilt: the new page takes them back (or shows them to copy). */
+  keepAnswers(unsaved: Record<string, unknown>): void {
+    this.answers = { ...this.answers, ...unsaved };
+  }
+  takeAnswers(): Record<string, unknown> {
+    const out = this.answers;
+    this.answers = {};
+    return out;
+  }
+  /** Words that could not come back to a place are shown, once, to be copied. */
+  addToCopy(text: string): void {
+    this.copy = [this.copy, text].filter((t) => t !== null && t !== '').join('\n\n');
     this.tell();
   }
   /** The words to be copied, or null. */

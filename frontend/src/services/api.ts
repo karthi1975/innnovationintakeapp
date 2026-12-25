@@ -6,7 +6,7 @@
 import axios, { type AxiosRequestConfig } from 'axios';
 import { getRequestHeaders, handleUnauthorized } from '@platform';
 import { API_CONFIG } from '../config/api.ts';
-import { currentWriteGate, WriteBlocked } from './writeGate.ts';
+import { currentWriteGate, WriteBlocked, type WriteGate } from './writeGate.ts';
 
 export const api = axios.create({ baseURL: API_CONFIG.baseUrl, timeout: API_CONFIG.timeoutMs });
 
@@ -14,7 +14,10 @@ const isWrite = (method: string | undefined): boolean => (method ?? 'get').toLow
 
 api.interceptors.request.use(async (config) => {
   // While the page is in doubt about an earlier write (see `writeGate`), no write leaves it: reads still do.
-  if (isWrite(config.method) && config.harmless !== true && currentWriteGate()?.inDoubt()) throw new WriteBlocked();
+  const gate = currentWriteGate();
+  if (isWrite(config.method) && config.harmless !== true && gate?.inDoubt()) throw new WriteBlocked();
+  // The gate is bound now, when the write is sent: its lost answer may arrive after the person has moved on to another page.
+  if (gate) config.sentFrom = gate;
   const headers = await getRequestHeaders();
   for (const [name, value] of Object.entries(headers)) config.headers.set(name, value);
   return config;
@@ -28,7 +31,7 @@ api.interceptors.response.use(
     // A save that tries again by itself (`keepsTrying`) starts no doubt but is held while one stands; a `harmless` write starts none and is never held.
     if (axios.isAxiosError(error) && isWrite(error.config?.method) && error.config?.keepsTrying !== true && error.config?.harmless !== true) {
       const status = error.response?.status;
-      if (status === undefined ? error.code !== 'ERR_CANCELED' : status >= 500) currentWriteGate()?.lost();
+      if (status === undefined ? error.code !== 'ERR_CANCELED' : status >= 500) error.config?.sentFrom?.lost();
     }
     return Promise.reject(error);
   },
@@ -56,5 +59,7 @@ declare module 'axios' {
     keepsTrying?: boolean;
     /** A write that is only a record, or harmless to repeat (an audit record, a hide, a draft request): it never starts a doubt and is never held back by one. */
     harmless?: boolean;
+    /** The page's gate at the moment the write was sent (set by the client). */
+    sentFrom?: WriteGate;
   }
 }

@@ -45,7 +45,9 @@ export async function readFresh(qc: QueryClient, keys?: readonly (readonly unkno
   if (keys !== undefined && needed.length === 0) throw new Error('nothing to read');
   // Everything else on screen is read too (a panel's own data), but only the named queries have to succeed.
   const rest = keys === undefined ? [] : cache.findAll({ type: 'active' }).filter((q) => !queries.includes(q));
-  await Promise.all([...queries, ...rest].map((q) => qc.refetchQueries({ queryKey: q.queryKey, exact: true }).catch(() => undefined)));
+  // The others are started and left to finish by themselves: a side panel that hangs must not hold the Reload.
+  for (const q of rest) void qc.refetchQueries({ queryKey: q.queryKey, exact: true }).catch(() => undefined);
+  await Promise.all(queries.map((q) => qc.refetchQueries({ queryKey: q.queryKey, exact: true }).catch(() => undefined)));
   for (const q of needed) if (q.state.fetchStatus === 'paused' || q.state.status === 'error' || q.state.dataUpdatedAt < startedAt) throw new Error('not read');
   return Math.min(...needed.map((q) => q.state.dataUpdatedAt));
 }

@@ -20,6 +20,7 @@ import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { useSaveAfterDoubt } from './useSaveAfterDoubt.ts';
+import { useKeptAnswers } from './useKeptAnswers.ts';
 import { NONE, sameStep, stepOffered, type OpenStep } from './openStep.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -99,7 +100,6 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
       setProblem(classify(error));
     }
   };
-  /** A write needs everything typed to be saved first, and the version autosave holds. */
   const settled = async (): Promise<number> => {
     if (again.doubt) throw new WriteBlocked(); // nothing is saved or sent before the page was read again; typed answers stay
     if (!(await auto.flush())) throw new Error('Your answers are not all saved yet. Use Try again beside the save status, then continue.');
@@ -224,7 +224,8 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const dismissCheck = async (questionId: string): Promise<void> => {
     followDismiss((await actions.dismissKeptCheck.mutateAsync(questionId)).version);
   };
-  useSaveAfterDoubt(again.doubt, auto);
+  useSaveAfterDoubt(again.doubt, auto, submission.version);
+  useKeptAnswers({ auto, words, activeView: definition.views.find((v) => v.id === viewId), questions: definition.questions });
   const reload = (): void => {
     setProblem(null);
     words.markReload();

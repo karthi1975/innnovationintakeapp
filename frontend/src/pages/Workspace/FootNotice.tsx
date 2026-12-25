@@ -43,7 +43,7 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
   const failed = d.problem?.kind === 'error' ? d.problem : null;
   const again = useReadAgain();
   // A press that was held back (or lost its answer) says it here; a box step says it in its own box. Once the page has been read again nothing is left to say.
-  const lost = d.problem?.kind === 'lost' && (!again.page || again.doubt);
+  const lost = d.problem?.kind === 'lost' && (!again.page || (again.doubt && d.open.kind === 'none')); // an open step with a box says it in its own box
   const refusal = d.refused && (inOpen || held);
   if (!refusal && !changed && !failed && !lost && d.orphan === null && !held) return null;
   return (

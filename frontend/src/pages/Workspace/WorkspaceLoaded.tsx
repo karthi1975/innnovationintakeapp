@@ -45,7 +45,6 @@ import { useAssignFocus } from './useAssignFocus.ts';
 import { StepWordsContext } from '../../components/reviewer/index.ts';
 import type { StepWords } from '../../components/reviewer/index.ts';
 import type { OpenStep } from './useCoordinatorDesk.ts';
-import { WorkspaceReadAgain } from './WorkspaceReadAgain.tsx';
 
 export interface WorkspaceLoadedProps {
   submission: StaffSubmissionResponse;
@@ -119,7 +118,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   const [startInDetails] = useState(() => step.other.some((a) => d.footKey === stepKey(a.transitionId)));
 
   return (
-    <WorkspaceReadAgain id={id} words={words} onReload={onReload}>
+    <>
       <StepWordsContext.Provider value={words as StepWords}>
         <RequestTextProvider answers={found}>
           <EvidenceProvider>
@@ -292,6 +291,6 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
           </EvidenceProvider>
         </RequestTextProvider>
       </StepWordsContext.Provider>
-    </WorkspaceReadAgain>
+    </>
   );
 }

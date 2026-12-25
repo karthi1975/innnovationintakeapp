@@ -56,8 +56,11 @@ export function PanelProblem({
 }) {
   const again = useReadAgain();
   // With a page above, the doubt is the page's: the panel says it whether this panel lost the answer or another step did, and says nothing once it is over.
-  if (again.page ? again.doubt : problem !== null && isLostText(problem)) {
-    return <LostNotice what={what} earlier={problem === null || !isLostText(problem)} state={again.state} onReload={() => void again.run().then((ok) => ok && onClear())} />;
+  const own = problem !== null && isLostText(problem);
+  // Another step lost its answer: that step (or the page's one line) says it with Reload; this panel's buttons are only held back.
+  if (again.page && again.doubt && !own) return null;
+  if (again.page ? again.doubt : own) {
+    return <LostNotice what={what} state={again.state} onReload={() => void again.run().then((ok) => ok && onClear())} />;
   }
   if (problem === null || isLostText(problem)) return null;
   return (
