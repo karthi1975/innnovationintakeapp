@@ -1345,7 +1345,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "at": "2026-01-05T09:00:10.000Z",
       "actor": "Sam Ortiz",
       "action": "created",
-      "label": "created",
+      "label": "Request started",
       "toStage": "draft"
      },
      {
@@ -4361,7 +4361,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "at": "2026-01-05T09:00:10.000Z",
       "actor": "Sam Ortiz",
       "action": "created",
-      "label": "created",
+      "label": "Request started",
       "toStage": "draft"
      },
      {
@@ -4396,7 +4396,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "at": "2026-01-05T09:01:03.000Z",
       "actor": "Rae Kim",
       "action": "signOff",
-      "label": "signOff",
+      "label": "AI signed off",
       "domain": "ai"
      },
      {
@@ -4404,7 +4404,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "at": "2026-01-05T09:01:07.000Z",
       "actor": "Lee Ortiz",
       "action": "signOff",
-      "label": "signOff",
+      "label": "Project Management signed off",
       "domain": "projectManagement"
      },
      {
@@ -4412,7 +4412,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "at": "2026-01-05T09:01:11.000Z",
       "actor": "Dana Cho",
       "action": "signOff",
-      "label": "signOff",
+      "label": "Security signed off",
       "domain": "security"
      },
      {
@@ -4420,7 +4420,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "at": "2026-01-05T09:01:14.000Z",
       "actor": "Dana Cho",
       "action": "withdrawSignOff",
-      "label": "withdrawSignOff",
+      "label": "Security sign-off withdrawn",
       "domain": "security",
       "reason": "Look again."
      },
@@ -4429,7 +4429,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "at": "2026-01-05T09:01:17.000Z",
       "actor": "Dana Cho",
       "action": "signOff",
-      "label": "signOff",
+      "label": "Security signed off",
       "domain": "security"
      },
      {

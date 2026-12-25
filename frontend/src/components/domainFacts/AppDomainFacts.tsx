@@ -141,6 +141,8 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
   const rows: ReactNode[] = [];
   if (why === undefined && requester && facts.note?.reason) {
     rows.push(pair('Why', facts.note.reason, 'why'));
+  } else if (requester && why?.by === 'rule' && why.answers.length === 0 && (why.byCount?.domains.length ?? 0) === 0) {
+    rows.push(pair('Why', 'The rules for this kind of request ask for it, from your answers.', 'why'));
   } else if (why === undefined || (why.by === 'rule' && why.answers.length === 0 && (why.byCount?.domains.length ?? 0) === 0)) {
     rows.push(pair('Why', NOT_SAID, 'why'));
   } else if (why.by === 'rule') {

@@ -21,7 +21,7 @@ export interface WhereInput {
   /** The analyst who has it, when one is named: said instead of "the intake coordinator". */
   holder?: string | undefined;
   /** The request was reopened and is back at the intake coordinator. */
-  reopened?: boolean | undefined;
+  reopened?: boolean | { reason?: string | undefined } | undefined;
   /** Draft: required questions left. Unknown when absent. */
   left?: number | undefined;
   /** When it came to where it is now. */
@@ -75,7 +75,10 @@ export function whereLine(i: WhereInput, now: Date = new Date()): WhereWords {
     }
     case 'triage':
     case 'assessment':
-      if (i.reopened) return { now: `Reopened. It is with ${i.holder ?? COORDINATOR} again.`, next: 'Next, they decide who reviews it.' };
+      if (i.reopened) {
+        const why = typeof i.reopened === 'object' ? i.reopened.reason?.trim() : undefined;
+        return { now: `Reopened. It is with ${i.holder ?? COORDINATOR} again.${why ? ` \u201C${why}\u201D` : ''}`, next: 'Next, they decide who reviews it.' };
+      }
       if (i.stageId === 'assessment') return { now: `Being assessed by ${i.holder ?? COORDINATOR}.`, next: 'Next, they decide which IT domains review it.' };
       return { now: withAgo(`With ${i.holder ?? COORDINATOR}`, i.movedAt, now), next: 'Next, they decide who reviews it. They may ask you for more.' };
     case 'domainReview':

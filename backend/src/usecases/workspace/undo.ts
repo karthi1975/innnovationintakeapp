@@ -13,7 +13,9 @@ import type { WorkspaceDeps } from './deps.ts';
 
 /** Another BA trying to undo is a right role at the wrong time, so it is a 409 with reasons, never a 403 (ARCH). */
 const refused = (code: string, reasons: string[]): DomainError =>
-  code === 'REASON_REQUIRED' ? new DomainError('REASON_REQUIRED', reasons[0] ?? 'Say why.', { blockedBy: reasons }) : new DomainError('REQUIREMENT_UNMET', reasons[0] ?? 'This cannot be undone.', { blockedBy: reasons });
+  code === 'REASON_REQUIRED'
+    ? new DomainError('REASON_REQUIRED', reasons[0] ?? 'Say why.', { blockedBy: reasons })
+    : new DomainError('REQUIREMENT_UNMET', reasons[0] ?? 'This cannot be undone.', { blockedBy: reasons });
 
 export async function undoLastStep(deps: WorkspaceDeps, actor: AuthContext, id: string, input: UndoRequest): Promise<UndoResponse> {
   const loaded = await loadSubmission(deps, id);
@@ -41,6 +43,11 @@ export async function undoLastStep(deps: WorkspaceDeps, actor: AuthContext, id: 
     const undoneId = (applied.event.detail as { undoes?: string } | undefined)?.undoes;
     const before = (history.find((e) => e.id === undoneId)?.detail as { before?: TransitionUndoSnapshot } | undefined)?.before;
     if (before?.infoRequest !== undefined) next = { ...next, infoRequest: before.infoRequest };
+    // The reply the second ask removed comes back as it was, with its meta. Events from before this was kept have none: nothing is restored.
+    if (before?.infoReply !== undefined) {
+      next = { ...next, answers: { ...next.answers, ...before.infoReply.answers } };
+      if (before.infoReply.meta !== undefined) next = { ...next, answerMeta: { ...next.answerMeta, ...before.infoReply.meta } };
+    }
   }
   // Taking back "ask for more information" takes back the follow-up questions it sent: they are the analyst's again, unsent (T23).
   if (undone === 'requestInfo') {

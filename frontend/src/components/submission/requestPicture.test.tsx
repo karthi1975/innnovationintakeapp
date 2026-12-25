@@ -95,6 +95,11 @@ describe('whereLine: every stage says where it is and what comes next', () => {
     expect(line({ stageId: 'withdrawn' })).toEqual({ now: 'Withdrawn.', next: 'Nothing more happens.' });
   });
 
+  it('reopened with a reason: the reason is in the line, in quotes; without one the line is as before', () => {
+    expect(line({ stageId: 'assessment', reopened: { reason: 'New facts.' } }).now).toBe('Reopened. It is with the intake coordinator again. \u201CNew facts.\u201D');
+    expect(line({ stageId: 'assessment', reopened: { reason: '  ' } }).now).toBe('Reopened. It is with the intake coordinator again.');
+  });
+
   it('reopened: said so, whatever the domains were before', () => {
     expect(line({ stageId: 'assessment', reopened: true })).toEqual({ now: 'Reopened. It is with the intake coordinator again.', next: 'Next, they decide who reviews it.' });
     expect(line({ stageId: 'triage', reopened: true }).now).toBe('Reopened. It is with the intake coordinator again.');

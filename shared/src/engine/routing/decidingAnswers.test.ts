@@ -17,7 +17,10 @@ describe('decidingAnswers on the nine-domain fixture', () => {
 
   it('names every answer that held when several did, once each', () => {
     const rows = decidingAnswers(view, { ...quiet(), 'fact.existingServiceScope': false, 'fact.selfHosted': true });
-    expect(of(rows, 'compliance')?.answers.map((a) => [a.questionId, a.answer])).toEqual([['fact.existingServiceScope', 'No'], ['fact.selfHosted', 'Yes']]);
+    expect(of(rows, 'compliance')?.answers.map((a) => [a.questionId, a.answer])).toEqual([
+      ['fact.existingServiceScope', 'No'],
+      ['fact.selfHosted', 'Yes'],
+    ]);
     expect(of(rows, 'security')?.answers.map((a) => a.questionId)).toEqual(['fact.existingServiceScope']);
   });
 
@@ -66,7 +69,16 @@ describe('decidingAnswers on the nine-domain fixture', () => {
   it('prints an option by its label, and does not name a question the definition does not know', () => {
     const def = {
       ...view,
-      questions: [{ id: 'q.host', label: 'Where is it hosted?', options: [{ id: 'uni', label: 'By the University' }, { id: 'out', label: 'Outside' }] }],
+      questions: [
+        {
+          id: 'q.host',
+          label: 'Where is it hosted?',
+          options: [
+            { id: 'uni', label: 'By the University' },
+            { id: 'out', label: 'Outside' },
+          ],
+        },
+      ],
       routing: { ...view.routing, rules: view.routing.rules.filter((r) => r.domain === 'security').map((r) => ({ ...r, when: { eq: [{ answer: 'q.host' }, 'out'] } as never })) },
     };
     expect(decidingAnswers(def, { 'q.host': 'out' })[0]?.answers).toEqual([{ questionId: 'q.host', label: 'Where is it hosted?', answer: 'Outside' }]);
@@ -109,4 +121,29 @@ describe('every stored routing example', () => {
       }
     });
   }
+});
+
+describe('decidingAnswers on the IT request type: a rule that routed a domain is read as a rule', () => {
+  const BASE_IT: Record<string, AnswerValue> = {
+    'route.existingService': 'yes',
+    'route.agreement': 'no',
+    'route.newDesign': 'no',
+    'route.nonPublicData': 'no',
+    'route.application': 'no',
+    'route.newProduct': 'no',
+    'route.usesAI': 'no',
+    'route.safety': 'no',
+    'route.effort': 'le80',
+  };
+  it('Project Management brought in by the count of other IT domains is a rule, with the other domains named', () => {
+    const rows = decidingAnswers(IT_REQUEST_DEFINITION, { ...BASE_IT, 'route.existingService': 'no', 'route.universityHosted': 'yes' });
+    const pm = rows.find((r) => r.domain === 'projectManagement');
+    expect(pm?.by).toBe('rule');
+    expect(pm?.byCount?.domains.map((d) => d.domain).sort()).toEqual(['compliance', 'security']);
+  });
+  it('Project Management brought in by the effort answer alone is a rule that says the answer', () => {
+    const pm = decidingAnswers(IT_REQUEST_DEFINITION, { ...BASE_IT, 'route.effort': 'gt80' }).find((r) => r.domain === 'projectManagement');
+    expect(pm?.by).toBe('rule');
+    expect(pm?.answers.length).toBeGreaterThan(0);
+  });
 });

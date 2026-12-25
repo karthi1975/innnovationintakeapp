@@ -24,7 +24,7 @@ const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const ids = ['data', 'security', 'legal'] as const;
 const labels = { data: 'Data', security: 'Security', legal: 'Legal' };
 const routing = [
-  ...ids.slice(0, 2).map((domain) => ({ domain, label: labels[domain], routed: true, reason: `${labels[domain]} reason` })),
+  ...ids.slice(0, 2).map((domain) => ({ domain, label: labels[domain], routed: true, byDecision: true as const, reason: `${labels[domain]} reason` })),
   { domain: 'legal', label: 'Legal', routed: false, reason: 'Legal not needed' },
 ];
 const reviews = [

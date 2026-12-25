@@ -38,7 +38,7 @@ const reviews = [
   { domain: 'security', label: 'Security', status: 'signedOff' as const, signedOffAt: '2026-12-02T09:00:00.000Z', comment: 'Complete.' },
   { domain: 'legal', label: 'Legal', status: 'awaiting' as const, openedAt: '2026-12-01T09:00:00.000Z' },
 ];
-const routing = reviews.map((r) => ({ domain: r.domain, label: r.label, routed: true, reason: `${r.label} reviews it` }));
+const routing = reviews.map((r) => ({ domain: r.domain, label: r.label, routed: true, byDecision: true as const, reason: `${r.label} reviews it` }));
 
 describe('the one line under the title', () => {
   it('in domain review it counts the signed-off domains and says what is next; a domain that was only asked says "Asked N days ago"', async () => {
@@ -86,10 +86,10 @@ describe('the one line under the title', () => {
       routing,
       domainReviews: reviews,
       decision: { 'gov.body': 'eac', 'gov.decision': 'approved', 'gov.date': '2026-12-25' },
-      history: [{ id: 'h1', at: '2026-12-26T10:00:00.000Z', actor: 'Admin', action: 'reopen', label: 'Reopened' }],
+      history: [{ id: 'h1', at: '2026-12-26T10:00:00.000Z', actor: 'Admin', action: 'reopen', label: 'Reopened', reason: 'The pilot moved.' }],
     });
     renderApp('/submissions/r1');
-    expect(await screen.findByText('Reopened. It is with the intake coordinator again.')).toBeInTheDocument();
+    expect(await screen.findByText('Reopened. It is with the intake coordinator again. \u201CThe pilot moved.\u201D')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'The decision' })).toBeNull();
     expect(screen.queryByText(/Approved/)).toBeNull();
   });

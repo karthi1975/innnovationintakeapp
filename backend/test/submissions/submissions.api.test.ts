@@ -49,7 +49,10 @@ describe('create', () => {
 
   it('409 TYPE_NOT_AVAILABLE for a type with no published definition; 404 for an unknown type; 400 for a bad body', async () => {
     // The eight domain types are published on seed, so the unpublished type is one added to the catalog here.
-    await rt.deps.definitionStore.putCatalogEntry({ id: 'facilities', label: 'Facilities', description: 'Not available yet.', referencePrefix: 'FAC', order: 10, publishedVersion: null, version: 1 }, null);
+    await rt.deps.definitionStore.putCatalogEntry(
+      { id: 'facilities', label: 'Facilities', description: 'Not available yet.', referencePrefix: 'FAC', order: 10, publishedVersion: null, version: 1 },
+      null,
+    );
     const legal = await newDraft('sam', 'facilities');
     expect(legal.status).toBe(409);
     expect(legal.body.error.code).toBe('TYPE_NOT_AVAILABLE');
@@ -142,7 +145,9 @@ describe('get', () => {
         secretField: 'AI-JOB-DETAIL',
         committeeSummary: { text: 'UNCONFIRMED SUMMARY DRAFT' },
       },
-      domainReviews: [{ domain: 'security', status: 'awaiting', openedAt: '2026-01-05T09:00:00.000Z', assignee: { oid: 'oid-reviewer', name: 'Dana Cho', at: '2026-01-05T09:00:00.000Z' } }],
+      domainReviews: [
+        { domain: 'security', status: 'awaiting', openedAt: '2026-01-05T09:00:00.000Z', assignee: { oid: 'oid-reviewer', name: 'Dana Cho', at: '2026-01-05T09:00:00.000Z' } },
+      ],
     });
     await rt.deps.submissionWriter.create(agg, []);
     const r = await call('submissions.get', 'sam', { params: { id: agg.id } });
@@ -235,7 +240,10 @@ describe('save answers', () => {
     const one = await call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: { 'basics.title': 'My idea' }, expectedVersion: 1 } });
     expect(one.status).toBe(200);
     expect(one.body).toMatchObject({ version: 2, savedQuestionIds: ['basics.title'], title: 'My idea' });
-    const two = await call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: { 'strat.problem': 'A real need.', 'basics.usesAI': true }, expectedVersion: 2 } });
+    const two = await call('submissions.saveAnswers', 'sam', {
+      params: { id },
+      body: { viewId: 'round1', answers: { 'strat.problem': 'A real need.', 'basics.usesAI': true }, expectedVersion: 2 },
+    });
     expect(two.body.version).toBe(3);
     const got = await call('submissions.get', 'sam', { params: { id } });
     expect(got.body.view.answers).toMatchObject({ 'basics.title': { value: 'My idea' }, 'strat.problem': { value: 'A real need.' }, 'basics.usesAI': { value: true } });
@@ -315,7 +323,9 @@ describe('save answers', () => {
   it('concurrent saves on the same version: exactly one succeeds', async () => {
     const id = idOf(await newDraft('sam'));
     const results = await Promise.all(
-      ['a', 'b', 'c', 'd'].map((v) => call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: { 'basics.description': v }, expectedVersion: 1 } })),
+      ['a', 'b', 'c', 'd'].map((v) =>
+        call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: { 'basics.description': v }, expectedVersion: 1 } }),
+      ),
     );
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     expect(results.filter((r) => r.status === 409)).toHaveLength(3);
@@ -374,9 +384,18 @@ describe('transitions', () => {
     const events = await rt.deps.submissionReader.history(id, { staff: true });
     expect(events.items.map((e) => e.action)).toEqual(['created', 'answersSaved', 'submit']);
     const byRef = await call('submissions.byReference', 'sam', { params: { ref: 'inn-2026-0001' } });
-    expect(byRef.body).toEqual({ id, reference: 'INN-2026-0001', title: 'Automated discharge reminders', typeId: 'innovation', stage: { id: 'triage', label: 'With a business analyst' } });
+    expect(byRef.body).toEqual({
+      id,
+      reference: 'INN-2026-0001',
+      title: 'Automated discharge reminders',
+      typeId: 'innovation',
+      stage: { id: 'triage', label: 'With a business analyst' },
+    });
     // After submit the owner can no longer edit round 1.
-    const edit = await call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round1', answers: { 'basics.title': 'Late' }, expectedVersion: t.body.submission.version } });
+    const edit = await call('submissions.saveAnswers', 'sam', {
+      params: { id },
+      body: { viewId: 'round1', answers: { 'basics.title': 'Late' }, expectedVersion: t.body.submission.version },
+    });
     expect(edit.status).toBe(409);
   });
 
@@ -465,13 +484,51 @@ describe('transitions', () => {
     expect(early.status).toBe(409);
     expect(early.body.error.code).toBe('REQUIREMENT_UNMET');
     expect((await call('submissions.transition', 'jamie', { params: { id }, body: { transitionId: 'respondInfo', expectedVersion: view.version } })).status).toBe(403);
-    expect((await call('submissions.saveAnswers', 'jamie', { params: { id }, body: { viewId: 'infoResponse', answers: { 'info.response': 'x' }, expectedVersion: view.version } })).status).toBe(403);
+    expect(
+      (await call('submissions.saveAnswers', 'jamie', { params: { id }, body: { viewId: 'infoResponse', answers: { 'info.response': 'x' }, expectedVersion: view.version } }))
+        .status,
+    ).toBe(403);
 
-    const saved = await call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'infoResponse', answers: { 'info.response': 'Med-surg 4 East first; about 12 carts.' }, expectedVersion: view.version } });
+    const saved = await call('submissions.saveAnswers', 'sam', {
+      params: { id },
+      body: { viewId: 'infoResponse', answers: { 'info.response': 'Med-surg 4 East first; about 12 carts.' }, expectedVersion: view.version },
+    });
     expect(saved.status).toBe(200);
     const done = await call('submissions.transition', 'sam', { params: { id }, body: { transitionId: 'respondInfo', expectedVersion: saved.body.version } });
     expect(done.status).toBe(200);
     expect(done.body).toMatchObject({ fromStage: 'moreInfo', toStage: 'triage' });
+  });
+
+  it('a second request for more information starts with its own reply unanswered; the form answers stay', async () => {
+    const { id, t } = await submitted('sam');
+    const ask = (reason: string, version: number, asked: string[]) =>
+      call('submissions.transition', 'bea', { params: { id }, body: { transitionId: 'requestInfo', expectedVersion: version, reason, askedQuestionIds: asked } });
+    const first = await ask('Which units?', t.body.submission.version, ['basics.beneficiaries']);
+    expect(first.status).toBe(200);
+    const v1 = (await call('submissions.get', 'sam', { params: { id } })).body;
+    const saved = await call('submissions.saveAnswers', 'sam', {
+      params: { id },
+      body: { viewId: 'infoResponse', answers: { 'info.response': 'Med-surg first.' }, expectedVersion: v1.version },
+    });
+    const done = await call('submissions.transition', 'sam', { params: { id }, body: { transitionId: 'respondInfo', expectedVersion: saved.body.version } });
+    expect(done.status).toBe(200);
+    const v2 = (await call('submissions.get', 'sam', { params: { id } })).body;
+    // The same question again, and then a message only: each round starts with the reply unanswered.
+    for (const asked of [['basics.beneficiaries'], []]) {
+      const again = await ask('One more thing.', v2.version, asked);
+      expect(again.status).toBe(200);
+      const now = (await call('submissions.get', 'sam', { params: { id } })).body;
+      expect(now.view.stage.id).toBe('moreInfo');
+      expect(now.view.answers['info.response']).toBeUndefined();
+      expect(now.view.answers['basics.beneficiaries']).toBeDefined();
+      const back = await call('submissions.saveAnswers', 'sam', {
+        params: { id },
+        body: { viewId: 'infoResponse', answers: { 'info.response': 'Second reply.' }, expectedVersion: now.version },
+      });
+      const sent = await call('submissions.transition', 'sam', { params: { id }, body: { transitionId: 'respondInfo', expectedVersion: back.body.version } });
+      expect(sent.status).toBe(200);
+      v2.version = (await call('submissions.get', 'sam', { params: { id } })).body.version;
+    }
   });
 });
 
@@ -513,21 +570,32 @@ describe('staff answers stay private until committed (D-41)', () => {
   it('a BA autosave is hidden from the submitter; a commit publishes it; an admin correction needs a reason', async () => {
     const { id, t } = await submitted('sam');
     const v0 = t.body.submission.version as number;
-    const typing = await call('submissions.saveAnswers', 'bea', { params: { id }, body: { viewId: 'round2', answers: { 'clin.safety': 'draft thoughts' }, commit: false, expectedVersion: v0 } });
+    const typing = await call('submissions.saveAnswers', 'bea', {
+      params: { id },
+      body: { viewId: 'round2', answers: { 'clin.safety': 'draft thoughts' }, commit: false, expectedVersion: v0 },
+    });
     expect(typing.status).toBe(200);
     const hidden = await call('submissions.get', 'sam', { params: { id } });
     expect(JSON.stringify(hidden.body)).not.toContain('draft thoughts');
     const staff = await call('submissions.get', 'bea', { params: { id } });
     expect(staff.body.submission.answers['clin.safety']).toBe('draft thoughts');
     expect(staff.body.submission.answerMeta['clin.safety']).toEqual({ pendingPublish: true });
-    const done = await call('submissions.saveAnswers', 'bea', { params: { id }, body: { viewId: 'round2', answers: { 'clin.safety': 'final wording' }, commit: true, expectedVersion: typing.body.version } });
+    const done = await call('submissions.saveAnswers', 'bea', {
+      params: { id },
+      body: { viewId: 'round2', answers: { 'clin.safety': 'final wording' }, commit: true, expectedVersion: typing.body.version },
+    });
     expect(done.status).toBe(200);
     expect((await call('submissions.get', 'sam', { params: { id } })).body.view.answers['clin.safety']).toEqual({ value: 'final wording' });
     expect((await call('submissions.get', 'bea', { params: { id } })).body.submission.answerMeta).toBeUndefined();
     // The submitter cannot write staff views.
-    expect((await call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round2', answers: { 'clin.safety': 'x' }, expectedVersion: done.body.version } })).status).toBe(409);
+    expect(
+      (await call('submissions.saveAnswers', 'sam', { params: { id }, body: { viewId: 'round2', answers: { 'clin.safety': 'x' }, expectedVersion: done.body.version } })).status,
+    ).toBe(409);
     // Admin: round 1 is not editable in triage, so a correction needs a reason.
-    const noReason = await call('submissions.saveAnswers', 'ada', { params: { id }, body: { viewId: 'round1', answers: { 'basics.title': 'Fixed typo' }, expectedVersion: done.body.version } });
+    const noReason = await call('submissions.saveAnswers', 'ada', {
+      params: { id },
+      body: { viewId: 'round1', answers: { 'basics.title': 'Fixed typo' }, expectedVersion: done.body.version },
+    });
     expect(noReason.status).toBe(409);
     expect(noReason.body.error.code).toBe('REASON_REQUIRED');
   });

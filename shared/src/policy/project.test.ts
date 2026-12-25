@@ -4,9 +4,12 @@ import { admin, ba, def, ev, makeSub, otherSubmitter, owner } from '../engine/wo
 import { currentAnswersHash } from '../engine/workflow/state.ts';
 import { signOffHash, type WorkflowSubmission } from '../engine/workflow/index.ts';
 import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment, type SubmitterView } from './index.ts';
+import { INNOVATION_DEFINITION } from '../definitions/seed/innovation.ts';
+import { IT_REQUEST_DEFINITION } from '../definitions/seed/itRequest.ts';
 import { requesterListFields } from './requesterFields.ts';
 
 const AT = '2026-03-01T00:00:00.000Z';
+const SHIPPED = [INNOVATION_DEFINITION, IT_REQUEST_DEFINITION];
 const person = (name: string) => ({ oid: `oid-${name}`, name });
 
 const result = (domain: string, label: string, over: Partial<DomainRoutingResult>): DomainRoutingResult => ({
@@ -25,9 +28,27 @@ const result = (domain: string, label: string, over: Partial<DomainRoutingResult
 });
 
 const attachments: ProjectableAttachment[] = [
-  { id: 'a1', blobKey: 'HIDE-BLOBKEY-1', displayName: 'SHOW-ATT-STAFF.pdf', contentType: 'application/pdf', size: 10, status: 'clean', uploadedBy: person('SHOW-STAFF-UPLOADER'), uploadedAt: AT },
+  {
+    id: 'a1',
+    blobKey: 'HIDE-BLOBKEY-1',
+    displayName: 'SHOW-ATT-STAFF.pdf',
+    contentType: 'application/pdf',
+    size: 10,
+    status: 'clean',
+    uploadedBy: person('SHOW-STAFF-UPLOADER'),
+    uploadedAt: AT,
+  },
   { id: 'a2', blobKey: 'HIDE-BLOBKEY-2', displayName: 'SHOW-BLOCKED.pdf', contentType: 'application/pdf', size: 10, status: 'infected', uploadedBy: owner, uploadedAt: AT },
-  { id: 'a3', blobKey: 'HIDE-BLOBKEY-3', displayName: 'HIDE-STILL-UPLOADING.pdf', contentType: 'application/pdf', size: 10, status: 'uploading', uploadedBy: owner, uploadedAt: AT },
+  {
+    id: 'a3',
+    blobKey: 'HIDE-BLOBKEY-3',
+    displayName: 'HIDE-STILL-UPLOADING.pdf',
+    contentType: 'application/pdf',
+    size: 10,
+    status: 'uploading',
+    uploadedBy: owner,
+    uploadedAt: AT,
+  },
 ];
 
 const history = [
@@ -84,7 +105,15 @@ function richFields(patch: Partial<WorkflowSubmission>): WorkflowSubmission {
     manualDecisions: { legal: { routed: false, reason: 'HIDE-RAW-MANUAL' } },
     overrides: { legal: { routed: false, reason: 'HIDE-RAW-OVERRIDE' } },
     misrouteFlags: [
-      { id: 'f1', domain: 'legal', reason: 'SHOW-FLAG-REASON', by: person('x'), at: AT, status: 'resolved', resolution: { kind: 'keep', reason: 'SHOW-FLAG-RESOLUTION', by: person('y'), at: AT } },
+      {
+        id: 'f1',
+        domain: 'legal',
+        reason: 'SHOW-FLAG-REASON',
+        by: person('x'),
+        at: AT,
+        status: 'resolved',
+        resolution: { kind: 'keep', reason: 'SHOW-FLAG-RESOLUTION', by: person('y'), at: AT },
+      },
       { id: 'f2', domain: 'security', reason: 'HIDE-OPEN-FLAG-REASON', by: person('z'), at: AT, status: 'open' },
     ],
     followUps: [
@@ -97,8 +126,25 @@ function richFields(patch: Partial<WorkflowSubmission>): WorkflowSubmission {
     disqualification: { reason: 'SHOW-DQ-REASON', by: person('d'), at: AT },
     committeeSummary: { text: 'SHOW-SUMMARY-CONFIRMED', confirmedBy: 'SHOW-CONFIRMER', confirmedAt: AT },
     domainReviews: [
-      { domain: 'security', status: 'signedOff', openedAt: AT, signedOffBy: 'SHOW-REVIEWER', signedOffByOid: 'HIDE-REVIEWER-OID', signedOffAt: AT, comment: 'SHOW-SIGNOFF-COMMENT', answersHash: 'HIDE-HASH', assignee: { oid: 'o', name: 'HIDE-REVIEW-ASSIGNEE', at: AT }, assessment: { score: 4, rationale: 'SHOW-RATIONALE', rubricId: 'sec-sample', confirmedBy: 'rev' } },
-      { domain: 'data', status: 'awaiting', openedAt: AT, withdrawal: { reason: 'SHOW-WITHDRAWAL-REASON', by: person('w'), at: AT }, assessment: { score: 2, rationale: 'HIDE-DRAFT-RATIONALE', rubricId: 'sec-sample' } },
+      {
+        domain: 'security',
+        status: 'signedOff',
+        openedAt: AT,
+        signedOffBy: 'SHOW-REVIEWER',
+        signedOffByOid: 'HIDE-REVIEWER-OID',
+        signedOffAt: AT,
+        comment: 'SHOW-SIGNOFF-COMMENT',
+        answersHash: 'HIDE-HASH',
+        assignee: { oid: 'o', name: 'HIDE-REVIEW-ASSIGNEE', at: AT },
+        assessment: { score: 4, rationale: 'SHOW-RATIONALE', rubricId: 'sec-sample', confirmedBy: 'rev' },
+      },
+      {
+        domain: 'data',
+        status: 'awaiting',
+        openedAt: AT,
+        withdrawal: { reason: 'SHOW-WITHDRAWAL-REASON', by: person('w'), at: AT },
+        assessment: { score: 2, rationale: 'HIDE-DRAFT-RATIONALE', rubricId: 'sec-sample' },
+      },
     ],
     ...patch,
   });
@@ -114,13 +160,17 @@ const project = (sub: WorkflowSubmission, opts: { history?: typeof history; atta
 function deepStrings(v: unknown, out: string[] = []): string[] {
   if (typeof v === 'string') out.push(v);
   else if (Array.isArray(v)) v.forEach((x) => deepStrings(x, out));
-  else if (v !== null && typeof v === 'object') for (const [k, x] of Object.entries(v)) {
+  else if (v !== null && typeof v === 'object')
+    for (const [k, x] of Object.entries(v)) {
       out.push(k);
       deepStrings(x, out);
     }
   return out;
 }
-const markers = (view: unknown, prefix: string) => deepStrings(view).join('\n').match(new RegExp(`${prefix}[A-Za-z0-9_-]*`, 'g')) ?? [];
+const markers = (view: unknown, prefix: string) =>
+  deepStrings(view)
+    .join('\n')
+    .match(new RegExp(`${prefix}[A-Za-z0-9_-]*`, 'g')) ?? [];
 const has = (view: unknown, s: string) => deepStrings(view).some((x) => x.includes(s));
 
 describe('Submitter projection: shown', () => {
@@ -128,15 +178,38 @@ describe('Submitter projection: shown', () => {
 
   it('shows every marker seeded for a "shown" row', () => {
     const expected = [
-      'SHOW-REF-0001', 'SHOW-TITLE', 'SHOW-OWNER-NAME', 'SHOW-ASSIGNEE', 'Next after assessment',
-      'SHOW-R1-TITLE', 'SHOW-R3-COMMITTED',
-      'SHOW-ROUTE-REASON-SEC', 'SHOW-ROUTE-REASON-LEGAL', 'SHOW-OVERRIDE-REASON',
-      'SHOW-FLAG-REASON', 'SHOW-FLAG-RESOLUTION',
-      'SHOW-INFO-MESSAGE', 'SHOW-INFO-BY', 'SHOW-FU-LABEL-SENT', 'SHOW-FU-LABEL-UNANSWERED', 'SHOW-FU-ANSWER', 'Drafted with AI and checked by the analyst',
-      'SHOW-DQ-REASON', 'SHOW-TRANS-REASON', 'SHOW-ACTOR-OWNER', 'SHOW-ACTOR-BA', 'SHOW-WITHDRAW-EVENT-REASON',
-      'SHOW-REVIEWER', 'SHOW-SIGNOFF-COMMENT', 'SHOW-WITHDRAWAL-REASON',
-      'SHOW-RATIONALE', 'Sample rubric', 'SHOW-SUMMARY-CONFIRMED',
-      'SHOW-ATT-STAFF.pdf', 'SHOW-BLOCKED.pdf', 'SHOW-STAFF-UPLOADER',
+      'SHOW-REF-0001',
+      'SHOW-TITLE',
+      'SHOW-OWNER-NAME',
+      'SHOW-ASSIGNEE',
+      'Next after assessment',
+      'SHOW-R1-TITLE',
+      'SHOW-R3-COMMITTED',
+      'SHOW-ROUTE-REASON-SEC',
+      'SHOW-ROUTE-REASON-LEGAL',
+      'SHOW-OVERRIDE-REASON',
+      'SHOW-FLAG-REASON',
+      'SHOW-FLAG-RESOLUTION',
+      'SHOW-INFO-MESSAGE',
+      'SHOW-INFO-BY',
+      'SHOW-FU-LABEL-SENT',
+      'SHOW-FU-LABEL-UNANSWERED',
+      'SHOW-FU-ANSWER',
+      'Drafted with AI and checked by the analyst',
+      'SHOW-DQ-REASON',
+      'SHOW-TRANS-REASON',
+      'SHOW-ACTOR-OWNER',
+      'SHOW-ACTOR-BA',
+      'SHOW-WITHDRAW-EVENT-REASON',
+      'SHOW-REVIEWER',
+      'SHOW-SIGNOFF-COMMENT',
+      'SHOW-WITHDRAWAL-REASON',
+      'SHOW-RATIONALE',
+      'Sample rubric',
+      'SHOW-SUMMARY-CONFIRMED',
+      'SHOW-ATT-STAFF.pdf',
+      'SHOW-BLOCKED.pdf',
+      'SHOW-STAFF-UPLOADER',
     ];
     for (const m of expected) expect(has(view, m), m).toBe(true);
   });
@@ -155,26 +228,78 @@ describe('Submitter projection: shown', () => {
     expect(none.answers['basics.title']).not.toHaveProperty('provenance');
   });
 
-  it('shows the BA\'s committed value, not the working value, for a staff question', () => {
+  it("shows the BA's committed value, not the working value, for a staff question", () => {
     expect(view.answers['r3.note']?.value).toBe('SHOW-R3-COMMITTED');
     expect(view.answers['fact.a']?.value).toBe(true);
   });
 
   it('routing lists decided domains only, with the reason and without traces', () => {
-    expect(view.routing.map((r) => [r.domain, r.routed])).toEqual([['security', true], ['legal', false], ['data', true]]);
+    expect(view.routing.map((r) => [r.domain, r.routed])).toEqual([
+      ['security', true],
+      ['legal', false],
+      ['data', true],
+    ]);
     expect(Object.keys(view.routing[0]!).sort()).toEqual(['domain', 'label', 'reason', 'routed']);
   });
 
   it('an AI-added domain carries the fixed reason and the quotes only; never the AI sentence, criterion, confidence or job (D-81)', () => {
-    const ai = { jobId: 'HIDE-JOB', criterionId: 'HIDE-CRIT-ID', criterionText: 'HIDE-CRIT-TEXT', evidence: [{ quote: 'SHOW-QUOTE-1', sourceQuestionId: 'q', sourceLabel: 'HIDE-SRC-LABEL' }, { quote: 'SHOW-QUOTE-2', sourceQuestionId: 'q', sourceLabel: 'HIDE-SRC-LABEL' }], inference: 'HIDE-INFERENCE', confidence: 'strong' as const };
-    const sub = rich({ routing: { computedAt: AT, results: [result('data', 'Data', { finalReason: 'HIDE-ENGINE-TEXT', override: { routed: true, reason: 'HIDE-OVERRIDE-REASON', by: 'AI assistant', source: 'ai', ai } })] } });
+    const ai = {
+      jobId: 'HIDE-JOB',
+      criterionId: 'HIDE-CRIT-ID',
+      criterionText: 'HIDE-CRIT-TEXT',
+      evidence: [
+        { quote: 'SHOW-QUOTE-1', sourceQuestionId: 'q', sourceLabel: 'HIDE-SRC-LABEL' },
+        { quote: 'SHOW-QUOTE-2', sourceQuestionId: 'q', sourceLabel: 'HIDE-SRC-LABEL' },
+      ],
+      inference: 'HIDE-INFERENCE',
+      confidence: 'strong' as const,
+    };
+    const sub = rich({
+      routing: {
+        computedAt: AT,
+        results: [result('data', 'Data', { finalReason: 'HIDE-ENGINE-TEXT', override: { routed: true, reason: 'HIDE-OVERRIDE-REASON', by: 'AI assistant', source: 'ai', ai } })],
+      },
+    });
     const v = project(sub);
     expect(v.routing).toEqual([{ domain: 'data', label: 'Data', routed: true, reason: 'Added automatically by AI.', addedByAi: true, quotes: ['SHOW-QUOTE-1', 'SHOW-QUOTE-2'] }]);
     expect(JSON.stringify(v)).not.toMatch(/HIDE-(JOB|CRIT|INFERENCE|SRC|ENGINE|OVERRIDE)|confidence|strong/);
   });
 
+  it('every action a requester can be sent in the history has words, never the raw action', () => {
+    // The actions written with visibility "all": started, sign-off and its withdrawal, undo, AI add and removal of a domain, a waiver and its undoing,
+    // and every step of the workflow (its own label).
+    const actions = ['created', 'signOff', 'withdrawSignOff', 'undo', 'routing.aiAdded', 'routing.removed', 'door.waived', 'door.unwaived'];
+    const events = actions.map((action, n) => ev({ id: `x${n}`, action, domain: 'security', actor: person('Someone') }));
+    const v = projectForSubmitter(def, owner, { submission: rich(), history: events, attachments: [] });
+    expect(v.ok).toBe(true);
+    if (!v.ok) return;
+    for (const h of v.view.history) {
+      expect(h.label, `the words for "${h.action}"`).not.toBe(h.action);
+      expect(h.label).not.toMatch(/[a-z][A-Z]|\./);
+    }
+    // A workflow step is worded by its own transition, in every definition that ships.
+    for (const d of SHIPPED) for (const t of d.workflow.transitions) expect(t.label, `step ${t.id}`).not.toBe(t.id);
+    expect(v.view.history.find((h) => h.action === 'signOff')?.label).toBe('Security signed off');
+  });
+
+  it('a routed domain says whether a person decided it: `byDecision` is there for a hand decision or an override, and not for a rule', () => {
+    const decision = { routed: true, reason: 'Needed for the data feed.', by: 'Bea Lin', at: AT, source: 'person' } as never;
+    const sub = rich({
+      routing: {
+        computedAt: AT,
+        results: [result('data', 'Data', {}), result('legal', 'Legal', { mode: 'manual', manualDecision: decision }), result('security', 'Security', { override: decision })],
+      },
+    });
+    const by = Object.fromEntries(project(sub).routing.map((r) => [r.domain, r.byDecision === true]));
+    expect(by).toEqual({ data: false, legal: true, security: true });
+  });
+
   it('the history label of an AI add names the domain and carries no detail', () => {
-    const v = projectForSubmitter(def, owner, { submission: rich(), history: [ev({ id: 'ai1', action: 'routing.aiAdded', domain: 'security', actor: person('AI assistant'), detail: { criterionId: 'HIDE-CRIT', confidence: 'plain' } })], attachments: [] });
+    const v = projectForSubmitter(def, owner, {
+      submission: rich(),
+      history: [ev({ id: 'ai1', action: 'routing.aiAdded', domain: 'security', actor: person('AI assistant'), detail: { criterionId: 'HIDE-CRIT', confidence: 'plain' } })],
+      attachments: [],
+    });
     if (!v.ok) throw new Error('not ok');
     expect(v.view.history[0]).toMatchObject({ label: 'IT domain added automatically by AI: Security' });
     expect(JSON.stringify(v.view.history)).not.toMatch(/HIDE-CRIT|confidence/);
@@ -234,7 +359,12 @@ describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', (
     const v = project(rich({ misrouteFlags: [open] }));
     expect(v.resolvedMisrouteFlags).toEqual([]);
     expect(markers(v, 'HIDE-')).toEqual([]);
-    const resolved = { ...open, reason: 'SHOW-NOW-RESOLVED', status: 'resolved' as const, resolution: { kind: 'remove' as const, reason: 'SHOW-REMOVED', by: person('r'), at: AT } };
+    const resolved = {
+      ...open,
+      reason: 'SHOW-NOW-RESOLVED',
+      status: 'resolved' as const,
+      resolution: { kind: 'remove' as const, reason: 'SHOW-REMOVED', by: person('r'), at: AT },
+    };
     const v2 = project(rich({ misrouteFlags: [resolved] }));
     expect(has(v2, 'SHOW-NOW-RESOLVED') && has(v2, 'SHOW-REMOVED')).toBe(true);
   });
@@ -268,7 +398,10 @@ describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', (
   });
 
   it('a transition with no snapshot falls back to the definition flag (data, not code)', () => {
-    const d2 = { ...def, workflow: { ...def.workflow, transitions: def.workflow.transitions.map((t) => (t.id === 'requestInfo' ? { ...t, reasonVisibleToSubmitter: false } : t)) } };
+    const d2 = {
+      ...def,
+      workflow: { ...def.workflow, transitions: def.workflow.transitions.map((t) => (t.id === 'requestInfo' ? { ...t, reasonVisibleToSubmitter: false } : t)) },
+    };
     const events = [ev({ id: 'x1', action: 'requestInfo', reason: 'HIDE-DEF-FLAG' }), ev({ id: 'x2', action: 'startAssessment', reason: 'SHOW-DEF-FLAG' })];
     const r = projectForSubmitter(d2, owner, { submission: rich(), history: events, attachments: [] });
     if (!r.ok) throw new Error('x');
@@ -280,7 +413,11 @@ describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', (
     const v = project(
       rich({
         stage: 'decided',
-        visibleAnswers: { 'gov.body': { value: 'DEC', publishedAt: AT }, 'gov.decision': { value: 'approved', publishedAt: AT }, 'gov.conditions': { value: 'HIDE-HIDDEN-ANSWER', publishedAt: AT } },
+        visibleAnswers: {
+          'gov.body': { value: 'DEC', publishedAt: AT },
+          'gov.decision': { value: 'approved', publishedAt: AT },
+          'gov.conditions': { value: 'HIDE-HIDDEN-ANSWER', publishedAt: AT },
+        },
       }),
       { history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z', toStage: 'decided' })] },
     );
@@ -294,7 +431,9 @@ describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', (
     expect(early.decision).toBeUndefined();
     expect(markers(early, 'HIDE-')).toEqual([]);
     expect(has(early, 'SHOW-GOV-BODY')).toBe(false);
-    const done = project(rich({ stage: 'decided', visibleAnswers: gov }), { history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z', toStage: 'decided' })] });
+    const done = project(rich({ stage: 'decided', visibleAnswers: gov }), {
+      history: [...history, ev({ id: 'd1', action: 'recordDecision', at: '2026-04-01T00:00:00.000Z', toStage: 'decided' })],
+    });
     expect(done.decision?.answers['gov.body']).toBe('SHOW-GOV-BODY');
   });
 
@@ -323,7 +462,13 @@ describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', (
     const sub = rich({
       domainReviews: [
         { ...rich().domainReviews[0]!, closedAt: closed },
-        { domain: 'legal', status: 'signedOff', openedAt: AT, closedAt: closed, assessment: { score: 1, rationale: 'HIDE-REMOVED-SCORE', rubricId: 'sec-sample', confirmedBy: 'rev' } },
+        {
+          domain: 'legal',
+          status: 'signedOff',
+          openedAt: AT,
+          closedAt: closed,
+          assessment: { score: 1, rationale: 'HIDE-REMOVED-SCORE', rubricId: 'sec-sample', confirmedBy: 'rev' },
+        },
       ],
     });
     const v = project(sub);
@@ -366,7 +511,6 @@ describe('Submitter projection: who may see it', () => {
   });
 });
 
-
 describe('aiProvenanceLabel', () => {
   it('has a second-person label for the owner and a third-person one for staff, for each outcome', () => {
     expect(aiProvenanceLabel({ source: 'ai', aiDecision: 'accepted' }, 'submitter')).toBe('Suggested by AI, accepted by you');
@@ -385,10 +529,21 @@ describe('aiProvenanceLabel', () => {
 
 // S20 (ARCH-all-screens ADR-S8, D-100): the opening date of a review, who has the request in governance, and the short facts of a row on Home.
 const GOV_AT = '2026-03-10T00:00:00.000Z';
-const toGov = (body: unknown = 'DEC', over = {}) => ev({ id: 'g1', action: 'toGovernance', fromStage: 'domainReview', toStage: 'governance', at: GOV_AT, detail: { governanceBodyId: body }, ...over });
+const toGov = (body: unknown = 'DEC', over = {}) =>
+  ev({ id: 'g1', action: 'toGovernance', fromStage: 'domainReview', toStage: 'governance', at: GOV_AT, detail: { governanceBodyId: body }, ...over });
 const govDef = {
   ...def,
-  questions: def.questions.map((q) => (q.id === 'gov.body' ? { ...q, options: [{ id: 'DEC', label: 'Data Executive Committee' }, { id: 'EAC', label: 'EAC' }] } : q)),
+  questions: def.questions.map((q) =>
+    q.id === 'gov.body'
+      ? {
+          ...q,
+          options: [
+            { id: 'DEC', label: 'Data Executive Committee' },
+            { id: 'EAC', label: 'EAC' },
+          ],
+        }
+      : q,
+  ),
 };
 const see = (sub: WorkflowSubmission, events: ReturnType<typeof ev>[], d = govDef): SubmitterView => {
   const r = projectForSubmitter(d, owner, { submission: sub, history: events, attachments: [] });
@@ -399,7 +554,10 @@ const inGov = (patch: Partial<WorkflowSubmission> = {}) => makeSub({ stage: 'gov
 
 describe('When each IT domain was asked (S20)', () => {
   it('each review carries the date it was opened', () => {
-    expect(project(rich()).domainReviews.map((r) => [r.domain, r.openedAt])).toEqual([['security', AT], ['data', AT]]);
+    expect(project(rich()).domainReviews.map((r) => [r.domain, r.openedAt])).toEqual([
+      ['security', AT],
+      ['data', AT],
+    ]);
   });
 });
 
@@ -416,7 +574,9 @@ describe('Which governance body has the request (D-100)', () => {
   });
 
   it('back in governance after a reopen, the body of the old decision is not told', () => {
-    const again = inGov({ visibleAnswers: { 'gov.body': { value: 'EAC', publishedAt: '2026-02-01T00:00:00.000Z' }, 'gov.decision': { value: 'approved', publishedAt: '2026-02-01T00:00:00.000Z' } } });
+    const again = inGov({
+      visibleAnswers: { 'gov.body': { value: 'EAC', publishedAt: '2026-02-01T00:00:00.000Z' }, 'gov.decision': { value: 'approved', publishedAt: '2026-02-01T00:00:00.000Z' } },
+    });
     const old = toGov('EAC', { id: 'g0', at: '2026-01-20T00:00:00.000Z' });
     const view = see(again, [old, toGov()]);
     expect(view.governanceBody).toBe('Data Executive Committee');
@@ -462,14 +622,20 @@ describe('The short facts of a row on Home (S20)', () => {
   });
 
   it('counts the questions asked, only while the requester has them', () => {
-    const asked = { infoRequest: { message: 'm', askedQuestionIds: ['basics.title', 'basics.title'], followUpIds: ['fu.4'], by: person('b'), at: AT }, followUps: [{ id: 'fu.4', label: 'l', type: 'yesNo' as const, status: 'sent' as const }] };
+    const asked = {
+      infoRequest: { message: 'm', askedQuestionIds: ['basics.title', 'basics.title'], followUpIds: ['fu.4'], by: person('b'), at: AT },
+      followUps: [{ id: 'fu.4', label: 'l', type: 'yesNo' as const, status: 'sent' as const }],
+    };
     expect(row(makeSub({ stage: 'moreInfo', ...asked }), [])).toEqual({ askedBy: 'b', questionCount: 2 });
     expect(row(makeSub({ stage: 'triage', ...asked }), [])).toEqual({});
     expect(row(makeSub({ stage: 'moreInfo', infoRequest: { ...asked.infoRequest, askedQuestionIds: [], followUpIds: [] } }), [])).toEqual({ askedBy: 'b' });
   });
 
   it('counts the IT domains by state, from what the request page shows, and not once the request has ended', () => {
-    const routing = { computedAt: AT, results: [result('security', 'Security', {}), result('data', 'Data', {}), result('legal', 'Legal', {}), result('ai', 'AI', {}), result('x', 'Out', { final: false })] };
+    const routing = {
+      computedAt: AT,
+      results: [result('security', 'Security', {}), result('data', 'Data', {}), result('legal', 'Legal', {}), result('ai', 'AI', {}), result('x', 'Out', { final: false })],
+    };
     const domainReviews: WorkflowSubmission['domainReviews'] = [
       { domain: 'security', status: 'signedOff', openedAt: AT, signedOffAt: AT, signedOffBy: 'r', answersHash: currentAnswersHash(def, makeSub()) },
       { domain: 'data', status: 'awaiting', openedAt: AT },
@@ -479,8 +645,20 @@ describe('The short facts of a row on Home (S20)', () => {
     ];
     const view = see(makeSub({ stage: 'domainReview', routing, domainReviews }), []);
     expect(requesterListFields(def, view)).toEqual({ progress: { signedOff: 1, working: 0, waiting: 2, again: 1 } });
-    const item = (domain: string, state: 'inProgress' | 'complete', nothingSaved?: true) => ({ requirementId: domain, domain, label: domain, state, reason: '', ...(nothingSaved ? { nothingSaved } : {}) });
-    expect(requesterListFields(def, { ...view, doors: [item('data', 'inProgress'), item('ai', 'complete', true)] }).progress).toEqual({ signedOff: 1, working: 1, waiting: 1, again: 1 });
+    const item = (domain: string, state: 'inProgress' | 'complete', nothingSaved?: true) => ({
+      requirementId: domain,
+      domain,
+      label: domain,
+      state,
+      reason: '',
+      ...(nothingSaved ? { nothingSaved } : {}),
+    });
+    expect(requesterListFields(def, { ...view, doors: [item('data', 'inProgress'), item('ai', 'complete', true)] }).progress).toEqual({
+      signedOff: 1,
+      working: 1,
+      waiting: 1,
+      again: 1,
+    });
     expect(requesterListFields(def, { ...view, stage: { id: 'disqualified', label: '' } })).toEqual({});
     expect(requesterListFields(def, see(makeSub({ stage: 'triage', routing }), []))).toEqual({});
   });
@@ -490,12 +668,25 @@ describe('A sign-off made against other answers (S20 review, point A)', () => {
   const signed = (patch: Partial<WorkflowSubmission> = {}, hash = true): WorkflowSubmission => {
     const sub = makeSub({ stage: 'domainReview', ...patch });
     const answersHash = hash ? currentAnswersHash(def, sub) : undefined;
-    return { ...sub, domainReviews: [{ domain: 'security', status: 'signedOff', openedAt: AT, signedOffAt: AT, signedOffBy: 'SHOW-REVIEWER', comment: 'SHOW-COMMENT', ...(answersHash ? { answersHash } : {}) }] };
+    return {
+      ...sub,
+      domainReviews: [
+        { domain: 'security', status: 'signedOff', openedAt: AT, signedOffAt: AT, signedOffBy: 'SHOW-REVIEWER', comment: 'SHOW-COMMENT', ...(answersHash ? { answersHash } : {}) },
+      ],
+    };
   };
   const corrected = (sub: WorkflowSubmission): WorkflowSubmission => ({ ...sub, answers: { ...sub.answers, 'basics.title': 'A corrected title' } });
 
   it('stands while the answers are the ones it was made against', () => {
-    expect(see(signed(), [], def).domainReviews[0]).toEqual({ domain: 'security', label: 'Security', status: 'signedOff', openedAt: AT, reviewer: 'SHOW-REVIEWER', signedOffAt: AT, comment: 'SHOW-COMMENT' });
+    expect(see(signed(), [], def).domainReviews[0]).toEqual({
+      domain: 'security',
+      label: 'Security',
+      status: 'signedOff',
+      openedAt: AT,
+      reviewer: 'SHOW-REVIEWER',
+      signedOffAt: AT,
+      comment: 'SHOW-COMMENT',
+    });
   });
 
   it('needs another look after a correction: the state only, and the row on Home counts it as such', () => {
@@ -516,7 +707,12 @@ describe('A sign-off made against other answers (S20 review, point A)', () => {
 
   it('with domain questions it is judged with the answers of the domain; without them it is left as stored, never guessed', () => {
     const settings = { responsible: ['reviewer'], openIn: ['domainReview'], blocks: { signOff: true, transitionIds: [] }, appliesWhen: 'always', submitterSees: 'status' };
-    const doorDef = { ...def, doorRequirements: [{ kind: 'questions', id: 'security.q', domain: 'security', label: 'S', purpose: 'p', status: 'active', settings, contact: null, source: 's', viewId: 'round2' }] } as unknown as typeof def;
+    const doorDef = {
+      ...def,
+      doorRequirements: [
+        { kind: 'questions', id: 'security.q', domain: 'security', label: 'S', purpose: 'p', status: 'active', settings, contact: null, source: 's', viewId: 'round2' },
+      ],
+    } as unknown as typeof def;
     const input = { doorAnswers: { answers: {}, answerMeta: {}, visibleAnswers: {}, answerRevs: {}, version: 0 }, progress: [], snapshots: [], taggedAttachments: [] };
     const base = signed();
     const sub = { ...base, domainReviews: base.domainReviews.map((r) => ({ ...r, answersHash: signOffHash(doorDef, base, 'security', input) })) };
@@ -530,7 +726,11 @@ describe('A sign-off made against other answers (S20 review, point A)', () => {
   });
 
   // D-41: staff typing that is not marked answered is private, so it may not show through the state of a sign-off.
-  const typed = (sub: WorkflowSubmission, q: string, value: string | boolean): WorkflowSubmission => ({ ...sub, answers: { ...sub.answers, [q]: value }, answerMeta: { ...sub.answerMeta, [q]: { pendingPublish: true } } });
+  const typed = (sub: WorkflowSubmission, q: string, value: string | boolean): WorkflowSubmission => ({
+    ...sub,
+    answers: { ...sub.answers, [q]: value },
+    answerMeta: { ...sub.answerMeta, [q]: { pendingPublish: true } },
+  });
   const marked = (sub: WorkflowSubmission, q: string): WorkflowSubmission => {
     const { [q]: _p, ...answerMeta } = sub.answerMeta ?? {};
     void _p;
@@ -579,16 +779,32 @@ describe('A sign-off made against other answers (S20 review, point A)', () => {
   });
 
   it('a private answer of the domain itself changes nothing until it is marked answered', () => {
-    const settings = { responsible: ['reviewer', 'submitter'], openIn: ['domainReview'], blocks: { signOff: true, transitionIds: [] }, appliesWhen: 'always', submitterSees: 'statusAndContent' };
+    const settings = {
+      responsible: ['reviewer', 'submitter'],
+      openIn: ['domainReview'],
+      blocks: { signOff: true, transitionIds: [] },
+      appliesWhen: 'always',
+      submitterSees: 'statusAndContent',
+    };
     const doorDef = {
       ...def,
       questions: [...def.questions, { ...def.questions.find((x) => x.id === 'r3.note')!, id: 'sec.note', scope: 'door' }],
       views: [...def.views, { ...def.views[0]!, id: 'secView', questionIds: ['sec.note'] }],
-      doorRequirements: [{ kind: 'questions', id: 'security.q', domain: 'security', label: 'S', purpose: 'p', status: 'active', settings, contact: null, source: 's', viewId: 'secView' }],
+      doorRequirements: [
+        { kind: 'questions', id: 'security.q', domain: 'security', label: 'S', purpose: 'p', status: 'active', settings, contact: null, source: 's', viewId: 'secView' },
+      ],
     } as unknown as typeof def;
     const input = (value: string, pending: boolean, published?: string) => ({
-      doorAnswers: { answers: { 'sec.note': value }, answerMeta: pending ? { 'sec.note': { pendingPublish: true } } : {}, visibleAnswers: published ? { 'sec.note': { value: published, publishedAt: AT } } : {}, answerRevs: {}, version: 0 },
-      progress: [], snapshots: [], taggedAttachments: [],
+      doorAnswers: {
+        answers: { 'sec.note': value },
+        answerMeta: pending ? { 'sec.note': { pendingPublish: true } } : {},
+        visibleAnswers: published ? { 'sec.note': { value: published, publishedAt: AT } } : {},
+        answerRevs: {},
+        version: 0,
+      },
+      progress: [],
+      snapshots: [],
+      taggedAttachments: [],
     });
     const base = signed();
     const sub = { ...base, domainReviews: base.domainReviews.map((r) => ({ ...r, answersHash: signOffHash(doorDef, base, 'security', input('one', false, 'one')) })) };

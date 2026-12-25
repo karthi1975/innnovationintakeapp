@@ -9,22 +9,16 @@ import { unmetReasons } from './requirements.ts';
 import { actorMayRun } from './roles.ts';
 import { signOffHash } from './signoff.ts';
 import { routingOf } from './state.ts';
-import type {
-  ApplyContext,
-  DomainReviewState,
-  Refusal,
-  TransitionDecision,
-  TransitionInput,
-  WorkflowEngineDef,
-  WorkflowSubmission,
-} from './types.ts';
+import type { ApplyContext, DomainReviewState, Refusal, TransitionDecision, TransitionInput, WorkflowEngineDef, WorkflowSubmission } from './types.ts';
 
 const refuse = (code: Refusal['code'], ...reasons: string[]): Refusal => ({ allowed: false, code, reasons });
 
 const stageLabel = (def: WorkflowEngineDef, id: StageId): string => def.workflow.stages.find((s) => s.id === id)?.label ?? id;
 
 function roleNames(t: Transition): string {
-  return t.roles.map((r) => (r === 'submitter' ? 'the person who submitted the request' : r === 'ba' ? 'a business analyst' : r === 'admin' ? 'an administrator' : `a ${r.slice(7)} reviewer`)).join(' or ');
+  return t.roles
+    .map((r) => (r === 'submitter' ? 'the person who submitted the request' : r === 'ba' ? 'a business analyst' : r === 'admin' ? 'an administrator' : `a ${r.slice(7)} reviewer`))
+    .join(' or ');
 }
 
 export function evaluateTransition(
@@ -40,7 +34,10 @@ export function evaluateTransition(
   if (!t) return refuse('WRONG_STAGE', `"${transitionId}" is not a step this request type has.`);
   if (!actorMayRun(actor, t, sub)) return refuse('WRONG_ROLE', `Only ${roleNames(t)} can do "${t.label}".`);
   if (!t.from.includes(sub.stage)) {
-    return refuse('WRONG_STAGE', `"${t.label}" is not available while the request is in "${stageLabel(def, sub.stage)}". It applies to: ${t.from.map((s) => stageLabel(def, s)).join(', ')}.`);
+    return refuse(
+      'WRONG_STAGE',
+      `"${t.label}" is not available while the request is in "${stageLabel(def, sub.stage)}". It applies to: ${t.from.map((s) => stageLabel(def, s)).join(', ')}.`,
+    );
   }
   let toStage: StageId;
   if (typeof t.to === 'string') toStage = t.to;
@@ -62,9 +59,7 @@ export function evaluateTransition(
   return { allowed: true, transition: t, toStage };
 }
 
-export type ApplyTransitionResult =
-  | { ok: true; submission: WorkflowSubmission; event: HistoryEvent }
-  | ({ ok: false } & Refusal);
+export type ApplyTransitionResult = { ok: true; submission: WorkflowSubmission; event: HistoryEvent } | ({ ok: false } & Refusal);
 
 /** What undo needs to put back, stored on the event. */
 export interface TransitionUndoSnapshot {
@@ -74,6 +69,11 @@ export interface TransitionUndoSnapshot {
   hadRouting: boolean;
   /** The information request the step replaces, so undoing a second "request more information" puts the first back. */
   infoRequest?: WorkflowSubmission['infoRequest'];
+  /**
+   * The requester's reply to the information request the step replaces (their answers under the reply view, and the meta of each), which the step
+   * removes from the request so the new round starts unanswered. Written with the step; Undo puts it back exactly. Absent on events from before this existed.
+   */
+  infoReply?: { answers: WorkflowSubmission['answers']; meta?: NonNullable<WorkflowSubmission['answerMeta']> };
 }
 
 /**
@@ -109,7 +109,8 @@ export function applyTransition(
   };
   for (const effect of t.effects ?? []) {
     // The checks the requester kept at Send stay with the routing record (staff dismiss them one by one): recomputing the results does not drop them.
-    if (effect === 'computeRouting') next = { ...next, routing: { ...(sub.routing?.checkKept ? { checkKept: sub.routing.checkKept } : {}), results: routingOf(def, sub).results, computedAt: ctx.now } };
+    if (effect === 'computeRouting')
+      next = { ...next, routing: { ...(sub.routing?.checkKept ? { checkKept: sub.routing.checkKept } : {}), results: routingOf(def, sub).results, computedAt: ctx.now } };
     else if (effect === 'openDomainReviews') next = { ...next, domainReviews: openReviews(def, sub, ctx.now, doors) };
     else if (effect === 'closeDomainReviews') next = { ...next, domainReviews: sub.domainReviews.map((r) => ({ ...r, closedAt: ctx.now })) };
     else if (effect === 'assignReference') {

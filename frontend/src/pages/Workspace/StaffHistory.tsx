@@ -19,6 +19,17 @@ const useStyles = makeStyles({
   value: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
 });
 
+/** At a second "ask for more information": what the step replaced, the earlier question and the reply to it. Events from before this was kept have no such detail. */
+function earlierRound(h: { action: string; detail?: unknown }): string[] {
+  if (h.action !== 'requestInfo') return [];
+  const before = (h.detail as { before?: { infoRequest?: { message?: string }; infoReply?: { answers?: Record<string, unknown> } } } | undefined)?.before;
+  const question = before?.infoRequest?.message?.trim();
+  const reply = Object.values(before?.infoReply?.answers ?? {})
+    .filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+    .join(' ');
+  return [...(question ? [`Earlier question: \u201C${question}\u201D`] : []), ...(reply ? [`Their reply: \u201C${reply}\u201D`] : [])];
+}
+
 export function StaffHistory({ id, words }: { id: string; words: HistoryWordsContext }) {
   const styles = useStyles();
   const pages = useCursorPages();
@@ -46,6 +57,11 @@ export function StaffHistory({ id, words }: { id: string; words: HistoryWordsCon
               <span>{historyWords(h, words)}</span>
               <span className={styles.small}>{`${formatWhen(h.at)} · ${h.actor.name}`}</span>
               {h.reason ? <span className={styles.value}>{`“${h.reason}”`}</span> : null}
+              {earlierRound(h).map((line) => (
+                <span key={line} className={styles.small}>
+                  {line}
+                </span>
+              ))}
             </li>
           ))}
         </ol>

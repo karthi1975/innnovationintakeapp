@@ -133,7 +133,16 @@ export interface SubmitterView {
   assignee?: { name: string };
   answers: Record<QuestionId, { value: AnswerValue; provenance?: string }>;
   /** `addedByAi` and `quotes` (the requester's own words, from the AI's evidence) mark a domain the AI added. Never the AI's sentence, criterion or confidence (D-81). */
-  routing: { domain: DomainId; label: string; routed: boolean; reason: string; addedByAi?: true; quotes?: string[] }[];
+  routing: {
+    domain: DomainId;
+    label: string;
+    routed: boolean;
+    reason: string;
+    addedByAi?: true;
+    quotes?: string[];
+    /** A person (not a rule) decided this domain: a hand decision or an override. Without it the rules of the request type routed it. */
+    byDecision?: true;
+  }[];
   resolvedMisrouteFlags: { domain: DomainId; label: string; reason: string; resolution: { kind: 'remove' | 'keep'; reason: string } }[];
   infoRequest?: {
     message: string;
@@ -161,7 +170,17 @@ export interface SubmitterView {
    * `confirmedBy` is a role with the IT domain ("Security reviewer"), never a person. `scaleMax` is the top of the rubric's scale.
    * `outdated` is set, with its words, when the answers changed after the score was confirmed.
    */
-  scores: { domain: DomainId; label: string; score: number; scaleMax?: number; confirmedBy: string; rationale: string; rubricLabel?: string; outdated?: true; outdatedLabel?: string }[];
+  scores: {
+    domain: DomainId;
+    label: string;
+    score: number;
+    scaleMax?: number;
+    confirmedBy: string;
+    rationale: string;
+    rubricLabel?: string;
+    outdated?: true;
+    outdatedLabel?: string;
+  }[];
   committeeSummary?: string;
   /** Set when the definition has no rubric: there will never be a score to show. */
   noScores?: true;
@@ -206,7 +225,7 @@ const REASON_VISIBLE_ACTIONS: readonly string[] = ['withdrawSignOff'];
 
 export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext, 'oid'>, input: ProjectionInput): ProjectionResult {
   const sub = input.submission;
-  if (viewer.oid !== sub.submitter.oid) return { ok: false, code: 'FORBIDDEN', reasons: ["You can only see requests you submitted."] };
+  if (viewer.oid !== sub.submitter.oid) return { ok: false, code: 'FORBIDDEN', reasons: ['You can only see requests you submitted.'] };
 
   const stages = def.workflow.stages;
   const current = stages.find((s) => s.id === sub.stage);
@@ -255,11 +274,19 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
         const quotes = (r.override.ai?.evidence ?? []).map((e) => e.quote);
         return { domain: r.domain, label: r.domainLabel, routed: true, reason: AI_ADDED_REASON, addedByAi: true as const, ...(quotes.length > 0 ? { quotes } : {}) };
       }
-      return { domain: r.domain, label: r.domainLabel, routed: r.final === true, reason: r.finalReason };
+      return {
+        domain: r.domain,
+        label: r.domainLabel,
+        routed: r.final === true,
+        reason: r.finalReason,
+        ...(r.final === true && (r.override !== undefined || r.manualDecision !== undefined) ? { byDecision: true as const } : {}),
+      };
     });
 
   const resolvedMisrouteFlags: SubmitterView['resolvedMisrouteFlags'] = sub.misrouteFlags.flatMap((f) =>
-    f.status === 'resolved' && f.resolution ? [{ domain: f.domain, label: label(f.domain), reason: f.reason, resolution: { kind: f.resolution.kind, reason: f.resolution.reason } }] : [],
+    f.status === 'resolved' && f.resolution
+      ? [{ domain: f.domain, label: label(f.domain), reason: f.reason, resolution: { kind: f.resolution.kind, reason: f.resolution.reason } }]
+      : [],
   );
 
   let infoRequest: SubmitterView['infoRequest'];
@@ -290,45 +317,49 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
   // A review of a domain that is no longer routed is not listed: the requester reads the same IT domains as the routing list.
   // A review the decision closed stays: its domain is still routed, and its sign-off and comment are the requester's to read (D-10).
   // A sign-off made against other answers reads as needing another look (`reviewStatusNow`), and what belongs to a standing sign-off is then not sent.
-  const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews.filter((r) => !isRemovedReview(sub, r)).map((r) => {
-    const status = reviewStatusNow(def, sub, r, input.doors ?? input.reviewDoors);
-    return {
-      domain: r.domain,
-      label: label(r.domain),
-      status,
-      openedAt: r.openedAt,
-      ...(status === 'signedOff' && r.signedOffBy ? { reviewer: r.signedOffBy } : {}),
-      ...(status === 'signedOff' && r.signedOffAt ? { signedOffAt: r.signedOffAt } : {}),
-      ...(status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
-      ...(r.withdrawal ? { withdrawalReason: r.withdrawal.reason } : {}),
-    };
-  });
-
-  const scores: SubmitterView['scores'] = sub.domainReviews.filter((r) => !isRemovedReview(sub, r)).flatMap((r) => {
-    const a = r.assessment;
-    if (!a || !a.confirmedBy) return [];
-    const rubric = def.rubrics.find((x) => x.id === a.rubricId);
-    const outdated = input.confirmedOutdated?.domains[r.domain] === true;
-    return [
-      {
+  const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews
+    .filter((r) => !isRemovedReview(sub, r))
+    .map((r) => {
+      const status = reviewStatusNow(def, sub, r, input.doors ?? input.reviewDoors);
+      return {
         domain: r.domain,
         label: label(r.domain),
-        score: a.score,
-        ...(rubric !== undefined ? { scaleMax: rubric.scale.max } : {}),
-        confirmedBy: reviewerLabel(label(r.domain)),
-        rationale: a.rationale,
-        ...(rubric?.status === 'sample' ? { rubricLabel: SAMPLE_RUBRIC_LABEL } : {}),
-        ...(outdated ? { outdated: true as const, outdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
-      },
-    ];
-  });
+        status,
+        openedAt: r.openedAt,
+        ...(status === 'signedOff' && r.signedOffBy ? { reviewer: r.signedOffBy } : {}),
+        ...(status === 'signedOff' && r.signedOffAt ? { signedOffAt: r.signedOffAt } : {}),
+        ...(status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
+        ...(r.withdrawal ? { withdrawalReason: r.withdrawal.reason } : {}),
+      };
+    });
+
+  const scores: SubmitterView['scores'] = sub.domainReviews
+    .filter((r) => !isRemovedReview(sub, r))
+    .flatMap((r) => {
+      const a = r.assessment;
+      if (!a || !a.confirmedBy) return [];
+      const rubric = def.rubrics.find((x) => x.id === a.rubricId);
+      const outdated = input.confirmedOutdated?.domains[r.domain] === true;
+      return [
+        {
+          domain: r.domain,
+          label: label(r.domain),
+          score: a.score,
+          ...(rubric !== undefined ? { scaleMax: rubric.scale.max } : {}),
+          confirmedBy: reviewerLabel(label(r.domain)),
+          rationale: a.rationale,
+          ...(rubric?.status === 'sample' ? { rubricLabel: SAMPLE_RUBRIC_LABEL } : {}),
+          ...(outdated ? { outdated: true as const, outdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
+        },
+      ];
+    });
 
   const transitionById = new Map(def.workflow.transitions.map((t) => [t.id, t] as const));
   const history: SubmitterView['history'] = input.history
     .filter((e) => e.visibility === 'all')
     .map((e) => {
       const snap = (e.detail as { reasonVisibleToSubmitter?: unknown } | undefined)?.reasonVisibleToSubmitter;
-      const visible = typeof snap === 'boolean' ? snap : transitionById.get(e.action)?.reasonVisibleToSubmitter ?? REASON_VISIBLE_ACTIONS.includes(e.action);
+      const visible = typeof snap === 'boolean' ? snap : (transitionById.get(e.action)?.reasonVisibleToSubmitter ?? REASON_VISIBLE_ACTIONS.includes(e.action));
       // An event that says only that something happened (not who did it) names no one.
       const hidesWho = (e.detail as { identityVisibleToSubmitter?: unknown } | undefined)?.identityVisibleToSubmitter === false;
       return {
@@ -336,7 +367,12 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
         at: e.at,
         actor: hidesWho ? 'Staff' : e.actor.name,
         action: e.action,
-        label: e.action === 'routing.aiAdded' ? `${AI_ADDED_HISTORY_LABEL}${e.domain !== undefined ? `: ${label(e.domain)}` : ''}` : e.action === 'routing.removed' ? `${REMOVED_HISTORY_LABEL}${e.domain !== undefined ? `: ${label(e.domain)}` : ''}` : (transitionById.get(e.action)?.label ?? DOOR_EVENT_LABELS[e.action] ?? e.action),
+        label:
+          e.action === 'routing.aiAdded'
+            ? `${AI_ADDED_HISTORY_LABEL}${e.domain !== undefined ? `: ${label(e.domain)}` : ''}`
+            : e.action === 'routing.removed'
+              ? `${REMOVED_HISTORY_LABEL}${e.domain !== undefined ? `: ${label(e.domain)}` : ''}`
+              : (transitionById.get(e.action)?.label ?? EVENT_WORDS[e.action]?.(e.domain !== undefined ? label(e.domain) : undefined) ?? DOOR_EVENT_LABELS[e.action] ?? e.action),
         ...(e.fromStage !== undefined ? { fromStage: e.fromStage } : {}),
         ...(e.toStage !== undefined ? { toStage: e.toStage } : {}),
         ...(e.domain !== undefined ? { domain: e.domain } : {}),
@@ -368,7 +404,9 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     ...(def.workflow.routingConfirmation === 'none' && def.rubrics.length === 0 ? { noScores: true as const } : {}),
     ...(def.workflow.routingConfirmation === 'none' && !(def.aiTasks ?? []).some((t) => t.kind === 'committeeSummary') ? { noCommitteeSummary: true as const } : {}),
     ...(sub.committeeSummary?.confirmedBy && input.committeeSummaryStaffOnly !== true ? { committeeSummary: sub.committeeSummary.text } : {}),
-    ...(sub.committeeSummary?.confirmedBy && input.committeeSummaryStaffOnly !== true && input.confirmedOutdated?.summary === true ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),
+    ...(sub.committeeSummary?.confirmedBy && input.committeeSummaryStaffOnly !== true && input.confirmedOutdated?.summary === true
+      ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: CONFIRMED_BEFORE_CHANGE }
+      : {}),
     ...(doors.length > 0 ? { doors } : {}),
     ...(decisionRecorded
       ? {
@@ -409,6 +447,14 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
 function requirementViewIds(r: DoorRequirement): string[] {
   return r.kind === 'questions' ? [r.viewId] : r.kind === 'requiredDocument' && r.resultViewId !== undefined ? [r.resultViewId] : [];
 }
+
+/** The words for the events the owner can be sent that are not a workflow step. The domain's name is given when the event has one. */
+const EVENT_WORDS: Record<string, (domain: string | undefined) => string> = {
+  created: () => 'Request started',
+  signOff: (d) => (d ? `${d} signed off` : 'An IT domain signed off'),
+  withdrawSignOff: (d) => (d ? `${d} sign-off withdrawn` : 'An IT domain sign-off was withdrawn'),
+  undo: () => 'A step was undone',
+};
 
 /** How history reads door events the owner may see at all (only a waiver and its restoring are shown). */
 const DOOR_EVENT_LABELS: Record<string, string> = {
@@ -451,7 +497,14 @@ function projectDoors(def: ProjectionDef, sub: WorkflowSubmission, input: Projec
     if (sees === 'nothing') continue;
     const st = states.find((x) => x.requirementId === r.id);
     if (!st || st.state === 'inactive' || st.state === 'notApplicable') continue;
-    const item: SubmitterDoorItem = { requirementId: r.id, domain: r.domain, label: r.label, state: st.state, ...(st.state === 'complete' && !st.touched ? { nothingSaved: true as const } : {}), reason: submitterStateReason(st.state, st.reason, sees) };
+    const item: SubmitterDoorItem = {
+      requirementId: r.id,
+      domain: r.domain,
+      label: r.label,
+      state: st.state,
+      ...(st.state === 'complete' && !st.touched ? { nothingSaved: true as const } : {}),
+      reason: submitterStateReason(st.state, st.reason, sees),
+    };
     if (sees === 'statusAndContent') {
       const content: NonNullable<SubmitterDoorItem['content']> = {};
       const own = r.settings.responsible?.length === 1 && r.settings.responsible[0] === 'submitter';
@@ -476,7 +529,9 @@ function projectDoors(def: ProjectionDef, sub: WorkflowSubmission, input: Projec
         };
       }
       if (r.kind === 'producedDocument') {
-        const latest = doors.snapshots.filter((s) => s.requirementId === r.id).reduce<(typeof doors.snapshots)[number] | undefined>((b, s) => (b === undefined || s.seq > b.seq ? s : b), undefined);
+        const latest = doors.snapshots
+          .filter((s) => s.requirementId === r.id)
+          .reduce<(typeof doors.snapshots)[number] | undefined>((b, s) => (b === undefined || s.seq > b.seq ? s : b), undefined);
         if (latest) content.document = { seq: latest.seq, issuedAt: latest.issuedAt, model: latest.model };
       }
       if (Object.keys(content).length > 0) item.content = content;

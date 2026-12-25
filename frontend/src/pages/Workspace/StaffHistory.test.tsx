@@ -39,4 +39,24 @@ describe('StaffHistory: who did what, when', () => {
     renderWithProviders(<StaffHistory id="r1" words={WORDS} />);
     expect(await screen.findByText('Nothing has happened yet.')).toBeInTheDocument();
   });
+
+  it('at a second request for more information it shows the earlier question and the earlier reply; an older event with neither shows neither', async () => {
+    const before = { infoRequest: { message: 'Which units?', askedQuestionIds: ['basics.beneficiaries'] }, infoReply: { answers: { 'info.response': 'Med-surg first.' } } };
+    vi.spyOn(submissionService, 'history').mockResolvedValue({
+      audience: 'staff',
+      total: 3,
+      items: [
+        event('1', 'requestInfo', { reason: 'Which units?', detail: { transitionId: 'requestInfo' } }),
+        event('2', 'requestInfo', { reason: 'And the title?', detail: { transitionId: 'requestInfo', before } }),
+        event('3', 'requestInfo', { reason: 'Third', detail: { before: { infoRequest: before.infoRequest } } }),
+      ],
+    } as never);
+    renderWithProviders(<StaffHistory id="r1" words={WORDS} />);
+    const items = await screen.findAllByRole('listitem');
+    expect(items[1]).toHaveTextContent('Earlier question: \u201CWhich units?\u201D');
+    expect(items[1]).toHaveTextContent('Their reply: \u201CMed-surg first.\u201D');
+    expect(items[0]).not.toHaveTextContent('Earlier question');
+    expect(items[2]).toHaveTextContent('Earlier question');
+    expect(items[2]).not.toHaveTextContent('Their reply');
+  });
 });

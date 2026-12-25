@@ -130,7 +130,7 @@ function Detail({
     left,
     asked: info ? { by: info.askedBy, questions: info.askedQuestionIds.length + info.followUps.length, at: info.at } : undefined,
     disqualified: v.disqualification ? { reason: v.disqualification.reason } : undefined,
-    reopened: isReopened(v.stage.id, v.history),
+    reopened: isReopened(v.stage.id, v.history) ? { reason: v.history.at(-1)?.reason } : undefined,
   });
 
   const askedLines = (info?.askedQuestionIds ?? []).map((qid) => ({

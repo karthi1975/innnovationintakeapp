@@ -45,9 +45,12 @@ export function factsOf(
     ? { by: 'rule', answers: rule.answers, ...(rule.byCount === undefined ? {} : { byCount: rule.byCount }) }
     : routed?.addedByAi === true
       ? { by: 'ai', quote: routed.quotes?.[0], quotes: routed.quotes }
-      : routed?.reason
-        ? { by: 'person', reason: routed.reason }
-        : undefined;
+      : routed?.byDecision === true
+        ? { by: 'person', ...(routed.reason ? { reason: routed.reason } : {}) }
+        : routed?.routed === true
+          ? // No decision of a person is on record, so the rules of the request type routed it. This screen was not given the rule's own words.
+            { by: 'rule', answers: [] }
+          : undefined;
   // Work with no IT domain of its own (a committee brief): it is in neither the routing nor the reviews, so its reason is the row's.
   const own = routed === undefined && review === undefined;
   const since = row.signedOffAt ?? review?.openedAt ?? view.history.at(-1)?.at ?? now.toISOString();

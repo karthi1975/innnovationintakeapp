@@ -272,3 +272,29 @@ describe('the domain names on the request page are regular weight, as in the moc
     expect(Number(getComputedStyle(name).fontWeight)).toBeLessThanOrEqual(400);
   });
 });
+
+describe('the box of a domain says only what is true about why it is there', () => {
+  const open = async (routing: { domain: string; label: string; routed: boolean; reason: string; byDecision?: true }[]) => {
+    fake.add({
+      id: 'b1',
+      stage: 'domainReview',
+      reference: 'INN-2026-0001',
+      answers: COMPLETE_ROUND1,
+      routing,
+      domainReviews: [{ domain: 'projectManagement', label: 'Project Management', status: 'awaiting', openedAt: '2026-12-01T09:00:00.000Z' }],
+    });
+    renderApp('/submissions/b1');
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Project Management: why/ }));
+    return screen.findByRole('dialog', { name: 'Project Management' });
+  };
+  it('a domain the rules routed (no decision of a person) is not said to be added by a person', async () => {
+    const box = await open([{ domain: 'projectManagement', label: 'Project Management', routed: true, reason: 'The IT work is estimated at more than 80 hours.' }]);
+    expect(box).not.toHaveTextContent(/Added by/);
+    expect(box).toHaveTextContent('The rules for this kind of request ask for it, from your answers.');
+  });
+  it('a domain a person decided says so, with the reason', async () => {
+    const box = await open([{ domain: 'projectManagement', label: 'Project Management', routed: true, reason: 'Needed for the data feed.', byDecision: true }]);
+    expect(box).toHaveTextContent('Added by a person');
+    expect(box).toHaveTextContent('Needed for the data feed.');
+  });
+});

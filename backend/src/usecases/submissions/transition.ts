@@ -3,12 +3,22 @@
 // the data a step records.
 import type { TransitionRequest, TransitionResponse } from '@intake/shared/api/submissions';
 import { GOVERNANCE_BODY_QUESTION_ID } from '@intake/shared/api/review';
+import { INFO_RESPONSE_VIEW_ID } from '@intake/shared/definitions/seed/index';
 import type { Definition } from '@intake/shared/definitions/types';
 import { resolveVisibility } from '@intake/shared/engine/answers/index';
 import { presentChecks } from '@intake/shared/engine/checks/index';
 import type { SuggestionStore } from '@intake/shared/ports/ai';
 import { isChecksTask } from '../../ai/tasks/aiChecks.ts';
-import { applyTransition, decisionViewIds, evaluateTransition, type CheckKept, type InfoRequest, type VisibleAnswer, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import {
+  applyTransition,
+  decisionViewIds,
+  evaluateTransition,
+  type CheckKept,
+  type InfoRequest,
+  type TransitionUndoSnapshot,
+  type VisibleAnswer,
+  type WorkflowSubmission,
+} from '@intake/shared/engine/workflow/index';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { ConflictError } from '@intake/shared/ports/errors';
 import { DomainError, invalid } from '../../http/domainError.ts';
@@ -26,7 +36,12 @@ const MAX_NUMBER_ATTEMPTS = 25;
 
 export const formatReference = (prefix: string, year: number, sequence: number): string => `${prefix}-${year}-${String(sequence).padStart(4, '0')}`;
 
-export async function runTransition(deps: DoorAwareDeps & IndexQueueParts & { aiSuggestions?: SuggestionStore }, actor: AuthContext, id: string, input: TransitionRequest): Promise<TransitionResponse> {
+export async function runTransition(
+  deps: DoorAwareDeps & IndexQueueParts & { aiSuggestions?: SuggestionStore },
+  actor: AuthContext,
+  id: string,
+  input: TransitionRequest,
+): Promise<TransitionResponse> {
   const loadedSub = await loadSubmission(deps, id);
   const { ws, def, flags } = loadedSub;
   const doors = await loadDoorScopeFor(deps, loadedSub);
@@ -79,16 +94,50 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts & { ai
   const leavesDraft = def.workflow.stages.find((s) => s.id === ws.stage)?.kind === 'draft' && decision.transition.to !== ws.stage;
   if (decision.transition.effects?.includes('assignReference') || leavesDraft) await deps.definitionStore.markFirstRequest(ws.typeId, now);
 
-  const tryOnce = async (reference: string | undefined, guard: { typeId: string; year: number; sequence: number } | undefined): Promise<Awaited<ReturnType<typeof deps.submissionWriter.commit>> | 'numberTaken'> => {
+  const tryOnce = async (
+    reference: string | undefined,
+    guard: { typeId: string; year: number; sequence: number } | undefined,
+  ): Promise<Awaited<ReturnType<typeof deps.submissionWriter.commit>> | 'numberTaken'> => {
     try {
-      const applied = applyTransition(def, ws, actor, input.transitionId, { reason: input.reason }, { now, eventId: deps.ids.ulid(), ...(reference !== undefined ? { reference } : {}) }, doors?.input, doors?.options);
+      const applied = applyTransition(
+        def,
+        ws,
+        actor,
+        input.transitionId,
+        { reason: input.reason },
+        { now, eventId: deps.ids.ulid(), ...(reference !== undefined ? { reference } : {}) },
+        doors?.input,
+        doors?.options,
+      );
       if (!applied.ok) throw refusal(applied);
 
       let next: WorkflowSubmission = applied.submission;
+      let infoReply: TransitionUndoSnapshot['infoReply'];
       if (input.transitionId === 'requestInfo') {
-        const info: InfoRequest = { message: (input.reason ?? '').trim(), askedQuestionIds: input.askedQuestionIds ?? [], followUpIds, by: { oid: actor.oid, name: actor.name }, at: now };
+        const info: InfoRequest = {
+          message: (input.reason ?? '').trim(),
+          askedQuestionIds: input.askedQuestionIds ?? [],
+          followUpIds,
+          by: { oid: actor.oid, name: actor.name },
+          at: now,
+        };
         // The sent follow-ups are now the submitter's to answer; the answer is stored under `fu.<id>` and the definition's version is untouched.
-        next = { ...next, infoRequest: info, followUps: next.followUps.map((f) => (followUpIds.includes(f.id) ? { ...f, status: 'sent' as const, sentAt: now } : f)) };
+        // Each round has its own reply: what was answered to the earlier round (the reply to "info.response") is not carried into this one.
+        // The form's own answers stay: a question asked again shows its answer.
+        // The removed reply is kept on this step's event (with its meta), so it is not lost and Undo can put it back.
+        const reply = new Set(def.views.find((v) => v.id === INFO_RESPONSE_VIEW_ID)?.questionIds ?? []);
+        const answers = Object.fromEntries(Object.entries(next.answers).filter(([q]) => !reply.has(q)));
+        const gone = Object.fromEntries(Object.entries(next.answers).filter(([q]) => reply.has(q)));
+        const goneMeta = Object.fromEntries(Object.entries(next.answerMeta ?? {}).filter(([q]) => reply.has(q)));
+        const meta = Object.fromEntries(Object.entries(next.answerMeta ?? {}).filter(([q]) => !reply.has(q)));
+        if (Object.keys(gone).length > 0) infoReply = { answers: gone, ...(Object.keys(goneMeta).length > 0 ? { meta: goneMeta } : {}) };
+        next = {
+          ...next,
+          answers,
+          ...(next.answerMeta !== undefined ? { answerMeta: meta } : {}),
+          infoRequest: info,
+          followUps: next.followUps.map((f) => (followUpIds.includes(f.id) ? { ...f, status: 'sent' as const, sentAt: now } : f)),
+        };
       } else if (input.transitionId === 'disqualify') {
         next = { ...next, disqualification: { reason: (input.reason ?? '').trim(), by: { oid: actor.oid, name: actor.name }, at: now } };
       } else if (input.transitionId === 'toGovernance' && governanceBodyId !== undefined) {
@@ -114,7 +163,13 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts & { ai
       if (keptChecks !== undefined) next = withKeptChecks(next, keptChecks, now);
 
       // A stale write throws ConflictError; the pipeline answers it with 409 and the current version.
-      const event = governanceBodyId !== undefined ? { ...applied.event, detail: { ...applied.event.detail, governanceBodyId } } : applied.event;
+      const detail = {
+        ...applied.event.detail,
+        ...(governanceBodyId !== undefined ? { governanceBodyId } : {}),
+        // The reply this step removed, written in the same commit as the step.
+        ...(infoReply !== undefined ? { before: { ...(applied.event.detail as { before?: TransitionUndoSnapshot } | undefined)?.before, infoReply } } : {}),
+      };
+      const event = governanceBodyId !== undefined || infoReply !== undefined ? { ...applied.event, detail } : applied.event;
       // One staff-only entry per kept check (ARCH-ai-assistance 2.2, 4.5): question id and phrase only, never an answer or a quote.
       const keptEvents: HistoryEvent[] = (keptChecks ?? []).map((k) => ({
         id: deps.ids.ulid(),
@@ -130,7 +185,13 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts & { ai
       return await deps.submissionWriter.commit(toAggregate(next), ws.version, [event, ...keptEvents], [], [], { flagCount: flags.length, ...(guard ? { reference: guard } : {}) });
     } catch (error) {
       // The root is unchanged (no `currentVersion`) but the counter moved: another request took this number first.
-      if (guard !== undefined && error instanceof ConflictError && error.currentVersion === undefined && (await deps.submissionWriter.currentReferenceSequence(ws.typeId, guard.year)) >= guard.sequence) return 'numberTaken';
+      if (
+        guard !== undefined &&
+        error instanceof ConflictError &&
+        error.currentVersion === undefined &&
+        (await deps.submissionWriter.currentReferenceSequence(ws.typeId, guard.year)) >= guard.sequence
+      )
+        return 'numberTaken';
       throw error;
     }
   };
@@ -138,7 +199,9 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts & { ai
   for (let attempt = 0; committedAgg === 'numberTaken'; attempt += 1) {
     if (attempt > MAX_NUMBER_ATTEMPTS) throw new DomainError('CONFLICT', 'Many requests are being submitted at once. Try again.', { entity: 'submission' });
     const last = numbering ? await deps.submissionWriter.currentReferenceSequence(ws.typeId, year) : 0;
-    committedAgg = numbering ? await tryOnce(formatReference(entry!.referencePrefix, year, last + 1), { typeId: ws.typeId, year, sequence: last + 1 }) : await tryOnce(undefined, undefined);
+    committedAgg = numbering
+      ? await tryOnce(formatReference(entry!.referencePrefix, year, last + 1), { typeId: ws.typeId, year, sequence: last + 1 })
+      : await tryOnce(undefined, undefined);
   }
   const loaded = await fromAggregate(deps, committedAgg, flags);
   // Similar-request index (ADR-A7): queued after the commit, never waited on and never a cause of failure. Drafts and definitions
@@ -164,7 +227,13 @@ export async function runTransition(deps: DoorAwareDeps & IndexQueueParts & { ai
  * definition with neither cues nor AI checks (that behaves exactly as before). A word check's quote is not stored (`answerChecks`
  * recomputes it); an AI check's quote is, because only the AI run can find it again.
  */
-async function keptChecksFor(store: SuggestionStore | undefined, def: Definition, ws: WorkflowSubmission, listed: TransitionRequest['keptChecks'], now: string): Promise<CheckKept[] | undefined> {
+async function keptChecksFor(
+  store: SuggestionStore | undefined,
+  def: Definition,
+  ws: WorkflowSubmission,
+  listed: TransitionRequest['keptChecks'],
+  now: string,
+): Promise<CheckKept[] | undefined> {
   const asksAi = isChecksTask(def.aiTasks.find((c) => c.kind === 'prefill'));
   if (!asksAi && !def.questions.some((q) => q.cues !== undefined)) return undefined;
   const stored = await storedChecksFor(store, def, ws);
@@ -173,9 +242,17 @@ async function keptChecksFor(store: SuggestionStore | undefined, def: Definition
   const left = present.filter((c) => !isListed(c));
   if (left.length > 0) {
     const fieldErrors = Object.fromEntries(left.map((c) => [c.questionId, ['Change your answer, or choose to keep it.']]));
-    throw new DomainError('CHECKS_UNANSWERED', left.length === 1 ? '1 answer still needs a check before you send.' : `${left.length} answers still need a check before you send.`, { fieldErrors });
+    throw new DomainError('CHECKS_UNANSWERED', left.length === 1 ? '1 answer still needs a check before you send.' : `${left.length} answers still need a check before you send.`, {
+      fieldErrors,
+    });
   }
-  return present.map((c) => ({ questionId: c.questionId, phrase: c.phrase, answer: c.answer, at: now, ...(c.raisedBy === 'ai' ? { raisedBy: 'ai' as const, quote: c.quote } : {}) }));
+  return present.map((c) => ({
+    questionId: c.questionId,
+    phrase: c.phrase,
+    answer: c.answer,
+    at: now,
+    ...(c.raisedBy === 'ai' ? { raisedBy: 'ai' as const, quote: c.quote } : {}),
+  }));
 }
 
 /** Writes (or clears, on a new send) the kept checks on the routing record. Staff see them; the requester's view never carries them. */
@@ -204,7 +281,8 @@ function governanceBodyFor(def: Definition, picked: string | undefined): string 
 function sendableFollowUps(ws: Pick<WorkflowSubmission, 'followUps'>, ids: readonly string[] | undefined): string[] {
   const unique = [...new Set(ids ?? [])];
   const bad = unique.filter((id) => ws.followUps.find((f) => f.id === id)?.status !== 'approved');
-  if (bad.length > 0) throw invalid('Some of the follow-up questions cannot be sent.', { followUpIds: bad.map((id) => `"${id}" is not an approved follow-up question waiting to be sent.`) });
+  if (bad.length > 0)
+    throw invalid('Some of the follow-up questions cannot be sent.', { followUpIds: bad.map((id) => `"${id}" is not an approved follow-up question waiting to be sent.`) });
   return unique;
 }
 
