@@ -50,7 +50,15 @@ export interface SubmissionListItem {
   governanceBody?: string;
 }
 /** `total` is every request of the caller (drafts included), the same ones paging to the end returns. */
-export type MySubmissionsResponse = CountedPagedResponse<SubmissionListItem>;
+export type MySubmissionsResponse = CountedPagedResponse<SubmissionListItem> & {
+  /**
+   * First page only (no `cursor`): the caller's requests that wait on the caller (a draft, or more information asked) and are NOT in
+   * `items`, newest first, at most 50. Absent when there are none.
+   */
+  needsYou?: SubmissionListItem[];
+  /** There are, or may be, more of them than `needsYou` holds. Can come without `needsYou`, when the search stopped at its limit. */
+  needsYouMore?: true;
+};
 
 // ── get ──
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DomainRoutingResult } from '../engine/routing/types.ts';
 import { admin, ba, def, ev, makeSub, otherSubmitter, owner } from '../engine/workflow/fixture.ts';
-import type { WorkflowSubmission } from '../engine/workflow/index.ts';
+import { currentAnswersHash } from '../engine/workflow/state.ts';
+import { signOffHash, type WorkflowSubmission } from '../engine/workflow/index.ts';
 import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment, type SubmitterView } from './index.ts';
 import { requesterListFields } from './requesterFields.ts';
 
@@ -38,7 +39,13 @@ const history = [
   ev({ id: 'h6', action: 'assign', actor: person('SHOW-ACTOR-ASSIGN'), reason: 'HIDE-UNKNOWN-ACTION-REASON' }),
 ];
 
+/** The signed-off review gets the hash of these very answers, as a real sign-off has, so it stands. */
 function rich(patch: Partial<WorkflowSubmission> = {}): WorkflowSubmission {
+  const sub = richFields(patch);
+  return { ...sub, domainReviews: sub.domainReviews.map((r) => (r.answersHash === 'HIDE-HASH' ? { ...r, answersHash: currentAnswersHash(def, sub) } : r)) };
+}
+
+function richFields(patch: Partial<WorkflowSubmission>): WorkflowSubmission {
   return makeSub({
     stage: 'assessment',
     reference: 'SHOW-REF-0001',
@@ -464,7 +471,7 @@ describe('The short facts of a row on Home (S20)', () => {
   it('counts the IT domains by state, from what the request page shows, and not once the request has ended', () => {
     const routing = { computedAt: AT, results: [result('security', 'Security', {}), result('data', 'Data', {}), result('legal', 'Legal', {}), result('ai', 'AI', {}), result('x', 'Out', { final: false })] };
     const domainReviews: WorkflowSubmission['domainReviews'] = [
-      { domain: 'security', status: 'signedOff', openedAt: AT, signedOffAt: AT, signedOffBy: 'r' },
+      { domain: 'security', status: 'signedOff', openedAt: AT, signedOffAt: AT, signedOffBy: 'r', answersHash: currentAnswersHash(def, makeSub()) },
       { domain: 'data', status: 'awaiting', openedAt: AT },
       { domain: 'legal', status: 'needsReReview', openedAt: AT },
       { domain: 'ai', status: 'awaiting', openedAt: AT },
@@ -476,5 +483,49 @@ describe('The short facts of a row on Home (S20)', () => {
     expect(requesterListFields(def, { ...view, doors: [item('data', 'inProgress'), item('ai', 'complete', true)] }).progress).toEqual({ signedOff: 1, working: 1, waiting: 1, again: 1 });
     expect(requesterListFields(def, { ...view, stage: { id: 'disqualified', label: '' } })).toEqual({});
     expect(requesterListFields(def, see(makeSub({ stage: 'triage', routing }), []))).toEqual({});
+  });
+});
+
+describe('A sign-off made against other answers (S20 review, point A)', () => {
+  const signed = (patch: Partial<WorkflowSubmission> = {}, hash = true): WorkflowSubmission => {
+    const sub = makeSub({ stage: 'domainReview', ...patch });
+    const answersHash = hash ? currentAnswersHash(def, sub) : undefined;
+    return { ...sub, domainReviews: [{ domain: 'security', status: 'signedOff', openedAt: AT, signedOffAt: AT, signedOffBy: 'SHOW-REVIEWER', comment: 'SHOW-COMMENT', ...(answersHash ? { answersHash } : {}) }] };
+  };
+  const corrected = (sub: WorkflowSubmission): WorkflowSubmission => ({ ...sub, answers: { ...sub.answers, 'basics.title': 'A corrected title' } });
+
+  it('stands while the answers are the ones it was made against', () => {
+    expect(see(signed(), [], def).domainReviews[0]).toEqual({ domain: 'security', label: 'Security', status: 'signedOff', openedAt: AT, reviewer: 'SHOW-REVIEWER', signedOffAt: AT, comment: 'SHOW-COMMENT' });
+  });
+
+  it('needs another look after a correction: the state only, and the row on Home counts it as such', () => {
+    const view = see(corrected(signed()), [], def);
+    expect(view.domainReviews[0]).toEqual({ domain: 'security', label: 'Security', status: 'needsReReview', openedAt: AT });
+    expect(requesterListFields(def, view).progress).toEqual({ signedOff: 0, working: 0, waiting: 0, again: 1 });
+    expect(JSON.stringify(view)).not.toContain(signed().domainReviews[0]!.answersHash);
+  });
+
+  it('with no stored hash it does not stand (the strict rule staff have)', () => {
+    expect(see(signed({}, false), [], def).domainReviews[0]!.status).toBe('needsReReview');
+  });
+
+  it('in governance it is judged too; a decided request keeps the sign-offs as they were at the decision', () => {
+    expect(see(corrected(signed({ stage: 'governance' })), [], def).domainReviews[0]!.status).toBe('needsReReview');
+    expect(see(corrected(signed({ stage: 'decided' })), [], def).domainReviews[0]).toMatchObject({ status: 'signedOff', comment: 'SHOW-COMMENT' });
+  });
+
+  it('with domain questions it is judged with the answers of the domain; without them it is left as stored, never guessed', () => {
+    const settings = { responsible: ['reviewer'], openIn: ['domainReview'], blocks: { signOff: true, transitionIds: [] }, appliesWhen: 'always', submitterSees: 'status' };
+    const doorDef = { ...def, doorRequirements: [{ kind: 'questions', id: 'security.q', domain: 'security', label: 'S', purpose: 'p', status: 'active', settings, contact: null, source: 's', viewId: 'round2' }] } as unknown as typeof def;
+    const input = { doorAnswers: { answers: {}, answerMeta: {}, visibleAnswers: {}, answerRevs: {}, version: 0 }, progress: [], snapshots: [], taggedAttachments: [] };
+    const base = signed();
+    const sub = { ...base, domainReviews: base.domainReviews.map((r) => ({ ...r, answersHash: signOffHash(doorDef, base, 'security', input) })) };
+    const status = (x: WorkflowSubmission, reviewDoors?: typeof input) => {
+      const r = projectForSubmitter(doorDef, owner, { submission: x, history: [], attachments: [], reviewDoors });
+      return r.ok ? [r.view.domainReviews[0]!.status, 'doors' in r.view] : r;
+    };
+    expect(status(sub, input)).toEqual(['signedOff', false]);
+    expect(status(corrected(sub), input)).toEqual(['needsReReview', false]);
+    expect(status(corrected(sub))).toEqual(['signedOff', false]);
   });
 });

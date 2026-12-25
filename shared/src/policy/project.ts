@@ -11,7 +11,7 @@ import { decisionViewIds } from '../engine/workflow/state.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
 import { CONFIRMED_BEFORE_CHANGE } from '../api/ai.ts';
 import { REMOVED_FOR_OWNER, STATUS_LABEL } from '../api/attachments.ts';
-import { decisionIsRecorded, governanceBodyOf } from './requesterFields.ts';
+import { decisionIsRecorded, governanceBodyOf, reviewStatusNow } from './requesterFields.ts';
 import { reviewerLabel } from './roleLabel.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
 
@@ -43,6 +43,8 @@ export interface ProjectionInput {
   attachments: readonly ProjectableAttachment[];
   /** Door state as stored. Optional: without it, or with no door requirements, the view has no `doors`. */
   doors?: DoorsInput | undefined;
+  /** The same door state for a caller that does not send `doors` in its view: read only to tell whether a sign-off still stands. */
+  reviewDoors?: DoorsInput | undefined;
   /**
    * Which confirmations were made from inputs that have since changed (the request's answers, the committed answers of the IT
    * domains, the documents a score reads). The server works it out where those are known; absent means none.
@@ -286,16 +288,20 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
 
   // A review of a domain that is no longer routed is not listed: the requester reads the same IT domains as the routing list.
   // A review the decision closed stays: its domain is still routed, and its sign-off and comment are the requester's to read (D-10).
-  const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews.filter((r) => !isRemovedReview(sub, r)).map((r) => ({
-    domain: r.domain,
-    label: label(r.domain),
-    status: r.status,
-    openedAt: r.openedAt,
-    ...(r.status === 'signedOff' && r.signedOffBy ? { reviewer: r.signedOffBy } : {}),
-    ...(r.status === 'signedOff' && r.signedOffAt ? { signedOffAt: r.signedOffAt } : {}),
-    ...(r.status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
-    ...(r.withdrawal ? { withdrawalReason: r.withdrawal.reason } : {}),
-  }));
+  // A sign-off made against other answers reads as it does for staff, and what belongs to a standing sign-off is then not sent.
+  const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews.filter((r) => !isRemovedReview(sub, r)).map((r) => {
+    const status = reviewStatusNow(def, sub, r, input.doors ?? input.reviewDoors);
+    return {
+      domain: r.domain,
+      label: label(r.domain),
+      status,
+      openedAt: r.openedAt,
+      ...(status === 'signedOff' && r.signedOffBy ? { reviewer: r.signedOffBy } : {}),
+      ...(status === 'signedOff' && r.signedOffAt ? { signedOffAt: r.signedOffAt } : {}),
+      ...(status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
+      ...(r.withdrawal ? { withdrawalReason: r.withdrawal.reason } : {}),
+    };
+  });
 
   const scores: SubmitterView['scores'] = sub.domainReviews.filter((r) => !isRemovedReview(sub, r)).flatMap((r) => {
     const a = r.assessment;

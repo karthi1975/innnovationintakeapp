@@ -130,7 +130,7 @@ export async function buildResponse(deps: DoorAwareDeps, actor: AuthContext, loa
     return { audience: 'staff', ...base, submission: ws, ...(provenance ? { provenance } : {}), ...(outdated ? { confirmedOutdated: outdated } : {}) };
   }
   const history = await loadAllHistory(deps, ws.id, false);
-  const projected = projectForSubmitter(def, actor, { submission: ws, history, attachments: await filesForOwner(deps, actor, loaded), confirmedOutdated: await confirmedOutdated(deps, def, ws), committeeSummaryStaffOnly: await summaryIsStaffOnly(deps.aiSuggestions, ws) });
+  const projected = projectForSubmitter(def, actor, { submission: ws, history, reviewDoors: doors?.input, attachments: await filesForOwner(deps, actor, loaded), confirmedOutdated: await confirmedOutdated(deps, def, ws), committeeSummaryStaffOnly: await summaryIsStaffOnly(deps.aiSuggestions, ws) });
   if (!projected.ok) throw forbidden(projected.reasons[0] ?? "You can only see requests you submitted.");
   return { audience: 'submitter', ...base, view: projected.view, decisionSeen: ws.decisionSeenAt !== undefined };
 }

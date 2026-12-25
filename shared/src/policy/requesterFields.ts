@@ -3,10 +3,12 @@
 // made, so the list can never hold more than the request page does. Everything is copied field by field.
 import type { SubmissionListItem } from '../api/submissions.ts';
 import { GOVERNANCE_BODY_QUESTION_ID, GOVERNANCE_DECISION_QUESTION_ID } from '../api/review.ts';
-import type { AnswerValue, Definition } from '../definitions/types.ts';
-import { domainStates, type DomainStateName } from '../engine/progress/domainStates.ts';
+import type { AnswerValue, Definition, Stage } from '../definitions/types.ts';
+import type { DoorsInput } from '../engine/doors/types.ts';
+import { domainStates, signOffIsCurrent, type DomainStateName } from '../engine/progress/domainStates.ts';
+import { signOffHash } from '../engine/workflow/signoff.ts';
 import { decisionViewIds } from '../engine/workflow/state.ts';
-import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
+import type { DomainReviewState, WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
 import type { HistoryEvent } from '../ports/models.ts';
 import type { SubmitterView } from './project.ts';
 
@@ -25,6 +27,25 @@ export const isGovernanceStage = (def: Flow, stageId: string): boolean => decisi
 
 /** Whether recording the decision ends in this stage. */
 export const isDecidedStage = (def: Flow, stageId: string): boolean => decisionTransitions(def).some((t) => t.to === stageId);
+
+/** Whether a request in this stage waits on the person who sent it: a draft, or one that was asked for more. */
+export const waitsOnOwner = (stage: Pick<Stage, 'kind' | 'owner'> | undefined): boolean => stage !== undefined && stage.kind !== 'terminal' && stage.owner === 'submitter';
+
+/**
+ * A review's status as staff read it: a sign-off made against other answers needs another look (the same check as their progress bars).
+ * Only the status is told, never what changed or who changed it. A decided request keeps its sign-offs as they were at the decision.
+ * A type with domain questions is judged only with those answers at hand; without them the stored status is left, never guessed.
+ */
+export function reviewStatusNow(
+  def: WorkflowEngineDef & Pick<Definition, 'doorRequirements'>,
+  sub: WorkflowSubmission,
+  review: DomainReviewState,
+  doors: DoorsInput | undefined,
+): DomainReviewState['status'] {
+  if (review.status !== 'signedOff' || isDecidedStage(def, sub.stage)) return review.status;
+  if (doors === undefined && (def.doorRequirements ?? []).length > 0) return review.status;
+  return signOffIsCurrent(review.answersHash, signOffHash(def, sub, review.domain, doors)) ? 'signedOff' : 'needsReReview';
+}
 
 /** The newest move into the stage the request is in now. */
 export function latestMoveInto(stageId: string, history: readonly HistoryEvent[]): HistoryEvent | undefined {
@@ -92,7 +113,7 @@ export function requesterListFields(def: Flow, view: SubmitterView): RequesterLi
   const stage = def.workflow.stages.find((s) => s.id === view.stage.id);
   const open = stage?.kind === 'active';
   const progress = open ? progressOf(view) : undefined;
-  const asked = open && stage.owner === 'submitter' && view.infoRequest ? new Set(view.infoRequest.askedQuestionIds).size + view.infoRequest.followUps.length : 0;
+  const asked = open && waitsOnOwner(stage) && view.infoRequest ? new Set(view.infoRequest.askedQuestionIds).size + view.infoRequest.followUps.length : 0;
   const decision = decisionOf(view);
   return {
     ...(progress !== undefined ? { progress } : {}),

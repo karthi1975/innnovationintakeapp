@@ -2,7 +2,7 @@
 // flag, unchecked AI drafts, a kept check, a staff-only answer, an AI-added domain and governance notes. Every planted text starts with
 // `HIDE-`, so a leak anywhere in a reply is found. Real routes over the in-memory table; made-up data; the AI is never called.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SubmissionListItem } from '@intake/shared/api/submissions';
+import type { MySubmissionsResponse, SubmissionListItem } from '@intake/shared/api/submissions';
 import type { Definition } from '@intake/shared/definitions/types';
 import type { AuthContext, SubmissionAggregate } from '@intake/shared/ports/models';
 import type { ItemTable } from '../../src/adapters/table/ItemTable.ts';
@@ -12,9 +12,11 @@ import { frontDoorExample, type ExampleKey } from '../../src/local/seed/frontDoo
 import { runSeed } from '../../src/local/seed/index.ts';
 import { DYNAMO_ENDPOINT, freshDynamoTable, guardToDynamoLocal } from '../contracts/dynamoEnv.ts';
 import { MemoryItemTable } from '../fakes/memoryItemTable.ts';
+import { listMine } from '../../src/usecases/submissions/index.ts';
 import { newId } from '../helpers/aggregates.ts';
 import { apiFor, type CallOptions } from '../helpers/api.ts';
 import { buildTestDeps } from '../helpers/deps.ts';
+import { inReview, makeReviewWorld, signOff } from '../review/world.ts';
 import { ok, SpyTable } from '../workspace/world.ts';
 
 const people: Record<string, AuthContext> = Object.fromEntries(PERSONAS.map((p) => [p.id, { ...p.auth, roles: [...p.auth.roles] }]));
@@ -221,10 +223,10 @@ const READS = [
 const STAFF_KEYS = ['"checkKept"', '"misrouteFlags"', '"flagged"', '"assigneeName":"HIDE', '"criterion', '"inference"', '"confidence"', '"rationale"'];
 
 /** Calls every route in the manifest as the requester. Returns the routes that answered 2xx. */
-async function sweep(w: W, id: string, who: string, allow: Record<string, string[]> = {}): Promise<string[]> {
+async function sweep(w: Pick<W, 'call' | 'load'>, id: string, who: string, allow: Record<string, string[]> = {}, over: Record<string, string> = {}): Promise<string[]> {
   const good: string[] = [];
   const ref = (await w.load(id)).reference!;
-  const all = paramsFor(id, ref);
+  const all = { ...paramsFor(id, ref), ...over };
   // Reads first, then writes, so nothing a write changes hides a leak from a read.
   for (const r of [...ROUTE_MANIFEST].sort((a, b) => Number(a.method !== 'GET') - Number(b.method !== 'GET'))) {
     const params = Object.fromEntries([...r.path.matchAll(/\{(\w+)\}/g)].map((m) => [m[1]!, all[m[1]!] ?? `missing-param-${m[1]}`]));
@@ -327,6 +329,162 @@ describe('nothing meant for staff reaches the requester, on every route', () => 
   });
 });
 
+describe('material of an earlier round, a withdrawn sign-off and a removed domain', () => {
+  it("an older type: the analyst's second and third round answers that are not shared", async () => {
+    const w = await makeReviewWorld();
+    const load = async (id: string) => (await w.rt.deps.submissionReader.load(id))!;
+    const id = await inReview(w);
+    const agg = await load(id);
+    const free = (viewId: string) => w.def.views.find((v) => v.id === viewId)!.questionIds.filter((q) => w.def.questions.find((x) => x.id === q)?.type === 'longText')[0]!;
+    // One typed over a shared answer and one never shared: both are the analyst's own until they publish them (D-41).
+    const [second, third] = [free('round2') ?? free('round3'), free('round3')];
+    expect(second).not.toBe(third);
+    const visible = { ...(agg.extra['visibleAnswers'] as Record<string, unknown>) };
+    delete visible[second];
+    const meta = { ...(agg.extra['answerMeta'] as object), [second]: { pendingPublish: true }, [third]: { pendingPublish: true } };
+    await w.rt.deps.submissionWriter.commit(
+      {
+        ...agg,
+        answers: { ...agg.answers, [second]: 'HIDE-ROUND-2', [third]: 'HIDE-ROUND-3', 'fact.unknown': 'HIDE-FACT' },
+        extra: { ...agg.extra, visibleAnswers: visible, answerMeta: meta },
+      },
+      agg.version,
+      [],
+    );
+    expect(JSON.stringify(ok(await w.call('submissions.get', 'bea', { params: { id } })).body)).toContain('HIDE-ROUND-3');
+    const good = await sweep({ call: w.call, load }, id, 'sam', {}, { typeId: 'innovation', domain: 'security', rid: 'none' });
+    for (const must of ['submissions.get', 'submissions.history', 'submissions.listMine']) expect(good, must).toContain(must);
+  });
+
+  it('a withdrawn sign-off: its comment is gone, through the real route and when one is left on the record', async () => {
+    const w = await makeReviewWorld();
+    const load = async (id: string) => (await w.rt.deps.submissionReader.load(id))!;
+    const id = await inReview(w);
+    ok(await signOff(w, id, 'security', 'dana', 'HIDE-WITHDRAWN-COMMENT'));
+    // While it stands the comment is the requester's to read (D-10).
+    expect(JSON.stringify(ok(await w.call('submissions.get', 'sam', { params: { id } })).body)).toContain('HIDE-WITHDRAWN-COMMENT');
+    const version = (await load(id)).domainReviews.find((r) => r.domain === 'security')!.version;
+    ok(await w.call('review.withdraw', 'dana', { params: { id, domain: 'security' }, body: { reason: 'Look again.', expectedVersion: version } }));
+    await sweep({ call: w.call, load }, id, 'sam', {}, { typeId: 'innovation', domain: 'security', rid: 'none' });
+    const agg = await load(id);
+    await w.rt.deps.submissionWriter.commit(
+      { ...agg, domainReviews: agg.domainReviews.map((r) => (r.domain === 'security' ? { ...r, comment: 'HIDE-LEFT-COMMENT', signedOffBy: 'HIDE-LEFT-NAME' } : r)) },
+      agg.version,
+      [],
+    );
+    await sweep({ call: w.call, load }, id, 'sam', {}, { typeId: 'innovation', domain: 'security', rid: 'none' });
+  });
+
+  it('a removed domain: its review, its reviewer and its comment', async () => {
+    const w = await makeWorld();
+    const id = await w.idOf('E3');
+    await w.change(id, (a) => {
+      const routing = a.extra['routing'] as { results: Record<string, unknown>[] };
+      return {
+        ...a,
+        extra: { ...a.extra, routing: { ...routing, results: routing.results.map((r) => (r['domain'] === 'security' ? { ...r, final: false } : r)) } },
+        domainReviews: a.domainReviews.map((r) => (r.domain === 'security' ? { ...r, comment: 'HIDE-REMOVED-COMMENT', signedOffBy: 'HIDE-REMOVED-REVIEWER', closedAt: AT } : r)),
+      };
+    });
+    await sweep(w, id, 'jamie-doe');
+    expect((await w.view(id, 'jamie-doe')).domainReviews.map((r: { domain: string }) => r.domain)).not.toContain('security');
+    expect((await w.row(id, 'jamie-doe')).progress).toEqual({ signedOff: 0, working: 1, waiting: 2, again: 0 });
+  });
+});
+
+describe('another requester', () => {
+  it('gets no id, reference, title or text of this request, on every GET route', async () => {
+    const w = await makeWorld();
+    const id = await w.idOf('E3');
+    await staffAnswer(w, id);
+    await plant(w, id);
+    await raiseFlag(w, id);
+    const agg = await w.load(id);
+    const texts = Object.values(agg.answers).filter((a): a is string => typeof a === 'string' && a.length > 25);
+    expect(texts.length).toBeGreaterThan(2);
+    const never = [id, agg.reference!, agg.title, agg.submitter.name, ...texts, 'HIDE-', 'JOBPLANTED'];
+    const all = paramsFor(id, agg.reference!);
+    const answered: Record<string, number> = {};
+    for (const r of ROUTE_MANIFEST.filter((x) => x.method === 'GET')) {
+      const params = Object.fromEntries([...r.path.matchAll(/\{(\w+)\}/g)].map((m) => [m[1]!, all[m[1]!]!]));
+      for (const who of ['sam-ortiz', 'noor-haddad']) {
+        const res = await w.call(r.id, who, { params });
+        const text = JSON.stringify(res.body);
+        for (const t of never) expect(text, `${r.id} as ${who} (${res.status}) has ${t.slice(0, 40)}`).not.toContain(JSON.stringify(t).slice(1, -1));
+        answered[r.id] = res.status;
+      }
+    }
+    // Only what is about nobody's request answers 200; every route that names this request refuses.
+    expect(
+      Object.keys(answered)
+        .filter((r) => answered[r] === 200)
+        .sort(),
+    ).toEqual(['me.get', 'sponsors.list', 'submissions.listMine', 'types.getDefinition', 'types.list']);
+    for (const r of ROUTE_MANIFEST.filter((x) => x.method === 'GET' && /\{(id|ref)\}/.test(x.path))) expect([403, 404], r.id).toContain(answered[r.id]);
+  });
+});
+
+describe('a sign-off made against other answers', () => {
+  it('after an administrator corrects an answer, the requester sees the state staff see, on the page and in the list; the decision keeps it', async () => {
+    const w = await makeWorld();
+    const id = await w.idOf('E4');
+    const who = 'jamie-doe';
+    const states = async () => {
+      const v = await w.view(id, who);
+      const staff = ok(await w.call('workspace.view', BEA, { params: { id } })).body.domains as { domain: string; state: string }[];
+      const mine = Object.fromEntries(v.domainReviews.map((r: { domain: string; status: string }) => [r.domain, r.status === 'needsReReview' ? 'again' : r.status]));
+      return { mine, staff: Object.fromEntries(staff.map((d) => [d.domain, d.state])), row: (await w.row(id, who)).progress, view: v };
+    };
+    const before = await states();
+    expect(before.row).toEqual({ signedOff: 3, working: 0, waiting: 0, again: 0 });
+    expect(before.mine).toEqual(before.staff);
+    const correct = async (text: string) =>
+      ok(
+        await w.call('submissions.saveAnswers', 'ada-park', {
+          params: { id },
+          body: { viewId: 'round1', answers: { 'strat.problem': text }, reason: 'HIDE-CORRECTION-REASON', expectedVersion: (await w.load(id)).version },
+        }),
+      );
+    const first = (await w.load(id)).answers['strat.problem'] as string;
+    await correct('Managers copy the numbers by hand every week.');
+    const after = await states();
+    expect(after.row).toEqual({ signedOff: 0, working: 0, waiting: 0, again: 3 });
+    expect(after.mine).toEqual(after.staff);
+    for (const r of after.view.domainReviews) expect(Object.keys(r).sort()).toEqual(['domain', 'label', 'openedAt', 'status']);
+    const said = JSON.stringify([after.view, await w.row(id, who), ok(await w.call('submissions.history', who, { params: { id } })).body]);
+    for (const t of ['HIDE-', 'Ada Park', ...(await w.load(id)).domainReviews.map((r) => r.answersHash!)]) expect(said, t).not.toContain(t);
+
+    // Put back, they stand again; once decided, a later correction does not touch them.
+    await correct(first);
+    expect((await states()).row).toEqual(before.row);
+    await w.step(id, BEA, 'toGovernance', { governanceBodyId: 'dec' });
+    await w.decide(id);
+    const decided = (await w.view(id, who)).domainReviews;
+    await correct('Changed after the decision.');
+    expect((await w.view(id, who)).domainReviews).toEqual(decided);
+    expect(decided.every((r: { status: string }) => r.status === 'signedOff')).toBe(true);
+  });
+
+  it('an answer of the domain itself that changes after its sign-off counts too, and costs the request page no extra read', async () => {
+    const w = await makeWorld();
+    const id = await w.idOf('E3');
+    const agg = await w.load(id);
+    const doors = await w.rt.deps.doors.load(id);
+    expect((await w.row(id, 'jamie-doe')).progress!.signedOff).toBe(1);
+    await w.rt.deps.doors.putAnswers(
+      agg,
+      { state: { ...doors.answers, answers: { ...doors.answers.answers, 'sec.riskClass': 'HIDE-NEW-ANSWER' } }, expectedVersion: doors.answers.version },
+      [],
+    );
+    expect((await w.row(id, 'jamie-doe')).progress).toMatchObject({ signedOff: 0, again: 1 });
+    w.spy.reset();
+    const v = await w.view(id, 'jamie-doe');
+    expect(v.domainReviews.find((r: { domain: string }) => r.domain === 'security').status).toBe('needsReReview');
+    expect(v).not.toHaveProperty('doors');
+    expect(w.spy.queries.filter((q) => JSON.stringify(q.sk ?? '').includes('DOOR')).length).toBeLessThanOrEqual(1);
+  });
+});
+
 describe('an open flag changes nothing for the requester', () => {
   it('byte for byte, on every read of the request', async () => {
     const w = await makeWorld();
@@ -423,6 +581,129 @@ describe('what the list reads', () => {
     expect(r.own).toBe(3 * each);
   });
 
+  const day = (n: number): string => new Date(Date.parse('2026-01-01T00:00:00.000Z') + n * 3_600_000).toISOString();
+  /** `n` requests of Noor's, the newest first in the list; `stageOf(0)` is the oldest. */
+  const history = async (w: W, n: number, stageOf: (i: number) => string): Promise<string[]> => {
+    const { reference: _r, ...real } = await w.load(await w.idOf('E3'));
+    void _r;
+    const ids: string[] = [];
+    for (let i = 0; i < n; i += 1) {
+      const id = newId();
+      ids.push(id);
+      const stage = stageOf(i);
+      const asked =
+        stage === 'moreInfo' ? { infoRequest: { message: 'm', askedQuestionIds: ['basics.title'], followUpIds: [], by: { oid: 'o', name: 'Bea Lin' }, at: day(i) } } : {};
+      await w.rt.deps.submissionWriter.create(
+        {
+          ...real,
+          id,
+          title: `Made-up ${i}`,
+          submitter: { ...real.submitter, oid: people['noor-haddad']!.oid },
+          stage,
+          stageEnteredAt: day(i),
+          updatedAt: day(i),
+          extra: { ...real.extra, ...asked },
+          ...(stage === 'domainReview' ? {} : { domainReviews: [] }),
+        },
+        [],
+      );
+    }
+    return ids;
+  };
+  const mine = async (w: W, query: Record<string, string> = {}) => {
+    ok(await w.call('submissions.listMine', 'noor-haddad', { query }));
+    w.spy.reset();
+    const body = ok(await w.call('submissions.listMine', 'noor-haddad', { query })).body as MySubmissionsResponse;
+    return { body, walk: w.spy.queries.filter((q) => q.pk.startsWith('USER#')).length, own: w.spy.queries.filter((q) => q.pk.startsWith('SUB#')).length };
+  };
+
+  it.each([3, 50])('one page of requests (%i): nothing extra is read or sent', async (n) => {
+    const w = await makeWorld();
+    await history(w, n, (i) => (i === 0 ? 'moreInfo' : 'triage'));
+    const r = await mine(w);
+    expect(r.body.items).toHaveLength(n);
+    expect(r.walk).toBe(1);
+    expect(r.own).toBe(n);
+    for (const k of ['needsYou', 'needsYouMore']) expect(r.body).not.toHaveProperty(k);
+  });
+
+  it('what waits for the requester beyond the first page is there, newest first, once, with the same fields; not on a later page', async () => {
+    const w = await makeWorld();
+    const ids = await history(w, 60, (i) => (i === 2 || i === 59 ? 'moreInfo' : i === 5 || i === 55 ? 'draft' : i === 4 ? 'withdrawn' : 'triage'));
+    const { body, walk } = await mine(w);
+    expect(body.items).toHaveLength(50);
+    expect(body.needsYou!.map((i) => [i.id, i.stage.id, i.questionCount])).toEqual([
+      [ids[5], 'draft', undefined],
+      [ids[2], 'moreInfo', 1],
+    ]);
+    expect(body).not.toHaveProperty('needsYouMore');
+    expect(body.total).toBe(60);
+    expect(walk).toBe(2);
+    const next = await mine(w, { cursor: body.cursor! });
+    expect(next.body.items).toHaveLength(10);
+    expect(next.body.items.find((i) => i.id === ids[2])).toEqual(body.needsYou![1]);
+    expect(next.walk).toBe(1);
+    for (const k of ['needsYou', 'needsYouMore']) expect(next.body).not.toHaveProperty(k);
+  });
+
+  it('beyond the first page nothing waits: no field', async () => {
+    const w = await makeWorld();
+    await history(w, 52, () => 'triage');
+    const { body } = await mine(w);
+    for (const k of ['needsYou', 'needsYouMore']) expect(body).not.toHaveProperty(k);
+  });
+
+  it('exactly 50 more fit; with 51 the rest is said', async () => {
+    const w = await makeWorld();
+    const ids = await history(w, 101, (i) => (i < 50 ? 'draft' : 'triage'));
+    let r = await mine(w);
+    expect(r.body.needsYou!.map((i) => i.id)).toEqual(ids.slice(0, 50).reverse());
+    expect(r.body).not.toHaveProperty('needsYouMore');
+    const agg = await w.load(ids[50]!);
+    await w.rt.deps.submissionWriter.commit({ ...agg, stage: 'draft' }, agg.version, []);
+    r = await mine(w);
+    expect(r.body.needsYou).toHaveLength(50);
+    expect(r.body.needsYou![0]!.id).toBe(ids[50]);
+    expect(r.body.needsYouMore).toBe(true);
+  });
+
+  it('when the reading stops at its limit it says there may be more, also with nothing found', async () => {
+    const w = await makeWorld();
+    const [id] = await history(w, 1, () => 'triage');
+    const real = w.rt.deps.submissionReader;
+    const one = (await real.listByUser(people['noor-haddad']!.oid)).items[0]!;
+    let pages = 0;
+    const endless = Object.assign(Object.create(real) as typeof real, {
+      listByUser: async () => ((pages += 1), { items: [{ ...one, id: pages === 1 ? id! : `x${pages}` }], cursor: 'more' }),
+      countByUser: async () => 1_000_000,
+    });
+    const r = await listMine({ ...w.rt.deps, submissionReader: endless }, people['noor-haddad']!, {});
+    expect(r).not.toHaveProperty('needsYou');
+    expect(r.needsYouMore).toBe(true);
+    expect(pages).toBeLessThan(50);
+  });
+
+  const timed200 = (name: string, make: (() => Promise<{ table: ItemTable; dispose: () => Promise<void> }>) | undefined, limitMs: number): void => {
+    it(`200 requests, the old ones waiting for an answer: ${name}`, async () => {
+      const made = await make?.();
+      try {
+        const w = await makeWorld(made?.table);
+        await history(w, 200, (i) => (i < 60 ? 'moreInfo' : 'domainReview'));
+        const t0 = performance.now();
+        const r = await mine(w);
+        const ms = Math.round((performance.now() - t0) / 2);
+        process.stderr.write(`[listMine timing] ${name}: ${ms} ms for 200 requests, ${r.walk} list reads, ${r.own} request reads\n`);
+        expect(r.body.items).toHaveLength(50);
+        expect(r.body.needsYou).toHaveLength(50);
+        expect(r.body.needsYouMore).toBe(true);
+        expect(ms).toBeLessThan(limitMs);
+      } finally {
+        await made?.dispose();
+      }
+    }, 120_000);
+  };
+  timed200('in-memory table', undefined, 3_000);
+
   const timed = (name: string, make: (() => Promise<{ table: ItemTable; dispose: () => Promise<void> }>) | undefined, limitMs: number): void => {
     let dispose: (() => Promise<void>) | undefined;
     afterEach(async () => {
@@ -439,7 +720,8 @@ describe('what the list reads', () => {
       const ms = Math.round((performance.now() - t0) / 2);
       process.stderr.write(`[listMine timing] ${name}: ${ms} ms for ${items.length} requests\n`);
       expect(items).toHaveLength(50);
-      expect(items.every((i) => i.progress?.signedOff === 1)).toBe(true);
+      // The copies have no answers of the domains, so the copied sign-off of Security no longer matches: it needs another look.
+      expect(items.every((i) => i.progress?.again === 1 && i.progress.waiting === 3)).toBe(true);
       expect(ms).toBeLessThan(limitMs);
     }, 120_000);
   };
@@ -447,5 +729,6 @@ describe('what the list reads', () => {
   describe.skipIf(!DYNAMO_ENDPOINT)('DynamoDB Local', () => {
     guardToDynamoLocal();
     timed('DynamoDB Local', freshDynamoTable, 5_000);
+    timed200('DynamoDB Local', freshDynamoTable, 5_000);
   });
 });
