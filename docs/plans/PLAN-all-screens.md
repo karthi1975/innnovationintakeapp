@@ -29,8 +29,8 @@
 | Independent review of wave 1 | PASS on `070b132`, three small things left (`docs/qa/QA-wave1.md`) |
 | Wave 2: S10 to S16 | Live since 2026-12-24 (`1376ef7`, then `9e0eca4` with H2, H10 and the tester guide). Report: `docs/qa/QA-wave2.md` |
 | Wave 3: S17 to S19 | Live since 2026-12-25 (`c200172`). Report: `docs/qa/QA-wave3.md` |
-| Coordinator page: a lost answer is not called "not done" | Being built (before wave 4) |
-| Wave 4: S20 to S24 | Being built since 2026-12-25. Question 2 answered yes (D-100). Question 1 stays open: the server keeps sending what it sends today |
+| Coordinator page: a lost answer is not called "not done" | Built and checked with wave 4, not live yet |
+| Wave 4: S20 to S24 | Built and checked, not live yet (waits for the Director). Question 2 answered yes (D-100). Question 1 stays open: the server keeps sending what it sends today. Report: `docs/qa/QA-wave4.md` |
 | All others | Not started |
 
 ## Titles and motion (D-98)
