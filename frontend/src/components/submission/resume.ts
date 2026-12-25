@@ -46,5 +46,23 @@ export function pageOfQuestion(def: Pick<Definition, 'questions' | 'views'>, vie
     view.questionIds.map((id) => byId.get(id)).filter((q): q is NonNullable<typeof q> => q !== undefined && visible.has(q.id)),
     view.layout.chunkBy,
   );
-  return Math.max(0, chunks.findIndex((c) => c.some((q) => q.id === questionId)));
+  return Math.max(
+    0,
+    chunks.findIndex((c) => c.some((q) => q.id === questionId)),
+  );
+}
+
+/**
+ * How many required questions that show are still unanswered in a view: "4 questions left" on Home. Counts what `resumePoint` would stop at,
+ * all of them, so the two always agree (the count is 0 exactly when `resumePoint` says the check page).
+ */
+export function requiredLeft(def: Pick<Definition, 'questions' | 'views' | 'sections'>, viewId: string, answers: AnswerMap): number {
+  const view = def.views.find((v) => v.id === viewId);
+  if (!view || view.layout.kind !== 'paged') return 0;
+  const { visible, answers: effective } = resolveVisibility(def, answers);
+  const byId = new Map(def.questions.map((q) => [q.id, q] as const));
+  return view.questionIds.filter((id) => {
+    const q = byId.get(id);
+    return q !== undefined && visible.has(q.id) && !isAnswered(effective[q.id]) && isRequired(q, effective);
+  }).length;
 }

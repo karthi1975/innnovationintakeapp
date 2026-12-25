@@ -36,15 +36,14 @@ describe('the request page: one list of IT domains', () => {
   it('shows exactly one open list with the heading, and no old disclosure for the same domains', async () => {
     fake.add({ id: 'a1', stage: 'domainReview', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1, routing, domainReviews: reviews });
     doors = new FakeDoorsApi([], 'submitter');
-    doors.overview.submitterItems = ids
-      .slice(0, 2)
-      .map((d) => ({ requirementId: `${d}.q`, domain: d, label: `${labels[d]} questions`, state: 'notStarted' as const, reason: '' }));
+    doors.overview.submitterItems = ids.slice(0, 2).map((d) => ({ requirementId: `${d}.q`, domain: d, label: `${labels[d]} questions`, state: 'notStarted' as const, reason: '' }));
     doors.install();
     const { container } = renderApp('/submissions/a1');
     const heading = await screen.findByRole('heading', { name: 'IT domains working on this: 1 of 2 signed off' });
     const panel = heading.closest('section')!;
-    expect(within(within(panel).getByRole('list', { name: /IT domains working on this/ })).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(panel).getByText('Not involved (1)')).toBeInTheDocument();
+    expect(within(within(panel).getByRole('list', { name: 'IT domains' })).getAllByRole('listitem')).toHaveLength(2);
+    // Changed on purpose (S23): "Not involved" is the fold "Not needed", beside the other folds.
+    expect(screen.getByText('Not needed (1)')).toBeInTheDocument();
     expect(screen.queryByText(/Which IT domains are involved/)).toBeNull();
     expect(screen.queryByText(/Domain sign-offs/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'What the IT domains are doing' })).toBeNull();
@@ -55,16 +54,15 @@ describe('the request page: one list of IT domains', () => {
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 
-  it('who has it now is The IT domains while a review is open, and the intake team when none is', async () => {
+  it('the one line says the IT domains while a review is open, and the intake coordinator when none is', async () => {
     fake.add({ id: 'a1', stage: 'domainReview', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1, routing, domainReviews: reviews });
     fake.add({ id: 'a2', stage: 'triage', reference: 'ITR-2026-0002', answers: COMPLETE_ROUND1 });
     const { router } = renderApp('/submissions/a1');
-    const status = await screen.findByLabelText('Where your request is');
-    expect(within(status).getByText('The IT domains')).toBeInTheDocument();
-    expect(within(status).queryByText('The intake team')).toBeNull();
+    expect(await screen.findByText('With 2 IT domains, 1 signed off.')).toBeInTheDocument();
     await act(() => router.navigate('/submissions/a2'));
     await screen.findByRole('heading', { level: 1, name: 'Bedside discharge checklist' });
-    expect(within(screen.getByLabelText('Where your request is')).getByText('The intake team')).toBeInTheDocument();
+    expect(await screen.findByText('With the intake coordinator.')).toBeInTheDocument();
+    expect(screen.queryByText(/IT domains, /)).toBeNull();
   });
 });
 
@@ -85,15 +83,17 @@ describe('the Sent page and Home use the same holder rule', () => {
     expect((document.body.textContent ?? '').match(/at the same time/g) ?? []).toHaveLength(0);
   });
 
-  it('Home drops "With the intake team" when nobody is named, and keeps a named person', async () => {
+  // Changed on purpose (D-96): a Home row is the title and one small line; no "With {name}", no "Changed", no badge.
+  it('Home says "With the intake coordinator" once, in the line, and never "With the intake team" or a named person', async () => {
     fake.add({ id: 'h1', stage: 'domainReview', reference: 'ITR-2026-0001', answers: { ...COMPLETE_ROUND1, 'basics.title': 'Badge printing' } });
     fake.add({ id: 'h2', stage: 'triage', reference: 'ITR-2026-0002', assigneeName: 'Bea Lin', answers: { ...COMPLETE_ROUND1, 'basics.title': 'Named one' } });
     renderApp('/');
     const region = await screen.findByRole('region', { name: 'Your requests' });
     await within(region).findByRole('link', { name: 'Badge printing' });
     expect(within(region).queryByText(/the intake team/i)).toBeNull();
-    expect(within(region).getByText(/ITR-2026-0001 · Changed/)).toBeInTheDocument();
-    expect(within(region).getByText(/ITR-2026-0002 · With Bea Lin · Changed/)).toBeInTheDocument();
+    expect(within(region).queryByText(/Bea Lin|Changed/)).toBeNull();
+    expect(within(region).getByText(/^Being reviewed\. ITR-2026-0001/)).toBeInTheDocument();
+    expect(within(region).getByText(/^With the intake coordinator, today\. ITR-2026-0002/)).toBeInTheDocument();
   });
 });
 
@@ -114,7 +114,7 @@ describe('an IT domain the AI added, on the request page (ARCH ai-routing-adds �
     r.domain === 'ai' ? { ...r, inference: 'SECRET-AI-SENTENCE', criterionText: 'SECRET-CRITERION', criterionId: 'ai.usesAI', confidence: 'strong' } : r,
   );
 
-  it('lists it in the one list like any other, with "Why:" giving the fixed words and the requester\'s own quotes', async () => {
+  it("lists it in the one list like any other, with the fixed words and the requester's own quotes", async () => {
     fake.add({
       id: 'a1',
       stage: 'domainReview',
@@ -127,14 +127,15 @@ describe('an IT domain the AI added, on the request page (ARCH ai-routing-adds �
     doors.install();
     const { container } = renderApp('/submissions/a1');
     const heading = await screen.findByRole('heading', { name: 'IT domains working on this: 1 of 3 signed off' });
-    const list = within(heading.closest('section')!).getByRole('list', { name: /IT domains working on this/ });
+    const list = within(heading.closest('section')!).getByRole('list', { name: 'IT domains' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    const row = within(list).getByText('AI').closest('li')!;
-    expect(
-      within(row).getByText('Why: Added automatically by AI. Your request says “an assistant that reads each referral” and “it ranks them by urgency”.'),
-    ).toBeInTheDocument();
-    // The ordinary rows are unchanged, and nothing of the AI's own words is on the page.
-    expect(within(list).getByText('Why: Data reason')).toBeInTheDocument();
+    // Changed on purpose (D-96): the reason is behind the name, not printed under every row.
+    expect(screen.queryByText(/Added automatically by AI/)).toBeNull();
+    const user = (await import('@testing-library/user-event')).default.setup();
+    await user.click(within(list).getByRole('button', { name: /^AI/ }));
+    expect(await screen.findByText(/Added automatically by AI\. Your request says/)).toBeInTheDocument();
+    expect(screen.getByText('“an assistant that reads each referral”')).toBeInTheDocument();
+    // Nothing of the AI's own words is on the page.
     const text = document.body.textContent ?? '';
     for (const secret of ['SECRET-AI-SENTENCE', 'SECRET-CRITERION', 'ai.usesAI', 'strong', 'confidence']) expect(text).not.toContain(secret);
     expect(await axe(container, noContrast)).toHaveNoViolations();
@@ -147,7 +148,9 @@ describe('an IT domain the AI added, on the request page (ARCH ai-routing-adds �
     renderApp('/submissions/a2');
     await screen.findByRole('heading', { name: 'IT domains working on this: 1 of 2 signed off' });
     expect(screen.queryByText(/Added automatically by AI/)).toBeNull();
-    expect(screen.getByText('Why: Data reason')).toBeInTheDocument();
+    const user = (await import('@testing-library/user-event')).default.setup();
+    await user.click(screen.getByRole('button', { name: /^Data/ }));
+    expect(await screen.findByText('“Data reason”')).toBeInTheDocument();
   });
 
   it('the history says "IT domain added automatically by AI: AI" in the server\'s words', async () => {

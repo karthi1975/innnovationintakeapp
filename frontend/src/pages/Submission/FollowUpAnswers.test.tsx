@@ -34,7 +34,11 @@ describe('questions answered for an earlier request', () => {
   it('are listed read-only under "Answered earlier" and are not asked again', async () => {
     const user = userEvent.setup();
     fake.add({
-      id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', infoRequest: asked, followUps,
+      id: 'm1',
+      stage: 'moreInfo',
+      reference: 'INN-2026-0004',
+      infoRequest: asked,
+      followUps,
       answers: { ...COMPLETE_ROUND1, 'fu.old1': 'The lab team owns it.', 'fu.old2': { cannotAnswer: true } as never },
       answeredEarlier: [
         { id: 'fu.old1', label: 'Which team owns the equipment?', type: 'longText' },
@@ -120,9 +124,12 @@ describe('follow-up questions, one per page', () => {
 });
 
 describe('drafts never appear on a submitter screen', () => {
-  it('reads only the submitter\'s own view: no staff AI route is called, and only confirmed scores and summary are shown', async () => {
+  it("reads only the submitter's own view: no staff AI route is called, and only confirmed scores and summary are shown", async () => {
     fake.add({
-      id: 'a1', stage: 'governance', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1,
+      id: 'a1',
+      stage: 'governance',
+      reference: 'INN-2026-0003',
+      answers: COMPLETE_ROUND1,
       scores: [{ domain: 'security', label: 'Security', score: 4, scaleMax: 10, confirmedBy: 'Security reviewer', rationale: 'Meets the need.', rubricLabel: 'Sample rubric' }],
       committeeSummary: 'The confirmed summary.',
     });
@@ -138,8 +145,22 @@ describe('drafts never appear on a submitter screen', () => {
 
   it('says in words when a score or the summary was confirmed before the answers changed', async () => {
     fake.add({
-      id: 'a1', stage: 'governance', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1,
-      scores: [{ domain: 'security', label: 'Security', score: 4, scaleMax: 5, confirmedBy: 'Security reviewer', rationale: 'Meets the need.', outdated: true, outdatedLabel: 'Confirmed before the answers changed' }],
+      id: 'a1',
+      stage: 'governance',
+      reference: 'INN-2026-0003',
+      answers: COMPLETE_ROUND1,
+      scores: [
+        {
+          domain: 'security',
+          label: 'Security',
+          score: 4,
+          scaleMax: 5,
+          confirmedBy: 'Security reviewer',
+          rationale: 'Meets the need.',
+          outdated: true,
+          outdatedLabel: 'Confirmed before the answers changed',
+        },
+      ],
       committeeSummary: 'The confirmed summary.',
       committeeSummaryOutdated: true,
     });
@@ -153,7 +174,10 @@ describe('drafts never appear on a submitter screen', () => {
   it('shows no score and no summary text before anything is confirmed', async () => {
     fake.add({ id: 'a1', stage: 'governance', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1 });
     renderApp('/submissions/a1');
-    expect(await screen.findByText('No confirmed score yet.')).toBeInTheDocument();
+    // Changed on purpose (S23): no Scores fold at all until a score is sent.
+    await screen.findByText('Your answers (7)');
+    expect(screen.queryByText(/^Scores/)).toBeNull();
+    expect(screen.queryByText('No confirmed score yet.')).toBeNull();
     // Nothing about the committee summary until the owner has text to read.
     expect(screen.queryByText('Summary for the committee')).toBeNull();
     expect(screen.queryByText('It has not been written yet.')).toBeNull();

@@ -1,0 +1,59 @@
+/**
+ * What the request page says about each IT domain, worked out from what the requester already has (ARCH-all-screens ADR-S3): the
+ * answers they gave and the rules their request type sends them, the reason the server stored for a domain a person added, and the
+ * fixed words and own quote for a domain AI added (D-81). Pure. Never the AI's sentence, a rule's text, a flag or a staff answer.
+ */
+import type { SubmitterView } from '@intake/shared/policy/project';
+import { decidingAnswers, type DomainDeciders } from '@intake/shared/engine/routing/index';
+import type { RoutingDefinitionView } from '@intake/shared/engine/routing/types';
+import type { RequesterDomainFacts, RequesterWhy } from '../../components/domainFacts/index.ts';
+import type { DomainProgressRow } from '../../components/submission/index.ts';
+
+/** The routing rules reach a requester only when the type says their own answers route the request. Anything else: no rule is read. */
+function routingView(definition: unknown): RoutingDefinitionView | undefined {
+  const d = definition as Partial<RoutingDefinitionView> | undefined;
+  return d && Array.isArray(d.domains) && Array.isArray(d.questions) && d.routing !== undefined ? (d as RoutingDefinitionView) : undefined;
+}
+
+export function decidersOf(view: Pick<SubmitterView, 'answers'>, definition: unknown): DomainDeciders[] {
+  const def = routingView(definition);
+  if (def === undefined) return [];
+  return decidingAnswers(def, Object.fromEntries(Object.entries(view.answers).map(([k, a]) => [k, a.value])));
+}
+
+/** "Asked because you answered Hosted: No, Data: Yes." for a domain a rule asked; nothing for any other. */
+export const ruleWords = (d: DomainDeciders | undefined): string | undefined =>
+  d?.by === 'rule' && d.answers.length > 0 ? `Asked because you answered ${d.answers.map((a) => `${a.label}: ${a.answer}`).join(', ')}.` : undefined;
+
+/** The rows with the reason a rule gives where there is one; the stored reason and the AI words stay as `domainProgress` made them. */
+export const withRuleWords = (rows: readonly DomainProgressRow[], deciders: readonly DomainDeciders[]): DomainProgressRow[] =>
+  rows.map((r) => {
+    const why = ruleWords(deciders.find((d) => d.domain === r.key));
+    return why === undefined ? r : { ...r, why };
+  });
+
+export function factsOf(
+  row: DomainProgressRow,
+  view: Pick<SubmitterView, 'routing' | 'domainReviews' | 'history'>,
+  deciders: readonly DomainDeciders[],
+  now: Date,
+): RequesterDomainFacts {
+  const routed = view.routing.find((r) => r.domain === row.key);
+  const review = view.domainReviews.find((r) => r.domain === row.key);
+  const rule = deciders.find((d) => d.domain === row.key && d.by === 'rule');
+  const why: RequesterWhy | undefined = rule
+    ? { by: 'rule', answers: rule.answers, ...(rule.byCount === undefined ? {} : { byCount: rule.byCount }) }
+    : routed?.addedByAi === true
+      ? { by: 'ai', quote: routed.quotes?.[0] }
+      : routed?.reason
+        ? { by: 'person', reason: routed.reason }
+        : undefined;
+  const since = row.signedOffAt ?? review?.openedAt ?? view.history.at(-1)?.at ?? now.toISOString();
+  return {
+    audience: 'requester',
+    label: row.label,
+    ...(why === undefined ? {} : { why }),
+    state: { domain: row.key, label: row.label, state: row.state, since },
+    ...(row.comment || row.withdrawn ? { note: { comment: row.comment, withdrawn: row.withdrawn } } : {}),
+  };
+}

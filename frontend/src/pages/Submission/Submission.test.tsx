@@ -16,21 +16,24 @@ const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const asked = { message: 'Which units would pilot this, and for how long?', askedQuestionIds: ['basics.beneficiaries'], askedBy: 'Ana Shah', at: '2026-12-05T10:00:00Z' };
 
 describe('SubmissionDetail: status first, the rest on request', () => {
-  it('leads with where it is, who has it and what is next, before any disclosure', async () => {
+  // Changed on purpose (D-95, D-96): one bold line under the title says where it is and what is next; no badge, no stage strip, no
+  // "Last change", no long "Nothing is needed" paragraph (Home says how they hear).
+  it('leads with one line: where it is and what is next, before any fold; no badge, no strip, no repeated paragraph', async () => {
     fake.add({ id: 'a1', stage: 'triage', reference: 'INN-2026-0003', assigneeName: 'Bea Lin', answers: COMPLETE_ROUND1 });
     renderApp('/submissions/a1');
     expect(await screen.findByRole('heading', { level: 1, name: 'Bedside discharge checklist' })).toBeInTheDocument();
-    const status = screen.getByLabelText('Where your request is');
-    expect(within(status).getByText('With a business analyst')).toBeInTheDocument();
-    expect(within(status).getByText('Bea Lin')).toBeInTheDocument();
-    expect(within(status).getByText('A business analyst reviews your idea and may ask you for more information.')).toBeInTheDocument();
-    // one line says both what is needed and how they will hear, once
-    expect(screen.getAllByText(/We do not send email/)).toHaveLength(1);
-    expect(screen.getByText(/Nothing is needed from you right now\. We do not send email/)).toBeInTheDocument();
+    const line = screen.getByText('With the intake coordinator.').closest('p') as HTMLElement;
+    expect(line).toHaveTextContent('Next, they decide who reviews it. They may ask you for more.');
+    expect(screen.getByRole('link', { name: '‹ Home' })).toHaveAttribute('href', '/');
+    expect(screen.getByText('INN-2026-0003 · Innovation')).toBeInTheDocument();
     const text = document.body.textContent ?? '';
-    expect(text.indexOf('Where it is')).toBeLessThan(text.indexOf('Your answers'));
-    expect(screen.getByRole('list', { name: 'Where this request is in the process' })).toBeInTheDocument();
-    expect(screen.getByText('Current stage')).toBeInTheDocument();
+    expect(text.indexOf('With the intake coordinator.')).toBeLessThan(text.indexOf('Your answers'));
+    expect(screen.queryByRole('list', { name: 'Where this request is in the process' })).toBeNull();
+    expect(screen.queryByText('With a business analyst')).toBeNull();
+    expect(screen.queryByText(/Last change/)).toBeNull();
+    expect(screen.queryByText(/We do not send email/)).toBeNull();
+    expect(screen.queryByText(/Nothing is needed from you/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Answer/ })).toBeNull();
   });
 
   it('keeps the detail closed, each disclosure with its count, and opens on request', async () => {
@@ -39,13 +42,19 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     renderApp('/submissions/a1');
     const mine = (await screen.findByText('Your answers (7)')).closest('details') as HTMLDetailsElement;
     expect(mine.open).toBe(false);
-    for (const t of ['Scores (0)', 'Files (0)', 'History (0)']) expect(screen.getByText(t)).toBeInTheDocument();
+    for (const t of ['Files (0)', 'History (0)']) expect(screen.getByText(t)).toBeInTheDocument();
     await user.click(screen.getByText('Your answers (7)'));
     expect(mine.open).toBe(true);
     expect(within(mine).getByText('Inpatient nurses and discharge planners.')).toBeInTheDocument();
-    // empty disclosures say so in words
-    await user.click(screen.getByText('Scores (0)'));
-    expect(screen.getByText('No confirmed score yet.')).toBeInTheDocument();
+  });
+
+  // Changed on purpose (S23): scores are shown only when the server sent them, so there is no empty "Scores (0)" fold.
+  it('shows no Scores fold until a score was sent', async () => {
+    fake.add({ id: 'a1', stage: 'triage', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1 });
+    renderApp('/submissions/a1');
+    await screen.findByText('Your answers (7)');
+    expect(screen.queryByText(/^Scores/)).toBeNull();
+    expect(screen.queryByText('No confirmed score yet.')).toBeNull();
   });
 
   it('QA 13: shows nothing about the committee summary when there is no text the owner may read', async () => {
@@ -56,13 +65,13 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     expect(screen.queryByText(/not written yet/i)).toBeNull();
   });
 
-  it('D-77: shows no empty "What the intake team recorded" disclosure, only one muted line', async () => {
+  it('D-77: shows no empty "What the intake team recorded" disclosure, and no line about it', async () => {
     fake.add({ id: 'a1', stage: 'triage', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1 });
     renderApp('/submissions/a1');
     await screen.findByText('Your answers (7)');
     expect(screen.queryByText(/What the intake team recorded/)).toBeNull();
     expect(screen.queryByText('Nothing yet. You see each answer here once the analyst has finished writing it.')).toBeNull();
-    expect(screen.getByText('Nothing recorded by the intake team yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing recorded by the intake team yet.')).toBeNull();
   });
 
   it('QA C-5: shows no Scores and no Summary for the committee when the definition has no rubric and no such task', async () => {
@@ -83,11 +92,9 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     expect(within(banner).getByText('“Which units would pilot this, and for how long?”')).toBeInTheDocument();
     const link = await within(banner).findByRole('link', { name: 'Who would benefit from this idea?' });
     expect(link).toHaveAttribute('href', '/submissions/m1/edit?question=basics.beneficiaries');
-    // above the stage strip and the status block
-    const text = document.body.textContent ?? '';
-    expect(text.indexOf('You have been asked 1 question')).toBeLessThan(text.indexOf('Where it is'));
-    expect(screen.queryByText('Nothing is needed from you right now.')).toBeNull();
-    await user.click(within(banner).getByRole('button', { name: 'Answer the questions' }));
+    // The line says who asked and how many; the banner's own heading is for a screen reader only.
+    expect(screen.getByText(/Ana Shah asked you 1 question, /)).toBeInTheDocument();
+    await user.click(within(banner).getByRole('button', { name: 'Answer 1 question' }));
     expect(router.state.location.pathname).toBe('/submissions/m1/respond');
   });
 
@@ -113,8 +120,9 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     const user = userEvent.setup();
     fake.addDraft({ 'basics.title': 'Half done' }, 'd1');
     const { router } = renderApp('/submissions/d1');
-    expect(await screen.findByText('Draft, not sent')).toBeInTheDocument();
-    expect(screen.getAllByText('Draft, not sent')).toHaveLength(1);
+    // Changed on purpose (D-96): no stage badge; the line says "Draft. N questions left."
+    expect(await screen.findByText(/^Draft\. \d+ questions? left\./)).toBeInTheDocument();
+    expect(screen.queryByText('Draft, not sent')).toBeNull();
     expect(screen.queryByText(/Nothing is needed from you right now/)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Continue your draft' }));
     expect(router.state.location.pathname).toBe('/submissions/d1/edit');
@@ -125,7 +133,7 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     const s = fake.submissions.get('q1');
     expect(s).toBeDefined();
     renderApp('/submissions/q1');
-    expect((await screen.findAllByText('Not taken forward')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Not taken forward.')).toBeInTheDocument();
   });
 
   it("denies someone else's request in words and loads nothing of it", async () => {

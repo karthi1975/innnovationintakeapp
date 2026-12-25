@@ -19,14 +19,16 @@ export interface AppFilesDisclosureProps {
   note?: string | undefined;
   audienceNote?: string | undefined;
   defaultOpen?: boolean | undefined;
+  /** Opt in: the fold as a plain row (no box), like the other folds of the request page. */
+  plain?: boolean | undefined;
 }
 
-export function AppFilesDisclosure({ submissionId, requestName, title = 'Files', initialCount, note, audienceNote, defaultOpen }: AppFilesDisclosureProps) {
+export function AppFilesDisclosure({ submissionId, requestName, title = 'Files', initialCount, note, audienceNote, defaultOpen, plain }: AppFilesDisclosureProps) {
   const [opened, setOpened] = useState(defaultOpen === true);
   const files = useAttachments(submissionId, opened);
   const count = files.data?.items.length ?? initialCount;
   return (
-    <AppDisclosure title={title} count={count} note={note} defaultOpen={defaultOpen} onToggle={(open) => open && setOpened(true)}>
+    <AppDisclosure quiet={plain} plain={plain} title={title} count={count} note={note} defaultOpen={defaultOpen} onToggle={(open) => open && setOpened(true)}>
       {opened ? <AppAttachments submissionId={submissionId} requestName={requestName} audienceNote={audienceNote} /> : null}
     </AppDisclosure>
   );

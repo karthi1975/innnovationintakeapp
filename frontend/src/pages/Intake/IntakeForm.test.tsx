@@ -169,9 +169,11 @@ describe('IntakeForm: Form mode, one question per page', () => {
     await user.click(screen.getByRole('button', { name: 'Save and finish later' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(fake.submissions.get('d1')?.answers['strat.problem']).toBe('Waste');
-    const waiting = await screen.findByRole('region', { name: /Waiting for you/ });
+    const waiting = await screen.findByRole('region', { name: /Needs you/ });
     expect(within(waiting).getByText('Half done')).toBeInTheDocument();
-    expect(await within(waiting).findByText(/Stopped at: Describe your idea in a few sentences/)).toBeInTheDocument();
+    // Changed on purpose (D-96): a draft row says "Draft. N questions left." and no longer where it stopped; Continue goes there.
+    expect(await within(waiting).findByText(/^Draft\. \d+ questions? left\./)).toBeInTheDocument();
+    expect(within(waiting).queryByText(/Stopped at/)).toBeNull();
     await user.click(within(waiting).getByRole('button', { name: 'Continue: Half done' }));
     expect(await screen.findByRole('textbox', { name: /Describe your idea in a few sentences/ })).toBeInTheDocument();
   });
@@ -669,9 +671,7 @@ describe("IntakeForm: the requester's routing summary for the IT request, throug
     setUpIt({ ...IT_ANSWERS, 'route.effort': undefined, 'route.newProduct': undefined });
     renderApp('/submissions/it1/review');
     await screen.findByRole('heading', { name: 'Check your answers before sending' });
-    expect(
-      await screen.findByText(/We cannot show \d+ IT domains? yet\. Answer the questions listed above and (they|it) will appear here\./),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/We cannot show \d+ IT domains? yet\. Answer the questions listed above and (they|it) will appear here\./)).toBeInTheDocument();
     expect(screen.queryByText(/Cannot decide yet for/)).toBeNull();
   });
 

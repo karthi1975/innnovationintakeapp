@@ -4,13 +4,17 @@
  */
 import { isWorking } from '@intake/shared/engine/progress/index';
 import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/project';
+import type { StateName } from '../progress/stateWords.ts';
 import { STATE_WORDS } from '../doors/doorWords.ts';
 import type { AppBadgeVariant } from '../common/AppBadge.tsx';
 import { dayWords } from '../common/dates.ts';
 
+/** A review as the requester reads it. `openedAt` is when the domain was ASKED (it is set when the domain is routed, status 'awaiting'), not when it began: only saved work says "Working on it" (ADR-S2). */
+export type ReviewIn = SubmitterView['domainReviews'][number];
+
 export interface DomainProgressInput {
   routing: SubmitterView['routing'];
-  reviews: SubmitterView['domainReviews'];
+  reviews: readonly ReviewIn[];
   /** What the owner may read of each IT domain requirement (state and reason only for `status`). */
   items?: readonly SubmitterDoorItem[] | undefined;
 }
@@ -21,6 +25,12 @@ export interface DomainProgressRow {
   status: string;
   variant: AppBadgeVariant;
   signed: boolean;
+  /** The same fact as `status`, as one of the four states the picture and the bars use. */
+  state: StateName;
+  /** When it signed off (the instant), for screens that write the day their own way. */
+  signedOffAt?: string | undefined;
+  /** When the domain was asked (an instant): a domain that is waiting says "Asked 5 days ago" from it. */
+  openedAt?: string | undefined;
   why?: string | undefined;
   comment?: string | undefined;
   withdrawn?: string | undefined;
@@ -34,7 +44,9 @@ function day(iso: string | undefined): string {
 
 function itemNotes(items: readonly SubmitterDoorItem[]): string[] {
   return items.flatMap((i) => [
-    ...(i.content?.externalForm ? [`${i.label}: ${i.content.externalForm.status}${i.content.externalForm.reference ? `, reference ${i.content.externalForm.reference}` : ''}`] : []),
+    ...(i.content?.externalForm
+      ? [`${i.label}: ${i.content.externalForm.status}${i.content.externalForm.reference ? `, reference ${i.content.externalForm.reference}` : ''}`]
+      : []),
     ...(i.content?.document ? [`${i.label}: version ${i.content.document.seq} issued.`] : []),
   ]);
 }
@@ -52,7 +64,12 @@ const quoted = (quotes: readonly string[]): string => {
 const whyOf = (r: SubmitterView['routing'][number] | undefined): string | undefined =>
   r?.addedByAi === true ? `${r.reason}${r.quotes && r.quotes.length > 0 ? ` Your request says ${quoted(r.quotes)}.` : ''}` : r?.reason;
 
-export function domainProgress({ routing, reviews, items = [] }: DomainProgressInput): { rows: DomainProgressRow[]; total: number; signed: number; notInvolved: SubmitterView['routing'] } {
+export function domainProgress({ routing, reviews, items = [] }: DomainProgressInput): {
+  rows: DomainProgressRow[];
+  total: number;
+  signed: number;
+  notInvolved: SubmitterView['routing'];
+} {
   const routed = routing.filter((r) => r.routed);
   const domains = [...routed.map((r) => r.domain), ...reviews.map((r) => r.domain).filter((d) => !routed.some((r) => r.domain === d))];
   const rows: DomainProgressRow[] = domains.map((domain) => {
@@ -63,22 +80,50 @@ export function domainProgress({ routing, reviews, items = [] }: DomainProgressI
     const base = { key: domain, label: r?.label ?? review?.label ?? domain, why: whyOf(r), notes: itemNotes(mine) };
     if (review?.status === 'signedOff') {
       const when = day(review.signedOffAt);
-      return { ...base, status: when ? `Signed off on ${when}` : 'Signed off', variant: 'success', signed: true, comment: review.comment, withdrawn: review.withdrawalReason };
+      return {
+        ...base,
+        status: when ? `Signed off on ${when}` : 'Signed off',
+        variant: 'success',
+        signed: true,
+        state: 'signedOff',
+        signedOffAt: review.signedOffAt,
+        comment: review.comment,
+        withdrawn: review.withdrawalReason,
+      };
     }
-    if (review?.status === 'needsReReview') return { ...base, status: 'Needs another look', variant: 'warning', signed: false, comment: review.comment, withdrawn: review.withdrawalReason };
-    return { ...base, status: started ? 'Working on it' : 'Not started', variant: started ? 'info' : 'neutral', signed: false, withdrawn: review?.withdrawalReason };
+    if (review?.status === 'needsReReview')
+      return { ...base, status: 'Needs another look', variant: 'warning', signed: false, state: 'again', comment: review.comment, withdrawn: review.withdrawalReason };
+    return {
+      ...base,
+      status: started ? 'Working on it' : 'Not started',
+      variant: started ? 'info' : 'neutral',
+      signed: false,
+      state: started ? 'working' : 'waiting',
+      openedAt: review?.openedAt,
+      withdrawn: review?.withdrawalReason,
+    };
   });
   const total = rows.length;
   // Door work whose IT domain is not one of the rows (for example a document the committee wants): still shown, by its own state.
   for (const i of items) {
     if (domains.includes(i.domain)) continue;
-    rows.push({ key: i.requirementId, label: i.label, status: STATE_WORDS[i.state].label, variant: STATE_WORDS[i.state].variant, signed: false, why: i.reason || undefined, notes: itemNotes([i]) });
+    rows.push({
+      key: i.requirementId,
+      label: i.label,
+      status: STATE_WORDS[i.state].label,
+      variant: STATE_WORDS[i.state].variant,
+      signed: false,
+      state: 'waiting',
+      why: i.reason || undefined,
+      notes: itemNotes([i]),
+    });
   }
   return { rows, total, signed: rows.filter((r) => r.signed).length, notInvolved: routing.filter((r) => !r.routed && !domains.includes(r.domain)) };
 }
 
 /** The heading over the list: "IT domains working on this: 1 of 3 signed off", or just the name while nothing is routed yet. */
-export const domainProgressHeading = (total: number, signed: number): string => (total > 0 ? `IT domains working on this: ${signed} of ${total} signed off` : 'IT domains working on this');
+export const domainProgressHeading = (total: number, signed: number): string =>
+  total > 0 ? `IT domains working on this: ${signed} of ${total} signed off` : 'IT domains working on this';
 
 /** What the list says while no domain is routed yet. */
 export const DOMAIN_PROGRESS_EMPTY = 'Not decided yet. Each IT domain and the reason will be listed here.';

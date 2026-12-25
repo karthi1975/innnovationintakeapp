@@ -19,19 +19,19 @@ describe('Home for a domain reviewer: Waiting for you counts the domain queue (a
   it('says one request is waiting for Security review, links to that queue, and does not say nothing is waiting', async () => {
     as(['submitter', 'domain:security'], ['security']);
     renderApp('/home');
-    const region = await screen.findByRole('region', { name: 'Waiting for you' });
+    const region = await screen.findByRole('region', { name: 'Needs you' });
     expect(within(region).getByText('1 request is waiting for Security review')).toBeInTheDocument();
     expect(within(region).getByRole('button', { name: 'Open the Security queue' })).toBeInTheDocument();
     expect(screen.queryByText('Nothing is waiting for you.')).toBeNull();
     // QA 6: the heading carries no number; the row says how many requests, so the two never disagree.
-    expect(screen.getByRole('heading', { name: 'Waiting for you' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Needs you' })).toBeInTheDocument();
   });
 
   it('one row per domain with work; a domain with none has no row', async () => {
     as(['submitter', 'domain:security', 'domain:legal'], ['security', 'legal']);
     h!.reviews.extraRows = 2;
     renderApp('/home');
-    const region = await screen.findByRole('region', { name: 'Waiting for you' });
+    const region = await screen.findByRole('region', { name: 'Needs you' });
     expect(within(region).getByText('3 requests are waiting for Security review')).toBeInTheDocument();
     expect(within(region).getByText('3 requests are waiting for Legal review')).toBeInTheDocument();
   });
@@ -46,7 +46,7 @@ describe('Home for a domain reviewer: Waiting for you counts the domain queue (a
   it('does not claim nothing is waiting while the queue is still being read', async () => {
     as(['submitter', 'domain:security'], ['security']);
     renderApp('/home');
-    const region = await screen.findByRole('region', { name: /Waiting for you/ });
+    const region = await screen.findByRole('region', { name: /Needs you/ });
     expect(within(region).queryByText('Nothing is waiting for you.')).toBeNull();
     await within(region).findByText('1 request is waiting for Security review');
   });

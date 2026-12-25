@@ -72,6 +72,8 @@ export interface RequesterDomainFacts {
   notSent?: never;
   flaggedBy?: never;
   signOff?: never;
+  /** What the requester may read of the sign-off: the comment, and why a sign-off was withdrawn. */
+  note?: { comment?: string | undefined; withdrawn?: string | undefined } | undefined;
 }
 
 export type DomainFactsData = StaffDomainFacts | RequesterDomainFacts;
@@ -148,18 +150,11 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
     );
   } else if (why.by === 'person') {
     const when = why.at === undefined ? '' : `, ${dayWords(why.at, { now })}`;
-    rows.push(
-      pair(
-        `Added by ${why.person ?? 'a person'}${when}`,
-        why.reason === undefined || why.reason === '' ? 'No reason was recorded.' : `\u201C${why.reason}\u201D`,
-        'why',
-      ),
-    );
+    rows.push(pair(`Added by ${why.person ?? 'a person'}${when}`, why.reason === undefined || why.reason === '' ? 'No reason was recorded.' : `\u201C${why.reason}\u201D`, 'why'));
   } else {
     const lead = requester ? 'Added automatically by AI. Your request says' : 'Added automatically by AI. The request says';
     const quote = why.quote === undefined ? 'No words from the request were kept.' : said(`\u201C${why.quote}\u201D`, { kind: 'quote', quote: why.quote });
-    const draft =
-      why.reading !== undefined && facts.audience === 'staff' ? <AppAiDraft state="draft" name={facts.label} reading={why.reading} /> : null;
+    const draft = why.reading !== undefined && facts.audience === 'staff' ? <AppAiDraft state="draft" name={facts.label} reading={why.reading} /> : null;
     rows.push(
       pair(
         lead,
@@ -172,6 +167,8 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
     );
   }
 
+  if (facts.audience === 'requester' && facts.note?.comment) rows.push(pair('Comment', `\u201C${facts.note.comment}\u201D`, 'comment'));
+  if (facts.audience === 'requester' && facts.note?.withdrawn) rows.push(pair('Sign-off withdrawn', facts.note.withdrawn, 'withdrawn'));
   const s = facts.state;
   const notSent = facts.audience === 'staff' && facts.notSent === true;
   const word = notSent ? 'Not sent yet' : domainWord(s, { now, requester });

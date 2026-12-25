@@ -22,7 +22,13 @@ const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const NARRATIVE = 'On the wards we type the same discharge steps into three places.';
 
 const suggestion = (id: string, questionId: string, proposedValue: AiSuggestionResponse['proposedValue']): AiSuggestionResponse => ({
-  id, jobId: 'j1', task: 'prefill', questionId, proposedValue, quote: 'the same discharge steps', status: 'pending',
+  id,
+  jobId: 'j1',
+  task: 'prefill',
+  questionId,
+  proposedValue,
+  quote: 'the same discharge steps',
+  status: 'pending',
 });
 
 const display = (el: HTMLElement): string => getComputedStyle(el).display;
@@ -181,12 +187,13 @@ describe('D6: the reply page', () => {
 });
 
 describe('D7: the request page', () => {
-  it('names the type, and lays the stages out in one line', async () => {
+  // Changed on purpose (D-96): the stage strip is gone from the request page; the line under the title says where it is.
+  it('names the type, and has no stage strip', async () => {
     fake.add({ id: 'a1', stage: 'triage', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1 });
     const { container } = renderApp('/submissions/a1');
     expect(await screen.findByText('INN-2026-0003 · Innovation')).toBeInTheDocument();
     expect(screen.queryByText(/· innovation/)).toBeNull();
-    expect(display(screen.getByRole('list', { name: 'Where this request is in the process' }))).toBe('flex');
+    expect(screen.queryByRole('list', { name: 'Where this request is in the process' })).toBeNull();
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 });

@@ -3,9 +3,9 @@
  * everything else on the request page and on home. It names who asked, quotes the message, lists the
  * questions the analyst asked about and links to each (Value-sensitive design, Gulf of execution).
  */
-import { Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { statusTint } from '../../theme/colors.ts';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { AppButton, AppLink } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { formatWhen, plural } from './format.ts';
@@ -36,6 +36,8 @@ export interface AppInfoRequestBannerProps {
   answeredEarlier?: readonly EarlierAnswer[] | undefined;
   /** The button that opens the reply; omit on the reply page itself. */
   onAnswer?: (() => void) | undefined;
+  /** Opt in, for the page whose own line already says who asked and how many: no tint and no frame, and the heading is only for a screen reader. */
+  quiet?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
@@ -50,6 +52,8 @@ const useStyles = makeStyles({
     ...radius(tokens.borderRadiusLarge),
     ...pad(density.pad.cardV, density.pad.cardH),
   },
+  quietBox: { backgroundColor: 'transparent', color: 'inherit', ...border('transparent', '0'), paddingLeft: '0', paddingRight: '0' },
+  unseen: { ...visuallyHidden },
   head: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: density.gap.section },
   title: { ...textStyle.heading },
   quote: { margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
@@ -59,12 +63,13 @@ const useStyles = makeStyles({
   earlierLabel: { fontWeight: tokens.fontWeightSemibold },
 });
 
-export function AppInfoRequestBanner({ askedBy, at, message, asked, followUps, answeredEarlier, onAnswer }: AppInfoRequestBannerProps) {
+export function AppInfoRequestBanner({ askedBy, at, message, asked, followUps, answeredEarlier, onAnswer, quiet }: AppInfoRequestBannerProps) {
   const styles = useStyles();
-  const count = Math.max(asked.length + followUps, 1);
+  const asking = asked.length + followUps;
+  const count = Math.max(asking, 1);
   return (
-    <section className={styles.box} aria-labelledby="info-request-title">
-      <div className={styles.head}>
+    <section className={mergeClasses(styles.box, quiet && styles.quietBox)} aria-labelledby="info-request-title">
+      <div className={mergeClasses(styles.head, quiet && styles.unseen)}>
         <h2 id="info-request-title" className={styles.title}>
           {`You have been asked ${plural(count, 'question')}`}
         </h2>
@@ -103,7 +108,7 @@ export function AppInfoRequestBanner({ askedBy, at, message, asked, followUps, a
       {onAnswer ? (
         <div>
           <AppButton variant="primary" onClick={onAnswer}>
-            Answer the questions
+            {asking > 0 ? `Answer ${plural(asking, 'question')}` : 'Answer'}
           </AppButton>
         </div>
       ) : null}

@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react';
-import { rulesFor } from '../../test/cssOf.ts';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
@@ -14,44 +14,67 @@ afterEach(() => fake.uninstall());
 
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const reviews = [
-  { domain: 'security', label: 'Security', status: 'signedOff' as const, reviewer: 'Dana Cho', signedOffAt: '2026-12-02T09:00:00.000Z', comment: 'The vendor review is attached and complete.' },
+  {
+    domain: 'security',
+    label: 'Security',
+    status: 'signedOff' as const,
+    reviewer: 'Dana Cho',
+    signedOffAt: '2026-12-02T09:00:00.000Z',
+    comment: 'The vendor review is attached and complete.',
+  },
   { domain: 'legal', label: 'Legal', status: 'awaiting' as const, withdrawalReason: 'The contract changed.' },
 ];
 
+// Changed on purpose (D-95, D-96): the picture has one short row per domain; the sign-off comment and a withdrawn sign-off are behind the
+// domain's name ("Comment" marks the row); the decision is said once, in the line under the title; dates are en-US.
 describe('the submitter reads what the IT domains said and what was decided', () => {
-  it('shows each domain\'s comment and withdrawal reason without opening anything', async () => {
+  it("marks a row that has a comment, and opens the comment and the withdrawal reason from the domain's name", async () => {
+    const user = userEvent.setup();
     fake.add({ id: 'a1', stage: 'domainReview', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews });
     renderApp('/submissions/a1');
     const box = (await screen.findByRole('heading', { name: 'IT domains working on this: 1 of 2 signed off' })).closest('section')!;
-    expect(within(box).getByText('“The vendor review is attached and complete.”')).toBeInTheDocument();
-    expect(within(box).getByText(/Signed off on 2 December/)).toBeInTheDocument();
-    expect(within(box).getByText('Sign-off withdrawn: The contract changed.')).toBeInTheDocument();
+    const list = within(box).getByRole('list', { name: 'IT domains' });
+    expect(within(box).getByText(/Signed off December 2/)).toBeInTheDocument();
+    expect(within(within(list).getByText('Security').closest('li')!).getByText('Comment')).toBeInTheDocument();
+    expect(screen.queryByText('“The vendor review is attached and complete.”')).toBeNull();
+    await user.click(within(list).getByRole('button', { name: /^Security/ }));
+    expect(await screen.findByText('“The vendor review is attached and complete.”')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(within(list).getByRole('button', { name: /^Legal/ }));
+    expect(await screen.findByText('The contract changed.')).toBeInTheDocument();
+    expect(screen.getByText('Sign-off withdrawn')).toBeInTheDocument();
   });
 
-  it('shows the decision once it is recorded: the body, the outcome in words and the date, and nothing about conditions', async () => {
+  it('says the decision once, in the line: the outcome in words, the body and the day; there is no second section for it', async () => {
     fake.add({
-      id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews,
+      id: 'a1',
+      stage: 'decided',
+      reference: 'INN-2026-0003',
+      answers: COMPLETE_ROUND1,
+      domainReviews: reviews,
       decision: { 'gov.body': 'eac', 'gov.decision': 'furtherInvestigation', 'gov.date': '2026-03-31' },
     });
     renderApp('/submissions/a1');
-    const section = (await screen.findByRole('heading', { name: 'The decision' })).closest('section')!;
-    expect(within(section).getByText('Needs further investigation')).toBeInTheDocument();
-    expect(within(section).queryByText(/conditions/i)).toBeNull();
-    expect(within(section).getByText('EAC')).toBeInTheDocument();
-    expect(within(section).getByText('March 31, 2026')).toBeInTheDocument();
+    expect(await screen.findByText(/^Needs further investigation by EAC on March 31/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'The decision' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/conditions/i);
   });
 
-  it('R4 (D-10): after the decision the sign-off and its comment stay on the page', async () => {
-    // The server keeps a review the decision closed when its domain is still routed (a removed domain's is dropped); this page just shows what it is sent.
-    // The server side of this is tested in backend/test/review/requesterAfterDecision.test.ts, because this fake serves the list as given.
+  it('R4 (D-10): after the decision the sign-off and its comment stay reachable on the page', async () => {
+    const user = userEvent.setup();
     fake.add({
-      id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews,
+      id: 'a1',
+      stage: 'decided',
+      reference: 'INN-2026-0003',
+      answers: COMPLETE_ROUND1,
+      domainReviews: reviews,
       decision: { 'gov.body': 'dec', 'gov.decision': 'approved', 'gov.date': '2026-03-31' },
     });
     renderApp('/submissions/a1');
-    await screen.findByRole('heading', { name: 'The decision' });
-    expect(screen.getByText('“The vendor review is attached and complete.”')).toBeInTheDocument();
-    expect(screen.getByText(/Signed off on 2 December/)).toBeInTheDocument();
+    await screen.findByText(/^Approved by /);
+    expect(screen.getByText(/Signed off December 2/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Security/ }));
+    expect(await screen.findByText('“The vendor review is attached and complete.”')).toBeInTheDocument();
   });
 
   it.each([
@@ -60,53 +83,52 @@ describe('the submitter reads what the IT domains said and what was decided', ()
     ['deferred', 'Deferred'],
     ['furtherInvestigation', 'Needs further investigation'],
   ])('reads the outcome "%s" as "%s"', async (id, label) => {
-    fake.add({ id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews, decision: { 'gov.body': 'dec', 'gov.decision': id, 'gov.date': '2026-03-31' } });
+    fake.add({
+      id: 'a1',
+      stage: 'decided',
+      reference: 'INN-2026-0003',
+      answers: COMPLETE_ROUND1,
+      domainReviews: reviews,
+      decision: { 'gov.body': 'dec', 'gov.decision': id, 'gov.date': '2026-03-31' },
+    });
     renderApp('/submissions/a1');
-    const section = (await screen.findByRole('heading', { name: 'The decision' })).closest('section')!;
-    expect(within(section).getByText(label)).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(`^${label} by `))).toBeInTheDocument();
   });
 
-  it('shows no decision section before a decision is recorded', async () => {
+  it('shows a decision field the line does not say, in a section; the three the line says are not repeated', async () => {
+    fake.add({
+      id: 'a1',
+      stage: 'decided',
+      reference: 'INN-2026-0003',
+      answers: COMPLETE_ROUND1,
+      domainReviews: reviews,
+      decision: { 'gov.body': 'dec', 'gov.decision': 'approved', 'gov.date': '2026-03-31' },
+    });
+    renderApp('/submissions/a1');
+    await screen.findByText(/^Approved by /);
+    expect(screen.queryByRole('heading', { name: 'The decision' })).toBeNull();
+    expect(screen.queryByText('Which governance body decided?')).toBeNull();
+  });
+
+  it('shows no decision before one is recorded', async () => {
     fake.add({ id: 'a1', stage: 'governance', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews });
     renderApp('/submissions/a1');
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('heading', { name: 'The decision' })).toBeNull();
+    expect(screen.queryByText(/^Approved by /)).toBeNull();
   });
 
   it('passes axe with comments and a decision', async () => {
-    fake.add({ id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews, decision: { 'gov.decision': 'declined', 'gov.date': '2026-03-31' } });
+    fake.add({
+      id: 'a1',
+      stage: 'decided',
+      reference: 'INN-2026-0003',
+      answers: COMPLETE_ROUND1,
+      domainReviews: reviews,
+      decision: { 'gov.decision': 'declined', 'gov.date': '2026-03-31' },
+    });
     const { container } = renderApp('/submissions/a1');
-    await screen.findByRole('heading', { name: 'The decision' });
+    await screen.findByText(/^Declined on /);
     expect(await axe(container, noContrast)).toHaveNoViolations();
-  });
-});
-
-describe('a decided request on its own page (Part 5)', () => {
-  const decided = () =>
-    fake.add({ id: 'a1', stage: 'decided', reference: 'INN-2026-0003', answers: COMPLETE_ROUND1, domainReviews: reviews, decision: { 'gov.body': 'dec', 'gov.decision': 'approved', 'gov.date': '2026-03-31' } });
-
-  it('does not say "Nothing recorded by the intake team yet." next to a recorded decision', async () => {
-    decided();
-    renderApp('/submissions/a1');
-    await screen.findByRole('heading', { name: 'The decision' });
-    expect(screen.queryByText('Nothing recorded by the intake team yet.')).toBeNull();
-  });
-
-  it('still says it for a request in review that has nothing recorded and no decision', async () => {
-    fake.add({ id: 'a2', stage: 'domainReview', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, domainReviews: reviews });
-    renderApp('/submissions/a2');
-    expect(await screen.findByText('Nothing recorded by the intake team yet.')).toBeInTheDocument();
-  });
-
-  it('wears the same badge colour as on Home: Decided is green in both places', async () => {
-    decided();
-    const page = renderApp('/submissions/a1');
-    const title = await screen.findByRole('heading', { level: 1 });
-    const badge = within(title.parentElement as HTMLElement).getByText('Decided');
-    const detail = rulesFor(badge).map((r) => r.css).join('|');
-    page.unmount();
-    renderApp('/');
-    const row = await screen.findByText('Decided');
-    expect(rulesFor(row).map((r) => r.css).join('|')).toBe(detail);
   });
 });

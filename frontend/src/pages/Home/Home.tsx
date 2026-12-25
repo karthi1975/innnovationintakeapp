@@ -1,87 +1,80 @@
 /**
- * Home: three zones on one screen (D-55): what is waiting for the person, how to start a request, and their
- * requests. Types come from `GET /api/types`, requests from `GET /api/submissions?scope=mine` (page -> hook ->
- * service -> client). "Waiting for you" is worked out from the first requests, so it does not change when
- * "Your requests" is paged. Every list has a loading, error and empty state in words.
+ * Home (S22, the approved mock-up, D-96): the title with one line on how they hear, the one button to start, what needs the person, and
+ * every other request once. Two groups: "Needs you" (a question asked, a draft, an IT domain queue with work) and "On its way"
+ * ("Your requests" when nothing needs the person). The page has at most one main (red) button: the first row that needs the person,
+ * otherwise starting a request. Reading "questions left" for drafts reads what the page always read: one request per draft among the
+ * newest 50, and one definition per type and version.
  */
 import { Spinner, Text, makeStyles } from '@fluentui/react-components';
-import { useCurrentUser } from '@platform';
-import { useQueries } from '@tanstack/react-query';
+import type { SubmissionListItem } from '@intake/shared/api/submissions';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
 import { AppRequestTypePicker, type RequestTypeOption } from '../../components/layout/index.ts';
+import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
-import { useDraftResumes } from '../../hooks/queries/useDraftResumes.ts';
-import { REQUESTS_PAGE_SIZE, useMySubmissionsPage, useWaitingSubmissions } from '../../hooks/queries/useSubmissions.ts';
-import { DOMAIN_QUEUE_KEY, DOMAIN_QUEUE_PAGE_SIZE } from '../../hooks/queries/useDomains.ts';
-import { useMe } from '../../hooks/queries/useMe.ts';
-import { useTypes } from '../../hooks/queries/useTypes.ts';
-import { useCursorPages } from '../../hooks/useCursorPages.ts';
-import { density, media, textStyle } from '../../theme/density.ts';
 import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
-import { domainService } from '../../services/domainService.ts';
-import { WaitingForYou, type DomainWork } from './WaitingForYou.tsx';
+import { useDraftResumes } from '../../hooks/queries/useDraftResumes.ts';
+import { useWaitingSubmissions } from '../../hooks/queries/useSubmissions.ts';
+import { useTypes } from '../../hooks/queries/useTypes.ts';
+import { submissionService } from '../../services/submissionService.ts';
+import { density } from '../../theme/density.ts';
+import { useDomainWork } from './useDomainWork.ts';
+import { WaitingForYou } from './WaitingForYou.tsx';
 import { YourRequests } from './YourRequests.tsx';
 
 const useStyles = makeStyles({
-  page: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
-  title: { ...textStyle.pageTitle },
-  // Waiting for you and the start action share the first row on a wide screen, so both are seen without scrolling.
-  top: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: density.gap.section,
-    alignItems: 'start',
-    [media.wide]: { gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)' },
-  },
-  start: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
-  heading: { ...textStyle.heading },
+  page: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: '58rem' },
+  top: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', columnGap: density.gap.section, rowGap: density.gap.inline },
+  choices: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
 });
 
 const article = (word: string): string => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 /** "Start an Innovation request", "Start an IT request": a label that already ends in "request" does not get the word twice. */
 const startLabelFor = (label: string): string => `Start ${article(label)} ${label}${/\brequest$/i.test(label.trim()) ? '' : ' request'}`;
 
-/**
- * The waiting count per IT domain the person reviews, over the published request types, from the same queue reads (and
- * cache keys) the Domain queue page uses. Nothing is read for a person with no domain.
- */
-function useDomainWork(): DomainWork {
-  const me = useMe();
-  const types = useTypes();
-  const domains = me.data?.domains ?? [];
-  const typeIds = (types.data ?? []).filter((t) => t.publishedVersion !== null).map((t) => t.id);
-  const pairs = typeIds.flatMap((typeId) => domains.map((domain) => ({ typeId, domain })));
-  const results = useQueries({
-    queries: pairs.map(({ typeId, domain }) => ({
-      queryKey: [...DOMAIN_QUEUE_KEY(typeId, domain), 'awaiting', 'first'] as const,
-      queryFn: () => domainService.queue(typeId, domain, { status: 'awaiting', cursor: undefined, limit: DOMAIN_QUEUE_PAGE_SIZE }),
-      staleTime: 15_000,
-    })),
-  });
-  if (domains.length === 0) return { state: 'ready', rows: [] };
-  // A re-read that fails keeps what was read before: the error is for a read that has nothing to show.
-  if ((types.isPending && types.data === undefined) || results.some((r) => r.isPending)) return { state: 'loading', rows: [] };
-  if ((types.isError && types.data === undefined) || results.some((r) => r.isError && r.data === undefined)) return { state: 'error', rows: [] };
-  const rows = domains.map((domain) => {
-    const mine = results.flatMap((r, i) => (pairs[i]?.domain === domain && r.data ? [r.data] : []));
-    return { domain, label: mine[0]?.domain.label ?? domain, count: mine.reduce((n, d) => n + d.counts.awaiting, 0) };
-  });
-  return { state: 'ready', rows };
+interface Older {
+  items: SubmissionListItem[];
+  cursor: string | undefined;
+  /** What the first page was (its requests and cursor) when these were read: a re-read that changes it drops them. */
+  base: string;
+  busy: boolean;
+  failed: boolean;
 }
 
 export function Home() {
   const styles = useStyles();
   const navigate = useNavigate();
   const types = useTypes();
-  const pages = useCursorPages();
-  const mine = useMySubmissionsPage(pages.cursor);
   const waiting = useWaitingSubmissions();
   const domainWork = useDomainWork();
-  const user = useCurrentUser();
-  const waitingItems = waiting.data?.items ?? [];
-  const resumes = useDraftResumes(waitingItems.filter((i) => i.stage.id === 'draft'));
+  const [older, setOlder] = useState<Older | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const live = useRef(true);
+  useEffect(() => () => void (live.current = false), []);
+  const first = waiting.data?.items ?? [];
+  // What the older pages followed: the first page's requests and its cursor. When a re-read changes them the boundary has moved, so older pages are read again.
+  const base = `${waiting.data?.cursor ?? ''}|${first.map((i) => i.id).join(',')}`;
+  // Older pages belong to the first page they followed. After a re-read that moved the end of the first page, they are dropped.
+  const mine = older !== null && older.base === base ? older : null;
+  // Joined by id: the first page is the newer read, so a request that moved between reads is shown once, as the first page has it.
+  const seen = new Set(first.map((i) => i.id));
+  const all = [...first, ...(mine?.items ?? []).filter((i) => !seen.has(i.id))];
+  const cursor = mine ? mine.cursor : waiting.data?.cursor;
+  const needs = all.filter((i) => i.stage.id === 'moreInfo' || i.stage.id === 'draft');
+  const rest = all.filter((i) => i.stage.id !== 'moreInfo' && i.stage.id !== 'draft');
+  const resumes = useDraftResumes(needs.filter((i) => i.stage.id === 'draft'));
   usePageTitle('Home');
+
+  const showOlder = (): void => {
+    if (cursor === undefined || mine?.busy) return;
+    const items = mine?.items ?? [];
+    setOlder({ items, cursor, base, busy: true, failed: false });
+    void submissionService.listMine({ limit: 50, cursor }).then(
+      (page) => live.current && setOlder((o) => ({ items: [...(o?.items ?? items), ...page.items], cursor: page.cursor, base, busy: false, failed: false })),
+      () => live.current && setOlder((o) => ({ items: o?.items ?? items, cursor, base, busy: false, failed: true })),
+    );
+  };
 
   const options: RequestTypeOption[] = (types.data ?? []).map((t) => ({
     id: t.id,
@@ -90,69 +83,73 @@ export function Home() {
     startable: t.startable,
     startLabel: startLabelFor(t.label.trim()),
   }));
+  const startable = options.filter((o) => o.startable);
+  const needCount = needs.length + domainWork.rows.reduce((n, r) => n + r.count, 0);
+  // Red only when nothing needs the person, and only once the list is known.
+  const strong = needCount === 0 && waiting.data !== undefined;
+  const one = startable.length === 1 ? startable[0] : undefined;
+
+  const start = types.isSuccess ? (
+    one ? (
+      <AppButton variant={strong ? 'primary' : 'secondary'} onClick={() => void navigate(`/new/${one.id}`)}>
+        {one.startLabel}
+      </AppButton>
+    ) : startable.length > 1 ? (
+      <AppButton variant={strong ? 'primary' : 'secondary'} aria-expanded={choosing} aria-controls="request-choices" onClick={() => setChoosing((c) => !c)}>
+        Start a request
+      </AppButton>
+    ) : (
+      <Text>No request type can be started yet.</Text>
+    )
+  ) : null;
 
   return (
     <div className={styles.page}>
-      <Text as="h1" className={styles.title}>
-        {user ? `Welcome, ${user.displayName}` : 'Welcome'}
-      </Text>
-
       <div className={styles.top}>
-        {waiting.data !== undefined ? (
-          <div>
-            <ReReadNotice failed={waiting.isError ? [{ what: 'what is waiting for you', query: waiting }] : []} />
-            <WaitingForYou items={waitingItems} resumes={resumes} domainWork={domainWork} />
-          </div>
-        ) : waiting.isError ? (
-          <div role="alert">
-            <AppMessageBar intent="error" title="We could not load what is waiting for you.">
-              Your requests are safe; we just could not read this list right now.{' '}
-              <AppButton variant="secondary" onClick={() => void waiting.refetch()}>
-                Try again
-              </AppButton>
-            </AppMessageBar>
-          </div>
-        ) : (
-          <div />
-        )}
-
-        <section aria-labelledby="start-heading" className={styles.start}>
-          <Text as="h2" id="start-heading" className={styles.heading}>
-            Start a request
-          </Text>
-          {types.isPending ? <Spinner size="tiny" label="Loading request types…" labelPosition="after" /> : null}
-          {types.isError ? (
-            <div role="alert">
-              <AppMessageBar intent="error" title="We could not load the request types.">
-                You cannot start a request until they load.{' '}
-                <AppButton variant="secondary" onClick={() => void types.refetch()}>
-                  Try again
-                </AppButton>
-              </AppMessageBar>
-            </div>
-          ) : null}
-          {types.isSuccess ? <AppRequestTypePicker types={options} onStart={(id) => void navigate(`/new/${id}`)} /> : null}
-        </section>
+        <AppPageTitle title="Home" line="We do not send email. Look here for questions and decisions." stay={false} />
+        {types.isPending ? <Spinner size="tiny" label="Loading request types…" labelPosition="after" /> : start}
       </div>
+      {types.isError ? (
+        <div role="alert">
+          <AppMessageBar intent="error" title="We could not load the request types.">
+            You cannot start a request until they load.{' '}
+            <AppButton variant="secondary" onClick={() => void types.refetch()}>
+              Try again
+            </AppButton>
+          </AppMessageBar>
+        </div>
+      ) : null}
+      {choosing && startable.length > 1 ? (
+        <div id="request-choices" className={styles.choices}>
+          <AppRequestTypePicker types={options} strong={false} onStart={(id) => void navigate(`/new/${id}`)} />
+        </div>
+      ) : null}
 
-      {mine.data !== undefined && mine.isError ? <ReReadNotice failed={[{ what: 'your requests', query: mine }]} /> : null}
+      {waiting.data !== undefined ? (
+        <>
+          <ReReadNotice failed={waiting.isError ? [{ what: 'your requests', query: waiting }] : []} />
+          <WaitingForYou items={needs} resumes={resumes} domainWork={domainWork} />
+        </>
+      ) : waiting.isError ? (
+        <div role="alert">
+          <AppMessageBar intent="error" title="We could not load what is waiting for you.">
+            Your requests are safe; we just could not read them right now.{' '}
+            <AppButton variant="secondary" onClick={() => void waiting.refetch()}>
+              Try again
+            </AppButton>
+          </AppMessageBar>
+        </div>
+      ) : null}
+
       <YourRequests
+        needsYou={needCount > 0}
         state={
-          mine.data === undefined && mine.isPending
+          waiting.data === undefined && waiting.isPending
             ? { kind: 'loading' }
-            : mine.data === undefined
-              ? { kind: 'error', message: 'Your requests are safe; we just could not read them right now.', onRetry: () => void mine.refetch() }
-              : { kind: 'ready', items: mine.data.items }
+            : waiting.data === undefined
+              ? { kind: 'error', message: 'Your requests are safe; we just could not read them right now.', onRetry: () => void waiting.refetch() }
+              : { kind: 'ready', items: rest, more: cursor === undefined ? undefined : showOlder, moreBusy: mine?.busy, moreFailed: mine?.failed }
         }
-        paging={{
-          pageIndex: pages.pageIndex,
-          pageSize: REQUESTS_PAGE_SIZE,
-          total: mine.data?.total,
-          hasNext: mine.data?.cursor !== undefined,
-          loading: mine.isFetching && mine.isPlaceholderData,
-          onPrevious: pages.previous,
-          onNext: () => pages.next(mine.data?.cursor),
-        }}
       />
     </div>
   );

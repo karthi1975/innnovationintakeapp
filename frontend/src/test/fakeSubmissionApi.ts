@@ -9,12 +9,7 @@ import type { ApiErrorBody, ErrorCode } from '@intake/shared/api/common';
 import { ERROR_STATUS } from '@intake/shared/api/common';
 import type { MeResponse } from '@intake/shared/api/me';
 import type { SponsorListDto } from '@intake/shared/api/sponsors';
-import type {
-  SaveAnswersRequest,
-  SubmissionListItem,
-  SubmitterSubmissionResponse,
-  TransitionRequest,
-} from '@intake/shared/api/submissions';
+import type { SaveAnswersRequest, SubmissionListItem, SubmitterSubmissionResponse, TransitionRequest } from '@intake/shared/api/submissions';
 import type { DefinitionResponse, SubmitterDefinition, TypeSummary } from '@intake/shared/api/types';
 import { INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
 import type { AiJobErrorCode, AiSuggestionResponse, DecideSuggestionsBatchRequest, DecideSuggestionsBatchResponse, SkippedSuggestion } from '@intake/shared/api/ai';
@@ -62,6 +57,12 @@ export interface FakeSubmission {
   routing?: SubmitterView['routing'];
   /** The recorded governance decision (the answers of the decision form). */
   decision?: NonNullable<SubmitterView['decision']>['answers'];
+  /** The label of the governance body that has the request (D-100). */
+  governanceBody?: string;
+  /** The optional fields the list sends for a request (S20): progress, questionCount, decision, governanceBody. */
+  listExtra?: Partial<Pick<SubmissionListItem, 'progress' | 'questionCount' | 'decision' | 'governanceBody'>>;
+  /** The instant the request came to its stage (the list's `stageEnteredAt`). Default: when it was last changed. */
+  stageEnteredAt?: string;
 }
 
 /** Every required round 1 answer (a draft with these can be sent). */
@@ -84,11 +85,13 @@ export function submitterDefinition(def: Definition = INNOVATION_DEFINITION): Su
     typeId: INNOVATION_DEFINITION.typeId,
     version: INNOVATION_DEFINITION.version,
     sections: INNOVATION_DEFINITION.sections,
-    questions: INNOVATION_DEFINITION.questions.filter((q) => ids.has(q.id)).map((q) => {
-      const { source, ...rest } = q;
-      void source;
-      return rest;
-    }),
+    questions: INNOVATION_DEFINITION.questions
+      .filter((q) => ids.has(q.id))
+      .map((q) => {
+        const { source, ...rest } = q;
+        void source;
+        return rest;
+      }),
     views,
     stages: INNOVATION_DEFINITION.workflow.stages.map(({ id, label, kind }) => ({ id, label, kind })),
   };
@@ -101,7 +104,16 @@ export interface FakeCall {
 }
 
 const TYPES: TypeSummary[] = [
-  { id: 'innovation', label: 'Innovation', description: 'An idea for a new product, service or improvement.', referencePrefix: 'INN', order: 1, publishedVersion: 1, startable: true, aiDraft: true },
+  {
+    id: 'innovation',
+    label: 'Innovation',
+    description: 'An idea for a new product, service or improvement.',
+    referencePrefix: 'INN',
+    order: 1,
+    publishedVersion: 1,
+    startable: true,
+    aiDraft: true,
+  },
   { id: 'legal', label: 'Legal', description: '', referencePrefix: 'LGL', order: 4, publishedVersion: null, startable: false, aiDraft: false },
 ];
 
@@ -114,7 +126,11 @@ export class FakeSubmissionApi {
   submitRefusal: { code: string; message: string } | undefined;
   types: TypeSummary[] = TYPES;
   me: MeResponse = {
-    oid: 'sam', email: 'sam@example.org', name: 'Sam Ortiz', roles: ['submitter'], domains: [],
+    oid: 'sam',
+    email: 'sam@example.org',
+    name: 'Sam Ortiz',
+    roles: ['submitter'],
+    domains: [],
     capabilities: { scoringAvailable: false, attachmentsAvailable: false, phiWarning: true },
   };
   /** The next answer saves fail like a dropped connection (counts down). `Infinity` = until reset. */
@@ -142,7 +158,10 @@ export class FakeSubmissionApi {
     suggestionsDelayMs?: number;
   } = { job: ['running', 'succeeded'], suggestions: [] };
   /** The approved sponsor list the sponsor question offers; the default holds the sponsor of `COMPLETE_ROUND1`. `'fail'` answers 500. */
-  sponsors: SponsorListDto | 'fail' = { items: [{ id: 'sp-1', name: 'Maria Gomez', email: 'm.gomez@example.org', department: 'Nursing Informatics', title: 'Director of Nursing Informatics' }], contact: null };
+  sponsors: SponsorListDto | 'fail' = {
+    items: [{ id: 'sp-1', name: 'Maria Gomez', email: 'm.gomez@example.org', department: 'Nursing Informatics', title: 'Director of Nursing Informatics' }],
+    contact: null,
+  };
   nextId = 1;
   nextReference = 7;
 
@@ -163,7 +182,15 @@ export class FakeSubmissionApi {
     return s;
   }
   add(partial: Partial<FakeSubmission> & { id: string }): FakeSubmission {
-    const s: FakeSubmission = { typeId: this.def.typeId, version: 1, stage: 'draft', ownerName: this.me.name, updatedAt: new Date().toISOString(), ...partial, answers: { ...partial.answers } };
+    const s: FakeSubmission = {
+      typeId: this.def.typeId,
+      version: 1,
+      stage: 'draft',
+      ownerName: this.me.name,
+      updatedAt: new Date().toISOString(),
+      ...partial,
+      answers: { ...partial.answers },
+    };
     this.submissions.set(s.id, s);
     return s;
   }
@@ -200,10 +227,16 @@ export class FakeSubmissionApi {
   private listItem(s: FakeSubmission): SubmissionListItem {
     const title = typeof s.answers['basics.title'] === 'string' ? s.answers['basics.title'] : '';
     return {
-      id: s.id, typeId: s.typeId, ...(s.reference ? { reference: s.reference } : {}), title,
+      id: s.id,
+      typeId: s.typeId,
+      ...(s.reference ? { reference: s.reference } : {}),
+      title,
       stage: { id: s.stage, label: this.stageLabel(s.stage) },
       ...(s.assigneeName ? { assigneeName: s.assigneeName } : {}),
-      stageEnteredAt: s.updatedAt, updatedAt: s.updatedAt, definitionVersion: s.definitionVersion ?? this.def.version,
+      stageEnteredAt: s.stageEnteredAt ?? s.updatedAt,
+      updatedAt: s.updatedAt,
+      definitionVersion: s.definitionVersion ?? this.def.version,
+      ...(s.listExtra ?? {}),
     };
   }
 
@@ -213,7 +246,8 @@ export class FakeSubmissionApi {
     const at = flow.findIndex((x) => x.id === s.stage);
     const complete = viewComplete(this.def, 'round1', s.answers);
     const view: SubmitterView = {
-      id: s.id, ...(s.reference ? { reference: s.reference } : {}),
+      id: s.id,
+      ...(s.reference ? { reference: s.reference } : {}),
       title: typeof s.answers['basics.title'] === 'string' ? s.answers['basics.title'] : '',
       typeId: s.typeId,
       stage: { id: s.stage, label: stage?.label ?? s.stage },
@@ -222,21 +256,32 @@ export class FakeSubmissionApi {
       owner: { name: s.ownerName },
       ...(s.assigneeName ? { assignee: { name: s.assigneeName } } : {}),
       answers: Object.fromEntries(Object.entries(s.answers).map(([k, value]) => [k, { value, ...(s.provenance?.[k] ? { provenance: s.provenance[k] } : {}) }])),
-      routing: s.routing ?? [], resolvedMisrouteFlags: [],
+      routing: s.routing ?? [],
+      resolvedMisrouteFlags: [],
       ...(s.infoRequest
         ? {
             infoRequest: {
               ...s.infoRequest,
               followUps: (s.followUps ?? []).map((f) => ({ ...f, note: FOLLOW_UP_LABEL, ...(s.answers[f.id] !== undefined ? { answer: s.answers[f.id] as never } : {}) })),
-              answeredEarlier: (s.answeredEarlier ?? []).map((f) => ({ ...f, note: FOLLOW_UP_LABEL, ...(s.answers[f.id] !== undefined ? { answer: s.answers[f.id] as never } : {}) })),
+              answeredEarlier: (s.answeredEarlier ?? []).map((f) => ({
+                ...f,
+                note: FOLLOW_UP_LABEL,
+                ...(s.answers[f.id] !== undefined ? { answer: s.answers[f.id] as never } : {}),
+              })),
             },
           }
         : {}),
       ...(s.committeeSummary ? { committeeSummary: s.committeeSummary } : {}),
-      ...(s.committeeSummary && s.committeeSummaryOutdated ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: 'Confirmed before the answers changed' } : {}),
+      ...(s.committeeSummary && s.committeeSummaryOutdated
+        ? { committeeSummaryOutdated: true as const, committeeSummaryOutdatedLabel: 'Confirmed before the answers changed' }
+        : {}),
       ...(s.noScores ? { noScores: true as const } : {}),
       ...(s.noCommitteeSummary ? { noCommitteeSummary: true as const } : {}),
-      domainReviews: s.domainReviews ?? [], scores: s.scores ?? [], attachments: [], history: s.history ?? [],
+      ...(s.governanceBody ? { governanceBody: s.governanceBody } : {}),
+      domainReviews: s.domainReviews ?? [],
+      scores: s.scores ?? [],
+      attachments: [],
+      history: s.history ?? [],
       ...(s.decision
         ? {
             decision: {
@@ -252,12 +297,24 @@ export class FakeSubmissionApi {
       s.stage === 'draft'
         ? [{ transitionId: 'submit', label: 'Send', allowed: complete.complete, reasons: complete.missing.map((m) => m.message), reason: 'none' }]
         : s.stage === 'moreInfo'
-          ? [{ transitionId: 'respondInfo', label: 'Send my answers', allowed: typeof s.answers['info.response'] === 'string' && (s.followUps ?? []).every((f) => isAnswered(s.answers[f.id])), reasons: [], reason: 'none' }]
+          ? [
+              {
+                transitionId: 'respondInfo',
+                label: 'Send my answers',
+                allowed: typeof s.answers['info.response'] === 'string' && (s.followUps ?? []).every((f) => isAnswered(s.answers[f.id])),
+                reasons: [],
+                reason: 'none',
+              },
+            ]
           : [];
     return {
-      audience: 'submitter', version: s.version, definitionVersion: s.definitionVersion ?? this.def.version,
+      audience: 'submitter',
+      version: s.version,
+      definitionVersion: s.definitionVersion ?? this.def.version,
       editableViewIds: s.stage === 'draft' ? ['round1'] : s.stage === 'moreInfo' ? ['round1', 'infoResponse'] : [],
-      actions, view, decisionSeen: false,
+      actions,
+      view,
+      decisionSeen: false,
     };
   }
 
@@ -372,10 +429,19 @@ export class FakeSubmissionApi {
       for (const [qid, value] of Object.entries(req.answers)) {
         const cur = sub.answers[qid];
         if (value === null) {
-          if (cur !== undefined) { delete sub.answers[qid]; saved.push(qid); }
-        } else if (!sameValue(cur, value)) { sub.answers[qid] = value; saved.push(qid); }
+          if (cur !== undefined) {
+            delete sub.answers[qid];
+            saved.push(qid);
+          }
+        } else if (!sameValue(cur, value)) {
+          sub.answers[qid] = value;
+          saved.push(qid);
+        }
       }
-      if (saved.length > 0) { sub.version += 1; sub.updatedAt = new Date().toISOString(); }
+      if (saved.length > 0) {
+        sub.version += 1;
+        sub.updatedAt = new Date().toISOString();
+      }
       if (this.loseReplies > 0) {
         this.loseReplies -= 1;
         throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
@@ -398,12 +464,19 @@ export class FakeSubmissionApi {
         sub.assigneeName = 'Bea Lin';
       } else if (req.transitionId === 'respondInfo') {
         if (from !== 'moreInfo') this.fail(config, 'WRONG_STAGE', 'There is nothing to answer.');
-        if (typeof sub.answers['info.response'] !== 'string' || !(sub.followUps ?? []).every((f) => isAnswered(sub.answers[f.id]))) this.fail(config, 'REQUIREMENT_UNMET', 'Answer the question first.', { blockedBy: ['Answer "Your response" to continue.'] });
+        if (typeof sub.answers['info.response'] !== 'string' || !(sub.followUps ?? []).every((f) => isAnswered(sub.answers[f.id])))
+          this.fail(config, 'REQUIREMENT_UNMET', 'Answer the question first.', { blockedBy: ['Answer "Your response" to continue.'] });
         sub.stage = 'triage';
         delete sub.infoRequest;
       } else this.fail(config, 'UNPROCESSABLE', 'This step is not available yet.');
       sub.version += 1;
-      return this.ok(config, { transitionId: req.transitionId, fromStage: from, toStage: sub.stage, ...(sub.reference ? { reference: sub.reference } : {}), submission: this.response(sub) });
+      return this.ok(config, {
+        transitionId: req.transitionId,
+        fromStage: from,
+        toStage: sub.stage,
+        ...(sub.reference ? { reference: sub.reference } : {}),
+        submission: this.response(sub),
+      });
     }
 
     if (method === 'POST' && m[2] === 'seen') return this.ok(config, { version: sub.version, decisionSeenAt: new Date().toISOString() });
@@ -415,7 +488,13 @@ export class FakeSubmissionApi {
     const s = this.submissions.get(id);
     if (!s) this.fail(config, 'NOT_FOUND', 'That request was not found.');
     if (area === 'ai-jobs' && method === 'POST') {
-      if (this.ai.requestError) this.fail(config, this.ai.requestError.code, this.ai.requestError.message, this.ai.requestError.code === 'VALIDATION' ? { fieldErrors: { narrative: [this.ai.requestError.message] } } : {});
+      if (this.ai.requestError)
+        this.fail(
+          config,
+          this.ai.requestError.code,
+          this.ai.requestError.message,
+          this.ai.requestError.code === 'VALIDATION' ? { fieldErrors: { narrative: [this.ai.requestError.message] } } : {},
+        );
       return this.ok(config, { jobId: 'j1', status: 'queued' }, 202);
     }
     if (area === 'ai-jobs' && method === 'GET') {
@@ -461,14 +540,31 @@ export class FakeSubmissionApi {
     const next: Record<string, AnswerValue> = { ...s.answers };
     for (const d of req.decisions) {
       const sg = this.ai.suggestions.find((x) => x.id === d.suggestionId);
-      if (!sg) { skipped.push({ suggestionId: d.suggestionId, reason: 'invalid' }); continue; }
-      if (sg.status !== 'pending' || seen.has(sg.id)) { skipped.push({ suggestionId: sg.id, reason: 'alreadyDecided' }); continue; }
+      if (!sg) {
+        skipped.push({ suggestionId: d.suggestionId, reason: 'invalid' });
+        continue;
+      }
+      if (sg.status !== 'pending' || seen.has(sg.id)) {
+        skipped.push({ suggestionId: sg.id, reason: 'alreadyDecided' });
+        continue;
+      }
       seen.add(sg.id);
-      if (d.decision === 'reject') { sg.status = 'rejected'; applied.push(sg); continue; }
+      if (d.decision === 'reject') {
+        sg.status = 'rejected';
+        applied.push(sg);
+        continue;
+      }
       const typed = next[sg.questionId];
-      if (typed !== undefined && !sameValue(typed, sg.proposedValue)) { skipped.push({ suggestionId: sg.id, reason: 'wouldOverwrite' }); seen.delete(sg.id); continue; }
+      if (typed !== undefined && !sameValue(typed, sg.proposedValue)) {
+        skipped.push({ suggestionId: sg.id, reason: 'wouldOverwrite' });
+        seen.delete(sg.id);
+        continue;
+      }
       const q = this.def.questions.find((x) => x.id === sg.questionId);
-      if (!q || !validateAnswer(q, sg.proposedValue).ok) { skipped.push({ suggestionId: sg.id, reason: 'invalid' }); continue; }
+      if (!q || !validateAnswer(q, sg.proposedValue).ok) {
+        skipped.push({ suggestionId: sg.id, reason: 'invalid' });
+        continue;
+      }
       next[sg.questionId] = sg.proposedValue;
       accepting.push(sg);
     }
@@ -485,7 +581,10 @@ export class FakeSubmissionApi {
     }
     const accepted = applied.filter((a) => a.status === 'accepted');
     for (const a of accepted) s.answers[a.questionId] = a.proposedValue;
-    if (accepted.length > 0) { s.version += 1; s.updatedAt = new Date().toISOString(); }
+    if (accepted.length > 0) {
+      s.version += 1;
+      s.updatedAt = new Date().toISOString();
+    }
     return { version: s.version, applied, skipped };
   }
 }

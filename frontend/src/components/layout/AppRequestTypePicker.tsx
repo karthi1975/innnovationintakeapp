@@ -28,6 +28,8 @@ export interface RequestTypeOption {
 export interface AppRequestTypePickerProps {
   types: readonly RequestTypeOption[];
   onStart: (typeId: string) => void;
+  /** Default true: the first available type's button is the page's one main button. `false` when something else on the page needs the person more. */
+  strong?: boolean;
 }
 
 const useStyles = makeStyles({
@@ -41,18 +43,18 @@ const useStyles = makeStyles({
   actions: { display: 'flex', columnGap: density.gap.field },
 });
 
-export function AppRequestTypePicker({ types, onStart }: AppRequestTypePickerProps) {
+export function AppRequestTypePicker({ types, onStart, strong = true }: AppRequestTypePickerProps) {
   const styles = useStyles();
   const available = types.filter((t) => t.startable);
   const unavailable = types.filter((t) => !t.startable);
   return (
     <div className={styles.root}>
-      {available.map((t) => (
+      {available.map((t, i) => (
         <AppCard key={t.id} title={t.name} headingLevel={3} prominent={available.length === 1}>
           {t.description ? <Text>{t.description}</Text> : null}
           {t.detail ? <Text className={styles.muted}>{t.detail}</Text> : null}
           <div className={styles.actions}>
-            <AppButton variant="primary" onClick={() => onStart(t.id)}>
+            <AppButton variant={strong && i === 0 ? 'primary' : 'secondary'} onClick={() => onStart(t.id)}>
               {t.startLabel ?? `Start ${withArticle(t.name)}`}
             </AppButton>
           </div>
