@@ -251,12 +251,17 @@ export function AppSignOffField({
         </div>
       ) : null}
 
-      {lost && !signed ? (
+      {/* Another step lost its answer: that step says it, with Reload; here the button is only held back. */}
+      {lost && !signed && !ownLost ? (
+        <p className={styles.line} role="status">
+          Reload first.
+        </p>
+      ) : null}
+      {lost && !signed && ownLost ? (
         <div className={styles.box}>
           <LostNotice
             what="signed off"
             state={again.state}
-            earlier={!ownLost}
             onReload={() => void again.run().then((ok) => ok && setLost(false))}
           />
         </div>

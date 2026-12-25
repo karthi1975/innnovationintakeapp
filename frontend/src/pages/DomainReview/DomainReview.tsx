@@ -46,6 +46,7 @@ import { isStaffResponse, useWorkspaceSubmission, WORKSPACE_SUBMISSION_KEY } fro
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
 import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
+import { isAnswerLost } from '../../components/reviewer/answerLost.ts';
 import { ReadAgainProvider } from '../../components/reviewer/ReadAgainProvider.tsx';
 import { KeepSize } from './KeepSize.tsx';
 import { ListedReviewTitle } from './ListedReviewTitle.tsx';
@@ -178,17 +179,16 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
     [definition],
   );
 
+  /** The server's reason in plain words (no side effect). */
+  const reasonOf = (error: unknown): string => {
+    const f = toApiFailure(error);
+    if (f.code === 'CONFLICT') return 'This review changed since you opened it. It was read again; look at it and try again.';
+    return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message;
+  };
   const describeError = (error: unknown): string => {
     const f = toApiFailure(error);
-    if (f.code === 'CONFLICT') {
-      void act.reread();
-      return 'This review changed since you opened it. It was read again; look at it and try again.';
-    }
-    if (f.error?.blockedBy?.length) {
-      void act.reread();
-      return f.error.blockedBy.join(' ');
-    }
-    return f.message;
+    if (f.code === 'CONFLICT' || f.error?.blockedBy?.length) void act.reread();
+    return reasonOf(error);
   };
 
   const mine = doors.data ? { ...doors.data, requirements: doors.data.requirements.filter((r) => r.domain === detail.domain) } : undefined;
@@ -328,10 +328,11 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
                           />
                         </div>
                       )}
-                      {act.assign.isError ? (
+                      {/* A lost answer is said by the page (it may have been done); only a refusal says it was not, with the server's reason. */}
+                      {act.assign.isError && !isAnswerLost(act.assign.error) ? (
                         <div role="alert">
-                          <AppMessageBar intent="error" title="It was not assigned to you.">
-                            Nothing changed. The review was read again.
+                          <AppMessageBar intent="error" title={detail.assignee && !detail.assignedToMe ? 'It was not taken over.' : 'It was not assigned to you.'}>
+                            {reasonOf(act.assign.error)}
                           </AppMessageBar>
                         </div>
                       ) : null}

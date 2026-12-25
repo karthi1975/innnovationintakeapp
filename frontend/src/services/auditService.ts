@@ -4,5 +4,5 @@ import { endpoints } from '../config/api.ts';
 import { post } from './api.ts';
 
 export const auditService = {
-  recordExport: (body: RecordExportRequest): Promise<RecordExportResponse> => post<RecordExportResponse>(endpoints.auditExports(), body),
+  recordExport: (body: RecordExportRequest): Promise<RecordExportResponse> => post<RecordExportResponse>(endpoints.auditExports(), body, { harmless: true }),
 };

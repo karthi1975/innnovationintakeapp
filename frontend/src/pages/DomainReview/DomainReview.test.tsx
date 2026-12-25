@@ -507,6 +507,16 @@ describe('why this domain was asked: the reason is in the open when short, folde
     expect(within(panel()).queryByRole('button', { name: /Undo|Take over|Assign to me/ })).toBeNull();
   });
 
+  it('a refused "Take over" says so beside the button, with the server\'s reason, and the button stays', async () => {
+    const user = userEvent.setup();
+    fake.of('security').assignee = { oid: 'colleague-oid', name: 'Rae Kim' };
+    fake.conflictOnce = true;
+    await open();
+    await user.click(within(panel()).getByRole('button', { name: /^Take over from Rae Kim, / }));
+    expect(await within(panel()).findByText(/It was not taken over\./)).toBeInTheDocument();
+    expect(within(panel()).getByText(/This review changed since you opened it/)).toBeInTheDocument();
+  });
+
   it('Assign to me and the flag are each one press, with nothing to open first', async () => {
     const user = userEvent.setup();
     await open();

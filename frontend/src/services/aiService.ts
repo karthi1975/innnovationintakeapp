@@ -115,13 +115,13 @@ export async function readJobStatus(submissionId: string, jobId: string): Promis
 export const httpAiPrefillClient: AiPrefillClient = {
   async requestPrefill({ submissionId, narrative }) {
     const body: RequestAiJobRequest = { task: 'prefill', narrative };
-    const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body);
+    const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body, { harmless: true });
     return { jobId: res.jobId };
   },
   async requestChecks({ submissionId }) {
     const body: RequestAiJobRequest = { task: 'prefill' };
     try {
-      const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body);
+      const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body, { harmless: true });
       return { jobId: res.jobId };
     } catch (error) {
       if (toApiFailure(error).code === 'JOB_ALREADY_RUNNING') return 'running';

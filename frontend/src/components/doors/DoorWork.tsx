@@ -15,7 +15,9 @@ import { useEvidence } from '../evidence/index.ts';
 import { DOORS_QUERY_KEY, DOOR_DRAFTS_QUERY_KEY, useDoorActions, useDoorDrafts, useDoorJob, useDoorSnapshot, useDoorSnapshots } from '../../hooks/queries/useDoors.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
+import { AppMessageBar } from '../common/index.ts';
 import type { FormDefinition } from '../renderer/types.ts';
+import { isAnswerLost } from '../reviewer/answerLost.ts';
 import type { AppAiTaskState } from '../submission/AppAiTaskStatus.tsx';
 import { AppDoorChecklist } from './AppDoorChecklist.tsx';
 import { AppDocumentSlot } from './AppDocumentSlot.tsx';
@@ -179,6 +181,7 @@ function QuestionsWork({
   const drafts = useDoorDrafts(submissionId, hasAi);
   const [jobId, setJobId] = useState<string | undefined>();
   const [failure, setFailure] = useState<string | null>(null);
+  const [dismissProblem, setDismissProblem] = useState<string | null>(null);
   const job = useDoorJob(submissionId, jobId);
   const mine = (drafts.data ?? []).filter((s) => s.requirementId === r.requirementId && s.status === 'pending');
   // Only drafted answers are counted as "ready to check"; brief points and comparisons are shown apart and are never answers.
@@ -291,14 +294,22 @@ function QuestionsWork({
             onAddToSignOffNote={onAddToSignOffNote}
             look={look}
             onDraftAgain={draftAgain}
-            // Saved as a dismissed suggestion; a failure leaves the point hidden here and it returns on the next read.
-            onDismiss={(sid) =>
+            // Saved as a dismissed suggestion; a refusal is said here with its reason (the point returns on the next read), a lost answer by the page.
+            onDismiss={(sid) => {
+              setDismissProblem(null);
               void actions.decideSuggestion
                 .mutateAsync({ rid: r.requirementId, sid, body: { decision: 'reject' } })
                 .then(() => qc.invalidateQueries({ queryKey: DOOR_DRAFTS_QUERY_KEY(submissionId) }))
-                .catch(() => undefined)
-            }
+                .catch((error: unknown) => setDismissProblem(isAnswerLost(error) ? null : describeDoorError(error)));
+            }}
           />
+          {dismissProblem ? (
+            <div role="alert">
+              <AppMessageBar intent="error" title="That point was not dismissed.">
+                {dismissProblem}
+              </AppMessageBar>
+            </div>
+          ) : null}
           <AppPastComparisons items={comparisons} refs={context.refs} openTo={openTo} onAddToSignOffNote={onAddToSignOffNote} look={look} onDraftAgain={draftAgain} />
         </>
       ) : null}

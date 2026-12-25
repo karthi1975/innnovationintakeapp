@@ -4,7 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { httpAiPrefillClient } from '../../services/aiService.ts';
+import { aiStaffService } from '../../services/aiStaffService.ts';
 import { api } from '../../services/api.ts';
+import { auditService } from '../../services/auditService.ts';
+import { doorService } from '../../services/doorService.ts';
+import { similarService } from '../../services/similarService.ts';
+import { submissionService } from '../../services/submissionService.ts';
+import { workspaceService } from '../../services/workspaceService.ts';
 import { loseNextWrite } from '../../test/lostWrite.ts';
 import { renderWithProviders } from '../../test/renderWithProviders.tsx';
 import { ReadAgainProvider } from './ReadAgainProvider.tsx';
@@ -56,15 +63,27 @@ describe('the page says its doubt when no step does', () => {
     await waitFor(() => expect(writes).toBe(1));
   });
 
-  it('asking for an AI draft that lost its answer does not put the page in doubt', async () => {
+  // Writes that are only a record, or harmless to repeat, carry the flag `harmless` on the call: a lost answer on them starts no doubt and they are never held.
+  const HARMLESS: Array<[string, () => Promise<unknown>]> = [
+    ['the audit record of an export', () => auditService.recordExport({} as never)],
+    ['hide a similar request', () => similarService.notSimilar('r1', 'r2')],
+    ['undo hiding a similar request', () => similarService.undo('r1', 'r2')],
+    ['dismiss a kept check', () => workspaceService.dismissKeptCheck('r1', 'q1')],
+    ['mark as seen', () => submissionService.markSeen('r1')],
+    ['ask for a staff AI draft', () => aiStaffService.requestDraft('r1', { task: 'committeeSummary' })],
+    ['ask for a door AI draft', () => doorService.requestAiDraft('r1', 'd1')],
+    ['ask for an AI job (requester service)', () => httpAiPrefillClient.requestPrefill({ submissionId: 'r1', narrative: 'x' })],
+  ];
+  it.each(HARMLESS)('%s: a lost answer starts no doubt, and the page can still write', async (_name, call) => {
     const user = userEvent.setup();
     renderWithProviders(
       <ReadAgainProvider keys={KEYS}>
         <Quiet />
+        <button onClick={() => void call().catch(() => undefined)}>Do it</button>
       </ReadAgainProvider>,
     );
     undo = loseNextWrite(false);
-    await user.click(screen.getByRole('button', { name: 'Ask AI' }));
+    await user.click(screen.getByRole('button', { name: 'Do it' }));
     await user.click(screen.getByRole('button', { name: 'Dismiss' }));
     await waitFor(() => expect(writes).toBe(1));
     expect(screen.queryByText(/Reload first/)).toBeNull();

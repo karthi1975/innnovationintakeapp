@@ -14,7 +14,7 @@ const isWrite = (method: string | undefined): boolean => (method ?? 'get').toLow
 
 api.interceptors.request.use(async (config) => {
   // While the page is in doubt about an earlier write (see `writeGate`), no write leaves it: reads still do.
-  if (isWrite(config.method) && currentWriteGate()?.inDoubt()) throw new WriteBlocked();
+  if (isWrite(config.method) && config.harmless !== true && currentWriteGate()?.inDoubt()) throw new WriteBlocked();
   const headers = await getRequestHeaders();
   for (const [name, value] of Object.entries(headers)) config.headers.set(name, value);
   return config;
@@ -25,8 +25,8 @@ api.interceptors.response.use(
   (error: unknown) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) handleUnauthorized();
     // A write whose answer never came (or was a fault) may have been taken: the page is in doubt until it has read again.
-    // A save that tries again by itself (`keepsTrying`), and asking for an AI draft (harmless to ask twice), do not start a doubt, but are held while one stands.
-    if (axios.isAxiosError(error) && isWrite(error.config?.method) && error.config?.keepsTrying !== true && !/\/(ai-jobs|ai-draft)$/.test(error.config?.url ?? '')) {
+    // A save that tries again by itself (`keepsTrying`) starts no doubt but is held while one stands; a `harmless` write starts none and is never held.
+    if (axios.isAxiosError(error) && isWrite(error.config?.method) && error.config?.keepsTrying !== true && error.config?.harmless !== true) {
       const status = error.response?.status;
       if (status === undefined ? error.code !== 'ERR_CANCELED' : status >= 500) currentWriteGate()?.lost();
     }
@@ -54,5 +54,7 @@ declare module 'axios' {
   interface AxiosRequestConfig {
     /** A save that the page sends again by itself until it is answered (the autosave of answers). */
     keepsTrying?: boolean;
+    /** A write that is only a record, or harmless to repeat (an audit record, a hide, a draft request): it never starts a doubt and is never held back by one. */
+    harmless?: boolean;
   }
 }

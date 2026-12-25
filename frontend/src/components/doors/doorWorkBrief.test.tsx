@@ -424,6 +424,29 @@ describe('DoorWork look="desk"', () => {
     await waitFor(() => expect(d.writes().some((c) => /ai-suggestions\/b1\/decision$/.test(c.path))).toBe(true));
   });
 
+  it('a dismissal the server refuses says so with its reason; the point comes back on the next read', async () => {
+    twoPanes();
+    const user = userEvent.setup();
+    const { doors: d } = setup({ draftContext: withRefs }, undefined, { look: 'desk', desk: true });
+    d.suggestions = deskSuggestions();
+    await draft(user);
+    const inner = api.defaults.adapter as (c: never) => Promise<unknown>;
+    api.defaults.adapter = (async (c: { method?: string; url?: string }) => {
+      if (c.method === 'post' && /\/decision$/.test(c.url ?? '')) {
+        throw new AxiosError('x', '422', c as never, {}, { data: { error: { code: 'VALIDATION', message: 'That point was already dealt with.' } }, status: 422, statusText: '', headers: {}, config: c as never });
+      }
+      return inner(c as never);
+    }) as never;
+    try {
+      await user.click(await showIn('The vendor stores patient notes.'));
+      await user.click(screen.getByRole('button', { name: 'Dismiss brief point: The vendor stores patient notes.' }));
+      expect(await screen.findByText('That point was not dismissed.')).toBeInTheDocument();
+      expect(screen.getByText(/That point was already dealt with\./)).toBeInTheDocument();
+    } finally {
+      api.defaults.adapter = inner as never;
+    }
+  });
+
   it('without the look, nothing of it shows: no button, no count, no "gone", even where the desk\'s providers are', async () => {
     twoPanes();
     const user = userEvent.setup();

@@ -67,7 +67,7 @@ export const doorService = {
   snapshots: (id: string, rid: string): Promise<SnapshotListResponse> => get<SnapshotListResponse>(endpoints.doorRequirement(id, rid, 'snapshots')),
   snapshot: (id: string, rid: string, seq: number): Promise<SnapshotResponse> => get<SnapshotResponse>(endpoints.doorSnapshot(id, rid, seq)),
   /** 202: the job to poll with the generic AI job route. */
-  requestAiDraft: (id: string, rid: string): Promise<RequestAiJobResponse> => post<RequestAiJobResponse>(endpoints.doorRequirement(id, rid, 'ai-draft'), {}),
+  requestAiDraft: (id: string, rid: string): Promise<RequestAiJobResponse> => post<RequestAiJobResponse>(endpoints.doorRequirement(id, rid, 'ai-draft'), {}, { harmless: true }),
   job: (id: string, jobId: string): Promise<AiJobResponse> => get<AiJobResponse>(endpoints.aiJob(id, jobId)),
   /** The door draft suggestions only (the generic list also holds the prefill ones). */
   draftSuggestions: async (id: string): Promise<DoorSuggestion[]> => {

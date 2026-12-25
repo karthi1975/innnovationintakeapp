@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { briefSuggestion, FakeDoorsApi, requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
+import { loseNextWrite } from '../../test/lostWrite.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
@@ -132,6 +133,29 @@ describe('an answer in the work pane', () => {
     const ask = await screen.findByRole('alertdialog', { name: 'Leave and lose your answer?' });
     await user.click(within(ask).getByRole('button', { name: 'Stay' }));
     expect(router.state.location.pathname).toBe('/submissions/r1/domains/security');
+  });
+
+  it('in doubt after a lost answer, the held answer is warned about on leaving, kept on Stay, and saved by itself after Reload', async () => {
+    const user = userEvent.setup();
+    const { router } = await open();
+    const answer = await screen.findByRole('textbox', { name: /Which tables are needed/ });
+    await user.type(answer, 'Only the users table.');
+    const undo = loseNextWrite(false);
+    try {
+      await user.tab(); // leaving the box starts its save, and the answer never comes
+      expect(await screen.findByText(/We could not tell whether it was saved\./)).toBeInTheDocument();
+      await act(async () => void router.navigate('/domains'));
+      const ask = await screen.findByRole('alertdialog', { name: 'Leave and lose your answer?' });
+      await user.click(within(ask).getByRole('button', { name: 'Stay' }));
+      expect(router.state.location.pathname).toBe('/submissions/r1/domains/security');
+      expect(screen.getByRole('textbox', { name: /Which tables are needed/ })).toHaveValue('Only the users table.');
+      const before = doors.writes().length;
+      await user.click(screen.getByRole('button', { name: 'Reload' }));
+      await waitFor(() => expect(doors.writes().length).toBeGreaterThan(before));
+      expect(screen.getByRole('textbox', { name: /Which tables are needed/ })).toHaveValue('Only the users table.');
+    } finally {
+      undo();
+    }
   });
 
   it('does not warn once the answer is saved', async () => {

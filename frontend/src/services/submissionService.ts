@@ -53,7 +53,7 @@ export const submissionService = {
     recordStep(id, res.submission.version);
     return res;
   },
-  markSeen: (id: string): Promise<SeenResponse> => post<SeenResponse>(endpoints.submissionSeen(id), {}),
+  markSeen: (id: string): Promise<SeenResponse> => post<SeenResponse>(endpoints.submissionSeen(id), {}, { harmless: true }),
 };
 
 /** What a failed call means to the screens. */

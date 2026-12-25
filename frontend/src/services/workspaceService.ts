@@ -16,6 +16,6 @@ export const workspaceService = {
   get: (id: string): Promise<WorkspaceView> => get<WorkspaceView>(endpoints.workspace(id)),
   confirmCarried: (id: string, body: ConfirmCarriedRequest): Promise<ConfirmCarriedResponse> => post<ConfirmCarriedResponse>(endpoints.carriedConfirm(id), body),
   undo: (id: string, body: UndoRequest): Promise<UndoResponse> => post<UndoResponse>(endpoints.undo(id), body),
-  dismissKeptCheck: (id: string, questionId: string): Promise<DismissKeptCheckResponse> => post<DismissKeptCheckResponse>(endpoints.keptCheckDismiss(id, questionId)),
+  dismissKeptCheck: (id: string, questionId: string): Promise<DismissKeptCheckResponse> => post<DismissKeptCheckResponse>(endpoints.keptCheckDismiss(id, questionId), undefined, { harmless: true }),
   resolveFlag: (id: string, flagId: string, body: ResolveFlagRequest): Promise<ResolveFlagResponse> => put<ResolveFlagResponse>(endpoints.misrouteFlag(id, flagId), body),
 };

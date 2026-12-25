@@ -16,7 +16,7 @@ export type DraftTask = { task: 'domainScore'; domain: string } | { task: 'commi
 export const aiStaffService = {
   async requestDraft(submissionId: string, request: DraftTask): Promise<{ jobId: string }> {
     const body: RequestAiJobRequest = request;
-    const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body);
+    const res = await post<RequestAiJobResponse>(endpoints.aiJobs(submissionId), body, { harmless: true });
     return { jobId: res.jobId };
   },
   getScore: (id: string, domain: string) => get<DomainScoreResponse>(endpoints.domainScore(id, domain)),
