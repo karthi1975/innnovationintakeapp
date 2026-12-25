@@ -192,7 +192,7 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
       );
     };
     const q = (k: string): string => url.searchParams.get(k) ?? '';
-    if (url.pathname === '/make') return reply(makeRequests(1, false, { title: q('title') || undefined, draftOnly: q('draft') === '1' }));
+    if (url.pathname === '/make') return reply(makeRequests(1, false, { ...(q('title') ? { title: q('title') } : {}), draftOnly: q('draft') === '1' }));
     if (url.pathname === '/sign') return reply(driver.answerAndSign(q('id'), q('domain') as never, q('comment') || 'Made up sign-off.'));
     if (url.pathname === '/gov') return reply(driver.toGovernance(q('id'), q('body') || 'eac'));
     if (url.pathname === '/decide') return reply(driver.recordDecision(q('id'), { 'gov.decision': q('outcome') || 'approved', 'gov.date': new Date().toISOString().slice(0, 10) }));
