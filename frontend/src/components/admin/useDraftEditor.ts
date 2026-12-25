@@ -7,7 +7,7 @@
  * merged in silently, with one polite notice.
  */
 import type { AdminLintResponse, DraftView } from '@intake/shared/api/admin';
-import { applyEdit, describeEntityKey, entityKeyOf, ID_FIELD, type DefinitionEdit } from '@intake/shared/definitions/edits';
+import { applyEdit, describeEntityKey, entityKeyOf, type DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { Definition } from '@intake/shared/definitions/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -15,6 +15,8 @@ import { ADMIN_DRAFT_KEY } from '../../hooks/queries/useAdmin.ts';
 import { adminService } from '../../services/adminService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import type { SaveStatus } from '../layout/index.ts';
+import { mergeEdits } from './mergeEdits.ts';
+import { joinWaiting, type Held } from './waiting.ts';
 import type { ScreenVersion, TypingApi } from './typing.ts';
 
 export interface EditConflict {
@@ -24,6 +26,8 @@ export interface EditConflict {
   currentRevision: number | undefined;
   /** The change that was not saved. */
   mine: DefinitionEdit;
+  /** Later changes to the same item that wait behind it, in the order they were made. */
+  also: DefinitionEdit[];
   /** "See theirs" was pressed: the editor now shows their version. */
   theirsShown: boolean;
 }
@@ -64,43 +68,6 @@ const inYourWords = (message: string, self: string | undefined): string =>
 
 const clock = (): string => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-/**
- * An edit the server has not kept. `failed`: it could not be reached, so "Try again" replays it. `conflict`: someone
- * else changed the item, or it no longer applies; it waits for the person to choose. Kept in the order the edits
- * were made, until it is saved, replaced by a newer edit of the same item, or the person lets it go.
- */
-interface Held {
-  seq: number;
-  edit: DefinitionEdit;
-  /** What the person saw of this item when making the edit: a newer change by someone else is a conflict. */
-  base: number;
-  kind: 'failed' | 'conflict';
-  message?: string;
-  currentRevision?: number | undefined;
-  theirsShown?: boolean;
-}
-
-type Loose = Record<string, unknown>;
-
-/** One edit that does what `older` then `newer` do to the same item, or null when they cannot be folded together. */
-function mergeEdits(older: DefinitionEdit, newer: DefinitionEdit): DefinitionEdit | null {
-  if (newer.op !== 'update') return null;
-  const drop = (o: Loose, keys: readonly string[] | undefined): Loose => {
-    const copy = { ...o };
-    for (const k of keys ?? []) delete copy[k];
-    return copy;
-  };
-  if (older.op === 'update' && older.collection === newer.collection && older.id === newer.id) {
-    const set = drop({ ...(older.set as Loose | undefined), ...(newer.set as Loose | undefined) }, newer.clear);
-    const clear = [...new Set([...(older.clear ?? []).filter((k) => !(k in ((newer.set as Loose | undefined) ?? {}))), ...(newer.clear ?? [])])];
-    return { ...newer, set, ...(clear.length > 0 ? { clear } : { clear: undefined }) } as DefinitionEdit;
-  }
-  if (older.op === 'add' && older.collection === newer.collection && String((older.item as unknown as Loose)[ID_FIELD[older.collection]]) === newer.id) {
-    const item = drop({ ...(older.item as unknown as Loose), ...(newer.set as Loose | undefined) }, newer.clear);
-    return { ...older, item } as unknown as DefinitionEdit;
-  }
-  return null;
-}
 
 export function useDraftEditor(typeId: string, initial: DraftView, self: string | undefined): DraftEditor {
   const [definition, setDefinition] = useState<Definition>(initial.definition);
@@ -309,7 +276,20 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         return Promise.resolve(false);
       }
       setProblem(null);
-      if (!replay) commit(held.current.filter((h) => !(h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(edit))));
+      if (!replay && held.current.some((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(edit))) {
+        // A change to an item whose conflict waits joins it: all wait for the one answer, and nothing is sent over theirs.
+        const joined = joinWaiting(held.current, edit, () => ++seqCounter.current);
+        if (typeof joined === 'string') {
+          setProblem(joined);
+          return Promise.resolve(false);
+        }
+        commit(joined);
+        local.current = next.definition;
+        setDefinition(next.definition);
+        setLastEdited(next.entity);
+        refresh();
+        return Promise.resolve(true);
+      }
       local.current = next.definition;
       setDefinition(next.definition);
       setLastEdited(next.entity);
@@ -377,6 +357,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   }, [commit, freshen, send, refresh, savedAlready]);
 
   const first = heldList.find((h) => h.kind === 'conflict');
+  const groupOf = (h: Held | undefined): Held[] => (h ? heldList.filter((x) => x.kind === 'conflict' && entityKeyOf(x.edit) === entityKeyOf(h.edit)) : []);
 
   const seeTheirs = useCallback(async (): Promise<void> => {
     const target = held.current.find((h) => h.kind === 'conflict');
@@ -395,7 +376,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     if (res.draft) take(res.draft);
     setResets((r) => r + 1);
     // A new edit of an item folds its failed ones in, and clears its conflict: the two never wait together.
-    commit(held.current.map((h) => (h === target ? { ...h, theirsShown: true } : h)));
+    commit(held.current.map((h) => (h === target || (h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(target.edit)) ? { ...h, theirsShown: true } : h)));
     refresh();
   }, [typeId, take, commit, refresh]);
 
@@ -414,13 +395,20 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       return;
     }
     if (res.draft && pending.current === 0) take(res.draft);
-    commit(held.current.filter((h) => h !== target));
-    await send(target.edit, { replay: true, seq: target.seq, seen: rev.current, base: rev.current });
+    // Every change that waits on the item goes out, in the order it was made; the first on top of the newest version.
+    const key = entityKeyOf(target.edit);
+    const group = held.current.filter((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === key);
+    for (const [i, entry] of group.entries()) {
+      if (!held.current.includes(entry)) return;
+      commit(held.current.filter((h) => h !== entry));
+      const base = i === 0 ? { base: rev.current } : {};
+      if (!(await send(entry.edit, { replay: true, seq: entry.seq, seen: rev.current, ...base }))) return; // the rest keep waiting
+    }
   }, [typeId, take, commit, send]);
 
   const dismissConflict = useCallback((): void => {
     const target = held.current.find((h) => h.kind === 'conflict');
-    if (target) commit(held.current.filter((h) => h !== target));
+    if (target) commit(held.current.filter((h) => !(h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(target.edit))));
     setResets((r) => r + 1); // "Keep theirs": the boxes show theirs
     refresh();
   }, [commit, refresh]);
@@ -456,7 +444,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         }`;
 
   const conflict: EditConflict | null = first
-    ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, theirsShown: first.theirsShown === true }
+    ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, also: groupOf(first).slice(1).map((h) => h.edit), theirsShown: first.theirsShown === true }
     : null;
 
   return {
@@ -474,7 +462,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     retry: () => void retry(),
     seeTheirs,
     reapplyMine,
-    conflictsWaiting: heldList.filter((h) => h.kind === 'conflict').length,
+    conflictsWaiting: new Set(heldList.filter((h) => h.kind === 'conflict').map((h) => entityKeyOf(h.edit))).size,
     dismissConflict,
     dismissNotice: () => setNoticeRaw(null),
     adopt,

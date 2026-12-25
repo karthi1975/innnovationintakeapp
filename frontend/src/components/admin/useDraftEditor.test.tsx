@@ -558,3 +558,117 @@ describe('Reapply mine while another save of ours is still on its way', () => {
   });
 });
 
+describe('A second change to the same item while its conflict waits (H2)', () => {
+  const help = (id: string, help: string) => ({ op: 'update', collection: 'question', id, set: { help } }) as const;
+  const helpOf = (id: string): string | undefined => fake.draftOf().definition.questions.find((q) => q.id === id)?.help;
+  async function conflicted() {
+    const hook = await open();
+    fake.otherAdminEdit(label('q.size', 'Theirs'));
+    await act(async () => { await hook.result.current.send(label('q.size', 'Size mine')); });
+    expect(hook.result.current.conflict).not.toBeNull();
+    return hook;
+  }
+
+  it('keeps the first change waiting, adds the second to it, and shows the second on screen', async () => {
+    const { result } = await conflicted();
+    await act(async () => { await result.current.send(help('q.size', 'Help mine')); });
+    expect(result.current.conflict?.mine).toMatchObject({ op: 'update', set: { label: 'Size mine', help: 'Help mine' } });
+    expect(result.current.conflictsWaiting).toBe(1);
+    const q = result.current.definition.questions.find((x) => x.id === 'q.size');
+    expect(q?.help).toBe('Help mine'); // the first words stay in the bar, as before; the box shows theirs
+    expect(labelOf('q.size')).toBe('Theirs'); // nothing was sent over their change
+    expect(helpOf('q.size')).not.toBe('Help mine');
+  });
+
+  it('Reapply mine sends both on top of the newest version, and their other fields stay', async () => {
+    const { result } = await conflicted();
+    fake.otherAdminEdit(help('q.size', 'Their help')); // later, they also change a field I did not touch yet
+    await act(async () => { await result.current.send({ op: 'update', collection: 'question', id: 'q.size', set: { caption: 'Cap mine' } }); });
+    await act(async () => { await result.current.reapplyMine(); });
+    const q = fake.draftOf().definition.questions.find((x) => x.id === 'q.size');
+    expect([q?.label, q?.caption, q?.help]).toEqual(['Size mine', 'Cap mine', 'Their help']);
+    expect(result.current.conflict).toBeNull();
+  });
+
+  it('Keep theirs gives up both, and the boxes show theirs', async () => {
+    const { result } = await conflicted();
+    await act(async () => { await result.current.send(help('q.size', 'Help mine')); });
+    act(() => result.current.dismissConflict());
+    await act(async () => { await result.current.seeTheirs(); });
+    expect(result.current.conflict).toBeNull();
+    expect(labelOf('q.size')).toBe('Theirs');
+  });
+});
+
+describe('A change that cannot be folded into the waiting conflict waits behind it (H2 follow-up)', () => {
+  const required = (id: string, r: boolean) => ({ op: 'setRequired', questionId: id, required: r }) as const;
+  const requiredOf = (id: string) => fake.draftOf().definition.questions.find((x) => x.id === id)?.required;
+  const labelEdit = label;
+
+  it('text conflict, then Required switched: both wait, the control shows the change, Reapply mine saves both', async () => {
+    const { result } = await open();
+    const before = requiredOf('q.size');
+    fake.otherAdminEdit(label('q.size', 'Theirs'));
+    await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
+    let ok = false;
+    await act(async () => { ok = await result.current.send(required('q.size', before !== true)); });
+    expect(ok).toBe(true);
+    expect(result.current.problem).toBeNull();
+    expect(result.current.conflict?.also).toEqual([required('q.size', before !== true)]);
+    expect(result.current.definition.questions.find((x) => x.id === 'q.size')?.required).toBe(before !== true);
+    expect(requiredOf('q.size')).toBe(before); // nothing sent over theirs
+    await act(async () => { await result.current.reapplyMine(); });
+    expect([labelOf('q.size'), requiredOf('q.size')]).toEqual(['Size mine', before !== true]);
+    expect(result.current.conflict).toBeNull();
+  });
+
+  it('Required conflict, then text typed in a box of the same question: both are saved by Reapply mine', async () => {
+    const { result } = await open();
+    const before = requiredOf('q.size');
+    fake.otherAdminEdit(required('q.size', before !== true));
+    await act(async () => { await result.current.send(required('q.size', before === true ? false : true)); });
+    expect(result.current.conflict).not.toBeNull();
+    let ok = false;
+    await act(async () => { ok = await result.current.send(labelEdit('q.size', 'Size mine')); });
+    expect(ok).toBe(true);
+    expect(result.current.definition.questions.find((x) => x.id === 'q.size')?.label).toBe('Size mine');
+    await act(async () => { await result.current.reapplyMine(); });
+    expect(labelOf('q.size')).toBe('Size mine');
+    expect(requiredOf('q.size')).toBe(before === true ? false : true);
+  });
+
+  it('text conflict, then the question removed: the removal waits, Reapply mine removes it', async () => {
+    const { result } = await open();
+    fake.otherAdminEdit(label('q.size', 'Theirs'));
+    await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
+    await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' }); });
+    expect(result.current.conflict?.mine).toMatchObject({ op: 'remove' });
+    expect(labelOf('q.size')).toBe('Theirs');
+    await act(async () => { await result.current.reapplyMine(); });
+    expect(labelOf('q.size')).toBeUndefined();
+    expect(result.current.conflict).toBeNull();
+  });
+
+  it('a removal waiting, then text typed: it is refused with the reason, and nothing is lost silently', async () => {
+    const { result } = await open();
+    fake.otherAdminEdit(label('q.size', 'Theirs'));
+    await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' }); });
+    let ok = true;
+    await act(async () => { ok = await result.current.send(label('q.size', 'Size mine')); });
+    expect(ok).toBe(false);
+    expect(result.current.problem).toMatch(/waiting to be removed.*Reapply mine.*Keep theirs/);
+    expect(result.current.conflict).not.toBeNull();
+  });
+
+  it('Keep theirs gives up every change that waits on the item', async () => {
+    const { result } = await open();
+    const before = requiredOf('q.size');
+    fake.otherAdminEdit(label('q.size', 'Theirs'));
+    await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
+    await act(async () => { await result.current.send(required('q.size', before !== true)); });
+    act(() => result.current.dismissConflict());
+    expect(result.current.conflict).toBeNull();
+    expect(result.current.conflictsWaiting).toBe(0);
+  });
+});
+

@@ -1,0 +1,38 @@
+/** The changes a person made that the server has not kept, and how a new change joins one that waits on a conflict. */
+import { entityKeyOf, type DefinitionEdit } from '@intake/shared/definitions/edits';
+import { mergeEdits } from './mergeEdits.ts';
+
+/**
+ * An edit the server has not kept. `failed`: it could not be reached, so "Try again" replays it. `conflict`: someone
+ * else changed the item, or it no longer applies; it waits for the person to choose. Kept in the order the edits
+ * were made, until it is saved, replaced by a newer edit of the same item, or the person lets it go.
+ */
+export interface Held {
+  seq: number;
+  edit: DefinitionEdit;
+  /** What the person saw of this item when making the edit: a newer change by someone else is a conflict. */
+  base: number;
+  kind: 'failed' | 'conflict';
+  message?: string;
+  currentRevision?: number | undefined;
+  theirsShown?: boolean;
+}
+
+/**
+ * A new change to an item whose conflict waits. It joins the waiting change: folded into the last one when they
+ * can be folded, otherwise queued behind it. A removal replaces what waits (the words typed into a question that
+ * is going away are given up with it), and nothing is queued behind a removal. Returns the new list, or the reason
+ * the change cannot wait.
+ */
+export function joinWaiting(list: readonly Held[], edit: DefinitionEdit, nextSeq: () => number): Held[] | string {
+  const key = entityKeyOf(edit);
+  const group = list.filter((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === key);
+  const first = group[0];
+  const last = group[group.length - 1];
+  if (!first || !last) return [...list];
+  if (edit.op === 'remove') return [...list.filter((h) => !group.includes(h)), { ...first, edit }];
+  if (last.edit.op === 'remove') return 'Not saved. This is waiting to be removed. Answer that first: Reapply mine, or Keep theirs.';
+  const both = mergeEdits(last.edit, edit);
+  if (both) return list.map((h) => (h === last ? { ...h, edit: both } : h));
+  return [...list, { ...last, seq: nextSeq(), edit }];
+}
