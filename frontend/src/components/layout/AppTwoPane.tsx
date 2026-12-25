@@ -104,6 +104,8 @@ const useStyles = makeStyles({
   headRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', columnGap: density.gap.inline },
   // The end pane as one sheet: white, a thin quiet edge, its body and footer padded inside it (so the scroll bar is at the sheet's edge).
   sheet: { ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), backgroundColor: brand.white, rowGap: '0', overflow: 'hidden' },
+  // A heading that is seen sits in from the sheet's edge like the body below it (a hidden one has no room to take).
+  sheetHead: { ...pad(density.pad.cardV, density.pad.cardH), paddingBottom: '0' },
   sheetBody: { ...pad(density.pad.cardV, density.pad.cardH) },
   sheetFoot: { ...pad(density.pad.cardV, density.pad.cardH), borderTopWidth: tokens.strokeWidthThin, borderTopStyle: 'solid', borderTopColor: brand.saltFlat },
   fixed: { flexShrink: 0 },
@@ -226,7 +228,7 @@ export function AppTwoPane({
         ) : null}
       </section>
       <section className={mergeClasses(s.pane, paneAtKey, sheet && s.sheet)} aria-labelledby={endId}>
-        <h2 id={endId} className={mergeClasses(s.heading, s.fixed, endHeadingUnseen && s.unseen)}>
+        <h2 id={endId} className={mergeClasses(s.heading, s.fixed, endHeadingUnseen && s.unseen, sheet && !endHeadingUnseen && s.sheetHead)}>
           {endHeading}
         </h2>
         {endHeader ? <div className={s.fixed}>{endHeader}</div> : null}

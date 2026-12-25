@@ -202,7 +202,7 @@ export function GovernanceDesk({
           </div>
         }
         signOff={
-          decided ? (
+          decided && reopen?.allowed !== true ? undefined : decided ? (
             <ReopenFoot
               action={reopen}
               definition={definition}

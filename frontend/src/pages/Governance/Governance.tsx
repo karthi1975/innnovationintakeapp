@@ -236,7 +236,7 @@ function Earlier({ id, data, definition, done }: { id: string; data: StaffSubmis
       />
       {done !== null ? <div role="status">{done}</div> : null}
       <p>
-        {final ? `This request is in “${stage?.label ?? sub.stage}”.` : 'Governance opens when every IT domain has signed off.'}{' '}
+        {final ? `This request is in “${stage?.label ?? sub.stage}”.` : `This request is in “${stage?.label ?? sub.stage}”. Governance opens after IT domain review.`}{' '}
         <AppLink to={`/submissions/${id}/workspace`}>Go to the request</AppLink>
       </p>
     </>

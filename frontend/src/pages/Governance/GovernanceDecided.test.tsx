@@ -89,7 +89,7 @@ describe('Reopen, for an administrator', () => {
       body: { transitionId: 'reopen', reason: 'The body asked to look again.' },
     });
     expect(await screen.findByText('INN-2026-0007 was reopened.')).toBeInTheDocument();
-    expect(screen.getByText(/Governance opens when every IT domain has signed off\./)).toBeInTheDocument();
+    expect(screen.getByText(/Governance opens after IT domain review\./)).toBeInTheDocument();
   });
 
   it('warns before a link would lose a reason that is typed, and Cancel (with nothing sent) takes it away', async () => {

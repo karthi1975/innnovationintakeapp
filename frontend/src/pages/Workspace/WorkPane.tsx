@@ -21,6 +21,7 @@ import { AppAddDomains, AppDomainRoutes, AppRoutingPanel, AppSettleFirst } from 
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, mediaQuery, textStyle } from '../../theme/density.ts';
+import { withoutOldDecision } from './decisionApplies.ts';
 import { PaneHead } from './PaneHead.tsx';
 import { StaffForm } from './StaffForm.tsx';
 import { WorkFolds } from './WorkFolds.tsx';
@@ -85,6 +86,8 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
   const noteText = d.done?.text ?? stepDone;
   // A closed request has nothing left to settle.
   const closed = definition.workflow.stages.find((s) => s.id === view.stage.id)?.kind === 'terminal';
+  // The decision (and its answers) is shown only while the request is in the stage it led to: after a reopen it no longer applies.
+  const shownAnswers = useMemo(() => withoutOldDecision(definition, view.stage.id, record.answers), [definition, view.stage.id, record.answers]);
   const rows = routing.rows;
   // Who else joins or goes by the rule with a change, named in each step's sentence before it is sent (the shared engine, run on this page's answers).
   const whatIf = (change: RoutingChange) => changeEffect(definition, record.answers, rows, change);
@@ -93,7 +96,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
 
   return (
     <div className={styles.pane}>
-      <PaneHead noteText={noteText} noteKey={d.done?.seq ?? 'step'} questions={definition.questions} answers={record.answers} askedHere={askedHere} id={record.id} />
+      <PaneHead noteText={noteText} noteKey={d.done?.seq ?? 'step'} questions={definition.questions} answers={shownAnswers} askedHere={askedHere} id={record.id} />
 
       <AppSettleFirst
         {...press}
@@ -115,7 +118,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
 
       <StaffForm
         definition={definition}
-        answers={record.answers}
+        answers={shownAnswers}
         editable={d.editable}
         viewId={d.viewId}
         onView={d.switchView}

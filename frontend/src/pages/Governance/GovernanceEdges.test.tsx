@@ -32,7 +32,7 @@ describe('a request that comes back to governance after a reopen', () => {
     await user.click(await screen.findByRole('radio', { name: 'Declined' }));
     fake().stage = 'assessment';
     await reread(app.client);
-    await screen.findByText(/Governance opens when every IT domain has signed off\./);
+    await screen.findByText(/Governance opens after IT domain review\./);
     Object.assign(fake().answers, { 'gov.decision': 'declined' });
     fake().stage = 'governance';
     await reread(app.client);

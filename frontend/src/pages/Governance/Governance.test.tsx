@@ -101,7 +101,7 @@ describe('"Send to governance" is only on the coordinator\'s page', () => {
     signAll();
     fake().stage = 'assessment';
     await openGovernance();
-    expect(screen.getByText(/Governance opens when every IT domain has signed off\./)).toBeInTheDocument();
+    expect(screen.getByText(/Governance opens after IT domain review\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to the request' })).toHaveAttribute('href', '/submissions/r1/workspace');
     expect(screen.queryByRole('radio')).toBeNull();
   });

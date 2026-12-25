@@ -41,6 +41,16 @@ describe('AppTwoPane', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Your answers' })).toBeInTheDocument();
   });
 
+  it('sheet: a shown end heading is padded in from the sheet edge like the body; a hidden one is not touched', () => {
+    const { container, rerender } = renderWithProviders(<AppTwoPane sheet startHeading="A" startBody={<p>a</p>} endHeading="The decision" endBody={<p>b</p>} endFooter={<b>f</b>} />);
+    const head = screen.getByRole('heading', { name: 'The decision' });
+    expect(has(head, 'padding-left', '.+')).toBe(true);
+    expect(has(head, 'padding-top', '.+')).toBe(true);
+    rerender(<AppTwoPane sheet startHeading="A" startBody={<p>a</p>} endHeading="The decision" endHeadingUnseen endBody={<p>b</p>} endFooter={<b>f</b>} />);
+    expect(has(screen.getByRole('heading', { name: 'The decision' }), 'padding-left', '.+')).toBe(false);
+    expect(container).toBeTruthy();
+  });
+
   it('under twoPane: 2fr/3fr columns, fills its parent, panes scroll on their own', () => {
     const { container } = renderWithProviders(ui);
     const root = container.firstElementChild!.firstElementChild as HTMLElement;

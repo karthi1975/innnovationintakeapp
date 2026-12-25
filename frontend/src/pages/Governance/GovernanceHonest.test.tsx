@@ -171,7 +171,7 @@ describe('notes that must not outlive what they said', () => {
     await screen.findByText('The decision was recorded.');
     fake().stage = 'assessment';
     await reread(app.client);
-    await screen.findByText(/Governance opens when every IT domain has signed off\./);
+    await screen.findByText(/Governance opens after IT domain review\./);
     expect(screen.queryByText('The decision was recorded.')).toBeNull();
   });
 

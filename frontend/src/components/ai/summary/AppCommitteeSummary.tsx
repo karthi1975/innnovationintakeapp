@@ -85,6 +85,8 @@ function Loaded({ submissionId, data, requestName, governance, decided, signoff,
     }
   };
 
+  // Decided and nothing was ever confirmed: there is nothing to read and nothing to do, so no empty card.
+  if (governance && decided && !data.confirmed) return null;
   const { Control } = fieldEntry('longText');
   return (
     <AppPanel title="Summary for the committee" aside={<span className={styles.small}>{requestName}</span>}>
