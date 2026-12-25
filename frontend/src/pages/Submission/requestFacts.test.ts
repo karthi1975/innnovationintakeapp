@@ -26,4 +26,41 @@ describe("why a domain is routed, read from the requester's page", () => {
     const pm = decidersOf({ answers, routing } as never, IT_REQUEST_DEFINITION).find((d) => d.domain === 'projectManagement');
     expect(pm).toBeUndefined();
   });
+
+  // existingService no and universityHosted yes: the rules ask Security and Compliance, which brings in Project Management.
+  const hosted = { ...answers, 'route.existingService': { value: 'no' }, 'route.universityHosted': { value: 'yes' } };
+  const pmOf = (a: object, routing: object[]) => decidersOf({ answers: a, routing } as never, IT_REQUEST_DEFINITION).find((d) => d.domain === 'projectManagement');
+  const row = (domain: string, label: string, routed: boolean, flag: object = {}) => ({ domain, label, routed, reason: '', ...flag });
+
+  it('a domain a person removed is not counted, and not named: Security removed and Legal added makes two other domains, Compliance and Legal', () => {
+    const pm = pmOf(hosted, [
+      row('security', 'Security', false),
+      row('compliance', 'Compliance', true),
+      row('legal', 'Legal', true, { byDecision: true }),
+      row('projectManagement', 'Project Management', true),
+    ]);
+    expect(pm?.by).toBe('rule');
+    expect(pm?.byCount?.domains.map((d) => d.label).sort()).toEqual(['Compliance', 'Legal']);
+  });
+
+  it('with the effort answer over 80 hours and Security removed, Project Management is there for the effort answer alone, with no count', () => {
+    const pm = pmOf({ ...hosted, 'route.effort': { value: 'gt80' } }, [
+      row('security', 'Security', false),
+      row('compliance', 'Compliance', true),
+      row('projectManagement', 'Project Management', true),
+    ]);
+    expect(pm?.by).toBe('rule');
+    expect(pm?.answers.length).toBeGreaterThan(0);
+    expect(pm?.byCount).toBeUndefined();
+  });
+
+  it('a domain removed and then added again counts once, as an added domain', () => {
+    const pm = pmOf(hosted, [
+      row('security', 'Security', true, { byDecision: true }),
+      row('compliance', 'Compliance', true),
+      row('legal', 'Legal', true, { byDecision: true }),
+      row('projectManagement', 'Project Management', true),
+    ]);
+    expect(pm?.byCount?.domains.map((d) => d.label).sort()).toEqual(['Compliance', 'Legal', 'Security']);
+  });
 });

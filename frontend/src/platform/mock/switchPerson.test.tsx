@@ -22,7 +22,14 @@ beforeEach(() => {
   original = api.defaults.adapter;
   sessionStorage.clear();
   ada = new FakeSubmissionApi();
-  ada.me = { oid: 'ada', email: 'ada@example.org', name: 'Ada Park', roles: ['admin'], domains: [], capabilities: { scoringAvailable: false, attachmentsAvailable: false, phiWarning: true } };
+  ada.me = {
+    oid: 'ada',
+    email: 'ada@example.org',
+    name: 'Ada Park',
+    roles: ['admin'],
+    domains: [],
+    capabilities: { scoringAvailable: false, attachmentsAvailable: false, phiWarning: true },
+  };
   ada.add({ id: 'a1', stage: 'triage', reference: 'INN-2026-0001', ownerName: 'Ada Park', answers: { 'basics.title': 'Ada private pilot' } });
   sam = new FakeSubmissionApi();
   sam.add({ id: 's1', stage: 'triage', reference: 'INN-2026-0002', answers: { 'basics.title': 'Sam discharge checklist' } });
@@ -42,6 +49,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+const header = () => screen.getByRole('banner');
 const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
 
 describe('Switch person', () => {
@@ -50,7 +58,9 @@ describe('Switch person', () => {
     render(<App />);
 
     // Ada, a staff person, on the page of her own requests
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Ada Park' })).toBeInTheDocument();
+    // Home is titled "Home" for everyone; whose page it is shows in the header's name and in the person's own requests.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(within(header()).getByText('Ada Park')).toBeInTheDocument();
     expect(await screen.findByText('Ada private pilot')).toBeInTheDocument();
     await waitFor(() => expect(nav().getByRole('link', { name: 'Work queue' })).toBeInTheDocument());
     expect(nav().getByRole('link', { name: 'Request types' })).toBeInTheDocument();
@@ -63,7 +73,9 @@ describe('Switch person', () => {
     await user.click(screen.getByRole('button', { name: 'Sam Ortiz' }));
 
     // Sam, a submitter, at the front door
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Sam Ortiz' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(within(header()).getByText('Sam Ortiz')).toBeInTheDocument();
+    expect(within(header()).queryByText('Ada Park')).toBeNull();
     expect(await screen.findByText('Sam discharge checklist')).toBeInTheDocument();
     expect(screen.queryByText('Ada private pilot')).toBeNull();
     expect(nav().getByRole('link', { name: 'Home' })).toBeInTheDocument();
@@ -72,7 +84,7 @@ describe('Switch person', () => {
     expect(sessionStorage.getItem(PERSONA_STORAGE_KEY)).toBe('sam-ortiz');
   });
 
-  it('asks the server again for the new person (the first person\'s answers are not reused), and for nothing more than it needs', async () => {
+  it("asks the server again for the new person (the first person's answers are not reused), and for nothing more than it needs", async () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByText('Ada private pilot');
@@ -88,7 +100,7 @@ describe('Switch person', () => {
     expect(ada.calls.filter((c) => c.path === '/me')).toHaveLength(meBefore);
   });
 
-  it('goes the other way too: a submitter who switches to the admin gets the staff nav and no one else\'s list', async () => {
+  it("goes the other way too: a submitter who switches to the admin gets the staff nav and no one else's list", async () => {
     const user = userEvent.setup();
     usePersonaStore.setState({ personaId: 'sam-ortiz' });
     render(<App />);
@@ -109,7 +121,8 @@ describe('Switch person', () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Sam Ortiz' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Sam Ortiz' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(within(header()).getByText('Sam Ortiz')).toBeInTheDocument();
     expect(window.location.pathname).toBe('/home');
   });
 

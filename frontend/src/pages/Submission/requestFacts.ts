@@ -18,9 +18,18 @@ function routingView(definition: unknown): RoutingDefinitionView | undefined {
 export function decidersOf(view: Pick<SubmitterView, 'answers'> & Partial<Pick<SubmitterView, 'routing'>>, definition: unknown): DomainDeciders[] {
   const def = routingView(definition);
   if (def === undefined) return [];
-  // A domain a person or the AI added counts among the "other IT domains" a count rule reads (Project Management), so the routed list the page was sent is given as decisions.
-  const added = (view.routing ?? []).filter((r) => r.routed && (r.byDecision === true || r.addedByAi === true));
-  const overrides = Object.fromEntries(added.map((r) => [r.domain, { routed: true, reason: '', ...(r.addedByAi === true ? { source: 'ai' as const } : {}) }]));
+  // The routed list the page was sent is the record of what is routed. A domain a person or the AI added counts among the "other IT domains" a count rule
+  // reads (Project Management), so it is given as a decision. A row with `routed: false` is a domain that is not routed now: its rule says no, or a person removed it.
+  // Given as "not routed" it is the same in the first case and takes the removed domain out of the count in the second, so it is never counted or named.
+  const overrides = Object.fromEntries(
+    (view.routing ?? []).flatMap((r) =>
+      r.routed
+        ? r.byDecision === true || r.addedByAi === true
+          ? [[r.domain, { routed: true, reason: '', ...(r.addedByAi === true ? { source: 'ai' as const } : {}) }]]
+          : []
+        : [[r.domain, { routed: false, reason: '' }]],
+    ),
+  );
   return decidingAnswers(def, Object.fromEntries(Object.entries(view.answers).map(([k, a]) => [k, a.value])), { overrides });
 }
 

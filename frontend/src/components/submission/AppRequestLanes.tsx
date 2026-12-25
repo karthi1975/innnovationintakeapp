@@ -11,7 +11,7 @@
  * answer. A request that was not taken forward, or was withdrawn, ends after its domains.
  * Moment 3 (a domain signs off) is the mark's own; this part adds no movement.
  */
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { ReactNode } from 'react';
 import { density, media, textStyle } from '../../theme/density.ts';
 import { border, text } from '../../theme/semantic.ts';
@@ -119,7 +119,7 @@ export function AppRequestLanes({ rows, stageId, sentOn, renderName, now = new D
             <li key={r.key} className={styles.lane}>
               <span className={styles.name}>{renderName ? renderName(r) : r.label}</span>
               <span className={styles.rail}>
-                <span className={`${styles.at} ${r.state === 'working' ? styles.working : r.state === 'signedOff' ? styles.signedOff : ''}`}>
+                <span className={mergeClasses(styles.at, r.state === 'working' && styles.working, r.state === 'signedOff' && styles.signedOff)}>
                   <AppStateMark state={r.state} />
                   <span>{laneWords(r, now)}</span>
                   {r.comment || r.withdrawn ? <span className={styles.tag}>Comment</span> : r.notes.length > 0 ? <span className={styles.tag}>Details</span> : null}
