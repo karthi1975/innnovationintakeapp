@@ -5,14 +5,14 @@
  */
 import { Spinner } from '@fluentui/react-components';
 import type { ReactNode } from 'react';
-import { isStaff, useMe } from '../../hooks/queries/useMe.ts';
+import { isStaff, meUnreadable, useMe } from '../../hooks/queries/useMe.ts';
 import { NotAvailable } from './NotAvailable.tsx';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 
 export function StaffOnly({ children }: { children: ReactNode }) {
   const me = useMe();
   if (me.isPending) return <Spinner label="Loading…" labelPosition="after" />;
-  if (me.isError) {
+  if (meUnreadable(me) || me.data === undefined) {
     return (
       <div role="alert">
         <AppMessageBar intent="error" title="We could not check who you are.">

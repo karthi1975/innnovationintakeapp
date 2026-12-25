@@ -42,4 +42,21 @@ describe('a step while the browser is offline', () => {
     await user.click(screen.getByRole('button', { name: /Send to domain review/ }));
     await waitFor(() => expect(fake.writes()).toHaveLength(1));
   });
+
+  it('with an answer still unsaved it does not wait for autosave: it says at once that nothing was sent', async () => {
+    const user = userEvent.setup();
+    const rows = fake.sampleRows().map((r) => (r.routed === null ? { ...r, routed: false } : r));
+    fake.add({ id: 'r1', stage: 'assessment', rows, noConfirmationNeeded: true, confirmation: { state: 'confirmed', reasons: [] } as never });
+    renderApp('/submissions/r1/workspace', {});
+    await screen.findByRole('heading', { level: 1, name: /INN-2026-/ });
+    act(() => onlineManager.setOnline(false));
+    fake.failAnswerSave = true;
+    await user.type(await screen.findByRole('textbox', { name: /What value does it bring/ }), 'Saves nurse time.');
+    await user.click(await screen.findByRole('button', { name: /Send to domain review/ }));
+    expect(await screen.findByText(OFFLINE, {}, { timeout: 3000 })).toBeInTheDocument();
+    act(() => onlineManager.setOnline(true));
+    fake.failAnswerSave = false;
+    await new Promise((r) => setTimeout(r, 400));
+    expect(fake.writes().some((w) => /transitions/.test(w.path))).toBe(false);
+  });
 });

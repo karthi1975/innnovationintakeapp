@@ -104,24 +104,41 @@ export class StepWords<Place = unknown> {
     return out;
   }
   private holding = new Map<string, string>();
-  private asideHeld: string[] = [];
+  private asideHeld = new Map<string, string>();
+  /** Held words that were put in the copy box, by the key of their panel: a save that ends later takes them out again. */
+  private copied = new Map<string, string>();
   /**
    * Words in the box of a panel that has not sent them (a door answer, a follow-up message, an edit), told by the panel as it draws and kept
    * (an empty text takes them out). Not shown as long as the panel is there.
    */
   hold(key: string, text: string): void {
-    if (text.trim() === '') this.holding.delete(key);
-    else this.holding.set(key, text);
+    if (text.trim() !== '') {
+      this.holding.set(key, text);
+      return;
+    }
+    this.holding.delete(key);
+    const shown = this.copied.get(key);
+    if (shown === undefined) return;
+    this.copied.delete(key);
+    this.copy =
+      (this.copy ?? '')
+        .split('\n\n')
+        .filter((part) => part !== shown)
+        .join('\n\n') || null;
+    this.tell();
   }
   /** The page is rebuilt: what the panels still held is put aside, for the new page to show to be copied. */
   setAsideHeld(): void {
-    this.asideHeld = [...this.holding.values()];
+    this.asideHeld = new Map(this.holding);
     this.holding.clear();
   }
-  takeHeld(): string[] {
-    const out = this.asideHeld;
-    this.asideHeld = [];
-    return out;
+  /** The words put aside are shown to be copied (with their panel's key, so that a late save can take them out again). */
+  showHeld(): void {
+    for (const [key, text] of this.asideHeld) {
+      this.copied.set(key, text);
+      this.addToCopy(text);
+    }
+    this.asideHeld = new Map();
   }
   /** Words that could not come back to a place are shown, once, to be copied. */
   addToCopy(text: string): void {

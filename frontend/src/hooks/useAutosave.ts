@@ -132,13 +132,19 @@ export function useAutosave(opts: AutosaveOptions) {
     const read = readCurrentRef.current;
     if (!read) return false;
     let current: Awaited<ReturnType<typeof read>>;
-    try {
-      current = await read();
-    } catch {
-      return false;
+    // A read that began before a save and arrives after it is older than this form: its answers are never applied (they would take the box back
+    // to the old text). It is read again, at most twice more; if it is still older nothing is applied and the read counts as not made.
+    for (let tries = 0; ; tries++) {
+      try {
+        current = await read();
+      } catch {
+        return false;
+      }
+      if (!current) return false;
+      if (!alive.current) return true;
+      if (current.version >= version.current) break;
+      if (tries >= 2) return false;
     }
-    if (!current) return false;
-    if (!alive.current) return true;
     const changed: Record<QuestionId, AnswerValue | undefined> = {};
     if (current.version > version.current) version.current = current.version;
     const ids = new Set([...Object.keys(current.answers), ...Object.keys(known.current), ...dirty.current.keys(), ...Object.keys(skip)]);

@@ -131,7 +131,7 @@ function StageList({ typeId, publishedVersion, mine }: { typeId: string | undefi
   };
 
   const loadingFirst = (typeId !== undefined && definition.isPending) || (stageId !== undefined && list.isPending);
-  const failed = definition.isError || list.isError;
+  const failed = (definition.isError && definition.data === undefined) || (list.isError && list.data === undefined);
   const retry = (): void => {
     if (definition.isError) void definition.refetch();
     if (list.isError) void list.refetch();
@@ -511,7 +511,7 @@ export function Queue() {
   };
 
   const loading = types.isPending || (typeId !== undefined && work.isPending);
-  const failed = types.isError || (work.isError && !missing && work.data === undefined);
+  const failed = (types.isError && types.data === undefined) || (work.isError && !missing && work.data === undefined);
   const retry = (): void => {
     if (types.isError) void types.refetch();
     if (work.isError) void work.refetch();

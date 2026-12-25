@@ -71,7 +71,7 @@ export function Sent() {
   }, [ready]);
 
   if (submission.isPending) return <Loading what="your request" />;
-  if (submission.isError) return <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} />;
+  if (submission.isError && submission.data === undefined) return <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} />;
   if (!isSubmitterView(submission.data)) return <NotSubmitterView />;
   const v = submission.data.view;
 

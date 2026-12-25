@@ -12,7 +12,7 @@ import type { CarriedItem, WorkspaceView } from '@intake/shared/api/workspace';
 import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import { decisionViewIds } from '@intake/shared/engine/workflow/index';
 import { isAnswered } from '@intake/shared/engine/answers/index';
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useUnsaved } from '../../components/layout/unsaved/index.ts';
 import { isAnswerLost, useReadAgain, type StepWords } from '../../components/reviewer/index.ts';
@@ -24,7 +24,7 @@ import { useKeptAnswers } from './useKeptAnswers.ts';
 import { NONE, sameStep, stepOffered, type OpenStep } from './openStep.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
-import { WriteBlocked } from '../../services/writeGate.ts';
+import { WriteBlocked, WriteOffline } from '../../services/writeGate.ts';
 
 export type Problem = { kind: 'changed' } | { kind: 'lost' } | { kind: 'error'; title: string; text: string };
 export type { OpenStep };
@@ -63,8 +63,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const [viewId, setViewId] = useState<string | undefined>(editable[0]);
   const readCurrent = useReadCurrentStaffAnswers(id);
   const auto = useAutosave({ submissionId: id, viewId: viewId ?? '', definition, initialAnswers: record.answers, initialVersion: submission.version, readCurrent });
-  // An answer that did not save asks before leaving the page. It is not a step.
-  useUnsaved('answer', auto.unsaved > 0 || auto.hasUnsaved(), Math.max(auto.unsaved, 1));
+  useUnsaved('answer', auto.unsaved > 0 || auto.hasUnsaved(), Math.max(auto.unsaved, 1)); // an answer that did not save asks before leaving the page; it is not a step
   const left = useSyncExternalStore(words.subscribe, words.held); // left behind: said before leaving by what they are (an open step says its own)
   const MESSAGE = 'foot:step:requestInfo';
   const message = left.includes(MESSAGE);
@@ -102,6 +101,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   };
   const settled = async (): Promise<number> => {
     if (again.doubt) throw new WriteBlocked(); // nothing is saved or sent before the page was read again; typed answers stay
+    if (!onlineManager.isOnline()) throw new WriteOffline(); // offline: refused at once, not after autosave's tries
     if (!(await auto.flush())) throw new Error('Your answers are not all saved yet. Use Try again beside the save status, then continue.');
     return auto.version();
   };

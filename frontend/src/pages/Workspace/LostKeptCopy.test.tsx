@@ -8,6 +8,7 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeAiStaffApi } from '../../test/fakeAiStaffApi.ts';
 import { FakeDoorsApi, QUESTIONS_REQUIREMENT, requirementView, withDoorView } from '../../test/fakeDoorsApi.ts';
 import { FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
+import { api } from '../../services/api.ts';
 import { loseNextWrite } from '../../test/lostWrite.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
@@ -180,5 +181,39 @@ describe('a door answer that was saved at the same moment the step was taken', (
     await waitFor(() => expect(doors!.writes().length).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 500));
     expect(screen.queryByRole('textbox', { name: 'Your words' })).toBeNull();
+  });
+
+  it('a save that ends only after the page was built again takes the words out of the box', async () => {
+    const user = userEvent.setup();
+    withDoorView(fake.definition, 'sectioned');
+    fake.definition.doorRequirements = [QUESTIONS_REQUIREMENT];
+    doors = new FakeDoorsApi([
+      requirementView({
+        requirementId: 'data.intake',
+        kind: 'questions',
+        label: 'Data intake questions',
+        viewId: 'doorv',
+        actions: { saveAnswers: { allowed: true, reasons: [] } },
+      }),
+    ]);
+    doors.install();
+    // The door's save is held on its way, and goes through when `release` is called.
+    const inner = api.defaults.adapter as (c: never) => Promise<unknown>;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    api.defaults.adapter = (async (c: { method?: string; url?: string }) => {
+      if ((c.method ?? 'get').toLowerCase() === 'patch' && /requirements|doors/.test(c.url ?? '')) await gate;
+      return inner(c as never);
+    }) as never;
+    undos.push(() => {
+      api.defaults.adapter = inner as never;
+    });
+    await open();
+    await user.click((await screen.findAllByText(/What the IT domains need/))[0]!);
+    await user.type(await screen.findByRole('textbox', { name: /Which tables are needed/ }), 'Admissions only');
+    await user.click(await screen.findByRole('button', { name: /Send to domain review/ }));
+    expect((await words()).toString()).toContain('Admissions only');
+    release();
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Your words' })).toBeNull());
   });
 });

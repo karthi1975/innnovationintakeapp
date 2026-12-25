@@ -28,7 +28,7 @@ import { AppPageTitle, AppReviewDesk, usePageTitle } from '../../components/layo
 import { AppMovingRow, AppTravelTitle, useOwnAction, useTravel } from '../../components/motion/index.ts';
 import { AppQueueBlocks, AppQueueBoard, focusAfterShow, useQueueSelection, type QueueGroup, type QueueRow } from '../../components/queue/index.ts';
 import { DOMAIN_QUEUE_PAGE_SIZE, useAssignFromQueue, useDomainQueue, useDomainWork } from '../../hooks/queries/useDomains.ts';
-import { useMe } from '../../hooks/queries/useMe.ts';
+import { meUnreadable, useMe } from '../../hooks/queries/useMe.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
 import { useCursorPages } from '../../hooks/useCursorPages.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
@@ -235,7 +235,7 @@ export function DomainQueue() {
   const loading = me.isPending || types.isPending || (domain !== undefined && typeId !== undefined && work.isPending);
   // A read that fails with nothing to show is the full error; a re-read that fails keeps the list under a notice (as the work queue does).
   const hasList = work.data !== undefined;
-  const failed = me.isError || types.isError || (work.isError && !hasList);
+  const failed = meUnreadable(me) || (types.isError && types.data === undefined) || (work.isError && !hasList);
   const needsYou = held.shown.length;
   const reasons = distinctReasons(held.shown.map((i) => i.routedReason));
   const wordsFor = (i: DomainQueueItem, at: number): string => {

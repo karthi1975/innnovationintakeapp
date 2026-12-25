@@ -5,12 +5,24 @@ import { AxiosError } from 'axios';
 import { api } from '../services/api.ts';
 
 /** GET requests whose path matches fail: a network error, or the status given (with the API's error body). Returns the undo. */
-export function failGets(path: RegExp, status?: 403 | 404): () => void {
+export function failGets(path: RegExp, status?: 401 | 403 | 404 | 503): () => void {
   const inner = api.defaults.adapter as (c: never) => Promise<unknown>;
   api.defaults.adapter = (async (c: { method?: string; url?: string }) => {
     if ((c.method ?? 'get').toLowerCase() === 'get' && path.test(c.url ?? '')) {
       if (status === undefined) throw new AxiosError('Network Error', 'ERR_NETWORK', c as never, {});
-      throw new AxiosError('x', String(status), c as never, {}, { data: { error: { code: status === 403 ? 'FORBIDDEN' : 'NOT_FOUND', message: 'no' } }, status, statusText: '', headers: {}, config: c as never });
+      throw new AxiosError(
+        'x',
+        String(status),
+        c as never,
+        {},
+        {
+          data: { error: { code: status === 403 ? 'FORBIDDEN' : status === 404 ? 'NOT_FOUND' : 'UNAVAILABLE', message: 'no' } },
+          status,
+          statusText: '',
+          headers: {},
+          config: c as never,
+        },
+      );
     }
     return inner(c as never);
   }) as never;

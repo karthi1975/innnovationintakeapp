@@ -85,7 +85,7 @@ export function IdeaStart() {
   }, [soleType]);
 
   if (types.isPending || waitingForDefinition) return <Loading what="the request types" />;
-  if (types.isError)
+  if (types.isError && types.data === undefined)
     return (
       <LoadFailed
         what="the request types"

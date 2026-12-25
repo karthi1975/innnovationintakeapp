@@ -38,7 +38,7 @@ export function useKeptAnswers({
       if (activeView?.questionIds.includes(qid)) latest.current.restore(qid, value as never, from as never, current[qid] as never);
       else words.addToCopy(`${questions.find((q) => q.id === qid)?.label ?? qid}: ${value === null ? '(you cleared this answer)' : asText(value)}`);
     }
-    for (const text of words.takeHeld()) words.addToCopy(text);
+    words.showHeld();
     return () => {
       words.setAsideHeld();
       const unsaved = latest.current.unsavedAnswers();
