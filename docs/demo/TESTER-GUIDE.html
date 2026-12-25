@@ -30,6 +30,7 @@
   tr.g { break-after: avoid; }
   ol:has(+ .see), .warn:has(+ ol) { break-after: avoid; }
   .see, .warn, li { break-inside: avoid; }
+  ol:has(+ figure), .see:has(+ figure), .warn:has(+ figure), .see:has(+ .warn + figure), table:has(+ figure) { break-after: avoid; }
   .sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #888; margin-right: 6px; vertical-align: -1px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .see, .warn, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 </style>
@@ -66,7 +67,7 @@
   <tr><th style="width:22%">On the test site</th><th>Meaning</th></tr>
   <tr><td><span class="sw" style="background:#f5f7f7"></span>Pale grey bar</td><td>The top of every page. It says TEST SITE: made-up data only. At its right end are "Switch person" and "Sign out of the test site".</td></tr>
   <tr><td><span class="sw" style="background:#e2e6e6"></span>Grey badge</td><td>Nothing has happened yet, or a plain label: "Not started", "Waiting for review", "Draft", "Needed".</td></tr>
-  <tr><td><span class="sw" style="background:#e3f4da; border-color:#3e7f22"></span>Green badge, tick or box</td><td>Done or settled: "Routed", "Signed off", "Complete", "Decided", a finished step, or "Your request was sent".</td></tr>
+  <tr><td><span class="sw" style="background:#e3f4da; border-color:#3e7f22"></span>Green badge, tick or box</td><td>Done or settled: "Signed off", "Complete", "Decided", a finished step, or "Your request was sent".</td></tr>
   <tr><td><span class="sw" style="background:#3e7f22; border-color:#3e7f22"></span>Small bars in a row</td><td>Each bar is one IT domain. A green bar has signed off.</td></tr>
   <tr><td><span class="sw" style="background:#ddebed"></span>Blue-grey badge</td><td>Where a request is now: "With IT domains", "With governance". Also "Added by AI".</td></tr>
   <tr><td><span class="sw" style="background:#eef1f2; border-style:dotted"></span>Grey box, dotted edge</td><td>"AI draft, not checked" or "Written by AI, not checked": AI wrote it and no person has confirmed it.</td></tr>
@@ -209,23 +210,29 @@
 <p class="see"><b>You should see:</b> the <b>Work queue</b>, with two groups: "Needs you" and "Waiting on others". Under "Needs you" is "Late booking predictor for clinic visits". The line below the title says "Choose who reviews it".</p>
 <figure><img width="563" src="tester-guide/10-queue.png" alt="The Work queue with the groups Needs you and Waiting on others"><figcaption>The coordinator's work queue. The line under each title says what happens next.</figcaption></figure>
 <p>Pressing the <b>title</b> opens the request. Pressing the row beside the title shows a preview on the right.</p>
+<div class="keep">
 <ol start="10">
   <li>Press the title <b>Late booking predictor for clinic visits</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> in the box <b>Routing</b>, on the right: "AI added Legal and AI after reading the request." The Legal and AI rows carry the badge "Added by AI" and quote the requester's own words. Project Management is also routed, because two other domains are.</p>
+<p class="see"><b>You should see:</b> the request on the left and your work on the right. Under <b>IT domains</b>: "AI added Legal and AI after reading the request." The Legal and AI rows say "Added by AI:" and the first words of Sam's sentence. Press those words, and the whole sentence turns yellow on the left. Project Management is in the list too, because two other domains are. Each row says "Not sent yet".</p>
 <p class="warn"><b>If the AI line is not there yet,</b> wait five seconds and reload the page.</p>
-<figure><img width="293" src="tester-guide/11-coordinator.png" alt="The Next steps and Routing boxes on the coordinator's page, showing that AI added Legal and AI"><figcaption>The right side of the coordinator's page. Example. The AI's words differ each time.</figcaption></figure>
+<figure><img width="686" src="tester-guide/11-coordinator.png" alt="The coordinator's page: the request on the left, the IT domains on the right, and the red button Send to domain review at the bottom"><figcaption>The coordinator's page. Example. The AI's words differ each time.</figcaption></figure>
+</div>
+<p><b>Details</b>, at the top right, holds similar requests, files, the history and Export to PDF. You do not need it for this guide.</p>
 <ol start="11">
-  <li>Press <b>Why</b> on the Legal row.</li>
+  <li>Press <b>Why</b> under the Legal row.</li>
 </ol>
-<p class="see"><b>You should see:</b> three parts. "The request says" is the requester's sentence, word for word. "AI's reading" is in a grey box with a dotted edge, marked "Written by AI, not checked". "Why that routes here" is the fixed reason. Each AI row has a Remove button, so a person can take it off.</p>
-<figure><img width="293" src="tester-guide/12-why.png" alt="The Why details for the Legal row showing the request's words, AI's reading and why that routes here"><figcaption>Why Legal was added. Example. The AI's words differ each time.</figcaption></figure>
+<p class="see"><b>You should see:</b> three parts. "The request says" is the requester's sentence, word for word. "AI's reading" is in a grey box with a dotted edge, marked "Written by AI, not checked". "Why that routes here" is the fixed reason. Each row has a "Remove…" button, so a person can take the domain off. Do not press it.</p>
+<figure><img width="567" src="tester-guide/12-why.png" alt="The Why details for the Legal row showing the request's words, AI's reading and why that routes here"><figcaption>Why Legal was added. Example. The AI's words differ each time.</figcaption></figure>
 <ol start="12">
-  <li>Scroll up to <b>Next steps</b>.</li>
+  <li>Find the red button <b>Send to domain review</b>, at the bottom right. Beside it: "Sends it to Legal, AI and Project Management today. You cannot undo this."</li>
 </ol>
 <p class="warn"><b>The IT domains cannot review it yet.</b> The next step sends it to them.</p>
 <ol start="13">
   <li>Press <b>Send to domain review</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Send to domain review: done." Each row now says "Waiting, today".</p>
+<ol start="14">
   <li>Press <b>Switch person</b>, at the top right.</li>
   <li>Pick <b>Lena Fox</b>, the Legal reviewer.</li>
   <li>In the <b>Legal review queue</b>, under <b>Needs you</b>, press the title <b>Late booking predictor for clinic visits</b>.</li>
@@ -462,23 +469,25 @@
 <p class="warn"><b>Check the name.</b> <span class="nb">ITR-2026-0003</span>, "Weekly staffing dashboard with an approved AI tool", shows the same words. It is not your request.</p>
 <ol start="17">
   <li>Press the title <b>Shared folder for clinic supply counts</b>.</li>
-  <li>On the right, under <b>Next steps</b>, press <b>Send to governance…</b>. This only opens the page. Nothing is sent yet.</li>
 </ol>
-<figure><img width="293" src="tester-guide/28b-d-next.png" alt="The box Next steps with Send to governance"><figcaption>"Send to governance…" is on the right, under Next steps.</figcaption></figure>
-<p class="see"><b>You should see:</b> the page headed with your reference number and "Shared folder for clinic supply counts", with "Governance" under it.</p>
+<p class="see"><b>You should see:</b> the request on the left and your work on the right. At the bottom right is the question "Which governance body decides?" The button <b>Send to governance</b> is greyed out. Beside it: "First, choose which body decides."</p>
+<ol start="18">
+  <li>Under "Which governance body decides?", choose <b>DEC</b>. The button turns red.</li>
+</ol>
+<figure><img width="567" src="tester-guide/28b-d-next.png" alt="The question Which governance body decides with DEC chosen, and the red button Send to governance"><figcaption>DEC is chosen, at the bottom right.</figcaption></figure>
+<p class="warn"><b>The request is not with governance yet.</b> The next step sends it. You cannot undo it.</p>
 <ol start="19">
-  <li>Scroll down to the panel <b>Send to governance</b>.</li>
-  <li>Choose <b>DEC</b>.</li>
-</ol>
-<p class="warn"><b>The request is not with governance yet.</b> The next step sends it.</p>
-<ol start="21">
   <li>Press the red button <b>Send to governance</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> your reference number and "was sent to governance." The panel "Record the decision" takes the place of "Send to governance".</p>
-<figure><img width="652" src="tester-guide/29-d-sent-governance.png" alt="The message that the request was sent to governance, and the panel Record the decision with DEC chosen"><figcaption>Sent to governance. DEC is already chosen below.</figcaption></figure>
+<p class="see"><b>You should see:</b> "Send to governance: done." The line under the title says "With governance". The red button at the bottom right now says <b>Record decision</b>.</p>
+<figure><img width="686" src="tester-guide/29-d-sent-governance.png" alt="The coordinator's page with the message Send to governance: done, and the red button Record decision"><figcaption>Sent to governance.</figcaption></figure>
 <h3>D5. Bea Lin records the decision</h3>
-<ol start="22">
-  <li>Stay on the same page. Scroll down to <b>Record the decision</b>.</li>
+<ol start="20">
+  <li>Press <b>Record decision</b>. This only opens the page. Nothing is recorded yet.</li>
+</ol>
+<p class="see"><b>You should see:</b> the page headed with your reference number and "Shared folder for clinic supply counts", with "Governance" under it.</p>
+<ol start="21">
+  <li>Scroll down to <b>Record the decision</b>.</li>
   <li>Check that <b>DEC</b> is chosen. If it is not, choose it.</li>
   <li>Under "What was the decision?", choose <b>Needs further investigation</b>.</li>
   <li>Check that the date is today. Leave it.</li>
@@ -487,13 +496,13 @@
 <p class="see"><b>You should see:</b> "The decision for" your reference number "was recorded. The submitter can now read it."</p>
 <figure><img width="652" src="tester-guide/30-d-recorded.png" alt="The message that the decision was recorded, and the panel The decision"><figcaption>The decision is recorded.</figcaption></figure>
 <h3>D6. Sam Ortiz reads the decision</h3>
-<ol start="27">
+<ol start="26">
   <li>Press <b>Switch person</b>, at the top right.</li>
   <li>Pick <b>Sam Ortiz</b>.</li>
   <li>On Home, open <b>Shared folder for clinic supply counts</b>. It has the badge "Decided".</li>
 </ol>
 <p class="see"><b>You should see:</b> the step line Draft, With IT domains, With governance, Decided. The section "The decision" shows DEC, "Needs further investigation" and the date.</p>
-<figure><img width="652" src="tester-guide/31-d-decision.png" alt="Sam Ortiz's request page with the step Decided and the decision Needs further investigation"><figcaption>What Sam Ortiz reads.</figcaption></figure>
+<figure><img width="507" src="tester-guide/31-d-decision.png" alt="Sam Ortiz's request page with the step Decided and the decision Needs further investigation"><figcaption>What Sam Ortiz reads.</figcaption></figure>
 <div class="keep">
 <h3>If AI adds an IT domain in Script D</h3>
 <p>AI reads each request after it is sent and may add an IT domain. Then Project Management joins too, because two other domains are involved. So at least three people must sign off, not one. The page "Your request was sent" shows a line to each of them.</p>
