@@ -963,6 +963,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "id": "domainReview",
      "label": "In domain review"
     },
+    "stageEnteredAt": "2026-01-05T09:00:44.000Z",
     "whatHappensNext": "Each IT domain that applies reviews your idea and signs off.",
     "stageStrip": [
      {
@@ -3969,6 +3970,7 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
      "id": "governance",
      "label": "With governance"
     },
+    "stageEnteredAt": "2026-01-05T09:01:20.000Z",
     "whatHappensNext": "A governance body decides. The business analyst records the decision.",
     "stageStrip": [
      {

@@ -463,9 +463,9 @@ describe('The short facts of a row on Home (S20)', () => {
 
   it('counts the questions asked, only while the requester has them', () => {
     const asked = { infoRequest: { message: 'm', askedQuestionIds: ['basics.title', 'basics.title'], followUpIds: ['fu.4'], by: person('b'), at: AT }, followUps: [{ id: 'fu.4', label: 'l', type: 'yesNo' as const, status: 'sent' as const }] };
-    expect(row(makeSub({ stage: 'moreInfo', ...asked }), [])).toEqual({ questionCount: 2 });
+    expect(row(makeSub({ stage: 'moreInfo', ...asked }), [])).toEqual({ askedBy: 'b', questionCount: 2 });
     expect(row(makeSub({ stage: 'triage', ...asked }), [])).toEqual({});
-    expect(row(makeSub({ stage: 'moreInfo', infoRequest: { ...asked.infoRequest, askedQuestionIds: [], followUpIds: [] } }), [])).toEqual({});
+    expect(row(makeSub({ stage: 'moreInfo', infoRequest: { ...asked.infoRequest, askedQuestionIds: [], followUpIds: [] } }), [])).toEqual({ askedBy: 'b' });
   });
 
   it('counts the IT domains by state, from what the request page shows, and not once the request has ended', () => {
@@ -527,5 +527,98 @@ describe('A sign-off made against other answers (S20 review, point A)', () => {
     expect(status(sub, input)).toEqual(['signedOff', false]);
     expect(status(corrected(sub), input)).toEqual(['needsReReview', false]);
     expect(status(corrected(sub))).toEqual(['signedOff', false]);
+  });
+
+  // D-41: staff typing that is not marked answered is private, so it may not show through the state of a sign-off.
+  const typed = (sub: WorkflowSubmission, q: string, value: string | boolean): WorkflowSubmission => ({ ...sub, answers: { ...sub.answers, [q]: value }, answerMeta: { ...sub.answerMeta, [q]: { pendingPublish: true } } });
+  const marked = (sub: WorkflowSubmission, q: string): WorkflowSubmission => {
+    const { [q]: _p, ...answerMeta } = sub.answerMeta ?? {};
+    void _p;
+    return { ...sub, answerMeta, visibleAnswers: { ...sub.visibleAnswers, [q]: { value: sub.answers[q]!, publishedAt: AT } } };
+  };
+  const stateOf = (sub: WorkflowSubmission): string => see(sub, [], def).domainReviews[0]!.status;
+  const shared = signed({ answers: { ...makeSub().answers, 'fact.a': true }, visibleAnswers: { 'fact.a': { value: true, publishedAt: AT } } });
+
+  it.each([
+    ['typed over a shared answer', 'fact.a', false],
+    ['never shared', 'r3.note', 'HIDE-TYPING'],
+  ] as const)('a private answer changes nothing until it is marked answered: %s', (_name, q, value) => {
+    const now = typed(shared, q, value);
+    expect(see(now, [], def)).toEqual(see(shared, [], def));
+    expect(requesterListFields(def, see(now, [], def)).progress).toEqual({ signedOff: 1, working: 0, waiting: 0, again: 0 });
+    expect(stateOf(marked(now, q))).toBe('needsReReview');
+  });
+
+  it('several private answers at once, and one that was cleared, change nothing either', () => {
+    const { 'fact.a': _gone, ...answers } = shared.answers;
+    void _gone;
+    const now = typed({ ...shared, answers, answerMeta: { 'fact.a': { pendingPublish: true } } }, 'r3.note', 'HIDE-TYPING');
+    expect(stateOf(now)).toBe('signedOff');
+  });
+
+  it('a sign-off made while an answer was private stands, and still stands once that answer is marked answered', () => {
+    const over = signed(typed(shared, 'r3.note', 'HIDE-TYPING'));
+    expect(stateOf(over)).toBe('signedOff');
+    expect(stateOf(marked(over, 'r3.note'))).toBe('signedOff');
+  });
+
+  it('known limit: a sign-off made on private typing that is then typed on asks for another look, because what it was made on is kept only as a hash', () => {
+    const over = signed(typed(shared, 'r3.note', 'HIDE-TYPING'));
+    expect(stateOf(typed(over, 'r3.note', 'HIDE-TYPING, longer'))).toBe('needsReReview');
+    expect(stateOf(typed(over, 'fact.a', false))).toBe('needsReReview');
+  });
+
+  it("a change to the requester's own answer still counts, with or without private answers beside it, also when it is an unshared correction", () => {
+    expect(stateOf(typed(corrected(shared), 'r3.note', 'HIDE-TYPING'))).toBe('needsReReview');
+    expect(stateOf(typed(shared, 'basics.title', 'A corrected title'))).toBe('needsReReview');
+    // Corrected and shared before the sign-off, corrected again without sharing after it: the requester reads the new value of their own answer.
+    const before = shared.answers['basics.title'] ?? 'A title';
+    const once = signed({ answers: { ...shared.answers, 'basics.title': before }, visibleAnswers: { 'basics.title': { value: before, publishedAt: AT } } });
+    expect(stateOf(once)).toBe('signedOff');
+    expect(stateOf(typed(once, 'basics.title', 'A corrected title'))).toBe('needsReReview');
+  });
+
+  it('a private answer of the domain itself changes nothing until it is marked answered', () => {
+    const settings = { responsible: ['reviewer', 'submitter'], openIn: ['domainReview'], blocks: { signOff: true, transitionIds: [] }, appliesWhen: 'always', submitterSees: 'statusAndContent' };
+    const doorDef = {
+      ...def,
+      questions: [...def.questions, { ...def.questions.find((x) => x.id === 'r3.note')!, id: 'sec.note', scope: 'door' }],
+      views: [...def.views, { ...def.views[0]!, id: 'secView', questionIds: ['sec.note'] }],
+      doorRequirements: [{ kind: 'questions', id: 'security.q', domain: 'security', label: 'S', purpose: 'p', status: 'active', settings, contact: null, source: 's', viewId: 'secView' }],
+    } as unknown as typeof def;
+    const input = (value: string, pending: boolean, published?: string) => ({
+      doorAnswers: { answers: { 'sec.note': value }, answerMeta: pending ? { 'sec.note': { pendingPublish: true } } : {}, visibleAnswers: published ? { 'sec.note': { value: published, publishedAt: AT } } : {}, answerRevs: {}, version: 0 },
+      progress: [], snapshots: [], taggedAttachments: [],
+    });
+    const base = signed();
+    const sub = { ...base, domainReviews: base.domainReviews.map((r) => ({ ...r, answersHash: signOffHash(doorDef, base, 'security', input('one', false, 'one')) })) };
+    const status = (reviewDoors: ReturnType<typeof input>, x: WorkflowSubmission = sub) => {
+      const r = projectForSubmitter(doorDef, owner, { submission: x, history: [], attachments: [], reviewDoors });
+      return r.ok ? r.view.domainReviews[0]!.status : r;
+    };
+    expect(status(input('HIDE-TWO', true, 'one'))).toBe('signedOff');
+    expect(status(input('HIDE-TWO', true, 'one'), typed(sub, 'r3.note', 'HIDE-TYPING'))).toBe('signedOff');
+    expect(status(input('two', false, 'two'))).toBe('needsReReview');
+  });
+
+  it.each(['decided', 'disqualified', 'withdrawn'])('a request that has ended (%s) keeps the sign-offs as stored', (stage) => {
+    const now = corrected(signed({ stage }));
+    expect(see(now, [], def).domainReviews[0]).toMatchObject({ status: 'signedOff', reviewer: 'SHOW-REVIEWER', comment: 'SHOW-COMMENT' });
+    const again = { ...now, domainReviews: now.domainReviews.map((r) => ({ ...r, status: 'needsReReview' as const })) };
+    expect(stateOf(again)).toBe('needsReReview');
+  });
+});
+
+describe('Since when the request is in its stage, and who asked', () => {
+  it('the page carries the date the stage was entered', () => {
+    expect(see(inGov(), [toGov()]).stageEnteredAt).toBe(GOV_AT);
+  });
+
+  it('a row names who asked only while more is asked, also when only a message was sent', () => {
+    const infoRequest = { message: 'm', askedQuestionIds: [], followUpIds: [], by: person('Bea Lin'), at: AT };
+    const row = (stage: string, asked = true) => requesterListFields(def, see(makeSub({ stage, ...(asked ? { infoRequest } : {}) }), [], def));
+    expect(row('moreInfo')).toEqual({ askedBy: 'Bea Lin' });
+    expect(row('moreInfo', false)).toEqual({});
+    for (const stage of def.workflow.stages.map((s) => s.id).filter((s) => s !== 'moreInfo')) expect(row(stage), stage).not.toHaveProperty('askedBy');
   });
 });

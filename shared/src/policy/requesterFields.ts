@@ -3,7 +3,7 @@
 // made, so the list can never hold more than the request page does. Everything is copied field by field.
 import type { SubmissionListItem } from '../api/submissions.ts';
 import { GOVERNANCE_BODY_QUESTION_ID, GOVERNANCE_DECISION_QUESTION_ID } from '../api/review.ts';
-import type { AnswerValue, Definition, Stage } from '../definitions/types.ts';
+import type { AnswerValue, Definition, QuestionId, Stage } from '../definitions/types.ts';
 import type { DoorsInput } from '../engine/doors/types.ts';
 import { domainStates, signOffIsCurrent, type DomainStateName } from '../engine/progress/domainStates.ts';
 import { signOffHash } from '../engine/workflow/signoff.ts';
@@ -31,9 +31,31 @@ export const isDecidedStage = (def: Flow, stageId: string): boolean => decisionT
 /** Whether a request in this stage waits on the person who sent it: a draft, or one that was asked for more. */
 export const waitsOnOwner = (stage: Pick<Stage, 'kind' | 'owner'> | undefined): boolean => stage !== undefined && stage.kind !== 'terminal' && stage.owner === 'submitter';
 
+/** The questions the requester answers, whoever saved them last: their stored value is always the requester's to read. */
+export function ownQuestionIds(def: Pick<Definition, 'workflow' | 'views'>): Set<QuestionId> {
+  const views = new Set(def.workflow.stages.flatMap((s) => s.editable.filter((e) => e.roles.includes('submitter')).map((e) => e.viewId)));
+  return new Set(def.views.filter((v) => views.has(v.id)).flatMap((v) => v.questionIds));
+}
+
+type Layered = Pick<WorkflowSubmission, 'answers' | 'visibleAnswers' | 'answerMeta'>;
+
+/** The answers with each private one (saved by staff, not marked answered: D-41) as it was last shared, or gone if it never was. */
+function lastShared(from: Layered, own: ReadonlySet<QuestionId>): Record<QuestionId, AnswerValue> | undefined {
+  const pending = Object.entries(from.answerMeta ?? {}).filter(([q, m]) => m.pendingPublish === true && !own.has(q));
+  if (pending.length === 0) return undefined;
+  const answers = { ...from.answers };
+  for (const [q] of pending) {
+    const shared = from.visibleAnswers[q]?.value;
+    if (shared === undefined || shared === null) delete answers[q];
+    else answers[q] = shared;
+  }
+  return answers;
+}
+
 /**
- * A review's status as staff read it: a sign-off made against other answers needs another look (the same check as their progress bars).
- * Only the status is told, never what changed or who changed it. A decided request keeps its sign-offs as they were at the decision.
+ * A review's status for the requester: a sign-off made against other answers needs another look (the check behind the staff's progress
+ * bars), but a private answer alone never makes it so. It stands when it matches the answers as they are, or as last shared.
+ * Only the status is told, never what changed or who changed it. A request that has ended keeps the stored status: nobody will look again.
  * A type with domain questions is judged only with those answers at hand; without them the stored status is left, never guessed.
  */
 export function reviewStatusNow(
@@ -42,9 +64,15 @@ export function reviewStatusNow(
   review: DomainReviewState,
   doors: DoorsInput | undefined,
 ): DomainReviewState['status'] {
-  if (review.status !== 'signedOff' || isDecidedStage(def, sub.stage)) return review.status;
+  if (review.status !== 'signedOff' || def.workflow.stages.find((s) => s.id === sub.stage)?.kind === 'terminal') return review.status;
   if (doors === undefined && (def.doorRequirements ?? []).length > 0) return review.status;
-  return signOffIsCurrent(review.answersHash, signOffHash(def, sub, review.domain, doors)) ? 'signedOff' : 'needsReReview';
+  const stands = (s: WorkflowSubmission, d: DoorsInput | undefined): boolean => signOffIsCurrent(review.answersHash, signOffHash(def, s, review.domain, d));
+  if (stands(sub, doors)) return 'signedOff';
+  const answers = lastShared(sub, ownQuestionIds(def));
+  const doorAnswers = doors && lastShared(doors.doorAnswers, new Set());
+  if (answers === undefined && doorAnswers === undefined) return 'needsReReview';
+  const sharedDoors = doors && doorAnswers ? { ...doors, doorAnswers: { ...doors.doorAnswers, answers: doorAnswers } } : doors;
+  return stands(answers ? { ...sub, answers } : sub, sharedDoors) ? 'signedOff' : 'needsReReview';
 }
 
 /** The newest move into the stage the request is in now. */
@@ -78,7 +106,7 @@ export function governanceBodyOf(def: WorkflowEngineDef, sub: WorkflowSubmission
   return def.questions.find((q) => q.id === GOVERNANCE_BODY_QUESTION_ID)?.options?.find((o) => o.id === id)?.label;
 }
 
-export type RequesterListFields = Pick<SubmissionListItem, 'progress' | 'questionCount' | 'decision' | 'governanceBody'>;
+export type RequesterListFields = Pick<SubmissionListItem, 'progress' | 'questionCount' | 'askedBy' | 'decision' | 'governanceBody'>;
 
 /** The recorded decision in three fields, each in words. Undefined unless all three are there. */
 function decisionOf(view: Pick<SubmitterView, 'decision'>): RequesterListFields['decision'] {
@@ -113,11 +141,13 @@ export function requesterListFields(def: Flow, view: SubmitterView): RequesterLi
   const stage = def.workflow.stages.find((s) => s.id === view.stage.id);
   const open = stage?.kind === 'active';
   const progress = open ? progressOf(view) : undefined;
-  const asked = open && waitsOnOwner(stage) && view.infoRequest ? new Set(view.infoRequest.askedQuestionIds).size + view.infoRequest.followUps.length : 0;
+  const request = open && waitsOnOwner(stage) ? view.infoRequest : undefined;
+  const asked = request ? new Set(request.askedQuestionIds).size + request.followUps.length : 0;
   const decision = decisionOf(view);
   return {
     ...(progress !== undefined ? { progress } : {}),
     ...(asked > 0 ? { questionCount: asked } : {}),
+    ...(request !== undefined ? { askedBy: request.askedBy } : {}),
     ...(decision !== undefined ? { decision } : {}),
     ...(view.governanceBody !== undefined ? { governanceBody: view.governanceBody } : {}),
   };

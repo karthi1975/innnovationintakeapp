@@ -16,8 +16,8 @@ import { listMine } from '../../src/usecases/submissions/index.ts';
 import { newId } from '../helpers/aggregates.ts';
 import { apiFor, type CallOptions } from '../helpers/api.ts';
 import { buildTestDeps } from '../helpers/deps.ts';
-import { inReview, makeReviewWorld, signOff } from '../review/world.ts';
-import { ok, SpyTable } from '../workspace/world.ts';
+import { inReview, makeReviewWorld, signAll, signOff } from '../review/world.ts';
+import { ok, SpyTable, submitRequest, transition, versionOf } from '../workspace/world.ts';
 
 const people: Record<string, AuthContext> = Object.fromEntries(PERSONAS.map((p) => [p.id, { ...p.auth, roles: [...p.auth.roles] }]));
 const BEA = 'bea-lin';
@@ -316,7 +316,8 @@ describe('nothing meant for staff reaches the requester, on every route', () => 
         followUps: [{ id: 'fu.hide', label: 'HIDE-FOLLOW-UP', type: 'longText', status: 'approved' }],
       },
     }));
-    expect((await w.row(id, 'jamie-doe')).questionCount).toBe(1);
+    expect(await w.row(id, 'jamie-doe')).toMatchObject({ questionCount: 1, askedBy: 'Bea Lin' });
+    expect((await w.view(id, 'jamie-doe')).infoRequest.askedBy).toBe('Bea Lin');
     const saved = ok(
       await w.call('submissions.saveAnswers', 'jamie-doe', {
         params: { id },
@@ -325,7 +326,8 @@ describe('nothing meant for staff reaches the requester, on every route', () => 
     );
     const sent = await w.step(id, 'jamie-doe', 'respondInfo');
     expect(JSON.stringify([saved.body, sent.body])).not.toContain('HIDE-');
-    expect(await w.row(id, 'jamie-doe')).not.toHaveProperty('questionCount');
+    // After the reply the page still shows who asked, with the reply; the row says nothing of it.
+    for (const k of ['questionCount', 'askedBy']) expect(await w.row(id, 'jamie-doe'), k).not.toHaveProperty(k);
   });
 });
 
@@ -482,6 +484,117 @@ describe('a sign-off made against other answers', () => {
     expect(v.domainReviews.find((r: { domain: string }) => r.domain === 'security').status).toBe('needsReReview');
     expect(v).not.toHaveProperty('doors');
     expect(w.spy.queries.filter((q) => JSON.stringify(q.sk ?? '').includes('DOOR')).length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('staff typing that is not marked answered (D-41)', () => {
+  it('changes nothing the requester reads after the sign-offs; staff see it at once; marked answered, it counts', async () => {
+    const w = await makeReviewWorld();
+    const id = await inReview(w);
+    const domains = await signAll(w, id);
+    ok(await transition(w, id, 'bea', 'backToAssessment', { reason: 'One more look.' }));
+    const read = async () => {
+      const { updatedAt: _u, ...row } = (ok(await w.call('submissions.listMine', 'sam')).body.items as SubmissionListItem[]).find((i) => i.id === id)!;
+      void _u;
+      return { row, view: ok(await w.call('submissions.get', 'sam', { params: { id } })).body.view };
+    };
+    const staff = async () => (ok(await w.call('workspace.view', 'bea', { params: { id } })).body.domains as { state: string }[]).filter((d) => d.state === 'again').length;
+    const before = await read();
+    expect(before.row.progress).toEqual({ signedOff: domains.length, working: 0, waiting: 0, again: 0 });
+    const free = w.def.views.find((v) => v.id === 'round3')!.questionIds.find((q) => w.def.questions.find((x) => x.id === q)?.type === 'longText')!;
+    const save = async (body: object) =>
+      ok(await w.call('submissions.saveAnswers', 'bea', { params: { id }, body: { viewId: 'round3', expectedVersion: await versionOf(w, id), ...body } }));
+
+    await save({ answers: { [free]: 'HIDE-TYPING' } });
+    expect(await staff()).toBe(domains.length);
+    expect(await read()).toEqual(before);
+    await save({ answers: { [free]: 'HIDE-TYPING, longer' } });
+    expect(await read()).toEqual(before);
+
+    await save({ answers: { [free]: 'HIDE-TYPING, longer' }, commit: true });
+    expect((await read()).row.progress).toEqual({ signedOff: 0, working: 0, waiting: 0, again: domains.length });
+  });
+
+  it('a request that is not taken forward keeps its sign-offs, whatever changed before', async () => {
+    const w = await makeReviewWorld();
+    const id = await inReview(w);
+    await signAll(w, id);
+    const reviews = async () => ok(await w.call('submissions.get', 'sam', { params: { id } })).body.view.domainReviews;
+    const signed = await reviews();
+    expect(signed.every((r: { status: string; comment?: string }) => r.status === 'signedOff' && r.comment)).toBe(true);
+    ok(await transition(w, id, 'bea', 'backToAssessment', { reason: 'One more look.' }));
+    const free = w.def.views.find((v) => v.id === 'round3')!.questionIds.find((q) => w.def.questions.find((x) => x.id === q)?.type === 'longText')!;
+    ok(
+      await w.call('submissions.saveAnswers', 'bea', {
+        params: { id },
+        body: { viewId: 'round3', answers: { [free]: 'Changed and shared.' }, commit: true, expectedVersion: await versionOf(w, id) },
+      }),
+    );
+    expect((await reviews()).every((r: { status: string }) => r.status === 'needsReReview')).toBe(true);
+    ok(await transition(w, id, 'bea', 'disqualify', { reason: 'Already done elsewhere.' }));
+    expect(await reviews()).toEqual(signed);
+    const row = (ok(await w.call('submissions.listMine', 'sam')).body.items as SubmissionListItem[]).find((i) => i.id === id)!;
+    for (const k of ['progress', 'askedBy']) expect(row, k).not.toHaveProperty(k);
+  });
+});
+
+describe('since when a request is in its stage, and who asked', () => {
+  it('the page and the list say the same in every stage; the asker is named only while more is asked', async () => {
+    const w = await makeWorld();
+    const who = 'jamie-doe';
+    const seen: string[] = [];
+    const same = async (id: string): Promise<string> => {
+      const [row, view, stored] = [await w.row(id, who), await w.view(id, who), await w.load(id)];
+      expect(view.stage.id).toBe(row.stage.id);
+      expect([view.stageEnteredAt, row.stageEnteredAt], row.stage.id).toEqual([stored.stageEnteredAt, stored.stageEnteredAt]);
+      if (row.stage.id === 'moreInfo') expect(row.askedBy).toBe(view.infoRequest.askedBy);
+      else expect(row, row.stage.id).not.toHaveProperty('askedBy');
+      seen.push(row.stage.id);
+      return view.stageEnteredAt;
+    };
+    const draft = async () => ok(await w.call('submissions.create', who, { body: { typeId: 'itRequest' } }), 201).body.view?.id as string;
+    const gone = await draft();
+    await same(gone);
+    await w.step(gone, who, 'withdraw');
+    await same(gone);
+
+    const asked = await w.idOf('E6');
+    await same(asked);
+    await w.step(asked, BEA, 'requestInfo', { reason: 'Which unit?', askedQuestionIds: ['basics.title'] });
+    await same(asked);
+    const refused = await w.idOf('E3');
+    await w.change(refused, (a) => ({ ...a, stage: 'triage' }));
+    await w.step(refused, BEA, 'disqualify', { reason: 'Not needed.' });
+    await same(refused);
+
+    const id = await w.idOf('E4');
+    await same(id);
+    await w.step(id, BEA, 'toGovernance', { governanceBodyId: 'dec' });
+    await same(id);
+    await w.decide(id);
+    await same(id);
+    const stages = (await w.rt.deps.definitions.getPublished('itRequest'))!.workflow.stages.map((s) => s.id);
+    expect([...new Set(seen)].sort()).toEqual([...stages].sort());
+  });
+
+  it('after an undo both go back to the date before the undone step, and nobody is said to have asked', async () => {
+    const w = await makeReviewWorld();
+    const { id } = await submitRequest(w);
+    const read = async () => {
+      const row = (ok(await w.call('submissions.listMine', 'sam')).body.items as SubmissionListItem[]).find((i) => i.id === id)!;
+      const view = ok(await w.call('submissions.get', 'sam', { params: { id } })).body.view;
+      expect(view.stageEnteredAt).toBe(row.stageEnteredAt);
+      expect(row.askedBy).toBe(view.infoRequest?.askedBy);
+      return { at: row.stageEnteredAt, by: row.askedBy };
+    };
+    const first = await read();
+    expect(first.by).toBeUndefined();
+    ok(await transition(w, id, 'bea', 'requestInfo', { reason: 'Which unit?' }));
+    const asked = await read();
+    expect(asked.at > first.at).toBe(true);
+    expect(asked.by).toBe('Bea Lin');
+    ok(await w.call('workspace.undo', 'bea', { params: { id }, body: { reason: 'Too early.', expectedVersion: await versionOf(w, id) } }));
+    expect(await read()).toEqual(first);
   });
 });
 

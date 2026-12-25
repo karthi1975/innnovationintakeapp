@@ -11,7 +11,7 @@ import { decisionViewIds } from '../engine/workflow/state.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
 import { CONFIRMED_BEFORE_CHANGE } from '../api/ai.ts';
 import { REMOVED_FOR_OWNER, STATUS_LABEL } from '../api/attachments.ts';
-import { decisionIsRecorded, governanceBodyOf, reviewStatusNow } from './requesterFields.ts';
+import { decisionIsRecorded, governanceBodyOf, ownQuestionIds, reviewStatusNow } from './requesterFields.ts';
 import { reviewerLabel } from './roleLabel.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
 
@@ -125,6 +125,8 @@ export interface SubmitterView {
   title: string;
   typeId: string;
   stage: { id: string; label: string };
+  /** When the request entered this stage: the same date as in the list, so both give the same age. The server always sends it. */
+  stageEnteredAt?: IsoTimestamp;
   whatHappensNext: string;
   stageStrip: { id: string; label: string; state: 'done' | 'current' | 'upcoming' }[];
   owner: { name: string };
@@ -211,8 +213,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
   const label = (d: DomainId): string => def.domains.find((x) => x.id === d)?.label ?? d;
 
   // Answers: the submitter's own are always visible; the staff's only once committed (D-41).
-  const submitterViews = new Set(stages.flatMap((s) => s.editable.filter((e) => e.roles.includes('submitter')).map((e) => e.viewId)));
-  const submitterQuestions = new Set(def.views.filter((v) => submitterViews.has(v.id)).flatMap((v) => v.questionIds));
+  const submitterQuestions = ownQuestionIds(def);
   const merged: Record<QuestionId, AnswerValue> = {};
   for (const q of def.questions) {
     const v = submitterQuestions.has(q.id) ? sub.answers[q.id] : sub.visibleAnswers[q.id]?.value;
@@ -288,7 +289,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
 
   // A review of a domain that is no longer routed is not listed: the requester reads the same IT domains as the routing list.
   // A review the decision closed stays: its domain is still routed, and its sign-off and comment are the requester's to read (D-10).
-  // A sign-off made against other answers reads as it does for staff, and what belongs to a standing sign-off is then not sent.
+  // A sign-off made against other answers reads as needing another look (`reviewStatusNow`), and what belongs to a standing sign-off is then not sent.
   const domainReviews: SubmitterView['domainReviews'] = sub.domainReviews.filter((r) => !isRemovedReview(sub, r)).map((r) => {
     const status = reviewStatusNow(def, sub, r, input.doors ?? input.reviewDoors);
     return {
@@ -351,6 +352,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     title: sub.title,
     typeId: sub.typeId,
     stage: { id: sub.stage, label: current?.label ?? sub.stage },
+    stageEnteredAt: sub.stageEnteredAt,
     whatHappensNext: current?.whatHappensNext ?? '',
     stageStrip,
     owner: { name: sub.submitter.name },

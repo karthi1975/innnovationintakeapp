@@ -44,6 +44,8 @@ export interface SubmissionListItem {
   progress?: { signedOff: number; working: number; waiting: number; again: number };
   /** How many questions were asked, while more information is asked. Absent when only a message was sent. */
   questionCount?: number;
+  /** Who asked, while more information is asked: the name the request page shows (`infoRequest.askedBy`). Also when only a message was sent. */
+  askedBy?: string;
   /** Only once recorded, and never after a reopen. `outcome` and `body` are labels, `on` is the date (YYYY-MM-DD) in the decision form. */
   decision?: { outcome: string; body: string; on: string };
   /** The label of the governance body that has the request, only while it is in governance (D-100). */
