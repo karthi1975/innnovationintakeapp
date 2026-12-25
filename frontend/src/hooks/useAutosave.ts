@@ -35,6 +35,12 @@ export interface AutosaveOptions {
   definition: Pick<Definition, 'questions'>;
   initialAnswers: AnswerMap;
   initialVersion: number;
+  /**
+   * The form (viewId) a question belongs to, when the page saves more than one form (the reply page: the question asked again in `round1`,
+   * the reply and follow-ups in `infoResponse`). Returns undefined for a question of `viewId`. Each save names one form; saves go one after
+   * another, each with the version the last one returned. Without it every question is saved under `viewId`.
+   */
+  viewIdOf?: (id: QuestionId) => string | undefined;
   /** Quiet time before a typed change is sent. */
   debounceMs?: number;
   /** One entry per automatic retry; its length is the "of N" in the status. */
@@ -69,6 +75,8 @@ export function useAutosave(opts: AutosaveOptions) {
   const maxWaitMs = opts.maxWaitMs ?? timing.maxWaitMs ?? DEFAULT_MAX_WAIT_MS;
   const readCurrentRef = useRef(readCurrent);
   readCurrentRef.current = readCurrent;
+  const viewIdOfRef = useRef(opts.viewIdOf);
+  viewIdOfRef.current = opts.viewIdOf;
   const mutation = useSaveAnswers(submissionId);
   const save = mutation.mutateAsync;
 
@@ -122,6 +130,20 @@ export function useAutosave(opts: AutosaveOptions) {
     return out;
   }, [questions]);
 
+  const formOf = useCallback((id: QuestionId): string => viewIdOfRef.current?.(id) ?? viewId, [viewId]);
+
+  /** The form to save next: the first one with something to send that has not failed in this round. */
+  const nextForm = useCallback(
+    (skip: ReadonlySet<string>): string | undefined => {
+      for (const id of Object.keys(sendable())) {
+        const f = formOf(id);
+        if (!skip.has(f)) return f;
+      }
+      return undefined;
+    },
+    [sendable, formOf],
+  );
+
   const refreshCount = (): void => setUnsaved(dirty.current.size);
 
   /**
@@ -172,112 +194,118 @@ export function useAutosave(opts: AutosaveOptions) {
     return true;
   }, []);
 
-  const once = useCallback(async function once(): Promise<Outcome> {
-    // The form is gone: no save starts, whatever was waiting.
-    if (!alive.current) return 'nothing';
-    const batch = sendable();
-    const known0 = blind.current;
-    if (known0) {
-      const unknown = Object.keys(batch).filter((id) => !known0.has(id));
-      if (unknown.length > 0 && !(await refreshFromServer({}))) {
-        // Their current answers cannot be read: these questions are kept here, unsaved, and tried again; nothing is overwritten.
-        for (const id of unknown) delete batch[id];
-        if (alive.current) setProblem('Someone else saved changes and we could not check them yet. Some of your words are kept here and not saved yet. Trying again.');
-        if (Object.keys(batch).length === 0) return 'retry';
-      } else if (unknown.length > 0) {
-        // Read now: the batch is rebuilt against what was just read.
-        return once();
-      }
-    }
-    const unseen: Record<QuestionId, FormConflict> = {};
-    for (const id of Object.keys(batch)) {
-      if (!stale.current.has(id)) continue;
-      const theirs = stale.current.get(id);
-      stale.current.delete(id);
-      const mine = dirty.current.get(id);
-      if (sameValue(theirs, known.current[id]) || sameValue(theirs, mine === null || mine === undefined ? undefined : mine)) continue;
-      unseen[id] = { theirs, mine: mine === null || mine === undefined ? undefined : mine };
-      delete batch[id];
-    }
-    if (Object.keys(unseen).length > 0) {
-      conflictsRef.current = { ...conflictsRef.current, ...unseen };
-      if (alive.current) setConflicts(conflictsRef.current);
-      return 'conflict';
-    }
-    if (Object.keys(batch).length === 0) return 'nothing';
-    for (const [id, value] of Object.entries(batch)) sent.current.set(id, [...(sent.current.get(id) ?? []), value]);
-    try {
-      const res = await save({ viewId, answers: batch, expectedVersion: version.current });
-      version.current = res.version;
-      for (const [id, value] of Object.entries(batch)) {
-        sent.current.delete(id);
-        known.current[id] = value === null ? undefined : value;
-        const now = dirty.current.get(id);
-        if (now !== undefined && sameValue(now === null ? undefined : now, value === null ? undefined : value)) dirty.current.delete(id);
-      }
-      if (alive.current) {
-        refreshCount();
-        setFieldErrors({});
-        setProblem(null);
-      }
-      return 'saved';
-    } catch (error) {
-      const f = toApiFailure(error);
-      if (f.code === 'CONFLICT' && f.error?.currentVersion !== undefined) {
-        version.current = f.error.currentVersion;
-        const real: Record<QuestionId, FormConflict> = {};
-        for (const [id, theirsRaw] of Object.entries(f.error.currentAnswers ?? {})) {
-          const theirs = (theirsRaw ?? undefined) as AnswerValue | undefined;
-          const mine = dirty.current.get(id);
-          if (mine === undefined) continue;
-          // Their value only matters if it is not what this page already knew.
-          if (sameValue(theirs, known.current[id])) continue;
-          // A reply that never arrived: the server holds what this page sent, which is not someone else's change.
-          if ((sent.current.get(id) ?? []).some((v) => sameValue(theirs, v === null ? undefined : v))) {
-            known.current[id] = theirs;
-            sent.current.delete(id);
-            if (sameValue(theirs, mine === null ? undefined : mine)) dirty.current.delete(id);
-            continue;
-          }
-          if (sameValue(theirs, mine === null ? undefined : mine)) {
-            known.current[id] = theirs;
-            dirty.current.delete(id);
-            continue;
-          }
-          real[id] = { theirs, mine: mine === null ? undefined : mine };
+  const once = useCallback(
+    async function once(form: string): Promise<Outcome> {
+      // The form is gone: no save starts, whatever was waiting.
+      if (!alive.current) return 'nothing';
+      // One save carries the questions of one form; the others follow, each with the version this one returns.
+      const batch = Object.fromEntries(Object.entries(sendable()).filter(([id]) => formOf(id) === form));
+      const known0 = blind.current;
+      if (known0) {
+        const unknown = Object.keys(batch).filter((id) => !known0.has(id));
+        if (unknown.length > 0 && !(await refreshFromServer({}))) {
+          // Their current answers cannot be read: these questions are kept here, unsaved, and tried again; nothing is overwritten.
+          for (const id of unknown) delete batch[id];
+          if (alive.current) setProblem('Someone else saved changes and we could not check them yet. Some of your words are kept here and not saved yet. Trying again.');
+          if (Object.keys(batch).length === 0) return 'retry';
+        } else if (unknown.length > 0) {
+          // Read now: the batch is rebuilt against what was just read.
+          return once(form);
         }
-        refreshCount();
-        const read = await refreshFromServer(real);
-        if (Object.keys(real).length > 0) {
-          conflictsRef.current = real;
-          if (alive.current) setConflicts(real);
-          return 'conflict';
+      }
+      const unseen: Record<QuestionId, FormConflict> = {};
+      for (const id of Object.keys(batch)) {
+        if (!stale.current.has(id)) continue;
+        const theirs = stale.current.get(id);
+        stale.current.delete(id);
+        const mine = dirty.current.get(id);
+        if (sameValue(theirs, known.current[id]) || sameValue(theirs, mine === null || mine === undefined ? undefined : mine)) continue;
+        unseen[id] = { theirs, mine: mine === null || mine === undefined ? undefined : mine };
+        delete batch[id];
+      }
+      if (Object.keys(unseen).length > 0) {
+        conflictsRef.current = { ...conflictsRef.current, ...unseen };
+        if (alive.current) setConflicts(conflictsRef.current);
+        return 'conflict';
+      }
+      if (Object.keys(batch).length === 0) return 'nothing';
+      for (const [id, value] of Object.entries(batch)) sent.current.set(id, [...(sent.current.get(id) ?? []), value]);
+      try {
+        const res = await save({ viewId: form, answers: batch, expectedVersion: version.current });
+        version.current = res.version;
+        for (const [id, value] of Object.entries(batch)) {
+          sent.current.delete(id);
+          known.current[id] = value === null ? undefined : value;
+          const now = dirty.current.get(id);
+          if (now !== undefined && sameValue(now === null ? undefined : now, value === null ? undefined : value)) dirty.current.delete(id);
         }
-        // The newer answers could not be read: only the questions of this save are known to match (the refusal named every
-        // difference among them). Any other question stays unsaved until a read works, so a colleague's answer is never replaced unseen.
-        if (!read) blind.current = new Set(Object.keys(batch));
-        return 'adopted';
+        if (alive.current) {
+          refreshCount();
+          setFieldErrors({});
+          setProblem(null);
+        }
+        return 'saved';
+      } catch (error) {
+        const f = toApiFailure(error);
+        if (f.code === 'CONFLICT' && f.error?.currentVersion !== undefined) {
+          version.current = f.error.currentVersion;
+          const real: Record<QuestionId, FormConflict> = {};
+          for (const [id, theirsRaw] of Object.entries(f.error.currentAnswers ?? {})) {
+            const theirs = (theirsRaw ?? undefined) as AnswerValue | undefined;
+            const mine = dirty.current.get(id);
+            if (mine === undefined) continue;
+            // Their value only matters if it is not what this page already knew.
+            if (sameValue(theirs, known.current[id])) continue;
+            // A reply that never arrived: the server holds what this page sent, which is not someone else's change.
+            if ((sent.current.get(id) ?? []).some((v) => sameValue(theirs, v === null ? undefined : v))) {
+              known.current[id] = theirs;
+              sent.current.delete(id);
+              if (sameValue(theirs, mine === null ? undefined : mine)) dirty.current.delete(id);
+              continue;
+            }
+            if (sameValue(theirs, mine === null ? undefined : mine)) {
+              known.current[id] = theirs;
+              dirty.current.delete(id);
+              continue;
+            }
+            real[id] = { theirs, mine: mine === null ? undefined : mine };
+          }
+          refreshCount();
+          const read = await refreshFromServer(real);
+          if (Object.keys(real).length > 0) {
+            conflictsRef.current = real;
+            if (alive.current) setConflicts(real);
+            return 'conflict';
+          }
+          // The newer answers could not be read: only the questions of this save are known to match (the refusal named every
+          // difference among them). Any other question stays unsaved until a read works, so a colleague's answer is never replaced unseen.
+          if (!read) blind.current = new Set(Object.keys(batch));
+          return 'adopted';
+        }
+        // The session ended (401): the answer stays here and the save is tried again, here and when the person signs in again.
+        if (f.status === 401) {
+          if (alive.current) setProblem('You were signed out.');
+          return 'retry';
+        }
+        if (f.retryable) return 'retry';
+        if (f.code === 'VALIDATION' && f.error?.fieldErrors) {
+          const next: Record<QuestionId, string> = {};
+          for (const [id, msgs] of Object.entries(f.error.fieldErrors)) next[id] = msgs[0] ?? 'This answer needs fixing.';
+          if (alive.current) setFieldErrors(next);
+        }
+        if (alive.current) setProblem(f.message);
+        return 'fatal';
       }
-      // The session ended (401): the answer stays here and the save is tried again, here and when the person signs in again.
-      if (f.status === 401) {
-        if (alive.current) setProblem('You were signed out.');
-        return 'retry';
-      }
-      if (f.retryable) return 'retry';
-      if (f.code === 'VALIDATION' && f.error?.fieldErrors) {
-        const next: Record<QuestionId, string> = {};
-        for (const [id, msgs] of Object.entries(f.error.fieldErrors)) next[id] = msgs[0] ?? 'This answer needs fixing.';
-        if (alive.current) setFieldErrors(next);
-      }
-      if (alive.current) setProblem(f.message);
-      return 'fatal';
-    }
-  }, [save, sendable, viewId, refreshFromServer]);
+    },
+    [save, sendable, formOf, refreshFromServer],
+  );
 
   const drain = useCallback((): Promise<boolean> => {
     if (running.current) return running.current;
     const p = (async (): Promise<boolean> => {
       let failures = 0;
+      /** Forms whose save failed for good in this run (until `retry()`): the others still go. A form whose reply may have been lost is tried again first, since the version is not known until then. */
+      const refused = new Set<string>();
       for (;;) {
         while (holds.current > 0) await new Promise<void>((resolve) => waiters.current.push(resolve));
         if (!alive.current) return false;
@@ -286,8 +314,13 @@ export function useAutosave(opts: AutosaveOptions) {
           if (alive.current) setStatus((s) => (s.kind === 'idle' ? s : { kind: 'saved', at: s.kind === 'saved' ? s.at : clock() }));
           return true;
         }
+        const form = nextForm(refused);
+        if (form === undefined) {
+          if (alive.current) setStatus({ kind: 'failed' });
+          return false;
+        }
         if (alive.current) setStatus({ kind: 'saving' });
-        const r = await once();
+        const r = await once(form);
         if (r === 'saved' || r === 'adopted') {
           failures = 0;
           if (r === 'saved' && alive.current) setStatus({ kind: 'saved', at: clock() });
@@ -299,13 +332,14 @@ export function useAutosave(opts: AutosaveOptions) {
           return false;
         }
         if (r === 'fatal') {
-          if (alive.current) setStatus({ kind: 'failed' });
-          return false;
+          refused.add(form);
+          continue;
         }
         failures += 1;
         if (failures > retryDelaysMs.length) {
-          if (alive.current) setStatus({ kind: 'failed' });
-          return false;
+          refused.add(form);
+          failures = 0;
+          continue;
         }
         if (alive.current) setStatus({ kind: 'retrying', attempt: failures, of: retryDelaysMs.length });
         await new Promise<void>((resolve) => {
@@ -323,7 +357,7 @@ export function useAutosave(opts: AutosaveOptions) {
     });
     running.current = p;
     return p;
-  }, [once, retryDelaysMs, sendable]);
+  }, [once, retryDelaysMs, sendable, nextForm]);
 
   const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current);
@@ -483,6 +517,28 @@ export function useAutosave(opts: AutosaveOptions) {
 
   // When the form goes away nothing new is sent: a save already in flight may finish, but no retry, queued batch or follow-up
   // save starts (`alive` is false). Leaving with unsaved words is the leave dialog's decision, and "Leave" means they are given up.
-  return { answers, change, adopt, editCount, isUnsaved, hold, catchUp, setVersion, valueOf, flush, retry, status, unsaved, conflicts, resolveConflict, fieldErrors, problem, version: () => version.current, unsavedAnswers: (): Record<QuestionId, { value: AnswerValue | null; from: AnswerValue | undefined }> => Object.fromEntries([...dirty.current].map(([id, value]) => [id, { value, from: known.current[id] }])),
-    restore, hasUnsaved: () => dirty.current.size > 0 };
+  return {
+    answers,
+    change,
+    adopt,
+    editCount,
+    isUnsaved,
+    hold,
+    catchUp,
+    setVersion,
+    valueOf,
+    flush,
+    retry,
+    status,
+    unsaved,
+    conflicts,
+    resolveConflict,
+    fieldErrors,
+    problem,
+    version: () => version.current,
+    unsavedAnswers: (): Record<QuestionId, { value: AnswerValue | null; from: AnswerValue | undefined }> =>
+      Object.fromEntries([...dirty.current].map(([id, value]) => [id, { value, from: known.current[id] }])),
+    restore,
+    hasUnsaved: () => dirty.current.size > 0,
+  };
 }
