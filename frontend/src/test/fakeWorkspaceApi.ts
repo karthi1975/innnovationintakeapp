@@ -227,6 +227,8 @@ export class FakeWorkspaceApi {
   failWork = 0;
   /** While set, a read of one request (the submission, its workspace view) waits for it: a page can be looked at while it loads. */
   hold: Promise<void> | null = null;
+  /** Writes wait for this before the server looks at them (a slow send). */
+  holdWrite: Promise<void> | null = null;
   /** Queue reads (`GET /queues/...`) wait for this while it is set: a slow answer. */
   holdQueue: Promise<void> | null = null;
   /** Reads of one request's workspace view fail (counts down). */
@@ -511,6 +513,7 @@ export class FakeWorkspaceApi {
     if (this.hold && method === 'GET' && /^\/submissions\/[^/]+(\/workspace)?$/.test(path)) await this.hold;
     if (this.holdQueue && method === 'GET' && path.startsWith('/queues/')) await this.holdQueue;
     this.calls.push({ method, path, body, ...(config.params ? { params: config.params as Record<string, unknown> } : {}) });
+    if (this.holdWrite && method !== 'GET') await this.holdWrite;
 
     if (method === 'GET' && path === '/me') return this.ok(config, this.me);
     if (method === 'GET' && path === '/types') return this.ok(config, { items: this.types });

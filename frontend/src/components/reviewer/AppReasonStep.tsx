@@ -18,7 +18,7 @@
  *   beside them; it must be true.
  * - The button is unavailable (focusable, `aria-disabled`) until there is a reason, and a line beside it says why. `blockedText` is another
  *   reason it is unavailable (a choice above the box is missing); it is said instead.
- * - Focus goes to the box when it opens, and back to the button that opened it on Cancel and on Escape. After a send the page moves focus
+ * - While it is sending there is no Cancel and Escape does nothing (the words are kept for a failure). Focus goes to the box when it opens, and back to the button that opened it on Cancel and on Escape. After a send the page moves focus
  *   (to its done note). The words typed are kept if the send fails.
  * - Typing a reason reports to the page's `UnsavedGuard` ("Your reason is not saved."). Where the page gives a `StepWords` store and a
  *   `keepKey`, the words live in the store under that key: the box shows them whenever that key opens, through a closed step, a changed choice
@@ -167,7 +167,7 @@ export function AppReasonStep({
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (e.key === 'Escape' && !e.defaultPrevented) {
       e.stopPropagation();
-      leave();
+      if (!busy) leave(); // a send on its way is not stopped by Escape: its words are kept for a failure
     }
   };
   const why = busy ? 'Sending\u2026' : (blockedText ?? (ready ? null : (unavailableText ?? `Write a ${unsavedName} first.`)));
@@ -208,9 +208,11 @@ export function AppReasonStep({
           <AppButton variant={variant} disabledFocusable={!ready || busy} aria-describedby={why ? `${uid}-sentence ${uid}-why` : `${uid}-sentence`} onClick={ready ? () => void submit() : undefined}>
             {button}
           </AppButton>
-          <AppButton variant="ghost" onClick={leave}>
-            Cancel
-          </AppButton>
+          {busy ? null : (
+            <AppButton variant="ghost" onClick={leave}>
+              Cancel
+            </AppButton>
+          )}
           {why ? (
             <p id={`${uid}-why`} className={styles.why}>
               {why}
