@@ -82,7 +82,8 @@ export async function requesterReads(page: Page, id: string): Promise<string> {
   try {
     await signIn(other, 'jamie-doe');
     await other.goto(`/submissions/${id}`);
-    await expect(other.getByText('What was the decision?').first()).toBeVisible({ timeout: 15_000 });
+    // the request page (S23) says the decision in its one line ("Approved by EAC on December 25."), not in a form of questions
+    await expect(other.getByText(/ by EAC on /).first()).toBeVisible({ timeout: 15_000 });
     return await mainText(other);
   } finally {
     await other.close();

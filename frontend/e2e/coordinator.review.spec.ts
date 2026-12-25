@@ -84,7 +84,8 @@ test.describe('QA-wave2 faults seen in the browser', () => {
       await button.scrollIntoViewIfNeeded();
       if (size === SIZES.desk) await workPane(page).evaluate((e) => e.scrollTo(0, e.scrollHeight));
       await button.click();
-      const failure = page.getByText(/could not do this step/i).first();
+      // a server fault (500) is a lost answer since f8e107d: the page says it could not tell whether the step was done, in view, beside the button
+      const failure = page.getByText(/could not tell whether it was done/i).first();
       await expect(failure).toBeAttached({ timeout: 5000 });
       const f = await rectOf(failure);
       const b = await rectOf(button);

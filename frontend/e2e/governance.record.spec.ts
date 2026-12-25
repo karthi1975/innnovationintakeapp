@@ -31,9 +31,8 @@ test.describe('check a: each outcome is recorded once and read by the requester'
       const text = await mainText(page);
       expect(text, 'the page reads the outcome back').toMatch(new RegExp(`What was the decision\\?\\s*${label}`));
       const read = await requesterReads(page, id);
-      note('a', `${label}: the requester reads`, read.match(/The decision.{0,200}/)?.[0]);
-      expect(read, 'the requester reads the same outcome').toMatch(new RegExp(`What was the decision\\?\\s*${label}`));
-      expect(read, 'and the same body').toMatch(/Which governance body decided\?\s*EAC/);
+      note('a', `${label}: the requester reads`, read.match(/[A-Z][^.]* by EAC on [^.]*\./)?.[0]);
+      expect(read, 'the requester reads the same outcome, and the same body').toMatch(new RegExp(`${label} by EAC on `));
     });
   }
 });

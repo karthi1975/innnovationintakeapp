@@ -32,13 +32,16 @@ async function showAllOlder(page: Page): Promise<number> {
   return presses;
 }
 
-const titlesOnThePage = (page: Page): Promise<string[]> => page.locator('main li').evaluateAll((li) => li.map((e) => (e.querySelector('p')?.textContent ?? '').trim()));
+/** The titles of one list: "Needs you" is read once, and "On its way" on every page of its pager (the two lists never count each other's rows). */
+const titlesIn = (page: Page, heading: string): Promise<string[]> =>
+  page.locator(`section[aria-labelledby="${heading}"] li`).evaluateAll((li) => li.map((e) => (e.querySelector('p')?.textContent ?? '').trim()));
+const needsYou = (page: Page): Promise<string[]> => titlesIn(page, 'waiting-heading');
 
-/** Every title on every page of "On its way" and "Needs you" as the page now stands. */
-async function allTitles(page: Page): Promise<string[]> {
+/** Every title in "On its way" on every page of its pager. */
+async function onItsWay(page: Page): Promise<string[]> {
   const out: string[] = [];
   for (let at = 0; at < 30; at++) {
-    out.push(...(await titlesOnThePage(page)));
+    out.push(...(await titlesIn(page, 'your-requests-heading')));
     const next = page.getByRole('button', { name: /^Next/ });
     if (!(await next.isVisible().catch(() => false)) || (await next.getAttribute('aria-disabled')) === 'true' || (await next.isDisabled().catch(() => true))) break;
     await next.click();
@@ -46,42 +49,51 @@ async function allTitles(page: Page): Promise<string[]> {
   return out;
 }
 
-test('6a: with 60 newer requests Home says what it shows, and older ones are reached by "Show older requests"', async ({ page }) => {
+test('6a: with 60 newer requests every request is on Home once over both lists, and older ones are reached by "Show older requests"', async ({ page }) => {
   await openHome(page);
   await expect(page.getByRole('heading', { level: 2, name: /^(Your requests|On its way)$/ })).toBeVisible({ timeout: 15_000 });
-  const more = page.getByRole('button', { name: 'Show older requests' });
-  await expect(more).toBeVisible();
-  const first = await allTitles(page);
-  note(6, 'titles before "Show older requests"', first.length);
-  expect(new Set(first).size, 'every request once').toBe(first.length);
-  expect(first).not.toContain(OLD_ASKED);
+  await expect(page.getByRole('button', { name: 'Show older requests' })).toBeVisible();
+  const needs1 = await needsYou(page);
+  const way1 = await onItsWay(page);
+  note(6, 'before "Show older requests": Needs you / On its way', [needs1.length, way1.length]);
+  expect(new Set([...needs1, ...way1]).size, 'every request once over both lists').toBe(needs1.length + way1.length);
   await openHome(page);
   note(6, 'presses of "Show older requests"', await showAllOlder(page));
-  const all = await allTitles(page);
-  note(6, 'titles after "Show older requests"', all.length);
-  expect(new Set(all).size, 'every request once').toBe(all.length);
-  expect(all.length).toBeGreaterThanOrEqual(60 + 2);
-  expect(all, 'the oldest request is reached').toContain(OLD_DRAFT);
-  expect(all).toContain('Oldest request, with a question asked');
+  const needs2 = await needsYou(page);
+  const way2 = await onItsWay(page);
+  const all = [...needs2, ...way2];
+  note(6, 'after: Needs you / On its way / all', [needs2.length, way2.length, all.length]);
+  expect(new Set(all).size, 'every request once over both lists').toBe(all.length);
+  expect(all.length, '60 made, 2 older, and the sample requests').toBeGreaterThanOrEqual(62);
+  expect(all).toContain(OLD_ASKED);
+  expect(all).toContain(OLD_DRAFT);
+  expect(way2.some((t) => /^Sample request 003 /.test(t)), 'the oldest of the 60 is reached').toBe(true);
 });
 
-test('6b: a request with a question asked, and a draft, that were in an older page are found in "Needs you" with their buttons', async ({ page }) => {
+test('6b: a request with a question asked and a draft, both older than 50 newer ones, are in "Needs you" with their buttons', async ({ page }) => {
   await openHome(page);
-  await showAllOlder(page);
-  await expect(page.getByRole('heading', { level: 2, name: 'Needs you' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Needs you' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: new RegExp(`^Answer 1 question: ${OLD_ASKED}`) })).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(`^Continue: ${OLD_DRAFT}`) })).toBeVisible();
+  await showAllOlder(page);
+  expect(await needsYou(page), 'after "Show older requests" each is still there once').toEqual(expect.arrayContaining([OLD_ASKED, OLD_DRAFT]));
+  const titles = await needsYou(page);
+  expect(titles.filter((t) => t === OLD_ASKED)).toHaveLength(1);
   const s = await shapeOf(page);
   note(6, 'shape with everything loaded', s);
   expect(squareOne(s)).toEqual([]);
-  // and the red button is the first thing that needs the person, once
   expect(s.red).toHaveLength(1);
 });
 
-test('6c: (noted, not enforced) whether Home shows a question asked on an older request before "Show older requests" is pressed', async ({ page }) => {
+test('6c: a question asked on the oldest of 60 requests is first in "Needs you" and is the one red button, with nothing pressed', async ({ page }) => {
   await openHome(page);
-  await expect(page.getByRole('heading', { level: 2, name: /^(Your requests|On its way)$/ })).toBeVisible({ timeout: 15_000 });
-  const needs = await page.getByRole('button', { name: new RegExp(`${OLD_ASKED}`) }).count();
+  await expect(page.getByRole('heading', { level: 2, name: 'Needs you' })).toBeVisible({ timeout: 15_000 });
+  const needs = await needsYou(page);
+  note(6, 'Needs you before anything is pressed', needs);
+  expect(needs[0], 'the question asked comes first').toBe(OLD_ASKED);
   const red = (await shapeOf(page)).red;
-  note(6, 'the asked request is found before "Show older requests"; the red button is', { needs, red });
+  expect(red).toEqual(['Answer 1 question']);
+  await expect(page.getByRole('button', { name: /^Start an? / })).toBeVisible();
+  const start = await page.getByRole('button', { name: /^Start an? / }).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(start, 'starting a request is quiet when something needs the person').not.toMatch(/rgb\((1[5-9]\d|2\d\d), [0-6]?\d, [0-6]?\d\)/);
 });

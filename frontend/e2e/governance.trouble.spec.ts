@@ -42,7 +42,10 @@ test.describe('trouble while recording', () => {
     await page.getByRole('button', { name: 'Reload' }).first().click();
     await expect(page.getByText('Reading the request again…').first(), 'while it reads').toBeVisible({ timeout: 5000 });
     const unread = 'The request could not be read yet. It is still not known whether the decision was recorded. Reload to try reading it again.';
-    await expect(page.getByText(unread).first(), 'the failed read says it is still not known').toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(unread).first(), 'the failed read says it is still not known').toBeVisible({ timeout: 15_000 }).catch(async (e: unknown) => {
+      note('trouble', 'what the page says when the failed read never says so', (await mainText(page)).slice(-450));
+      throw e;
+    });
     const still = await mainText(page);
     expect(still).not.toMatch(/Nothing was recorded|not recorded/i);
     await expect(recordButton(page)).toHaveAttribute('aria-disabled', 'true');
@@ -99,6 +102,10 @@ test.describe('trouble while recording', () => {
     await api(`/api/submissions/${id}/domains/security/sign-off`, 'reviewer-security', { method: 'POST', body: { comment: 'Signed again.', expectedVersion: again.version } });
     const reload2 = page.getByRole('button', { name: 'Reload' }).first();
     if (await reload2.isVisible()) await reload2.click();
+    await page.waitForTimeout(3000);
+    const sec = await api<{ status?: string; signedOff?: unknown }>(`/api/submissions/${id}/domains/security`, 'reviewer-security');
+    note('trouble', 'security on the server', { status: sec.status, signedOff: sec.signedOff });
+    note('trouble', 'the page after the domain signed again and Reload', { reloadVisible: await reload2.isVisible(), text: (await mainText(page)).slice(-600) });
     await expect(recordButton(page), 'after the domain signed again and Reload, recording is possible').not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
     await expect(outcome(page, 'Approved'), 'and the choice is still there').toBeChecked();
     await recordButton(page).click();
