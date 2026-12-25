@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { DomainRoutingResult } from '../engine/routing/types.ts';
 import { admin, ba, def, ev, makeSub, otherSubmitter, owner } from '../engine/workflow/fixture.ts';
 import type { WorkflowSubmission } from '../engine/workflow/index.ts';
-import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment } from './index.ts';
+import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment, type SubmitterView } from './index.ts';
+import { requesterListFields } from './requesterFields.ts';
 
 const AT = '2026-03-01T00:00:00.000Z';
 const person = (name: string) => ({ oid: `oid-${name}`, name });
@@ -372,5 +373,108 @@ describe('aiProvenanceLabel', () => {
     expect(aiProvenanceLabel(undefined, 'staff')).toBeUndefined();
     expect(aiProvenanceLabel({ source: 'carriedConfirmed' }, 'submitter')).toBeUndefined();
     expect(aiProvenanceLabel({}, 'staff')).toBeUndefined();
+  });
+});
+
+// S20 (ARCH-all-screens ADR-S8, D-100): the opening date of a review, who has the request in governance, and the short facts of a row on Home.
+const GOV_AT = '2026-03-10T00:00:00.000Z';
+const toGov = (body: unknown = 'DEC', over = {}) => ev({ id: 'g1', action: 'toGovernance', fromStage: 'domainReview', toStage: 'governance', at: GOV_AT, detail: { governanceBodyId: body }, ...over });
+const govDef = {
+  ...def,
+  questions: def.questions.map((q) => (q.id === 'gov.body' ? { ...q, options: [{ id: 'DEC', label: 'Data Executive Committee' }, { id: 'EAC', label: 'EAC' }] } : q)),
+};
+const see = (sub: WorkflowSubmission, events: ReturnType<typeof ev>[], d = govDef): SubmitterView => {
+  const r = projectForSubmitter(d, owner, { submission: sub, history: events, attachments: [] });
+  if (!r.ok) throw new Error(r.reasons.join());
+  return r.view;
+};
+const inGov = (patch: Partial<WorkflowSubmission> = {}) => makeSub({ stage: 'governance', stageEnteredAt: GOV_AT, answers: { 'gov.body': 'DEC' }, ...patch });
+
+describe('When each IT domain was asked (S20)', () => {
+  it('each review carries the date it was opened', () => {
+    expect(project(rich()).domainReviews.map((r) => [r.domain, r.openedAt])).toEqual([['security', AT], ['data', AT]]);
+  });
+});
+
+describe('Which governance body has the request (D-100)', () => {
+  it('names the body, by its label, while the request is in governance', () => {
+    expect(see(inGov(), [toGov()]).governanceBody).toBe('Data Executive Committee');
+  });
+
+  it('a body the coordinator is only typing is not told; one they shared in this round is', () => {
+    const typed = inGov({ answers: { 'gov.body': 'EAC' }, answerMeta: { 'gov.body': { pendingPublish: true } } });
+    expect(see(typed, [toGov()]).governanceBody).toBe('Data Executive Committee');
+    const shared = inGov({ answers: { 'gov.body': 'EAC' }, visibleAnswers: { 'gov.body': { value: 'EAC', publishedAt: '2026-03-11T00:00:00.000Z' } } });
+    expect(see(shared, [toGov()]).governanceBody).toBe('EAC');
+  });
+
+  it('back in governance after a reopen, the body of the old decision is not told', () => {
+    const again = inGov({ visibleAnswers: { 'gov.body': { value: 'EAC', publishedAt: '2026-02-01T00:00:00.000Z' }, 'gov.decision': { value: 'approved', publishedAt: '2026-02-01T00:00:00.000Z' } } });
+    const old = toGov('EAC', { id: 'g0', at: '2026-01-20T00:00:00.000Z' });
+    const view = see(again, [old, toGov()]);
+    expect(view.governanceBody).toBe('Data Executive Committee');
+    expect(view).not.toHaveProperty('decision');
+    expect(deepStrings(view)).not.toContain('approved');
+  });
+
+  it('a move recorded without the body falls back to the stored one, never to unshared typing', () => {
+    expect(see(inGov(), [toGov(null)]).governanceBody).toBe('Data Executive Committee');
+    expect(see(inGov({ answerMeta: { 'gov.body': { pendingPublish: true } } }), [toGov(null)])).not.toHaveProperty('governanceBody');
+  });
+
+  it('is absent when no body was chosen, or when the pinned definition does not know it', () => {
+    expect(see(inGov({ answers: {} }), [toGov(null)])).not.toHaveProperty('governanceBody');
+    expect(see(inGov({ answers: { 'gov.body': 'HIDE-X' } }), [toGov('HIDE-X')])).not.toHaveProperty('governanceBody');
+  });
+
+  it.each(['draft', 'triage', 'moreInfo', 'assessment', 'domainReview', 'decided', 'disqualified', 'withdrawn'])('is absent in %s, whatever is stored', (stage) => {
+    expect(see(inGov({ stage, visibleAnswers: { 'gov.body': { value: 'DEC', publishedAt: AT } } }), [toGov()])).not.toHaveProperty('governanceBody');
+  });
+});
+
+describe('The short facts of a row on Home (S20)', () => {
+  const dateDef = {
+    ...govDef,
+    questions: [...govDef.questions, { ...def.questions[0]!, id: 'gov.date', type: 'date' as const, label: 'When' }, { ...def.questions[0]!, id: 'gov.notes', label: 'Notes' }],
+    views: def.views.map((v) => (v.id === 'governanceDecision' ? { ...v, questionIds: [...v.questionIds, 'gov.date', 'gov.notes'] } : v)),
+  };
+  const values = { 'gov.body': 'DEC', 'gov.decision': 'approved', 'gov.date': '2026-03-31', 'gov.notes': 'HIDE-NOTES' };
+  const decidedSub = (over: Partial<WorkflowSubmission> = {}) =>
+    makeSub({ stage: 'decided', answers: values, visibleAnswers: Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value, publishedAt: AT }])), ...over });
+  const recorded = ev({ id: 'd1', action: 'recordDecision', fromStage: 'governance', toStage: 'decided', at: '2026-03-31T00:00:00.000Z' });
+  const row = (sub: WorkflowSubmission, events: ReturnType<typeof ev>[]) => requesterListFields(dateDef, see(sub, events, dateDef));
+
+  it('a recorded decision: the outcome and the body by their labels, the date, and nothing else of the form', () => {
+    expect(row(decidedSub(), [recorded])).toEqual({ decision: { outcome: 'Approved', body: 'Data Executive Committee', on: '2026-03-31' } });
+  });
+
+  it('no decision while it is only filled in, and none after a reopen or a later "not taken forward"', () => {
+    expect(row(decidedSub({ stage: 'governance' }), [toGov()])).toEqual({ governanceBody: 'Data Executive Committee' });
+    expect(row(decidedSub({ stage: 'assessment' }), [recorded])).toEqual({});
+    expect(row(decidedSub({ stage: 'disqualified' }), [recorded, ev({ id: 'd2', action: 'disqualify', toStage: 'disqualified', at: '2026-04-02T00:00:00.000Z' })])).toEqual({});
+  });
+
+  it('counts the questions asked, only while the requester has them', () => {
+    const asked = { infoRequest: { message: 'm', askedQuestionIds: ['basics.title', 'basics.title'], followUpIds: ['fu.4'], by: person('b'), at: AT }, followUps: [{ id: 'fu.4', label: 'l', type: 'yesNo' as const, status: 'sent' as const }] };
+    expect(row(makeSub({ stage: 'moreInfo', ...asked }), [])).toEqual({ questionCount: 2 });
+    expect(row(makeSub({ stage: 'triage', ...asked }), [])).toEqual({});
+    expect(row(makeSub({ stage: 'moreInfo', infoRequest: { ...asked.infoRequest, askedQuestionIds: [], followUpIds: [] } }), [])).toEqual({});
+  });
+
+  it('counts the IT domains by state, from what the request page shows, and not once the request has ended', () => {
+    const routing = { computedAt: AT, results: [result('security', 'Security', {}), result('data', 'Data', {}), result('legal', 'Legal', {}), result('ai', 'AI', {}), result('x', 'Out', { final: false })] };
+    const domainReviews: WorkflowSubmission['domainReviews'] = [
+      { domain: 'security', status: 'signedOff', openedAt: AT, signedOffAt: AT, signedOffBy: 'r' },
+      { domain: 'data', status: 'awaiting', openedAt: AT },
+      { domain: 'legal', status: 'needsReReview', openedAt: AT },
+      { domain: 'ai', status: 'awaiting', openedAt: AT },
+      { domain: 'x', status: 'awaiting', openedAt: AT, closedAt: AT },
+    ];
+    const view = see(makeSub({ stage: 'domainReview', routing, domainReviews }), []);
+    expect(requesterListFields(def, view)).toEqual({ progress: { signedOff: 1, working: 0, waiting: 2, again: 1 } });
+    const item = (domain: string, state: 'inProgress' | 'complete', nothingSaved?: true) => ({ requirementId: domain, domain, label: domain, state, reason: '', ...(nothingSaved ? { nothingSaved } : {}) });
+    expect(requesterListFields(def, { ...view, doors: [item('data', 'inProgress'), item('ai', 'complete', true)] }).progress).toEqual({ signedOff: 1, working: 1, waiting: 1, again: 1 });
+    expect(requesterListFields(def, { ...view, stage: { id: 'disqualified', label: '' } })).toEqual({});
+    expect(requesterListFields(def, see(makeSub({ stage: 'triage', routing }), []))).toEqual({});
   });
 });

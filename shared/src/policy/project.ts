@@ -11,6 +11,7 @@ import { decisionViewIds } from '../engine/workflow/state.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
 import { CONFIRMED_BEFORE_CHANGE } from '../api/ai.ts';
 import { REMOVED_FOR_OWNER, STATUS_LABEL } from '../api/attachments.ts';
+import { decisionIsRecorded, governanceBodyOf } from './requesterFields.ts';
 import { reviewerLabel } from './roleLabel.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
 
@@ -145,6 +146,8 @@ export interface SubmitterView {
     domain: DomainId;
     label: string;
     status: 'awaiting' | 'signedOff' | 'needsReReview';
+    /** When the IT domain was asked. */
+    openedAt?: IsoTimestamp;
     reviewer?: string;
     signedOffAt?: IsoTimestamp;
     comment?: string;
@@ -167,6 +170,8 @@ export interface SubmitterView {
   doors?: SubmitterDoorItem[];
   /** `fields` names each answered decision question (and the labels of its choices), so the browser needs no word table of its own. */
   decision?: { answers: Record<QuestionId, AnswerValue>; fields: { id: QuestionId; label: string; options?: { id: string; label: string }[] }[] };
+  /** The label of the governance body that has the request, only while it is in governance (D-100). Once decided, `decision` holds the body. */
+  governanceBody?: string;
   attachments: SubmitterFile[];
   history: { id: string; at: IsoTimestamp; actor: string; action: string; label: string; fromStage?: string; toStage?: string; domain?: DomainId; reason?: string }[];
 }
@@ -215,15 +220,8 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
 
   const decisionViews = new Set(decisionViewIds(def));
   const decisionQuestions = new Set(def.views.filter((v) => decisionViews.has(v.id)).flatMap((v) => v.questionIds));
-  const decisionTransitions = new Set(
-    def.workflow.transitions.filter((t) => t.requires.some((r) => 'viewComplete' in r && decisionViews.has(r.viewComplete))).map((t) => t.id),
-  );
-  // The decision is shown only when the latest move into the current stage was the decision itself: a request that was reopened
-  // and then disqualified is "Not taken forward", and the earlier "Approved" no longer applies.
-  const latestIntoStage = input.history
-    .filter((e) => e.toStage === sub.stage)
-    .reduce<HistoryEvent | undefined>((best, e) => (best === undefined || e.at > best.at || (e.at === best.at && e.id > best.id) ? e : best), undefined);
-  const decisionRecorded = current?.kind === 'terminal' && latestIntoStage !== undefined && decisionTransitions.has(latestIntoStage.action);
+  const decisionRecorded = decisionIsRecorded(def, sub.stage, input.history);
+  const governanceBody = governanceBodyOf(def, sub, input.history);
 
   const answers: SubmitterView['answers'] = {};
   const decisionAnswers: Record<QuestionId, AnswerValue> = {};
@@ -292,6 +290,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     domain: r.domain,
     label: label(r.domain),
     status: r.status,
+    openedAt: r.openedAt,
     ...(r.status === 'signedOff' && r.signedOffBy ? { reviewer: r.signedOffBy } : {}),
     ...(r.status === 'signedOff' && r.signedOffAt ? { signedOffAt: r.signedOffAt } : {}),
     ...(r.status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
@@ -373,6 +372,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
           },
         }
       : {}),
+    ...(governanceBody !== undefined ? { governanceBody } : {}),
     attachments: input.attachments
       .filter((a) => a.status !== 'uploading')
       .map((a): SubmitterFile => {

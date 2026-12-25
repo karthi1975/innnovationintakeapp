@@ -39,6 +39,15 @@ export interface SubmissionListItem {
   stageEnteredAt: IsoTimestamp;
   updatedAt: IsoTimestamp;
   definitionVersion: number;
+  // The fields below are what the request page already shows its owner, in short (ARCH-all-screens ADR-S8). A draft has none of them.
+  /** How many IT domains are in each state, while the request is open and its reviews have started. */
+  progress?: { signedOff: number; working: number; waiting: number; again: number };
+  /** How many questions were asked, while more information is asked. Absent when only a message was sent. */
+  questionCount?: number;
+  /** Only once recorded, and never after a reopen. `outcome` and `body` are labels, `on` is the date (YYYY-MM-DD) in the decision form. */
+  decision?: { outcome: string; body: string; on: string };
+  /** The label of the governance body that has the request, only while it is in governance (D-100). */
+  governanceBody?: string;
 }
 /** `total` is every request of the caller (drafts included), the same ones paging to the end returns. */
 export type MySubmissionsResponse = CountedPagedResponse<SubmissionListItem>;
