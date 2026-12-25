@@ -5,6 +5,9 @@
  * Dyn-3); a follow-up question shows on the same page directly under its parent (D-54). Validation runs on
  * Continue; the error summary lists this page's errors. Choosing a step saves first and never validates.
  *
+ * A view that names its pages (`pageLabels`) has the list of parts beside the form instead of the step bar, and "Why we ask"
+ * behind an icon (ARCH-all-screens, screen 6). The steps, their states and what choosing one does are the same.
+ *
  * The page can be owned by the caller (`ctx.page`, for the step in the address) or kept here.
  * Enter in a single-line answer box is Continue (Ease): same checks, same save first, same error summary. It is
  * never Continue in a multi-line box, and not where Enter already belongs to the box: a person search with its
@@ -12,12 +15,12 @@
  * HCI: Perceptibility (where you are, what is left), Ease (any step, one tap), Constraints (a step that needs
  * attention says so, only once the person has been there), Memory and load (one chunk per page).
  */
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { PagedLayout as PagedLayoutSpec, QuestionId } from '@intake/shared/definitions/types';
 import { useContext, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, media, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
-import { FieldEmphasisContext } from '../fields/AppFieldFrame.tsx';
+import { FieldEmphasisContext, HelpAsIconContext } from '../fields/AppFieldFrame.tsx';
 import { hasFreeText, PhiStatement, PhiStatementContext } from '../fields/PhiCaption.tsx';
 import { CheckPageRoutingContext } from '../routing/CheckPageRoutingContext.ts';
 import { holdReasonFor, RoutingReviewContext } from '../routing/RoutingReviewContext.ts';
@@ -25,10 +28,22 @@ import { AppStepBar, type StepBarStep } from '../layout/AppStepBar.tsx';
 import { AppCheckAnswers } from '../renderer/AppCheckAnswers.tsx';
 import { AppErrorSummary } from '../renderer/AppErrorSummary.tsx';
 import type { LayoutContext } from '../renderer/types.ts';
+import { AppPartsList } from './AppPartsList.tsx';
 import { pageName, pageNote, pagedChunks } from './chunking.ts';
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, maxWidth: density.width.form },
+  // With named parts: the list over the form, and beside it on a wide screen where both fit (they do not in a preview's narrow column).
+  withParts: { maxWidth: 'none', [media.wide]: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: `calc(${density.gap.page} * 2)` } },
+  parts: { [media.wide]: { width: density.width.outline, flexShrink: 0 } },
+  column: {
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: density.gap.section,
+    minWidth: 0,
+    maxWidth: density.width.measure,
+    [media.wide]: { flexGrow: 1, flexBasis: density.width.side },
+  },
   page: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, outlineStyle: 'none' },
   note: { ...textStyle.body, color: tokens.colorNeutralForeground2, margin: 0 },
   // Continue is the one primary action and sits first, bottom-left; Back and Save and finish later follow it.
@@ -185,34 +200,35 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
 
   const shownErrors = summaryIds ? ctx.errorsFor(summaryIds) : [];
   const statementId = `${uid}-phi`;
+  const named = Object.keys(layout.pageLabels ?? {}).length > 0;
+  const pagePlace = named ? `Part ${idx + 1} of ${total}: ${steps[idx]?.name ?? ''}` : `Step ${idx + 1} of ${total}`;
   const statement = ctx.phiWarning && hasFreeText(chunk);
   const note = pageNote(chunk, layout.pageNotes);
 
-  return (
-    <div className={styles.root}>
-      <AppStepBar steps={steps} label={`${ctx.view.title}: steps`} onSelect={(i) => void jump(i)} />
+  const body = (
+    <>
       {holding && review ? <span role="status">Saving before moving on…</span> : null}
       {review ? (
         <>
-        {checkExtra ? <checkExtra.Block answers={ctx.answers} onChange={changeAnswer} /> : null}
-        <AppCheckAnswers
-          rows={ctx.checkRows}
-          missing={missing}
-          holdReason={holdReasonFor(routingReview) ?? checkExtra?.holdReason?.(ctx.answers)}
-          phiWarning={ctx.phiWarning}
-          headingRef={headingRef}
-          onChange={changeAnswer}
-          onSend={ctx.onSubmit}
-          sendLabel={checkExtra?.sendLabel(ctx.answers) ?? ctx.submitLabel ?? 'Send'}
-          onBack={total > 0 ? () => go(total - 1) : undefined}
-          onSaveForLater={ctx.onSaveForLater}
-        />
+          {checkExtra ? <checkExtra.Block answers={ctx.answers} onChange={changeAnswer} /> : null}
+          <AppCheckAnswers
+            rows={ctx.checkRows}
+            missing={missing}
+            holdReason={holdReasonFor(routingReview) ?? checkExtra?.holdReason?.(ctx.answers)}
+            phiWarning={ctx.phiWarning}
+            headingRef={headingRef}
+            onChange={changeAnswer}
+            onSend={ctx.onSubmit}
+            sendLabel={checkExtra?.sendLabel(ctx.answers) ?? ctx.submitLabel ?? 'Send'}
+            onBack={total > 0 ? () => go(total - 1) : undefined}
+            onSaveForLater={ctx.onSaveForLater}
+          />
         </>
       ) : (
         <>
           <AppErrorSummary ref={summaryRef} errors={shownErrors} onSelect={ctx.focusQuestion} />
           <PhiStatementContext.Provider value={statement ? statementId : null}>
-            <div ref={pageRef} tabIndex={-1} role="group" aria-label={`Step ${idx + 1} of ${total}`} className={styles.page} onKeyDownCapture={onEnter}>
+            <div ref={pageRef} tabIndex={-1} role="group" aria-label={pagePlace} className={styles.page} onKeyDownCapture={onEnter}>
               {note ? <p className={styles.note}>{note}</p> : null}
               {statement ? <PhiStatement id={statementId} /> : null}
               <FieldEmphasisContext.Provider value={chunk.length === 1 ? 'prominent' : 'normal'}>
@@ -248,6 +264,28 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
           ) : null}
         </div>
       )}
+    </>
+  );
+
+  if (!named) {
+    return (
+      <div className={styles.root}>
+        <AppStepBar steps={steps} label={`${ctx.view.title}: steps`} onSelect={(i) => void jump(i)} />
+        {body}
+      </div>
+    );
+  }
+  const parts = steps.map(({ id, name, state, needsAttention }, i) =>
+    i < total ? { id, label: name, state, needsAttention } : { id, label: 'Check and send', state, uncounted: true },
+  );
+  return (
+    <div className={mergeClasses(styles.root, styles.withParts)}>
+      <div className={styles.parts}>
+        <AppPartsList parts={parts} onSelect={(i) => void jump(i)} />
+      </div>
+      <div className={styles.column}>
+        <HelpAsIconContext.Provider value>{body}</HelpAsIconContext.Provider>
+      </div>
     </div>
   );
 }

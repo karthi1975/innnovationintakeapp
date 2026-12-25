@@ -4,11 +4,14 @@
  * the same places for every field type and every form (HCI Consistency, Affordances, Documentation).
  */
 import { Label, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
-import { ErrorCircle16Filled } from '@fluentui/react-icons';
+import { ErrorCircle16Filled, Info16Regular } from '@fluentui/react-icons';
 import type { Question } from '@intake/shared/definitions/types';
-import { createContext, useContext, useId, type ReactNode } from 'react';
-import { statusTint } from '../../theme/colors.ts';
+import { createContext, useContext, useId, useState, type ReactNode } from 'react';
+import { brand, statusTint } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
+import { action, surface, text } from '../../theme/semantic.ts';
+import { border, pad, radius } from '../common/styles.ts';
+import { AppFold } from '../motion/index.ts';
 import { PhiCaption, usePhiDescription } from './PhiCaption.tsx';
 
 /** The accessibility wiring a control applies to its focusable element. */
@@ -60,6 +63,13 @@ export const HelpOpenContext = createContext(false);
  */
 export const HelpSummaryContext = createContext<Readonly<Record<string, string>>>({});
 
+/**
+ * Whether the help stands behind a small icon beside the question instead of a written line under it (ARCH-all-screens, screen 6). The icon
+ * is a button named "Why we ask: <question>" and the text opens in place, under the question. `PagedLayout` turns it on for a form that
+ * names its pages; a page that asks such a form's questions elsewhere (the reply page) can do the same. Off everywhere else.
+ */
+export const HelpAsIconContext = createContext(false);
+
 export interface AppFieldFrameProps {
   question: Question;
   required: boolean;
@@ -106,6 +116,24 @@ const useStyles = makeStyles({
     color: tokens.colorBrandForegroundLink,
     width: 'fit-content',
   },
+  why: {
+    ...pad('0', '0'),
+    ...border('transparent', '0'),
+    ...radius(tokens.borderRadiusMedium),
+    display: 'inline-grid',
+    placeItems: 'center',
+    alignSelf: 'center',
+    flexShrink: 0,
+    width: density.size.target,
+    height: density.size.target,
+    color: text.muted,
+    backgroundColor: 'transparent',
+    cursor: 'pointer',
+    ':hover': { color: action.quiet, backgroundColor: surface.chosen },
+    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red, outlineOffset: tokens.strokeWidthThick },
+  },
+  whyOpen: { color: action.quiet, backgroundColor: surface.chosen },
+  whyText: { ...textStyle.small, maxWidth: density.width.measure, color: text.muted, whiteSpace: 'pre-line' },
   error: {
     display: 'flex',
     alignItems: 'center',
@@ -120,6 +148,9 @@ const useStyles = makeStyles({
   },
 });
 
+/** The help without the words its button already says ("Why we ask: "). */
+const helpText = (help: string): string => help.replace(/^Why we ask:\s*/, '').replace(/^./, (c) => c.toUpperCase());
+
 export function AppFieldFrame({ question, required, error, phiCaption, status, grouped, anchorId, children }: AppFieldFrameProps) {
   const styles = useStyles();
   const aside = useContext(FieldAsideContext);
@@ -127,6 +158,8 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
   const showTag = useContext(RequirementTagContext);
   const helpOpen = useContext(HelpOpenContext);
   const helpSummary = useContext(HelpSummaryContext);
+  const helpAsIcon = useContext(HelpAsIconContext) && Boolean(question.help);
+  const [whyOpen, setWhyOpen] = useState(helpOpen);
   const asideBelow = useContext(FieldAsidePlacementContext) === 'below';
   const uid = useId();
   const ids = {
@@ -138,9 +171,12 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
     captionId: `${uid}-caption`,
     errorId: `${uid}-error`,
     extraId: `${uid}-extra`,
+    whyId: `${uid}-why`,
   };
   const phi = usePhiDescription(ids.phiId, Boolean(phiCaption));
-  const describedBy = [showTag ? ids.reqId : '', status ? ids.statusId : '', question.caption ? ids.captionId : '', phi.id ?? '', error ? ids.errorId : ''].filter(Boolean).join(' ');
+  const describedBy = [showTag ? ids.reqId : '', status ? ids.statusId : '', question.caption ? ids.captionId : '', phi.id ?? '', error ? ids.errorId : '']
+    .filter(Boolean)
+    .join(' ');
   const a11y: ControlA11y = {
     id: ids.id,
     labelId: ids.labelId,
@@ -166,9 +202,26 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
             {required ? '(required)' : '(optional)'}
           </span>
         ) : null}
+        {helpAsIcon ? (
+          <button
+            type="button"
+            className={mergeClasses(styles.why, whyOpen && styles.whyOpen)}
+            aria-label={`${helpSummary[question.id] ?? 'Why we ask'}: ${question.label}`}
+            aria-expanded={whyOpen}
+            aria-controls={ids.whyId}
+            title={helpSummary[question.id] ?? 'Why we ask'}
+            onClick={() => setWhyOpen((o) => !o)}
+          >
+            <Info16Regular aria-hidden />
+          </button>
+        ) : null}
       </div>
       {/* No help text is written for this question (the source did not have any): show nothing, not an empty box or a dead "Why we ask" link. */}
-      {question.help ? (
+      {helpAsIcon ? (
+        <AppFold id={ids.whyId} open={whyOpen} keepMounted className={styles.whyText}>
+          {helpText(question.help ?? '')}
+        </AppFold>
+      ) : question.help ? (
         <details className={styles.help} open={helpOpen || undefined}>
           <summary className={styles.summary}>{helpSummary[question.id] ?? 'Why we ask, and an example'}</summary>
           <div className={styles.helpBody}>{question.help}</div>

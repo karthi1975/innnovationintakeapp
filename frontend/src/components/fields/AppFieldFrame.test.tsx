@@ -1,9 +1,11 @@
 import { FluentProvider, webLightTheme } from '@fluentui/react-components';
 import type { Question } from '@intake/shared/definitions/types';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { AppFieldFrame, HelpOpenContext, HelpSummaryContext } from './AppFieldFrame.tsx';
+import { axe } from 'vitest-axe';
+import { AppFieldFrame, HelpAsIconContext, HelpOpenContext, HelpSummaryContext } from './AppFieldFrame.tsx';
 
 const question = (help?: string): Question => ({ id: 'q1', sectionId: 's1', label: 'Problem', type: 'longText', groups: [], ...(help ? { help } : {}) });
 
@@ -46,5 +48,51 @@ describe('AppFieldFrame help (HelpOpenContext)', () => {
     named.unmount();
     const other = frame(question('Because'), (n) => <HelpSummaryContext.Provider value={{ other: 'See an example' }}>{n}</HelpSummaryContext.Provider>);
     expect(other.getByText('Why we ask, and an example')).toBeInTheDocument();
+  });
+});
+
+describe('AppFieldFrame help behind an icon (HelpAsIconContext)', () => {
+  const asIcon = (help?: string, wrap: (n: ReactNode) => ReactNode = (n) => n) =>
+    frame(question(help), (n) => <HelpAsIconContext.Provider value>{wrap(n)}</HelpAsIconContext.Provider>);
+
+  it('is a real button named after the question; the text opens under the question and closes again, by keyboard', async () => {
+    const user = userEvent.setup();
+    const { container, getByText } = asIcon('Why we ask: capacity is limited.\nExample: ten beds.');
+    const why = screen.getByRole('button', { name: 'Why we ask: Problem' });
+    // The lead words are the button's own, so the text does not say them again.
+    const text = getByText(/^Capacity is limited\./);
+    expect(why).toHaveAttribute('aria-expanded', 'false');
+    expect(text).not.toBeVisible();
+    await user.tab();
+    expect(why).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(why).toHaveAttribute('aria-expanded', 'true');
+    expect(why).toHaveAttribute('aria-controls', text.id);
+    await waitFor(() => expect(text).toBeVisible());
+    expect(text.compareDocumentPosition(screen.getByRole('textbox')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(details(container)).toBeNull();
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+    await user.keyboard(' ');
+    expect(why).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('is not part of the name of the answer box', () => {
+    asIcon('Because');
+    expect(screen.getByText('Problem').closest('label')).toHaveTextContent(/^Problem$/);
+  });
+
+  it('starts open where the page asks for it, and takes the name the page gives', () => {
+    asIcon('Because', (n) => (
+      <HelpOpenContext.Provider value>
+        <HelpSummaryContext.Provider value={{ q1: 'See an example' }}>{n}</HelpSummaryContext.Provider>
+      </HelpOpenContext.Provider>
+    ));
+    expect(screen.getByRole('button', { name: 'See an example: Problem' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Because')).toBeVisible();
+  });
+
+  it('shows no icon when no help is written', () => {
+    asIcon();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
