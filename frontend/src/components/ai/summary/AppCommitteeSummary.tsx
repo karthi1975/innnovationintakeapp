@@ -16,6 +16,7 @@ import { AppBadge, AppButton, AppMessageBar } from '../../common/index.ts';
 import { fieldEntry } from '../../fields/registry.ts';
 import { AppPanel } from '../../reviewer/AppPanel.tsx';
 import { AppReasons } from '../../reviewer/AppReasons.tsx';
+import { usePanelDoubt } from '../../reviewer/answerLost.ts';
 import { PanelProblem } from '../../reviewer/LostNotice.tsx';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
@@ -71,7 +72,8 @@ function Loaded({ submissionId, data, requestName, governance, decided, signoff,
   const draft = governance && data.draft && !readInsights(data.draft) ? undefined : data.draft;
   const insights = draft ? readInsights(draft) : undefined;
   const insightProps = { ...(signoff ? { signoff } : {}), ...(labels ? { labels } : {}) };
-  const busy = decide.isPending;
+  const doubt = usePanelDoubt(problem);
+  const busy = decide.isPending || doubt;
   const askBlocked = !data.request.allowed;
   const asking = job.state.kind === 'working';
 
@@ -169,7 +171,7 @@ function Loaded({ submissionId, data, requestName, governance, decided, signoff,
           </div>
         ) : null}
 
-        {problem ? <PanelProblem problem={problem} notDone="That was not done." onClear={() => setProblem(null)} /> : null}
+        <PanelProblem problem={problem} notDone="That was not done." onClear={() => setProblem(null)} />
 
         {!draft && !(governance && decided) ? (
           <div className={styles.actions}>

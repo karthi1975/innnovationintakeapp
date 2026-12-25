@@ -92,9 +92,10 @@ export function AppSignOffField({
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The answer to the sign-off was lost: it may have been recorded, so it is not sent again before the page has been read again.
-  const [lost, setLost] = useState(false);
-  const [wasLost, setWasLost] = useState(false);
+  // With a page above, the doubt is the page's (it ends only when the page was read again); on its own the field keeps it.
+  const [ownLost, setLost] = useState(false);
   const again = useReadAgain();
+  const lost = again.page ? again.doubt : ownLost;
   const [withdrawing, setWithdrawing] = useState(false);
   // After this person signs, focus moves to the message that says it was signed and how to withdraw (the button they pressed is gone).
   const [justSigned, setJustSigned] = useState(false);
@@ -142,8 +143,10 @@ export function AppSignOffField({
   };
 
   const signed = status === 'signedOff';
-  // After a failure that the re-read overtook (a colleague signed first, or the answer was lost): the typed comment, when the sign-off did not take it.
-  const notSent = (failure !== null || wasLost) && signed && comment.trim() !== '' && (signedOff?.comment ?? '').trim() !== comment.trim() ? comment : '';
+  // A read that shows it signed ends this field's own doubt for good: a later withdrawal must not bring the old notice back.
+  if (signed && ownLost) setLost(false);
+  // Signed (by this person's failed press that the re-read overtook, or by a colleague while a comment was being typed): the typed comment, when the sign-off did not take it.
+  const notSent = signed && comment.trim() !== '' && (signedOff?.comment ?? '').trim() !== comment.trim() ? comment : '';
   const outOfDate = status === 'stale' || status === 'needsReReview';
   useEffect(() => {
     if (!justSigned || !signed) return;
@@ -237,7 +240,7 @@ export function AppSignOffField({
       ) : null}
 
       {/* The re-read overtook the failure: it is signed off now, so there is nothing to try again. What was typed and not used stays to copy. */}
-      {(failure || wasLost) && signed && notSent !== '' ? (
+      {notSent !== '' ? (
         <div className={styles.message}>
           <p className={styles.line} role="status">
             Your comment was not sent.
@@ -253,13 +256,8 @@ export function AppSignOffField({
           <LostNotice
             what="signed off"
             state={again.state}
-            onReload={() =>
-              void again.run().then((ok) => {
-                if (!ok) return;
-                setLost(false);
-                setWasLost(true);
-              })
-            }
+            earlier={!ownLost}
+            onReload={() => void again.run().then((ok) => ok && setLost(false))}
           />
         </div>
       ) : null}

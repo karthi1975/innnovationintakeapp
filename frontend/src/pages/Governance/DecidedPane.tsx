@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { dayWords } from '../../components/common/dates.ts';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
 import { shownQuestions } from '../../components/governance/index.ts';
-import { AppAnswerList, AppReasonStep, useStepWords } from '../../components/reviewer/index.ts';
+import { AppAnswerList, AppReasonStep, useRegisterNotice, useStepWords } from '../../components/reviewer/index.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import { stepSentence } from '../Workspace/AppStepFoot.tsx';
@@ -75,6 +75,7 @@ export function ReopenFoot({ action, definition, submitterName, onReopen, descri
   // After a Reload the page starts again: a reason that was typed (and is still held) opens its box again, as on the coordinator's page.
   const words = useStepWords();
   const [open, setOpen] = useState(() => (words?.get(REOPEN_KEY) ?? '').trim() !== '');
+  useRegisterNotice(unconfirmed);
   if (action === undefined || !action.allowed) return null;
   const spec = definition.workflow.transitions.find((t) => t.id === action.transitionId);
   return (
@@ -107,6 +108,7 @@ export function ReopenFoot({ action, definition, submitterName, onReopen, descri
         button="Reopen"
         keepKey={REOPEN_KEY}
         blockedText={unconfirmed ? 'Reload first.' : undefined}
+        doubtSaidElsewhere={unconfirmed}
         onConfirm={onReopen}
         onCancel={() => setOpen(false)}
         describeError={describeError}

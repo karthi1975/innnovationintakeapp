@@ -168,6 +168,11 @@ describe('recording', () => {
         .map((w) => w.method),
     ).toEqual(['PATCH']);
     expect(screen.getByRole('radio', { name: 'Declined' })).toBeChecked();
+    // The save may have gone through: a second press sends nothing until the page was read again (Reload), and then it goes.
+    await user.click(record());
+    expect(fake().writes().map((w) => w.method)).toEqual(['PATCH']);
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(screen.queryByText(/Nothing was recorded\./)).toBeNull());
     await user.click(record());
     await waitFor(() => expect(fake().stage).toBe('decided'));
   });

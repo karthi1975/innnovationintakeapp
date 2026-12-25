@@ -18,7 +18,7 @@ import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 import { AppIssuedDocumentExport, type IssuedDocumentExportContext } from '../export/AppIssuedDocumentExport.tsx';
-import { isAnswerLost, LOST_TEXT } from '../reviewer/answerLost.ts';
+import { isAnswerLost, LOST_TEXT, usePanelDoubt } from '../reviewer/answerLost.ts';
 import { PanelProblem } from '../reviewer/LostNotice.tsx';
 import { formatWhen } from '../submission/format.ts';
 import { AppDocumentView } from './AppDocumentView.tsx';
@@ -99,6 +99,7 @@ export function AppProducedDocument({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const doubt = usePanelDoubt(problem);
   const model = buildDocumentModel({ questions: [...questions] }, answers, extras, template);
   const latest = versions[0] ?? requirement.latestSnapshot;
   const latestSeq = latest?.seq ?? 0;
@@ -195,13 +196,13 @@ export function AppProducedDocument({
               <DialogContent>
                 <p style={{ margin: 0 }}>It adds a new version. Earlier versions are kept.</p>
                 {missing.length > 0 ? <p>{`These sections will say “Not answered yet”: ${missing.map((s) => s.heading).join(', ')}.`}</p> : null}
-                {problem ? <PanelProblem problem={problem} notDone="It was not issued." intent="error" what="issued" onClear={() => setProblem(null)} /> : null}
+                <PanelProblem problem={problem} notDone="It was not issued." intent="error" what="issued" onClear={() => setProblem(null)} />
               </DialogContent>
               <DialogActions>
                 <AppButton variant="secondary" onClick={() => setConfirm(false)}>
                   Cancel
                 </AppButton>
-                <AppButton variant="primary" disabledFocusable={busy} onClick={() => void issue()}>
+                <AppButton variant="primary" disabledFocusable={busy || doubt} onClick={() => void issue()}>
                   {`Issue version ${latestSeq + 1}`}
                 </AppButton>
               </DialogActions>

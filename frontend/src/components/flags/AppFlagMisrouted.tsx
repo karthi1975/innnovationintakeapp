@@ -76,8 +76,9 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
         ))}
       </ul>
     ) : null;
-  // Taken after all (a lost answer, read again): the flag is open now and nothing more can be sent, so the box closes.
-  if (open && !action.allowed) setOpen(false);
+  // Taken after all (a lost answer, read again): the person's own flag is open now and nothing more can be sent, so the box closes.
+  // If it cannot be sent for any other reason the box stays, with the words in it, and says why.
+  if (open && !action.allowed && flags.some((f) => f.status === 'open')) setOpen(false);
   const dialog = open ? (
     <AppReasonDialog
       title={`Flag as misrouted: ${requestName}`}
@@ -89,6 +90,7 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
       reasonLabel="Why does this not belong with your IT domain?"
       confirmLabel={`Send flag on ${requestName}`}
       describeError={describeError}
+      confirmBlocked={!action.allowed ? `It cannot be sent now. ${action.reasons.join(' ')} What you wrote is kept.`.replace('  ', ' ') : undefined}
       onCancel={() => setOpen(false)}
       onConfirm={async (reason) => {
         await onFlag(reason);

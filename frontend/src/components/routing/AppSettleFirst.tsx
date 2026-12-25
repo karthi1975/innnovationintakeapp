@@ -66,8 +66,9 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
   const opener = useOpenerFocus(step.kind === 'settle' || step.kind === 'flag');
   const [failure, setFailure] = useState<string | null>(null);
   // The answer to "Keep" was lost: it may have been done, so it is not pressed again before the page has been read again.
-  const [lost, setLost] = useState(false);
+  const [ownLost, setLost] = useState(false);
   const again = useReadAgain();
+  const lost = again.page ? again.doubt : ownLost;
   // An add went through but its check could not be closed: "Keep" then must not say the IT domains did not change.
   const addedFor = useRef<string | null>(null);
   const check = checks[0];
@@ -133,7 +134,7 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
             <span className={styles.muted}>{`${requesterName ?? 'The requester'} kept ${check.answerLabel} when sending.`}</span>
           </div>
         )}
-        {lost ? <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} /> : null}
+        {lost ? <LostNotice earlier={!ownLost} state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} /> : null}
         {failure === null ? null : (
           <div role="alert">
             <AppMessageBar intent="error" title="It was not done.">

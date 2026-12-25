@@ -12,6 +12,6 @@ export { StaffOnly } from './StaffOnly.tsx';
 export { AdminOnly } from './AdminOnly.tsx';
 export { judgeReads, ReReadNotice } from './rereads.tsx';
 export type { Read, ReadsState } from './rereads.tsx';
-export { isAnswerLost, isDefiniteRefusal, readFresh, useReadAgain } from './answerLost.ts';
+export { isAnswerLost, isDefiniteRefusal, readFresh, useReadAgain, useRegisterNotice, usePanelDoubt } from './answerLost.ts';
 export { LostNotice } from './LostNotice.tsx';
 export { ReadAgainProvider } from './ReadAgainProvider.tsx';

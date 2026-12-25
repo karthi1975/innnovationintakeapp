@@ -41,8 +41,9 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
   }, [d.refusedSeq]);
   const changed = d.problem?.kind === 'changed';
   const failed = d.problem?.kind === 'error' ? d.problem : null;
-  const lost = d.problem?.kind === 'lost';
   const again = useReadAgain();
+  // A press that was held back (or lost its answer) says it here; a box step says it in its own box. Once the page has been read again nothing is left to say.
+  const lost = d.problem?.kind === 'lost' && (!again.page || again.doubt);
   const refusal = d.refused && (inOpen || held);
   if (!refusal && !changed && !failed && !lost && d.orphan === null && !held) return null;
   return (
@@ -63,7 +64,7 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
           </AppMessageBar>
         </div>
       ) : null}
-      {lost ? <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && d.setProblem(null))} /> : null}
+      {lost ? <LostNotice earlier={d.problem?.kind !== 'lost'} state={again.state} onReload={() => void again.run().then((ok) => ok && d.setProblem(null))} /> : null}
       {failed ? (
         <div role="alert">
           <AppMessageBar intent="error" title={failed.title}>

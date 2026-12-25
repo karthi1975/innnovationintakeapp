@@ -21,6 +21,7 @@ import { AppBadge, AppButton, AppMessageBar } from '../../common/index.ts';
 import { AppPanel } from '../../reviewer/AppPanel.tsx';
 import { AppReasons } from '../../reviewer/AppReasons.tsx';
 import { AppEvidenceLink } from '../../evidence/index.ts';
+import { usePanelDoubt } from '../../reviewer/answerLost.ts';
 import { PanelProblem } from '../../reviewer/LostNotice.tsx';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
@@ -84,7 +85,8 @@ function Loaded({ submissionId, domain, data, requestName, desk }: { submissionI
   const draft = data.draft;
   const rubric = data.rubric;
   const label = data.domainLabel;
-  const busy = decide.isPending;
+  const doubt = usePanelDoubt(problem);
+  const busy = decide.isPending || doubt;
 
   if (!rubric) {
     return (
@@ -237,7 +239,7 @@ function Loaded({ submissionId, domain, data, requestName, desk }: { submissionI
           </div>
         ) : null}
 
-        {problem ? <PanelProblem problem={problem} notDone="That was not done." onClear={() => setProblem(null)} /> : null}
+        <PanelProblem problem={problem} notDone="That was not done." onClear={() => setProblem(null)} />
 
         {!draft ? (
           <div className={styles.actions}>

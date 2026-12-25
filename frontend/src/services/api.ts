@@ -6,10 +6,15 @@
 import axios, { type AxiosRequestConfig } from 'axios';
 import { getRequestHeaders, handleUnauthorized } from '@platform';
 import { API_CONFIG } from '../config/api.ts';
+import { currentWriteGate, WriteBlocked } from './writeGate.ts';
 
 export const api = axios.create({ baseURL: API_CONFIG.baseUrl, timeout: API_CONFIG.timeoutMs });
 
+const isWrite = (method: string | undefined): boolean => (method ?? 'get').toLowerCase() !== 'get';
+
 api.interceptors.request.use(async (config) => {
+  // While the page is in doubt about an earlier write (see `writeGate`), no write leaves it: reads still do.
+  if (isWrite(config.method) && currentWriteGate()?.inDoubt()) throw new WriteBlocked();
   const headers = await getRequestHeaders();
   for (const [name, value] of Object.entries(headers)) config.headers.set(name, value);
   return config;
@@ -19,6 +24,12 @@ api.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) handleUnauthorized();
+    // A write whose answer never came (or was a fault) may have been taken: the page is in doubt until it has read again.
+    // A save that tries again by itself (`keepsTrying`), and asking for an AI draft (harmless to ask twice), do not start a doubt, but are held while one stands.
+    if (axios.isAxiosError(error) && isWrite(error.config?.method) && error.config?.keepsTrying !== true && !/\/(ai-jobs|ai-draft)$/.test(error.config?.url ?? '')) {
+      const status = error.response?.status;
+      if (status === undefined ? error.code !== 'ERR_CANCELED' : status >= 500) currentWriteGate()?.lost();
+    }
     return Promise.reject(error);
   },
 );
@@ -37,4 +48,11 @@ export async function patch<T>(url: string, body?: unknown, config?: AxiosReques
 }
 export async function del<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
   return (await api.delete<T>(url, config)).data;
+}
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** A save that the page sends again by itself until it is answered (the autosave of answers). */
+    keepsTrying?: boolean;
+  }
 }

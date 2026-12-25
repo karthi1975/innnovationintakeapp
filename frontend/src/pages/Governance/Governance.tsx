@@ -14,7 +14,7 @@ import { Spinner } from '@fluentui/react-components';
 import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
 import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { AppLink } from '../../components/common/index.ts';
 import { viewQuestions, governanceViewId } from '../../components/governance/index.ts';
@@ -22,7 +22,8 @@ import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
 import { toIso } from '../../components/fields/AppDateField.tsx';
-import { readFresh } from '../../components/reviewer/answerLost.ts';
+import { readFresh, ReadAgainContext } from '../../components/reviewer/answerLost.ts';
+import { PageDoubtBanner } from '../../components/reviewer/LostNotice.tsx';
 import { judgeReads, NotAvailable, ReReadNotice, StepWords, StepWordsContext, type Read } from '../../components/reviewer/index.ts';
 import { GOVERNANCE_BODY_QUESTION_ID } from '@intake/shared/api/review';
 import { ReviewFailed } from '../../components/signoff/index.ts';
@@ -30,6 +31,7 @@ import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { useReview } from '../../hooks/queries/useDomains.ts';
 import { useListedRequest, useStaffDefinition } from '../../hooks/queries/useQueues.ts';
 import { isStaffResponse, useWorkspaceSubmission, WORKSPACE_SUBMISSION_KEY } from '../../hooks/queries/useWorkspace.ts';
+import { installWriteGate } from '../../services/writeGate.ts';
 import { ListedTitle } from '../Workspace/ListedTitle.tsx';
 import { DecidedNotice } from './DecidedNotice.tsx';
 import { GovernanceDesk } from './GovernanceDesk.tsx';
@@ -75,6 +77,32 @@ function GovernanceFor({ id }: { id: string }) {
   // A step whose answer was lost: it may or may not have been taken. Held here, above the desk, until a fresh read (Reload) clears it.
   const [unconfirmed, setUnconfirmed] = useState<'record' | 'reopen' | null>(null);
   const [attempted, setAttempted] = useState(false);
+  // The page's doubt: from a write whose answer was lost (any step or panel on it) until the page was read again. No write leaves meanwhile.
+  const [doubt, setDoubt] = useState(false);
+  const doubtNow = useRef(false);
+  const [notices, setNotices] = useState(0);
+  const addNotice = useCallback(() => {
+    setNotices((n) => n + 1);
+    return () => setNotices((n) => n - 1);
+  }, []);
+  const hold = (): void => {
+    doubtNow.current = true;
+    setDoubt(true);
+  };
+  useEffect(() => {
+    doubtNow.current = doubt;
+  }, [doubt]);
+  useEffect(
+    () =>
+      installWriteGate({
+        inDoubt: () => doubtNow.current,
+        lost: () => {
+          doubtNow.current = true;
+          setDoubt(true);
+        },
+      }),
+    [],
+  );
   // The read made after Reload: until one has succeeded, an unconfirmed step stays unconfirmed.
   const [read, setRead] = useState<'idle' | 'reading' | 'failed'>('idle');
   // When the read that settles an unconfirmed step was made: it counts only once the page shows data at least that new (see `fresh`).
@@ -145,20 +173,31 @@ function GovernanceFor({ id }: { id: string }) {
   }
   const values = start?.values ?? {};
   if (sub.stage === 'governance' && !wasOpen) setWasOpen(true);
-  const reload = (): void => {
+  const reload = (): Promise<boolean> => {
+    if (read === 'reading') return Promise.resolve(false); // one read at a time: pressed twice, the first is still going
     setReloads((n) => n + 1);
     setRead('reading');
     setReadAt(null);
     void qc.invalidateQueries({ queryKey: ['review', id] });
     // The same reading as everywhere: offline, or a read that failed, leaves the doubt (see `readFresh`).
-    readFresh(qc, [WORKSPACE_SUBMISSION_KEY(id)]).then(setReadAt, () => setRead('failed'));
+    return readFresh(qc, [WORKSPACE_SUBMISSION_KEY(id)]).then(
+      (at) => {
+        setReadAt(at);
+        return true;
+      },
+      () => {
+        setRead('failed');
+        return false;
+      },
+    );
   };
   // Unconfirmed ends together with the fresh data being shown, never before: a read that has answered but is not drawn yet changes nothing.
   const fresh = readAt !== null && submission.dataUpdatedAt >= readAt;
   const stillUnconfirmed = fresh ? null : unconfirmed;
   const shownRead = fresh ? 'idle' : read;
   // Once the fresh data is drawn the matter is settled for good: it does not come back at a later Reload.
-  if (fresh && unconfirmed !== null) {
+  if (fresh && (unconfirmed !== null || doubt)) {
+    setDoubt(false);
     setUnconfirmed(null);
     setRead('idle');
     setReadAt(null);
@@ -172,47 +211,51 @@ function GovernanceFor({ id }: { id: string }) {
   };
   const governing = sub.stage === 'governance' || sub.stage === 'decided';
   return (
-    <StepWordsContext.Provider value={words}>
-      <UnsavedGuard>
+    <ReadAgainContext.Provider value={{ page: true, doubt, state: shownRead, run: reload, markLost: hold, notices, addNotice }}>
+      <StepWordsContext.Provider value={words}>
+        <UnsavedGuard>
+          <PageDoubtBanner />
         <ReReadNotice failed={reads.failed} />
-        {colleague ? <DecidedNotice id={id} attempted={attempted} /> : null}
-        {governing ? (
-          <GovernanceDesk
-            key={`${sub.stage}:${reloads}`}
-            id={id}
-            data={staffData}
-            definition={definition.data}
-            peers={review.data?.peers ?? []}
-            doors={doors.data?.requirements ?? []}
-            doorAnswers={doors.data?.answers ?? {}}
-            doorsState={doors.isError ? 'failed' : doors.data === undefined ? 'loading' : 'ready'}
-            onRetryDoors={() => void doors.refetch()}
-            values={values}
-            baseline={start?.baseline ?? {}}
-            today={today}
-            prefilledOn={dateSet ? undefined : openedOn}
-            setValue={(qid, v) => {
-              if (qid === 'gov.date') setDateSet(true);
-              setStart((s) => (s === null ? s : { ...s, values: { ...s.values, [qid]: v } }));
-            }}
-            done={doneText}
-            onDone={(kind, text) => setDone({ kind, text })}
-            onReload={reload}
-            unconfirmed={stillUnconfirmed}
-            read={shownRead}
-            onUnconfirmed={(kind) => {
-              setReadAt(null);
-              setRead('idle');
-              setUnconfirmed(kind);
-            }}
-            onAttempt={() => setAttempted(true)}
-            onRefresh={refreshAfterRefusal}
-          />
-        ) : (
-          <Earlier id={id} data={staffData} definition={definition.data} done={doneText} />
-        )}
-      </UnsavedGuard>
-    </StepWordsContext.Provider>
+          {colleague ? <DecidedNotice id={id} attempted={attempted} /> : null}
+          {governing ? (
+            <GovernanceDesk
+              key={`${sub.stage}:${reloads}`}
+              id={id}
+              data={staffData}
+              definition={definition.data}
+              peers={review.data?.peers ?? []}
+              doors={doors.data?.requirements ?? []}
+              doorAnswers={doors.data?.answers ?? {}}
+              doorsState={doors.isError ? 'failed' : doors.data === undefined ? 'loading' : 'ready'}
+              onRetryDoors={() => void doors.refetch()}
+              values={values}
+              baseline={start?.baseline ?? {}}
+              today={today}
+              prefilledOn={dateSet ? undefined : openedOn}
+              setValue={(qid, v) => {
+                if (qid === 'gov.date') setDateSet(true);
+                setStart((s) => (s === null ? s : { ...s, values: { ...s.values, [qid]: v } }));
+              }}
+              done={doneText}
+              onDone={(kind, text) => setDone({ kind, text })}
+              onReload={() => void reload()}
+              unconfirmed={stillUnconfirmed}
+              read={shownRead}
+              onUnconfirmed={(kind) => {
+                hold();
+                setReadAt(null);
+                setRead('idle');
+                setUnconfirmed(kind);
+              }}
+              onAttempt={() => setAttempted(true)}
+              onRefresh={refreshAfterRefusal}
+            />
+          ) : (
+            <Earlier id={id} data={staffData} definition={definition.data} done={doneText} />
+          )}
+        </UnsavedGuard>
+      </StepWordsContext.Provider>
+    </ReadAgainContext.Provider>
   );
 }
 

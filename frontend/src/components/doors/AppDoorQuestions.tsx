@@ -29,7 +29,7 @@ import { formatAnswer } from '../fields/registry.ts';
 import { PHI_CAPTION } from '../fields/PhiCaption.tsx';
 import { AppFormRenderer } from '../renderer/AppFormRenderer.tsx';
 import type { FormConflict, FormDefinition, QuestionMeta } from '../renderer/types.ts';
-import { isAnswerLost, isLostText, LOST_TEXT } from '../reviewer/answerLost.ts';
+import { isAnswerLost, LOST_TEXT, usePanelDoubt } from '../reviewer/answerLost.ts';
 import { PanelProblem } from '../reviewer/LostNotice.tsx';
 import { AppAiSuggestionCard } from '../submission/AppAiSuggestionCard.tsx';
 import { AppAiTaskStatus, type AppAiTaskState } from '../submission/AppAiTaskStatus.tsx';
@@ -102,6 +102,9 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   const revs = useRef<Record<QuestionId, number>>({ ...answerRevs });
   const [conflicts, setConflicts] = useState<Record<QuestionId, FormConflict>>({});
   const [problem, setProblem] = useState<string | null>(null);
+  // In doubt about an earlier write the page sends nothing: typed answers stay here, count as not saved, and are saved when the page was read again.
+  const doubt = usePanelDoubt(problem);
+  const wasDoubt = useRef(false);
   const [marked, setMarked] = useState(false);
   /** The question whose "Keep mine" could not read the latest answers: the problem message then offers Try again for it. */
   const [retryMine, setRetryMine] = useState<QuestionId | null>(null);
@@ -236,6 +239,11 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
     }
   };
 
+  useEffect(() => {
+    if (wasDoubt.current && !doubt && (failed.current.size > 0 || dirty.current.size > 0)) void save([...failed.current], false);
+    wasDoubt.current = doubt;
+  });
+
   const resolve = async (id: QuestionId, keep: 'theirs' | 'mine'): Promise<void> => {
     const theirs = conflicts[id]?.theirs;
     setConflicts((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== id)));
@@ -264,7 +272,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   };
 
   const decide = async (s: DoorSuggestion, decision: 'accept' | 'edit' | 'reject'): Promise<void> => {
-    if (!ai) return;
+    if (!ai || doubt) return; // in doubt about an earlier write nothing is sent: Use waits for the Reload
     setProblem(null);
     try {
       const body: DecideDoorSuggestionRequest = {
@@ -359,7 +367,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         </div>
       ) : null}
       {ai && !(desk && aiState) ? <AppAiTaskStatus task={ai.task} onTryAgain={ai.onRequest} /> : null}
-      {problem && isLostText(problem) ? <PanelProblem problem={problem} notDone="Not saved." intent="error" what="saved" onClear={() => setProblem(null)} /> : problem ? (
+      {doubt ? <PanelProblem problem={problem} notDone="Not saved." intent="error" what="saved" onClear={() => setProblem(null)} /> : problem ? (
         <div role="alert">
           <AppMessageBar intent="error" title="Not saved.">
             {problem}

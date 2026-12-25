@@ -38,8 +38,9 @@ export function AppRecordKeptDialog({ requirementLabel, requestName, onCancel, o
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // The answer was lost: it may have been recorded, so it is not sent again before the page has been read again.
-  const [lost, setLost] = useState(false);
+  const [ownLost, setLost] = useState(false);
   const again = useReadAgain();
+  const lost = again.page ? again.doubt : ownLost;
 
   const submit = async (): Promise<void> => {
     if (busy || lost) return;
@@ -87,7 +88,7 @@ export function AppRecordKeptDialog({ requirementLabel, requestName, onCancel, o
               <Textarea value={reason} rows={3} resize="vertical" onChange={(_, d) => setReason(d.value)} />
             </Field>
             {lost ? (
-              <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} />
+              <LostNotice earlier={!ownLost} state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} />
             ) : failure ? (
               <div role="alert">
                 <AppMessageBar intent="error" title="It was not recorded.">

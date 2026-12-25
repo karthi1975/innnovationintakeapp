@@ -6,6 +6,7 @@
 import { makeStyles } from '@fluentui/react-components';
 import { useId } from 'react';
 import { AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
+import { useRegisterNotice } from '../../components/reviewer/answerLost.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import type { Problem } from './useDecisionDesk.ts';
@@ -52,6 +53,7 @@ const useStyles = makeStyles({
 });
 
 export function RecordFoot({ id, sentence, blockedBy, holds, problem, unconfirmed, read, busy, onRecord, onReload }: RecordFootProps) {
+  useRegisterNotice(unconfirmed || (problem?.kind === 'failed' && problem.reload === true)); // these say the page's doubt themselves, each with its own Reload
   const styles = useStyles();
   const uid = useId();
   const blocked = holds.length > 0 || blockedBy !== null || busy || unconfirmed;

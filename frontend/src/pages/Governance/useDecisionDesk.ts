@@ -12,7 +12,7 @@ import { sameValue } from '@intake/shared/engine/answers/index';
 import { useRef, useState } from 'react';
 import { answersToSend, governanceViewId, missingQuestions, missingSentence, shownQuestions, viewQuestions } from '../../components/governance/index.ts';
 import { decisionSentence } from '../../components/governance/restate.ts';
-import { isDefiniteRefusal } from '../../components/reviewer/answerLost.ts';
+import { isAnswerLost, isDefiniteRefusal } from '../../components/reviewer/answerLost.ts';
 import { joinNames } from '../../components/signoff/index.ts';
 import { useGovernanceActions } from '../../hooks/queries/useDomains.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -140,7 +140,7 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
         if (isDefiniteRefusal(error) && toApiFailure(error).code !== 'VALIDATION') {
           setProblem({ kind: 'failed', text, reload: true });
           onRefresh();
-        } else setProblem({ kind: 'failed', text });
+        } else setProblem(isAnswerLost(error) ? { kind: 'failed', text, reload: true } : { kind: 'failed', text }); // a lost save holds the page (see writeGate): Reload ends it
       } else if (!isDefiniteRefusal(error)) {
         // No answer, or a server fault, on the step: it may have been recorded. Say nothing is recorded only after a fresh read shows it.
         onUnconfirmed();

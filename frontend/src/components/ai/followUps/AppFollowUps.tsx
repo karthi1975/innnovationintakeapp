@@ -19,7 +19,7 @@ import { fieldEntry } from '../../fields/registry.ts';
 import { AppPanel } from '../../reviewer/AppPanel.tsx';
 import { AppReasons } from '../../reviewer/AppReasons.tsx';
 import { toApiFailure } from '../../../services/submissionService.ts';
-import { isAnswerLost, LOST_TEXT } from '../../reviewer/answerLost.ts';
+import { isAnswerLost, LOST_TEXT, usePanelDoubt } from '../../reviewer/answerLost.ts';
 import { PanelProblem } from '../../reviewer/LostNotice.tsx';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
@@ -107,7 +107,8 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
   const [message, setMessage] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const busy = act.decide.isPending || act.edit.isPending || act.withdraw.isPending || sending;
+  const doubt = usePanelDoubt(problem);
+  const busy = act.decide.isPending || act.edit.isPending || act.withdraw.isPending || sending || doubt;
   const approved = data.followUps.filter((f) => f.status === 'approved');
   const earlier = data.followUps.filter((f) => f.status !== 'approved');
   const askBlocked = !data.request.allowed;
@@ -127,7 +128,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
 
   const ids = approved.map((f) => f.id).filter((id) => selected.has(id));
   // After a lost answer the message may have gone: it is not sent again before the page has been read again.
-  const canSend = ids.length > 0 && message.trim() !== '' && !busy && problem !== LOST_TEXT;
+  const canSend = ids.length > 0 && message.trim() !== '' && !busy;
   const send = async (): Promise<void> => {
     if (!canSend) return;
     setProblem(null);
@@ -320,7 +321,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
           </div>
         ) : null}
 
-        {problem ? <PanelProblem problem={problem} notDone="That was not done." onClear={() => setProblem(null)} /> : null}
+        <PanelProblem problem={problem} notDone="That was not done." onClear={() => setProblem(null)} />
       </div>
     </AppPanel>
   );

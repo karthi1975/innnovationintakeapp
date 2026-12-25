@@ -15,13 +15,15 @@ import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useUnsaved } from '../../components/layout/unsaved/index.ts';
-import { isAnswerLost, type StepWords } from '../../components/reviewer/index.ts';
+import { isAnswerLost, useReadAgain, type StepWords } from '../../components/reviewer/index.ts';
 import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
+import { useSaveAfterDoubt } from './useSaveAfterDoubt.ts';
 import { NONE, sameStep, stepOffered, type OpenStep } from './openStep.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
+import { WriteBlocked } from '../../services/writeGate.ts';
 
 export type Problem = { kind: 'changed' } | { kind: 'lost' } | { kind: 'error'; title: string; text: string };
 export type { OpenStep };
@@ -40,6 +42,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const qc = useQueryClient();
   const reasonTyped = (): boolean => words.hasTyped();
   const me = useMe();
+  const again = useReadAgain();
   const record = submission.submission;
   const id = record.id;
   const actions = useWorkspaceActions(id);
@@ -98,11 +101,11 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   };
   /** A write needs everything typed to be saved first, and the version autosave holds. */
   const settled = async (): Promise<number> => {
+    if (again.doubt) throw new WriteBlocked(); // nothing is saved or sent before the page was read again; typed answers stay
     if (!(await auto.flush())) throw new Error('Your answers are not all saved yet. Use Try again beside the save status, then continue.');
     return auto.version();
   };
 
-  // ── the one open step ──
   const openStep = (next: OpenStep): void => {
     if (next.kind !== 'none' && open.kind !== 'none' && !sameStep(open, next) && words.openTyped()) {
       setRefused((n) => n + 1);
@@ -129,7 +132,6 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const setRoutingStep = (step: RoutingStep): void => openStep(step.kind === 'none' ? (open.kind === 'routing' ? NONE : open) : { kind: 'routing', step });
   const setFootKey = (key: string): void => openStep(key === 'none' ? (open.kind === 'foot' ? NONE : open) : { kind: 'foot', key });
 
-  // ── the stage's form: private until marked answered ──
   const pending = new Set(view.pendingPublish);
   const isPrivate = (qid: string): boolean => pending.has(qid) || typed.has(qid);
   const activeView = definition.views.find((v) => v.id === viewId);
@@ -167,14 +169,12 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
       setViewId(v);
     });
 
-  // ── steps, undo, assignment ──
   const runStep = async (a: TransitionAction, reason: string | undefined, extra?: { governanceBodyId: string }): Promise<void> => {
     const expectedVersion = await settled();
     const res = await actions.step.mutateAsync({ transitionId: a.transitionId, expectedVersion, ...(reason ? { reason } : {}), ...(extra ?? {}) });
     auto.setVersion(res.submission.version);
     onStep(a.label);
   };
-  /** A step taken without a box failed: said at the top, the page stays. */
   const stepFailed = (error: unknown): void => setProblem(classify(error));
   const undoStep = async (reason: string): Promise<void> => {
     const expectedVersion = await settled();
@@ -192,7 +192,6 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     });
   };
 
-  // ── routing, flags, checks ──
   const decide = async (domain: string, kind: 'override' | 'manual', routed: boolean, reason: string): Promise<void> => {
     const expectedVersion = await settled();
     auto.setVersion((await actions.decideRouting.mutateAsync({ domain, body: { kind, routed, reason, expectedVersion } })).version);
@@ -201,7 +200,6 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     const expectedVersion = await settled();
     auto.setVersion((await actions.clearRouting.mutateAsync({ domain, body: { kind, reason, expectedVersion } })).version);
   };
-  /** Domains the server's reply shows as routed that the person did not choose. */
   const joined = useRef<string[]>([]);
   const add = async (domains: string[], reason: string): Promise<void> => {
     const expectedVersion = await settled();
@@ -226,6 +224,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const dismissCheck = async (questionId: string): Promise<void> => {
     followDismiss((await actions.dismissKeptCheck.mutateAsync(questionId)).version);
   };
+  useSaveAfterDoubt(again.doubt, auto);
   const reload = (): void => {
     setProblem(null);
     words.markReload();

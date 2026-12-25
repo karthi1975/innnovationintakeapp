@@ -66,6 +66,8 @@ export interface AppReasonStepProps {
   describeError?: ((error: unknown) => string) | undefined;
   /** Something to press beside a failure ("Reload"), given the error. */
   afterFailure?: ((error: unknown) => ReactNode) | undefined;
+  /** The page says the doubt itself, beside the step (with its own Reload): the step stays blocked but adds no notice. */
+  doubtSaidElsewhere?: boolean | undefined;
 }
 
 const useStyles = makeStyles({
@@ -93,6 +95,7 @@ export function AppReasonStep({
   onCancel,
   describeError,
   afterFailure,
+  doubtSaidElsewhere = false,
 }: AppReasonStepProps) {
   const styles = useStyles();
   const uid = useId();
@@ -121,7 +124,8 @@ export function AppReasonStep({
 
   const typed = reason.trim() !== '';
   // A lost answer: it may have been done, so it is not sent a second time before the page has been read again.
-  const lost = failure?.lost === true;
+  const ownLost = failure?.lost === true;
+  const lost = again.page ? again.doubt : ownLost;
   const ready = (typed || reasonOptional) && !blockedText && !lost;
   useUnsaved(unsavedName, open && typed);
   // The page asks its store whether a step is open with words in it.
@@ -204,8 +208,8 @@ export function AppReasonStep({
             {typeof sentence === 'function' ? sentence(reason.trim()) : sentence}
           </p>
         </div>
-        {lost ? (
-          <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setFailure(null))} />
+        {lost && !doubtSaidElsewhere && !(failure !== null && failure.text === '') ? (
+          <LostNotice earlier={!ownLost} state={again.state} onReload={() => void again.run().then((ok) => ok && setFailure(null))} />
         ) : failure && failure.text !== '' ? (
           <div role="alert">
             <AppMessageBar intent="error" title="It was not done.">

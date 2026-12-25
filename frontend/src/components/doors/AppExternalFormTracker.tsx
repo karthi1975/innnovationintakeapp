@@ -18,7 +18,7 @@ import { action } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppMessageBar, AppRadioGroup } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
-import { isAnswerLost, LOST_TEXT } from '../reviewer/answerLost.ts';
+import { isAnswerLost, LOST_TEXT, usePanelDoubt } from '../reviewer/answerLost.ts';
 import { PanelProblem } from '../reviewer/LostNotice.tsx';
 import { formatWhen } from '../submission/format.ts';
 import { AppContacts } from './AppContacts.tsx';
@@ -101,6 +101,7 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
   const [link, setLink] = useState(current?.link ?? '');
   const [notes, setNotes] = useState(current?.notes ?? '');
   const [problem, setProblem] = useState<string | null>(null);
+  const doubt = usePanelDoubt(problem);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copyNote, setCopyNote] = useState('');
@@ -333,9 +334,9 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
             </AppMessageBar>
           </div>
         ) : null}
-        {problem && !inConflict ? <PanelProblem problem={problem} notDone="Not saved." intent="error" what="saved" onClear={() => setProblem(null)} /> : null}
+        <PanelProblem problem={problem} notDone="Not saved." intent="error" what="saved" onClear={() => setProblem(null)} />
         <div className={styles.actions}>
-          <AppButton variant="primary" disabledFocusable={locked || busy || inConflict} onClick={() => void save()}>
+          <AppButton variant="primary" disabledFocusable={locked || busy || inConflict || doubt} onClick={() => void save()}>
             Save status
           </AppButton>
           <span role="status" aria-live="polite">

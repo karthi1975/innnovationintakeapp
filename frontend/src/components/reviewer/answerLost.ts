@@ -5,10 +5,12 @@
  * A plain error thrown before anything was sent (not an HTTP failure) is not a lost answer.
  */
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { toApiFailure } from '../../services/submissionService.ts';
+import { WriteBlocked } from '../../services/writeGate.ts';
 
 export function isAnswerLost(error: unknown): boolean {
+  if (error instanceof WriteBlocked) return true; // held back for an earlier lost answer: still not known
   const f = toApiFailure(error);
   return f.network || (f.status !== undefined && f.status >= 500);
 }
@@ -41,34 +43,60 @@ export async function readFresh(qc: QueryClient, keys?: readonly (readonly unkno
   const queries = keys === undefined ? cache.findAll({ type: 'active' }) : keys.flatMap((queryKey) => cache.findAll({ queryKey }));
   const needed = keys === undefined ? queries.filter((q) => q.state.dataUpdatedAt > 0) : queries;
   if (keys !== undefined && needed.length === 0) throw new Error('nothing to read');
-  await Promise.all(queries.map((q) => qc.refetchQueries({ queryKey: q.queryKey, exact: true }).catch(() => undefined)));
+  // Everything else on screen is read too (a panel's own data), but only the named queries have to succeed.
+  const rest = keys === undefined ? [] : cache.findAll({ type: 'active' }).filter((q) => !queries.includes(q));
+  await Promise.all([...queries, ...rest].map((q) => qc.refetchQueries({ queryKey: q.queryKey, exact: true }).catch(() => undefined)));
   for (const q of needed) if (q.state.fetchStatus === 'paused' || q.state.status === 'error' || q.state.dataUpdatedAt < startedAt) throw new Error('not read');
   return Math.min(...needed.map((q) => q.state.dataUpdatedAt));
 }
 
 /** Reads the page's data again; resolves when it is done and drawn, rejects when it cannot be read. */
 export type ReadAgain = () => Promise<void>;
-export const ReadAgainContext = createContext<ReadAgain | null>(null);
 
 export type ReadState = 'idle' | 'reading' | 'failed';
 
+/** What a page that can read itself again gives to the steps below it. `doubt` belongs to the PAGE: no step of it writes until a read has succeeded. */
+export interface PageDoubt {
+  /** True for a page that holds writes back while in doubt (it named its queries); false for the app-wide default, which only reads. */
+  page: boolean;
+  doubt: boolean;
+  state: ReadState;
+  run: () => Promise<boolean>;
+  markLost: () => void;
+  /** How many notices on the page already say the doubt (each has its own Reload); with none, the page says it itself. */
+  notices: number;
+  addNotice: () => () => void;
+}
+export const ReadAgainContext = createContext<PageDoubt | null>(null);
+
 /**
- * The Reload that settles a lost answer: it reads again, and only when that has succeeded (and been drawn) is the doubt over. With no page to
- * read (a component on its own) there is nothing to read, and the doubt is over at once.
+ * The Reload that settles a lost answer, and whether the page is in doubt. With a page above (`ReadAgainProvider`) the doubt is the page's and
+ * ends only when the page was read again (one read at a time; pressing twice shares it). With no page to read (a component on its own) each
+ * component keeps its own, and the doubt is over at once on Reload.
  */
-export function useReadAgain(): { state: ReadState; run: () => Promise<boolean> } {
-  const read = useContext(ReadAgainContext);
+export function useReadAgain(): { state: ReadState; run: () => Promise<boolean>; doubt: boolean; markLost: () => void; page: boolean; notices: number } {
+  const page = useContext(ReadAgainContext);
   const [state, setState] = useState<ReadState>('idle');
+  const [doubt, setDoubt] = useState(false);
   const run = useCallback(async (): Promise<boolean> => {
-    setState('reading');
-    try {
-      await read?.();
-      setState('idle');
-      return true;
-    } catch {
-      setState('failed');
-      return false;
-    }
-  }, [read]);
-  return { state, run };
+    setDoubt(false);
+    setState('idle');
+    return true;
+  }, []);
+  const markLost = useCallback(() => setDoubt(true), []);
+  if (page) return page;
+  return { state, run, doubt, markLost, page: false, notices: 0 };
+}
+
+/** Whether a panel that writes must wait: the page is in doubt (with a page above), or the panel's own problem line is the "could not tell" one. */
+export function usePanelDoubt(problem: string | null): boolean {
+  const again = useReadAgain();
+  return again.page ? again.doubt : isLostText(problem);
+}
+
+/** A notice that says the page's doubt (with its own Reload) tells the page so, while it is shown: the page adds its own line only when none does. */
+export function useRegisterNotice(active: boolean): void {
+  const page = useContext(ReadAgainContext);
+  const add = page?.addNotice;
+  useEffect(() => (active && add ? add() : undefined), [active, add]);
 }

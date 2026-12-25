@@ -19,6 +19,7 @@ import axios from 'axios';
 import { endpoints } from '../config/api.ts';
 import { recordStep } from '../hooks/stepRecord.ts';
 import { get, patch, post } from './api.ts';
+import { WriteBlocked } from './writeGate.ts';
 
 /**
  * A check the requester chose to keep (C2, ARCH-ai-assistance 2.2): the routing question and the cue phrase that raised it.
@@ -44,7 +45,7 @@ export const submissionService = {
   history: (id: string, { limit, cursor }: PageParams): Promise<HistoryResponse> =>
     get<HistoryResponse>(endpoints.submissionHistory(id), { params: { limit, ...(cursor ? { cursor } : {}) } }),
   get: (id: string): Promise<SubmissionResponse> => get<SubmissionResponse>(endpoints.submission(id)),
-  saveAnswers: (id: string, body: SaveAnswersRequest): Promise<SaveAnswersResponse> => patch<SaveAnswersResponse>(endpoints.submissionAnswers(id), body),
+  saveAnswers: (id: string, body: SaveAnswersRequest): Promise<SaveAnswersResponse> => patch<SaveAnswersResponse>(endpoints.submissionAnswers(id), body, { keepsTrying: body.commit !== true }),
   // Every step a person takes on a request (the workspace, governance, a review) answers here: the step is recorded with the version the
   // server answered with, so a list can tell this person's own step from somebody else's change when they come back to it.
   transition: async (id: string, body: SubmitTransitionRequest): Promise<TransitionResponse> => {
@@ -68,6 +69,8 @@ export interface ApiFailure {
 }
 
 export function toApiFailure(error: unknown): ApiFailure {
+  // A write held back because the page is in doubt: nothing was sent, and it can go again once the page was read (a save tries again by itself).
+  if (error instanceof WriteBlocked) return { network: false, message: error.message, retryable: true };
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
     if (status === undefined) {

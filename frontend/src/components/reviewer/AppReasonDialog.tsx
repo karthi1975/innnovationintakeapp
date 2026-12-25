@@ -32,6 +32,8 @@ export interface AppReasonDialogProps {
   onConfirm: (reason: string) => Promise<void>;
   /** Plain words for a failure; defaults to the error's message. */
   describeError?: (error: unknown) => string;
+  /** Why it cannot be sent right now (the page's rule changed while the box was open). It is said in the box; the words typed stay. */
+  confirmBlocked?: string | undefined;
 }
 
 const useStyles = makeStyles({
@@ -52,6 +54,7 @@ export function AppReasonDialog({
   onCancel,
   onConfirm,
   describeError,
+  confirmBlocked,
 }: AppReasonDialogProps) {
   const styles = useStyles();
   const uid = useId();
@@ -60,13 +63,14 @@ export function AppReasonDialog({
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // A lost answer: it may have been done, so it is not sent again before the page has been read again.
-  const [lost, setLost] = useState(false);
+  const [ownLost, setLost] = useState(false);
   const again = useReadAgain();
+  const lost = again.page ? again.doubt : ownLost;
   // A reason typed and not sent is lost by leaving (ADR-S7).
   useUnsaved('reason', reason.trim() !== '');
 
   const submit = async (): Promise<void> => {
-    if (busy || lost) return;
+    if (busy || lost || confirmBlocked) return;
     const blocked = validate?.() ?? null;
     if (blocked) {
       setProblem(blocked);
@@ -111,8 +115,13 @@ export function AppReasonDialog({
             <Field label={reasonLabel} required={!reasonOptional} validationState={problem ? 'error' : 'none'} {...(problem ? { validationMessage: problem } : {})}>
               <Textarea value={reason} rows={3} resize="vertical" onChange={(_, d) => setReason(d.value)} />
             </Field>
+            {confirmBlocked ? (
+              <p role="status" className={styles.intro}>
+                {confirmBlocked}
+              </p>
+            ) : null}
             {lost ? (
-              <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} />
+              <LostNotice earlier={!ownLost} state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} />
             ) : failure ? (
               <div role="alert">
                 <AppMessageBar intent="error" title="It was not done.">
@@ -125,7 +134,7 @@ export function AppReasonDialog({
             <AppButton variant="secondary" onClick={onCancel}>
               Cancel
             </AppButton>
-            <AppButton variant={variant} disabledFocusable={busy || lost} onClick={() => void submit()}>
+            <AppButton variant={variant} disabledFocusable={busy || lost || !!confirmBlocked} onClick={() => void submit()}>
               {confirmLabel}
             </AppButton>
           </DialogActions>
