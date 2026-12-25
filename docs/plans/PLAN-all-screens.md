@@ -31,6 +31,9 @@
 | Wave 3: S17 to S19 | Live since 2026-12-25 (`c200172`). Report: `docs/qa/QA-wave3.md` |
 | Coordinator page: a lost answer is not called "not done" | Live with wave 4 |
 | Wave 4: S20 to S24 | Live since 2026-12-25 (`0195ffc`), approved by the Director the same day. Question 2 answered yes (D-100). Question 1 stays open: the server keeps sending what it sends today. Report: `docs/qa/QA-wave4.md` |
+| Wave 5: S25 to S30, with two additions (D-101) | Being built since 2026-12-25 on this computer. Order: S25, S26 and S42 together; then S27; then S28; then S29; then S30 |
+| S42 (added): the requester's earlier replies | In the requester's view, their own earlier question and reply. Owns `shared/src/policy/project.ts`, its test, and the backend tests of the requester's view |
+| S43 (added): Send and Reply when the answer is lost | Part of S28 and S29: the page says it cannot tell, sends nothing twice, and Reload settles it |
 | All others | Not started |
 
 ## Titles and motion (D-98)
