@@ -13,6 +13,8 @@ import { useId } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppDisclosure } from '../common/index.ts';
+import { AppWhereItGoes } from './AppWhereItGoes.tsx';
+import { useCheckChanges } from './checkChangesContext.ts';
 import type { RoutedDomainLine, RoutingSummaryData } from './summarizeRouting.ts';
 
 export interface AppRoutingSummaryProps {
@@ -37,7 +39,12 @@ const useStyles = makeStyles({
 
 const count = (n: number): string => `${n} IT ${n === 1 ? 'domain' : 'domains'}`;
 
-export function AppRoutingSummary({ summary, onChange }: AppRoutingSummaryProps) {
+/** Where the page lets answers be changed in place (`CheckChangesProvider`) this is "Where it goes"; elsewhere the block as it was. */
+export function AppRoutingSummary(props: AppRoutingSummaryProps) {
+  return useCheckChanges() ? <AppWhereItGoes /> : <RoutingBlocks {...props} />;
+}
+
+function RoutingBlocks({ summary, onChange }: AppRoutingSummaryProps) {
   const styles = useStyles();
   const uid = useId();
   const { needed, toCheck, alsoNeeded, notNeeded, waiting, routedCount } = summary;

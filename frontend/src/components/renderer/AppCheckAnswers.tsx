@@ -2,12 +2,16 @@
  * AppCheckAnswers: the last page of a `paged` form (DESIGN-intake-ux A2). Every answer in words with
  * a Change action; required answers still missing are listed and Send says why it is blocked. Send is the
  * one primary action, bottom-left, with Back and Save and finish later to its right (D-55).
+ *
+ * Where answers are changed in place (`CheckChangesProvider`, S27) this holds the other answers: one that already stands under an IT
+ * domain is not repeated, a missing question that stands open on the page is gone to there, and the page starts at "Where it goes".
  */
 import { makeStyles, tokens } from '@fluentui/react-components';
-import { useId, type Ref } from 'react';
+import { useId, useImperativeHandle, useRef, type Ref } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { border, pad } from '../common/styles.ts';
+import { useCheckChanges } from '../routing/checkChangesContext.ts';
 import { AppErrorSummary } from './AppErrorSummary.tsx';
 import type { CheckRow, ErrorItem } from './types.ts';
 
@@ -48,17 +52,24 @@ const useStyles = makeStyles({
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.field, rowGap: density.gap.inline },
 });
 
-export function AppCheckAnswers({ rows, missing, holdReason, phiWarning, onChange, onSend, sendLabel = 'Send', onBack, onSaveForLater, headingRef }: AppCheckAnswersProps) {
+export function AppCheckAnswers({ rows: all, missing, holdReason, phiWarning, onChange, onSend, sendLabel = 'Send', onBack, onSaveForLater, headingRef }: AppCheckAnswersProps) {
   const styles = useStyles();
+  const changes = useCheckChanges();
+  const rows = changes ? all.filter((r) => !changes.shown.has(r.questionId)) : all;
+  const ownHeading = useRef<HTMLHeadingElement>(null);
+  useImperativeHandle(headingRef, () => (changes?.heading() ?? ownHeading.current) as HTMLHeadingElement);
+  const goTo = (id: string): void => {
+    if (changes?.focusInPlace(id) !== true) onChange(id);
+  };
   const blocked = missing.length > 0 || holdReason !== undefined;
   const pending = rows.filter((r) => r.suggestionPending === true);
   const pendingId = useId();
   return (
     <div className={styles.root}>
-      <h2 ref={headingRef} tabIndex={-1} className={styles.heading}>
-        Check your answers before sending
+      <h2 ref={ownHeading} tabIndex={-1} className={styles.heading}>
+        {changes ? 'Your other answers' : 'Check your answers before sending'}
       </h2>
-      <AppErrorSummary errors={missing} onSelect={onChange} withMessage />
+      <AppErrorSummary errors={missing} onSelect={goTo} withMessage />
       {pending.length > 0 ? (
         <section className={styles.pending} aria-labelledby={pendingId}>
           <strong id={pendingId}>{`${pending.length} AI ${pending.length === 1 ? 'suggestion is' : 'suggestions are'} still to check`}</strong>

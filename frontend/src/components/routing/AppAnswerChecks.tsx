@@ -7,17 +7,23 @@
  * HCI: Tolerance and constraints (a slip becomes visible before an act that cannot be undone), a sensibility check, Recognition
  * (the person's own words are quoted), Feedback (a kept check says so, with Undo), no meaning by colour alone (every state is
  * words), keyboard: both choices are buttons, focus goes to the kept status or back to the choice.
+ *
+ * Inside `CheckChangesProvider` (S27) "Change my answer" opens the question under the check instead of leaving the page. What a check
+ * asks, and that Send waits for it, stay the same. The check stays in its place until Done, so the choices do not vanish while in use.
  */
 import { makeStyles, tokens } from '@fluentui/react-components';
 import type { Definition } from '@intake/shared/definitions/types';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
 import type { AnswerCheck, CheckRaisedBy } from '@intake/shared/engine/checks/index';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { border, pad } from '../common/styles.ts';
 import { formatAnswer } from '../fields/registry.ts';
+import { AppAnswerEditor } from './AppAnswerInPlace.tsx';
+import { shortName } from './checkChange.ts';
+import { checkPlaceKey, useCheckChanges } from './checkChangesContext.ts';
 import { checkKey } from './CheckPageRoutingContext.ts';
 
 /** What the page says about the AI read while there is nothing more to wait for: it is running, or it failed. Never holds Send. */
@@ -26,8 +32,10 @@ export type AiCheckStatus = 'running' | 'failed';
 export const AI_RUNNING_LINE = 'A second check with AI is running. You can send now; if it finds something, it will appear here.';
 export const AI_FAILED_LINE = 'We could not check with AI. The word checks still ran.';
 
+type ShownCheck = AnswerCheck & { raisedBy?: CheckRaisedBy };
+
 export interface AppAnswerChecksProps {
-  checks: readonly (AnswerCheck & { raisedBy?: CheckRaisedBy })[];
+  checks: readonly ShownCheck[];
   /** The AI read, while it runs or after it failed. */
   aiStatus?: AiCheckStatus;
   definition: Pick<Definition, 'questions'>;
@@ -77,14 +85,28 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
     if (f.where === 'done') doneRefs.current.get(f.key)?.focus();
     else keepRefs.current.get(f.key)?.querySelector<HTMLElement>('[data-keep-choice]')?.focus();
   });
+  const changes = useCheckChanges();
+  // The check being answered with a change, and where it stood.
+  const [open, setOpen] = useState<{ check: ShownCheck; index: number } | null>(null);
+  const isOpen = (key: string): boolean => changes?.editing?.key === checkPlaceKey(key);
+  const gone = open !== null && isOpen(checkKey(open.check)) && !checks.some((c) => checkKey(c) === checkKey(open.check)) ? open : null;
+  const shown = gone ? [...checks.slice(0, gone.index), gone.check, ...checks.slice(gone.index)] : checks;
   const aiLine = aiStatus === 'running' ? AI_RUNNING_LINE : aiStatus === 'failed' ? AI_FAILED_LINE : undefined;
-  if (checks.length === 0) {
+  if (shown.length === 0) {
     return aiLine === undefined ? null : (
       <p className={styles.muted} role="status">
         {aiLine}
       </p>
     );
   }
+  const change = (c: ShownCheck, index: number): void => {
+    if (!changes?.canChange(c.questionId)) {
+      onChange(c.questionId);
+      return;
+    }
+    setOpen({ check: c, index });
+    changes.toggle(checkPlaceKey(checkKey(c)), c.questionId);
+  };
   const byId = new Map(definition.questions.map((q) => [q.id, q] as const));
   const left = checks.filter((c) => !kept.has(checkKey(c))).length;
 
@@ -102,23 +124,27 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
         </p>
       ) : null}
       <ul className={styles.list}>
-        {checks.map((c) => {
+        {shown.map((c, index) => {
           const q = byId.get(c.questionId);
           if (!q) return null;
           const key = checkKey(c);
           const label = q.label;
           const answer = formatAnswer(q as Parameters<typeof formatAnswer>[0], answers[c.questionId]);
           const isKept = kept.has(key);
+          const changeHere = changes?.canChange(c.questionId) === true;
           return (
             <li key={key} className={styles.item}>
-              {c.negatedNearby ? (
+              {gone?.check === c ? (
+                <p className={styles.lead}>{`You answered ${answer} to “${label}”.`}</p>
+              ) : c.negatedNearby ? (
                 <p className={styles.lead}>
-                  <span className={styles.soft}>This may already be covered:</span> {`your description says “${c.quote}”, and you answered ${answer} to “${label}”. Is ${answer} right?`}
+                  <span className={styles.soft}>This may already be covered:</span>{' '}
+                  {`your description says “${c.quote}”, and you answered ${answer} to “${label}”. Is ${answer} right?`}
                 </p>
               ) : (
                 <p className={styles.lead}>{`Your description says “${c.quote}”${stopAfterQuote(c.quote)} You answered ${answer} to “${label}”. Is ${answer} right?`}</p>
               )}
-              {isKept ? (
+              {gone?.check === c ? null : isKept ? (
                 <div
                   className={styles.done}
                   tabIndex={-1}
@@ -147,7 +173,12 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
                     else keepRefs.current.delete(key);
                   }}
                 >
-                  <AppButton variant="secondary" aria-label={`Change my answer to: ${label}`} onClick={() => onChange(c.questionId)}>
+                  <AppButton
+                    variant="secondary"
+                    aria-label={`Change my answer to: ${label}`}
+                    {...(changeHere ? { 'aria-expanded': isOpen(key), 'data-change-key': checkPlaceKey(key) } : {})}
+                    onClick={() => change(c, index)}
+                  >
                     Change my answer
                   </AppButton>
                   <AppButton
@@ -156,6 +187,7 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
                     data-keep-choice="true"
                     onClick={() => {
                       focusNext.current = { key, where: 'done' };
+                      if (isOpen(key)) changes?.close();
                       onKeep(c);
                     }}
                   >
@@ -164,6 +196,7 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
                   <span className={styles.found}>{c.raisedBy === 'ai' ? 'Found by: AI' : 'Found by: a keyword in the answer'}</span>
                 </div>
               )}
+              {isOpen(key) ? <AppAnswerEditor label={shortName(q)} /> : null}
             </li>
           );
         })}
