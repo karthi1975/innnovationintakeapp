@@ -1,6 +1,6 @@
 // Review defects on the request page: the asked banner only while asked, "N days ago" from the move into the stage, door notes and every
 // quote behind a domain's name, work with no IT domain, and the doors fallback.
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
@@ -77,6 +77,22 @@ describe('"N days ago" counts from the move into the stage', () => {
     });
     renderApp('/submissions/g1');
     expect(await screen.findByText(/^With governance \(EAC\), 5 days ago\./)).toBeInTheDocument();
+  });
+});
+
+describe("the age is from the view's own stageEnteredAt, as Home has it, also after an Undo", () => {
+  it('an Undo moved it back into the stage 2 days ago: the history says 5, the line says 2', async () => {
+    fake.add({
+      id: 'g1',
+      stage: 'governance',
+      reference: 'INN-2026-0001',
+      answers: COMPLETE_ROUND1,
+      governanceBody: 'EAC',
+      viewStageEnteredAt: day(2),
+      history: [{ id: 'h1', at: day(5), actor: 'Bea', action: 'transition', label: 'Sent to governance', fromStage: 'domainReview', toStage: 'governance' }],
+    });
+    renderApp('/submissions/g1');
+    expect(await screen.findByText(/^With governance \(EAC\), 2 days ago\./)).toBeInTheDocument();
   });
 });
 
@@ -221,5 +237,38 @@ describe('a sign-off that is out of date arrives with no date, reviewer or comme
     await user.click(within(row).getByRole('button', { name: /^Security/ }));
     expect((await screen.findAllByText('Needs another look')).length).toBeGreaterThanOrEqual(2);
     expect(document.body.textContent).not.toMatch(/undefined|Invalid Date|Signed off/);
+  });
+});
+
+describe('the title is on the page in the first commit when it was opened from Home (moment 1: the title can travel)', () => {
+  it('while the request is still being read, the heading already has the title the row had', async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => undefined;
+    fake.add({ id: 't1', stage: 'triage', reference: 'INN-2026-0001', answers: { ...COMPLETE_ROUND1, 'basics.title': 'Travelling title' } });
+    renderApp('/');
+    const link = await screen.findByRole('link', { name: 'Travelling title' });
+    fake.holdGet = new Promise<void>((r) => (release = r));
+    await user.click(link);
+    expect(await screen.findByRole('heading', { level: 1, name: /Travelling title/ })).toBeInTheDocument();
+    expect(screen.getByText('Loading your request…')).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.queryByText('Loading your request…')).toBeNull());
+    expect(screen.getAllByRole('heading', { level: 1, name: /Travelling title/ })).toHaveLength(1);
+  });
+});
+
+describe('the domain names on the request page are regular weight, as in the mock-up', () => {
+  it('the name of a domain is not bold', async () => {
+    fake.add({
+      id: 'w1',
+      stage: 'domainReview',
+      reference: 'INN-2026-0001',
+      answers: COMPLETE_ROUND1,
+      routing: [{ domain: 'security', label: 'Security', routed: true, reason: 'x' }],
+      domainReviews: [{ domain: 'security', label: 'Security', status: 'awaiting', openedAt: '2026-12-01T09:00:00.000Z' }],
+    });
+    renderApp('/submissions/w1');
+    const name = await screen.findByRole('button', { name: /^Security/ });
+    expect(Number(getComputedStyle(name).fontWeight)).toBeLessThanOrEqual(400);
   });
 });

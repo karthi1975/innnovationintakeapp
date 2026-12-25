@@ -2,7 +2,7 @@
  * "On its way": every request that is not waiting on the person, each once, with one line on where it is and what comes next (S22).
  * The title travels to the request page (moment 1). The list is paged ten at a time over what Home has read.
  */
-import { Spinner, Text, makeStyles } from '@fluentui/react-components';
+import { Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { SubmissionListItem } from '@intake/shared/api/submissions';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -17,11 +17,20 @@ import { whereOf } from './rowWords.ts';
 export type YourRequestsState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string; onRetry: () => void }
-  | { kind: 'ready'; items: readonly SubmissionListItem[]; more?: (() => void) | undefined; moreBusy?: boolean | undefined; moreFailed?: boolean | undefined };
+  | {
+      kind: 'ready';
+      items: readonly SubmissionListItem[];
+      more?: (() => void) | undefined;
+      moreBusy?: boolean | undefined;
+      moreFailed?: boolean | undefined;
+      moreMain?: boolean | undefined;
+    };
 
 export const ON_ITS_WAY_PAGE = 10;
 
 const useStyles = makeStyles({
+  // A title is regular weight, as in the mock-up; the link look (colour, underline) stays.
+  title: { fontWeight: tokens.fontWeightRegular },
   region: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
   heading: { ...textStyle.heading },
   muted: { color: brand.slateGray },
@@ -76,6 +85,7 @@ export function YourRequests({ state, needsYou = false }: { state: YourRequestsS
                     <AppTravelTitle id={r.id}>
                       <AppLink
                         to={href}
+                        className={styles.title}
                         onClick={(e) => {
                           if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                           e.preventDefault();
@@ -120,7 +130,7 @@ export function YourRequests({ state, needsYou = false }: { state: YourRequestsS
             </div>
           ) : state.more ? (
             <div>
-              <AppButton variant="secondary" disabledFocusable={state.moreBusy === true} onClick={state.more}>
+              <AppButton variant={state.moreMain ? 'primary' : 'secondary'} disabledFocusable={state.moreBusy === true} onClick={state.more}>
                 Show older requests
               </AppButton>
             </div>

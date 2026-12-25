@@ -1,5 +1,5 @@
 // Home beyond the first 50 requests (review defects 2 and 3), and a stale sign-off.
-import { screen, waitFor, within } from '@testing-library/react';
+import { configure, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
@@ -25,6 +25,18 @@ const sent = (from: number, to: number) => {
   for (let i = from; i <= to; i += 1)
     fake.add({ id: `s${i}`, stage: 'triage', reference: `INN-2026-${String(i).padStart(4, '0')}`, answers: { ...COMPLETE_ROUND1, 'basics.title': `Sent ${i}` } });
 };
+
+describe('Home: "Show older requests" under StrictMode', () => {
+  afterEach(() => configure({ reactStrictMode: false }));
+  it('the read ends: the button is not busy for ever, and the older requests are drawn', async () => {
+    configure({ reactStrictMode: true });
+    const user = userEvent.setup();
+    sent(1, 60);
+    renderApp('/');
+    await user.click(await screen.findByRole('button', { name: 'Show older requests' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Show older requests' })).toBeNull());
+  });
+});
 
 describe('Home: requests beyond the first 50 (review defects 2 and 3)', () => {
   it('50 drafts and 5 sent: "Show older requests" is drawn, and the list never says nothing else is on its way', async () => {
@@ -81,12 +93,34 @@ describe('Home: requests beyond the first 50 (review defects 2 and 3)', () => {
     expect(fake.calls.filter((c) => c.path === '/submissions/d52').length).toBe(0);
   });
 
+  it('needsYouMore with nothing in "Needs you": says there may be more, and "Show older requests" is the one main button, not Start', async () => {
+    fake.serverNeedsYou = true;
+    fake.serverNeedsYouMoreOnly = true;
+    sent(1, 60);
+    renderApp('/');
+    await screen.findByText('There may be more drafts and questions in your older requests.');
+    expect(isRed(screen.getByRole('button', { name: 'Show older requests' }))).toBe(true);
+    expect(isRed(screen.getByRole('button', { name: 'Start an Innovation request' }))).toBe(false);
+  });
+
+  it('the "may be more" note is hidden once no older page is left to read', async () => {
+    const user = userEvent.setup();
+    fake.serverNeedsYou = true;
+    fake.serverNeedsYouMoreOnly = true;
+    sent(1, 60);
+    renderApp('/');
+    await screen.findByText(/^There may be more drafts and questions/);
+    await user.click(screen.getByRole('button', { name: 'Show older requests' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Show older requests' })).toBeNull());
+    expect(screen.queryByText(/There may be more drafts and questions/)).toBeNull();
+  });
+
   it('needsYouMore says more drafts and questions are in the older requests', async () => {
     fake.serverNeedsYou = true;
     sent(1, 50);
     for (let i = 1; i <= 51; i += 1) fake.addDraft({ 'basics.title': `Late ${i}` }, `l${i}`);
     renderApp('/');
-    expect(await screen.findByText('More drafts and questions are in your older requests.')).toBeInTheDocument();
+    expect(await screen.findByText('There may be more drafts and questions in your older requests.')).toBeInTheDocument();
   });
 });
 

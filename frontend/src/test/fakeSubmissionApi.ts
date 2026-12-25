@@ -62,9 +62,11 @@ export interface FakeSubmission {
   /** The owner's door items as the view sends them (`view.doors`). */
   doors?: SubmitterView['doors'];
   /** The optional fields the list sends for a request (S20): progress, questionCount, decision, governanceBody. */
-  listExtra?: Partial<Pick<SubmissionListItem, 'progress' | 'questionCount' | 'decision' | 'governanceBody'>>;
+  listExtra?: Partial<Pick<SubmissionListItem, 'progress' | 'questionCount' | 'decision' | 'governanceBody' | 'askedBy'>>;
   /** The instant the request came to its stage (the list's `stageEnteredAt`). Default: when it was last changed. */
   stageEnteredAt?: string;
+  /** What the request page's view sends as `stageEnteredAt` (the same value as the list row's, after an Undo too). */
+  viewStageEnteredAt?: string;
 }
 
 /** Every required round 1 answer (a draft with these can be sent). */
@@ -145,9 +147,13 @@ export class FakeSubmissionApi {
   loseReplies = 0;
   /** When set, saves wait for it before answering (to see "Saving…"). */
   hold: Promise<void> | null = null;
+  /** When set, reading one request waits for it (to see the page before its read is back). */
+  holdGet: Promise<void> | null = null;
   /** The next list or get fails (counts down): with a server error, or like a dropped connection. */
   /** Acts as the newer server: the first page of `GET /submissions?scope=mine` carries `needsYou` and `needsYouMore`. */
   serverNeedsYou = false;
+  /** With `serverNeedsYou`: the server says there may be more, and sends no rows (it did not find any among the newest). */
+  serverNeedsYouMoreOnly = false;
   failReads = 0;
   failReadsWith: 'server' | 'network' = 'server';
   /** Reads of one request (`GET /submissions/{id}`) fail while this is true, whatever `failReads` says. */
@@ -238,6 +244,7 @@ export class FakeSubmissionApi {
       stage: { id: s.stage, label: this.stageLabel(s.stage) },
       ...(s.assigneeName ? { assigneeName: s.assigneeName } : {}),
       stageEnteredAt: s.stageEnteredAt ?? s.updatedAt,
+      ...(s.stage === 'moreInfo' && s.infoRequest?.askedBy ? { askedBy: s.infoRequest.askedBy } : {}),
       updatedAt: s.updatedAt,
       definitionVersion: s.definitionVersion ?? this.def.version,
       ...(s.listExtra ?? {}),
@@ -283,6 +290,8 @@ export class FakeSubmissionApi {
       ...(s.noCommitteeSummary ? { noCommitteeSummary: true as const } : {}),
       ...(s.governanceBody ? { governanceBody: s.governanceBody } : {}),
       ...(s.doors ? { doors: s.doors } : {}),
+      // As the server has it: the instant it came to the stage (here the last move into it in the history, when there is one).
+      stageEnteredAt: s.viewStageEnteredAt ?? s.stageEnteredAt ?? (s.history ?? []).findLast((e) => e.toStage === s.stage)?.at ?? s.updatedAt,
       domainReviews: s.domainReviews ?? [],
       scores: s.scores ?? [],
       attachments: [],
@@ -363,6 +372,7 @@ export class FakeSubmissionApi {
         // What the server now adds to the first page: the caller's drafts and asked requests that are not on it (newest first, at most 50).
         const onPage = new Set(page.items.map((i) => i.id));
         const extra = all.filter((i) => !onPage.has(i.id) && (i.stage.id === 'draft' || i.stage.id === 'moreInfo')).reverse();
+        if (this.serverNeedsYouMoreOnly) return this.ok(config, { ...page, needsYouMore: true });
         return this.ok(config, { ...page, ...(extra.length > 0 ? { needsYou: extra.slice(0, 50) } : {}), ...(extra.length > 50 ? { needsYouMore: true } : {}) });
       }
       return this.ok(config, page);
@@ -398,6 +408,7 @@ export class FakeSubmissionApi {
         if (this.failReadsWith === 'network') throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
         this.fail(config, 'INTERNAL', 'The request could not be read.');
       }
+      if (this.holdGet) await this.holdGet;
       return this.ok(config, this.response(sub));
     }
 

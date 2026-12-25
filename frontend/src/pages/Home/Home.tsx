@@ -51,7 +51,10 @@ export function Home() {
   const [older, setOlder] = useState<Older | null>(null);
   const [choosing, setChoosing] = useState(false);
   const live = useRef(true);
-  useEffect(() => () => void (live.current = false), []);
+  useEffect(() => {
+    live.current = true;
+    return () => void (live.current = false);
+  }, []);
   const first = waiting.data?.items ?? [];
   // What the older pages followed: the first page's requests and its cursor. When a re-read changes them the boundary has moved, so older pages are read again.
   const base = `${waiting.data?.cursor ?? ''}|${first.map((i) => i.id).join(',')}`;
@@ -71,7 +74,8 @@ export function Home() {
   // Reads for "questions left" stay what they were: drafts among the first page only. A draft beyond that says "Draft. Not sent yet."
   const resumes = useDraftResumes(first.filter((i) => i.stage.id === 'draft'));
   // The server sends `needsYou` only when it found such requests, and `needsYouMore` when there may be more: neither means it looked and found none.
-  const moreNote = extra.needsYouMore ? 'More drafts and questions are in your older requests.' : undefined;
+  // With no older page left to read there is nothing more to look in, so the note goes.
+  const moreNote = extra.needsYouMore && cursor !== undefined ? 'There may be more drafts and questions in your older requests.' : undefined;
   usePageTitle('Home');
 
   const showOlder = (): void => {
@@ -156,7 +160,14 @@ export function Home() {
             ? { kind: 'loading' }
             : waiting.data === undefined
               ? { kind: 'error', message: 'Your requests are safe; we just could not read them right now.', onRetry: () => void waiting.refetch() }
-              : { kind: 'ready', items: rest, more: cursor === undefined ? undefined : showOlder, moreBusy: mine?.busy, moreFailed: mine?.failed }
+              : {
+                  kind: 'ready',
+                  items: rest,
+                  more: cursor === undefined ? undefined : showOlder,
+                  moreMain: moreNote !== undefined && needs.length === 0 && domainWork.rows.every((r) => r.count === 0),
+                  moreBusy: mine?.busy,
+                  moreFailed: mine?.failed,
+                }
         }
       />
     </div>

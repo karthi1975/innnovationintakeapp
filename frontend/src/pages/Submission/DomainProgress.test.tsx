@@ -61,7 +61,7 @@ describe('the request page: one list of IT domains', () => {
     expect(await screen.findByText('With 2 IT domains, 1 signed off.')).toBeInTheDocument();
     await act(() => router.navigate('/submissions/a2'));
     await screen.findByRole('heading', { level: 1, name: 'Bedside discharge checklist' });
-    expect(await screen.findByText('With the intake coordinator.')).toBeInTheDocument();
+    expect(await screen.findByText('With the intake coordinator, today.')).toBeInTheDocument();
     expect(screen.queryByText(/IT domains, /)).toBeNull();
   });
 });

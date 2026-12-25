@@ -126,7 +126,7 @@ export interface SubmitterView {
   typeId: string;
   stage: { id: string; label: string };
   /** When the request entered this stage: the same date as in the list, so both give the same age. The server always sends it. */
-  stageEnteredAt?: IsoTimestamp;
+  stageEnteredAt: IsoTimestamp;
   whatHappensNext: string;
   stageStrip: { id: string; label: string; state: 'done' | 'current' | 'upcoming' }[];
   owner: { name: string };

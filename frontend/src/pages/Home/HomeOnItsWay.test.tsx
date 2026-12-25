@@ -142,7 +142,7 @@ describe('Home: what needs the person, and the one main button', () => {
     expect(isRed(within(needs).getByRole('button', { name: /Continue/ }))).toBe(false);
     expect(isRed(screen.getByRole('button', { name: 'Start an Innovation request' }))).toBe(false);
     expect(redButtons()).toHaveLength(1);
-    expect(within(needs).getByText(/asked you 2 questions|You were asked 2 questions/)).toBeInTheDocument();
+    expect(within(needs).getByText(/^Ana Shah asked you 2 questions/)).toBeInTheDocument();
     await userEvent.setup().click(answer);
     expect(router.state.location.pathname).toBe('/submissions/m1/respond');
   });
@@ -272,5 +272,12 @@ describe('Home: axe', () => {
     const again = renderApp('/');
     await within(await screen.findByRole('region', { name: 'Your requests' })).findByText('Showing 1–10 of 30');
     expect(await axe(again.container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
+  });
+
+  it('a title in "On its way" is regular weight, as in the mock-up, not bold', async () => {
+    seed(1);
+    renderApp('/');
+    const link = await screen.findByRole('link', { name: 'Request 1' });
+    expect(Number(getComputedStyle(link).fontWeight)).toBeLessThanOrEqual(400);
   });
 });

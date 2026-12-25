@@ -4,13 +4,14 @@
  * the name. The box is named by its title. A press on a reason is given to the page (`onReason`) and closes the box, so the page can show
  * the words in the request (D-98 moment 4).
  */
-import { makeStyles, Popover, PopoverSurface, PopoverTrigger, tokens } from '@fluentui/react-components';
+import { makeStyles, Popover, PopoverSurface, tokens } from '@fluentui/react-components';
 import { useEffect, useId, useRef, useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppInlineButton } from '../common/AppInlineButton.tsx';
 import { brand } from '../../theme/colors.ts';
 import { border as edge, surface, text } from '../../theme/semantic.ts';
+import { useReducedMotion } from '../motion/index.ts';
 import { AppDomainFacts, type AppDomainFactsProps, type DomainReasonRef } from './AppDomainFacts.tsx';
 
 export type AppDomainNameProps = AppDomainFactsProps;
@@ -66,11 +67,14 @@ const useStyles = makeStyles({
 
 export function AppDomainName({ facts, now, onReason }: AppDomainNameProps) {
   const styles = useStyles();
+  // With reduced motion the box has no motion slot: Fluent would otherwise hold a 1 ms animation on it (nothing may stay running).
+  const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const name = useRef<HTMLSpanElement>(null);
   const wasOpen = useRef(false);
+  const [nameButton, setNameButton] = useState<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (open) {
       wasOpen.current = true;
@@ -94,39 +98,42 @@ export function AppDomainName({ facts, now, onReason }: AppDomainNameProps) {
         };
   return (
     <span ref={name}>
-      <Popover
-        open={open}
-        onOpenChange={(_, d) => setOpen(d.open)}
-        trapFocus
-        positioning={{
-          position: 'below',
-          align: 'start',
-          autoSize: 'height-always',
-          overflowBoundaryPadding: 12,
-          flipBoundary: 'clippingParents',
-        }}
+      <button
+        ref={setNameButton}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={styles.name}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`${facts.label}: why, and ${facts.audience === 'staff' ? 'who has it' : 'where it stands'}`}
       >
-        <PopoverTrigger disableButtonEnhancement>
-          <button
-            type="button"
-            className={styles.name}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            aria-label={`${facts.label}: why, and ${facts.audience === 'staff' ? 'who has it' : 'where it stands'}`}
-          >
-            {facts.label}
-          </button>
-        </PopoverTrigger>
-        <PopoverSurface className={styles.surface} aria-labelledby={titleId} aria-label={undefined}>
-          <div className={styles.head}>
-            <h2 id={titleId} ref={title} tabIndex={-1} className={styles.title}>
-              {facts.label}
-            </h2>
-            <AppInlineButton onClick={() => setOpen(false)}>Close</AppInlineButton>
-          </div>
-          <AppDomainFacts facts={facts} now={now} onReason={give} />
-        </PopoverSurface>
-      </Popover>
+        {facts.label}
+      </button>
+      {/* The box exists only while it is open, and has no trigger of its own: a Popover left standing on the page makes the focus tools put two hidden tab stops
+          around the whole page (axe: aria-hidden-focus). */}
+      {open ? (
+        <Popover
+          open
+          // A press on the name itself is the name's own (it toggles); the box only hears presses elsewhere.
+          onOpenChange={(e, d) => {
+            if (!d.open && e.type !== 'keydown' && name.current?.contains(e.target as Node)) return;
+            setOpen(d.open);
+          }}
+          trapFocus
+          {...(reduced ? { surfaceMotion: null } : {})}
+          positioning={{ position: 'below', align: 'start', autoSize: 'height-always', overflowBoundaryPadding: 12, flipBoundary: 'clippingParents', target: nameButton }}
+        >
+          <PopoverSurface className={styles.surface} aria-labelledby={titleId} aria-label={undefined}>
+            <div className={styles.head}>
+              <h2 id={titleId} ref={title} tabIndex={-1} className={styles.title}>
+                {facts.label}
+              </h2>
+              <AppInlineButton onClick={() => setOpen(false)}>Close</AppInlineButton>
+            </div>
+            <AppDomainFacts facts={facts} now={now} onReason={give} />
+          </PopoverSurface>
+        </Popover>
+      ) : null}
     </span>
   );
 }

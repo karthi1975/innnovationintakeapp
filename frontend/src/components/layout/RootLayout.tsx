@@ -8,7 +8,7 @@ import { roleLabelOf } from '../../platform/types.ts';
 import { AppShell, type AppShellNavItem } from './AppShell.tsx';
 
 /** The design gallery is a developer page (D-55): it is linked from the mock banner only, not from the main navigation. */
-const NAV: readonly AppShellNavItem[] = [{ to: '/', label: 'Home' }];
+const NAV: readonly AppShellNavItem[] = [{ to: '/', label: 'Home', alsoAt: ['/home'] }];
 /** The intake team's start page is the work queue; their own requests stay one link away. */
 const STAFF_NAV: readonly AppShellNavItem[] = [
   { to: '/', label: 'Work queue' },

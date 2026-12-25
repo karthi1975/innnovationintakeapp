@@ -115,3 +115,16 @@ export function useTransition(submissionId: string) {
     },
   });
 }
+
+/**
+ * A request's number and title from "your requests" already in the query cache (what Home read). The page a row opens draws its heading from
+ * this in its first commit, so the title can travel from the row (moment 1). Never from the address or storage; absent when no list holds it.
+ */
+export function useListedMine(id: string): { reference?: string | undefined; title: string } | undefined {
+  const qc = useQueryClient();
+  for (const [, data] of qc.getQueriesData<{ items?: readonly { id: string; reference?: string | undefined; title: string }[] }>({ queryKey: MY_SUBMISSIONS_QUERY_KEY })) {
+    const hit = data?.items?.find((i) => i.id === id);
+    if (hit) return { reference: hit.reference, title: hit.title };
+  }
+  return undefined;
+}

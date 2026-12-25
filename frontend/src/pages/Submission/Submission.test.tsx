@@ -22,12 +22,12 @@ describe('SubmissionDetail: status first, the rest on request', () => {
     fake.add({ id: 'a1', stage: 'triage', reference: 'INN-2026-0003', assigneeName: 'Bea Lin', answers: COMPLETE_ROUND1 });
     renderApp('/submissions/a1');
     expect(await screen.findByRole('heading', { level: 1, name: 'Bedside discharge checklist' })).toBeInTheDocument();
-    const line = screen.getByText('With the intake coordinator.').closest('p') as HTMLElement;
+    const line = screen.getByText('With the intake coordinator, today.').closest('p') as HTMLElement;
     expect(line).toHaveTextContent('Next, they decide who reviews it. They may ask you for more.');
     expect(screen.getByRole('link', { name: '‹ Home' })).toHaveAttribute('href', '/');
     expect(screen.getByText('INN-2026-0003 · Innovation')).toBeInTheDocument();
     const text = document.body.textContent ?? '';
-    expect(text.indexOf('With the intake coordinator.')).toBeLessThan(text.indexOf('Your answers'));
+    expect(text.indexOf('With the intake coordinator, today.')).toBeLessThan(text.indexOf('Your answers'));
     expect(screen.queryByRole('list', { name: 'Where this request is in the process' })).toBeNull();
     expect(screen.queryByText('With a business analyst')).toBeNull();
     expect(screen.queryByText(/Last change/)).toBeNull();

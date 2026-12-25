@@ -11,7 +11,7 @@ export const whereInputOf = (r: SubmissionListItem, resume?: DraftResume): Where
     domains: p ? { total: p.signedOff + p.working + p.waiting + p.again, signedOff: p.signedOff } : undefined,
     governanceBody: r.governanceBody,
     decision: r.decision,
-    asked: r.stage.id === 'moreInfo' ? { questions: r.questionCount, at: r.stageEnteredAt } : undefined,
+    asked: r.stage.id === 'moreInfo' ? { by: r.askedBy, questions: r.questionCount, at: r.stageEnteredAt } : undefined,
     left: resume?.left,
     movedAt: r.stageEnteredAt,
   };

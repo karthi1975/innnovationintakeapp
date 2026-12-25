@@ -107,3 +107,16 @@ describe('Home: the title, the line, and Start', () => {
     expect(within(nav).queryByRole('link', { name: 'Design gallery' })).toBeNull();
   });
 });
+
+describe('the Home tab', () => {
+  it('at "/" and at "/home" the tab is the current page and has the red line under it', async () => {
+    for (const path of ['/', '/home']) {
+      const { unmount } = renderApp(path);
+      const tab = await screen.findByRole('link', { name: 'Home' });
+      await screen.findByRole('heading', { level: 1, name: 'Home' });
+      expect(tab, path).toHaveAttribute('aria-current', 'page');
+      expect(getComputedStyle(tab).borderBottomColor, path).toBe('rgb(190, 0, 0)');
+      unmount();
+    }
+  });
+});

@@ -64,7 +64,7 @@ const useStyles = makeStyles({
     paddingLeft: density.gap.inline,
     [media.wide]: { gridTemplateColumns: '11rem minmax(0, 1fr)', alignItems: 'center', columnGap: density.gap.inline, paddingLeft: tokens.spacingHorizontalL },
   },
-  name: { fontWeight: tokens.fontWeightSemibold, overflowWrap: 'anywhere' },
+  name: { fontWeight: tokens.fontWeightRegular, overflowWrap: 'anywhere' },
   rail: {
     position: 'relative',
     display: 'flex',

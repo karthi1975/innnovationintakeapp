@@ -57,7 +57,7 @@ describe('the one line under the title', () => {
     const { router } = renderApp('/submissions/g1');
     expect(await screen.findByText(/^With governance \(EAC\)/)).toBeInTheDocument();
     await act(() => router.navigate('/submissions/g2'));
-    expect(await screen.findByText(/^With governance\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^With governance, today\./)).toBeInTheDocument();
     expect(screen.queryByText(/\(EAC\)/)).toBeNull();
   });
 

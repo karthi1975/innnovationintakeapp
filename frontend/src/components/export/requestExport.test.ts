@@ -30,6 +30,7 @@ const view = (over: Partial<SubmitterView> = {}): SubmitterView => ({
   title: 'Shorter waits',
   typeId: 'innovation',
   stage: { id: 'domainReview', label: 'In domain review' },
+  stageEnteredAt: '2026-01-03T00:00:00.000Z',
   whatHappensNext: 'Each IT domain reviews it.',
   stageStrip: [],
   owner: { name: 'Sam Ortiz' },

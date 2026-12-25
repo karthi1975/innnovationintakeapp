@@ -14,7 +14,7 @@ import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppInfoRequestBanner, answersOf, domainProgress, isReopened, requiredLeft, whereLine } from '../../components/submission/index.ts';
 import { AppNeededFromYou } from '../../components/doors/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
-import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
+import { useListedMine, useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
 import { ReReadNotice, judgeReads } from '../../components/reviewer/rereads.tsx';
 import { density, textStyle } from '../../theme/density.ts';
@@ -47,12 +47,20 @@ export function SubmissionDetail() {
 
 function SubmissionDetailFor({ id }: { id: string }) {
   const submission = useSubmission(id);
+  const listed = useListedMine(id);
   const view = submission.data && isSubmitterView(submission.data) ? submission.data.view : undefined;
   const definition = useDefinition(view?.typeId, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
   const types = useTypes();
   usePageTitle({ request: view?.reference, page: 'Your request' });
   const reads = judgeReads([{ what: 'your request', query: submission }]);
-  if (reads.state === 'loading') return <Loading what="your request" />;
+  if (reads.state === 'loading')
+    return (
+      <>
+        {/* The title the row had, in the first commit, where the title that travelled from Home lands. */}
+        {listed ? <AppPageTitle title={listed.title || 'Untitled idea'} line={listed.reference} back={{ to: '/', label: 'Home' }} travelId={id} /> : null}
+        <Loading what="your request" />
+      </>
+    );
   if (reads.state === 'gone' || reads.state === 'failed')
     return <LoadFailed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
   if (!submission.data || !isSubmitterView(submission.data)) return <NotSubmitterView />;
@@ -116,7 +124,8 @@ function Detail({
     stageLabel: v.stage.label,
     domains: { total: progress.total, signedOff: progress.signed },
     governanceBody: v.governanceBody,
-    movedAt: v.history.findLast((e) => e.toStage === v.stage.id)?.at,
+    // The view's own stageEnteredAt is what Home shows too, also after an Undo.
+    movedAt: v.stageEnteredAt,
     decision: words,
     left,
     asked: info ? { by: info.askedBy, questions: info.askedQuestionIds.length + info.followUps.length, at: info.at } : undefined,

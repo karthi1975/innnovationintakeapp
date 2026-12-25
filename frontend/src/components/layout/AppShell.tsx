@@ -5,7 +5,7 @@
  */
 import { Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import { brand } from '../../theme/colors.ts';
 import uhealthLogo from '../../assets/uhealth-logo.svg';
 import { AppBadge } from '../common/AppBadge.tsx';
@@ -15,6 +15,8 @@ import { density, media, textStyle } from '../../theme/density.ts';
 export interface AppShellNavItem {
   to: string;
   label: string;
+  /** Other addresses that are this same page: the tab is current there too. */
+  alsoAt?: readonly string[];
 }
 
 export interface AppShellProps {
@@ -112,6 +114,7 @@ const useStyles = makeStyles({
 
 export function AppShell({ banner, nav = [], status, user, children }: AppShellProps) {
   const styles = useStyles();
+  const { pathname } = useLocation();
   return (
     <div className={styles.root}>
       <a className={styles.skip} href="#main-content">
@@ -129,7 +132,8 @@ export function AppShell({ banner, nav = [], status, user, children }: AppShellP
             {nav.map((item) => (
               <NavLink
                 key={item.to}
-                to={item.to}
+                // On one of its other addresses the link is to where the person is, so it is the current page.
+                to={item.alsoAt?.includes(pathname) ? pathname : item.to}
                 end
                 className={({ isActive }) => mergeClasses(styles.navLink, isActive && styles.navLinkCurrent)}
               >
