@@ -27,7 +27,8 @@
 | Sent page, moment 11 | Done and committed |
 | S9 and T19 browser checks | Done: 125 of 125 in one run on `070b132` |
 | Independent review of wave 1 | PASS on `070b132`, three small things left (`docs/qa/QA-wave1.md`) |
-| Wave 2: S10, S11, S12, S14 | Built and checked (`docs/qa/QA-wave2.md`); waits for the Director's yes to go live |
+| Wave 2: S10 to S16 | Live since 2026-12-24 (`1376ef7`, then `9e0eca4` with H2, H10 and the tester guide). Report: `docs/qa/QA-wave2.md` |
+| Wave 3: governance | Not started. Building it needs the Director's yes |
 | All others | Not started |
 
 ## Titles and motion (D-98)
