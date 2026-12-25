@@ -18,6 +18,10 @@ export interface RecordFootProps {
   /** What the request waits for (a domain, an open flag): said with a link to the coordinator's page. */
   holds: readonly string[];
   problem: Problem | null;
+  /** The step may or may not have been taken: only Reload is offered until a fresh read. */
+  unconfirmed: boolean;
+  /** The read after Reload: reading, or it failed (the step then stays unconfirmed). */
+  read: 'idle' | 'reading' | 'failed';
   busy: boolean;
   onRecord: () => void;
   onReload: () => void;
@@ -47,10 +51,10 @@ const useStyles = makeStyles({
   list: { margin: 0, paddingLeft: density.pad.cardH },
 });
 
-export function RecordFoot({ id, sentence, blockedBy, holds, problem, busy, onRecord, onReload }: RecordFootProps) {
+export function RecordFoot({ id, sentence, blockedBy, holds, problem, unconfirmed, read, busy, onRecord, onReload }: RecordFootProps) {
   const styles = useStyles();
   const uid = useId();
-  const blocked = holds.length > 0 || blockedBy !== null || busy;
+  const blocked = holds.length > 0 || blockedBy !== null || busy || unconfirmed;
   const describedBy = holds.length > 0 ? `${uid}-holds` : blockedBy !== null ? `${uid}-why` : undefined;
   return (
     <div className={styles.foot}>
@@ -64,13 +68,26 @@ export function RecordFoot({ id, sentence, blockedBy, holds, problem, busy, onRe
           </AppMessageBar>
         </div>
       ) : null}
-      {problem?.kind === 'unconfirmed' ? (
+      {unconfirmed ? (
         <div role="alert">
           <AppMessageBar intent="warning" title="We could not confirm that the decision was recorded.">
-            The connection was lost before the server answered, so it may have been recorded. Reload to see whether it was.{' '}
-            <AppButton variant="secondary" onClick={onReload}>
-              Reload
-            </AppButton>
+            {read === 'failed'
+              ? 'The request could not be read yet. It is still not known whether the decision was recorded. Reload to try reading it again.'
+              : read === 'reading'
+                ? 'Reading the request again…'
+                : 'The server did not answer clearly, so it may have been recorded. Reload to see whether it was; nothing else can be done until then.'}{' '}
+            {read === 'reading' ? null : (
+              <AppButton variant="secondary" onClick={onReload}>
+                Reload
+              </AppButton>
+            )}
+          </AppMessageBar>
+        </div>
+      ) : null}
+      {problem?.kind === 'info' ? (
+        <div role="status">
+          <AppMessageBar intent="info" title="The date changed.">
+            {problem.text}
           </AppMessageBar>
         </div>
       ) : null}

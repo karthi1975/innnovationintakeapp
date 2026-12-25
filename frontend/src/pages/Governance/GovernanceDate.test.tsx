@@ -22,7 +22,7 @@ describe('the date of the decision starts as today (D-77)', () => {
     await openGovernance();
     await screen.findByRole('radiogroup', { name: /What was the decision/ });
     expect(dateBox()).toHaveValue('2026-12-16');
-    expect(screen.getByText('Today, 16 December 2026. Change it if the body decided on another day.')).toBeInTheDocument();
+    expect(screen.getByText('Today, December 16, 2026. Change it if the body decided on another day.')).toBeInTheDocument();
     expect(screen.queryByText(/Type the date as year-month-day/)).toBeNull();
     for (const name of ['Approved', 'Declined', 'Deferred', 'Needs further investigation']) expect(screen.getByRole('radio', { name })).not.toBeChecked();
   });
@@ -50,8 +50,8 @@ describe('the date of the decision starts as today (D-77)', () => {
   });
 
   it.each([
-    ['a past date', '2026-12-03', '3 December 2026'],
-    ['a future date', '2027-01-10', '10 January 2027'],
+    ['a past date', '2026-12-03', 'December 3, 2026'],
+    ['a future date', '2027-01-10', 'January 10, 2027'],
   ])('keeps %s the person types, and says it in words instead of "Today"', async (_n, typed, words) => {
     const user = userEvent.setup();
     await openGovernance();

@@ -14,7 +14,7 @@ import { Spinner } from '@fluentui/react-components';
 import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
 import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { AppLink } from '../../components/common/index.ts';
 import { viewQuestions, governanceViewId } from '../../components/governance/index.ts';
@@ -30,6 +30,7 @@ import { useReview } from '../../hooks/queries/useDomains.ts';
 import { useListedRequest, useStaffDefinition } from '../../hooks/queries/useQueues.ts';
 import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/useWorkspace.ts';
 import { ListedTitle } from '../Workspace/ListedTitle.tsx';
+import { DecidedNotice } from './DecidedNotice.tsx';
 import { GovernanceDesk } from './GovernanceDesk.tsx';
 import type { Choices } from './useDecisionDesk.ts';
 
@@ -69,13 +70,39 @@ function GovernanceFor({ id }: { id: string }) {
   const review = useReview(id, reviewDomain);
   const doors = useDoorsOverview(id);
   const [reloads, setReloads] = useState(0);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<{ kind: 'recorded' | 'reopened'; text: string } | null>(null);
+  // A step whose answer was lost: it may or may not have been taken. Held here, above the desk, until a fresh read (Reload) clears it.
+  const [unconfirmed, setUnconfirmed] = useState<'record' | 'reopen' | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  // The read made after Reload: until one has succeeded, an unconfirmed step stays unconfirmed.
+  const [read, setRead] = useState<'idle' | 'reading' | 'failed'>('idle');
+  const [wasOpen, setWasOpen] = useState(false);
   const [words] = useState(() => new StepWords());
-  const [today] = useState(() => toIso(new Date()));
+  const [today, setToday] = useState(() => toIso(new Date()));
+  const [dateSet, setDateSet] = useState(false);
   const [start, setStart] = useState<{
     values: Choices;
     baseline: Choices;
   } | null>(null);
+  /** The real day, read now. An untouched, prefilled date and the word "Today" follow it; a date the person set stays. True when something shown changed. */
+  const refreshToday = (): boolean => {
+    const now = toIso(new Date());
+    if (now === today) return false;
+    setToday(now);
+    if (dateSet) return false;
+    setStart((s) => (s === null || !('gov.date' in s.values) ? s : { values: { ...s.values, 'gov.date': now }, baseline: { ...s.baseline, 'gov.date': now } }));
+    return true;
+  };
+  // Looking at the page again (focus, or the tab shown) reads the day again: past midnight "Today" must not name yesterday.
+  useEffect(() => {
+    const look = (): void => void refreshToday();
+    window.addEventListener('focus', look);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      window.removeEventListener('focus', look);
+      document.removeEventListener('visibilitychange', look);
+    };
+  });
   const back = `/submissions/${id}/workspace`;
   const reads = judgeReads([
     { what: 'this request', query: submission },
@@ -110,16 +137,32 @@ function GovernanceFor({ id }: { id: string }) {
   else if (sub.stage === 'governance' && start === null)
     setStart({ values: startingChoices(definition.data, sub.answers, today), baseline: startingChoices(definition.data, sub.answers, today) });
   const values = start?.values ?? {};
+  if (sub.stage === 'governance' && !wasOpen) setWasOpen(true);
   const reload = (): void => {
     setReloads((n) => n + 1);
+    setRead('reading');
+    void qc.invalidateQueries({ queryKey: ['review', id] });
+    void submission.refetch().then((res) => {
+      if (res.isError) setRead('failed');
+      else {
+        setUnconfirmed(null);
+        setRead('idle');
+      }
+    });
+  };
+  const doneText = done !== null && (done.kind === 'recorded') === (sub.stage === 'decided') ? done.text : null;
+  const colleague = sub.stage === 'decided' && wasOpen && doneText === null;
+  const refreshAfterRefusal = (): void => {
     void qc.invalidateQueries({ queryKey: ['review', id] });
     void submission.refetch();
+    void doors.refetch();
   };
   const governing = sub.stage === 'governance' || sub.stage === 'decided';
   return (
     <StepWordsContext.Provider value={words}>
       <UnsavedGuard>
         <ReReadNotice failed={reads.failed} />
+        {colleague ? <DecidedNotice id={id} attempted={attempted} /> : null}
         {governing ? (
           <GovernanceDesk
             key={`${sub.stage}:${reloads}`}
@@ -134,13 +177,22 @@ function GovernanceFor({ id }: { id: string }) {
             values={values}
             baseline={start?.baseline ?? {}}
             today={today}
-            setValue={(qid, v) => setStart((s) => (s === null ? s : { ...s, values: { ...s.values, [qid]: v } }))}
-            done={done}
-            onDone={setDone}
+            setValue={(qid, v) => {
+              if (qid === 'gov.date') setDateSet(true);
+              setStart((s) => (s === null ? s : { ...s, values: { ...s.values, [qid]: v } }));
+            }}
+            done={doneText}
+            onDone={(kind, text) => setDone({ kind, text })}
             onReload={reload}
+            unconfirmed={unconfirmed}
+            read={read}
+            onUnconfirmed={setUnconfirmed}
+            onAttempt={() => setAttempted(true)}
+            onRefresh={refreshAfterRefusal}
+            refreshToday={refreshToday}
           />
         ) : (
-          <Earlier id={id} data={staffData} definition={definition.data} done={done} />
+          <Earlier id={id} data={staffData} definition={definition.data} done={doneText} />
         )}
       </UnsavedGuard>
     </StepWordsContext.Provider>

@@ -55,7 +55,7 @@ const useStyles = makeStyles({
 
 /** The date of the decision: it starts as today, says so in words, and keeps its format line until what was typed cannot be read (D-77). */
 const DATE_QUESTION_ID = 'gov.date';
-const inWords = (iso: string): string => typedDayWords(iso, { locale: 'en-GB', year: 'always' });
+const inWords = (iso: string): string => typedDayWords(iso, { year: 'always' });
 
 export function AppDecisionForm({ definition, viewId, values, onChange, today, errors = {}, busy = false }: AppDecisionFormProps) {
   const styles = useStyles();

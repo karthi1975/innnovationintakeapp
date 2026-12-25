@@ -41,8 +41,16 @@ export interface GovernanceDeskProps {
   today: string;
   setValue: (questionId: string, value: AnswerValue | undefined) => void;
   done: string | null;
-  onDone: (text: string) => void;
+  onDone: (kind: 'recorded' | 'reopened', text: string) => void;
   onReload: () => void;
+  /** Which step has a lost answer (it may or may not have been taken), until a fresh read. */
+  unconfirmed: 'record' | 'reopen' | null;
+  /** The read made after Reload while a step is unconfirmed. */
+  read: 'idle' | 'reading' | 'failed';
+  onUnconfirmed: (kind: 'record' | 'reopen') => void;
+  onAttempt: () => void;
+  onRefresh: () => void;
+  refreshToday: () => boolean;
 }
 
 const useStyles = makeStyles({
@@ -77,6 +85,12 @@ export function GovernanceDesk({
   done,
   onDone,
   onReload,
+  unconfirmed,
+  read,
+  onUnconfirmed,
+  onAttempt,
+  onRefresh,
+  refreshToday,
 }: GovernanceDeskProps) {
   const styles = useStyles();
   const sub = data.submission;
@@ -95,6 +109,11 @@ export function GovernanceDesk({
     setValue,
     baseline,
     onDone,
+    unconfirmed: unconfirmed === 'record',
+    onUnconfirmed: () => onUnconfirmed('record'),
+    onAttempt,
+    onRefresh,
+    refreshToday,
   });
   const decided = sub.stage === 'decided';
   // A choice that differs from what was loaded and is not recorded is said before a link would lose it.
@@ -128,10 +147,14 @@ export function GovernanceDesk({
     .map((q) => byId.get(q))
     .filter((q): q is Question => q !== undefined && !(sub.title !== '' && sub.answers[q.id] === sub.title));
   const reopen = data.actions.find((a) => a.transitionId === 'reopen');
+  const definite = (e: unknown): boolean => {
+    const status = toApiFailure(e).status;
+    return status !== undefined && status >= 400 && status < 500;
+  };
   const failure = (e: unknown): string => {
     const f = toApiFailure(e);
     if (f.code === 'CONFLICT') return 'This request changed since you opened it. Reload to see what is new. What you wrote stays.';
-    if (f.network) return 'We could not confirm that it was reopened. Reload to see whether it was. What you wrote stays.';
+    if (!definite(e)) return 'We could not confirm that it was reopened. Reload to see whether it was. What you wrote stays.';
     return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message;
   };
 
@@ -185,15 +208,19 @@ export function GovernanceDesk({
               definition={definition}
               submitterName={sub.submitter.name}
               describeError={failure}
-              isConflict={(e) => toApiFailure(e).code === 'CONFLICT' || toApiFailure(e).network}
+              isConflict={(e) => toApiFailure(e).code === 'CONFLICT' || !definite(e)}
+              read={read}
+              blockedText={unconfirmed === 'reopen' ? (read === 'reading' ? 'Reading the request again…' : read === 'failed' ? 'The request could not be read yet. Reload to see whether it was reopened.' : 'Reload first to see whether it was reopened.') : undefined}
               onReload={onReload}
               onReopen={async (reason) => {
-                await act.record.mutateAsync({
-                  transitionId: 'reopen',
-                  expectedVersion: data.version,
-                  reason,
-                });
-                onDone(`${requestName} was reopened.`);
+                onAttempt();
+                try {
+                  await act.record.mutateAsync({ transitionId: 'reopen', expectedVersion: data.version, reason });
+                } catch (e) {
+                  if (!definite(e)) onUnconfirmed('reopen');
+                  throw e;
+                }
+                onDone('reopened', `${requestName} was reopened.`);
               }}
             />
           ) : (
@@ -203,6 +230,8 @@ export function GovernanceDesk({
               blockedBy={desk.blockedBy}
               holds={desk.holds}
               problem={desk.problem}
+              unconfirmed={unconfirmed === 'record'}
+              read={read}
               busy={desk.busy}
               onRecord={() => void desk.recordIt()}
               onReload={onReload}

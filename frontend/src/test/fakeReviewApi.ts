@@ -80,6 +80,14 @@ export class FakeReviewApi {
   failTransitionOnce = false;
   /** The next step (a transition) gets no answer at all, as if the connection dropped (once): it may or may not have been taken. */
   dropTransitionOnce = false;
+  /** The next step IS taken, but the answer is lost on the way (once): the connection drops after the server stored it. */
+  lostAnswerAfterApplying = false;
+  /** The next step is refused with a reason (once), as the server refuses a step whose requirement is no longer met. */
+  refuseTransitionOnce = false;
+  /** Runs when a step arrives, before the server judges it (a colleague acts in between). */
+  onTransition: (() => void) | null = null;
+  /** The server lists the record step (default). False: it is not offered at all. */
+  recordListed = true;
   /** The next save of answers fails with a server error (once). */
   failSaveOnce = false;
   /** Steps wait for this while it is set: a slow answer. */
@@ -168,7 +176,7 @@ export class FakeReviewApi {
       // Like the server, a step is listed only to a person who may take it: Reopen is an administrator's.
       actions: [
         act('toGovernance', 'Send to governance', ['domainReview']),
-        act('recordDecision', 'Record decision', ['governance']),
+        ...(this.recordListed ? [act('recordDecision', 'Record decision', ['governance'])] : []),
         ...(this.me.roles.includes('admin') ? [{ transitionId: 'reopen', label: 'Reopen', allowed: this.stage === 'decided', reasons: this.stage === 'decided' ? [] : ['This step is not available in the current stage.'], reason: 'required' as const }] : []),
       ],
       submission: {
@@ -302,6 +310,11 @@ export class FakeReviewApi {
         this.dropTransitionOnce = false;
         throw new AxiosError('Network Error', 'ERR_NETWORK', config);
       }
+      this.onTransition?.();
+      if (this.refuseTransitionOnce) {
+        this.refuseTransitionOnce = false;
+        this.fail(config, 'REQUIREMENT_UNMET', 'That step is blocked.', { blockedBy: ['The governance body is not ready.'] });
+      }
       if (this.failTransitionOnce) {
         this.failTransitionOnce = false;
         this.fail(config, 'INTERNAL', 'The server could not do that.');
@@ -321,6 +334,10 @@ export class FakeReviewApi {
         this.history.push({ id: `h${this.history.length + 1}`, submissionId: this.id, typeId: 'innovation', at: '2026-12-23T10:00:00.000Z', actor: { oid: this.me.oid, name: this.me.name }, action: 'recordDecision', fromStage: 'governance', toStage: 'decided', visibility: 'all' });
       }
       this.version += 1;
+      if (this.lostAnswerAfterApplying) {
+        this.lostAnswerAfterApplying = false;
+        throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+      }
       return this.ok(config, { transitionId: req.transitionId, fromStage: 'x', toStage: this.stage, submission: this.staffResponse() });
     }
     if (method === 'PATCH' && /^\/submissions\/[^/]+\/answers$/.test(path)) {

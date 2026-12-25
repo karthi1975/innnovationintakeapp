@@ -75,7 +75,7 @@ describe("the governance view of the request's own version", () => {
     ).toEqual(['Approved', 'Declined', 'Deferred', 'Needs further investigation']);
     for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
     expect(screen.getByRole('combobox', { name: /When was the decision made/ })).toHaveValue('2026-12-23');
-    expect(screen.getByText(/Today, 23 December 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Today, December 23, 2026/)).toBeInTheDocument();
     expect(screen.queryByText(/What are the conditions/)).toBeNull();
   });
 
@@ -175,7 +175,7 @@ describe('the sentence the record button stands on', () => {
       'gov.decision': 'approved',
       'gov.date': '2026-12-23',
     };
-    expect(decisionSentence({ ...base, answers })).toBe('Records “Approved” by EAC, 23 December 2026. Sam Ortiz reads it at once. Only an admin can reopen it.');
+    expect(decisionSentence({ ...base, answers })).toBe('Records “Approved” by EAC, December 23, 2026. Sam Ortiz reads it at once. Only an admin can reopen it.');
     expect(Object.keys(answersToSend(today, view, answers))).toEqual(['gov.body', 'gov.decision', 'gov.date']);
   });
 
@@ -189,7 +189,7 @@ describe('the sentence the record button stands on', () => {
           'gov.date': '2026-01-05',
         },
       }),
-    ).toContain('Records “Needs further investigation” by DEC, 5 January 2026.');
+    ).toContain('Records “Needs further investigation” by DEC, January 5, 2026.');
     expect(decisionSentence({ ...base, answers: { 'gov.decision': 'deferred' } })).toMatch(/^Records “Deferred”\. Sam Ortiz reads it at once\./);
   });
 
@@ -205,7 +205,7 @@ describe('the sentence the record button stands on', () => {
         'gov.conditions': 'x',
       },
     });
-    expect(sentence).toContain('Records “Approved with conditions” by EAC, 23 December 2026, with 1 more answer.');
+    expect(sentence).toContain('Records “Approved with conditions” by EAC, December 23, 2026, with 1 more answer.');
   });
 
   it('follows the workflow: a record step the submitter does not read, and who may reopen', () => {

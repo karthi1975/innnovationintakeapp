@@ -17,7 +17,7 @@ import { useGovernanceActions } from '../../hooks/queries/useDomains.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 
 export type Choices = Record<string, AnswerValue | undefined>;
-export type Problem = { kind: 'changed' } | { kind: 'unconfirmed' } | { kind: 'failed'; text: string };
+export type Problem = { kind: 'changed' } | { kind: 'failed'; text: string } | { kind: 'info'; text: string };
 
 export interface DecisionDeskInput {
   id: string;
@@ -28,12 +28,25 @@ export interface DecisionDeskInput {
   setValue: (questionId: string, value: AnswerValue | undefined) => void;
   /** What was loaded (the date prefilled as today counts as loaded): a choice that differs from it is not yet recorded. */
   baseline: Choices;
-  onDone: (text: string) => void;
+  onDone: (kind: 'recorded' | 'reopened', text: string) => void;
+  /** The step may or may not have been taken (no answer, or a server fault): held by the page until a fresh read, and the button waits. */
+  unconfirmed: boolean;
+  onUnconfirmed: () => void;
+  /** This person pressed the button (the page then knows a decision that appears may be their own). */
+  onAttempt: () => void;
+  /** Read the request and the sign-offs again without starting the page over. */
+  onRefresh: () => void;
+  /** The real day, read now: true when an untouched, prefilled date moved to a new day (the page then shows it before anything is sent). */
+  refreshToday: () => boolean;
 }
 
-const SAVED_NOT_RECORDED = 'Your choices were saved, but the decision was not recorded. Press Record decision to try again.';
+/** A refusal our server gave (a 4xx): the step was definitely not taken. Anything else (no answer, a 5xx) may have been. */
+const isDefiniteRefusal = (error: unknown): boolean => {
+  const status = toApiFailure(error).status;
+  return status !== undefined && status >= 400 && status < 500;
+};
 
-export function useDecisionDesk({ id, data, definition, peers, values, setValue, baseline, onDone }: DecisionDeskInput) {
+export function useDecisionDesk({ id, data, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh, refreshToday }: DecisionDeskInput) {
   const act = useGovernanceActions(id);
   const sub = data.submission;
   const viewId = governanceViewId(definition);
@@ -42,8 +55,10 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
   const sending = useRef(false);
   // The save that worked, so a retry after a failed step does not save again (and expects the version that save made).
   const saved = useRef<{ version: number; key: string } | null>(null);
+  // What the server holds for these questions after the last save of this page (not what it held when the page opened).
+  const [held, setHeld] = useState<Choices | null>(null);
 
-  const answers = answersToSend(definition, viewId, values, sub.answers);
+  const answers = answersToSend(definition, viewId, values, held ?? sub.answers);
   const missing = missingQuestions(definition, viewId, values);
   const waiting = peers.filter((p) => p.status !== 'signedOff');
   const openFlags = sub.misrouteFlags.filter((f) => f.status === 'open');
@@ -62,10 +77,13 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
     const m = /^Answer\s+["'\u201c](.+?)["'\u201d]\s+to continue\.?$/.exec(r.trim());
     return !(m?.[1] !== undefined && formLabels.has(m[1]));
   });
-  const blockedBy =
-    holds.length > 0
+  const blockedBy = unconfirmed
+    ? 'Reload first to see whether it was recorded.'
+    : holds.length > 0
       ? holds.join(' ')
-      : (missingSentence(missing) ??
+      : record === undefined
+        ? 'This step is not available now.'
+        : (missingSentence(missing) ??
         (record?.allowed === false && serverReasons.length > 0
           ? serverReasons.join(' ')
           : record?.allowed === false && record.reasons.length === 0
@@ -97,7 +115,13 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
 
   const recordIt = async (): Promise<void> => {
     if (sending.current || blockedBy !== null) return;
+    // A new day since the page was last looked at: show the new date (and the sentence that says it) first; nothing is sent unread.
+    if (refreshToday()) {
+      setProblem({ kind: 'info', text: 'The day changed, so the date is now today’s. Read the sentence again, then press Record decision.' });
+      return;
+    }
     sending.current = true;
+    onAttempt();
     setBusy(true);
     setProblem(null);
     const key = JSON.stringify(answers);
@@ -106,31 +130,29 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
       let version = data.version;
       if (saved.current !== null && saved.current.key === key) version = saved.current.version;
       else {
-        const res = await act.save.mutateAsync({
-          viewId,
-          answers,
-          commit: true,
-          expectedVersion: saved.current?.version ?? data.version,
-        });
+        const res = await act.save.mutateAsync({ viewId, answers, commit: true, expectedVersion: saved.current?.version ?? data.version });
         saved.current = { version: res.version, key };
         version = res.version;
+        const next: Choices = { ...(held ?? sub.answers) };
+        for (const [q, v] of Object.entries(answers)) if (v === null) delete next[q];
+        else next[q] = v;
+        setHeld(next);
       }
       wasSaved = true;
-      await act.record.mutateAsync({
-        transitionId: 'recordDecision',
-        expectedVersion: version,
-      });
-      onDone('The decision was recorded.');
+      await act.record.mutateAsync({ transitionId: 'recordDecision', expectedVersion: version });
+      onDone('recorded', 'The decision was recorded.');
     } catch (error) {
       const p = describe(error);
-      // No answer at all on the step: it may have been recorded, so "not recorded" would not be true. On the save, nothing was decided.
-      if (wasSaved && toApiFailure(error).network) setProblem({ kind: 'unconfirmed' });
-      else if (p.kind === 'failed')
-        setProblem({
-          kind: 'failed',
-          text: wasSaved ? SAVED_NOT_RECORDED : `${p.text.replace(/\s*Nothing was recorded\.$/, '')} Nothing was recorded.`.trim(),
-        });
-      else setProblem(p);
+      if (p.kind === 'changed') setProblem(p);
+      else if (!wasSaved) setProblem({ kind: 'failed', text: `${(p.kind === 'failed' ? p.text : '').replace(/\s*Nothing was recorded\.$/, '')} Nothing was recorded.`.trim() });
+      else if (!isDefiniteRefusal(error)) {
+        // No answer, or a server fault, on the step: it may have been recorded. Say nothing is recorded only after a fresh read shows it.
+        onUnconfirmed();
+      } else {
+        setProblem({ kind: 'failed', text: `${p.kind === 'failed' ? p.text : ''} Your choices are saved, but the decision was not recorded.`.trim() });
+        // The reason may be a sign-off that was withdrawn or a flag raised meanwhile: the page reads them again to say so itself.
+        onRefresh();
+      }
     } finally {
       sending.current = false;
       setBusy(false);

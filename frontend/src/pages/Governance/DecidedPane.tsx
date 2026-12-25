@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { dayWords } from '../../components/common/dates.ts';
 import { AppButton } from '../../components/common/index.ts';
 import { shownQuestions } from '../../components/governance/index.ts';
-import { AppAnswerList, AppReasonStep } from '../../components/reviewer/index.ts';
+import { AppAnswerList, AppReasonStep, useStepWords } from '../../components/reviewer/index.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import { stepSentence } from '../Workspace/AppStepFoot.tsx';
@@ -52,6 +52,8 @@ export function DecidedBody({
   );
 }
 
+const REOPEN_KEY = 'governance:reopen';
+
 export interface ReopenFootProps {
   action: TransitionAction | undefined;
   definition: Definition;
@@ -59,13 +61,20 @@ export interface ReopenFootProps {
   onReopen: (reason: string) => Promise<void>;
   describeError: (error: unknown) => string;
   onReload: () => void;
+  /** Whether a failure leaves Reload as the way on (a conflict, or no clear answer). */
   isConflict: (error: unknown) => boolean;
+  /** Said instead of letting the button be used: a reopen of which the answer was lost must be read again first. */
+  blockedText?: string | undefined;
+  /** The read after Reload: while it fails the way on is another Reload (the step's own failure note, with its Reload, is gone by then). */
+  read?: 'idle' | 'reading' | 'failed';
 }
 
 /** "Reopen…" is drawn only when the server offers the step to this person and it can be taken now. */
-export function ReopenFoot({ action, definition, submitterName, onReopen, describeError, onReload, isConflict }: ReopenFootProps) {
+export function ReopenFoot({ action, definition, submitterName, onReopen, describeError, onReload, isConflict, blockedText, read = 'idle' }: ReopenFootProps) {
   const styles = useStyles();
-  const [open, setOpen] = useState(false);
+  // After a Reload the page starts again: a reason that was typed (and is still held) opens its box again, as on the coordinator's page.
+  const words = useStepWords();
+  const [open, setOpen] = useState(() => (words?.get(REOPEN_KEY) ?? '').trim() !== '');
   if (action === undefined || !action.allowed) return null;
   const spec = definition.workflow.transitions.find((t) => t.id === action.transitionId);
   return (
@@ -75,12 +84,18 @@ export function ReopenFoot({ action, definition, submitterName, onReopen, descri
           Reopen…
         </AppButton>
       </div>
+      {read === 'failed' && open ? (
+        <AppButton variant="secondary" onClick={onReload}>
+          Reload
+        </AppButton>
+      ) : null}
       <AppReasonStep
         open={open}
         label="Why is it being reopened?"
         sentence={stepSentence(action, spec, submitterName)}
         button="Reopen"
-        keepKey="governance:reopen"
+        keepKey={REOPEN_KEY}
+        blockedText={blockedText}
         onConfirm={onReopen}
         onCancel={() => setOpen(false)}
         describeError={describeError}

@@ -41,7 +41,7 @@ export function decisionSentence({ definition, viewId, answers, transitions, sub
   const dateQ = questions.find((q) => q.id === 'gov.date');
   const body = bodyQ ? optionLabel(bodyQ.options, answers[bodyQ.id]) : '';
   const rawDate = dateQ ? answers[dateQ.id] : undefined;
-  const date = typeof rawDate === 'string' ? typedDayWords(rawDate, { locale: 'en-GB', year: 'always' }) : '';
+  const date = typeof rawDate === 'string' ? typedDayWords(rawDate, { year: 'always' }) : '';
   const named = new Set([outcomeQ?.id, bodyQ?.id, dateQ?.id]);
   const more = Object.entries(answers).filter(([id, v]) => !named.has(id) && v !== null).length;
   const where = [body === '' ? '' : ` by ${body}`, date === '' ? '' : `${body === '' ? '' : ','} ${date}`].join('');

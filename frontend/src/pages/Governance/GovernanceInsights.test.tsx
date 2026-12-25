@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { FakeAiStaffApi, insightsDraft } from '../../test/fakeAiStaffApi.ts';
-import { inGovernance, kit, openGovernance, setupGovernanceFake } from '../../test/governanceKit.ts';
+import { inGovernance, kit, openGovernance, RECORD, setupGovernanceFake } from '../../test/governanceKit.ts';
 
 setupGovernanceFake();
 
@@ -87,6 +87,9 @@ describe('governance drafts and confirms the combined insights in two actions', 
       await user.click(await screen.findByRole('button', { name: 'Draft insights with AI' }));
       await screen.findByText('Draft, not confirmed');
       expect(screen.getByText('Where the domains differ')).toBeInTheDocument();
+      // Record decision is the one main button here: the insights' buttons are not red.
+      expect(screen.getByRole('button', { name: 'Confirm the insights' })).toHaveAttribute('data-variant', 'secondary');
+      expect(screen.getByRole('button', { name: RECORD })).toHaveAttribute('data-variant', 'primary');
       await user.click(screen.getByRole('button', { name: 'Confirm the insights' }));
       expect(await screen.findByText(/Confirmed by Bea Lin/)).toBeInTheDocument();
       expect(ai.writes().map((w) => w.path)).toEqual(['/submissions/r1/ai-jobs', '/submissions/r1/committee-summary/decision']);

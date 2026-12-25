@@ -78,12 +78,12 @@ describe('the decision form', () => {
     try {
       await openGovernance();
       await user.click(await screen.findByRole('radio', { name: 'Approved' }));
-      expect(screen.getByText('Records “Approved” by EAC, 23 December 2026. Sam Ortiz reads it at once. Only an admin can reopen it.')).toBeInTheDocument();
+      expect(screen.getByText('Records “Approved” by EAC, December 23, 2026. Sam Ortiz reads it at once. Only an admin can reopen it.')).toBeInTheDocument();
       await user.click(screen.getByRole('radio', { name: 'Deferred' }));
       await user.click(screen.getByRole('radio', { name: 'DEC' }));
       await typeDate(user, '2026-12-03');
       const sentence = screen.getByText(/^Records /).textContent;
-      expect(sentence).toBe('Records “Deferred” by DEC, 3 December 2026. Sam Ortiz reads it at once. Only an admin can reopen it.');
+      expect(sentence).toBe('Records “Deferred” by DEC, December 3, 2026. Sam Ortiz reads it at once. Only an admin can reopen it.');
       await user.click(record());
       await waitFor(() => expect(fake().writes()).toHaveLength(2));
       expect(bodyOf(0).answers).toEqual({
@@ -172,14 +172,14 @@ describe('recording', () => {
     await waitFor(() => expect(fake().stage).toBe('decided'));
   });
 
-  it('a step that fails after the save works says the choices are saved and not recorded; trying again only takes the step', async () => {
+  it('a step refused with a reason after the save works says the choices are saved and the decision is not recorded; trying again only takes the step', async () => {
     const user = userEvent.setup();
-    fake().failTransitionOnce = true;
+    fake().refuseTransitionOnce = true;
     await openGovernance();
     await user.click(await screen.findByRole('radio', { name: 'Declined' }));
     await user.click(record());
-    const said = await screen.findByText(/Your choices were saved, but the decision was not recorded\./);
-    expect(said.textContent).not.toMatch(/Nothing was recorded/);
+    const said = await screen.findByText(/The governance body is not ready\. Your choices are saved, but the decision was not recorded\./);
+    expect(said.textContent).not.toMatch(/Nothing was recorded|try again/i);
     expect(
       fake()
         .writes()
@@ -198,11 +198,11 @@ describe('recording', () => {
 
   it('after a failed step, a changed choice is saved again from the version the first save made', async () => {
     const user = userEvent.setup();
-    fake().failTransitionOnce = true;
+    fake().refuseTransitionOnce = true;
     await openGovernance();
     await user.click(await screen.findByRole('radio', { name: 'Declined' }));
     await user.click(record());
-    await screen.findByText(/Your choices were saved, but/);
+    await screen.findByText(/Your choices are saved, but/);
     await user.click(screen.getByRole('radio', { name: 'Deferred' }));
     await user.click(record());
     await waitFor(() => expect(fake().stage).toBe('decided'));

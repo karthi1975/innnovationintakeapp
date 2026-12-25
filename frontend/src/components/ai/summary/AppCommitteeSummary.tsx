@@ -109,7 +109,7 @@ function Loaded({ submissionId, data, requestName, governance, decided, signoff,
                 </div>
                 <div className={styles.actions}>
                   <AppButton
-                    variant="primary"
+                    variant={governance ? 'secondary' : 'primary'}
                     disabledFocusable={busy}
                     aria-label="Confirm my edited summary"
                     onClick={() => (text.trim() === '' ? setProblem('Write the summary first. Nothing was changed.') : void run({ decision: 'edit', editedText: text }))}
@@ -139,7 +139,7 @@ function Loaded({ submissionId, data, requestName, governance, decided, signoff,
                 {data.confirm.allowed ? (
                   <div className={styles.actions}>
                     {insights && hasNothingToConfirm(insights) ? null : (
-                      <AppButton variant="primary" disabledFocusable={busy} aria-label={insights ? 'Confirm the insights' : 'Confirm the summary'} onClick={() => void run({ decision: 'accept' })}>
+                      <AppButton variant={governance ? 'secondary' : 'primary'} disabledFocusable={busy} aria-label={insights ? 'Confirm the insights' : 'Confirm the summary'} onClick={() => void run({ decision: 'accept' })}>
                         {insights ? 'Confirm' : 'Confirm summary'}
                       </AppButton>
                     )}

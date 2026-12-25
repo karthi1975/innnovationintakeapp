@@ -110,12 +110,12 @@ describe('Reopen, for an administrator', () => {
     const user = userEvent.setup();
     decided();
     asAdmin();
-    fake().failTransitionOnce = true;
+    fake().refuseTransitionOnce = true;
     await openGovernance();
     await user.click(await screen.findByRole('button', { name: 'Reopen…' }));
     await user.type(await screen.findByRole('textbox', { name: 'Why is it being reopened?' }), 'Look again.');
     await user.click(screen.getByRole('button', { name: 'Reopen' }));
-    expect(await screen.findByText(/The server could not do that\./)).toBeInTheDocument();
+    expect(await screen.findByText(/The governance body is not ready\./)).toBeInTheDocument();
     expect(fake().stage).toBe('decided');
     expect(screen.getByRole('textbox', { name: 'Why is it being reopened?' })).toHaveValue('Look again.');
   });
