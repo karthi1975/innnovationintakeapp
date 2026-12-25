@@ -158,6 +158,12 @@ function GovernanceFor({ id }: { id: string }) {
   const fresh = readAt !== null && submission.dataUpdatedAt >= readAt;
   const stillUnconfirmed = fresh ? null : unconfirmed;
   const shownRead = fresh ? 'idle' : read;
+  // Once the fresh data is drawn the matter is settled for good: it does not come back at a later Reload.
+  if (fresh && unconfirmed !== null) {
+    setUnconfirmed(null);
+    setRead('idle');
+    setReadAt(null);
+  }
   const doneText = done !== null && (done.kind === 'recorded') === (sub.stage === 'decided') ? done.text : null;
   const colleague = sub.stage === 'decided' && wasOpen && doneText === null;
   const refreshAfterRefusal = (): void => {

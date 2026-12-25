@@ -60,7 +60,7 @@ export interface AppReasonStepProps {
   /** Resolves when it is done (the page closes the step); a rejection's message is shown in the step and the words are kept. */
   onConfirm: (reason: string) => Promise<void> | void;
   onCancel: () => void;
-  /** Plain words for a failure; defaults to the error's message. */
+  /** Plain words for a failure; defaults to the error's message. Empty: the page says it elsewhere, and the step shows no failure note. */
   describeError?: ((error: unknown) => string) | undefined;
   /** Something to press beside a failure ("Reload"), given the error. */
   afterFailure?: ((error: unknown) => ReactNode) | undefined;
@@ -197,7 +197,7 @@ export function AppReasonStep({
             {typeof sentence === 'function' ? sentence(reason.trim()) : sentence}
           </p>
         </div>
-        {failure ? (
+        {failure && failure.text !== '' ? (
           <div role="alert">
             <AppMessageBar intent="error" title="It was not done.">
               {failure.text} {afterFailure?.(failure.error)}

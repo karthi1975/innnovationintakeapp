@@ -154,7 +154,7 @@ export function GovernanceDesk({
   const failure = (e: unknown): string => {
     const f = toApiFailure(e);
     if (f.code === 'CONFLICT') return 'This request changed since you opened it. Reload to see what is new. What you wrote stays.';
-    if (!definite(e)) return 'The server did not answer clearly.';
+    if (!definite(e)) return '';
     return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message;
   };
 

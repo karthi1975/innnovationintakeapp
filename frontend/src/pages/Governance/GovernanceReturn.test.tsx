@@ -1,5 +1,5 @@
 /** Ways out of a stuck page: Reload beside a lost reopen (box open or closed), Reload in the blocked notice, and nothing stale on a return to governance. */
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { inGovernance, kit, openGovernance, RECORD, setupGovernanceFake, signAll } from '../../test/governanceKit.ts';
@@ -138,5 +138,44 @@ describe('Reload after a lost answer, online', () => {
     expect(await screen.findByText('The decision was recorded.')).toBeInTheDocument();
     watch.disconnect();
     expect(seen).toEqual([]);
+  });
+});
+
+describe('what an unconfirmed step says', () => {
+  it('a lost reopen shows only the one notice, with no "It was not done." from the step', async () => {
+    const user = userEvent.setup();
+    inGovernance();
+    fake().stage = 'decided';
+    fake().me = { ...fake().me, oid: 'ada-oid', name: 'Ada Park', roles: ['admin'] };
+    fake().dropTransitionOnce = true;
+    await openGovernance();
+    await user.click(await screen.findByRole('button', { name: 'Reopen…' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Why is it being reopened?' }), 'Look again.');
+    await user.click(screen.getByRole('button', { name: 'Reopen' }));
+    await screen.findByText(/We could not confirm that it was reopened\./);
+    expect(screen.queryByText('It was not done.')).toBeNull();
+    expect(screen.queryByText(/The server did not answer clearly/)).toBeNull();
+  });
+
+  it('a settled "could not confirm" does not come back at a later Reload', async () => {
+    const user = userEvent.setup();
+    inGovernance();
+    const app = await openGovernance();
+    fake().dropTransitionOnce = true;
+    await user.click(await screen.findByRole('radio', { name: 'Declined' }));
+    await user.click(record());
+    await user.click(within((await screen.findByText(/We could not confirm/)).closest<HTMLElement>('[role=alert]')!).getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(screen.queryByText(/We could not confirm/)).toBeNull());
+    Object.assign(fake().of('legal'), { status: 'awaiting' });
+    await reread(app.client);
+    const blocked = (await screen.findByText('Governance is blocked.')).closest<HTMLElement>('.fui-MessageBar') ?? document.body;
+    const undo = failGets(/\/submissions\/r1$/);
+    try {
+      await user.click(within(blocked).getByRole('button', { name: 'Reload' }));
+      await act(async () => void (await new Promise((r) => setTimeout(r, 80))));
+      expect(screen.queryByText(/We could not confirm/)).toBeNull();
+    } finally {
+      undo();
+    }
   });
 });

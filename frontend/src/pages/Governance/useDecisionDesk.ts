@@ -44,7 +44,7 @@ const isDefiniteRefusal = (error: unknown): boolean => {
   return status !== undefined && status >= 400 && status < 500;
 };
 
-export function useDecisionDesk({ id, data, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh, }: DecisionDeskInput) {
+export function useDecisionDesk({ id, data, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh }: DecisionDeskInput) {
   const act = useGovernanceActions(id);
   const sub = data.submission;
   const viewId = governanceViewId(definition);
@@ -82,11 +82,11 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
       : record === undefined
         ? 'This step is not available now.'
         : (missingSentence(missing) ??
-        (record?.allowed === false && serverReasons.length > 0
-          ? serverReasons.join(' ')
-          : record?.allowed === false && record.reasons.length === 0
-            ? 'This step is not available now.'
-            : null));
+          (record?.allowed === false && serverReasons.length > 0
+            ? serverReasons.join(' ')
+            : record?.allowed === false && record.reasons.length === 0
+              ? 'This step is not available now.'
+              : null));
 
   const sentence = decisionSentence({
     definition,
@@ -127,8 +127,9 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
         saved.current = { version: res.version, key };
         version = res.version;
         const next: Choices = { ...(held ?? sub.answers) };
-        for (const [q, v] of Object.entries(answers)) if (v === null) delete next[q];
-        else next[q] = v;
+        for (const [q, v] of Object.entries(answers))
+          if (v === null) delete next[q];
+          else next[q] = v;
         setHeld(next);
       }
       wasSaved = true;
@@ -145,8 +146,7 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
           setProblem({ kind: 'failed', text, reload: true });
           onRefresh();
         } else setProblem({ kind: 'failed', text });
-      }
-      else if (!isDefiniteRefusal(error)) {
+      } else if (!isDefiniteRefusal(error)) {
         // No answer, or a server fault, on the step: it may have been recorded. Say nothing is recorded only after a fresh read shows it.
         onUnconfirmed();
       } else {
