@@ -83,7 +83,7 @@ function Loaded({ submissionId, domain, data, requestName, desk }: { submissionI
   const [editScore, setEditScore] = useState<number | undefined>(undefined);
   const [editWhy, setEditWhy] = useState<string | undefined>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
-  useHoldWords(`score:${domain}`, () => (editing && !decide.isPending ? `Your score for ${data.domainLabel}: ${editScore ?? ''}\nYour reasons: ${editWhy ?? ''}` : ''));
+  const held = useHoldWords(`score:${domain}`, () => (editing && !decide.isPending ? `Your score for ${data.domainLabel}: ${editScore ?? ''}\nYour reasons: ${editWhy ?? ''}` : ''));
   const draft = data.draft;
   const rubric = data.rubric;
   const label = data.domainLabel;
@@ -103,6 +103,7 @@ function Loaded({ submissionId, domain, data, requestName, desk }: { submissionI
     setProblem(null);
     try {
       await decide.mutateAsync({ suggestionId: draft.suggestionId, expectedVersion: data.version, ...body });
+      held.saved();
       setEditing(false);
     } catch (error) {
       setProblem(staffDecisionProblem(error).text.replace('This changed', 'This score changed'));

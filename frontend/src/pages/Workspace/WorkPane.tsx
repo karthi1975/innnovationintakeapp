@@ -8,9 +8,9 @@
  */
 import { makeStyles } from '@fluentui/react-components';
 import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
-import type { WorkspaceView } from '@intake/shared/api/workspace';
+import type { RoutingDecisionView, WorkspaceView } from '@intake/shared/api/workspace';
 import type { Definition } from '@intake/shared/definitions/types';
-import { decidingAnswers } from '@intake/shared/engine/routing/index';
+import { decidingAnswers, type RoutingDecision } from '@intake/shared/engine/routing/index';
 import { useMemo } from 'react';
 import { AppMessageBar } from '../../components/common/index.ts';
 import { useEvidence, useRequestText } from '../../components/evidence/index.ts';
@@ -61,8 +61,15 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
   // A pressable reason says the short name of the question ("Existing IT service: No"), as the request pane does (ADR-S4).
   const deciders = useMemo(() => {
     const short = new Map(definition.questions.map((q) => [q.id, q.shortLabel] as const));
-    return decidingAnswers(definition, record.answers).map((d) => ({ ...d, answers: d.answers.map((a) => ({ ...a, label: short.get(a.questionId) ?? a.label })) }));
-  }, [definition, record.answers]);
+    // The stored decisions are given too: a domain a person or the AI added counts among the others a count rule reads (Project Management).
+    const plain = (v: RoutingDecisionView): RoutingDecision => ({ routed: v.routed, reason: v.reason, ...(v.source ? { source: v.source } : {}) });
+    const overrides = Object.fromEntries(routing.rows.flatMap((r) => (r.override ? [[r.domain, plain(r.override)] as const] : [])));
+    const manualDecisions = Object.fromEntries(routing.rows.flatMap((r) => (r.manualDecision ? [[r.domain, plain(r.manualDecision)] as const] : [])));
+    return decidingAnswers(definition, record.answers, { overrides, manualDecisions }).map((d) => ({
+      ...d,
+      answers: d.answers.map((a) => ({ ...a, label: short.get(a.questionId) ?? a.label })),
+    }));
+  }, [definition, record.answers, routing.rows]);
 
   // A press on a reason: in two panes the words are marked in the request on the left; in one column they are said under the line.
   const answerOf = (questionId: string) => requestText?.answers.find((a) => a.questionId === questionId);

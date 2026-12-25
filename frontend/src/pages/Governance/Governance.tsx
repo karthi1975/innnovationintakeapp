@@ -196,9 +196,12 @@ function GovernanceFor({ id }: { id: string }) {
   const stillUnconfirmed = fresh ? null : unconfirmed;
   const shownRead = fresh ? 'idle' : read;
   // Once the fresh data is drawn the matter is settled for good: it does not come back at a later Reload.
-  if (fresh && (unconfirmed !== null || doubt)) {
-    setDoubt(false);
-    setUnconfirmed(null);
+  // The read itself is finished whether or not anything was in doubt: a Reload from the "blocked" notice must not leave "reading" behind (the next press would be ignored).
+  if (fresh) {
+    if (unconfirmed !== null || doubt) {
+      setDoubt(false);
+      setUnconfirmed(null);
+    }
     setRead('idle');
     setReadAt(null);
   }
@@ -215,7 +218,7 @@ function GovernanceFor({ id }: { id: string }) {
       <StepWordsContext.Provider value={words}>
         <UnsavedGuard>
           <PageDoubtBanner />
-        <ReReadNotice failed={reads.failed} />
+          <ReReadNotice failed={reads.failed} />
           {colleague ? <DecidedNotice id={id} attempted={attempted} /> : null}
           {governing ? (
             <GovernanceDesk

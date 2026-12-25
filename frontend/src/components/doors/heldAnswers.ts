@@ -19,13 +19,17 @@ export function heldAnswers(
     .join('\n');
 }
 
-/** The door's panel keeps its unsaved answers with the page's word store (see `useHoldWords`). */
+/** The door's panel keeps its unsaved answers with the page's word store (see `useHoldWords`). Returns what to call with the result of a save. */
 export function useHoldDoorAnswers(
   requirement: DoorRequirementView,
   unsaved: RefObject<Set<QuestionId>>,
   failed: RefObject<Set<QuestionId>>,
   typed: RefObject<Record<QuestionId, AnswerValue | undefined>>,
   byId: ReadonlyMap<QuestionId, Question>,
-): () => void {
-  return useHoldWords(`door:${requirement.requirementId}`, () => heldAnswers(requirement.label, unsaved.current, failed.current, typed.current, byId));
+): (saved: boolean) => void {
+  const { saved } = useHoldWords(`door:${requirement.requirementId}`, () => heldAnswers(requirement.label, unsaved.current, failed.current, typed.current, byId));
+  // Only a save that went through, and left nothing of this panel unsaved, takes its words out of the box to be copied.
+  return (ok) => {
+    if (ok && unsaved.current.size === 0 && failed.current.size === 0) saved();
+  };
 }

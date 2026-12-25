@@ -70,7 +70,7 @@ function Loaded({ submissionId, data, requestName, governance, decided, signoff,
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  useHoldWords('summary:edit', () => (editing && !decide.isPending ? `Your summary (committee summary): ${text}` : ''));
+  const held = useHoldWords('summary:edit', () => (editing && !decide.isPending ? `Your summary (committee summary): ${text}` : ''));
   const draft = governance && data.draft && !readInsights(data.draft) ? undefined : data.draft;
   const insights = draft ? readInsights(draft) : undefined;
   const insightProps = { ...(signoff ? { signoff } : {}), ...(labels ? { labels } : {}) };
@@ -84,6 +84,7 @@ function Loaded({ submissionId, data, requestName, governance, decided, signoff,
     setProblem(null);
     try {
       await decide.mutateAsync({ suggestionId: draft.suggestionId, expectedVersion: data.version, ...body });
+      held.saved();
       setEditing(false);
     } catch (error) {
       setProblem(staffDecisionProblem(error).text);

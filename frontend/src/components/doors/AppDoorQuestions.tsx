@@ -97,7 +97,6 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   /** `typed`: what the person has typed in each question now (a save in flight is compared with it). `failed`: questions whose last save failed, sent again by every later save. */
   const typed = useRef<Record<QuestionId, AnswerValue | undefined>>({});
   const failed = useRef(new Set<QuestionId>());
-  /** The save that is running or last ran: the next one waits for it. */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const revs = useRef<Record<QuestionId, number>>({ ...answerRevs });
   const [conflicts, setConflicts] = useState<Record<QuestionId, FormConflict>>({});
@@ -173,7 +172,8 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   const save = (ids: readonly QuestionId[], commit: boolean): Promise<boolean> => {
     const run = queue.current.then(() => saveNow(ids, commit));
     const drawn = (): void => setUnsaved(dirty.current.size > 0 || failed.current.size > 0);
-    void run.then(drawn, drawn).then(tellHeld);
+    void run.then(drawn, drawn);
+    void run.then(tellHeld, () => undefined);
     queue.current = run.then(
       () => undefined,
       () => undefined,

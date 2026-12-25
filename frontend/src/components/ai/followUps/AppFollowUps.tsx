@@ -110,7 +110,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
   const [sending, setSending] = useState(false);
   const [unsure, setUnsure] = useState<string | null>(null);
   // A message being sent, or whose send was lost, is not held: when that step is what changed the page, it is not shown as unsent.
-  useHoldWords('followUps:message', () => (sending || message.trim() === '' || message.trim() === unsure ? '' : `Message to the submitter (follow-ups): ${message}`));
+  const held = useHoldWords('followUps:message', () => (sending || message.trim() === '' || message.trim() === unsure ? '' : `Message to the submitter (follow-ups): ${message}`));
   const doubt = usePanelDoubt(problem);
   const busy = act.decide.isPending || act.edit.isPending || act.withdraw.isPending || sending || doubt;
   const approved = data.followUps.filter((f) => f.status === 'approved');
@@ -139,6 +139,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
     setSending(true);
     try {
       await onSend(ids, message.trim());
+      held.saved();
       setSelected(new Set());
       setMessage('');
       await act.reread();

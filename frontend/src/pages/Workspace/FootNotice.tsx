@@ -7,6 +7,7 @@ import { Textarea, makeStyles } from '@fluentui/react-components';
 import type { WorkspaceView } from '@intake/shared/api/workspace';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
+import { useUnsaved } from '../../components/layout/unsaved/index.ts';
 import { useReadAgain } from '../../components/reviewer/answerLost.ts';
 import { useStepWords } from '../../components/reviewer/index.ts';
 import { LostNotice } from '../../components/reviewer/LostNotice.tsx';
@@ -39,6 +40,7 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
   useLayoutEffect(() => {
     if (d.refusedSeq > 0) box.current?.scrollIntoView?.({ block: 'nearest' });
   }, [d.refusedSeq]);
+  useUnsaved('words to copy', d.orphan !== null); // words shown to be copied are lost by leaving the page, until Done
   const changed = d.problem?.kind === 'changed';
   const failed = d.problem?.kind === 'error' ? d.problem : null;
   const again = useReadAgain();

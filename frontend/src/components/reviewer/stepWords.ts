@@ -11,7 +11,8 @@ import { createContext, useContext, useSyncExternalStore } from 'react';
 
 export class StepWords<Place = unknown> {
   private where: Place | undefined;
-  private copy: string | null = null;
+  /** The words shown to be copied, in order. `owner` is the panel that held them (held words only): only that panel's own saved answer takes them out. */
+  private parts: { text: string; owner?: object }[] = [];
   private words = new Map<string, string>();
   private open = new Set<string>();
   private answers: Record<string, unknown> = {};
@@ -43,8 +44,11 @@ export class StepWords<Place = unknown> {
   showToCopy(key: string): void {
     const text = this.get(key);
     this.words.delete(key);
-    this.copy = [this.copy, text].filter((t) => t !== null && t !== '').join('\n\n');
+    this.addPart(text);
     this.tell();
+  }
+  private addPart(text: string, owner?: object): void {
+    if (text !== '') this.parts.push({ text, ...(owner ? { owner } : {}) });
   }
   get(key: string): string {
     return this.words.get(key) ?? '';
@@ -90,7 +94,7 @@ export class StepWords<Place = unknown> {
     const gone = this.pending.filter((k) => !this.open.has(k) && !offered(k));
     if (gone.length === 0) return;
     this.pending = this.pending.filter((k) => !gone.includes(k));
-    this.copy = [this.copy, ...gone.map((k) => this.get(k))].filter((t) => t !== null && t !== '').join('\n\n');
+    gone.forEach((k) => this.addPart(this.get(k)));
     gone.forEach((k) => this.words.delete(k));
     this.tell();
   }
@@ -103,52 +107,47 @@ export class StepWords<Place = unknown> {
     this.answers = {};
     return out;
   }
-  private holding = new Map<string, string>();
-  private asideHeld = new Map<string, string>();
-  /** Held words that were put in the copy box, by the key of their panel: a save that ends later takes them out again. */
-  private copied = new Map<string, string>();
+  private holding = new Map<string, { text: string; owner: object }>();
+  private asideHeld: { text: string; owner: object }[] = [];
   /**
-   * Words in the box of a panel that has not sent them (a door answer, a follow-up message, an edit), told by the panel as it draws and kept
-   * (an empty text takes them out). Not shown as long as the panel is there.
+   * Words in the box of a panel that has not sent them (a door answer, a follow-up message, an edit), told by the panel (`owner`) as it draws.
+   * An empty text only takes the panel's own entry out of this list; it never touches what is shown to be copied. Not shown while the panel is there.
    */
-  hold(key: string, text: string): void {
-    if (text.trim() !== '') {
-      this.holding.set(key, text);
-      return;
-    }
-    this.holding.delete(key);
-    const shown = this.copied.get(key);
-    if (shown === undefined) return;
-    this.copied.delete(key);
-    this.copy =
-      (this.copy ?? '')
-        .split('\n\n')
-        .filter((part) => part !== shown)
-        .join('\n\n') || null;
+  hold(key: string, text: string, owner: object): void {
+    if (text.trim() !== '') this.holding.set(key, { text, owner });
+    else if (this.holding.get(key)?.owner === owner) this.holding.delete(key);
+  }
+  /**
+   * A save of this panel SUCCEEDED and nothing of it is left unsaved: its words are not held, and are taken out of the box to be copied if the page
+   * was built again meanwhile. Nothing else takes copied words out (a panel that only draws or closes does not, and a failed save does not).
+   */
+  saved(key: string, owner: object): void {
+    if (this.holding.get(key)?.owner === owner) this.holding.delete(key);
+    const kept = this.parts.filter((p) => p.owner !== owner);
+    if (kept.length === this.parts.length) return;
+    this.parts = kept;
     this.tell();
   }
   /** The page is rebuilt: what the panels still held is put aside, for the new page to show to be copied. */
   setAsideHeld(): void {
-    this.asideHeld = new Map(this.holding);
+    this.asideHeld = [...this.holding.values()];
     this.holding.clear();
   }
-  /** The words put aside are shown to be copied (with their panel's key, so that a late save can take them out again). */
+  /** The words put aside are shown to be copied, each with the panel that held it. */
   showHeld(): void {
-    for (const [key, text] of this.asideHeld) {
-      this.copied.set(key, text);
-      this.addToCopy(text);
-    }
-    this.asideHeld = new Map();
+    for (const h of this.asideHeld) this.addPart(h.text, h.owner);
+    this.asideHeld = [];
+    this.tell();
   }
   /** Words that could not come back to a place are shown, once, to be copied. */
   addToCopy(text: string): void {
-    this.copy = [this.copy, text].filter((t) => t !== null && t !== '').join('\n\n');
+    this.addPart(text);
     this.tell();
   }
   /** The words to be copied, or null. */
-  toCopy = (): string | null => this.copy;
+  toCopy = (): string | null => (this.parts.length === 0 ? null : this.parts.map((p) => p.text).join('\n\n'));
   doneCopying(): void {
-    this.copy = null;
+    this.parts = [];
     this.tell();
   }
 }
