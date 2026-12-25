@@ -15,10 +15,13 @@ function routingView(definition: unknown): RoutingDefinitionView | undefined {
   return d && Array.isArray(d.domains) && Array.isArray(d.questions) && d.routing !== undefined ? (d as RoutingDefinitionView) : undefined;
 }
 
-export function decidersOf(view: Pick<SubmitterView, 'answers'>, definition: unknown): DomainDeciders[] {
+export function decidersOf(view: Pick<SubmitterView, 'answers'> & Partial<Pick<SubmitterView, 'routing'>>, definition: unknown): DomainDeciders[] {
   const def = routingView(definition);
   if (def === undefined) return [];
-  return decidingAnswers(def, Object.fromEntries(Object.entries(view.answers).map(([k, a]) => [k, a.value])));
+  // A domain a person or the AI added counts among the "other IT domains" a count rule reads (Project Management), so the routed list the page was sent is given as decisions.
+  const added = (view.routing ?? []).filter((r) => r.routed && (r.byDecision === true || r.addedByAi === true));
+  const overrides = Object.fromEntries(added.map((r) => [r.domain, { routed: true, reason: '', ...(r.addedByAi === true ? { source: 'ai' as const } : {}) }]));
+  return decidingAnswers(def, Object.fromEntries(Object.entries(view.answers).map(([k, a]) => [k, a.value])), { overrides });
 }
 
 /** "Asked because you answered Hosted: No, Data: Yes." for a domain a rule asked; nothing for any other. */

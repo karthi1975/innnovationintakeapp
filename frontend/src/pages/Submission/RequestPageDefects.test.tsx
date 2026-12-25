@@ -290,7 +290,7 @@ describe('the box of a domain says only what is true about why it is there', () 
   it('a domain the rules routed (no decision of a person) is not said to be added by a person', async () => {
     const box = await open([{ domain: 'projectManagement', label: 'Project Management', routed: true, reason: 'The IT work is estimated at more than 80 hours.' }]);
     expect(box).not.toHaveTextContent(/Added by/);
-    expect(box).toHaveTextContent('The rules for this kind of request ask for it, from your answers.');
+    expect(box).toHaveTextContent('The rules for this kind of request ask for it.');
   });
   it('a domain a person decided says so, with the reason', async () => {
     const box = await open([{ domain: 'projectManagement', label: 'Project Management', routed: true, reason: 'Needed for the data feed.', byDecision: true }]);
