@@ -13,6 +13,7 @@ import { routes } from '../router/routes.tsx';
 import type { AiPrefillClient } from '../services/aiService.ts';
 import { httpAiPrefillClient } from '../services/aiService.ts';
 import { utahHealthTheme } from '../theme/utahHealthTheme.ts';
+import { appMutationDefaults } from '../providers/queryDefaults.ts';
 
 export interface RenderedApp extends RenderResult {
   router: ReturnType<typeof createMemoryRouter>;
@@ -31,7 +32,7 @@ export function renderApp(
     retryDelaysMs?: readonly number[];
   } = {},
 ): RenderedApp {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: appMutationDefaults } });
   const router = createMemoryRouter(routes, { initialEntries: [route] });
   const result = render(
     <QueryClientProvider client={client}>

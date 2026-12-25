@@ -165,6 +165,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
     [definition, oneLine, phiOn, viewId],
   );
 
+  const tellHeld = useHoldDoorAnswers(requirement, dirty, failed, typed, byId);
   /**
    * Saves go one after another: a second one starts only when the first has ended, and works out what to send then, with the
    * revisions that first one returned. So a person cannot conflict with themselves by leaving a box twice quickly.
@@ -172,7 +173,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   const save = (ids: readonly QuestionId[], commit: boolean): Promise<boolean> => {
     const run = queue.current.then(() => saveNow(ids, commit));
     const drawn = (): void => setUnsaved(dirty.current.size > 0 || failed.current.size > 0);
-    void run.then(drawn, drawn);
+    void run.then(drawn, drawn).then(tellHeld);
     queue.current = run.then(
       () => undefined,
       () => undefined,
@@ -183,7 +184,6 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
     const rev = from[id];
     if (rev !== undefined) revs.current = { ...revs.current, [id]: rev };
   };
-  useHoldDoorAnswers(requirement, dirty, failed, typed, byId);
   /** The value of a question as the person has it now (typed text first), not as it was when the save was asked for. */
   const valueNow = (id: QuestionId): AnswerValue | undefined => (dirty.current.has(id) && id in typed.current ? typed.current[id] : merged[id]);
 

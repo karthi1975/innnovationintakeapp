@@ -3,10 +3,11 @@
  * this client. Identity comes from the active platform (`@platform`): the mock adds
  * X-Local-Persona; Azure will add a bearer token (T32).
  */
+import { onlineManager } from '@tanstack/react-query';
 import axios, { type AxiosRequestConfig } from 'axios';
 import { getRequestHeaders, handleUnauthorized } from '@platform';
 import { API_CONFIG } from '../config/api.ts';
-import { currentWriteGate, WriteBlocked, type WriteGate } from './writeGate.ts';
+import { currentWriteGate, WriteBlocked, WriteOffline, type WriteGate } from './writeGate.ts';
 
 export const api = axios.create({ baseURL: API_CONFIG.baseUrl, timeout: API_CONFIG.timeoutMs });
 
@@ -15,6 +16,8 @@ const isWrite = (method: string | undefined): boolean => (method ?? 'get').toLow
 api.interceptors.request.use(async (config) => {
   // While the page is in doubt about an earlier write (see `writeGate`), no write leaves it: reads still do.
   const gate = currentWriteGate();
+  // Offline, a write is refused at once (a save that tries again by itself is let through: it fails as it does today and waits).
+  if (isWrite(config.method) && config.keepsTrying !== true && !onlineManager.isOnline()) throw new WriteOffline();
   if (isWrite(config.method) && config.harmless !== true && gate?.inDoubt()) throw new WriteBlocked();
   // The gate is bound now, when the write is sent: its lost answer may arrive after the person has moved on to another page.
   if (gate) config.sentFrom = gate;

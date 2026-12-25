@@ -5,6 +5,7 @@ import { PlatformAuthGate } from '@platform';
 import { KeepFocusToolsAlive } from '../components/common/AppDialog.tsx';
 import { MotionStyles } from '../components/motion/index.ts';
 import { ReadAgainProvider } from '../components/reviewer/ReadAgainProvider.tsx';
+import { appMutationDefaults } from './queryDefaults.ts';
 import { brand } from '../theme/colors.ts';
 import { utahHealthTheme } from '../theme/utahHealthTheme.ts';
 
@@ -19,7 +20,7 @@ const useStaticStyles = makeStaticStyles({
  */
 export function AppProviders({ children }: { children: ReactNode }) {
   useStaticStyles();
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }));
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false }, mutations: appMutationDefaults } }));
   return (
     <QueryClientProvider client={client}>
       <FluentProvider theme={utahHealthTheme}>

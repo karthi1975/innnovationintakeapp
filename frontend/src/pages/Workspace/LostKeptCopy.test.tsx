@@ -156,3 +156,29 @@ describe('the same stage: a Reload does not rebuild the page, so the edits stay 
     expect(screen.getByRole('textbox', { name: 'Your summary' })).toHaveValue('My own summary.');
   });
 });
+
+describe('a door answer that was saved at the same moment the step was taken', () => {
+  it('is saved, so it is not shown as unsent after the page is built again', async () => {
+    const user = userEvent.setup();
+    withDoorView(fake.definition, 'sectioned');
+    fake.definition.doorRequirements = [QUESTIONS_REQUIREMENT];
+    doors = new FakeDoorsApi([
+      requirementView({
+        requirementId: 'data.intake',
+        kind: 'questions',
+        label: 'Data intake questions',
+        viewId: 'doorv',
+        actions: { saveAnswers: { allowed: true, reasons: [] } },
+      }),
+    ]);
+    doors.install();
+    await open();
+    await user.click((await screen.findAllByText(/What the IT domains need/))[0]!);
+    await user.type(await screen.findByRole('textbox', { name: /Which tables are needed/ }), 'Admissions only');
+    await user.click(await screen.findByRole('button', { name: /Send to domain review/ }));
+    await waitFor(() => expect(fake.writes().some((w) => /transitions/.test(w.path))).toBe(true));
+    await waitFor(() => expect(doors!.writes().length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(screen.queryByRole('textbox', { name: 'Your words' })).toBeNull();
+  });
+});

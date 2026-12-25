@@ -100,7 +100,7 @@ describe('the doubt belongs to the page', () => {
     expect(fake.writes()).toHaveLength(0);
   });
 
-  it('Reload pressed twice quickly reads once and shows no error', async () => {
+  it('Reload pressed twice quickly reads once, plus one catch-up of the answers, and shows no error', async () => {
     const user = userEvent.setup();
     await start();
     undos.push(loseNextWrite(false));
@@ -111,7 +111,8 @@ describe('the doubt belongs to the page', () => {
     const reload = screen.getByRole('button', { name: 'Reload' });
     await Promise.all([user.click(reload), user.click(reload)]);
     await waitFor(() => expect(screen.queryByText('We could not tell whether it was done.')).toBeNull());
-    expect(reads() - before).toBeLessThanOrEqual(1);
+    // One read by the Reload and one catch-up of the answers (the form takes a version only together with its answers); the second press adds none.
+    expect(reads() - before).toBeLessThanOrEqual(2);
     expect(screen.queryByText(/could not be read yet/)).toBeNull();
   });
 });

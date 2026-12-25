@@ -21,6 +21,14 @@ export function installWriteGate(gate: WriteGate): () => void {
   };
 }
 
+/** Thrown in place of a write when the browser is known to be offline. Nothing left the browser, and no doubt starts. */
+export class WriteOffline extends Error {
+  constructor() {
+    super('You are offline, so nothing was sent.');
+    this.name = 'WriteOffline';
+  }
+}
+
 /** Thrown in place of a write that was not sent because the page is in doubt. Nothing left the browser. */
 export class WriteBlocked extends Error {
   constructor() {

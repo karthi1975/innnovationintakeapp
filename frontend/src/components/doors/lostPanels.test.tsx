@@ -180,7 +180,8 @@ describe('AppDoorQuestions, saving an answer', () => {
   };
 
   it('a lost answer says it could not tell, keeps the typed text, and Reload clears the doubt without touching text elsewhere', async () => {
-    const user = await run(vi.fn().mockRejectedValue(lost()));
+    // The answer is lost once; after the Reload it is saved again by itself and goes through (a second loss would put the doubt back at once).
+    const user = await run(vi.fn().mockRejectedValueOnce(lost()).mockResolvedValue(saved));
     expect(await screen.findByText('We could not tell whether it was saved.')).toBeInTheDocument();
     expect(screen.queryByText(/not saved/i)).toBeNull();
     expect(A().value).toBe('important text');

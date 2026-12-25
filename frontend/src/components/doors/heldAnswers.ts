@@ -26,6 +26,6 @@ export function useHoldDoorAnswers(
   failed: RefObject<Set<QuestionId>>,
   typed: RefObject<Record<QuestionId, AnswerValue | undefined>>,
   byId: ReadonlyMap<QuestionId, Question>,
-): void {
-  useHoldWords(`door:${requirement.requirementId}`, () => heldAnswers(requirement.label, unsaved.current, failed.current, typed.current, byId));
+): () => void {
+  return useHoldWords(`door:${requirement.requirementId}`, () => heldAnswers(requirement.label, unsaved.current, failed.current, typed.current, byId));
 }
