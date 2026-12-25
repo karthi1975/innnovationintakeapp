@@ -39,6 +39,8 @@ export interface GovernanceDeskProps {
   values: Choices;
   baseline: Choices;
   today: string;
+  /** The prefilled date when the person has not chosen one (the day the page was opened on); undefined once they have. */
+  prefilledOn?: string | undefined;
   setValue: (questionId: string, value: AnswerValue | undefined) => void;
   done: string | null;
   onDone: (kind: 'recorded' | 'reopened', text: string) => void;
@@ -50,7 +52,6 @@ export interface GovernanceDeskProps {
   onUnconfirmed: (kind: 'record' | 'reopen') => void;
   onAttempt: () => void;
   onRefresh: () => void;
-  refreshToday: () => boolean;
 }
 
 const useStyles = makeStyles({
@@ -81,6 +82,7 @@ export function GovernanceDesk({
   values,
   baseline,
   today,
+  prefilledOn,
   setValue,
   done,
   onDone,
@@ -90,7 +92,6 @@ export function GovernanceDesk({
   onUnconfirmed,
   onAttempt,
   onRefresh,
-  refreshToday,
 }: GovernanceDeskProps) {
   const styles = useStyles();
   const sub = data.submission;
@@ -113,7 +114,6 @@ export function GovernanceDesk({
     onUnconfirmed: () => onUnconfirmed('record'),
     onAttempt,
     onRefresh,
-    refreshToday,
   });
   const decided = sub.stage === 'decided';
   // A choice that differs from what was loaded and is not recorded is said before a link would lose it.
@@ -154,7 +154,7 @@ export function GovernanceDesk({
   const failure = (e: unknown): string => {
     const f = toApiFailure(e);
     if (f.code === 'CONFLICT') return 'This request changed since you opened it. Reload to see what is new. What you wrote stays.';
-    if (!definite(e)) return 'We could not confirm that it was reopened. Reload to see whether it was. What you wrote stays.';
+    if (!definite(e)) return 'The server did not answer clearly.';
     return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message;
   };
 
@@ -197,7 +197,7 @@ export function GovernanceDesk({
             {decided ? (
               <DecidedBody id={id} definition={definition} viewId={desk.viewId} answers={sub.answers} />
             ) : (
-              <AppDecisionForm definition={definition} viewId={desk.viewId} values={values} onChange={setValue} today={today} busy={desk.busy} />
+              <AppDecisionForm definition={definition} viewId={desk.viewId} values={values} onChange={setValue} today={today} prefilledOn={prefilledOn} busy={desk.busy} />
             )}
           </div>
         }
@@ -208,9 +208,9 @@ export function GovernanceDesk({
               definition={definition}
               submitterName={sub.submitter.name}
               describeError={failure}
-              isConflict={(e) => toApiFailure(e).code === 'CONFLICT' || !definite(e)}
+              isConflict={(e) => toApiFailure(e).code === 'CONFLICT'}
+              unconfirmed={unconfirmed === 'reopen'}
               read={read}
-              blockedText={unconfirmed === 'reopen' ? (read === 'reading' ? 'Reading the request again…' : read === 'failed' ? 'The request could not be read yet. Reload to see whether it was reopened.' : 'Reload first to see whether it was reopened.') : undefined}
               onReload={onReload}
               onReopen={async (reason) => {
                 onAttempt();

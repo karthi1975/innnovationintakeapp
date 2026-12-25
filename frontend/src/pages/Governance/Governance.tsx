@@ -76,33 +76,30 @@ function GovernanceFor({ id }: { id: string }) {
   const [attempted, setAttempted] = useState(false);
   // The read made after Reload: until one has succeeded, an unconfirmed step stays unconfirmed.
   const [read, setRead] = useState<'idle' | 'reading' | 'failed'>('idle');
+  // When the read that settles an unconfirmed step was made: it counts only once the page shows data at least that new (see `fresh`).
+  const [readAt, setReadAt] = useState<number | null>(null);
   const [wasOpen, setWasOpen] = useState(false);
   const [words] = useState(() => new StepWords());
   const [today, setToday] = useState(() => toIso(new Date()));
+  // The day the page was opened on (the prefilled date), and whether the person has chosen a date since.
+  const [openedOn, setOpenedOn] = useState(() => toIso(new Date()));
   const [dateSet, setDateSet] = useState(false);
   const [start, setStart] = useState<{
     values: Choices;
     baseline: Choices;
   } | null>(null);
-  /** The real day, read now. An untouched, prefilled date and the word "Today" follow it; a date the person set stays. True when something shown changed. */
-  const refreshToday = (): boolean => {
-    const now = toIso(new Date());
-    if (now === today) return false;
-    setToday(now);
-    if (dateSet) return false;
-    setStart((s) => (s === null || !('gov.date' in s.values) ? s : { values: { ...s.values, 'gov.date': now }, baseline: { ...s.baseline, 'gov.date': now } }));
-    return true;
-  };
-  // Looking at the page again (focus, or the tab shown) reads the day again: past midnight "Today" must not name yesterday.
+  // Only the WORDS follow the real day (focus, the tab shown, every render). The date in the field is never changed by the page after it was shown.
+  const real = toIso(new Date());
+  if (real !== today) setToday(real);
   useEffect(() => {
-    const look = (): void => void refreshToday();
+    const look = (): void => setToday(toIso(new Date()));
     window.addEventListener('focus', look);
     document.addEventListener('visibilitychange', look);
     return () => {
       window.removeEventListener('focus', look);
       document.removeEventListener('visibilitychange', look);
     };
-  });
+  }, []);
   const back = `/submissions/${id}/workspace`;
   const reads = judgeReads([
     { what: 'this request', query: submission },
@@ -134,22 +131,33 @@ function GovernanceFor({ id }: { id: string }) {
 
   // The choices start when the request arrives in governance, from the first read made since, and start again if it leaves and comes back.
   if (sub.stage !== 'governance' && start !== null) setStart(null);
-  else if (sub.stage === 'governance' && start === null)
-    setStart({ values: startingChoices(definition.data, sub.answers, today), baseline: startingChoices(definition.data, sub.answers, today) });
+  else if (sub.stage === 'governance' && start === null) {
+    // A fresh arrival in governance: the date is prefilled as the real day now (the one time the page sets it), and nothing is left over from before.
+    setStart({ values: startingChoices(definition.data, sub.answers, real), baseline: startingChoices(definition.data, sub.answers, real) });
+    setOpenedOn(real);
+    setDateSet(false);
+    setDone(null);
+    setAttempted(false);
+    setUnconfirmed(null);
+    setRead('idle');
+    setReadAt(null);
+  }
   const values = start?.values ?? {};
   if (sub.stage === 'governance' && !wasOpen) setWasOpen(true);
   const reload = (): void => {
     setReloads((n) => n + 1);
     setRead('reading');
+    setReadAt(null);
     void qc.invalidateQueries({ queryKey: ['review', id] });
     void submission.refetch().then((res) => {
       if (res.isError) setRead('failed');
-      else {
-        setUnconfirmed(null);
-        setRead('idle');
-      }
+      else setReadAt(res.dataUpdatedAt);
     });
   };
+  // Unconfirmed ends together with the fresh data being shown, never before: a read that has answered but is not drawn yet changes nothing.
+  const fresh = readAt !== null && submission.dataUpdatedAt >= readAt;
+  const stillUnconfirmed = fresh ? null : unconfirmed;
+  const shownRead = fresh ? 'idle' : read;
   const doneText = done !== null && (done.kind === 'recorded') === (sub.stage === 'decided') ? done.text : null;
   const colleague = sub.stage === 'decided' && wasOpen && doneText === null;
   const refreshAfterRefusal = (): void => {
@@ -177,6 +185,7 @@ function GovernanceFor({ id }: { id: string }) {
             values={values}
             baseline={start?.baseline ?? {}}
             today={today}
+            prefilledOn={dateSet ? undefined : openedOn}
             setValue={(qid, v) => {
               if (qid === 'gov.date') setDateSet(true);
               setStart((s) => (s === null ? s : { ...s, values: { ...s.values, [qid]: v } }));
@@ -184,12 +193,15 @@ function GovernanceFor({ id }: { id: string }) {
             done={doneText}
             onDone={(kind, text) => setDone({ kind, text })}
             onReload={reload}
-            unconfirmed={unconfirmed}
-            read={read}
-            onUnconfirmed={setUnconfirmed}
+            unconfirmed={stillUnconfirmed}
+            read={shownRead}
+            onUnconfirmed={(kind) => {
+              setReadAt(null);
+              setRead('idle');
+              setUnconfirmed(kind);
+            }}
             onAttempt={() => setAttempted(true)}
             onRefresh={refreshAfterRefusal}
-            refreshToday={refreshToday}
           />
         ) : (
           <Earlier id={id} data={staffData} definition={definition.data} done={doneText} />

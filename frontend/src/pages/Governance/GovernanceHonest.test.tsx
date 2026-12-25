@@ -123,8 +123,9 @@ describe('the saved answers after the last save', () => {
 
 describe('the day changes while the page is open', () => {
   const dateBox = () => screen.getByRole('combobox', { name: /When was the decision made/ });
+  const OPENED = 'December 23, 2026. This page was opened on that day. Change it if the body decided on another day.';
 
-  it('the untouched date and the word "Today" follow the real day when the page is looked at again; a date the person set stays', async () => {
+  it('the date never moves by itself; only the words follow the real day', async () => {
     const user = userEvent.setup();
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 23, 30) });
     inGovernance();
@@ -132,30 +133,31 @@ describe('the day changes while the page is open', () => {
     await screen.findByText('Today, December 23, 2026. Change it if the body decided on another day.');
     vi.setSystemTime(new Date(2026, 11, 24, 0, 10));
     act(() => void window.dispatchEvent(new Event('focus')));
-    expect(await screen.findByText('Today, December 24, 2026. Change it if the body decided on another day.')).toBeInTheDocument();
-    expect(dateBox()).toHaveValue('2026-12-24');
-    // Now the person sets a date; the next midnight leaves it alone.
+    expect(await screen.findByText(OPENED)).toBeInTheDocument();
+    expect(dateBox()).toHaveValue('2026-12-23');
+    // A date the person sets is just the date, and a later midnight leaves it alone.
     act(() => dateBox().focus());
     await user.clear(dateBox());
     await user.keyboard('2026-12-01{Enter}');
+    expect(await screen.findByText('December 1, 2026')).toBeInTheDocument();
     vi.setSystemTime(new Date(2026, 11, 25, 0, 10));
     act(() => void window.dispatchEvent(new Event('focus')));
     expect(dateBox()).toHaveValue('2026-12-01');
   });
 
-  it('right before sending: a new day is shown first, and nothing is sent until the person has read it', async () => {
+  it('one press after midnight sends the date the sentence showed before the press', async () => {
     const user = userEvent.setup();
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 23, 59) });
     inGovernance();
     await openGovernance();
     await choose(user, 'Approved');
     vi.setSystemTime(new Date(2026, 11, 24, 0, 1));
-    await user.click(record());
-    expect(fake().writes()).toHaveLength(0);
-    expect(await screen.findByText(/Records “Approved” by EAC, December 24, 2026\./)).toBeInTheDocument();
+    act(() => void window.dispatchEvent(new Event('focus')));
+    expect(await screen.findByText(/Records “Approved” by EAC, December 23, 2026\./)).toBeInTheDocument();
     await user.click(record());
     await waitFor(() => expect(fake().writes()).toHaveLength(2));
-    expect((fake().writes()[0]!.body as { answers: Record<string, unknown> }).answers['gov.date']).toBe('2026-12-24');
+    expect((fake().writes()[0]!.body as { answers: Record<string, unknown> }).answers['gov.date']).toBe('2026-12-23');
+    expect(screen.queryByText(/The day changed/)).toBeNull();
   });
 });
 

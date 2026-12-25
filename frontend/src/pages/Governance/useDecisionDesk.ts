@@ -17,7 +17,7 @@ import { useGovernanceActions } from '../../hooks/queries/useDomains.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 
 export type Choices = Record<string, AnswerValue | undefined>;
-export type Problem = { kind: 'changed' } | { kind: 'failed'; text: string } | { kind: 'info'; text: string };
+export type Problem = { kind: 'changed' } | { kind: 'failed'; text: string; reload?: true };
 
 export interface DecisionDeskInput {
   id: string;
@@ -36,8 +36,6 @@ export interface DecisionDeskInput {
   onAttempt: () => void;
   /** Read the request and the sign-offs again without starting the page over. */
   onRefresh: () => void;
-  /** The real day, read now: true when an untouched, prefilled date moved to a new day (the page then shows it before anything is sent). */
-  refreshToday: () => boolean;
 }
 
 /** A refusal our server gave (a 4xx): the step was definitely not taken. Anything else (no answer, a 5xx) may have been. */
@@ -46,7 +44,7 @@ const isDefiniteRefusal = (error: unknown): boolean => {
   return status !== undefined && status >= 400 && status < 500;
 };
 
-export function useDecisionDesk({ id, data, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh, refreshToday }: DecisionDeskInput) {
+export function useDecisionDesk({ id, data, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh, }: DecisionDeskInput) {
   const act = useGovernanceActions(id);
   const sub = data.submission;
   const viewId = governanceViewId(definition);
@@ -115,11 +113,6 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
 
   const recordIt = async (): Promise<void> => {
     if (sending.current || blockedBy !== null) return;
-    // A new day since the page was last looked at: show the new date (and the sentence that says it) first; nothing is sent unread.
-    if (refreshToday()) {
-      setProblem({ kind: 'info', text: 'The day changed, so the date is now today’s. Read the sentence again, then press Record decision.' });
-      return;
-    }
     sending.current = true;
     onAttempt();
     setBusy(true);
@@ -144,7 +137,15 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
     } catch (error) {
       const p = describe(error);
       if (p.kind === 'changed') setProblem(p);
-      else if (!wasSaved) setProblem({ kind: 'failed', text: `${(p.kind === 'failed' ? p.text : '').replace(/\s*Nothing was recorded\.$/, '')} Nothing was recorded.`.trim() });
+      else if (!wasSaved) {
+        const text = `${(p.kind === 'failed' ? p.text : '').replace(/\s*Nothing was recorded\.$/, '')} Nothing was recorded.`.trim();
+        // A refusal of the save that is not about the answers themselves (the request left governance, or this person may not change it any more):
+        // the request is read again so the page shows what is true, and Reload stays beside the refusal if that read fails.
+        if (isDefiniteRefusal(error) && toApiFailure(error).code !== 'VALIDATION') {
+          setProblem({ kind: 'failed', text, reload: true });
+          onRefresh();
+        } else setProblem({ kind: 'failed', text });
+      }
       else if (!isDefiniteRefusal(error)) {
         // No answer, or a server fault, on the step: it may have been recorded. Say nothing is recorded only after a fresh read shows it.
         onUnconfirmed();

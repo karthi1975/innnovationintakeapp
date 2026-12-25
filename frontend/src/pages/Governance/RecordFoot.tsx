@@ -84,17 +84,18 @@ export function RecordFoot({ id, sentence, blockedBy, holds, problem, unconfirme
           </AppMessageBar>
         </div>
       ) : null}
-      {problem?.kind === 'info' ? (
-        <div role="status">
-          <AppMessageBar intent="info" title="The date changed.">
-            {problem.text}
-          </AppMessageBar>
-        </div>
-      ) : null}
       {problem?.kind === 'failed' ? (
         <div role="alert">
           <AppMessageBar intent="error" title="That did not work.">
             {problem.text}
+            {problem.reload ? (
+              <>
+                {' '}
+                <AppButton variant="secondary" onClick={onReload}>
+                  Reload
+                </AppButton>
+              </>
+            ) : null}
           </AppMessageBar>
         </div>
       ) : null}
@@ -105,7 +106,10 @@ export function RecordFoot({ id, sentence, blockedBy, holds, problem, unconfirme
               <li key={h}>{h}</li>
             ))}
           </ul>
-          <AppLink to={`/submissions/${id}/workspace`}>Go to the request page</AppLink>
+          <AppLink to={`/submissions/${id}/workspace`}>Go to the request page</AppLink>{' '}
+          <AppButton variant="secondary" onClick={onReload}>
+            Reload
+          </AppButton>
         </AppMessageBar>
       ) : null}
       {sentence !== '' ? <p className={styles.sentence}>{sentence}</p> : null}

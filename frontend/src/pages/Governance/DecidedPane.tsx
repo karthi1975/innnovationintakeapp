@@ -7,7 +7,7 @@ import type { TransitionAction } from '@intake/shared/api/submissions';
 import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import { useState } from 'react';
 import { dayWords } from '../../components/common/dates.ts';
-import { AppButton } from '../../components/common/index.ts';
+import { AppButton, AppMessageBar } from '../../components/common/index.ts';
 import { shownQuestions } from '../../components/governance/index.ts';
 import { AppAnswerList, AppReasonStep, useStepWords } from '../../components/reviewer/index.ts';
 import { density, textStyle } from '../../theme/density.ts';
@@ -63,14 +63,14 @@ export interface ReopenFootProps {
   onReload: () => void;
   /** Whether a failure leaves Reload as the way on (a conflict, or no clear answer). */
   isConflict: (error: unknown) => boolean;
-  /** Said instead of letting the button be used: a reopen of which the answer was lost must be read again first. */
-  blockedText?: string | undefined;
-  /** The read after Reload: while it fails the way on is another Reload (the step's own failure note, with its Reload, is gone by then). */
+  /** The reopen may or may not have been taken: said whether the box is open or closed, with the one Reload, until a read has succeeded. */
+  unconfirmed?: boolean;
+  /** The read after Reload. */
   read?: 'idle' | 'reading' | 'failed';
 }
 
 /** "Reopen…" is drawn only when the server offers the step to this person and it can be taken now. */
-export function ReopenFoot({ action, definition, submitterName, onReopen, describeError, onReload, isConflict, blockedText, read = 'idle' }: ReopenFootProps) {
+export function ReopenFoot({ action, definition, submitterName, onReopen, describeError, onReload, isConflict, unconfirmed = false, read = 'idle' }: ReopenFootProps) {
   const styles = useStyles();
   // After a Reload the page starts again: a reason that was typed (and is still held) opens its box again, as on the coordinator's page.
   const words = useStepWords();
@@ -84,10 +84,21 @@ export function ReopenFoot({ action, definition, submitterName, onReopen, descri
           Reopen…
         </AppButton>
       </div>
-      {read === 'failed' && open ? (
-        <AppButton variant="secondary" onClick={onReload}>
-          Reload
-        </AppButton>
+      {unconfirmed ? (
+        <div role="alert">
+          <AppMessageBar intent="warning" title="We could not confirm that it was reopened.">
+            {read === 'failed'
+              ? 'The request could not be read yet. It is still not known whether it was reopened. Reload to try reading it again.'
+              : read === 'reading'
+                ? 'Reading the request again…'
+                : 'Reload to see whether it was. What you wrote stays.'}{' '}
+            {read === 'reading' ? null : (
+              <AppButton variant="secondary" onClick={onReload}>
+                Reload
+              </AppButton>
+            )}
+          </AppMessageBar>
+        </div>
       ) : null}
       <AppReasonStep
         open={open}
@@ -95,7 +106,7 @@ export function ReopenFoot({ action, definition, submitterName, onReopen, descri
         sentence={stepSentence(action, spec, submitterName)}
         button="Reopen"
         keepKey={REOPEN_KEY}
-        blockedText={blockedText}
+        blockedText={unconfirmed ? 'Reload first.' : undefined}
         onConfirm={onReopen}
         onCancel={() => setOpen(false)}
         describeError={describeError}

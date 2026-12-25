@@ -26,6 +26,8 @@ export interface AppDecisionFormProps {
   onChange: (questionId: string, value: AnswerValue | undefined) => void;
   /** Today, year-month-day, in the person's own zone: what the date question starts as. */
   today: string;
+  /** The prefilled date, while the person has not chosen one: said to have been the day the page was opened on once it is not today. */
+  prefilledOn?: string | undefined;
   /** A message under a question ("Choose what was decided."). */
   errors?: Readonly<Record<string, string>> | undefined;
   busy?: boolean | undefined;
@@ -57,7 +59,7 @@ const useStyles = makeStyles({
 const DATE_QUESTION_ID = 'gov.date';
 const inWords = (iso: string): string => typedDayWords(iso, { year: 'always' });
 
-export function AppDecisionForm({ definition, viewId, values, onChange, today, errors = {}, busy = false }: AppDecisionFormProps) {
+export function AppDecisionForm({ definition, viewId, values, onChange, today, prefilledOn, errors = {}, busy = false }: AppDecisionFormProps) {
   const styles = useStyles();
   const { answers } = resolveVisibility(definition, Object.fromEntries(Object.entries(values).filter((e): e is [string, AnswerValue] => e[1] !== undefined)));
   return (
@@ -83,7 +85,11 @@ export function AppDecisionForm({ definition, viewId, values, onChange, today, e
             )}
             {q.id === DATE_QUESTION_ID && typeof value === 'string' && inWords(value) !== '' ? (
               <Text className={styles.note} role="status">
-                {value === today ? `Today, ${inWords(today)}. Change it if the body decided on another day.` : inWords(value)}
+                {value === today
+                  ? `Today, ${inWords(today)}. Change it if the body decided on another day.`
+                  : value === prefilledOn
+                    ? `${inWords(value)}. This page was opened on that day. Change it if the body decided on another day.`
+                    : inWords(value)}
               </Text>
             ) : null}
           </div>
