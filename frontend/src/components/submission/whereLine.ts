@@ -4,6 +4,7 @@
  * true. Never said: a flag, a score, a rule, an unchecked draft or the AI's own sentence. Dates are en-US and in the reader's own zone.
  */
 
+import { calendarDaysBetween } from '../common/dates.ts';
 import { dateWords } from '../progress/stateWords.ts';
 
 export interface WhereInput {
@@ -34,14 +35,10 @@ export interface WhereWords {
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** Whole calendar days from `then` to `now`, in the reader's own zone: 11 pm yesterday is 1 day ago at 9 am. */
-const calendarDays = (then: Date, now: Date): number =>
-  Math.max(0, Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime()) / 864e5));
-
 /** "today", "1 day ago", "3 days ago"; empty when the day is not known. */
 function ago(iso: string | undefined, now: Date): string {
   if (iso === undefined || Number.isNaN(Date.parse(iso))) return '';
-  const days = calendarDays(new Date(iso), now);
+  const days = calendarDaysBetween(iso, now);
   return days === 0 ? 'today' : `${plural(days, 'day')} ago`;
 }
 const withAgo = (words: string, iso: string | undefined, now: Date): string => {

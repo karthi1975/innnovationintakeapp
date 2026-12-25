@@ -59,6 +59,8 @@ export interface FakeSubmission {
   decision?: NonNullable<SubmitterView['decision']>['answers'];
   /** The label of the governance body that has the request (D-100). */
   governanceBody?: string;
+  /** The owner's door items as the view sends them (`view.doors`). */
+  doors?: SubmitterView['doors'];
   /** The optional fields the list sends for a request (S20): progress, questionCount, decision, governanceBody. */
   listExtra?: Partial<Pick<SubmissionListItem, 'progress' | 'questionCount' | 'decision' | 'governanceBody'>>;
   /** The instant the request came to its stage (the list's `stageEnteredAt`). Default: when it was last changed. */
@@ -144,6 +146,8 @@ export class FakeSubmissionApi {
   /** When set, saves wait for it before answering (to see "Saving…"). */
   hold: Promise<void> | null = null;
   /** The next list or get fails (counts down): with a server error, or like a dropped connection. */
+  /** Acts as the newer server: the first page of `GET /submissions?scope=mine` carries `needsYou` and `needsYouMore`. */
+  serverNeedsYou = false;
   failReads = 0;
   failReadsWith: 'server' | 'network' = 'server';
   /** Reads of one request (`GET /submissions/{id}`) fail while this is true, whatever `failReads` says. */
@@ -278,6 +282,7 @@ export class FakeSubmissionApi {
       ...(s.noScores ? { noScores: true as const } : {}),
       ...(s.noCommitteeSummary ? { noCommitteeSummary: true as const } : {}),
       ...(s.governanceBody ? { governanceBody: s.governanceBody } : {}),
+      ...(s.doors ? { doors: s.doors } : {}),
       domainReviews: s.domainReviews ?? [],
       scores: s.scores ?? [],
       attachments: [],
@@ -353,7 +358,14 @@ export class FakeSubmissionApi {
         this.fail(config, 'INTERNAL', 'The list could not be read.');
       }
       const all = [...this.submissions.values()].map((s) => this.listItem(s));
-      return this.ok(config, this.page(all, config));
+      const page = this.page(all, config);
+      if (this.serverNeedsYou && !((config.params ?? {}) as { cursor?: string }).cursor) {
+        // What the server now adds to the first page: the caller's drafts and asked requests that are not on it (newest first, at most 50).
+        const onPage = new Set(page.items.map((i) => i.id));
+        const extra = all.filter((i) => !onPage.has(i.id) && (i.stage.id === 'draft' || i.stage.id === 'moreInfo')).reverse();
+        return this.ok(config, { ...page, ...(extra.length > 0 ? { needsYou: extra.slice(0, 50) } : {}), ...(extra.length > 50 ? { needsYouMore: true } : {}) });
+      }
+      return this.ok(config, page);
     }
     if (method === 'POST' && path === '/submissions') {
       const req = body as { typeId: string };

@@ -122,7 +122,7 @@ export function AppRequestLanes({ rows, stageId, sentOn, renderName, now = new D
                 <span className={`${styles.at} ${r.state === 'working' ? styles.working : r.state === 'signedOff' ? styles.signedOff : ''}`}>
                   <AppStateMark state={r.state} />
                   <span>{laneWords(r, now)}</span>
-                  {r.comment || r.withdrawn ? <span className={styles.tag}>Comment</span> : null}
+                  {r.comment || r.withdrawn ? <span className={styles.tag}>Comment</span> : r.notes.length > 0 ? <span className={styles.tag}>Details</span> : null}
                 </span>
               </span>
             </li>

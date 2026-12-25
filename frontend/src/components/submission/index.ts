@@ -9,7 +9,7 @@ export type { AskedQuestion } from './AppInfoRequestBanner.tsx';
 export { AppStatusBlock } from './AppStatusBlock.tsx';
 export type { StatusRow } from './AppStatusBlock.tsx';
 export { answersOf, pageOfQuestion, requiredLeft, resumePoint } from './resume.ts';
-export { AppRequestLanes } from './AppRequestLanes.tsx';
+export { AppRequestLanes, laneWords } from './AppRequestLanes.tsx';
 export type { AppRequestLanesProps } from './AppRequestLanes.tsx';
 export { isReopened, whereLine, type WhereInput, type WhereWords } from './whereLine.ts';
 export { domainProgress, domainProgressHeading, type DomainProgressRow } from './domainProgress.ts';

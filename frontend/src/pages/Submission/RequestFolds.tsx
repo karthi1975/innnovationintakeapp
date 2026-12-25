@@ -89,7 +89,7 @@ export function RequestFolds({ view: v, mine, recorded, notNeeded, definitionLoa
 
       {recorded.length > 0 ? (
         <AppDisclosure quiet plain title="What the intake team recorded" count={recorded.length}>
-          <Text className={styles.small}>Written by the analyst, for the intake team.</Text>
+          <Text className={styles.small}>Written by the intake coordinator, for the intake team.</Text>
           {lines(recorded)}
         </AppDisclosure>
       ) : null}

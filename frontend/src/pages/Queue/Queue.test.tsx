@@ -38,7 +38,7 @@ describe('landing by role (D-37)', () => {
     seed(2);
     renderApp('/');
     expect(await screen.findByRole('heading', { level: 1, name: 'Work queue' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /^Welcome/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Home' })).toBeNull();
   });
 
   it('a submitter keeps the current Home, and never reads the queue', async () => {
@@ -46,7 +46,7 @@ describe('landing by role (D-37)', () => {
     usePersonaStore.setState({ personaId: 'sam-ortiz' });
     // Home reads the submitter list; the staff fake has none, which Home says in words.
     renderApp('/');
-    expect(await screen.findByRole('heading', { level: 1, name: /^Welcome/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     expect(fake.queueReads()).toHaveLength(0);
   });
 
@@ -68,26 +68,64 @@ describe('landing by role (D-37)', () => {
   });
 });
 
-
 // ── the work list (ARCH-all-screens Screens 1, ADR-S1) ──
 
 /** The screen is 1024 x 660 or more: two panes, the list beside a preview. Without it the blocks are drawn, as on a phone. */
 const twoPanes = (): void => {
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }));
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: /min-width/.test(q),
+    media: q,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+    onchange: null,
+  }));
 };
 /** A phone or a small window: one column, blocks, no preview. (The test window matches every query by default, which is two panes.) */
 const oneColumn = (): void => {
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }));
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: false,
+    media: q,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+    onchange: null,
+  }));
 };
-const KEPT = { questionId: 'host.uni', questionLabel: 'Hosted by the University', answerLabel: 'No', phrase: 'on our servers', quote: 'The data stays on our servers.', raisedBy: 'words' as const };
-const FLAG = { id: 'f1', domain: 'legal', domainLabel: 'Legal', reason: 'This is not a legal matter.', by: { oid: 'dana-oid', name: 'Dana Cole' }, at: '2026-01-02T00:00:00.000Z', status: 'open' as const };
+const KEPT = {
+  questionId: 'host.uni',
+  questionLabel: 'Hosted by the University',
+  answerLabel: 'No',
+  phrase: 'on our servers',
+  quote: 'The data stays on our servers.',
+  raisedBy: 'words' as const,
+};
+const FLAG = {
+  id: 'f1',
+  domain: 'legal',
+  domainLabel: 'Legal',
+  reason: 'This is not a legal matter.',
+  by: { oid: 'dana-oid', name: 'Dana Cole' },
+  at: '2026-01-02T00:00:00.000Z',
+  status: 'open' as const,
+};
 const dom = (domain: string, label: string, state: 'signedOff' | 'working' | 'waiting' | 'again') => ({ domain, label, state, since: '2026-01-01T09:00:00.000Z' });
 
 /** Two that need Bea (the older first) and one that waits on two domains. */
 const work = () => {
   fake.add({ id: 'c1', title: 'Scribe pilot', ageDays: 9, work: { why: { kind: 'conflict' } }, keptChecks: [KEPT] });
   fake.add({ id: 't1', title: 'Portal refresh', ageDays: 4 });
-  fake.add({ id: 'w1', title: 'Lab results feed', stage: 'domainReview', ageDays: 6, work: { why: { kind: 'waitingDomains' }, domains: [dom('security', 'Security', 'waiting'), dom('data', 'Data', 'working'), dom('legal', 'Legal', 'signedOff')] } });
+  fake.add({
+    id: 'w1',
+    title: 'Lab results feed',
+    stage: 'domainReview',
+    ageDays: 6,
+    work: { why: { kind: 'waitingDomains' }, domains: [dom('security', 'Security', 'waiting'), dom('data', 'Data', 'working'), dom('legal', 'Legal', 'signedOff')] },
+  });
 };
 const open = (id: string) => screen.findByRole('link', { name: new RegExp(`^INN-2026-000${id} `) });
 
@@ -167,7 +205,9 @@ describe('Queue: the preview (two panes)', () => {
     const preview = await screen.findByRole('region', { name: 'Preview' });
     expect(within(preview).getByRole('heading', { level: 3, name: 'INN-2026-0001 Scribe pilot' })).toBeInTheDocument();
     expect(await within(preview).findByText('Hosted by the University')).toBeInTheDocument();
-    const marks = within(preview).getAllByText(/^(No|The data stays on our servers\.)$/).filter((e) => e.tagName === 'MARK');
+    const marks = within(preview)
+      .getAllByText(/^(No|The data stays on our servers\.)$/)
+      .filter((e) => e.tagName === 'MARK');
     expect(marks.map((m) => m.textContent)).toEqual(['No', 'The data stays on our servers.']);
     const next = within(preview).getByRole('button', { name: 'Settle it' });
     await userEvent.setup().click(next);
@@ -267,7 +307,7 @@ describe('Queue: Assign to me (two panes)', () => {
     expect(screen.queryByText(/Assigned to you\./)).toBeNull();
   });
 
-  it('the preview says who has the request; a colleague\'s is taken over by name, and Undo gives it back to them', async () => {
+  it("the preview says who has the request; a colleague's is taken over by name, and Undo gives it back to them", async () => {
     const user = userEvent.setup();
     fake.add({ id: 'c1', title: 'Held by Ana', assignee: ANA });
     renderApp('/');
@@ -351,7 +391,10 @@ describe('Queue: a newer list never moves what a reader is reading', () => {
     const { client, router } = renderApp('/');
     await open('2');
     fake.records.delete('t1');
-    fake.queue.splice(fake.queue.findIndex((i) => i.id === 't1'), 1);
+    fake.queue.splice(
+      fake.queue.findIndex((i) => i.id === 't1'),
+      1,
+    );
     await client.invalidateQueries({ queryKey: ['queue', 'innovation', 'work'] });
     expect(await screen.findByText(/The list has changed\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^INN-2026-0002 / })).toBeInTheDocument();
@@ -415,7 +458,16 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
   it('the person\'s own step, seen when they come back, is simply shown: no "list has changed" line, and the row slides', async () => {
     const user = userEvent.setup();
     const animate = vi.fn(() => ({ onfinish: null, cancel: () => {} }));
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: /min-width/.test(q), media: q, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }));
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: /min-width/.test(q),
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+      onchange: null,
+    }));
     Object.defineProperty(Element.prototype, 'animate', { value: animate, configurable: true, writable: true });
     // jsdom has no layout: a row's place is its place among the marked rows.
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -437,7 +489,11 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
       expect(screen.queryByText(/The list has changed/)).toBeNull();
       expect(screen.queryByText(/new\./)).toBeNull();
       expect(animate).toHaveBeenCalled();
-      expect((animate.mock.calls as unknown as [Keyframe[], KeyframeAnimationOptions][]).every(([frames, o]) => frames.every((f) => Object.keys(f).every((k) => k === 'transform')) && o.duration === 240)).toBe(true);
+      expect(
+        (animate.mock.calls as unknown as [Keyframe[], KeyframeAnimationOptions][]).every(
+          ([frames, o]) => frames.every((f) => Object.keys(f).every((k) => k === 'transform')) && o.duration === 240,
+        ),
+      ).toBe(true);
     } finally {
       rect.mockRestore();
       delete (Element.prototype as { animate?: unknown }).animate;
@@ -574,7 +630,10 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     expect(button).toHaveFocus();
     // the person's own step (slow answer) takes the selected request off the list while focus is on the strong button
     const goneId = row.getAttribute('data-request-id')!;
-    fake.queue.splice(fake.queue.findIndex((i) => i.id === goneId), 1);
+    fake.queue.splice(
+      fake.queue.findIndex((i) => i.id === goneId),
+      1,
+    );
     fake.records.delete(goneId);
     recordStep(goneId, 99);
     await client.invalidateQueries({ queryKey: ['queue'] });
@@ -621,7 +680,7 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     await user.click(await open('3'));
     await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     await user.click(screen.getByRole('link', { name: 'My requests' }));
-    await screen.findByRole('heading', { level: 1, name: /Welcome/ });
+    await screen.findByRole('heading', { level: 1, name: 'Home' });
     await user.click(screen.getByRole('link', { name: 'Work queue' }));
     await open('3');
     await new Promise((r) => setTimeout(r, 300));
@@ -677,7 +736,10 @@ describe('Queue: from the list to the request and back (moments 1 and 2)', () =>
     renderApp('/');
     await user.click(await open('2'));
     fake.records.delete('t1');
-    fake.queue.splice(fake.queue.findIndex((i) => i.id === 't1'), 1);
+    fake.queue.splice(
+      fake.queue.findIndex((i) => i.id === 't1'),
+      1,
+    );
     recordStep('t1', 99);
     await screen.findByRole('heading', { level: 1, name: /\d{4}-\d{4}/ }); // the request page has loaded (its one line under the title no longer says "Submitted by")
     await user.click(screen.getByRole('link', { name: /^‹ Work queue/ }));
@@ -865,7 +927,9 @@ describe('Queue: when the server has no work list', () => {
       fake.add({ id: 'a1', title: 'Being assessed one', stage: 'assessment' });
       renderApp('/');
       const row = await rowOf('Request 1');
-      const cells = within(row).getAllByRole('cell').map((c) => c.textContent);
+      const cells = within(row)
+        .getAllByRole('cell')
+        .map((c) => c.textContent);
       expect(cells).toEqual(expect.arrayContaining([expect.stringMatching(/Request 1/), 'Sam Ortiz', 'Today', 'Nobody', 'Unassigned']));
       expect(within(await rowOf('Request 2')).getByText('1 day')).toBeInTheDocument();
       expect(within(await rowOf('Request 2')).getByText('Assigned to Ana Shah')).toBeInTheDocument();
@@ -938,7 +1002,14 @@ describe('Queue: when the server has no work list', () => {
       const user = userEvent.setup();
       seed(30);
       fake.records.get('r28')!.assignee = BEA;
-      fake.queue.splice(0, fake.queue.length, ...[...fake.records.values()].map((r) => ({ ...fake.queue.find((i) => i.id === r.id)!, ...(r.assignee ? { assignee: r.assignee, assignedToMe: true, attentionReason: 'Waiting for you' } : {}) })));
+      fake.queue.splice(
+        0,
+        fake.queue.length,
+        ...[...fake.records.values()].map((r) => ({
+          ...fake.queue.find((i) => i.id === r.id)!,
+          ...(r.assignee ? { assignee: r.assignee, assignedToMe: true, attentionReason: 'Waiting for you' } : {}),
+        })),
+      );
       renderApp('/');
       await rowOf('Request 1');
       await user.click(screen.getByRole('button', { name: 'Next page of requests' }));
@@ -1005,7 +1076,9 @@ describe('Queue: when the server has no work list', () => {
       seed(1);
       renderApp('/');
       const row = await rowOf('Request 1');
-      within(row).getByRole('button', { name: /Assign INN/ }).focus();
+      within(row)
+        .getByRole('button', { name: /Assign INN/ })
+        .focus();
       await user.keyboard('{Enter}');
       await waitFor(() => expect(within(row).getByText('New — needs triage')).toBeInTheDocument());
     });
@@ -1037,5 +1110,4 @@ describe('Queue: when the server has no work list', () => {
       expect(within(await rowOf('Request 1')).getByText('Unassigned')).toBeInTheDocument();
     });
   });
-
 });

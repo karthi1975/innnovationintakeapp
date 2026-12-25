@@ -10,6 +10,7 @@ import type { SubmissionListItem } from '@intake/shared/api/submissions';
 import { useNavigate } from 'react-router';
 import { AppButton } from '../../components/common/index.ts';
 import type { DraftResume } from '../../hooks/queries/useDraftResumes.ts';
+import { brand } from '../../theme/colors.ts';
 import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { HomeRow } from './HomeRow.tsx';
 import { whereOf } from './rowWords.ts';
@@ -20,6 +21,7 @@ const useStyles = makeStyles({
   list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
   // The words "Nothing is waiting for you." are for a screen reader: the page's own line and the heading say the rest.
   unseen: { ...visuallyHidden },
+  note: { ...textStyle.small, color: brand.slateGray },
 });
 
 /** Review work waiting in the person's IT domain queues: one row per domain with work. `loading` and `error` never read as "nothing". */
@@ -32,10 +34,13 @@ export function WaitingForYou({
   items,
   resumes,
   domainWork = { state: 'ready', rows: [] },
+  note,
 }: {
   items: readonly SubmissionListItem[];
   resumes: ReadonlyMap<string, DraftResume>;
   domainWork?: DomainWork;
+  /** What is not known about requests that have not been read, or that there are more. */
+  note?: string | undefined;
 }) {
   const styles = useStyles();
   const navigate = useNavigate();
@@ -46,13 +51,14 @@ export function WaitingForYou({
   // The first row of the list is the one main (red) button of the page.
   const main = (index: number) => (index === 0 ? 'primary' : 'secondary');
   const answerWords = (i: SubmissionListItem) => (i.questionCount ? `Answer ${i.questionCount} ${i.questionCount === 1 ? 'question' : 'questions'}` : 'Answer');
-  if (total === 0 && domainWork.state === 'ready') return <p className={styles.unseen}>Nothing is waiting for you.</p>;
+  if (total === 0 && domainWork.state === 'ready' && !note) return <p className={styles.unseen}>Nothing is waiting for you.</p>;
   return (
     <section aria-labelledby="waiting-heading" className={styles.region}>
       <Text as="h2" id="waiting-heading" className={styles.heading}>
         Needs you
       </Text>
       {total === 0 && domainWork.state === 'loading' ? <Spinner size="tiny" label="Checking your review queues…" labelPosition="after" /> : null}
+      {note ? <Text className={styles.note}>{note}</Text> : null}
       {domainWork.state === 'error' ? <Text role="alert">We could not check your review queues just now.</Text> : null}
       {total > 0 ? (
         <ul className={styles.list}>

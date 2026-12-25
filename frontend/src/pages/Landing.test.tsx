@@ -25,7 +25,7 @@ describe('Landing: where a person starts is decided from their roles (UX-3, audi
     await waitFor(() => expect(document.activeElement).toBe(heading));
     // focus put there by the redirect shows no ring, as on every other page's heading
     expect(has(heading, 'outline-style', 'none')).toBe(true);
-    expect(screen.queryByRole('heading', { name: /^Welcome/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Home' })).toBeNull();
     // the redirect replaces "/" so Back does not bounce
     expect(router.state.historyAction).toBe('REPLACE');
   });
@@ -48,14 +48,14 @@ describe('Landing: where a person starts is decided from their roles (UX-3, audi
   it('a deep link is not redirected away', async () => {
     as(['submitter', 'domain:security'], ['security']);
     const { router } = renderApp('/home');
-    expect(await screen.findByRole('heading', { level: 1, name: /^Welcome/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/home');
   });
 
   it('a requester lands on Home, with no queue read', async () => {
     as(['submitter'], []);
     const { router } = renderApp('/');
-    expect(await screen.findByRole('heading', { level: 1, name: /^Welcome/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(h!.reviews.calls.some((c) => c.path.startsWith('/queues'))).toBe(false);
   });

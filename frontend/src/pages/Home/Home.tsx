@@ -61,9 +61,17 @@ export function Home() {
   const seen = new Set(first.map((i) => i.id));
   const all = [...first, ...(mine?.items ?? []).filter((i) => !seen.has(i.id))];
   const cursor = mine ? mine.cursor : waiting.data?.cursor;
-  const needs = all.filter((i) => i.stage.id === 'moreInfo' || i.stage.id === 'draft');
-  const rest = all.filter((i) => i.stage.id !== 'moreInfo' && i.stage.id !== 'draft');
-  const resumes = useDraftResumes(needs.filter((i) => i.stage.id === 'draft'));
+  // The newer server adds to the first page the drafts and asked requests that are not on it (newest first, at most 50).
+  const extra: { needsYou?: SubmissionListItem[] | undefined; needsYouMore?: true | undefined } = waiting.data ?? {};
+  const known = new Set(all.map((i) => i.id));
+  const beyond = (extra.needsYou ?? []).filter((i) => !known.has(i.id) && (i.stage.id === 'moreInfo' || i.stage.id === 'draft'));
+  const asks = (i: SubmissionListItem): boolean => i.stage.id === 'moreInfo' || i.stage.id === 'draft';
+  const needs = [...all.filter(asks), ...beyond];
+  const rest = all.filter((i) => !asks(i));
+  // Reads for "questions left" stay what they were: drafts among the first page only. A draft beyond that says "Draft. Not sent yet."
+  const resumes = useDraftResumes(first.filter((i) => i.stage.id === 'draft'));
+  // The server sends `needsYou` only when it found such requests, and `needsYouMore` when there may be more: neither means it looked and found none.
+  const moreNote = extra.needsYouMore ? 'More drafts and questions are in your older requests.' : undefined;
   usePageTitle('Home');
 
   const showOlder = (): void => {
@@ -84,7 +92,7 @@ export function Home() {
     startLabel: startLabelFor(t.label.trim()),
   }));
   const startable = options.filter((o) => o.startable);
-  const needCount = needs.length + domainWork.rows.reduce((n, r) => n + r.count, 0);
+  const needCount = needs.length + domainWork.rows.reduce((n, r) => n + r.count, 0) + (moreNote ? 1 : 0);
   // Red only when nothing needs the person, and only once the list is known.
   const strong = needCount === 0 && waiting.data !== undefined;
   const one = startable.length === 1 ? startable[0] : undefined;
@@ -128,7 +136,7 @@ export function Home() {
       {waiting.data !== undefined ? (
         <>
           <ReReadNotice failed={waiting.isError ? [{ what: 'your requests', query: waiting }] : []} />
-          <WaitingForYou items={needs} resumes={resumes} domainWork={domainWork} />
+          <WaitingForYou items={needs} resumes={resumes} domainWork={domainWork} note={moreNote} />
         </>
       ) : waiting.isError ? (
         <div role="alert">

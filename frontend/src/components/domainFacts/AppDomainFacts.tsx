@@ -32,9 +32,10 @@ type Rule = {
 };
 type Person = { by: 'person' } & Added;
 
-export type StaffWhy = Rule | Person | { by: 'ai'; quote?: string | undefined; reading?: string | undefined };
+export type StaffWhy = Rule | Person | { by: 'ai'; quote?: string | undefined; quotes?: readonly string[] | undefined; reading?: string | undefined };
 /** The requester sees the quote of an AI add, never the AI's reading of it. */
-export type RequesterWhy = (Rule & { reading?: never }) | (Person & { reading?: never }) | { by: 'ai'; quote?: string | undefined; reading?: never };
+export type RequesterWhy =
+  (Rule & { reading?: never }) | (Person & { reading?: never }) | { by: 'ai'; quote?: string | undefined; quotes?: readonly string[] | undefined; reading?: never };
 
 export interface StaffDomainFacts {
   audience: 'staff';
@@ -73,7 +74,18 @@ export interface RequesterDomainFacts {
   flaggedBy?: never;
   signOff?: never;
   /** What the requester may read of the sign-off: the comment, and why a sign-off was withdrawn. */
-  note?: { comment?: string | undefined; withdrawn?: string | undefined } | undefined;
+  note?:
+    | {
+        comment?: string | undefined;
+        withdrawn?: string | undefined;
+        /** What the owner may read of the door work: an outside form's status and reference, a version issued. */
+        details?: readonly string[] | undefined;
+        /** The words for work that has no IT domain of its own (a committee brief): why it is asked. */
+        reason?: string | undefined;
+      }
+    | undefined;
+  /** The state in the words the page's own row says, so the box and the row never differ. */
+  stateWord?: string | undefined;
 }
 
 export type DomainFactsData = StaffDomainFacts | RequesterDomainFacts;
@@ -127,7 +139,9 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
 
   const why = facts.why;
   const rows: ReactNode[] = [];
-  if (why === undefined || (why.by === 'rule' && why.answers.length === 0 && (why.byCount?.domains.length ?? 0) === 0)) {
+  if (why === undefined && requester && facts.note?.reason) {
+    rows.push(pair('Why', facts.note.reason, 'why'));
+  } else if (why === undefined || (why.by === 'rule' && why.answers.length === 0 && (why.byCount?.domains.length ?? 0) === 0)) {
     rows.push(pair('Why', NOT_SAID, 'why'));
   } else if (why.by === 'rule') {
     const others = why.byCount?.domains ?? [];
@@ -153,7 +167,17 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
     rows.push(pair(`Added by ${why.person ?? 'a person'}${when}`, why.reason === undefined || why.reason === '' ? 'No reason was recorded.' : `\u201C${why.reason}\u201D`, 'why'));
   } else {
     const lead = requester ? 'Added automatically by AI. Your request says' : 'Added automatically by AI. The request says';
-    const quote = why.quote === undefined ? 'No words from the request were kept.' : said(`\u201C${why.quote}\u201D`, { kind: 'quote', quote: why.quote });
+    const all = why.quotes && why.quotes.length > 0 ? why.quotes : why.quote === undefined ? [] : [why.quote];
+    const quote =
+      all.length === 0 ? (
+        'No words from the request were kept.'
+      ) : (
+        <>
+          {all.map((q) => (
+            <span key={q}>{said(`\u201C${q}\u201D`, { kind: 'quote', quote: q })}</span>
+          ))}
+        </>
+      );
     const draft = why.reading !== undefined && facts.audience === 'staff' ? <AppAiDraft state="draft" name={facts.label} reading={why.reading} /> : null;
     rows.push(
       pair(
@@ -169,9 +193,21 @@ export function AppDomainFacts({ facts, now = new Date(), onReason }: AppDomainF
 
   if (facts.audience === 'requester' && facts.note?.comment) rows.push(pair('Comment', `\u201C${facts.note.comment}\u201D`, 'comment'));
   if (facts.audience === 'requester' && facts.note?.withdrawn) rows.push(pair('Sign-off withdrawn', facts.note.withdrawn, 'withdrawn'));
+  if (facts.audience === 'requester' && facts.note?.details && facts.note.details.length > 0)
+    rows.push(
+      pair(
+        'Details',
+        <>
+          {facts.note.details.map((d) => (
+            <span key={d}>{d}</span>
+          ))}
+        </>,
+        'details',
+      ),
+    );
   const s = facts.state;
   const notSent = facts.audience === 'staff' && facts.notSent === true;
-  const word = notSent ? 'Not sent yet' : domainWord(s, { now, requester });
+  const word = notSent ? 'Not sent yet' : requester && facts.stateWord ? facts.stateWord : domainWord(s, { now, requester });
   if (facts.audience === 'staff' && s.state === 'signedOff' && facts.signOff !== undefined) {
     const o = facts.signOff;
     rows.push(

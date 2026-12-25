@@ -7,7 +7,7 @@ import type { SubmitterView } from '@intake/shared/policy/project';
 import { decidingAnswers, type DomainDeciders } from '@intake/shared/engine/routing/index';
 import type { RoutingDefinitionView } from '@intake/shared/engine/routing/types';
 import type { RequesterDomainFacts, RequesterWhy } from '../../components/domainFacts/index.ts';
-import type { DomainProgressRow } from '../../components/submission/index.ts';
+import { laneWords, type DomainProgressRow } from '../../components/submission/index.ts';
 
 /** The routing rules reach a requester only when the type says their own answers route the request. Anything else: no rule is read. */
 function routingView(definition: unknown): RoutingDefinitionView | undefined {
@@ -44,16 +44,21 @@ export function factsOf(
   const why: RequesterWhy | undefined = rule
     ? { by: 'rule', answers: rule.answers, ...(rule.byCount === undefined ? {} : { byCount: rule.byCount }) }
     : routed?.addedByAi === true
-      ? { by: 'ai', quote: routed.quotes?.[0] }
+      ? { by: 'ai', quote: routed.quotes?.[0], quotes: routed.quotes }
       : routed?.reason
         ? { by: 'person', reason: routed.reason }
         : undefined;
+  // Work with no IT domain of its own (a committee brief): it is in neither the routing nor the reviews, so its reason is the row's.
+  const own = routed === undefined && review === undefined;
   const since = row.signedOffAt ?? review?.openedAt ?? view.history.at(-1)?.at ?? now.toISOString();
   return {
     audience: 'requester',
     label: row.label,
     ...(why === undefined ? {} : { why }),
     state: { domain: row.key, label: row.label, state: row.state, since },
-    ...(row.comment || row.withdrawn ? { note: { comment: row.comment, withdrawn: row.withdrawn } } : {}),
+    stateWord: laneWords(row, now),
+    ...(row.comment || row.withdrawn || row.notes.length > 0 || own
+      ? { note: { comment: row.comment, withdrawn: row.withdrawn, ...(row.notes.length > 0 ? { details: row.notes } : {}), ...(own && row.why ? { reason: row.why } : {}) } }
+      : {}),
   };
 }

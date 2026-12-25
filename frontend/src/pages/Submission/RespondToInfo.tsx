@@ -41,9 +41,11 @@ function RespondToInfoPage({ id }: { id: string }) {
   const definition = useDefinition(type, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
   usePageTitle('Answer the questions');
   // A failed re-read with the request already on screen is not "could not load": the form keeps what is typed (W1).
-  if (submission.data === undefined) return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
+  if (submission.data === undefined)
+    return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
   if (!isSubmitterView(submission.data)) return <NotSubmitterView />;
-  if (definition.data === undefined) return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
+  if (definition.data === undefined)
+    return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
   return <RespondLoaded submission={submission.data} base={definition.data} />;
 }
 
@@ -59,7 +61,7 @@ function RespondLoaded({ submission, base }: { submission: SubmitterSubmissionRe
     [],
   );
 
-  if (!info || !submission.editableViewIds.includes(INFO_VIEW)) {
+  if (!info || v.stage.id !== 'moreInfo' || !submission.editableViewIds.includes(INFO_VIEW)) {
     return (
       <AppMessageBar intent="info" title="Nothing is waiting for you on this request.">
         <AppLink to={`/submissions/${v.id}`}>Open this request</AppLink>

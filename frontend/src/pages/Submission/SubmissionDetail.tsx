@@ -82,7 +82,8 @@ function Detail({
   const v = submission.view;
   const drafting = v.stage.id === 'draft';
   const doors = useDoorsOverview(v.id);
-  const info = v.infoRequest;
+  // The server still sends the request for information after the reply; it is asked only while the request is.
+  const info = v.stage.id === 'moreInfo' ? v.infoRequest : undefined;
 
   const round1 = definition?.views.find((x) => x.id === 'round1')?.questionIds ?? [];
   const decisionIds = Object.keys(v.decision?.answers ?? {});
@@ -95,7 +96,7 @@ function Detail({
       )
     : [];
 
-  const progress = domainProgress({ routing: v.routing, reviews: v.domainReviews, items: doors.data?.submitterItems });
+  const progress = domainProgress({ routing: v.routing, reviews: v.domainReviews, items: doors.data?.submitterItems ?? v.doors });
   const deciders = decidersOf(v, definition);
   const rows = withRuleWords(progress.rows, deciders);
   const words = decisionWords(v);
@@ -115,7 +116,7 @@ function Detail({
     stageLabel: v.stage.label,
     domains: { total: progress.total, signedOff: progress.signed },
     governanceBody: v.governanceBody,
-    movedAt: v.history.at(-1)?.at,
+    movedAt: v.history.findLast((e) => e.toStage === v.stage.id)?.at,
     decision: words,
     left,
     asked: info ? { by: info.askedBy, questions: info.askedQuestionIds.length + info.followUps.length, at: info.at } : undefined,

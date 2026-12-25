@@ -1,6 +1,6 @@
 // The words of the five shapes (ARCH-all-screens ADR-S2), said the same on every screen. Pure: no data is read here.
 
-import { dayWords } from '../common/dates.ts';
+import { calendarDaysBetween, dayWords } from '../common/dates.ts';
 
 /** The four states of a needed IT domain. An open flag is a mark on top of one of them, not a fifth state. */
 export type StateName = 'signedOff' | 'working' | 'waiting' | 'again';
@@ -33,8 +33,8 @@ export function countsSentence(counts: DomainCounts): string {
   return `${total} IT ${total === 1 ? 'domain' : 'domains'}: ${parts.join(', ')}`;
 }
 
-const DAY = 864e5;
-const daysBetween = (iso: string, now: Date): number => Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / DAY));
+/** Calendar days, in the reader's zone (one function for every screen, shared with the request page's line). */
+const daysBetween = (iso: string, now: Date): number => calendarDaysBetween(iso, now);
 const age = (days: number): string => (days === 0 ? 'today' : `${days} ${days === 1 ? 'day' : 'days'}`);
 
 /** "December 20", or "March 2, 2025" when it is not this year. In the reader's own zone (components/common/dates.ts). */

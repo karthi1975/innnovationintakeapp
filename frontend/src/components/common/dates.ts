@@ -33,3 +33,11 @@ export function typedDayWords(ymd: string, options: DayOptions = {}): string {
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   return d.getMonth() === Number(m[2]) - 1 ? format(d, options, true) : '';
 }
+
+/** Whole calendar days from `then` to `now`, in the reader's own zone: 11 pm yesterday is 1 day at 9 am, and 9 am today is 0. Never negative. */
+export function calendarDaysBetween(then: Date | string, now: Date): number {
+  const t = typeof then === 'string' ? new Date(then) : then;
+  if (Number.isNaN(t.getTime())) return 0;
+  const midnight = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.max(0, Math.round((midnight(now) - midnight(t)) / 864e5));
+}

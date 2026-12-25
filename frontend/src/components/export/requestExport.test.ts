@@ -39,7 +39,20 @@ const view = (over: Partial<SubmitterView> = {}): SubmitterView => ({
   domainReviews: [{ domain: 'security', label: 'Security', status: 'signedOff', reviewer: 'Dana Cho', signedOffAt: '2026-02-01T10:00:00.000Z', comment: 'Fine.' }],
   scores: [{ domain: 'security', label: 'Security', score: 4, scaleMax: 5, confirmedBy: 'Security reviewer', rationale: 'Low risk.', rubricLabel: 'Sample rubric' }],
   committeeSummary: 'A confirmed summary.',
-  attachments: [{ id: 'a1', displayName: 'plan.pdf', contentType: 'application/pdf', size: 10, status: 'clean', statusLabel: 'Checked: no virus found', uploadedBy: 'You', uploadedAt: '2026-01-01T00:00:00.000Z', blocked: false, downloadable: true }],
+  attachments: [
+    {
+      id: 'a1',
+      displayName: 'plan.pdf',
+      contentType: 'application/pdf',
+      size: 10,
+      status: 'clean',
+      statusLabel: 'Checked: no virus found',
+      uploadedBy: 'You',
+      uploadedAt: '2026-01-01T00:00:00.000Z',
+      blocked: false,
+      downloadable: true,
+    },
+  ],
   history: [{ id: 'h1', at: '2026-01-02T00:00:00.000Z', actor: 'Sam Ortiz', action: 'submit', label: 'Sent the request' }],
   ...over,
 });
@@ -50,7 +63,15 @@ describe('an IT domain the AI added, in the PDF (D-81)', () => {
   const aiView = view({
     routing: [
       { domain: 'security', label: 'Security', routed: true, reason: 'It stores data.' },
-      { domain: 'ai', label: 'AI', routed: true, reason: 'Added automatically by AI.', addedByAi: true, quotes: ['an assistant that reads each referral'], ...({ inference: 'SECRET-AI-SENTENCE', criterionText: 'SECRET-CRITERION' } as object) },
+      {
+        domain: 'ai',
+        label: 'AI',
+        routed: true,
+        reason: 'Added automatically by AI.',
+        addedByAi: true,
+        quotes: ['an assistant that reads each referral'],
+        ...({ inference: 'SECRET-AI-SENTENCE', criterionText: 'SECRET-CRITERION' } as object),
+      },
     ],
   });
   it('writes the same "Why:" line as the page, with the requester\'s own quote, and none of the AI\'s words', () => {
@@ -58,7 +79,7 @@ describe('an IT domain the AI added, in the PDF (D-81)', () => {
     expect(t).toContain('Why: Added automatically by AI. Your request says “an assistant that reads each referral”.');
     expect(t).not.toContain('SECRET');
   });
-  it('is the same row as the page\'s list', () => {
+  it("is the same row as the page's list", () => {
     const row = domainProgress({ routing: aiView.routing, reviews: aiView.domainReviews }).rows.find((r) => r.key === 'ai');
     expect(row?.why).toBe('Added automatically by AI. Your request says “an assistant that reads each referral”.');
   });
@@ -117,7 +138,14 @@ describe('a submitter request PDF', () => {
         label: 'Vendor review',
         state: 'complete',
         reason: '',
-        content: { answers: { 'sec.vendor': 'Acme' }, document: { seq: 1, issuedAt: '2026-02-02T00:00:00.000Z', model: { title: 'Lean Business Case', missingSectionIds: [], sections: [{ id: 'p', heading: 'Problem', empty: false, blocks: [{ kind: 'text', text: 'LBC-BODY' }] }] } } },
+        content: {
+          answers: { 'sec.vendor': 'Acme' },
+          document: {
+            seq: 1,
+            issuedAt: '2026-02-02T00:00:00.000Z',
+            model: { title: 'Lean Business Case', missingSectionIds: [], sections: [{ id: 'p', heading: 'Problem', empty: false, blocks: [{ kind: 'text', text: 'LBC-BODY' }] }] },
+          },
+        },
       },
     ];
     const t = textFor(view({ doors }));
@@ -135,9 +163,44 @@ describe('a submitter request PDF', () => {
   it('lists the files the person may see: name, status in words and kind of document (never "No files." when there are some)', () => {
     // The shape is the real response's: `SubmitterView['attachments']`, as `buildResponse` fills it (backend/test/attachments/submitterFiles.suite.ts proves that side).
     const files: SubmitterView['attachments'] = [
-      { id: 'a1', displayName: 'plan.pdf', contentType: 'application/pdf', size: 10, status: 'clean', statusLabel: 'Checked: no virus found', uploadedBy: 'You', uploadedAt: '2026-01-01T00:00:00.000Z', blocked: false, downloadable: true },
-      { id: 'a2', displayName: 'quote.xlsx', contentType: 'application/vnd.ms-excel', size: 10, status: 'scanning', statusLabel: 'Being checked for viruses', documentKind: 'The quote', uploadedBy: 'Business analyst', uploadedAt: '2026-01-01T00:00:00.000Z', blocked: false, downloadable: false },
-      { id: 'a3', displayName: 'A file was removed', contentType: 'application/pdf', size: 10, status: 'removed', statusLabel: 'A file was removed', uploadedBy: 'You', uploadedAt: '2026-01-01T00:00:00.000Z', blocked: false, downloadable: false, removedAt: '2026-01-05T00:00:00.000Z' },
+      {
+        id: 'a1',
+        displayName: 'plan.pdf',
+        contentType: 'application/pdf',
+        size: 10,
+        status: 'clean',
+        statusLabel: 'Checked: no virus found',
+        uploadedBy: 'You',
+        uploadedAt: '2026-01-01T00:00:00.000Z',
+        blocked: false,
+        downloadable: true,
+      },
+      {
+        id: 'a2',
+        displayName: 'quote.xlsx',
+        contentType: 'application/vnd.ms-excel',
+        size: 10,
+        status: 'scanning',
+        statusLabel: 'Being checked for viruses',
+        documentKind: 'The quote',
+        uploadedBy: 'Business analyst',
+        uploadedAt: '2026-01-01T00:00:00.000Z',
+        blocked: false,
+        downloadable: false,
+      },
+      {
+        id: 'a3',
+        displayName: 'A file was removed',
+        contentType: 'application/pdf',
+        size: 10,
+        status: 'removed',
+        statusLabel: 'A file was removed',
+        uploadedBy: 'You',
+        uploadedAt: '2026-01-01T00:00:00.000Z',
+        blocked: false,
+        downloadable: false,
+        removedAt: '2026-01-05T00:00:00.000Z',
+      },
     ];
     const t = textFor(view({ attachments: files }));
     expect(t).not.toContain('No files.');
@@ -151,7 +214,25 @@ describe('a submitter request PDF', () => {
   });
 
   it('says the scale from the response, who confirmed it as a role, and that the answers changed after it was confirmed', () => {
-    const t = textFor(view({ scores: [{ domain: 'security', label: 'Security', score: 8, scaleMax: 10, confirmedBy: 'Security reviewer', rationale: 'Low risk.', outdated: true, outdatedLabel: 'Confirmed before the answers changed' }], committeeSummary: 'S.', committeeSummaryOutdated: true, committeeSummaryOutdatedLabel: 'Confirmed before the answers changed' }));
+    const t = textFor(
+      view({
+        scores: [
+          {
+            domain: 'security',
+            label: 'Security',
+            score: 8,
+            scaleMax: 10,
+            confirmedBy: 'Security reviewer',
+            rationale: 'Low risk.',
+            outdated: true,
+            outdatedLabel: 'Confirmed before the answers changed',
+          },
+        ],
+        committeeSummary: 'S.',
+        committeeSummaryOutdated: true,
+        committeeSummaryOutdatedLabel: 'Confirmed before the answers changed',
+      }),
+    );
     expect(t).toContain('Security: 8 of 10');
     expect(t).not.toContain('of 5');
     expect(t).toContain('Security reviewer');
@@ -167,9 +248,15 @@ describe('a submitter request PDF', () => {
 describe('a staff request PDF', () => {
   const def = {
     questions: definition.questions,
-    domains: [{ id: 'security', label: 'Security' }, { id: 'legal', label: 'Legal' }],
+    domains: [
+      { id: 'security', label: 'Security' },
+      { id: 'legal', label: 'Legal' },
+    ],
     rubrics: [{ id: 'r', status: 'approved', scale: { min: 1, max: 10 }, criteria: [] }],
-    views: [{ id: 'round1', title: 'Your idea', questionIds: ['basics.title', 'strat.problem'] }, { id: 'triage', title: 'Triage', questionIds: ['rec.note'] }],
+    views: [
+      { id: 'round1', title: 'Your idea', questionIds: ['basics.title', 'strat.problem'] },
+      { id: 'triage', title: 'Triage', questionIds: ['rec.note'] },
+    ],
     workflow: { stages: [{ id: 'draft', kind: 'draft', editable: [{ viewId: 'round1', roles: ['submitter'] }] }] },
   } as unknown as Definition;
   const record = {
@@ -179,16 +266,39 @@ describe('a staff request PDF', () => {
     submitter: { oid: 'o', name: 'Sam Ortiz' },
     answers: { 'basics.title': 'Shorter waits', 'strat.problem': 'People wait too long.', 'rec.note': 'Analyst saw this.' },
     domainReviews: [
-      { domain: 'security', status: 'signedOff', signedOffBy: 'Dana Cho', comment: 'Fine.', assessment: { score: 4, rationale: 'Low risk.', rubricId: 'r', confirmedBy: 'Dana Cho' } },
+      {
+        domain: 'security',
+        status: 'signedOff',
+        signedOffBy: 'Dana Cho',
+        comment: 'Fine.',
+        assessment: { score: 4, rationale: 'Low risk.', rubricId: 'r', confirmedBy: 'Dana Cho' },
+      },
       { domain: 'legal', status: 'awaiting', assessment: { score: 2, rationale: 'DRAFT-NEVER-SHOWN', rubricId: 'r' } },
     ],
     committeeSummary: { text: 'The confirmed summary text.', confirmedBy: 'Bea Lin' },
   } as never;
-  const snap: DocumentSnapshotView = { requirementId: 'lbc', seq: 3, issuedBy: 'x', issuedAt: '2026-03-04T15:00:00.000Z', definitionVersion: 1, sourceHash: 'h', missingSectionIds: [], model: { title: 'Lean Business Case', missingSectionIds: [], sections: [{ id: 'p', heading: 'Problem', empty: false, blocks: [{ kind: 'text', text: 'ISSUED-BODY' }] }] } };
+  const snap: DocumentSnapshotView = {
+    requirementId: 'lbc',
+    seq: 3,
+    issuedBy: 'x',
+    issuedAt: '2026-03-04T15:00:00.000Z',
+    definitionVersion: 1,
+    sourceHash: 'h',
+    missingSectionIds: [],
+    model: { title: 'Lean Business Case', missingSectionIds: [], sections: [{ id: 'p', heading: 'Problem', empty: false, blocks: [{ kind: 'text', text: 'ISSUED-BODY' }] }] },
+  };
   const overview: DoorsOverview = {
     submissionId: 'R1',
     audience: 'staff',
-    requirements: [requirementView({ requirementId: 'lbc', kind: 'producedDocument', label: 'Lean Business Case', state: 'complete', latestSnapshot: { requirementId: 'lbc', seq: 3, issuedBy: 'x', issuedAt: snap.issuedAt, definitionVersion: 1, sourceHash: 'h', missingSectionIds: [] } }) as DoorRequirementView],
+    requirements: [
+      requirementView({
+        requirementId: 'lbc',
+        kind: 'producedDocument',
+        label: 'Lean Business Case',
+        state: 'complete',
+        latestSnapshot: { requirementId: 'lbc', seq: 3, issuedBy: 'x', issuedAt: snap.issuedAt, definitionVersion: 1, sourceHash: 'h', missingSectionIds: [] },
+      }) as DoorRequirementView,
+    ],
     answers: { 'sec.vendor': 'Acme' },
     answerRevs: {},
     answersVersion: 1,
@@ -196,11 +306,32 @@ describe('a staff request PDF', () => {
   const routing = { rows: [{ domain: 'security', label: 'Security', routed: true, reason: 'It stores data.' }] } as never;
 
   it('has the request, the answers by label, routing, IT domain work and the latest issued snapshot', () => {
-    const ex = staffRequestExport({ record, definition: def, typeLabel: 'Innovation', stageLabel: 'In domain review', assignee: 'Bea Lin', routing, doors: overview, snapshots: [snap] });
+    const ex = staffRequestExport({
+      record,
+      definition: def,
+      typeLabel: 'Innovation',
+      stageLabel: 'In domain review',
+      assignee: 'Bea Lin',
+      routing,
+      doors: overview,
+      snapshots: [snap],
+    });
     const d = requestPdfDefinition(ex, { ...meta, exportedBy: 'Bea Lin' });
     const t = textOf(d).join('\n');
     expect(headingsOf(d)[0]).toEqual({ level: 1, text: 'INN-2026-0007 Shorter waits' });
-    for (const s of ['What problem does it solve?', 'People wait too long.', 'Analyst note', 'Analyst saw this.', 'It stores data.', 'Lean Business Case', 'ISSUED-BODY', 'Version 3', 'Which vendor?', 'Acme']) expect(t).toContain(s);
+    for (const s of [
+      'What problem does it solve?',
+      'People wait too long.',
+      'Analyst note',
+      'Analyst saw this.',
+      'It stores data.',
+      'Lean Business Case',
+      'ISSUED-BODY',
+      'Version 3',
+      'Which vendor?',
+      'Acme',
+    ])
+      expect(t).toContain(s);
     expect(t).toContain('Security: 4 of 10');
   });
 
@@ -214,15 +345,38 @@ describe('a staff request PDF', () => {
     expect(t).toContain('Low risk.');
     expect(t).toContain('Confirmed by Dana Cho');
     expect(t).not.toContain('DRAFT-NEVER-SHOWN');
-    const unconfirmed = staffRequestExport({ record: { ...(record as object), committeeSummary: undefined } as never, definition: def, typeLabel: 'Innovation', stageLabel: 'Governance', routing, snapshots: [] });
+    const unconfirmed = staffRequestExport({
+      record: { ...(record as object), committeeSummary: undefined } as never,
+      definition: def,
+      typeLabel: 'Innovation',
+      stageLabel: 'Governance',
+      routing,
+      snapshots: [],
+    });
     expect(textOf(requestPdfDefinition(unconfirmed, meta)).join('\n')).not.toContain('The confirmed summary text.');
   });
 
   it('says in words which confirmations the server found were made before the inputs changed, and only those', () => {
-    const outdated = staffRequestExport({ record, definition: def, typeLabel: 'Innovation', stageLabel: 'Governance', routing, snapshots: [], confirmedOutdated: { summary: true, domains: { security: true } } });
+    const outdated = staffRequestExport({
+      record,
+      definition: def,
+      typeLabel: 'Innovation',
+      stageLabel: 'Governance',
+      routing,
+      snapshots: [],
+      confirmedOutdated: { summary: true, domains: { security: true } },
+    });
     const t = textOf(requestPdfDefinition(outdated, meta)).join('\n');
     expect(t.match(/Confirmed before the answers changed/g)).toHaveLength(2);
-    const fresh = staffRequestExport({ record, definition: def, typeLabel: 'Innovation', stageLabel: 'Governance', routing, snapshots: [], confirmedOutdated: { summary: false, domains: { security: false } } });
+    const fresh = staffRequestExport({
+      record,
+      definition: def,
+      typeLabel: 'Innovation',
+      stageLabel: 'Governance',
+      routing,
+      snapshots: [],
+      confirmedOutdated: { summary: false, domains: { security: false } },
+    });
     expect(textOf(requestPdfDefinition(fresh, meta)).join('\n')).not.toContain('Confirmed before the answers changed');
   });
 });
@@ -240,7 +394,7 @@ describe('the PDF and the request page say the same thing', () => {
   ];
   const sectionsOf = (v: SubmitterView) => submitterRequestExport(v, definition, 'Innovation').sections;
 
-  it('has ONE list of IT domains under the page\'s heading, and neither of the two old headings', () => {
+  it("has ONE list of IT domains under the page's heading, and neither of the two old headings", () => {
     const sections = sectionsOf(view({ routing, domainReviews: reviews }));
     const heading = domainProgressHeading(2, 1);
     expect(heading).toBe('IT domains working on this: 1 of 2 signed off');
@@ -257,7 +411,7 @@ describe('the PDF and the request page say the same thing', () => {
     expect(t).toContain('No AI is used.');
   });
 
-  it('is built by the same function as the page: the rows and the heading are the page\'s', () => {
+  it("is built by the same function as the page: the rows and the heading are the page's", () => {
     const { rows, total, signed } = domainProgress({ routing, reviews });
     const lines = sectionsOf(view({ routing, domainReviews: reviews })).find((s) => s.heading === domainProgressHeading(total, signed))!.lines;
     for (const r of rows) expect(lines.some((l) => l.kind === 'field' && l.label === `${r.label}: ${r.status}`)).toBe(true);
@@ -269,30 +423,43 @@ describe('the PDF and the request page say the same thing', () => {
     expect(s.lines).toEqual([{ kind: 'text', text: DOMAIN_PROGRESS_EMPTY }]);
   });
 
-  it('names who has it by the page\'s one rule: a named person, else the IT domains while any review is open, else the intake team', () => {
+  it("names who has it by the page's one rule: a named person, else the IT domains while any review is open, else the intake team", () => {
     const who = (v: SubmitterView): string => {
       const line = sectionsOf(v)[0]!.lines.find((l) => l.kind === 'field' && l.label === 'Who has it now');
       return line?.kind === 'field' ? line.text : '';
     };
     const stages = view().stage;
-    expect(who(view({ stage: stages, assignee: { name: 'Bea Lin' }, domainReviews: reviews }))).toBe(holderOf(view({ assignee: { name: 'Bea Lin' }, domainReviews: reviews }), false));
+    expect(who(view({ stage: stages, assignee: { name: 'Bea Lin' }, domainReviews: reviews }))).toBe(
+      holderOf(view({ assignee: { name: 'Bea Lin' }, domainReviews: reviews }), false),
+    );
     expect(who(view({ domainReviews: reviews }))).toBe(HOLDER_DOMAINS);
     expect(who(view({ domainReviews: [reviews[0]!] }))).toBe(HOLDER_INTAKE);
     expect(who(view({ assignee: { name: 'Bea Lin' }, domainReviews: reviews }))).toBe('Bea Lin');
-    expect(who(view({ infoRequest: { askedQuestionIds: [], message: 'x' } as never }))).toBe(HOLDER_YOU);
+    const asked = { askedQuestionIds: [], message: 'x' } as never;
+    expect(who(view({ stage: { id: 'moreInfo', label: 'More information' }, infoRequest: asked }))).toBe(HOLDER_YOU);
+    // The server still sends the request for information after the reply: later stages are not "You".
+    expect(who(view({ stage: { id: 'triage', label: 'With a business analyst' }, infoRequest: asked }))).toBe(HOLDER_INTAKE);
+    expect(who(view({ infoRequest: asked, domainReviews: reviews }))).toBe(HOLDER_DOMAINS);
     // The old wording named the requester when nobody was assigned.
     expect(who(view({ domainReviews: reviews }))).not.toBe('Sam Ortiz');
   });
 
   it('what the owner may read stays as before: nothing outside the projection reaches the list', () => {
-    const spoiled = { ...view({ routing, domainReviews: reviews }), staffNotes: 'STAFF-NOTE-SENTINEL', domainReviews: reviews.map((r) => ({ ...r, internalNote: 'INTERNAL-SENTINEL' })) } as unknown as SubmitterView;
+    const spoiled = {
+      ...view({ routing, domainReviews: reviews }),
+      staffNotes: 'STAFF-NOTE-SENTINEL',
+      domainReviews: reviews.map((r) => ({ ...r, internalNote: 'INTERNAL-SENTINEL' })),
+    } as unknown as SubmitterView;
     expect(textFor(spoiled)).not.toContain('SENTINEL');
   });
 
   describe('the staff file', () => {
     const def = {
       questions: definition.questions,
-      domains: [{ id: 'security', label: 'Security' }, { id: 'legal', label: 'Legal' }],
+      domains: [
+        { id: 'security', label: 'Security' },
+        { id: 'legal', label: 'Legal' },
+      ],
       rubrics: [],
       views: [{ id: 'round1', title: 'Your idea', questionIds: ['basics.title'] }],
       workflow: { stages: [{ id: 'draft', kind: 'draft', editable: [{ viewId: 'round1', roles: ['submitter'] }] }] },
@@ -308,7 +475,14 @@ describe('the PDF and the request page say the same thing', () => {
         { domain: 'legal', status: 'awaiting' },
       ],
     } as never;
-    const staffRows = { rows: [{ domain: 'security', label: 'Security', routed: true, reason: 'It stores data.' }, { domain: 'legal', label: 'Legal', routed: true, reason: 'There is a contract.' }, { domain: 'ai', label: 'AI', routed: false, reason: 'No AI is used.' }, { domain: 'innovation', label: 'Innovation', routed: null, reason: '' }] } as never;
+    const staffRows = {
+      rows: [
+        { domain: 'security', label: 'Security', routed: true, reason: 'It stores data.' },
+        { domain: 'legal', label: 'Legal', routed: true, reason: 'There is a contract.' },
+        { domain: 'ai', label: 'AI', routed: false, reason: 'No AI is used.' },
+        { domain: 'innovation', label: 'Innovation', routed: null, reason: '' },
+      ],
+    } as never;
 
     it('uses the same single list (and not "Routing" plus "Domain sign-offs"), and names the domains still undecided', () => {
       const ex = staffRequestExport({ record, definition: def, typeLabel: 'Innovation', stageLabel: 'In domain review', routing: staffRows, snapshots: [] });
@@ -326,9 +500,19 @@ describe('the PDF and the request page say the same thing', () => {
   });
 });
 
-describe('the decision in the requester\'s PDF', () => {
-  it('says a typed date in words, the same as the page and the coordinator\'s PDF', () => {
-    const t = textFor(view({ decision: { answers: { 'gov.date': '2026-12-24', 'gov.decision': 'approved' }, fields: [{ id: 'gov.decision', label: 'Decision', options: [{ id: 'approved', label: 'Approved' }] }, { id: 'gov.date', label: 'Date of the decision' }] } }));
+describe("the decision in the requester's PDF", () => {
+  it("says a typed date in words, the same as the page and the coordinator's PDF", () => {
+    const t = textFor(
+      view({
+        decision: {
+          answers: { 'gov.date': '2026-12-24', 'gov.decision': 'approved' },
+          fields: [
+            { id: 'gov.decision', label: 'Decision', options: [{ id: 'approved', label: 'Approved' }] },
+            { id: 'gov.date', label: 'Date of the decision' },
+          ],
+        },
+      }),
+    );
     expect(t).toContain('December 24, 2026');
     expect(t).not.toContain('2026-12-24');
     expect(t).toContain('Approved');

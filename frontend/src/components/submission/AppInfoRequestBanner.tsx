@@ -78,7 +78,7 @@ export function AppInfoRequestBanner({ askedBy, at, message, asked, followUps, a
       <p className={styles.quote}>{`“${message}”`}</p>
       {asked.length > 0 ? (
         <>
-          <Text>The analyst asked you to look again at:</Text>
+          <Text>Please look again at:</Text>
           <ul className={styles.list}>
             {asked.map((q) => (
               <li key={q.id}>

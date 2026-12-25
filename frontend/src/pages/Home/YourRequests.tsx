@@ -56,7 +56,9 @@ export function YourRequests({ state, needsYou = false }: { state: YourRequestsS
         </div>
       ) : null}
       {state.kind === 'ready' && items.length === 0 ? (
-        needsYou ? (
+        state.more !== undefined || state.moreFailed ? (
+          <Text className={styles.muted}>Your older requests have not been read yet.</Text>
+        ) : needsYou ? (
           <Text className={styles.muted}>Nothing else is on its way.</Text>
         ) : (
           <Text className={styles.muted}>You have not sent a request yet. When you send one, it appears here with where it is up to.</Text>
@@ -103,6 +105,10 @@ export function YourRequests({ state, needsYou = false }: { state: YourRequestsS
               onNext={() => setPage(at + 1)}
             />
           ) : null}
+        </>
+      ) : null}
+      {state.kind === 'ready' ? (
+        <>
           {state.moreFailed ? (
             <div role="alert">
               <AppMessageBar intent="error" title="We could not load older requests.">
