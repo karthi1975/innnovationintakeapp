@@ -845,3 +845,56 @@ describe('what the list reads', () => {
     timed200('DynamoDB Local', freshDynamoTable, 5_000);
   });
 });
+
+// D-101: the earlier rounds of "ask for more information" are the requester's own question and reply, and nothing else of the step's event.
+describe('earlier rounds of "ask for more information" reach only their owner, and only as the question and their own reply', () => {
+  let disposeRounds: (() => Promise<void>) | undefined;
+  afterEach(async () => {
+    await disposeRounds?.();
+    disposeRounds = undefined;
+  });
+  const rounds = (name: string, make?: () => Promise<{ table: ItemTable; dispose: () => Promise<void> }>) =>
+    it(`two rounds on a request full of staff material, on every route: ${name}`, async () => {
+      const made = await make?.();
+      disposeRounds = made?.dispose;
+      const w = await makeWorld(made?.table);
+      const id = await w.idOf('E6');
+      const who = 'jamie-doe';
+      const answer = async (text: string) => {
+        ok(
+          await w.call('submissions.saveAnswers', who, {
+            params: { id },
+            body: { viewId: 'infoResponse', answers: { 'info.response': text }, expectedVersion: (await w.load(id)).version },
+          }),
+        );
+        await w.step(id, who, 'respondInfo');
+      };
+      await w.step(id, BEA, 'requestInfo', { reason: 'Which unit?', askedQuestionIds: ['basics.title'] });
+      await answer('The front desk.');
+      // Staff material is on the request when the second ask copies what it replaces onto its event.
+      await plant(w, id);
+      await w.step(id, BEA, 'requestInfo', { reason: 'And who reads it?', askedQuestionIds: ['basics.title'] });
+      // The event itself holds the staff-side copy (the coordinator reads it); the requester gets none of it, on any route.
+      const raw = JSON.stringify((await w.rt.deps.submissionReader.history(id, { staff: true })).items.filter((e) => e.action === 'requestInfo'));
+      expect(raw).toContain('The front desk.');
+      const good = await sweep(w, id, who, {}, {});
+      expect(good).toContain('submissions.get');
+      const v = JSON.stringify(await w.view(id, who));
+      expect(v).toContain('"earlierInfo":[{"question":"Which unit?","askedBy":"Bea Lin"');
+      expect(v).toContain('The front desk.');
+      for (const route of ['submissions.history', 'submissions.byReference', 'submissions.listMine']) {
+        const r = JSON.stringify(ok(await w.call(route, who, { params: { id, ref: (await w.load(id)).reference ?? '' }, query: {} })).body);
+        expect(r, route).not.toMatch(/"before"|infoReply|"detail"/);
+      }
+      // Another requester reads none of it, on any GET route.
+      for (const route of ROUTE_MANIFEST.filter((r) => r.method === 'GET').map((r) => r.id)) {
+        const r = await w.call(route, 'sam-ortiz', { params: { ...paramsFor(id, (await w.load(id)).reference!) } });
+        expect(JSON.stringify(r.body), route).not.toMatch(/The front desk|Which unit\?|earlierInfo/);
+      }
+    }, 120_000);
+  rounds('in-memory table');
+  describe.skipIf(!DYNAMO_ENDPOINT)('DynamoDB Local', () => {
+    guardToDynamoLocal();
+    rounds('DynamoDB Local', freshDynamoTable);
+  });
+});

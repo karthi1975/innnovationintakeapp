@@ -67,6 +67,8 @@ export interface FakeSubmission {
   stageEnteredAt?: string;
   /** What the request page's view sends as `stageEnteredAt` (the same value as the list row's, after an Undo too). */
   viewStageEnteredAt?: string;
+  /** What the view sends of the rounds before the open one (D-101). */
+  earlierInfo?: SubmitterView['earlierInfo'];
 }
 
 /** Every required round 1 answer (a draft with these can be sent). */
@@ -290,6 +292,7 @@ export class FakeSubmissionApi {
       ...(s.noCommitteeSummary ? { noCommitteeSummary: true as const } : {}),
       ...(s.governanceBody ? { governanceBody: s.governanceBody } : {}),
       ...(s.doors ? { doors: s.doors } : {}),
+      ...(s.earlierInfo ? { earlierInfo: s.earlierInfo } : {}),
       // As the server has it: the instant it came to the stage (here the last move into it in the history, when there is one).
       stageEnteredAt: s.viewStageEnteredAt ?? s.stageEnteredAt ?? (s.history ?? []).findLast((e) => e.toStage === s.stage)?.at ?? s.updatedAt,
       domainReviews: s.domainReviews ?? [],

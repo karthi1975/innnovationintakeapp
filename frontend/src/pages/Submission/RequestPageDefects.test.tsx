@@ -2,6 +2,7 @@
 // quote behind a domain's name, work with no IT domain, and the doors fallback.
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe } from 'vitest-axe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { COMPLETE_ROUND1, FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
@@ -296,5 +297,45 @@ describe('the box of a domain says only what is true about why it is there', () 
     const box = await open([{ domain: 'projectManagement', label: 'Project Management', routed: true, reason: 'Needed for the data feed.', byDecision: true }]);
     expect(box).toHaveTextContent('Added by a person');
     expect(box).toHaveTextContent('Needed for the data feed.');
+  });
+});
+
+describe('Earlier questions (D-101): the requester reads their own earlier question and reply', () => {
+  const add = (over: object = {}) =>
+    fake.add({
+      id: 'e1',
+      stage: 'moreInfo',
+      reference: 'INN-2026-0001',
+      answers: COMPLETE_ROUND1,
+      infoRequest: replied,
+      ...over,
+    });
+  it('is not drawn when there is no earlier round', async () => {
+    add();
+    renderApp('/submissions/e1');
+    await screen.findByText('Your answers (7)');
+    expect(screen.queryByText(/Earlier questions/)).toBeNull();
+  });
+  it('is one closed fold with the count; opened it gives each question, who asked and when, and their reply', async () => {
+    add({
+      earlierInfo: [
+        { question: 'Which units?', askedBy: 'Bea Lin', askedAt: '2025-12-01T10:00:00.000Z', reply: 'Med-surg first.', repliedAt: day(1) },
+        { question: 'And the title?', askedBy: 'Bea Lin', askedAt: day(3) },
+      ],
+    });
+    const user = userEvent.setup();
+    const { container } = renderApp('/submissions/e1');
+    const fold = await screen.findByText('Earlier questions (2)');
+    expect(fold.closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByText('Which units?')).not.toBeVisible();
+    await user.click(fold);
+    expect(await screen.findByText('Which units?')).toBeVisible();
+    expect(screen.getByText('Med-surg first.')).toBeInTheDocument();
+    expect(screen.getByText(/Bea Lin asked on December 1, 2025/)).toBeInTheDocument();
+    expect(screen.getByText('And the title?')).toBeInTheDocument();
+    // The year is said only when it is not this year.
+    expect(screen.getAllByText(/Bea Lin asked on /)[1]!.textContent).not.toMatch(/\d{4}/);
+    expect(screen.getByText('No reply was given.')).toBeInTheDocument();
+    expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
   });
 });

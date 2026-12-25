@@ -7,6 +7,7 @@ import { effectiveAnswers } from '../engine/answers/effective.ts';
 import { requirementStates } from '../engine/doors/doors.ts';
 import type { DocumentModel, DoorsInput, RequirementState, StateOptions } from '../engine/doors/types.ts';
 import { isRemovedReview } from '../engine/workflow/removed.ts';
+import { INFO_RESPONSE_VIEW_ID } from '../definitions/seed/views.ts';
 import { decisionViewIds } from '../engine/workflow/state.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/types.ts';
 import { CONFIRMED_BEFORE_CHANGE } from '../api/ai.ts';
@@ -14,6 +15,15 @@ import { REMOVED_FOR_OWNER, STATUS_LABEL } from '../api/attachments.ts';
 import { decisionIsRecorded, governanceBodyOf, ownQuestionIds, reviewStatusNow } from './requesterFields.ts';
 import { reviewerLabel } from './roleLabel.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
+
+export interface EarlierInfo {
+  question: string;
+  askedBy?: string;
+  askedAt?: IsoTimestamp;
+  /** The requester's own reply. Absent when there was none, or when it was saved by staff and not shared with them. */
+  reply?: string;
+  repliedAt?: IsoTimestamp;
+}
 
 export type ProjectionDef = WorkflowEngineDef & Pick<Definition, 'rubrics' | 'doorRequirements' | 'documentKinds'> & Partial<Pick<Definition, 'aiTasks'>>;
 
@@ -144,6 +154,11 @@ export interface SubmitterView {
     byDecision?: true;
   }[];
   resolvedMisrouteFlags: { domain: DomainId; label: string; reason: string; resolution: { kind: 'remove' | 'keep'; reason: string } }[];
+  /**
+   * The earlier rounds of "ask for more information", oldest first: what was asked of the requester then and what they answered. Only the question as it was
+   * sent to them, who asked and when, and their own reply. A round that was undone is not listed. Absent when there is none.
+   */
+  earlierInfo?: EarlierInfo[];
   infoRequest?: {
     message: string;
     askedQuestionIds: QuestionId[];
@@ -381,6 +396,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     });
 
   const doors = projectDoors(def, sub, input, shown);
+  const earlierInfo = earlierRounds(def, input.history);
 
   const view: SubmitterView = {
     id: sub.id,
@@ -439,6 +455,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
         };
       }),
     history,
+    ...(earlierInfo.length > 0 ? { earlierInfo } : {}),
   };
   return { ok: true, view };
 }
@@ -539,4 +556,43 @@ function projectDoors(def: ProjectionDef, sub: WorkflowSubmission, input: Projec
     out.push(item);
   }
   return out;
+}
+
+/**
+ * What the requester may read of the rounds of "ask for more information" before the one that is open. Each step that asked again carries, on its own
+ * event, what it replaced (`detail.before`): the question that had been sent to the requester and the reply they had given. Only those two are read, and
+ * only these fields of them; no other part of the event. The reply is a question of the requester's own, which they always read as stored (the same rule as their
+ * answers on the page, whoever saved them last): what they read of the reply the moment before the second ask is exactly what they read of it afterwards,
+ * so nothing is held back and no private mark is read. A step that was undone is not a round, and an
+ * event written before this was kept has nothing to give.
+ */
+function earlierRounds(def: Pick<ProjectionDef, 'views' | 'workflow'>, history: readonly HistoryEvent[]): EarlierInfo[] {
+  const events = history.filter((e) => e.visibility === 'all').sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1));
+  const undone = new Set(
+    events.flatMap((e) => (e.action === 'undo' ? [(e.detail as { undoes?: string } | undefined)?.undoes] : [])).filter((x): x is string => typeof x === 'string'),
+  );
+  // The same rule as the page: the questions the requester answers are read as stored, so what they read of the reply is the same before and after.
+  const own = ownQuestionIds(def);
+  const replyIds = new Set((def.views.find((v) => v.id === INFO_RESPONSE_VIEW_ID)?.questionIds ?? []).filter((q) => own.has(q)));
+  const rounds: EarlierInfo[] = [];
+  for (const e of events) {
+    if (e.action !== 'requestInfo' || undone.has(e.id)) continue;
+    const before = (
+      e.detail as { before?: { infoRequest?: { message?: unknown; by?: { name?: unknown }; at?: unknown }; infoReply?: { answers?: Record<string, unknown> } } } | undefined
+    )?.before;
+    const question = before?.infoRequest?.message;
+    if (typeof question !== 'string' || question.trim() === '') continue;
+    const said = [...replyIds].map((q) => before?.infoReply?.answers?.[q]).filter((a): a is string => typeof a === 'string' && a.trim() !== '');
+    const repliedAt = said.length === 0 ? undefined : events.filter((x) => x.action === 'respondInfo' && x.at <= e.at).at(-1)?.at;
+    const by = before?.infoRequest?.by?.name;
+    const at = before?.infoRequest?.at;
+    rounds.push({
+      question: question.trim(),
+      ...(typeof by === 'string' ? { askedBy: by } : {}),
+      ...(typeof at === 'string' ? { askedAt: at } : {}),
+      ...(said.length > 0 ? { reply: said.join('\n\n') } : {}),
+      ...(repliedAt !== undefined ? { repliedAt } : {}),
+    });
+  }
+  return rounds;
 }

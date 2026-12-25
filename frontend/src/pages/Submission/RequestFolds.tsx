@@ -7,6 +7,7 @@ import type { SubmitterView } from '@intake/shared/policy/project';
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
 import { useState } from 'react';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
+import { dayWords } from '../../components/common/dates.ts';
 import { AppBadge, AppDisclosure } from '../../components/common/index.ts';
 import { formatAnswer } from '../../components/fields/registry.ts';
 import type { PinnedDefinition } from '../../services/typesService.ts';
@@ -21,6 +22,8 @@ const useStyles = makeStyles({
   value: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
   small: { ...textStyle.small, color: tokens.colorNeutralForeground2 },
 });
+
+const dayOf = (iso: string | undefined): string | undefined => dayWords(iso) || undefined;
 
 export interface AnswerLine {
   id: QuestionId;
@@ -116,6 +119,21 @@ export function RequestFolds({ view: v, mine, recorded, notNeeded, definitionLoa
           {v.committeeSummaryOutdatedLabel ? <AppBadge variant="warning">{v.committeeSummaryOutdatedLabel}</AppBadge> : null}
         </AppDisclosure>
       )}
+
+      {v.earlierInfo && v.earlierInfo.length > 0 ? (
+        <AppDisclosure quiet plain title="Earlier questions" count={v.earlierInfo.length}>
+          <ul className={styles.list}>
+            {v.earlierInfo.map((r, i) => (
+              <li key={`${r.askedAt ?? ''}-${i}`} className={styles.row}>
+                <span className={styles.small}>{[r.askedBy ? `${r.askedBy} asked` : 'Asked', dayOf(r.askedAt)].filter(Boolean).join(' on ')}</span>
+                <span className={styles.value}>{r.question}</span>
+                <span className={styles.small}>{r.reply === undefined ? 'No reply was given.' : ['Your reply', dayOf(r.repliedAt)].filter(Boolean).join(' on ')}</span>
+                {r.reply === undefined ? null : <span className={styles.value}>{r.reply}</span>}
+              </li>
+            ))}
+          </ul>
+        </AppDisclosure>
+      ) : null}
 
       <AppFilesDisclosure plain submissionId={v.id} requestName={requestName} initialCount={v.attachments.length} />
 

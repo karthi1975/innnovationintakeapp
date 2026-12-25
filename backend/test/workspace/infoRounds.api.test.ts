@@ -125,6 +125,101 @@ for (const [where, make, needsDynamo] of suites)
       expect((await w.rt.deps.submissionReader.load(id))!.answers['info.response']).toBeUndefined();
     });
 
+    describe('what the requester reads of the earlier rounds (D-101)', () => {
+      const earlierOf = async (id: string, who = 'sam') =>
+        ok(await w.call('submissions.get', who, { params: { id } })).body.view.earlierInfo as { question: string; askedBy?: string; reply?: string }[] | undefined;
+      const round = async (id: string, question: string, answer: string, askedQuestionIds = ['basics.beneficiaries']) => {
+        ok(await ask(id, question, askedQuestionIds));
+        await reply(id, answer);
+        ok(await transition(w, id, 'sam', 'respondInfo'));
+      };
+
+      it('one round, answered or not: nothing earlier. A second ask lists the first question and their reply; their own history still has no detail', async () => {
+        const { id } = await submitRequest(w, 'sam');
+        ok(await ask(id, 'Which units?', ['basics.beneficiaries']));
+        expect(await earlierOf(id)).toBeUndefined();
+        await reply(id, 'Med-surg first.');
+        ok(await transition(w, id, 'sam', 'respondInfo'));
+        expect(await earlierOf(id)).toBeUndefined();
+        ok(await ask(id, 'And the title?', ['basics.title']));
+        expect(await earlierOf(id)).toEqual([expect.objectContaining({ question: 'Which units?', askedBy: 'Bea Lin', reply: 'Med-surg first.' })]);
+        // and afterwards, once the second question is answered too
+        await reply(id, 'The title is right.');
+        ok(await transition(w, id, 'sam', 'respondInfo'));
+        expect((await earlierOf(id))?.map((r) => [r.question, r.reply])).toEqual([['Which units?', 'Med-surg first.']]);
+      });
+
+      it.each([
+        ['untouched', undefined],
+        ['corrected privately', { pendingPublish: true }],
+        ['corrected and shared', { pendingPublish: false }],
+      ])('a reply %s: the requester reads of it afterwards exactly what they read the moment before the second ask', async (_n, mark) => {
+        const { id } = await submitRequest(w, 'sam');
+        ok(await ask(id, 'Which units?', ['basics.beneficiaries']));
+        await reply(id, 'Med-surg first.');
+        ok(await transition(w, id, 'sam', 'respondInfo'));
+        if (mark) {
+          const agg = (await w.rt.deps.submissionReader.load(id))!;
+          const extra = { ...agg.extra, answerMeta: { ...(agg.extra['answerMeta'] as object), 'info.response': mark } };
+          await w.rt.deps.submissionWriter.commit({ ...agg, extra }, agg.version, []);
+        }
+        const read = async () => ok(await w.call('submissions.get', 'sam', { params: { id } })).body.view;
+        const before = (await read()).answers['info.response']?.value;
+        expect(before).toBe('Med-surg first.');
+        ok(await ask(id, 'And the title?', ['basics.title']));
+        expect((await earlierOf(id))?.[0]?.reply).toBe(before);
+        expect(JSON.stringify(await read())).not.toContain('pendingPublish');
+        // Undo puts the reply, its mark and its reading back exactly.
+        await undo(id);
+        expect((await read()).answers['info.response']?.value).toBe(before);
+        expect(((await w.rt.deps.submissionReader.load(id))!.extra['answerMeta'] as Record<string, unknown>)?.['info.response']).toEqual(mark);
+      });
+
+      it('three rounds list the first two, oldest first, and never the open one', async () => {
+        const { id } = await submitRequest(w, 'sam');
+        await round(id, 'Round one?', 'One.');
+        await round(id, 'Round two?', 'Two.');
+        ok(await ask(id, 'Round three?', ['basics.title']));
+        expect((await earlierOf(id))?.map((r) => [r.question, r.reply])).toEqual([
+          ['Round one?', 'One.'],
+          ['Round two?', 'Two.'],
+        ]);
+      });
+
+      it('Undo of the last ask: that round is open again and is not listed as earlier', async () => {
+        const { id } = await submitRequest(w, 'sam');
+        await round(id, 'Round one?', 'One.');
+        ok(await ask(id, 'Round two?', ['basics.title']));
+        expect(await earlierOf(id)).toHaveLength(1);
+        await undo(id);
+        expect(await earlierOf(id)).toBeUndefined();
+      });
+
+      it('a reopen changes nothing of it', async () => {
+        const { id } = await submitRequest(w, 'sam');
+        await round(id, 'Round one?', 'One.');
+        ok(await ask(id, 'Round two?', ['basics.title']));
+        await reply(id, 'Two.');
+        ok(await transition(w, id, 'sam', 'respondInfo'));
+        ok(await transition(w, id, 'bea', 'disqualify', { reason: 'Duplicate.' }));
+        ok(await transition(w, id, 'ada', 'reopen', { reason: 'New facts.' }));
+        expect((await earlierOf(id))?.map((r) => r.question)).toEqual(['Round one?']);
+      });
+
+      it('another requester is refused the request and so reads nothing of it; staff views carry no such field', async () => {
+        const { id } = await submitRequest(w, 'sam');
+        await round(id, 'Round one?', 'One.');
+        ok(await ask(id, 'Round two?', ['basics.title']));
+        const other = await w.call('submissions.get', 'jamie', { params: { id } });
+        expect(other.status).toBe(403);
+        expect(JSON.stringify(other.body)).not.toMatch(/Round one|earlierInfo/);
+        for (const who of ['bea', 'dana']) {
+          const r = await w.call('submissions.get', who, { params: { id } });
+          expect(JSON.stringify(r.body), who).not.toContain('earlierInfo');
+        }
+      });
+    });
+
     it('an old event with no `infoReply` still works to undo', async () => {
       const id = await roundOne();
       ok(await ask(id, 'And the title?', ['basics.title']));

@@ -6,6 +6,7 @@ import { signOffHash, type WorkflowSubmission } from '../engine/workflow/index.t
 import { aiProvenanceLabel, projectForSubmitter, type ProjectableAttachment, type SubmitterView } from './index.ts';
 import { INNOVATION_DEFINITION } from '../definitions/seed/innovation.ts';
 import { IT_REQUEST_DEFINITION } from '../definitions/seed/itRequest.ts';
+import type { HistoryEvent } from '../ports/models.ts';
 import { requesterListFields } from './requesterFields.ts';
 
 const AT = '2026-03-01T00:00:00.000Z';
@@ -292,6 +293,98 @@ describe('Submitter projection: shown', () => {
     });
     const by = Object.fromEntries(project(sub).routing.map((r) => [r.domain, r.byDecision === true]));
     expect(by).toEqual({ data: false, legal: true, security: true });
+  });
+
+  describe('earlier rounds of "ask for more information" (D-101)', () => {
+    const asked = (id: string, at: string, message: string, by = 'Bea Lin') => ({ message, askedQuestionIds: ['basics.title'], followUpIds: [], by: person(by), at, id });
+    /** The event of an ask. `before` is what the step replaced; staff material is planted beside it. */
+    const ask = (id: string, at: string, before: object | undefined, over: Partial<HistoryEvent> = {}) =>
+      ev({
+        id,
+        at,
+        action: 'requestInfo',
+        detail: { transitionId: 'requestInfo', before: { routing: { HIDE: 'HIDE-ROUTING' }, ...before } },
+        ...over,
+      });
+    const answered = (id: string, at: string) => ev({ id, at, action: 'respondInfo' });
+    const earlier = (events: HistoryEvent[]) => {
+      const r = projectForSubmitter(def, owner, { submission: rich(), history: events, attachments: [] });
+      if (!r.ok) throw new Error('refused');
+      return r.view.earlierInfo;
+    };
+    const round1 = { infoRequest: asked('x', '2026-02-01T00:00:00.000Z', 'Which units?'), infoReply: { answers: { 'info.response': 'Med-surg first.' } } };
+
+    it('a second ask lists the first question and the reply, with who asked and when', () => {
+      const list = earlier([ask('a1', '2026-02-01T00:00:00.000Z', undefined), answered('r1', '2026-02-02T00:00:00.000Z'), ask('a2', '2026-02-03T00:00:00.000Z', round1)]);
+      expect(list).toEqual([
+        { question: 'Which units?', askedBy: 'Bea Lin', askedAt: '2026-02-01T00:00:00.000Z', reply: 'Med-surg first.', repliedAt: '2026-02-02T00:00:00.000Z' },
+      ]);
+    });
+
+    it('three rounds list two, oldest first', () => {
+      const round2 = { infoRequest: asked('y', '2026-02-03T00:00:00.000Z', 'And the title?'), infoReply: { answers: { 'info.response': 'The title is fine.' } } };
+      const list = earlier([
+        ask('a1', '2026-02-01T00:00:00.000Z', undefined),
+        answered('r1', '2026-02-02T00:00:00.000Z'),
+        ask('a2', '2026-02-03T00:00:00.000Z', round1),
+        answered('r2', '2026-02-04T00:00:00.000Z'),
+        ask('a3', '2026-02-05T00:00:00.000Z', round2),
+      ]);
+      expect(list?.map((r) => [r.question, r.reply])).toEqual([
+        ['Which units?', 'Med-surg first.'],
+        ['And the title?', 'The title is fine.'],
+      ]);
+    });
+
+    it('an undone second ask is not listed as earlier; nothing at all with one round, or with an old event that has no `before`', () => {
+      const undone = [
+        ask('a1', '2026-02-01T00:00:00.000Z', undefined),
+        answered('r1', '2026-02-02T00:00:00.000Z'),
+        ask('a2', '2026-02-03T00:00:00.000Z', round1),
+        ev({ id: 'u1', at: '2026-02-03T01:00:00.000Z', action: 'undo', detail: { undoes: 'a2' } }),
+      ];
+      expect(earlier(undone)).toBeUndefined();
+      expect(earlier([ask('a1', '2026-02-01T00:00:00.000Z', undefined)])).toBeUndefined();
+      expect(earlier([ev({ id: 'old', action: 'requestInfo', detail: { transitionId: 'requestInfo' } })])).toBeUndefined();
+    });
+
+    it('a question asked before the reply came lists the question alone', () => {
+      const unanswered = { infoRequest: asked('x', '2026-02-01T00:00:00.000Z', 'Which units?') };
+      expect(earlier([ask('a2', '2026-02-03T00:00:00.000Z', unanswered)])).toEqual([{ question: 'Which units?', askedBy: 'Bea Lin', askedAt: '2026-02-01T00:00:00.000Z' }]);
+    });
+
+    it.each([
+      ['untouched', undefined],
+      ['corrected privately', { 'info.response': { pendingPublish: true } }],
+      ['corrected and shared', { 'info.response': { pendingPublish: false } }],
+    ])('a reply %s: what they read of it after the second ask is what they read of it the moment before', (_n, meta) => {
+      const now = { ...rich(), answers: { ...rich().answers, 'info.response': 'Med-surg first.' } as Record<string, string>, ...(meta ? { answerMeta: meta } : {}) };
+      const view = (s: typeof now, history: HistoryEvent[]) => {
+        const r = projectForSubmitter(def, owner, { submission: s, history, attachments: [] });
+        if (!r.ok) throw new Error('refused');
+        return r.view;
+      };
+      const before = view(now, []).answers['info.response']?.value;
+      expect(before).toBe('Med-surg first.');
+      const { 'info.response': _gone, ...rest } = now.answers;
+      const afterwards = view({ ...now, answers: rest }, [
+        ask('a2', '2026-02-03T00:00:00.000Z', {
+          infoRequest: asked('x', '2026-02-01T00:00:00.000Z', 'Which units?'),
+          infoReply: { answers: { 'info.response': now.answers['info.response'] }, ...(meta ? { meta } : {}) },
+        }),
+      ]);
+      expect(afterwards.earlierInfo?.[0]?.reply).toBe(before);
+      expect(JSON.stringify(afterwards)).not.toContain('pendingPublish');
+    });
+
+    it('sends only the question, the asker, the times and the reply: nothing else of the event', () => {
+      const r = projectForSubmitter(def, owner, {
+        submission: rich(),
+        history: [ask('a2', '2026-02-03T00:00:00.000Z', { ...round1, followUps: 'HIDE-DRAFT', note: 'HIDE-NOTE' })],
+        attachments: [],
+      });
+      expect(JSON.stringify(r.ok ? r.view : r)).not.toMatch(/HIDE-ROUTING|HIDE-DRAFT|HIDE-NOTE/);
+    });
   });
 
   it('the history label of an AI add names the domain and carries no detail', () => {
