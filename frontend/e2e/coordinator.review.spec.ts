@@ -39,7 +39,8 @@ test.describe('QA-wave2 faults seen in the browser', () => {
     await signIn(req, 'jamie-doe');
     await req.goto(`/submissions/${id}`);
     await expect(req.locator('main')).toBeVisible();
-    const notInvolved = req.getByText(/^Not involved/).first();
+    // the request page's fold of the domains that were not needed (it was "Not involved" before S23)
+    const notInvolved = req.getByText(/^Not needed/).first();
     await notInvolved.waitFor({ timeout: 6000 }).catch(() => undefined);
     await notInvolved.click({ timeout: 2000 }).catch(() => undefined);
     const readByRequester = await expect.poll(async () => (await req.locator('body').innerText()).includes(reason), { timeout: 6000 }).toBe(true).then(() => true, () => false);

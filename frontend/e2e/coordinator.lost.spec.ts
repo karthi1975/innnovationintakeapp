@@ -26,7 +26,8 @@ test.describe('check 3: nothing typed is lost', () => {
     expect(said).toMatch(/not saved|first|finish|send or cancel/i);
   });
 
-  test('3b: a failed save keeps the words and the step open; pressing again works', async ({ page, context }) => {
+  test('3b: a server fault on a save says it could not tell, keeps the words and the step open; after Reload pressing again works', async ({ page, context }) => {
+    // Since the staff pages say "We could not tell" after a lost answer or a fault (5xx), a fault is no longer "It was not done": the step is held until Reload has read the page.
     const id = await fresh();
     await open(page, id);
     await page.getByRole('button', { name: W.disqualify }).click();
@@ -35,12 +36,15 @@ test.describe('check 3: nothing typed is lost', () => {
     let fail = true;
     await context.route(/\/transitions$/, (route) => (fail ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'INTERNAL', message: 'The server could not save this.' } }) }) : route.fallback()));
     await page.getByRole('button', { name: /^Disqualify$/ }).click();
-    await expect(page.getByText(/could not save this/i).first()).toBeVisible();
+    await expect(page.getByText('We could not tell whether it was done.').first()).toBeVisible();
     await expect(box).toHaveValue('Out of scope, said clearly.');
     expect((await ws(id)).stage).toBe('triage');
     fail = false;
     await context.unroute(/\/transitions$/);
     await useReviewApi(context);
+    await page.getByRole('button', { name: 'Reload' }).first().click();
+    await expect(page.getByText('We could not tell whether it was done.')).toHaveCount(0, { timeout: 15_000 });
+    await expect(box).toHaveValue('Out of scope, said clearly.');
     await page.getByRole('button', { name: /^Disqualify$/ }).click();
     await expect(page.getByText(/Disqualify: done\./).first()).toBeVisible();
   });

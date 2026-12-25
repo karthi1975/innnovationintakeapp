@@ -136,11 +136,11 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
   // More requests for the queue checks (frontend/e2e/queues.spec.ts): new ones sent by a requester, so they arrive in triage and need the coordinator.
   // `/new?n=2` makes 2 and answers their ids; `/bulk?n=200` makes that many at once. `/new?kept=1` writes text that disagrees with the answers, so the requester keeps a check for the coordinator. Titles are made-up words with a number.
   let made = 0;
-  const makeRequests = async (n: number, kept = false): Promise<string[]> => {
+  const makeRequests = async (n: number, kept = false, opts: { title?: string; draftOnly?: boolean } = {}): Promise<string[]> => {
     const ids: string[] = [];
     for (let i = 0; i < n; i += 1) {
       made += 1;
-      const title = `Sample request ${String(made).padStart(3, '0')} for the queue`;
+      const title = opts.title ?? `Sample request ${String(made).padStart(3, '0')} for the queue`;
       const rid = await driver.draft('jamie-doe', {
         ...partA({ title, narrative: kept ? 'A made-up request. It will keep patient data and employee data in a new table, under new terms of use.' : 'A made-up request for the queue checks.', sponsor: 'riley-chen', problem: 'Nurses walk long distances to fetch things.', beneficiaries: 'Unit staff.', outcome: 'Less walking.', success: 'Fewer steps.', neededBy: 'Within three months' }),
         'route.existingService': 'yes',
@@ -154,7 +154,7 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
         'route.safety': 'no',
         'route.effort': 'le80',
       });
-      await driver.send('jamie-doe', rid);
+      if (!opts.draftOnly) await driver.send('jamie-doe', rid);
       ids.push(rid);
     }
     return ids;
@@ -178,6 +178,24 @@ export async function startDomainReviewApi(port: number = DOMAIN_REVIEW_API_PORT
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const m = url.searchParams.get('m');
     if (url.pathname === '/mode' && (m === 'brief' || m === 'answer' || m === 'both' || m === 'fail')) state.mode = m;
+    // Steps for the requester-page checks (S24), one request at a time: `/make?title=&draft=1`, `/sign?id=&domain=&comment=`, `/gov?id=&body=`, `/decide?id=&outcome=`.
+    const reply = (p: Promise<unknown>): void => {
+      void p.then(
+        (v) => {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify(v ?? []));
+        },
+        (e: unknown) => {
+          res.writeHead(500, { 'content-type': 'text/plain' });
+          res.end(String(e));
+        },
+      );
+    };
+    const q = (k: string): string => url.searchParams.get(k) ?? '';
+    if (url.pathname === '/make') return reply(makeRequests(1, false, { title: q('title') || undefined, draftOnly: q('draft') === '1' }));
+    if (url.pathname === '/sign') return reply(driver.answerAndSign(q('id'), q('domain') as never, q('comment') || 'Made up sign-off.'));
+    if (url.pathname === '/gov') return reply(driver.toGovernance(q('id'), q('body') || 'eac'));
+    if (url.pathname === '/decide') return reply(driver.recordDecision(q('id'), { 'gov.decision': q('outcome') || 'approved', 'gov.date': new Date().toISOString().slice(0, 10) }));
     if (url.pathname === '/staged') {
       void staged(url.searchParams.get('to') ?? 'governance').then(
         (id) => {
