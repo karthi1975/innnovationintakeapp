@@ -136,7 +136,7 @@ export function useReviewActions(id: string, domain: string) {
   };
 }
 
-/** The analyst's governance steps: send to governance, save the decision, record it. */
+/** The governance page's writes: save the decision, then take a step (record the decision, or reopen it). Sending to governance is on the coordinator's page. */
 export function useGovernanceActions(id: string) {
   const qc = useQueryClient();
   // The insights button's reasons depend on the stage ('ai' 'summary', as SUMMARY_KEY in useAiStaff), so they are read again too.
@@ -144,7 +144,6 @@ export function useGovernanceActions(id: string) {
     await Promise.all([qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(id) }), qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(id) }), qc.invalidateQueries({ queryKey: ['review', id] }), qc.invalidateQueries({ queryKey: ['ai', 'summary', id] }), listsChanged(qc)]);
   };
   return {
-    send: useMutation({ mutationFn: (body: TransitionRequest) => submissionService.transition(id, body), onSuccess: reload }),
     save: useMutation({ mutationFn: (body: SaveAnswersRequest) => submissionService.saveAnswers(id, body) }),
     record: useMutation({ mutationFn: (body: TransitionRequest) => submissionService.transition(id, body), onSuccess: reload }),
   };

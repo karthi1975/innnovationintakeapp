@@ -60,6 +60,18 @@ export function AppDateField({ question, value, onChange, onBlur, required, erro
   // focus into itself and hides the rest of the page from a screen reader, which a person who only meant "done" does not expect.
   const [open, setOpen] = useState(false);
   const skipOpen = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
+  /**
+   * The calendar traps focus while it is open. When it closes (Escape, or a day was chosen) the browser leaves focus on the page itself,
+   * so a person using the keyboard lost their place and the focus library's hidden tab stops were left switched on (axe: aria-hidden-focus).
+   * Put the cursor back in the date field, but only when focus was lost: a press on another control keeps the focus it took.
+   */
+  const keepPlace = (): void => {
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (active === null || active === document.body) input.current?.focus();
+    }, 0);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     skipOpen.current = e.key === 'Enter' && !open && parseTyped(e.currentTarget.value) !== null;
     // The flag belongs to this one key press: if the picker does not ask to open during it, it is dropped on the next tick.
@@ -74,6 +86,8 @@ export function AppDateField({ question, value, onChange, onBlur, required, erro
               ...a,
               describedBy: `${a.describedBy} ${a.extraId}`,
             })}
+            // The compat DatePicker types its ref as `never`; it is the text input.
+            ref={input as never}
             allowTextInput
             open={open}
             onOpenChange={(next: boolean) => {
@@ -82,6 +96,7 @@ export function AppDateField({ question, value, onChange, onBlur, required, erro
                 return;
               }
               setOpen(next);
+              if (!next) keepPlace();
             }}
             onKeyDown={onKeyDown}
             placeholder="2026-03-31"

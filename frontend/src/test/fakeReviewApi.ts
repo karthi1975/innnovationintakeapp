@@ -15,6 +15,7 @@ import type { SaveAnswersRequest, TransitionRequest } from '@intake/shared/api/s
 import type { MisrouteFlagView } from '@intake/shared/api/workspace';
 import { INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
 import type { AnswerValue } from '@intake/shared/definitions/types';
+import type { HistoryEvent } from '@intake/shared/ports/models';
 import { viewComplete } from '@intake/shared/engine/answers/index';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { api } from '../services/api.ts';
@@ -64,6 +65,10 @@ export class FakeReviewApi {
   title = 'Bedside discharge checklist';
   answers: Record<string, AnswerValue> = { 'basics.title': 'Bedside discharge checklist', 'strat.problem': 'Nurses re-enter the same steps in three systems.' };
   reviews: FakeReview[] = [];
+  /** The staff history, oldest first. A recorded decision adds its own event. */
+  history: HistoryEvent[] = [];
+  /** The answers of the IT domains' own questions (the doors overview). */
+  doorAnswers: Record<string, AnswerValue> = {};
   flags: MisrouteFlagView[] = [];
   /** The definition served to staff (a copy, so a test may change it). */
   definition = structuredClone(INNOVATION_DEFINITION) as typeof INNOVATION_DEFINITION;
@@ -71,6 +76,14 @@ export class FakeReviewApi {
   conflictOnce = false;
   /** A colleague changed the request: the next step (a transition) is refused with a CONFLICT. */
   conflictOnTransition = false;
+  /** The next step (a transition) fails with a server error (once): the answers it follows were already saved. */
+  failTransitionOnce = false;
+  /** The next step (a transition) gets no answer at all, as if the connection dropped (once): it may or may not have been taken. */
+  dropTransitionOnce = false;
+  /** The next save of answers fails with a server error (once). */
+  failSaveOnce = false;
+  /** Steps wait for this while it is set: a slow answer. */
+  holdTransition: Promise<void> | null = null;
   /** Like the server since D-77: a sign-off on an unassigned review makes the caller its assignee (off by default). */
   autoAssign = false;
   /** Queue rows beyond the reviews (for paging). */
@@ -152,7 +165,12 @@ export class FakeReviewApi {
     };
     return {
       audience: 'staff', version: this.version, definitionVersion: 1, editableViewIds: this.stage === 'governance' ? ['governanceDecision'] : [],
-      actions: [act('toGovernance', 'Send to governance', ['domainReview']), act('recordDecision', 'Record decision', ['governance'])],
+      // Like the server, a step is listed only to a person who may take it: Reopen is an administrator's.
+      actions: [
+        act('toGovernance', 'Send to governance', ['domainReview']),
+        act('recordDecision', 'Record decision', ['governance']),
+        ...(this.me.roles.includes('admin') ? [{ transitionId: 'reopen', label: 'Reopen', allowed: this.stage === 'decided', reasons: this.stage === 'decided' ? [] : ['This step is not available in the current stage.'], reason: 'required' as const }] : []),
+      ],
       submission: {
         id: this.id, typeId: 'innovation', definitionVersion: 1, reference: this.reference, stage: this.stage, title: this.title, version: this.version,
         submitter: { oid: 'sam-oid', name: 'Sam Ortiz', email: 'sam@example.org' }, answers: this.answers, visibleAnswers: {}, answerMeta: {}, followUps: [],
@@ -226,14 +244,15 @@ export class FakeReviewApi {
       return this.ok(config, { typeId: 'innovation', domain: { id: domain, label: LABELS[domain] ?? domain }, status, counts: { awaiting: count('awaiting'), signedOff: count('signedOff'), needsReReview: count('needsReReview') }, items: rows.slice(start, start + limit), ...(next ? { cursor: next } : {}), total: rows.length });
     }
 
-    if (method === 'GET' && /^\/submissions\/[^/]+\/doors$/.test(path)) return this.ok(config, { submissionId: this.id, audience: 'staff', requirements: this.reviews.flatMap((r) => r.requirements ?? []), answers: {}, answerRevs: {}, answersVersion: 0 });
+    if (method === 'GET' && /^\/submissions\/[^/]+\/doors$/.test(path)) return this.ok(config, { submissionId: this.id, audience: 'staff', requirements: this.reviews.flatMap((r) => r.requirements ?? []), answers: this.doorAnswers, answerRevs: {}, answersVersion: 0 });
+    if (method === 'GET' && /^\/submissions\/[^/]+\/history$/.test(path)) return this.ok(config, { audience: 'staff', items: this.history });
     if (method === 'GET' && /^\/submissions\/[^/]+$/.test(path)) return this.ok(config, this.staffResponse());
 
     const rv = /^\/submissions\/([^/]+)\/domains\/([^/]+)(?:\/(assignee|sign-off|misroute-flags))?$/.exec(path);
     if (rv) {
       const domain = decodeURIComponent(rv[2] ?? '');
       const r = this.reviews.find((x) => x.domain === domain);
-      if (!r || !(this.me.domains.includes(domain) || this.me.roles.includes('ba'))) this.fail(config, 'FORBIDDEN', 'This review is not yours.');
+      if (!r || !(this.me.domains.includes(domain) || this.me.roles.includes('ba') || this.me.roles.includes('admin'))) this.fail(config, 'FORBIDDEN', 'This review is not yours.');
       const sub = rv[3];
       if (method === 'GET' && sub === undefined) return this.ok(config, this.detail(r));
       const req = (body ?? {}) as { expectedVersion?: number; reason?: string; comment?: string; oid?: string | null };
@@ -278,6 +297,15 @@ export class FakeReviewApi {
     const tr = /^\/submissions\/[^/]+\/transitions$/.exec(path);
     if (method === 'POST' && tr) {
       const req = body as TransitionRequest;
+      if (this.holdTransition) await this.holdTransition;
+      if (this.dropTransitionOnce) {
+        this.dropTransitionOnce = false;
+        throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+      }
+      if (this.failTransitionOnce) {
+        this.failTransitionOnce = false;
+        this.fail(config, 'INTERNAL', 'The server could not do that.');
+      }
       const action = this.staffResponse().actions.find((a) => a.transitionId === req.transitionId);
       if (!action?.allowed) this.fail(config, 'REQUIREMENT_UNMET', 'That step is blocked.', { blockedBy: action?.reasons ?? [] });
       if (this.conflictOnTransition || req.expectedVersion !== this.version) this.fail(config, 'CONFLICT', 'Someone else changed this request.', { currentVersion: this.version, entity: 'submission' });
@@ -285,14 +313,22 @@ export class FakeReviewApi {
         if (!req.governanceBodyId) this.fail(config, 'VALIDATION', 'Pick the governance body.');
         this.stage = 'governance';
         this.answers['gov.body'] = req.governanceBodyId;
+      } else if (req.transitionId === 'reopen') {
+        if (!req.reason?.trim()) this.fail(config, 'VALIDATION', 'Say why you are reopening it.');
+        this.stage = 'assessment';
       } else {
         this.stage = 'decided';
+        this.history.push({ id: `h${this.history.length + 1}`, submissionId: this.id, typeId: 'innovation', at: '2026-12-23T10:00:00.000Z', actor: { oid: this.me.oid, name: this.me.name }, action: 'recordDecision', fromStage: 'governance', toStage: 'decided', visibility: 'all' });
       }
       this.version += 1;
       return this.ok(config, { transitionId: req.transitionId, fromStage: 'x', toStage: this.stage, submission: this.staffResponse() });
     }
     if (method === 'PATCH' && /^\/submissions\/[^/]+\/answers$/.test(path)) {
       const req = body as SaveAnswersRequest;
+      if (this.failSaveOnce) {
+        this.failSaveOnce = false;
+        this.fail(config, 'INTERNAL', 'The server could not save that.');
+      }
       for (const [k, v] of Object.entries(req.answers)) {
         if (v === null) delete this.answers[k];
         else this.answers[k] = v;

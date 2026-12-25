@@ -15,6 +15,7 @@ beforeEach(() => {
   fake.me = { ...fake.me, oid: 'bea-oid', name: 'Bea Lin', roles: ['ba'], domains: [] };
   fake.stage = 'governance';
   fake.answers['gov.body'] = 'eac';
+  for (const d of ['security', 'legal']) Object.assign(fake.of(d), { status: 'signedOff', reviewer: 'Someone Else' });
   usePersonaStore.setState({ personaId: 'bea-lin' });
 });
 afterEach(() => {
