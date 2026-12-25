@@ -112,7 +112,7 @@ function stepDue(item: WorkItem): { label: string; path: RegExp; lands: (page: P
     case 'chooseReviewers':
       return { label: 'Decide where', path: new RegExp(`${base}/workspace$`), lands: (p) => expect(p.getByRole('heading', { name: 'Who should review it?' }).first()).toBeVisible().then(() => expect(p.getByRole('button', { name: /^Security$/ })).toBeVisible()) };
     case 'waitingGovernance':
-      return { label: 'Record the decision', path: new RegExp(`${base}/governance(#.*)?$`), lands: (p) => expect(p.getByRole('heading', { name: 'Record the decision' })).toBeVisible() };
+      return { label: 'Record the decision', path: new RegExp(`${base}/governance(#.*)?$`), lands: (p) => expect(p.getByRole('heading', { name: 'The decision', exact: true })).toBeVisible() };
     default:
       return { label: 'Open the request', path: new RegExp(`${base}/workspace$`), lands: (p) => expect(p.getByRole('heading', { level: 1 }).filter({ hasText: item.title })).toBeVisible() };
   }
@@ -209,22 +209,41 @@ test.describe('work queue: reading it', () => {
       expect(ownText, `${item.reference}: its page says who asked`).toContain(`· ${item.submitterName}`);
       const diffs: string[] = [];
       if (item.domains?.length) {
-        await own.goto(`/submissions/${item.id}/governance`);
-        await own.getByRole('heading', { level: 2, name: 'Where each IT domain stands' }).waitFor();
+        // Governance and decided: the governance page says it ("What the IT domains said": name, badge, "person, date"). Earlier stages: the request's own
+        // page (the coordinator page) says each domain's state in its "IT domains" list ("Signed off January 8"); who signed comes from the review's own read.
+        const governing = item.stage.id === 'governance' || item.stage.id === 'decided';
+        await own.goto(`/submissions/${item.id}/${governing ? 'governance' : 'workspace'}`);
+        if (governing) await own.getByRole('heading', { level: 2, name: 'What the IT domains said' }).waitFor();
+        else await own.getByText('IT domains', { exact: true }).first().waitFor();
+        await own.waitForTimeout(600);
         const lines = (await own.locator('main').innerText()).split('\n').map(squash).filter(Boolean);
+        const peers = governing
+          ? []
+          : (await api<{ peers: { domain: string; reviewer?: string }[] }>(`/api/submissions/${item.id}/domains/${item.domains[0]!.domain}`, 'bea-lin')).peers;
         for (const d of item.domains) {
           const at = lines.indexOf(d.label);
           expect(at, `${item.reference}: ${d.label} is on its page`).toBeGreaterThan(-1);
           const word = lines[at + 1] ?? '';
           if (d.state === 'signedOff') {
-            expect(word, `${item.reference}: ${d.label} on its page`).toBe('Signed off');
-            const [person, ...dateParts] = (lines[at + 2] ?? '').split(', ');
-            const pageDate = dateParts[0] ?? '';
+            let person: string;
+            let pageDate: string;
+            if (governing) {
+              expect(word, `${item.reference}: ${d.label} on its page`).toBe('Signed off');
+              const [who, ...dateParts] = (lines[at + 2] ?? '').split(', ');
+              person = who ?? '';
+              pageDate = dateParts[0] ?? '';
+            } else {
+              const m = /^Signed off ([A-Z][a-z]+ \d+)$/.exec(word);
+              expect(m, `${item.reference}: ${d.label} on its page says "Signed off <date>" (it says "${word}")`).not.toBeNull();
+              pageDate = m![1]!;
+              person = peers.find((x) => x.domain === d.domain)?.reviewer ?? '';
+              expect(person, `${item.reference}: the review names who signed ${d.label}`).not.toBe('');
+            }
             expect(preview, `${item.reference}: ${d.label} with who signed`).toContain(`${d.label} (${person})`);
             const previewDate = signedDatesIn(preview).get(d.label) ?? '';
             if (previewDate !== pageDate) diffs.push(`${d.label}: preview "${previewDate}", its page "${pageDate}"`);
           } else {
-            expect(word, `${item.reference}: ${d.label} on its page is not signed off`).not.toBe('Signed off');
+            expect(word, `${item.reference}: ${d.label} on its page is not signed off`).not.toMatch(/^Signed off/);
             expect(preview, `${item.reference}: ${d.label} is named in the preview`).toContain(d.label);
           }
         }

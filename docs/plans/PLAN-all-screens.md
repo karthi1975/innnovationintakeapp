@@ -28,7 +28,7 @@
 | S9 and T19 browser checks | Done: 125 of 125 in one run on `070b132` |
 | Independent review of wave 1 | PASS on `070b132`, three small things left (`docs/qa/QA-wave1.md`) |
 | Wave 2: S10 to S16 | Live since 2026-12-24 (`1376ef7`, then `9e0eca4` with H2, H10 and the tester guide). Report: `docs/qa/QA-wave2.md` |
-| Wave 3: governance | Not started. Building it needs the Director's yes |
+| Wave 3: S17 to S19 | Built and checked; the Director approved building it and putting it live (2026-12-24). Report: `docs/qa/QA-wave3.md` |
 | All others | Not started |
 
 ## Titles and motion (D-98)
