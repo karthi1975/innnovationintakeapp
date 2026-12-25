@@ -438,6 +438,19 @@ export function useAutosave(opts: AutosaveOptions) {
     [refreshFromServer],
   );
 
+  /**
+   * An answer typed on a page that was rebuilt comes back (`value`, null = cleared). `from` is what it was typed over; `current` what the server holds
+   * now. When they differ a colleague changed it meanwhile: the next save meets the conflict (theirs shown, mine offered) and sends nothing.
+   */
+  const restore = useCallback(
+    (id: QuestionId, value: AnswerValue | null, from: AnswerValue | undefined, current: AnswerValue | undefined) => {
+      known.current[id] = from;
+      if (!sameValue(current, from)) stale.current.set(id, current);
+      change(id, value === null ? undefined : value);
+    },
+    [change],
+  );
+
   const setVersion = useCallback((v: number) => {
     version.current = v;
   }, []);
@@ -464,5 +477,6 @@ export function useAutosave(opts: AutosaveOptions) {
 
   // When the form goes away nothing new is sent: a save already in flight may finish, but no retry, queued batch or follow-up
   // save starts (`alive` is false). Leaving with unsaved words is the leave dialog's decision, and "Leave" means they are given up.
-  return { answers, change, adopt, editCount, isUnsaved, hold, catchUp, setVersion, valueOf, flush, retry, status, unsaved, conflicts, resolveConflict, fieldErrors, problem, version: () => version.current, unsavedAnswers: (): Record<QuestionId, AnswerValue | null> => Object.fromEntries(dirty.current), hasUnsaved: () => dirty.current.size > 0 };
+  return { answers, change, adopt, editCount, isUnsaved, hold, catchUp, setVersion, valueOf, flush, retry, status, unsaved, conflicts, resolveConflict, fieldErrors, problem, version: () => version.current, unsavedAnswers: (): Record<QuestionId, { value: AnswerValue | null; from: AnswerValue | undefined }> => Object.fromEntries([...dirty.current].map(([id, value]) => [id, { value, from: known.current[id] }])),
+    restore, hasUnsaved: () => dirty.current.size > 0 };
 }

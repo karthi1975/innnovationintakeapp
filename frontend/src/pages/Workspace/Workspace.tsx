@@ -75,7 +75,8 @@ function WorkspaceFor({ id }: { id: string }) {
   const [words] = useState(() => new StepWords<OpenStep>());
 
   const reads = judgeReads([{ what: 'this request', query: submission }, { what: 'this request', query: view }, ...(staff ? [{ what: 'the questions', query: definition }] : [])]);
-  if (reads.state === 'gone') return reads.status === 403 ? <NotAvailable /> : <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
+  if (reads.state === 'gone')
+    return reads.status === 403 ? <NotAvailable /> : <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
   if (reads.state === 'failed') return <Failed what={reads.read.what} error={reads.read.query.error} onRetry={() => void reads.read.query.refetch()} />;
   if (reads.state === 'loading') return <Loading id={id} />;
   // A request the person submitted themselves is read through the submitter's own pages.
@@ -87,16 +88,16 @@ function WorkspaceFor({ id }: { id: string }) {
     <UnsavedGuard>
       <ReReadNotice failed={reads.failed} />
       <WorkspaceReadAgain id={id} words={words}>
-      <WorkspaceLoaded
-        key={`${staffData.submission.stage}:${reloads}`}
-        submission={staffData}
-        view={view.data}
-        definition={definition.data}
-        words={words}
-        lastStep={lastStep}
-        onStep={setLastStep}
-        onReload={() => setReloads((n) => n + 1)}
-      />
+        <WorkspaceLoaded
+          key={`${staffData.submission.stage}:${reloads}`}
+          submission={staffData}
+          view={view.data}
+          definition={definition.data}
+          words={words}
+          lastStep={lastStep}
+          onStep={setLastStep}
+          onReload={() => setReloads((n) => n + 1)}
+        />
       </WorkspaceReadAgain>
     </UnsavedGuard>
   );

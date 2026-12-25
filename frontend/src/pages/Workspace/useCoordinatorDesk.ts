@@ -225,7 +225,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     followDismiss((await actions.dismissKeptCheck.mutateAsync(questionId)).version);
   };
   useSaveAfterDoubt(again.doubt, auto, submission.version);
-  useKeptAnswers({ auto, words, activeView: definition.views.find((v) => v.id === viewId), questions: definition.questions });
+  useKeptAnswers({ auto, words, activeView: definition.views.find((v) => v.id === viewId), questions: definition.questions, current: record.answers });
   const reload = (): void => {
     setProblem(null);
     words.markReload();

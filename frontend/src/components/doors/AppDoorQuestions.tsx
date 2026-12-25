@@ -31,6 +31,7 @@ import { AppFormRenderer } from '../renderer/AppFormRenderer.tsx';
 import type { FormConflict, FormDefinition, QuestionMeta } from '../renderer/types.ts';
 import { isAnswerLost, LOST_TEXT, usePanelDoubt } from '../reviewer/answerLost.ts';
 import { PanelProblem } from '../reviewer/LostNotice.tsx';
+import { useHoldDoorAnswers } from './heldAnswers.ts';
 import { AppAiSuggestionCard } from '../submission/AppAiSuggestionCard.tsx';
 import { AppAiTaskStatus, type AppAiTaskState } from '../submission/AppAiTaskStatus.tsx';
 import { whyNot } from './doorWords.ts';
@@ -93,9 +94,8 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   const desk = look === 'desk';
   const [local, setLocal] = useState<Local>({});
   const dirty = useRef(new Set<QuestionId>());
-  /** What the person has typed in each question now (the value a save in flight is compared with when it ends). */
+  /** `typed`: what the person has typed in each question now (a save in flight is compared with it). `failed`: questions whose last save failed, sent again by every later save. */
   const typed = useRef<Record<QuestionId, AnswerValue | undefined>>({});
-  /** Questions whose last save failed: every later save sends them again until none is left. */
   const failed = useRef(new Set<QuestionId>());
   /** The save that is running or last ran: the next one waits for it. */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -109,9 +109,8 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
   /** The question whose "Keep mine" could not read the latest answers: the problem message then offers Try again for it. */
   const [retryMine, setRetryMine] = useState<QuestionId | null>(null);
   const [handled, setHandled] = useState<ReadonlySet<string>>(new Set());
-  // The refs above do not draw: typing and every save that ends say it again, so the page learns that what was typed is saved (or that a save failed).
+  // The refs above do not draw: typing and every save that ends say it again. An unsaved or failed answer is lost by leaving (ADR-S7): it warns.
   const [unsaved, setUnsaved] = useState(false);
-  // An answer typed and not saved yet, or one whose save failed, is lost by leaving (ADR-S7). Saved answers do not warn.
   useUnsaved('answer', unsaved);
 
   // When the server's answers change (a reload), what is saved is shown from the server again; unsaved typing stays.
@@ -184,6 +183,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
     const rev = from[id];
     if (rev !== undefined) revs.current = { ...revs.current, [id]: rev };
   };
+  useHoldDoorAnswers(requirement, dirty, failed, typed, byId);
   /** The value of a question as the person has it now (typed text first), not as it was when the save was asked for. */
   const valueNow = (id: QuestionId): AnswerValue | undefined => (dirty.current.has(id) && id in typed.current ? typed.current[id] : merged[id]);
 

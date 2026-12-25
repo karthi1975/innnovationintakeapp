@@ -21,6 +21,7 @@ import { AppReasons } from '../../reviewer/AppReasons.tsx';
 import { toApiFailure } from '../../../services/submissionService.ts';
 import { isAnswerLost, LOST_TEXT, usePanelDoubt } from '../../reviewer/answerLost.ts';
 import { PanelProblem } from '../../reviewer/LostNotice.tsx';
+import { useHoldWords } from '../../reviewer/useHoldWords.ts';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
 
@@ -107,6 +108,9 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
   const [message, setMessage] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [unsure, setUnsure] = useState<string | null>(null);
+  // A message being sent, or whose send was lost, is not held: when that step is what changed the page, it is not shown as unsent.
+  useHoldWords('followUps:message', () => (sending || message.trim() === '' || message.trim() === unsure ? '' : `Message to the submitter (follow-ups): ${message}`));
   const doubt = usePanelDoubt(problem);
   const busy = act.decide.isPending || act.edit.isPending || act.withdraw.isPending || sending || doubt;
   const approved = data.followUps.filter((f) => f.status === 'approved');
@@ -140,6 +144,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
       await act.reread();
     } catch (error) {
       const f = toApiFailure(error);
+      if (isAnswerLost(error)) setUnsure(message.trim());
       setProblem(isAnswerLost(error) ? LOST_TEXT : `${f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message} Nothing was sent.`);
     } finally {
       setSending(false);

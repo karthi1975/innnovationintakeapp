@@ -18,6 +18,7 @@ import { AppPanel } from '../../reviewer/AppPanel.tsx';
 import { AppReasons } from '../../reviewer/AppReasons.tsx';
 import { usePanelDoubt } from '../../reviewer/answerLost.ts';
 import { PanelProblem } from '../../reviewer/LostNotice.tsx';
+import { useHoldWords } from '../../reviewer/useHoldWords.ts';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
 import { AppInsights, type AppInsightsProps } from './AppInsights.tsx';
@@ -69,6 +70,7 @@ function Loaded({ submissionId, data, requestName, governance, decided, signoff,
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  useHoldWords('summary:edit', () => (editing && !decide.isPending ? `Your summary (committee summary): ${text}` : ''));
   const draft = governance && data.draft && !readInsights(data.draft) ? undefined : data.draft;
   const insights = draft ? readInsights(draft) : undefined;
   const insightProps = { ...(signoff ? { signoff } : {}), ...(labels ? { labels } : {}) };

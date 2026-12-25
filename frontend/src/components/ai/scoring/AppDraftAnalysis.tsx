@@ -23,6 +23,7 @@ import { AppReasons } from '../../reviewer/AppReasons.tsx';
 import { AppEvidenceLink } from '../../evidence/index.ts';
 import { usePanelDoubt } from '../../reviewer/answerLost.ts';
 import { PanelProblem } from '../../reviewer/LostNotice.tsx';
+import { useHoldWords } from '../../reviewer/useHoldWords.ts';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
 import { AppConfirmedScore } from './AppConfirmedScore.tsx';
@@ -82,6 +83,7 @@ function Loaded({ submissionId, domain, data, requestName, desk }: { submissionI
   const [editScore, setEditScore] = useState<number | undefined>(undefined);
   const [editWhy, setEditWhy] = useState<string | undefined>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
+  useHoldWords(`score:${domain}`, () => (editing && !decide.isPending ? `Your score for ${data.domainLabel}: ${editScore ?? ''}\nYour reasons: ${editWhy ?? ''}` : ''));
   const draft = data.draft;
   const rubric = data.rubric;
   const label = data.domainLabel;

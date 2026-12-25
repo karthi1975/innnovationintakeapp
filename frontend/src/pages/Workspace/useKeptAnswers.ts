@@ -8,8 +8,8 @@ import { useEffect, useRef } from 'react';
 import type { StepWords } from '../../components/reviewer/index.ts';
 
 interface Auto {
-  unsavedAnswers: () => Record<string, unknown>;
-  change: (id: string, value: never) => void;
+  unsavedAnswers: () => Record<string, { value: unknown; from: unknown }>;
+  restore: (id: string, value: never, from: never, current: never) => void;
 }
 
 const asText = (v: unknown): string => (typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v));
@@ -19,11 +19,13 @@ export function useKeptAnswers({
   words,
   activeView,
   questions,
+  current,
 }: {
   auto: Auto;
   words: StepWords<never> | StepWords;
   activeView: Definition['views'][number] | undefined;
   questions: readonly Question[];
+  current: Readonly<Record<string, unknown>>;
 }): void {
   const latest = useRef(auto);
   useEffect(() => {
@@ -31,11 +33,14 @@ export function useKeptAnswers({
   });
   useEffect(() => {
     const kept = words.takeAnswers();
-    for (const [qid, value] of Object.entries(kept)) {
-      if (value !== null && activeView?.questionIds.includes(qid)) latest.current.change(qid, value as never);
-      else if (value !== null) words.addToCopy(`${questions.find((q) => q.id === qid)?.label ?? qid}: ${asText(value)}`);
+    for (const [qid, entry] of Object.entries(kept)) {
+      const { value, from } = entry as { value: unknown; from: unknown };
+      if (activeView?.questionIds.includes(qid)) latest.current.restore(qid, value as never, from as never, current[qid] as never);
+      else words.addToCopy(`${questions.find((q) => q.id === qid)?.label ?? qid}: ${value === null ? '(you cleared this answer)' : asText(value)}`);
     }
+    for (const text of words.takeHeld()) words.addToCopy(text);
     return () => {
+      words.setAsideHeld();
       const unsaved = latest.current.unsavedAnswers();
       if (Object.keys(unsaved).length > 0) words.keepAnswers(unsaved);
     };

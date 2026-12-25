@@ -103,6 +103,26 @@ export class StepWords<Place = unknown> {
     this.answers = {};
     return out;
   }
+  private holding = new Map<string, string>();
+  private asideHeld: string[] = [];
+  /**
+   * Words in the box of a panel that has not sent them (a door answer, a follow-up message, an edit), told by the panel as it draws and kept
+   * (an empty text takes them out). Not shown as long as the panel is there.
+   */
+  hold(key: string, text: string): void {
+    if (text.trim() === '') this.holding.delete(key);
+    else this.holding.set(key, text);
+  }
+  /** The page is rebuilt: what the panels still held is put aside, for the new page to show to be copied. */
+  setAsideHeld(): void {
+    this.asideHeld = [...this.holding.values()];
+    this.holding.clear();
+  }
+  takeHeld(): string[] {
+    const out = this.asideHeld;
+    this.asideHeld = [];
+    return out;
+  }
   /** Words that could not come back to a place are shown, once, to be copied. */
   addToCopy(text: string): void {
     this.copy = [this.copy, text].filter((t) => t !== null && t !== '').join('\n\n');
