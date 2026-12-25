@@ -80,12 +80,16 @@ function GovernanceFor({ id }: { id: string }) {
   // The page's doubt: from a write whose answer was lost (any step or panel on it) until the page was read again. No write leaves meanwhile.
   const [doubt, setDoubt] = useState(false);
   const doubtNow = useRef(false);
+  // Lost writes, counted: a read that began before the last one proves nothing about it and never ends the doubt (nor is shared with a later Reload).
+  const losses = useRef(0);
+  const readStartedAt = useRef(-1);
   const [notices, setNotices] = useState(0);
   const addNotice = useCallback(() => {
     setNotices((n) => n + 1);
     return () => setNotices((n) => n - 1);
   }, []);
   const hold = (): void => {
+    losses.current += 1;
     doubtNow.current = true;
     setDoubt(true);
   };
@@ -97,6 +101,7 @@ function GovernanceFor({ id }: { id: string }) {
       installWriteGate({
         inDoubt: () => doubtNow.current,
         lost: () => {
+          losses.current += 1;
           doubtNow.current = true;
           setDoubt(true);
         },
@@ -174,7 +179,9 @@ function GovernanceFor({ id }: { id: string }) {
   const values = start?.values ?? {};
   if (sub.stage === 'governance' && !wasOpen) setWasOpen(true);
   const reload = (): Promise<boolean> => {
-    if (read === 'reading') return Promise.resolve(false); // one read at a time: pressed twice, the first is still going
+    const started = losses.current;
+    if (read === 'reading' && readStartedAt.current === started) return Promise.resolve(false); // one read at a time: pressed twice, the first is still going
+    readStartedAt.current = started;
     setReloads((n) => n + 1);
     setRead('reading');
     setReadAt(null);
@@ -182,11 +189,15 @@ function GovernanceFor({ id }: { id: string }) {
     // The same reading as everywhere: offline, or a read that failed, leaves the doubt (see `readFresh`).
     return readFresh(qc, [WORKSPACE_SUBMISSION_KEY(id)]).then(
       (at) => {
+        if (losses.current !== started) {
+          if (readStartedAt.current === started) setRead('idle');
+          return false;
+        } // began before a later lost write: it does not count, and a newer Reload speaks for itself
         setReadAt(at);
         return true;
       },
       () => {
-        setRead('failed');
+        if (readStartedAt.current === started) setRead(losses.current === started ? 'failed' : 'idle');
         return false;
       },
     );

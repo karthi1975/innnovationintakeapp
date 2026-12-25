@@ -156,7 +156,8 @@ describe('leaving the page while words are shown to be copied', () => {
     await typeDoor(user, 'Admissions only');
     await takeAStep(user);
     await user.click(screen.getAllByRole('link', { name: /Work queue/ })[0]!);
-    expect(await screen.findByText(/Leave and lose your words to copy/)).toBeInTheDocument();
+    expect(await screen.findByText(/Leave and lose your text to copy/)).toBeInTheDocument();
+    expect(screen.getByText('Your text to copy is not saved.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Stay' }));
     expect(boxText()).toContain('Admissions only');
   });

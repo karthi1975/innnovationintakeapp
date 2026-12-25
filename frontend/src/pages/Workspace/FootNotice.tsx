@@ -40,7 +40,7 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
   useLayoutEffect(() => {
     if (d.refusedSeq > 0) box.current?.scrollIntoView?.({ block: 'nearest' });
   }, [d.refusedSeq]);
-  useUnsaved('words to copy', d.orphan !== null); // words shown to be copied are lost by leaving the page, until Done
+  useUnsaved('text to copy', d.orphan !== null); // words shown to be copied are lost by leaving the page, until Done
   const changed = d.problem?.kind === 'changed';
   const failed = d.problem?.kind === 'error' ? d.problem : null;
   const again = useReadAgain();
