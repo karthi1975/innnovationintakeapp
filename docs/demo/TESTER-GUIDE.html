@@ -421,11 +421,7 @@
   <li>Press <b>Switch person</b>, and pick <b>Jamie Doe</b>.</li>
   <li>On Home, open <b>Equipment loan booking page for the simulation lab</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the bold line "Reopened. It is with the intake coordinator again." The old decision is gone.</p>
-<ol start="21">
-  <li>Press <b>History</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> at the end, "Reopen", Ada Park and your reason.</p>
+<p class="see"><b>You should see:</b> the bold line "Reopened. It is with the intake coordinator again.", with your reason. The old decision is gone.</p>
 <h3 class="newpage">Script D: Needs further investigation · Sam Ortiz, Dev Patel, Bea Lin, then Sam Ortiz</h3>
 <p>You write a new request, send it, sign it off for one IT domain (Data), send it to governance and record the decision. Do every step in order. Nobody else can see the request until you <b>send</b> it.</p>
 <h3>D1. Sam Ortiz fills in the request</h3>
@@ -572,9 +568,6 @@
 <figure><img width="500" src="tester-guide/33-answer.png" alt="Jamie Doe's Home. Needs you holds one request with the red button Answer. The others are under On its way"><figcaption>Jamie Doe's Home. One request needs an answer.</figcaption></figure>
 <ol start="7">
   <li>Press <b>Answer</b>. Bea's question is at the top of the page.</li>
-</ol>
-<p class="warn"><b>If an older answer is already filled in,</b> another tester did this part before you. Press <b>Change</b>, delete it, and go on.</p>
-<ol start="8">
   <li>In the box, type <b>Two new project assistants on the survey team.</b></li>
   <li>Press <b>Continue</b>. Then press <b>Send my answers to Bea Lin</b>.</li>
 </ol>
@@ -589,7 +582,7 @@
 </ol>
 <p class="see"><b>You should see:</b> a box with three things: the answer that brought Security in, the reviewer's comment, and "Signed off" with the date.</p>
 <h3 class="newpage">Extra: the connection is lost · Bea Lin</h3>
-<p>This one is optional. Do it straight after Part 6. It shows that nothing you typed is lost, and that nothing is sent twice.</p>
+<p>Optional. Do it straight after Part 6. It shows that your text is kept and nothing is sent by itself.</p>
 <ol>
   <li>Press <b>Switch person</b>, and pick <b>Bea Lin</b>.</li>
   <li>Under <b>Needs you</b>, press the title <b>Two more licences for the survey tool</b>.</li>
@@ -597,19 +590,20 @@
   <li>Turn off Wi-Fi on your computer. If a network cable is plugged in, take it out.</li>
   <li>Press the red button <b>Request more information</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the button is greyed out, with "Sending…" beside it. Your text is still there. Nothing has been sent.</p>
-<figure><img width="567" src="tester-guide/35-offline.png" alt="The message box with the typed question, the greyed out button Request more information, and the word Sending"><figcaption>No connection. The page waits, and keeps your text.</figcaption></figure>
+<p class="see"><b>You should see:</b> at once, "It was not done. You are offline, so nothing was sent." Your text is still there.</p>
+<figure><img width="440" src="tester-guide/35-offline.png" alt="The message box with the typed question and the message It was not done. You are offline, so nothing was sent"><figcaption>No connection. Nothing was sent, and your text is kept.</figcaption></figure>
 <ol start="6">
-  <li>Turn Wi-Fi on again. Do not reload the page. Wait until your computer is connected.</li>
+  <li>Turn Wi-Fi on again, and wait until you are connected. The message stays until you press again.</li>
+  <li>Press <b>Request more information</b> again.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Request more information: done." The page sent it by itself, once.</p>
-<p class="warn"><b>If you see "We could not tell whether it was done.",</b> wait until you are connected. Then press <b>Reload</b> in that message. If the message was not sent, your text is still there: press <b>Request more information</b> again.</p>
-<ol start="7">
+<p class="see"><b>You should see:</b> "Request more information: done."</p>
+<p class="warn"><b>If you see "We could not tell whether it was done.",</b> press <b>Reload</b> in that message when you are connected. If your text is still there, it was not sent: press <b>Request more information</b> again.</p>
+<ol start="8">
   <li>Press <b>Undo "Request more information"…</b> at the bottom right.</li>
   <li>Under "Why are you undoing it?", type <b>Only a test</b>.</li>
   <li>Press <b>Undo Request more information</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Request more information was undone." The request is with the intake coordinator again.</p>
+<p class="see"><b>You should see:</b> "Request more information was undone." The request is with the intake coordinator again. Under <b>Details</b>, the History keeps the earlier question and "Their reply".</p>
 
 <h2>Sending feedback</h2>
 <p>For anything that looks wrong or unclear, please note:</p>
