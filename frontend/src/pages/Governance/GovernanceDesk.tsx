@@ -18,6 +18,7 @@ import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { AppReviewDesk } from '../../components/layout/AppReviewDesk.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { useUnsaved } from '../../components/layout/unsaved/index.ts';
+import { isDefiniteRefusal } from '../../components/reviewer/answerLost.ts';
 import { AppAnswerList } from '../../components/reviewer/index.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
@@ -147,10 +148,7 @@ export function GovernanceDesk({
     .map((q) => byId.get(q))
     .filter((q): q is Question => q !== undefined && !(sub.title !== '' && sub.answers[q.id] === sub.title));
   const reopen = data.actions.find((a) => a.transitionId === 'reopen');
-  const definite = (e: unknown): boolean => {
-    const status = toApiFailure(e).status;
-    return status !== undefined && status >= 400 && status < 500;
-  };
+  const definite = isDefiniteRefusal;
   const failure = (e: unknown): string => {
     const f = toApiFailure(e);
     if (f.code === 'CONFLICT') return 'This request changed since you opened it. Reload to see what is new. What you wrote stays.';

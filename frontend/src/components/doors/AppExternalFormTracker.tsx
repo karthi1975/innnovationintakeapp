@@ -18,6 +18,8 @@ import { action } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppMessageBar, AppRadioGroup } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
+import { isAnswerLost, LOST_TEXT } from '../reviewer/answerLost.ts';
+import { PanelProblem } from '../reviewer/LostNotice.tsx';
 import { formatWhen } from '../submission/format.ts';
 import { AppContacts } from './AppContacts.tsx';
 import { AppSampleSetup } from './AppSampleSetup.tsx';
@@ -187,7 +189,7 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
       }
     } catch (error) {
       if (toApiFailure(error).code === 'CONFLICT') setStale(filledFrom);
-      setProblem(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
+      setProblem(isAnswerLost(error) ? LOST_TEXT : describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
     } finally {
       setBusy(false);
     }
@@ -331,13 +333,7 @@ export function AppExternalFormTracker({ requirement, form, questions, answers, 
             </AppMessageBar>
           </div>
         ) : null}
-        {problem && !inConflict ? (
-          <div role="alert">
-            <AppMessageBar intent="error" title="Not saved.">
-              {problem}
-            </AppMessageBar>
-          </div>
-        ) : null}
+        {problem && !inConflict ? <PanelProblem problem={problem} notDone="Not saved." intent="error" what="saved" onClear={() => setProblem(null)} /> : null}
         <div className={styles.actions}>
           <AppButton variant="primary" disabledFocusable={locked || busy || inConflict} onClick={() => void save()}>
             Save status

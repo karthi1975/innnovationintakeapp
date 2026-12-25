@@ -18,6 +18,8 @@ import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 import { AppIssuedDocumentExport, type IssuedDocumentExportContext } from '../export/AppIssuedDocumentExport.tsx';
+import { isAnswerLost, LOST_TEXT } from '../reviewer/answerLost.ts';
+import { PanelProblem } from '../reviewer/LostNotice.tsx';
 import { formatWhen } from '../submission/format.ts';
 import { AppDocumentView } from './AppDocumentView.tsx';
 import { whyNot } from './doorWords.ts';
@@ -116,7 +118,7 @@ export function AppProducedDocument({
       await onIssue(latestSeq);
       setConfirm(false);
     } catch (error) {
-      setProblem(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
+      setProblem(isAnswerLost(error) ? LOST_TEXT : describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
     } finally {
       setBusy(false);
     }
@@ -193,13 +195,7 @@ export function AppProducedDocument({
               <DialogContent>
                 <p style={{ margin: 0 }}>It adds a new version. Earlier versions are kept.</p>
                 {missing.length > 0 ? <p>{`These sections will say “Not answered yet”: ${missing.map((s) => s.heading).join(', ')}.`}</p> : null}
-                {problem ? (
-                  <div role="alert">
-                    <AppMessageBar intent="error" title="It was not issued.">
-                      {problem}
-                    </AppMessageBar>
-                  </div>
-                ) : null}
+                {problem ? <PanelProblem problem={problem} notDone="It was not issued." intent="error" what="issued" onClear={() => setProblem(null)} /> : null}
               </DialogContent>
               <DialogActions>
                 <AppButton variant="secondary" onClick={() => setConfirm(false)}>

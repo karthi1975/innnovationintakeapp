@@ -19,6 +19,8 @@ import { fieldEntry } from '../../fields/registry.ts';
 import { AppPanel } from '../../reviewer/AppPanel.tsx';
 import { AppReasons } from '../../reviewer/AppReasons.tsx';
 import { toApiFailure } from '../../../services/submissionService.ts';
+import { isAnswerLost, LOST_TEXT } from '../../reviewer/answerLost.ts';
+import { PanelProblem } from '../../reviewer/LostNotice.tsx';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
 
@@ -124,7 +126,8 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
   const optionLabels = (f: { options?: { label: string }[] | undefined }): string[] | undefined => f.options?.map((o) => o.label);
 
   const ids = approved.map((f) => f.id).filter((id) => selected.has(id));
-  const canSend = ids.length > 0 && message.trim() !== '' && !busy;
+  // After a lost answer the message may have gone: it is not sent again before the page has been read again.
+  const canSend = ids.length > 0 && message.trim() !== '' && !busy && problem !== LOST_TEXT;
   const send = async (): Promise<void> => {
     if (!canSend) return;
     setProblem(null);
@@ -136,7 +139,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
       await act.reread();
     } catch (error) {
       const f = toApiFailure(error);
-      setProblem(`${f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message} Nothing was sent.`);
+      setProblem(isAnswerLost(error) ? LOST_TEXT : `${f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message} Nothing was sent.`);
     } finally {
       setSending(false);
     }
@@ -317,13 +320,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
           </div>
         ) : null}
 
-        {problem ? (
-          <div role="alert">
-            <AppMessageBar intent="warning" title="That was not done.">
-              {problem}
-            </AppMessageBar>
-          </div>
-        ) : null}
+        {problem ? <PanelProblem problem={problem} notDone="That was not done." onClear={() => setProblem(null)} /> : null}
       </div>
     </AppPanel>
   );

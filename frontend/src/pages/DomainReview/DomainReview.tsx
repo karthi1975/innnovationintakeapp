@@ -39,13 +39,14 @@ import { judgeReads, ReReadNotice, type Read } from '../../components/reviewer/r
 import { AppSimilarRequests, retrievalApplies } from '../../components/similar/index.ts';
 import { AppPeerSignOffs, AppSignOffField, REVIEW_STATUS, ReviewFailed, whenText } from '../../components/signoff/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
-import { useReview, useReviewActions } from '../../hooks/queries/useDomains.ts';
+import { REVIEW_KEY, useReview, useReviewActions } from '../../hooks/queries/useDomains.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
 import { useListedRequest, useStaffDefinition } from '../../hooks/queries/useQueues.ts';
-import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/useWorkspace.ts';
+import { isStaffResponse, useWorkspaceSubmission, WORKSPACE_SUBMISSION_KEY } from '../../hooks/queries/useWorkspace.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
 import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
+import { ReadAgainProvider } from '../../components/reviewer/ReadAgainProvider.tsx';
 import { KeepSize } from './KeepSize.tsx';
 import { ListedReviewTitle } from './ListedReviewTitle.tsx';
 import { useBackToList } from '../../hooks/useBackToList.ts';
@@ -110,6 +111,8 @@ export function DomainReview() {
 function DomainReviewFor({ id, domain }: { id: string; domain: string }) {
   const review = useReview(id, domain);
   const submission = useWorkspaceSubmission(id);
+  // A Reload after a lost answer must read the review and the request (and not be trapped by any other panel that cannot be read).
+  const readKeys = useMemo(() => [REVIEW_KEY(id, domain), WORKSPACE_SUBMISSION_KEY(id)], [id, domain]);
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
   const definition = useStaffDefinition(staffData?.submission.typeId, staffData?.definitionVersion);
   const back = '/domains';
@@ -121,10 +124,10 @@ function DomainReviewFor({ id, domain }: { id: string; domain: string }) {
   if (!staffData || !definition.data || !review.data) return <NotAvailable />;
   // The same elements on every render, so a failed re-read adds the notice without rebuilding the page (what is typed stays).
   return (
-    <>
+    <ReadAgainProvider keys={readKeys}>
       <ReReadNotice failed={reads.failed} />
       <Loaded id={id} domain={domain} detail={review.data} answers={staffData.submission.answers} definition={definition.data} />
-    </>
+    </ReadAgainProvider>
   );
 }
 

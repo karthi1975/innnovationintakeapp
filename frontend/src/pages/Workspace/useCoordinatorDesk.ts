@@ -15,7 +15,7 @@ import { isAnswered } from '@intake/shared/engine/answers/index';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useUnsaved } from '../../components/layout/unsaved/index.ts';
-import type { StepWords } from '../../components/reviewer/index.ts';
+import { isAnswerLost, type StepWords } from '../../components/reviewer/index.ts';
 import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
@@ -23,7 +23,7 @@ import { NONE, sameStep, stepOffered, type OpenStep } from './openStep.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 
-export type Problem = { kind: 'changed' } | { kind: 'error'; title: string; text: string };
+export type Problem = { kind: 'changed' } | { kind: 'lost' } | { kind: 'error'; title: string; text: string };
 export type { OpenStep };
 
 export interface DeskInput {
@@ -76,6 +76,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const classify = (error: unknown): Problem => {
     const f = toApiFailure(error);
     if (f.code === 'CONFLICT') return { kind: 'changed' };
+    if (isAnswerLost(error)) return { kind: 'lost' }; // it may have been taken: not said to have failed
     return { kind: 'error', title: 'That did not work.', text: f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message };
   };
   const describeError = (error: unknown): string => {

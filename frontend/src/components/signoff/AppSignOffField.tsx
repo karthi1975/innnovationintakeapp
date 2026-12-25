@@ -13,8 +13,10 @@ import { density, textStyle } from '../../theme/density.ts';
 import { text as semanticText } from '../../theme/semantic.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 import { useUnsaved } from '../layout/unsaved/index.ts';
+import { isAnswerLost, useReadAgain } from '../reviewer/answerLost.ts';
 import { AppReasonDialog } from '../reviewer/AppReasonDialog.tsx';
 import { AppReasons } from '../reviewer/AppReasons.tsx';
+import { LostNotice } from '../reviewer/LostNotice.tsx';
 import { whenText } from './signoffWords.ts';
 
 export interface AppSignOffFieldProps {
@@ -67,12 +69,32 @@ const useStyles = makeStyles({
   message: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignSelf: 'stretch' },
 });
 
-export function AppSignOffField({ domainLabel, requestName, status, closed, signedOff, withdrawal, signOff, withdraw, onSignOff, onWithdraw, describeError, addedNote, actorName, blockedWords, compact = false }: AppSignOffFieldProps) {
+export function AppSignOffField({
+  domainLabel,
+  requestName,
+  status,
+  closed,
+  signedOff,
+  withdrawal,
+  signOff,
+  withdraw,
+  onSignOff,
+  onWithdraw,
+  describeError,
+  addedNote,
+  actorName,
+  blockedWords,
+  compact = false,
+}: AppSignOffFieldProps) {
   const styles = useStyles();
   const uid = useId();
   const [comment, setComment] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The answer to the sign-off was lost: it may have been recorded, so it is not sent again before the page has been read again.
+  const [lost, setLost] = useState(false);
+  const [wasLost, setWasLost] = useState(false);
+  const again = useReadAgain();
   const [withdrawing, setWithdrawing] = useState(false);
   // After this person signs, focus moves to the message that says it was signed and how to withdraw (the button they pressed is gone).
   const [justSigned, setJustSigned] = useState(false);
@@ -100,10 +122,11 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
   const grown = !compact || came || comment !== '';
   // One reason is one plain line. The page's own words ("Answer the question above.") follow "First, "; the server's sentence is said as it is.
   const first = reasons.length === 1 ? reasons[0] : undefined;
-  const oneReason = compact && first !== undefined ? (blockedWords !== undefined && blockedWords.length > 0 ? `First, ${first.charAt(0).toLowerCase()}${first.slice(1)}` : first) : undefined;
+  const oneReason =
+    compact && first !== undefined ? (blockedWords !== undefined && blockedWords.length > 0 ? `First, ${first.charAt(0).toLowerCase()}${first.slice(1)}` : first) : undefined;
 
   const submit = async (): Promise<void> => {
-    if (busy) return;
+    if (busy || lost) return;
     setFailure(null);
     setBusy(true);
     try {
@@ -111,7 +134,8 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
       setComment('');
       setJustSigned(true);
     } catch (error) {
-      setFailure(describeError(error));
+      if (isAnswerLost(error)) setLost(true);
+      else setFailure(describeError(error));
     } finally {
       setBusy(false);
     }
@@ -119,7 +143,7 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
 
   const signed = status === 'signedOff';
   // After a failure that the re-read overtook (a colleague signed first, or the answer was lost): the typed comment, when the sign-off did not take it.
-  const notSent = failure !== null && signed && comment.trim() !== '' && (signedOff?.comment ?? '').trim() !== comment.trim() ? comment : '';
+  const notSent = (failure !== null || wasLost) && signed && comment.trim() !== '' && (signedOff?.comment ?? '').trim() !== comment.trim() ? comment : '';
   const outOfDate = status === 'stale' || status === 'needsReReview';
   useEffect(() => {
     if (!justSigned || !signed) return;
@@ -140,17 +164,26 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
 
       {outOfDate ? (
         <AppMessageBar intent="warning" title={`${domainLabel}'s sign-off needs another look.`}>
-          {status === 'stale' ? 'The answers changed after it was given. Look at them again, then sign off again.' : 'This request needs another look. Review it again, then sign off again.'}
+          {status === 'stale'
+            ? 'The answers changed after it was given. Look at them again, then sign off again.'
+            : 'This request needs another look. Review it again, then sign off again.'}
         </AppMessageBar>
       ) : null}
 
-      {withdrawal && !signed ? <p className={styles.small}>{`Withdrawn by ${withdrawal.by}${whenText(withdrawal.at) ? ` on ${whenText(withdrawal.at)}` : ''}: ${withdrawal.reason}`}</p> : null}
+      {withdrawal && !signed ? (
+        <p className={styles.small}>{`Withdrawn by ${withdrawal.by}${whenText(withdrawal.at) ? ` on ${whenText(withdrawal.at)}` : ''}: ${withdrawal.reason}`}</p>
+      ) : null}
 
       {closed ? <p className={styles.line}>This review is closed. Nothing more can be done here.</p> : null}
 
       {!closed && signed ? (
         <>
-          <AppButton variant="secondary" disabledFocusable={!withdraw.allowed} aria-describedby={!withdraw.allowed ? `${uid}-withdraw` : undefined} onClick={withdraw.allowed ? () => setWithdrawing(true) : undefined}>
+          <AppButton
+            variant="secondary"
+            disabledFocusable={!withdraw.allowed}
+            aria-describedby={!withdraw.allowed ? `${uid}-withdraw` : undefined}
+            onClick={withdraw.allowed ? () => setWithdrawing(true) : undefined}
+          >
             Withdraw sign-off…
           </AppButton>
           {withdraw.allowed ? null : <AppReasons id={`${uid}-withdraw`} reasons={withdraw.reasons} />}
@@ -170,7 +203,13 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
             />
           </Field>
           <div className={mergeClasses(styles.row, compact && styles.rowCompact)}>
-            <AppButton className={styles.button} variant="primary" disabledFocusable={!signOff.allowed || busy} aria-describedby={`${uid}-record`} onClick={signOff.allowed ? () => void submit() : undefined}>
+            <AppButton
+              className={styles.button}
+              variant="primary"
+              disabledFocusable={!signOff.allowed || busy || lost}
+              aria-describedby={`${uid}-record`}
+              onClick={signOff.allowed ? () => void submit() : undefined}
+            >
               {`Sign off for ${domainLabel}`}
             </AppButton>
             <div className={styles.record}>
@@ -198,7 +237,7 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
       ) : null}
 
       {/* The re-read overtook the failure: it is signed off now, so there is nothing to try again. What was typed and not used stays to copy. */}
-      {failure && signed && notSent !== '' ? (
+      {(failure || wasLost) && signed && notSent !== '' ? (
         <div className={styles.message}>
           <p className={styles.line} role="status">
             Your comment was not sent.
@@ -206,6 +245,22 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
           <Field label="Your comment, not sent. You can copy it." className={styles.box}>
             <Textarea value={notSent} readOnly rows={3} resize="vertical" />
           </Field>
+        </div>
+      ) : null}
+
+      {lost && !signed ? (
+        <div className={styles.box}>
+          <LostNotice
+            what="signed off"
+            state={again.state}
+            onReload={() =>
+              void again.run().then((ok) => {
+                if (!ok) return;
+                setLost(false);
+                setWasLost(true);
+              })
+            }
+          />
         </div>
       ) : null}
 
@@ -220,7 +275,11 @@ export function AppSignOffField({ domainLabel, requestName, status, closed, sign
       {withdrawing ? (
         <AppReasonDialog
           title={`Withdraw your sign-off: ${requestName}`}
-          intro={<p className={styles.line}>{`${domainLabel} will be waiting for review again, and the request cannot go to governance until it is signed. The submitter can read your reason.`}</p>}
+          intro={
+            <p
+              className={styles.line}
+            >{`${domainLabel} will be waiting for review again, and the request cannot go to governance until it is signed. The submitter can read your reason.`}</p>
+          }
           reasonLabel="Why are you withdrawing it?"
           confirmLabel={`Withdraw sign-off on ${requestName}`}
           variant="danger"

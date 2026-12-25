@@ -27,6 +27,8 @@
  */
 import { Field, Textarea, makeStyles } from '@fluentui/react-components';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { isAnswerLost, useReadAgain } from './answerLost.ts';
+import { LostNotice } from './LostNotice.tsx';
 import { useStepWords, useWordsOf } from './stepWords.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
@@ -105,7 +107,8 @@ export function AppReasonStep({
   const setReason = (text: string): void => (keyed ? store.set(keepKey, text) : setLocal(text));
   const sending = useRef(false);
   const goRef = useRef<HTMLButtonElement>(null);
-  const [failure, setFailure] = useState<{ text: string; error: unknown } | null>(null);
+  const [failure, setFailure] = useState<{ text: string; error: unknown; lost: boolean } | null>(null);
+  const again = useReadAgain();
   const [busy, setBusy] = useState(false);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -117,7 +120,9 @@ export function AppReasonStep({
   }
 
   const typed = reason.trim() !== '';
-  const ready = (typed || reasonOptional) && !blockedText;
+  // A lost answer: it may have been done, so it is not sent a second time before the page has been read again.
+  const lost = failure?.lost === true;
+  const ready = (typed || reasonOptional) && !blockedText && !lost;
   useUnsaved(unsavedName, open && typed);
   // The page asks its store whether a step is open with words in it.
   useLayoutEffect(() => {
@@ -158,7 +163,9 @@ export function AppReasonStep({
       await onConfirm(reason.trim());
       setReason('');
     } catch (error) {
-      setFailure({ text: describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.', error });
+      const text = describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.';
+      // Text kept empty by the page means it says it elsewhere (the governance page): then nothing is said here.
+      setFailure({ text, error, lost: text !== '' && isAnswerLost(error) });
     } finally {
       sending.current = false;
       setBusy(false);
@@ -170,7 +177,7 @@ export function AppReasonStep({
       if (!busy) leave(); // a send on its way is not stopped by Escape: its words are kept for a failure
     }
   };
-  const why = busy ? 'Sending\u2026' : (blockedText ?? (ready ? null : (unavailableText ?? `Write a ${unsavedName} first.`)));
+  const why = busy ? 'Sending\u2026' : lost ? 'Reload first.' : (blockedText ?? (ready ? null : (unavailableText ?? `Write a ${unsavedName} first.`)));
 
   return (
     <AppFold open={open}>
@@ -197,7 +204,9 @@ export function AppReasonStep({
             {typeof sentence === 'function' ? sentence(reason.trim()) : sentence}
           </p>
         </div>
-        {failure && failure.text !== '' ? (
+        {lost ? (
+          <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setFailure(null))} />
+        ) : failure && failure.text !== '' ? (
           <div role="alert">
             <AppMessageBar intent="error" title="It was not done.">
               {failure.text} {afterFailure?.(failure.error)}
@@ -205,7 +214,12 @@ export function AppReasonStep({
           </div>
         ) : null}
         <div className={styles.row}>
-          <AppButton variant={variant} disabledFocusable={!ready || busy} aria-describedby={why ? `${uid}-sentence ${uid}-why` : `${uid}-sentence`} onClick={ready ? () => void submit() : undefined}>
+          <AppButton
+            variant={variant}
+            disabledFocusable={!ready || busy}
+            aria-describedby={why ? `${uid}-sentence ${uid}-why` : `${uid}-sentence`}
+            onClick={ready ? () => void submit() : undefined}
+          >
             {button}
           </AppButton>
           {busy ? null : (

@@ -7,7 +7,9 @@ import { Textarea, makeStyles } from '@fluentui/react-components';
 import type { WorkspaceView } from '@intake/shared/api/workspace';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
+import { useReadAgain } from '../../components/reviewer/answerLost.ts';
 import { useStepWords } from '../../components/reviewer/index.ts';
+import { LostNotice } from '../../components/reviewer/LostNotice.tsx';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import { HeldWords, useHeldKeys } from './HeldWords.tsx';
@@ -39,8 +41,10 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
   }, [d.refusedSeq]);
   const changed = d.problem?.kind === 'changed';
   const failed = d.problem?.kind === 'error' ? d.problem : null;
+  const lost = d.problem?.kind === 'lost';
+  const again = useReadAgain();
   const refusal = d.refused && (inOpen || held);
-  if (!refusal && !changed && !failed && d.orphan === null && !held) return null;
+  if (!refusal && !changed && !failed && !lost && d.orphan === null && !held) return null;
   return (
     <div ref={box} className={styles.box} data-foot-notice="">
       <HeldWords d={d} view={view} step={step} />
@@ -59,6 +63,7 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
           </AppMessageBar>
         </div>
       ) : null}
+      {lost ? <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && d.setProblem(null))} /> : null}
       {failed ? (
         <div role="alert">
           <AppMessageBar intent="error" title={failed.title}>

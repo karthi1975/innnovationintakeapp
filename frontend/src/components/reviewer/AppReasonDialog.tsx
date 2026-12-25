@@ -8,6 +8,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 import { useUnsaved } from '../layout/unsaved/index.ts';
+import { isAnswerLost, useReadAgain } from './answerLost.ts';
+import { LostNotice } from './LostNotice.tsx';
 
 export interface AppReasonDialogProps {
   title: string;
@@ -37,18 +39,34 @@ const useStyles = makeStyles({
   intro: { margin: 0 },
 });
 
-export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText = 'A reason is required.', beforeReason, validate, confirmLabel, variant = 'primary', reasonOptional, onCancel, onConfirm, describeError }: AppReasonDialogProps) {
+export function AppReasonDialog({
+  title,
+  intro,
+  reasonLabel,
+  reasonRequiredText = 'A reason is required.',
+  beforeReason,
+  validate,
+  confirmLabel,
+  variant = 'primary',
+  reasonOptional,
+  onCancel,
+  onConfirm,
+  describeError,
+}: AppReasonDialogProps) {
   const styles = useStyles();
   const uid = useId();
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A lost answer: it may have been done, so it is not sent again before the page has been read again.
+  const [lost, setLost] = useState(false);
+  const again = useReadAgain();
   // A reason typed and not sent is lost by leaving (ADR-S7).
   useUnsaved('reason', reason.trim() !== '');
 
   const submit = async (): Promise<void> => {
-    if (busy) return;
+    if (busy || lost) return;
     const blocked = validate?.() ?? null;
     if (blocked) {
       setProblem(blocked);
@@ -64,14 +82,22 @@ export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText 
     try {
       await onConfirm(reason.trim());
     } catch (error) {
-      setFailure(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
+      const text = describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.';
+      if (text !== '' && isAnswerLost(error)) setLost(true);
+      else setFailure(text);
       setBusy(false);
     }
   };
 
   return (
     // Escape cancels like the Cancel button (keyboard users always have a way out); a click outside never does (alert).
-    <AppDialog open modalType="alert" onOpenChange={(_, data) => { if (!data.open && !busy) onCancel(); }}>
+    <AppDialog
+      open
+      modalType="alert"
+      onOpenChange={(_, data) => {
+        if (!data.open && !busy) onCancel();
+      }}
+    >
       <DialogSurface aria-describedby={intro ? `${uid}-intro` : undefined}>
         <DialogBody>
           <DialogTitle>{title}</DialogTitle>
@@ -85,7 +111,9 @@ export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText 
             <Field label={reasonLabel} required={!reasonOptional} validationState={problem ? 'error' : 'none'} {...(problem ? { validationMessage: problem } : {})}>
               <Textarea value={reason} rows={3} resize="vertical" onChange={(_, d) => setReason(d.value)} />
             </Field>
-            {failure ? (
+            {lost ? (
+              <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} />
+            ) : failure ? (
               <div role="alert">
                 <AppMessageBar intent="error" title="It was not done.">
                   {failure}
@@ -97,7 +125,7 @@ export function AppReasonDialog({ title, intro, reasonLabel, reasonRequiredText 
             <AppButton variant="secondary" onClick={onCancel}>
               Cancel
             </AppButton>
-            <AppButton variant={variant} disabledFocusable={busy} onClick={() => void submit()}>
+            <AppButton variant={variant} disabledFocusable={busy || lost} onClick={() => void submit()}>
               {confirmLabel}
             </AppButton>
           </DialogActions>

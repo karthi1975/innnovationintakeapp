@@ -15,7 +15,9 @@ import { text } from '../../theme/semantic.ts';
 import { AppButton, AppInlineButton, AppMessageBar } from '../common/index.ts';
 import { dayWords } from '../common/dates.ts';
 import { ReasonWords, useOpenerFocus, useReasonPress, type DomainReasonRef, type ReasonPress } from '../domainFacts/index.ts';
+import { isAnswerLost, useReadAgain } from '../reviewer/answerLost.ts';
 import { AppReasonStep } from '../reviewer/AppReasonStep.tsx';
+import { LostNotice } from '../reviewer/LostNotice.tsx';
 import { addSentence } from './AppAddDomains.tsx';
 import { withEffect, type RoutingWhatIf } from './routingEffect.ts';
 import { NO_STEP, type RoutingStep } from './AppDomainRoutes.tsx';
@@ -63,6 +65,9 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
   const press = useReasonPress(props);
   const opener = useOpenerFocus(step.kind === 'settle' || step.kind === 'flag');
   const [failure, setFailure] = useState<string | null>(null);
+  // The answer to "Keep" was lost: it may have been done, so it is not pressed again before the page has been read again.
+  const [lost, setLost] = useState(false);
+  const again = useReadAgain();
   // An add went through but its check could not be closed: "Keep" then must not say the IT domains did not change.
   const addedFor = useRef<string | null>(null);
   const check = checks[0];
@@ -80,12 +85,14 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
     const chosen = step.kind === 'settle' ? offered.filter((d) => step.domains.includes(d.id)) : [];
     const names = chosen.map((d) => d.label);
     const keep = async (): Promise<void> => {
+      if (lost) return;
       setFailure(null);
       try {
         await onDismiss(check.questionId);
         onDone?.(addedFor.current === check.questionId ? `Kept ${check.answerLabel}. The check is closed.` : `Kept ${check.answerLabel}. The IT domains did not change.`);
       } catch (error) {
-        setFailure(describeError(error));
+        if (isAnswerLost(error)) setLost(true);
+        else setFailure(describeError(error));
       }
     };
     return (
@@ -122,10 +129,11 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
                 }}
               >{`Add ${d.label}\u2026`}</AppButton>
             ))}
-            <AppButton data-opener="keep" variant="ghost" onClick={() => void keep()}>{`Keep ${check.answerLabel}`}</AppButton>
+            <AppButton data-opener="keep" variant="ghost" disabledFocusable={lost} onClick={() => void keep()}>{`Keep ${check.answerLabel}`}</AppButton>
             <span className={styles.muted}>{`${requesterName ?? 'The requester'} kept ${check.answerLabel} when sending.`}</span>
           </div>
         )}
+        {lost ? <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} /> : null}
         {failure === null ? null : (
           <div role="alert">
             <AppMessageBar intent="error" title="It was not done.">
@@ -196,7 +204,10 @@ export function AppSettleFirst(props: AppSettleFirstProps) {
         sentence={
           open === 'keep'
             ? `${f.domainLabel} stays and has to sign off. ${f.by.name} can read your reason.`
-            : withEffect(`Takes ${f.domainLabel} off this request. ${requesterName ?? 'The requester'} can read your reason. ${f.by.name} cannot.`, whatIf?.({ remove: [f.domain] }))
+            : withEffect(
+                `Takes ${f.domainLabel} off this request. ${requesterName ?? 'The requester'} can read your reason. ${f.by.name} cannot.`,
+                whatIf?.({ remove: [f.domain] }),
+              )
         }
         button={`${open === 'keep' ? 'Keep' : 'Remove'} ${f.domainLabel}`}
         describeError={describeError}

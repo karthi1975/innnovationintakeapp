@@ -65,7 +65,9 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
         {flags.map((f) => (
           <li key={f.id} className={styles.row}>
             <span>
-              <AppBadge variant={f.status === 'open' ? 'warning' : 'neutral'}>{f.status === 'open' ? `Open: waiting for the ${analyst}` : f.resolution?.kind === 'remove' ? 'Resolved: domain removed' : 'Resolved: domain kept'}</AppBadge>
+              <AppBadge variant={f.status === 'open' ? 'warning' : 'neutral'}>
+                {f.status === 'open' ? `Open: waiting for the ${analyst}` : f.resolution?.kind === 'remove' ? 'Resolved: domain removed' : 'Resolved: domain kept'}
+              </AppBadge>
             </span>
             <p className={styles.text}>{`You wrote: “${f.reason}”`}</p>
             <p className={styles.small}>{`Raised by ${f.by.name}${whenText(f.at) ? ` on ${whenText(f.at)}` : ''}.`}</p>
@@ -74,11 +76,15 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
         ))}
       </ul>
     ) : null;
+  // Taken after all (a lost answer, read again): the flag is open now and nothing more can be sent, so the box closes.
+  if (open && !action.allowed) setOpen(false);
   const dialog = open ? (
     <AppReasonDialog
       title={`Flag as misrouted: ${requestName}`}
       intro={
-        <p className={styles.text}>{`This sends a message to the ${handler}. ${domainLabel} stays on the request until the ${analyst} decides, and governance waits for that answer. ${compact ? 'You can still sign off. ' : ''}The submitter does not see your flag until it is answered.`}</p>
+        <p
+          className={styles.text}
+        >{`This sends a message to the ${handler}. ${domainLabel} stays on the request until the ${analyst} decides, and governance waits for that answer. ${compact ? 'You can still sign off. ' : ''}The submitter does not see your flag until it is answered.`}</p>
       }
       reasonLabel="Why does this not belong with your IT domain?"
       confirmLabel={`Send flag on ${requestName}`}
@@ -92,7 +98,13 @@ export function AppFlagMisrouted({ domainLabel, requestName, flags, action, onFl
     />
   ) : null;
   const button = (
-    <AppButton className={compact ? styles.pullNarrow : undefined} variant={compact ? 'ghost' : 'secondary'} disabledFocusable={!action.allowed} aria-describedby={!action.allowed ? `${uid}-why` : undefined} onClick={action.allowed ? () => setOpen(true) : undefined}>
+    <AppButton
+      className={compact ? styles.pullNarrow : undefined}
+      variant={compact ? 'ghost' : 'secondary'}
+      disabledFocusable={!action.allowed}
+      aria-describedby={!action.allowed ? `${uid}-why` : undefined}
+      onClick={action.allowed ? () => setOpen(true) : undefined}
+    >
       {`Not for ${domainLabel}? Flag as misrouted…`}
     </AppButton>
   );

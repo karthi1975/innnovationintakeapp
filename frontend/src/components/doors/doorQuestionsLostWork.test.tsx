@@ -85,13 +85,13 @@ describe('AppDoorQuestions: no lost work (W5, W6, W13)', () => {
     mount(onSave);
     await user.type(await screen.findByRole('textbox', { name: /Which tables are needed/ }), 'important text');
     await user.click(B());
-    expect(await screen.findByText(/Your answer was not saved/)).toBeInTheDocument();
+    expect(await screen.findByText('We could not tell whether it was saved.')).toBeInTheDocument();
     // Another answer saves: the failed one is not forgotten, and the error stays until it is saved.
     await user.type(B(), 'A year');
     await user.click(A());
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
     expect(onSave).toHaveBeenLastCalledWith({ answers: { 'dq.b': 'A year', 'dq.a': 'important text' }, baseRevs: { 'dq.b': 0, 'dq.a': 0 } });
-    await waitFor(() => expect(screen.queryByText(/Your answer was not saved/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText('We could not tell whether it was saved.')).toBeNull());
   });
 });
 

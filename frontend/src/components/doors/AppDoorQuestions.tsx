@@ -29,6 +29,8 @@ import { formatAnswer } from '../fields/registry.ts';
 import { PHI_CAPTION } from '../fields/PhiCaption.tsx';
 import { AppFormRenderer } from '../renderer/AppFormRenderer.tsx';
 import type { FormConflict, FormDefinition, QuestionMeta } from '../renderer/types.ts';
+import { isAnswerLost, isLostText, LOST_TEXT } from '../reviewer/answerLost.ts';
+import { PanelProblem } from '../reviewer/LostNotice.tsx';
 import { AppAiSuggestionCard } from '../submission/AppAiSuggestionCard.tsx';
 import { AppAiTaskStatus, type AppAiTaskState } from '../submission/AppAiTaskStatus.tsx';
 import { whyNot } from './doorWords.ts';
@@ -228,7 +230,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         }));
       } else {
         for (const id of send) failed.current.add(id);
-        setProblem(`Your answer was not saved. ${f.message}`);
+        setProblem(isAnswerLost(error) ? `We could not tell whether your answer was saved. ${LOST_TEXT}` : `Your answer was not saved. ${f.message}`);
       }
       return false;
     }
@@ -285,7 +287,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
       }
     } catch (error) {
       const f = toApiFailure(error);
-      setProblem(f.code === 'WOULD_OVERWRITE' ? 'That question already has an answer, so the suggestion was not used.' : `That did not work. ${f.message}`);
+      setProblem(f.code === 'WOULD_OVERWRITE' ? 'That question already has an answer, so the suggestion was not used.' : isAnswerLost(error) ? `We could not tell whether it was done. ${LOST_TEXT}` : `That did not work. ${f.message}`);
     }
   };
 
@@ -357,7 +359,7 @@ export function AppDoorQuestions({ requirement, definition, viewId, answers, ans
         </div>
       ) : null}
       {ai && !(desk && aiState) ? <AppAiTaskStatus task={ai.task} onTryAgain={ai.onRequest} /> : null}
-      {problem ? (
+      {problem && isLostText(problem) ? <PanelProblem problem={problem} notDone="Not saved." intent="error" what="saved" onClear={() => setProblem(null)} /> : problem ? (
         <div role="alert">
           <AppMessageBar intent="error" title="Not saved.">
             {problem}

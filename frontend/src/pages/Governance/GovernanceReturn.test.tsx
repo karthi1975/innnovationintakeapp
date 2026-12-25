@@ -1,4 +1,5 @@
 /** Ways out of a stuck page: Reload beside a lost reopen (box open or closed), Reload in the blocked notice, and nothing stale on a return to governance. */
+import { onlineManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -177,5 +178,27 @@ describe('what an unconfirmed step says', () => {
     } finally {
       undo();
     }
+  });
+});
+
+describe('Reload after a lost answer, offline', () => {
+  it('reads nothing, so it says the request could not be read yet and the button stays blocked; back online it settles', async () => {
+    const user = userEvent.setup();
+    inGovernance();
+    fake().lostAnswerAfterApplying = true;
+    await openGovernance();
+    await user.click(await screen.findByRole('radio', { name: 'Declined' }));
+    await user.click(record());
+    const note = (await screen.findByText(/We could not confirm that the decision was recorded\./)).closest<HTMLElement>('[role=alert]')!;
+    onlineManager.setOnline(false);
+    try {
+      await user.click(within(note).getByRole('button', { name: 'Reload' }));
+      expect(await screen.findByText(/The request could not be read yet\./)).toBeInTheDocument();
+      expect(record()).toHaveAttribute('aria-disabled', 'true');
+    } finally {
+      onlineManager.setOnline(true);
+    }
+    await user.click(screen.getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByText('The decision was recorded.')).toBeInTheDocument();
   });
 });

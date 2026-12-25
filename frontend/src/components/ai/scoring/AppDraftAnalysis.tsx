@@ -21,6 +21,7 @@ import { AppBadge, AppButton, AppMessageBar } from '../../common/index.ts';
 import { AppPanel } from '../../reviewer/AppPanel.tsx';
 import { AppReasons } from '../../reviewer/AppReasons.tsx';
 import { AppEvidenceLink } from '../../evidence/index.ts';
+import { PanelProblem } from '../../reviewer/LostNotice.tsx';
 import { AppDraftJobStatus } from '../AppDraftJobStatus.tsx';
 import { boxQuestion } from '../syntheticQuestion.ts';
 import { AppConfirmedScore } from './AppConfirmedScore.tsx';
@@ -236,13 +237,7 @@ function Loaded({ submissionId, domain, data, requestName, desk }: { submissionI
           </div>
         ) : null}
 
-        {problem ? (
-          <div role="alert">
-            <AppMessageBar intent="warning" title="That was not done.">
-              {problem}
-            </AppMessageBar>
-          </div>
-        ) : null}
+        {problem ? <PanelProblem problem={problem} notDone="That was not done." onClear={() => setProblem(null)} /> : null}
 
         {!draft ? (
           <div className={styles.actions}>

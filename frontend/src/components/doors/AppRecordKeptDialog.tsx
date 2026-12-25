@@ -8,6 +8,8 @@ import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, F
 import { useId, useState } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
+import { isAnswerLost, useReadAgain } from '../reviewer/answerLost.ts';
+import { LostNotice } from '../reviewer/LostNotice.tsx';
 
 /** The longest place the server takes (`RecordElsewhereRequest.location`). */
 export const MAX_LOCATION = 200;
@@ -35,9 +37,12 @@ export function AppRecordKeptDialog({ requirementLabel, requestName, onCancel, o
   const [problems, setProblems] = useState<{ location?: string; reason?: string }>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The answer was lost: it may have been recorded, so it is not sent again before the page has been read again.
+  const [lost, setLost] = useState(false);
+  const again = useReadAgain();
 
   const submit = async (): Promise<void> => {
-    if (busy) return;
+    if (busy || lost) return;
     const found: { location?: string; reason?: string } = {};
     if (location.trim() === '') found.location = 'Say where the document is kept.';
     else if (location.trim().length > MAX_LOCATION) found.location = `Use at most ${MAX_LOCATION} characters.`;
@@ -49,7 +54,8 @@ export function AppRecordKeptDialog({ requirementLabel, requestName, onCancel, o
     try {
       await onConfirm(location.trim(), reason.trim());
     } catch (error) {
-      setFailure(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
+      if (isAnswerLost(error)) setLost(true);
+      else setFailure(describeError ? describeError(error) : error instanceof Error ? error.message : 'That did not work. Nothing was changed.');
       setBusy(false);
     }
   };
@@ -63,13 +69,26 @@ export function AppRecordKeptDialog({ requirementLabel, requestName, onCancel, o
             <p id={`${uid}-intro`} className={styles.line}>
               Files cannot be added here yet. Say where the document is kept instead. This is kept in the history.
             </p>
-            <Field label="Where is it kept?" hint={`At most ${MAX_LOCATION} characters. A link is not required.`} required validationState={problems.location ? 'error' : 'none'} {...(problems.location ? { validationMessage: problems.location } : {})}>
+            <Field
+              label="Where is it kept?"
+              hint={`At most ${MAX_LOCATION} characters. A link is not required.`}
+              required
+              validationState={problems.location ? 'error' : 'none'}
+              {...(problems.location ? { validationMessage: problems.location } : {})}
+            >
               <Input value={location} onChange={(_, d) => setLocation(d.value)} />
             </Field>
-            <Field label="Why is it kept outside the app?" required validationState={problems.reason ? 'error' : 'none'} {...(problems.reason ? { validationMessage: problems.reason } : {})}>
+            <Field
+              label="Why is it kept outside the app?"
+              required
+              validationState={problems.reason ? 'error' : 'none'}
+              {...(problems.reason ? { validationMessage: problems.reason } : {})}
+            >
               <Textarea value={reason} rows={3} resize="vertical" onChange={(_, d) => setReason(d.value)} />
             </Field>
-            {failure ? (
+            {lost ? (
+              <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} />
+            ) : failure ? (
               <div role="alert">
                 <AppMessageBar intent="error" title="It was not recorded.">
                   {failure}
@@ -81,7 +100,7 @@ export function AppRecordKeptDialog({ requirementLabel, requestName, onCancel, o
             <AppButton variant="secondary" onClick={onCancel}>
               Cancel
             </AppButton>
-            <AppButton variant="primary" disabledFocusable={busy} onClick={() => void submit()}>
+            <AppButton variant="primary" disabledFocusable={busy || lost} onClick={() => void submit()}>
               {`Record where ${requirementLabel} is kept for ${requestName}`}
             </AppButton>
           </DialogActions>

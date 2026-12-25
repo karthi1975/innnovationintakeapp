@@ -12,6 +12,7 @@ import { sameValue } from '@intake/shared/engine/answers/index';
 import { useRef, useState } from 'react';
 import { answersToSend, governanceViewId, missingQuestions, missingSentence, shownQuestions, viewQuestions } from '../../components/governance/index.ts';
 import { decisionSentence } from '../../components/governance/restate.ts';
+import { isDefiniteRefusal } from '../../components/reviewer/answerLost.ts';
 import { joinNames } from '../../components/signoff/index.ts';
 import { useGovernanceActions } from '../../hooks/queries/useDomains.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -37,12 +38,6 @@ export interface DecisionDeskInput {
   /** Read the request and the sign-offs again without starting the page over. */
   onRefresh: () => void;
 }
-
-/** A refusal our server gave (a 4xx): the step was definitely not taken. Anything else (no answer, a 5xx) may have been. */
-const isDefiniteRefusal = (error: unknown): boolean => {
-  const status = toApiFailure(error).status;
-  return status !== undefined && status >= 400 && status < 500;
-};
 
 export function useDecisionDesk({ id, data, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh }: DecisionDeskInput) {
   const act = useGovernanceActions(id);

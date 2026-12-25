@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { PlatformAuthGate } from '@platform';
 import { KeepFocusToolsAlive } from '../components/common/AppDialog.tsx';
 import { MotionStyles } from '../components/motion/index.ts';
+import { ReadAgainProvider } from '../components/reviewer/ReadAgainProvider.tsx';
 import { brand } from '../theme/colors.ts';
 import { utahHealthTheme } from '../theme/utahHealthTheme.ts';
 
@@ -24,7 +25,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <FluentProvider theme={utahHealthTheme}>
         <KeepFocusToolsAlive />
         <MotionStyles />
-        <PlatformAuthGate>{children}</PlatformAuthGate>
+        <PlatformAuthGate>
+          <ReadAgainProvider>{children}</ReadAgainProvider>
+        </PlatformAuthGate>
       </FluentProvider>
     </QueryClientProvider>
   );

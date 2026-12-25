@@ -3,6 +3,7 @@
  * asked for with the generic job route, read on its own route and decided by a named person (AI-3). Nothing here
  * decides for anyone: a draft is a suggestion until a person accepts, edits or rejects it.
  */
+import { isAnswerLost, LOST_TEXT } from '../components/reviewer/answerLost.ts';
 import { AI_ERROR_MESSAGES } from '@intake/shared/api/ai';
 import type { CommitteeSummaryResponse, DecideScoreRequest, DecideSummaryRequest, DomainScoreResponse, RequestAiJobRequest, RequestAiJobResponse } from '@intake/shared/api/ai';
 import type { DecideFollowUpRequest, EditFollowUpRequest, FollowUpsResponse, WithdrawFollowUpRequest } from '@intake/shared/api/followUps';
@@ -38,11 +39,13 @@ export function staffAiFailure(error: unknown): string {
 }
 
 /** A write that lost to someone else (409) or was refused, in words. */
-export function staffDecisionProblem(error: unknown): { changed: boolean; text: string } {
+export function staffDecisionProblem(error: unknown): { changed: boolean; lost: boolean; text: string } {
   const f = toApiFailure(error);
-  if (f.code === 'CONFLICT') return { changed: true, text: 'This changed since you opened it. It was read again; look at it and try again. Nothing was lost.' };
+  // No answer, or a server fault: it may have been done, so "nothing was changed" is not said.
+  if (isAnswerLost(error)) return { changed: false, lost: true, text: LOST_TEXT };
+  if (f.code === 'CONFLICT') return { changed: true, lost: false, text: 'This changed since you opened it. It was read again; look at it and try again. Nothing was lost.' };
   const fields = f.error?.fieldErrors ? Object.values(f.error.fieldErrors).flat().join(' ') : '';
-  return { changed: false, text: `${f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : fields || f.message} Nothing was changed.` };
+  return { changed: false, lost: false, text: `${f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : fields || f.message} Nothing was changed.` };
 }
 
 /** A failed job's own cause, with the submitter-facing "answer the questions yourself" removed. */

@@ -22,13 +22,14 @@ import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
 import { toIso } from '../../components/fields/AppDateField.tsx';
+import { readFresh } from '../../components/reviewer/answerLost.ts';
 import { judgeReads, NotAvailable, ReReadNotice, StepWords, StepWordsContext, type Read } from '../../components/reviewer/index.ts';
 import { GOVERNANCE_BODY_QUESTION_ID } from '@intake/shared/api/review';
 import { ReviewFailed } from '../../components/signoff/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { useReview } from '../../hooks/queries/useDomains.ts';
 import { useListedRequest, useStaffDefinition } from '../../hooks/queries/useQueues.ts';
-import { isStaffResponse, useWorkspaceSubmission } from '../../hooks/queries/useWorkspace.ts';
+import { isStaffResponse, useWorkspaceSubmission, WORKSPACE_SUBMISSION_KEY } from '../../hooks/queries/useWorkspace.ts';
 import { ListedTitle } from '../Workspace/ListedTitle.tsx';
 import { DecidedNotice } from './DecidedNotice.tsx';
 import { GovernanceDesk } from './GovernanceDesk.tsx';
@@ -149,10 +150,8 @@ function GovernanceFor({ id }: { id: string }) {
     setRead('reading');
     setReadAt(null);
     void qc.invalidateQueries({ queryKey: ['review', id] });
-    void submission.refetch().then((res) => {
-      if (res.isError) setRead('failed');
-      else setReadAt(res.dataUpdatedAt);
-    });
+    // The same reading as everywhere: offline, or a read that failed, leaves the doubt (see `readFresh`).
+    readFresh(qc, [WORKSPACE_SUBMISSION_KEY(id)]).then(setReadAt, () => setRead('failed'));
   };
   // Unconfirmed ends together with the fresh data being shown, never before: a read that has answered but is not drawn yet changes nothing.
   const fresh = readAt !== null && submission.dataUpdatedAt >= readAt;
