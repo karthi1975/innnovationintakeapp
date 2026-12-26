@@ -173,15 +173,13 @@ describe('D5: Continue lines up with the content when there is no Back', () => {
 describe('D6: the reply page', () => {
   const asked = { message: 'Which units would pilot this?', askedQuestionIds: ['basics.beneficiaries'], askedBy: 'Ana Shah', at: '2026-12-05T10:00:00Z' };
 
-  it('says the answers are saved once, and the banner shares the form column', async () => {
+  it('says the answers are saved once, the page shares the form column, and nothing pages', async () => {
     fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, infoRequest: asked });
     const { container } = renderApp('/submissions/m1/respond');
-    const banner = (await screen.findByRole('heading', { name: /You have been asked/ })).closest('section') as HTMLElement;
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Answer 1 question' });
     expect(screen.getAllByText(/Your answers are saved as you go\./)).toHaveLength(1);
-    const column = banner.parentElement as HTMLElement;
-    expect(getComputedStyle(column).maxWidth).toBe('720px');
-    const next = screen.getByRole('button', { name: 'Continue' });
-    expect(next.previousElementSibling).toBeNull();
+    expect(getComputedStyle(heading.parentElement!.parentElement as HTMLElement).maxWidth).toBe('720px');
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 });

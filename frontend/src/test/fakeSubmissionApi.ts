@@ -493,7 +493,19 @@ export class FakeSubmissionApi {
         if (typeof sub.answers['info.response'] !== 'string' || !(sub.followUps ?? []).every((f) => isAnswered(sub.answers[f.id])))
           this.fail(config, 'REQUIREMENT_UNMET', 'Answer the question first.', { blockedBy: ['Answer "Your response" to continue.'] });
         sub.stage = 'triage';
-        delete sub.infoRequest;
+        // As the server has it: the ask stays on the request after the reply, and the reply is an event of its history.
+        sub.history = [
+          ...(sub.history ?? []),
+          {
+            id: `h${(sub.history?.length ?? 0) + 1}`,
+            at: new Date().toISOString(),
+            actor: 'You',
+            action: 'respondInfo',
+            label: 'You answered',
+            fromStage: 'moreInfo',
+            toStage: 'triage',
+          },
+        ];
       } else this.fail(config, 'UNPROCESSABLE', 'This step is not available yet.');
       sub.version += 1;
       return this.ok(config, {

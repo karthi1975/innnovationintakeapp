@@ -170,16 +170,15 @@ describe('SubmissionDetail: status first, the rest on request', () => {
 });
 
 describe('RespondToInfo: answering a request for more information', () => {
-  it('reuses the infoResponse view: one question, the analyst message on the page, a button naming who it goes to', async () => {
+  it('is one page: the analyst message, the reply, and a button naming who it goes to', async () => {
     const user = userEvent.setup();
     fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, infoRequest: asked });
     const { router } = renderApp('/submissions/m1/respond');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Questions from Ana Shah' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Answer 1 question' })).toBeInTheDocument();
     expect(screen.getByText('“Which units would pilot this, and for how long?”')).toBeInTheDocument();
     const box = screen.getByRole('textbox', { name: /Your response to the analyst/ });
     await user.type(box, '4 West and 5 East for 8 weeks.');
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send my answers to Ana Shah' })).not.toHaveAttribute('aria-disabled', 'true'));
     await user.click(screen.getByRole('button', { name: 'Send my answers to Ana Shah' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Your answers were sent' })).toBeInTheDocument();
     expect(screen.queryByText('Your answers went to Ana Shah.')).toBeNull();
@@ -194,9 +193,10 @@ describe('RespondToInfo: answering a request for more information', () => {
     const user = userEvent.setup();
     fake.add({ id: 'm1', stage: 'moreInfo', answers: COMPLETE_ROUND1, infoRequest: asked });
     renderApp('/submissions/m1/respond');
-    await screen.findByRole('heading', { level: 1, name: 'Questions from Ana Shah' });
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect((await screen.findAllByText('Answer "Your response to the analyst’s request for more information" to continue.')).length).toBeGreaterThan(0);
+    await screen.findByRole('heading', { level: 1, name: 'Answer 1 question' });
+    expect(screen.getByText('Answer every question to send.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send my answers to Ana Shah' }));
+    expect((await screen.findAllByText(/Error:/)).length).toBeGreaterThan(0);
     expect(fake.calls.some((c) => c.path.endsWith('/transitions'))).toBe(false);
   });
 
@@ -209,7 +209,7 @@ describe('RespondToInfo: answering a request for more information', () => {
   it('passes axe', async () => {
     fake.add({ id: 'm1', stage: 'moreInfo', answers: COMPLETE_ROUND1, infoRequest: asked });
     const { container } = renderApp('/submissions/m1/respond');
-    await screen.findByRole('heading', { level: 1, name: 'Questions from Ana Shah' });
+    await screen.findByRole('heading', { level: 1, name: 'Answer 1 question' });
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 });

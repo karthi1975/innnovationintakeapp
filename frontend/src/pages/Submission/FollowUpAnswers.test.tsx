@@ -1,9 +1,9 @@
 /**
- * The submitter answers the follow-up questions the analyst sent: one per page, each marked "Drafted with AI and
+ * The submitter answers the follow-up questions the analyst sent, on the one reply page (S29): each marked "Drafted with AI and
  * checked by the analyst", each answerable or "I can't answer this". Drafts (unconfirmed scores or summary, questions
  * not sent) never reach a submitter screen: the page reads only the submitter's own view.
  */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -19,26 +19,18 @@ afterEach(() => fake.uninstall());
 
 const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 const asked = { message: 'Two more things, please.', askedQuestionIds: [], askedBy: 'Ana Shah', at: '2026-12-01T09:00:00.000Z' };
+const askedAgain = { ...asked, message: 'Which units?', askedQuestionIds: ['basics.beneficiaries'] };
 const followUps = [
   { id: 'fu.a1', label: 'Who owns the data today?', type: 'longText' as const, help: 'The team that keeps it.' },
   { id: 'fu.a2', label: 'Does a vendor see the data?', type: 'yesNo' as const },
 ];
-const add = () => fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, infoRequest: asked, followUps });
-const answerFirst = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.type(await screen.findByRole('textbox', { name: /Your response to the analyst/ }), 'Fine.');
-  await user.click(screen.getByRole('button', { name: 'Continue' }));
-  await screen.findByRole('textbox', { name: /Who owns the data today/ });
-};
-
+const add = (over: object = {}) => fake.add({ id: 'm1', stage: 'moreInfo', reference: 'INN-2026-0004', answers: COMPLETE_ROUND1, infoRequest: askedAgain, followUps, ...over });
+const reply = () => screen.findByRole('textbox', { name: /Your response to the analyst/ });
+const sendButton = () => screen.getByRole('button', { name: 'Send my answers to Ana Shah' });
 describe('questions answered for an earlier request', () => {
   it('are listed read-only under "Answered earlier" and are not asked again', async () => {
-    const user = userEvent.setup();
-    fake.add({
-      id: 'm1',
-      stage: 'moreInfo',
-      reference: 'INN-2026-0004',
+    add({
       infoRequest: asked,
-      followUps,
       answers: { ...COMPLETE_ROUND1, 'fu.old1': 'The lab team owns it.', 'fu.old2': { cannotAnswer: true } as never },
       answeredEarlier: [
         { id: 'fu.old1', label: 'Which team owns the equipment?', type: 'longText' },
@@ -46,78 +38,143 @@ describe('questions answered for an earlier request', () => {
       ],
     });
     renderApp('/submissions/m1/respond');
-    const earlier = await screen.findByRole('region', { name: 'Answered earlier' });
+    const earlier = (await screen.findByText('Answered earlier (2)')).closest('details')!;
     expect(within(earlier).getByText('Which team owns the equipment?')).toBeInTheDocument();
     expect(within(earlier).getByText('The lab team owns it.')).toBeInTheDocument();
     expect(within(earlier).getByText("You said: I can't answer this.")).toBeInTheDocument();
     expect(within(earlier).queryAllByRole('textbox')).toHaveLength(0);
-    // Only the current request's questions are asked: the page count is the reply plus the two new follow-ups.
-    await answerFirst(user);
+    expect(earlier).not.toHaveAttribute('open');
     expect(screen.queryByRole('textbox', { name: /Which team owns the equipment/ })).toBeNull();
-    await user.type(screen.getByRole('textbox', { name: /Who owns the data today/ }), 'The lab.');
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByRole('radiogroup', { name: /Does a vendor see the data/ });
-    await user.click(screen.getByRole('radio', { name: 'No' }));
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
   });
 });
 
-describe('follow-up questions, one per page', () => {
-  it('asks each follow-up on its own page with the AI-drafted label and the help text', async () => {
-    const user = userEvent.setup();
+describe('the reply, on one page', () => {
+  it('has the heading with the count, who asked, the message, the question asked again with its old answer, the follow-ups and the reply, with one red button', async () => {
     add();
     renderApp('/submissions/m1/respond');
-    await answerFirst(user);
-    expect(screen.getByText('Drafted with AI and checked by the analyst')).toBeInTheDocument();
-    expect(screen.getByText('The team that keeps it.')).toBeInTheDocument();
-    expect(screen.queryByText('Does a vendor see the data?')).toBeNull();
-    await user.type(screen.getByRole('textbox', { name: /Who owns the data today/ }), 'The lab.');
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByRole('radiogroup', { name: /Does a vendor see the data/ })).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: /Who owns the data today/ })).toBeNull();
-    expect(screen.getByText('Drafted with AI and checked by the analyst')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Answer 3 questions' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByText(/Ana Shah asked/)).toBeInTheDocument();
+    expect(screen.getByText('“Which units?”')).toBeInTheDocument();
+    // Asked again: the old answer stands in the box, and the box says so.
+    expect(screen.getByRole('textbox', { name: /Who would benefit from this idea/ })).toHaveValue('Inpatient nurses and discharge planners.');
+    expect(screen.getByText(/You answered.*Inpatient nurses and discharge planners.*Is that still right\?/)).toBeInTheDocument();
+    // Follow-ups: marked as drafted by AI, each with "I can't answer this".
+    expect(screen.getAllByText('Drafted with AI and checked by the analyst')).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: "I can't answer this" })).toHaveLength(2);
+    // Only the questions asked: no other answer of the request is a box here, and nothing pages.
+    expect(screen.queryByRole('textbox', { name: /What problem does this solve/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(sendButton()).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getAllByRole('button').filter((b) => b.getAttribute('data-variant') === 'primary')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Finish later' })).toBeInTheDocument();
+    expect(screen.getByText('Answer every question to send.')).toBeInTheDocument();
   });
 
-  it('lets the person choose "I can\'t answer this", saves it, shows it back, and lets them answer after all', async () => {
+  it('puts "Why we ask" behind the icon', async () => {
     const user = userEvent.setup();
     add();
     renderApp('/submissions/m1/respond');
-    await answerFirst(user);
-    await user.click(screen.getByRole('button', { name: "I can't answer this" }));
+    await reply();
+    const why = screen.getByRole('button', { name: 'Why we ask: Who owns the data today?' });
+    expect(why).toHaveAttribute('aria-expanded', 'false');
+    await user.click(why);
+    expect(why).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('The team that keeps it.')).toBeVisible();
+  });
+
+  it('a question asked again saves to the first form, the reply and the follow-ups to the second, and never conflicts with itself', async () => {
+    const user = userEvent.setup();
+    add();
+    renderApp('/submissions/m1/respond');
+    const box = await screen.findByRole('textbox', { name: /Who would benefit from this idea/ });
+    await user.clear(box);
+    await user.type(box, 'Pilot units: 4 West.');
+    await user.type(await reply(), 'Pilot on 4 West.');
+    await user.type(screen.getByRole('textbox', { name: /Who owns the data today/ }), 'The lab.');
+    await waitFor(() => expect(fake.submissions.get('m1')?.answers['fu.a1']).toBe('The lab.'));
+    const saved = fake.patches().map((p) => p.body as { viewId: string; answers: Record<string, unknown>; expectedVersion: number });
+    for (const p of saved) {
+      const ids = Object.keys(p.answers);
+      expect(p.viewId, ids.join()).toBe(ids.every((id) => id === 'basics.beneficiaries') ? 'round1' : 'infoResponse');
+    }
+    expect(saved.some((p) => p.viewId === 'round1')).toBe(true);
+    expect(saved.some((p) => p.viewId === 'infoResponse')).toBe(true);
+    expect(fake.submissions.get('m1')?.answers).toMatchObject({ 'basics.beneficiaries': 'Pilot units: 4 West.', 'info.response': 'Pilot on 4 West.' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByText(/Someone else changed/)).toBeNull();
+  });
+
+  it('with answers missing, Send is not sent: every missing question is marked and the line says why', async () => {
+    const user = userEvent.setup();
+    add();
+    renderApp('/submissions/m1/respond');
+    await reply();
+    expect(sendButton()).toHaveAttribute('aria-disabled', 'true');
+    await user.click(sendButton());
+    expect(await screen.findAllByText(/Error:/)).toHaveLength(3);
+    expect(fake.calls.some((c) => /transitions/.test(c.path))).toBe(false);
+    expect(fake.submissions.get('m1')?.stage).toBe('moreInfo');
+  });
+
+  it('lets the person choose "I can\'t answer this", shows it back, and lets them answer after all', async () => {
+    const user = userEvent.setup();
+    add();
+    renderApp('/submissions/m1/respond');
+    await reply();
+    await user.click(screen.getAllByRole('button', { name: "I can't answer this" })[0]!);
     expect(await screen.findByText("You said: I can't answer this.")).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Who owns the data today/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByRole('radiogroup', { name: /Does a vendor see the data/ });
-    expect(fake.submissions.get('m1')?.answers['fu.a1']).toEqual({ cannotAnswer: true });
-    await user.click(screen.getByRole('button', { name: 'Back' }));
-    await user.click(await screen.findByRole('button', { name: 'Answer it instead' }));
+    await waitFor(() => expect(fake.submissions.get('m1')?.answers['fu.a1']).toEqual({ cannotAnswer: true }));
+    await user.click(screen.getByRole('button', { name: 'Answer it instead' }));
     expect(await screen.findByRole('textbox', { name: /Who owns the data today/ })).toBeInTheDocument();
   });
 
-  it('sends once every follow-up is answered or declined, and the check page reads "I can\'t answer this"', async () => {
+  it('sends once every question is answered or declined, and goes to the receipt', async () => {
     const user = userEvent.setup();
     add();
-    renderApp('/submissions/m1/respond');
-    await answerFirst(user);
-    await user.click(screen.getByRole('button', { name: "I can't answer this" }));
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    await user.click(await screen.findByRole('radio', { name: 'No' }));
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
-    expect(screen.getByText("I can't answer this")).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Send my answers to Ana Shah' }));
+    const { router } = renderApp('/submissions/m1/respond');
+    await reply();
+    await user.type(await reply(), 'Pilot on 4 West.');
+    await user.click(screen.getAllByRole('button', { name: "I can't answer this" })[0]!);
+    await user.click(within(screen.getByRole('radiogroup', { name: /Does a vendor see the data/ })).getByRole('radio', { name: 'No' }));
+    await waitFor(() => expect(sendButton()).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.queryByText('Answer every question to send.')).toBeNull();
+    await user.click(sendButton());
     expect(await screen.findByRole('heading', { level: 1, name: 'Your answers were sent' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/submissions/m1/sent');
     expect(fake.submissions.get('m1')?.stage).toBe('triage');
   });
 
-  it('passes axe on a follow-up page, and after choosing "I can\'t answer this"', async () => {
+  it('a second round opens with an empty reply and the first round in one closed fold', async () => {
+    add({
+      earlierInfo: [{ question: 'Which units?', askedBy: 'Ana Shah', askedAt: '2026-11-01T09:00:00.000Z', reply: 'Med-surg first.' }],
+      infoRequest: { ...askedAgain, message: 'And the title?' },
+    });
+    renderApp('/submissions/m1/respond');
+    expect(await reply()).toHaveValue('');
+    const fold = screen.getByText('Earlier questions (1)').closest('details')!;
+    expect(fold).not.toHaveAttribute('open');
+    expect(within(fold).getByText('Med-surg first.')).toBeInTheDocument();
+  });
+
+  it('says nothing is waiting when nothing is asked', async () => {
+    add({ stage: 'triage' });
+    renderApp('/submissions/m1/respond');
+    expect(await screen.findByText('Nothing is waiting for you on this request.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('passes axe, with the questions open, with the errors shown and after "I can\'t answer this"', async () => {
     const user = userEvent.setup();
     add();
     const { container } = renderApp('/submissions/m1/respond');
-    await answerFirst(user);
+    await reply();
     expect(await axe(container, noContrast)).toHaveNoViolations();
-    await user.click(screen.getByRole('button', { name: "I can't answer this" }));
+    await user.click(sendButton());
+    await screen.findAllByText(/Error:/);
+    expect(await axe(container, noContrast)).toHaveNoViolations();
+    await user.click(screen.getAllByRole('button', { name: "I can't answer this" })[0]!);
     await screen.findByText("You said: I can't answer this.");
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });

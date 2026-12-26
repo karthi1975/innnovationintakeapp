@@ -366,7 +366,7 @@ describe('Submitter projection: shown', () => {
       };
       const before = view(now, []).answers['info.response']?.value;
       expect(before).toBe('Med-surg first.');
-      const { 'info.response': _gone, ...rest } = now.answers;
+      const rest = Object.fromEntries(Object.entries(now.answers).filter(([q]) => q !== 'info.response'));
       const afterwards = view({ ...now, answers: rest }, [
         ask('a2', '2026-02-03T00:00:00.000Z', {
           infoRequest: asked('x', '2026-02-01T00:00:00.000Z', 'Which units?'),

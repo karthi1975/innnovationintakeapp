@@ -18,6 +18,7 @@ import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import type { StateName } from '../../components/progress/stateWords.ts';
 import { text as ink } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
+import { SentPicture } from './SentPicture.tsx';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
 
 const MARK: Record<'awaiting' | 'signedOff' | 'needsReReview', StateName> = { awaiting: 'waiting', signedOff: 'signedOff', needsReReview: 'again' };
@@ -40,7 +41,9 @@ export function Sent() {
   const submission = useSubmission(id);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const state = location.state as { reply?: string; routedTo?: string[]; drawn?: true } | null;
-  const reply = state?.reply;
+  const subView = submission.data && isSubmitterView(submission.data) ? submission.data.view : undefined;
+  // The reply is known from the page before, or from the request itself when this page is opened again: its last move was the reply.
+  const reply = state?.reply ?? (subView?.history.at(-1)?.action === 'respondInfo' ? (subView.infoRequest?.askedBy ?? 'The intake team') : undefined);
   // Where it went, when the request's answers routed it: the IT domains, or the intake coordinator when none was needed.
   const routedTo = state?.routedTo;
   usePageTitle(reply ? 'Your answers were sent' : 'Your request was sent');
@@ -83,13 +86,14 @@ export function Sent() {
     );
   }
   const n = lineDomains.length;
+  const picture = reply !== undefined && v.domainReviews.length > 0;
   const strip = v.stageStrip;
   const inTriage = strip.some((st) => st.id === 'triage' && st.state === 'current') && /coordinator/i.test(v.whatHappensNext);
   // True only where this request's own workflow says so: a governance stage still ahead, or the coordinator's stage now.
   const next = reply
     ? inTriage
       ? `${reply} reads them and decides who reviews your request.`
-      : v.whatHappensNext
+      : `${reply} reads them. ${v.whatHappensNext}`.trim()
     : n > 0
       ? strip.some((st) => st.id === 'governance' && st.state === 'upcoming')
         ? 'When all have signed off, a governance body decides.'
@@ -126,6 +130,7 @@ export function Sent() {
           ) : null}
         </div>
       </AppFold>
+      {picture && submission.data && isSubmitterView(submission.data) ? <SentPicture view={v} definitionVersion={submission.data.definitionVersion} /> : null}
       {next ? <Text>{next}</Text> : null}
       <Text>We do not send email. If we have a question, it appears on your Home page.</Text>
       <div className={styles.actions}>

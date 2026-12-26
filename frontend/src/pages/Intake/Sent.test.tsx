@@ -136,3 +136,56 @@ describe('Sent', () => {
     expect(head.querySelector('[aria-label], title')).toBeNull();
   });
 });
+
+describe('Sent after a reply (S29)', () => {
+  const asked = { message: 'Which units?', askedQuestionIds: [], askedBy: 'Ana Shah', at: '2026-12-01T09:00:00.000Z' };
+  const replied = (extra: object = {}) =>
+    fake.add({
+      id: 'p1',
+      stage: 'triage',
+      reference: 'ITR-2026-0001',
+      answers: { ...COMPLETE_ROUND1, 'basics.title': 'Medication robot' },
+      infoRequest: asked,
+      history: [{ id: 'h1', at: '2026-12-02T09:00:00.000Z', actor: 'You', action: 'respondInfo', label: 'You answered', fromStage: 'moreInfo', toStage: 'triage' }],
+      ...extra,
+    });
+
+  it('says "Your answers were sent" and to whom, also when opened again with nothing from the page before', async () => {
+    replied();
+    const { router } = renderApp('/');
+    await act(() => router.navigate('/submissions/p1/sent'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your answers were sent' })).toBeInTheDocument();
+    expect(screen.getByText('ITR-2026-0001')).toBeInTheDocument();
+    expect(screen.getByText(/Ana Shah/)).toBeInTheDocument();
+    expect(document.title).toMatch(/Your answers were sent/);
+  });
+
+  it('a request that moved on since the reply says "Your request was sent" again', async () => {
+    replied({
+      history: [
+        { id: 'h1', at: '2026-12-02T09:00:00.000Z', actor: 'You', action: 'respondInfo', label: 'You answered', fromStage: 'moreInfo', toStage: 'triage' },
+        { id: 'h2', at: '2026-12-03T09:00:00.000Z', actor: 'Intake', action: 'advance', label: 'Sent to review', fromStage: 'triage', toStage: 'domainReview' },
+      ],
+      stage: 'domainReview',
+    });
+    const { router } = renderApp('/');
+    await act(() => router.navigate('/submissions/p1/sent'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your request was sent' })).toBeInTheDocument();
+  });
+
+  it('shows the same picture of the domains as the request page when there are any, and none drawn again', async () => {
+    replied({ stage: 'domainReview', domainReviews: [review('Data', 'data')], routing: [{ domain: 'data', label: 'Data', routed: true, reason: 'It uses data' }] });
+    const { router } = renderApp('/');
+    await act(() => router.navigate('/submissions/p1/sent', { state: { reply: 'Ana Shah' } }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your answers were sent' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /IT domain/ })).toBeInTheDocument();
+    expect(lineRuns()).toHaveLength(0);
+  });
+
+  it("is still a draft: today's notice", async () => {
+    fake.addDraft({ 'basics.title': 'Half' }, 'p1');
+    const { router } = renderApp('/');
+    await act(() => router.navigate('/submissions/p1/sent'));
+    expect(await screen.findByText('This request has not been sent yet.')).toBeInTheDocument();
+  });
+});
