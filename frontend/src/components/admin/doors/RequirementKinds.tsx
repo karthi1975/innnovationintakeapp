@@ -4,6 +4,7 @@ import type { DoorRequirement, RequiredDocumentRequirement } from '@intake/share
 import type { Definition } from '@intake/shared/definitions/types';
 import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
+import { countOf } from '../adminWords.ts';
 import { CommitInput, SelectField } from '../controls.tsx';
 import { doorViewChoices } from './doorModel.ts';
 
@@ -31,7 +32,7 @@ export function QuestionsKind({ r, definition, set }: { r: Extract<DoorRequireme
       />
       {view ? (
         <>
-          <p className={styles.note}>The page has {view.questionIds.length} questions. Edit their wording under Questions.</p>
+          <p className={styles.note}>The page has {countOf(view.questionIds.length, 'question')}. Edit their wording under Questions.</p>
           <ul className={styles.list} aria-label="Questions on this page">
             {view.questionIds.map((id) => (
               <li key={id}>{byId.get(id)?.label ?? 'A question that no longer exists'}</li>

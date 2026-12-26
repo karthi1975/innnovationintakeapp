@@ -9,6 +9,7 @@ import { Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { VersionSummary } from '@intake/shared/api/admin';
 import { useState } from 'react';
 import { useParams } from 'react-router';
+import { authorWords } from '../../components/admin/adminWords.ts';
 import { AppBadge, AppButton, AppLink, AppMessageBar, AppPagination } from '../../components/common/index.ts';
 import { border, pad, radius } from '../../components/common/styles.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
@@ -106,7 +107,7 @@ export function VersionHistory() {
                       Version {v.version} {v.isLatest ? <AppBadge variant="success">Latest</AppBadge> : null}
                     </td>
                     <td className={styles.td}>{whenWords(v.publishedAt)}</td>
-                    <td className={styles.td}>{v.publishedBy}</td>
+                    <td className={styles.td}>{authorWords(v.publishedBy)}</td>
                     <td className={styles.td}>{v.notes === '' ? 'No notes' : v.notes}</td>
                     <td className={styles.td}>{countsWords(v.diffCounts)}</td>
                     <td className={styles.td}>

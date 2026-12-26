@@ -22,7 +22,9 @@ async function write(user: User, name: RegExp, words: string): Promise<void> {
 }
 const discardDraft = async (user: User): Promise<void> => {
   await user.click(screen.getByRole('button', { name: 'Discard draft…' }));
-  await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: /^Discard \d/ }));
+  const dialog = within(await screen.findByRole('alertdialog'));
+  await waitFor(() => expect(dialog.queryByText(/^Counting/)).toBeNull());
+  await user.click(dialog.getByRole('button', { name: /^Discard (\d|the draft)/ }));
   await screen.findByText('The draft of Innovation was discarded.');
 };
 

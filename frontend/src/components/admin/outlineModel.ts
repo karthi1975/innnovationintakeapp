@@ -1,5 +1,6 @@
 /** What the editor's outline lists: the sections of the questions, then the other areas. Every group behaves the same; only its place in the headings differs. */
 import type { Definition } from '@intake/shared/definitions/types';
+import { countOf } from './adminWords.ts';
 import { AREA_NAMES, keyOfSelection, type Selection } from './editorModel.ts';
 
 export interface OutlineRow {
@@ -63,7 +64,7 @@ export function outlineOf(def: Definition): OutlineGroup[] {
             key: `view:${v.id}`,
             text: v.title,
             sel: { area: 'view', id: v.id },
-            extra: `${v.questionIds.length} questions`,
+            extra: countOf(v.questionIds.length, 'question'),
           })),
         },
       ],
@@ -97,7 +98,7 @@ export function outlineOf(def: Definition): OutlineGroup[] {
                 key: `doorProfile:${d.id}`,
                 text: `What ${d.label} needs`,
                 sel: { area: 'door', id: d.id },
-                extra: `${own.length} requirements`,
+                extra: countOf(own.length, 'requirement'),
               },
               ...own.map((r): OutlineRow => ({
                 key: `doorRequirement:${r.id}`,
@@ -143,7 +144,7 @@ export function outlineOf(def: Definition): OutlineGroup[] {
           rows: [
             {
               key: 'workflow',
-              text: `Workflow (${def.workflow.stages.length} stages)`,
+              text: `Workflow (${countOf(def.workflow.stages.length, 'stage')})`,
               sel: { area: 'workflow' },
               extra: 'Read only',
             },

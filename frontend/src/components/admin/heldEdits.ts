@@ -72,7 +72,7 @@ export async function seeTheirs(core: DraftCore): Promise<void> {
     return;
   }
   if (res.draft) take(res.draft);
-  replaceWords();
+  replaceWords(entityKeyOf(target.edit));
   // A new edit of an item folds its failed ones in, and clears its conflict: the two never wait together.
   commit(held.current.map((h) => (h === target || (h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(target.edit)) ? { ...h, theirsShown: true } : h)));
   refresh();
@@ -108,7 +108,9 @@ export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<voi
 export function dismissConflict(core: DraftCore): void {
   const { held, commit, refresh, replaceWords } = core;
   const target = held.current.find((h) => h.kind === 'conflict');
-  if (target) commit(held.current.filter((h) => !(h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(target.edit))));
-  replaceWords(); // "Keep theirs": the boxes show theirs
+  if (!target) return;
+  const key = entityKeyOf(target.edit);
+  commit(held.current.filter((h) => !(h.kind === 'conflict' && entityKeyOf(h.edit) === key)));
+  replaceWords(key); // "Keep theirs": the boxes of the item show theirs
   refresh();
 }

@@ -20,8 +20,10 @@ export interface TypingApi {
   withSeen: <T>(version: ScreenVersion, run: () => T) => T;
   /** A box says it keeps typed words that differ from a newer saved value (so the notice stays true). */
   keep: (id: string, on: boolean) => void;
-  /** Goes up when the person chose to replace what is shown (discard, "See theirs"): typed words give way. */
+  /** Goes up when the person chose to replace what is shown (discard, "See theirs"): typed words give way. Inside an item's form (`KeptItem`) it is that item's own. */
   resets: number;
+  /** The same for one item, by entity key: "See theirs" replaces the item of the conflict and no other. */
+  resetsOf?: (item: string) => number;
 }
 
 const NONE: TypingApi = { snapshot: () => ({ rev: 0, revs: {} }), withSeen: (_, run) => run(), keep: () => undefined, resets: 0 };

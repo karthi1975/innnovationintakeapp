@@ -36,6 +36,8 @@ export interface DraftEditor {
   conflict: EditConflict | null;
   /** How many conflicts wait for a choice, the one shown included. */
   conflictsWaiting: number;
+  /** The items with an edit that was not kept (it failed, or waits on a conflict), by entity key. */
+  itemsHeld: readonly string[];
   /** One polite line about changes made by someone else that are now in view. */
   notice: string | null;
   /** For the text boxes: what they started from, and that typed words are being kept (see `typing.ts`). */
@@ -90,7 +92,8 @@ export interface DraftCore {
   setStatus: (status: SaveStatus | null) => void;
   setProblem: (words: string | null) => void;
   setNotice: (words: string) => void;
-  replaceWords: () => void;
+  /** The boxes of this item show what is saved. */
+  replaceWords: (item: string) => void;
 }
 export type SendAgain = (edit: DefinitionEdit, opts: { replay: true; seq: number; seen: number; base?: number }) => Promise<boolean>;
 

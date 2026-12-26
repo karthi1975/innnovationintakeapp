@@ -10,13 +10,15 @@ export interface KeptWords {
   store: KeptStore;
   /** The items with such words, by entity key. */
   items: ReadonlySet<string>;
+  /** What a discard takes besides the changes: how many items have edits that are not saved, and whether a new question is written. */
+  lost: { notSaved: number; newQuestion: boolean };
   /** The item whose colleague's version is shown now. */
   replaced: string | null;
   /** "Keep theirs" of the conflict. */
   dismissConflict: () => void;
 }
 
-export function useKeptWords({ definition, status, conflict, dismissConflict }: DraftEditor, written: QuestionInWriting | null): KeptWords {
+export function useKeptWords({ definition, status, conflict, itemsHeld, dismissConflict }: DraftEditor, written: QuestionInWriting | null): KeptWords {
   const replaced = conflict?.theirsShown === true ? conflict.entity : null;
   // While a save is on its way (or failed) an item may only seem to be gone.
   const settled = status === null || status.kind === 'saved';
@@ -34,11 +36,13 @@ export function useKeptWords({ definition, status, conflict, dismissConflict }: 
   const { store, kept } = useKeptStore(all, replaced);
   // Leaving the page gives them up, so the page asks first.
   useUnsaved('text', kept.size > 0);
-  useUnsaved('new question', written !== null && written.label.trim() !== '');
+  const newQuestion = written !== null && written.label.trim() !== '';
+  useUnsaved('new question', newQuestion);
   useUnsaved('last edit', status?.kind === 'failed' || conflict !== null);
   return {
     store,
     items: kept,
+    lost: { notSaved: new Set([...kept, ...itemsHeld]).size, newQuestion },
     replaced,
     dismissConflict: () => {
       if (conflict) store.forget(conflict.entity);

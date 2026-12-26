@@ -271,12 +271,14 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
           <DiscardDialog
             typeLabel={type.label}
             changes={discardCount.data ? discardCount.data.diff.entries.length : null}
+            {...words.lost}
             countFailed={discardCount.isError}
             publishedVersion={type.publishedVersion}
             onCancel={() => setDiscarding(false)}
             onDiscard={async () => {
               const res = await discard.mutateAsync();
               words.store.clear();
+              setWritten(null);
               if (res.draft) editor.adopt(res.draft);
               setDiscarding(false);
               pub.reset();

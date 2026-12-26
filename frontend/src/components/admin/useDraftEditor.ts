@@ -29,7 +29,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const [heldList, setHeldList] = useState<Held[]>([]);
   const [noticeRaw, setNoticeRaw] = useState<string | { who: string; n: number } | null>(null);
   const [kept, setKept] = useState(0);
-  const [resets, setResets] = useState(0);
+  const [resets, setResets] = useState<{ all: number; of: Record<string, number> }>({ all: 0, of: {} });
   const override = useRef<ScreenVersion | null>(null);
   const keptIds = useRef(new Set<string>());
   const [problem, setProblem] = useState<string | null>(null);
@@ -99,7 +99,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     (draft: DraftView): void => {
       take(draft);
       commit([]);
-      setResets((r) => r + 1);
+      setResets((r) => ({ ...r, all: r.all + 1 }));
       refresh();
     },
     [take, commit, refresh],
@@ -186,7 +186,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     (): DraftCore => ({
       ...{ typeId, self, rev, local, confirmed, revs: entityRevsRef, held, pending, chain, ownRev, retrying },
       ...{ commit, refresh, take, saved, savedAlready, setDefinition, setStatus, setProblem, setNotice: setNoticeRaw },
-      replaceWords: () => setResets((r) => r + 1),
+      replaceWords: (item) => setResets((r) => ({ ...r, of: { ...r.of, [item]: (r.of[item] ?? 0) + 1 } })),
     }),
     [typeId, self, commit, refresh, take, saved, savedAlready],
   );
@@ -254,7 +254,8 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         else keptIds.current.delete(id);
         setKept(keptIds.current.size);
       },
-      resets,
+      resets: resets.all,
+      resetsOf: (item) => resets.all + (resets.of[item] ?? 0),
     }),
     [resets],
   );
@@ -286,6 +287,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     retry: () => void retryFailed(core(), send),
     seeTheirs: () => seeTheirs(core()),
     reapplyMine: () => reapplyMine(core(), send),
+    itemsHeld: [...new Set(heldList.map((h) => entityKeyOf(h.edit)))],
     conflictsWaiting: new Set(heldList.filter((h) => h.kind === 'conflict').map((h) => entityKeyOf(h.edit))).size,
     dismissConflict: () => dismissConflict(core()),
     dismissNotice: () => setNoticeRaw(null),

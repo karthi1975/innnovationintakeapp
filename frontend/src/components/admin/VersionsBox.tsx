@@ -3,6 +3,7 @@ import { Text, makeStyles } from '@fluentui/react-components';
 import { useVersions } from '../../hooks/queries/useAdmin.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
+import { authorWords } from './adminWords.ts';
 import { AppButton, AppLink } from '../common/index.ts';
 import { dayWords } from '../common/dates.ts';
 import { pad } from '../common/styles.ts';
@@ -40,7 +41,7 @@ export function VersionsBox({ typeId, onClose }: { typeId: string; onClose: () =
           {items.map((v) => (
             <li key={v.version}>
               <p className={styles.line}>{`Version ${v.version}${v.isLatest ? ', the one new requests use' : ''}`}</p>
-              <p className={styles.quiet}>{`${v.publishedBy}, ${dayWords(v.publishedAt)}`}</p>
+              <p className={styles.quiet}>{`${authorWords(v.publishedBy)}, ${dayWords(v.publishedAt)}`}</p>
               <p className={styles.quiet}>{v.notes.trim() === '' ? 'No note.' : v.notes}</p>
             </li>
           ))}

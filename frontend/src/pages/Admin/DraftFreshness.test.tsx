@@ -105,8 +105,8 @@ describe('W15: failed edits are all kept until they are sent', () => {
     await screen.findByText('Not saved.');
     await user.click(screen.getByRole('button', { name: 'Discard draft…' }));
     const dialog = await screen.findByRole('alertdialog');
-    await within(dialog).findByText(/You will lose 0 unpublished changes\./);
-    await user.click(within(dialog).getByRole('button', { name: 'Discard 0 changes' }));
+    await within(dialog).findByText(/You will lose edits not saved in 1 item\./);
+    await user.click(within(dialog).getByRole('button', { name: 'Discard the draft' }));
     await screen.findByText('The draft of Innovation was discarded.');
     expect(screen.queryByText('Not saved.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();

@@ -5,6 +5,7 @@
  */
 import { Spinner, Text, makeStyles } from '@fluentui/react-components';
 import { useParams } from 'react-router';
+import { authorWords, countOf, isFromSetup } from '../../components/admin/adminWords.ts';
 import { entrySentence } from '../../components/admin/editorModel.ts';
 import { AppBadge, AppButton, AppDisclosure, AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
@@ -52,7 +53,7 @@ export function VersionView() {
       {v.isSuccess ? (
         <>
           <p>
-            Read only. Published by {v.data.publishedBy} on {whenWords(v.data.publishedAt)}. {v.data.isLatest ? <AppBadge variant="success">New requests start on this version</AppBadge> : null}
+            Read only. {isFromSetup(v.data.publishedBy) ? authorWords(v.data.publishedBy) : `Published by ${v.data.publishedBy}`} on {whenWords(v.data.publishedAt)}. {v.data.isLatest ? <AppBadge variant="success">New requests start on this version</AppBadge> : null}
           </p>
           <p>{v.data.notes === '' ? 'No notes were written.' : `Notes: ${v.data.notes}`}</p>
           <AppPanel title={v.data.diff === null ? 'What this version contains' : `What changed from version ${v.data.version - 1}`}>
@@ -85,7 +86,7 @@ export function VersionView() {
               <ul className={styles.list}>
                 {v.data.definition.views.map((view) => (
                   <li key={view.id}>
-                    {view.title}: {view.questionIds.length} questions
+                    {view.title}: {countOf(view.questionIds.length, 'question')}
                   </li>
                 ))}
               </ul>

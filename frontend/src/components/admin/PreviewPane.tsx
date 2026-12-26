@@ -11,7 +11,7 @@ import type { AnswerValue, Definition, Question } from '@intake/shared/definitio
 import { Component, type ReactNode } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppBadge } from '../common/index.ts';
+import { AppBadge, AppButton } from '../common/index.ts';
 import { AppFormRenderer } from '../renderer/index.ts';
 import { SelectField } from './controls.tsx';
 
@@ -49,14 +49,14 @@ export function PreviewPane({ definition, viewId, onViewChange, answers, onAnswe
   return (
     <div className={styles.root}>
       <SelectField label="Preview of" value={view.id} choices={definition.views.map((v) => ({ value: v.id, label: v.title }))} onChange={onViewChange} />
-      <p className={styles.note}>
-        Change the sample answers to see questions appear and hide. Nothing here is saved.{' '}
-        {highlightId ? (
-          <button type="button" onClick={onClear} className={styles.note}>
+      <p className={styles.note}>Change the sample answers to see questions appear and hide. Nothing here is saved.</p>
+      {highlightId ? (
+        <div>
+          <AppButton variant="ghost" onClick={onClear}>
             Clear the mark
-          </button>
-        ) : null}
-      </p>
+          </AppButton>
+        </div>
+      ) : null}
       <DrawGuard key={`${view.id}-${definition.questions.length}`}>
         <AppFormRenderer
           definition={definition}
