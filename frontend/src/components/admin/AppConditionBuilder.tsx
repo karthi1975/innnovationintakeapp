@@ -13,7 +13,7 @@ import { Checkbox, Field, Input, Text, makeStyles, mergeClasses, tokens } from '
 import type { ExplainResponse } from '@intake/shared/api/admin';
 import type { AnswerValue, Condition, Question } from '@intake/shared/definitions/types';
 import { explain } from '@intake/shared/engine/condition/index';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { text } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
@@ -68,11 +68,21 @@ export interface AppConditionBuilderProps {
   /** Sample values of derived facts, for Try it. */
   sampleFacts?: Readonly<Record<string, number>> | undefined;
   onFactChange?: ((id: string, value: number | undefined) => void) | undefined;
+  /** Told when rows are being typed that are not a finished rule (and when that stops), so the page can keep them and say so. */
+  onUnfinished?: ((unfinished: boolean) => void) | undefined;
 }
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
-  group: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline, ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), ...pad(density.pad.rowV, density.pad.rowH), backgroundColor: brand.white },
+  group: {
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: density.gap.inline,
+    ...border(brand.saltFlat),
+    ...radius(tokens.borderRadiusMedium),
+    ...pad(density.pad.rowV, density.pad.rowH),
+    backgroundColor: brand.white,
+  },
   nested: { backgroundColor: brand.background },
   row: { display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.6fr) auto', columnGap: density.gap.inline, alignItems: 'start' },
   rowProblem: { ...textStyle.small, color: brand.slateGray, margin: 0 },
@@ -83,7 +93,14 @@ const useStyles = makeStyles({
   result: { ...textStyle.body, margin: 0, fontWeight: tokens.fontWeightSemibold },
   leaves: { margin: 0, paddingLeft: density.pad.cardH, display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, ...textStyle.body },
   tryRow: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
-  unsupported: { ...border(text.muted), ...radius(tokens.borderRadiusMedium), ...pad(density.pad.rowV, density.pad.rowH), display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
+  unsupported: {
+    ...border(text.muted),
+    ...radius(tokens.borderRadiusMedium),
+    ...pad(density.pad.rowV, density.pad.rowH),
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: density.gap.inline,
+  },
 });
 
 const MODES = Object.entries(GROUP_MODE_TEXT).map(([value, label]) => ({ value, label }));
@@ -106,6 +123,7 @@ export function AppConditionBuilder({
   removable,
   sampleFacts,
   onFactChange,
+  onUnfinished,
   resultWords,
 }: AppConditionBuilderProps) {
   const styles = useStyles();
@@ -142,6 +160,8 @@ export function AppConditionBuilder({
     visit(rows);
   }
   const finished = rows !== null && problems.size === 0 && rows.children.length > 0;
+  const unfinished = rows !== null && rows.children.length > 0 && problems.size > 0;
+  useEffect(() => onUnfinished?.(unfinished), [unfinished, onUnfinished]);
   const generated = finished && rows ? describeCondition(conditionFromRows(rows, byId), ctx) : '';
   const built = finished && rows ? conditionFromRows(rows, byId, reason.trim() === '' && withReason ? `${generated}` : reason) : null;
 
@@ -182,7 +202,13 @@ export function AppConditionBuilder({
         <p className={styles.sentence}>{condition ? describeCondition(condition, ctx) : ''}</p>
         <p className={styles.note}>This rule has a shape the builder cannot show, so it cannot be edited here. Replace it with a new rule.</p>
         <div className={styles.actions}>
-          <AppButton variant="secondary" onClick={() => { lastSaved.current = sig(null); setRows({ ...emptyGroup(), children: [emptyLeaf()] }); }}>
+          <AppButton
+            variant="secondary"
+            onClick={() => {
+              lastSaved.current = sig(null);
+              setRows({ ...emptyGroup(), children: [emptyLeaf()] });
+            }}
+          >
             Replace this rule
           </AppButton>
         </div>
@@ -202,10 +228,7 @@ export function AppConditionBuilder({
       { id: 'lte', label: 'is at most' },
       { id: 'eq', label: 'is exactly' },
     ];
-    const choices = [
-      ...allowed.map((x) => ({ value: x.id, label: x.label })),
-      ...[...factMap].map(([id, text]) => ({ value: `fact:${id}`, label: text })),
-    ];
+    const choices = [...allowed.map((x) => ({ value: x.id, label: x.label })), ...[...factMap].map(([id, text]) => ({ value: `fact:${id}`, label: text }))];
     const selectedValue = row.ref === '' ? '' : row.fact ? `fact:${row.ref}` : row.ref;
     // A question already in the rule that is no longer offered stays visible so it can be changed.
     const withCurrent = row.ref !== '' && !row.fact && !allowedIds.has(row.ref) && byId.has(row.ref) ? [{ value: row.ref, label: byId.get(row.ref)!.label }, ...choices] : choices;
@@ -217,7 +240,9 @@ export function AppConditionBuilder({
           value={selectedValue}
           placeholder="Choose a question"
           choices={withCurrent}
-          onChange={(v) => update(row.key, () => (v.startsWith('fact:') ? { ...row, ref: v.slice(5), fact: true, op: 'gt', value: '' } : { ...row, ref: v, fact: false, op: '', value: '' }))}
+          onChange={(v) =>
+            update(row.key, () => (v.startsWith('fact:') ? { ...row, ref: v.slice(5), fact: true, op: 'gt', value: '' } : { ...row, ref: v, fact: false, op: '', value: '' }))
+          }
         />
         <SelectField
           label="How to compare"
@@ -229,7 +254,14 @@ export function AppConditionBuilder({
           disabled={row.ref === ''}
         />
         {kind === 'option' && q?.options ? (
-          <SelectField label="Answer" hideLabel value={row.value} placeholder="Choose an answer" choices={q.options.map((o) => ({ value: o.id, label: o.label }))} onChange={(v) => update(row.key, () => ({ ...row, value: v }))} />
+          <SelectField
+            label="Answer"
+            hideLabel
+            value={row.value}
+            placeholder="Choose an answer"
+            choices={q.options.map((o) => ({ value: o.id, label: o.label }))}
+            onChange={(v) => update(row.key, () => ({ ...row, value: v }))}
+          />
         ) : kind === 'options' && q?.options ? (
           <div role="group" aria-label="Answers" className={styles.options}>
             {q.options.map((o) => (
@@ -237,12 +269,22 @@ export function AppConditionBuilder({
                 key={o.id}
                 label={o.label}
                 checked={row.value.split('\n').includes(o.id)}
-                onChange={(_, d) => update(row.key, () => ({ ...row, value: (d.checked ? [...row.value.split('\n').filter(Boolean), o.id] : row.value.split('\n').filter((x) => x && x !== o.id)).join('\n') }))}
+                onChange={(_, d) =>
+                  update(row.key, () => ({
+                    ...row,
+                    value: (d.checked ? [...row.value.split('\n').filter(Boolean), o.id] : row.value.split('\n').filter((x) => x && x !== o.id)).join('\n'),
+                  }))
+                }
               />
             ))}
           </div>
         ) : kind === 'number' || kind === 'text' || kind === 'date' ? (
-          <Input aria-label="Value" type={kind === 'number' ? 'number' : kind === 'date' ? 'date' : 'text'} value={row.value} onChange={(_, d) => update(row.key, () => ({ ...row, value: d.value }))} />
+          <Input
+            aria-label="Value"
+            type={kind === 'number' ? 'number' : kind === 'date' ? 'date' : 'text'}
+            value={row.value}
+            onChange={(_, d) => update(row.key, () => ({ ...row, value: d.value }))}
+          />
         ) : (
           <span />
         )}

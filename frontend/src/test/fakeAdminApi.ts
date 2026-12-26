@@ -15,6 +15,7 @@ import type {
   DraftView,
   EditRequest,
   ExplainRequest,
+  RoutingTrialResponse,
   ImportLibraryRequest,
   PublishRequest,
   VersionSummary,
@@ -78,7 +79,15 @@ export interface PublishedVersion {
   definition: Definition;
 }
 
-const CONDITION_RULES: readonly string[] = ['condition-forward-reference', 'unknown-question', 'condition-type-mismatch', 'unknown-option', 'unknown-operator', 'fact-in-question-condition', 'routing-open-type'];
+const CONDITION_RULES: readonly string[] = [
+  'condition-forward-reference',
+  'unknown-question',
+  'condition-type-mismatch',
+  'unknown-option',
+  'unknown-operator',
+  'fact-in-question-condition',
+  'routing-open-type',
+];
 
 const kindKey = (kind: string): string => kind.replace(/ (\w)/g, (_m, c: string) => c.toUpperCase());
 const issueKey = (i: LintIssue): string => (i.entity ? `${kindKey(i.entity.kind)}:${i.entity.id}` : '_definition');
@@ -87,13 +96,38 @@ const issueSentence = (i: LintIssue): string => (i.entity ? `${i.entity.kind.cha
 export class FakeAdminApi {
   calls: AdminCall[] = [];
   me: MeResponse = {
-    oid: ADA.oid, email: 'ada@example.org', name: ADA.name, roles: ['admin'], domains: [],
+    oid: ADA.oid,
+    email: 'ada@example.org',
+    name: ADA.name,
+    roles: ['admin'],
+    domains: [],
     capabilities: { scoringAvailable: true, attachmentsAvailable: true, phiWarning: true },
   };
   actor = ADA.name;
   types: AdminTypeSummary[] = [
-    { id: 'innovation', label: 'Innovation', description: 'An idea for something new.', referencePrefix: 'INN', order: 1, publishedVersion: 1, version: 1, firstRequestAt: '2026-01-05T09:00:13.000Z', codeLocked: true, hasUnpublishedChanges: false },
-    { id: 'legal', label: 'Legal', description: 'Not available yet.', referencePrefix: 'LGL', order: 4, publishedVersion: null, version: 1, codeLocked: false, hasUnpublishedChanges: false },
+    {
+      id: 'innovation',
+      label: 'Innovation',
+      description: 'An idea for something new.',
+      referencePrefix: 'INN',
+      order: 1,
+      publishedVersion: 1,
+      version: 1,
+      firstRequestAt: '2026-01-05T09:00:13.000Z',
+      codeLocked: true,
+      hasUnpublishedChanges: false,
+    },
+    {
+      id: 'legal',
+      label: 'Legal',
+      description: 'Not available yet.',
+      referencePrefix: 'LGL',
+      order: 4,
+      publishedVersion: null,
+      version: 1,
+      codeLocked: false,
+      hasUnpublishedChanges: false,
+    },
   ];
   versions = new Map<string, PublishedVersion[]>([
     ['innovation', [{ version: 1, publishedBy: ADA.name, publishedAt: '2026-01-05T09:00:00.000Z', notes: 'First version', definition: { ...innovationDefinition(), version: 1 } }]],
@@ -104,6 +138,12 @@ export class FakeAdminApi {
   /** How many of the next typed edits fail with a server error (nothing is stored). */
   failEdits = 0;
   /** Findings only the server knows (it also reads the earlier versions): added to every server check, so a test can reach 422 and 409 at publish. */
+  /**
+   * The routing trial: what the server would say for the draft at `revision` (it may wait, and so answer late). A trial that is not set says
+   * there is nothing to try it on. `trialFailure` makes it refuse, as the server does with 404, 422 and 500.
+   */
+  trial: ((revision: number) => RoutingTrialResponse | Promise<RoutingTrialResponse>) | null = null;
+  trialFailure: { code: ErrorCode; message: string; extra?: Partial<ApiErrorBody['error']> } | null = null;
   extraServerErrors: LintIssue[] = [];
   extraServerWarnings: LintIssue[] = [];
   private previous: typeof api.defaults.adapter;
@@ -182,8 +222,14 @@ export class FakeAdminApi {
 
   private view(typeId: string, d: DraftState): DraftView {
     return {
-      typeId, basedOnVersion: d.basedOn, revision: d.revision, dirty: this.dirty(typeId, d), updatedBy: d.updatedBy, updatedAt: d.updatedAt,
-      entityRevs: structuredClone(d.entityRevs), definition: structuredClone(d.definition),
+      typeId,
+      basedOnVersion: d.basedOn,
+      revision: d.revision,
+      dirty: this.dirty(typeId, d),
+      updatedBy: d.updatedBy,
+      updatedAt: d.updatedAt,
+      entityRevs: structuredClone(d.entityRevs),
+      definition: structuredClone(d.definition),
     };
   }
   private dirty(typeId: string, d: DraftState): boolean {
@@ -222,16 +268,24 @@ export class FakeAdminApi {
       if (!/^[A-Za-z]{2,4}$/.test(req.referencePrefix ?? '')) fieldErrors['referencePrefix'] = ['The code must be 2 to 4 letters.'];
       if (Object.keys(fieldErrors).length > 0) this.fail(config, 'VALIDATION', 'Some details are not valid.', { fieldErrors });
       if (this.types.some((t) => t.id === req.id)) this.fail(config, 'CONFLICT', `There is already a request type with the id "${req.id}".`);
-      if (this.types.some((t) => t.referencePrefix === req.referencePrefix.toUpperCase())) this.fail(config, 'CONFLICT', `The code ${req.referencePrefix.toUpperCase()} is already used by another request type.`);
+      if (this.types.some((t) => t.referencePrefix === req.referencePrefix.toUpperCase()))
+        this.fail(config, 'CONFLICT', `The code ${req.referencePrefix.toUpperCase()} is already used by another request type.`);
       const created: AdminTypeSummary = {
-        id: req.id, label: req.label, description: req.description, referencePrefix: req.referencePrefix.toUpperCase(),
-        order: this.types.length + 1, publishedVersion: null, version: 1, codeLocked: false, hasUnpublishedChanges: false,
+        id: req.id,
+        label: req.label,
+        description: req.description,
+        referencePrefix: req.referencePrefix.toUpperCase(),
+        order: this.types.length + 1,
+        publishedVersion: null,
+        version: 1,
+        codeLocked: false,
+        hasUnpublishedChanges: false,
       };
       this.types.push(created);
       return this.ok(config, created, 201);
     }
 
-    const m = /^\/admin\/types\/([^/]+)(?:\/(draft(?:\/(?:edits|lint|diff|explain|publish|discard|import-library))?|versions(?:\/\d+)?))?$/.exec(path);
+    const m = /^\/admin\/types\/([^/]+)(?:\/(draft(?:\/(?:edits|lint|diff|explain|routing-trial|publish|discard|import-library))?|versions(?:\/\d+)?))?$/.exec(path);
     if (!m) this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);
     const typeId = decodeURIComponent(m[1] ?? '');
     const sub = m[2] ?? '';
@@ -249,7 +303,9 @@ export class FakeAdminApi {
     }
     if (sub === 'versions' && method === 'GET') {
       const all = this.versions.get(typeId) ?? [];
-      const items: VersionSummary[] = [...all].reverse().map((v, i) => ({ version: v.version, publishedBy: v.publishedBy, publishedAt: v.publishedAt, notes: v.notes, isLatest: i === 0 }));
+      const items: VersionSummary[] = [...all]
+        .reverse()
+        .map((v, i) => ({ version: v.version, publishedBy: v.publishedBy, publishedAt: v.publishedAt, notes: v.notes, isLatest: i === 0 }));
       return this.ok(config, { typeId, items });
     }
     const vm = /^versions\/(\d+)$/.exec(sub);
@@ -259,7 +315,16 @@ export class FakeAdminApi {
       const v = all[at];
       if (!v) this.fail(config, 'NOT_FOUND', 'That version was never published.');
       const prev = at > 0 ? all[at - 1] : undefined;
-      return this.ok(config, { typeId, version: v.version, publishedBy: v.publishedBy, publishedAt: v.publishedAt, notes: v.notes, isLatest: at === all.length - 1, definition: v.definition, diff: prev ? diffDefinitions(prev.definition, v.definition) : null });
+      return this.ok(config, {
+        typeId,
+        version: v.version,
+        publishedBy: v.publishedBy,
+        publishedAt: v.publishedAt,
+        notes: v.notes,
+        isLatest: at === all.length - 1,
+        definition: v.definition,
+        diff: prev ? diffDefinitions(prev.definition, v.definition) : null,
+      });
     }
 
     const d = this.drafts.get(typeId);
@@ -280,7 +345,9 @@ export class FakeAdminApi {
       const r = applyEdit(d.definition, req.edit);
       if (!r.ok) this.fail(config, r.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'VALIDATION', r.message, { fieldErrors: { [entity]: [r.message] } });
       const bad = lintDefinition(r.definition).errors.filter((i) => CONDITION_RULES.includes(i.rule) && issueKey(i) === r.entity);
-      const wasBad = lintDefinition(d.definition).errors.filter((i) => CONDITION_RULES.includes(i.rule) && issueKey(i) === r.entity).map((i) => i.message);
+      const wasBad = lintDefinition(d.definition)
+        .errors.filter((i) => CONDITION_RULES.includes(i.rule) && issueKey(i) === r.entity)
+        .map((i) => i.message);
       const fresh = bad.filter((i) => !wasBad.includes(i.message));
       if (fresh.length > 0) this.fail(config, 'VALIDATION', fresh[0]!.message, { fieldErrors: { [r.entity]: fresh.map((i) => i.message) } });
       d.revision += 1;
@@ -316,9 +383,14 @@ export class FakeAdminApi {
           continue;
         }
         imported.push(c.id);
-        const edits = toView ? c.edits.filter(keepEdit).map((e): DefinitionEdit => (e.op === 'add' && e.collection === 'question' ? { ...e, item: { ...e.item, scope: 'request' } } : e)) : c.edits;
+        const edits = toView
+          ? c.edits.filter(keepEdit).map((e): DefinitionEdit => (e.op === 'add' && e.collection === 'question' ? { ...e, item: { ...e.item, scope: 'request' } } : e))
+          : c.edits;
         const itemView = c.edits.find((e) => e.op === 'add' && e.collection === 'view');
-        const extra: DefinitionEdit[] = toView && c.id === item.id && itemView && itemView.op === 'add' && itemView.collection === 'view' ? itemView.item.questionIds.map((questionId): DefinitionEdit => ({ op: 'viewAddQuestion', viewId: toView.viewId, questionId })) : [];
+        const extra: DefinitionEdit[] =
+          toView && c.id === item.id && itemView && itemView.op === 'add' && itemView.collection === 'view'
+            ? itemView.item.questionIds.map((questionId): DefinitionEdit => ({ op: 'viewAddQuestion', viewId: toView.viewId, questionId }))
+            : [];
         for (const e of [...edits, ...extra]) {
           const r = applyEdit(def, e);
           if (!r.ok) this.fail(config, 'VALIDATION', r.message);
@@ -347,7 +419,16 @@ export class FakeAdminApi {
         result: l.result,
         text: `"${labelOf((l.ref as { answer?: string } | undefined)?.answer ?? '')}" ${l.actual === undefined ? 'was not answered' : `was answered ${String(l.actual)}`}, so the rule is ${l.result === true ? 'met' : l.result === false ? 'not met' : 'undecided'}.`,
       }));
-      return this.ok(config, { result: e.result, summary: e.result === UNKNOWN ? 'The sample answers do not decide it yet.' : e.result ? 'The rule is met.' : 'The rule is not met.', leaves });
+      return this.ok(config, {
+        result: e.result,
+        summary: e.result === UNKNOWN ? 'The sample answers do not decide it yet.' : e.result ? 'The rule is met.' : 'The rule is not met.',
+        leaves,
+      });
+    }
+    if (sub === 'draft/routing-trial') {
+      if (this.trialFailure) this.fail(config, this.trialFailure.code, this.trialFailure.message, this.trialFailure.extra);
+      const at = d.revision;
+      return this.ok(config, await (this.trial ? this.trial(at) : { revision: at, tried: 0, undecided: 0, perDomain: [], changed: [] }));
     }
     if (sub === 'draft/discard') {
       const latest = this.latest(typeId);
@@ -373,7 +454,13 @@ export class FakeAdminApi {
         this.fail(config, 'REQUIREMENT_UNMET', 'The draft has warnings that need to be acknowledged.', { blockedBy: lint.warnings.map(issueSentence) });
       }
       const version = (latest?.version ?? 0) + 1;
-      const published: PublishedVersion = { version, publishedBy: this.actor, publishedAt: new Date().toISOString(), notes: req.notes ?? '', definition: { ...structuredClone(d.definition), version } };
+      const published: PublishedVersion = {
+        version,
+        publishedBy: this.actor,
+        publishedAt: new Date().toISOString(),
+        notes: req.notes ?? '',
+        definition: { ...structuredClone(d.definition), version },
+      };
       this.versions.set(typeId, [...(this.versions.get(typeId) ?? []), published]);
       const fresh = this.openDraft(typeId, this.actor);
       fresh.revision = d.revision + 1;

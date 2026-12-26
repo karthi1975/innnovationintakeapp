@@ -1,14 +1,15 @@
 /**
  * The rule builder's model (D-8): a show/hide rule is picked from lists, never typed as code. This file is the
  * pure part: which operators a question type allows, how the picked rows become a `Condition` (and back), the plain
- * sentence that reads a rule back, and the plain explanation of a "Try it" result. Nothing here branches on a field
+ * sentence that reads a rule back (in `conditionWords.ts`). Nothing here branches on a field
  * type by name: the table below is keyed by type, and what a type allows comes from the shared `OPERATOR_FIELD_TYPES`.
  */
 import { OPERATOR_FIELD_TYPES, type ComparisonOperator } from '@intake/shared/definitions/registries';
-import type { AnswerValue, Condition, FieldType, Literal, Question, Ref } from '@intake/shared/definitions/types';
-import type { ExplainLeaf, Truth } from '@intake/shared/engine/condition/index';
-import { UNKNOWN } from '@intake/shared/engine/condition/index';
-import { formatAnswer } from '../fields/registry.ts';
+import type { Condition, FieldType, Literal, Question, Ref } from '@intake/shared/definitions/types';
+import { OPERATOR_TEXT, isObj, opKeys, refOf } from './conditionBasics.ts';
+
+// The words moved to their own file; every name is still exported from here.
+export { describeCondition, explainLeafText, leafSentence, truthWords, type WordsContext } from './conditionWords.ts';
 
 /** What kind of value a comparison on this type takes. */
 export type ValueKind = 'none' | 'option' | 'options' | 'number' | 'text' | 'date';
@@ -32,7 +33,19 @@ const COMPARE_VALUE: Readonly<Record<FieldType, ValueKind>> = {
 
 /** Types answered with Yes or No: they get "is Yes" and "is No" instead of a value box. */
 const YES_NO: Readonly<Record<FieldType, boolean>> = {
-  shortText: false, longText: false, number: false, money: false, date: false, singleChoice: false, multiChoice: false, yesNo: true, yesNoDescribe: true, person: false, approvedSponsor: false, moneyRange: false, table: false,
+  shortText: false,
+  longText: false,
+  number: false,
+  money: false,
+  date: false,
+  singleChoice: false,
+  multiChoice: false,
+  yesNo: true,
+  yesNoDescribe: true,
+  person: false,
+  approvedSponsor: false,
+  moneyRange: false,
+  table: false,
 };
 
 /** Types a rule may NOT use as a plain-language operand in routing (open text): the server refuses them too. */
@@ -44,21 +57,6 @@ export interface OperatorChoice {
   value: ValueKind;
 }
 
-const OPERATOR_TEXT: Readonly<Record<string, string>> = {
-  yes: 'is Yes',
-  no: 'is No',
-  is: 'is',
-  isExactly: 'is exactly',
-  isOn: 'is on',
-  oneOf: 'is one of',
-  includes: 'includes',
-  gt: 'is more than',
-  gte: 'is at least',
-  lt: 'is less than',
-  lte: 'is at most',
-  answered: 'has been answered',
-};
-
 const has = (op: ComparisonOperator, q: Question): boolean => (OPERATOR_FIELD_TYPES[op] as readonly string[]).includes(q.type);
 
 /** The operators this question's type allows, in the order a person would look for them. Nothing else is offered. */
@@ -69,7 +67,8 @@ export function operatorsFor(q: Question): OperatorChoice[] {
     if (has('isTrue', q)) out.push({ id: 'yes', label: OPERATOR_TEXT['yes']!, value: 'none' });
     if (has('eq', q)) out.push({ id: 'no', label: OPERATOR_TEXT['no']!, value: 'none' });
   } else {
-    if (has('eq', q) && kind !== 'none') out.push({ id: 'eq', label: kind === 'option' ? OPERATOR_TEXT['is']! : kind === 'date' ? OPERATOR_TEXT['isOn']! : OPERATOR_TEXT['isExactly']!, value: kind });
+    if (has('eq', q) && kind !== 'none')
+      out.push({ id: 'eq', label: kind === 'option' ? OPERATOR_TEXT['is']! : kind === 'date' ? OPERATOR_TEXT['isOn']! : OPERATOR_TEXT['isExactly']!, value: kind });
     if (has('in', q) && kind === 'option') out.push({ id: 'in', label: OPERATOR_TEXT['oneOf']!, value: 'options' });
     if (has('includes', q)) out.push({ id: 'includes', label: OPERATOR_TEXT['includes']!, value: 'option' });
     for (const op of ['gt', 'gte', 'lt', 'lte'] as const) if (has(op, q)) out.push({ id: op, label: OPERATOR_TEXT[op]!, value: 'number' });
@@ -110,10 +109,6 @@ let counter = 0;
 export const rowKey = (): string => `row${(counter += 1)}`;
 export const emptyLeaf = (): LeafRow => ({ kind: 'leaf', key: rowKey(), ref: '', fact: false, op: '', value: '' });
 export const emptyGroup = (mode: GroupMode = 'all'): GroupRow => ({ kind: 'group', key: rowKey(), mode, children: [emptyLeaf()] });
-
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const opKeys = (c: unknown): string[] => (isObj(c) ? Object.keys(c).filter((k) => k !== 'label') : []);
-const refOf = (r: unknown): { ref: string; fact: boolean } | null => (isObj(r) && typeof r['answer'] === 'string' ? { ref: r['answer'], fact: false } : isObj(r) && typeof r['fact'] === 'string' ? { ref: r['fact'], fact: true } : null);
 
 function leafFrom(c: Condition, byId: ReadonlyMap<string, Question>): LeafRow | null {
   const [op] = opKeys(c);
@@ -241,96 +236,6 @@ export function conditionFromRows(root: GroupRow, byId: ReadonlyMap<string, Ques
   const text = label?.trim();
   return text ? ({ label: text, ...c } as Condition) : c;
 }
-
-// ── plain words ──
-
-export interface WordsContext {
-  questions: ReadonlyMap<string, Question>;
-  facts?: ReadonlyMap<string, string>;
-}
-
-const quote = (s: string): string => `“${s}”`;
-const subjectOf = (ref: unknown, ctx: WordsContext): string => {
-  const r = refOf(ref);
-  if (!r) return 'something';
-  if (r.fact) return ctx.facts?.get(r.ref) ?? r.ref;
-  return quote(ctx.questions.get(r.ref)?.label ?? r.ref);
-};
-const optionLabel = (ref: unknown, id: unknown, ctx: WordsContext): string => {
-  const r = refOf(ref);
-  const label = r ? ctx.questions.get(r.ref)?.options?.find((o) => o.id === id)?.label : undefined;
-  return quote(label ?? String(id));
-};
-
-/** One test, in words: `“Is a vendor involved?” is Yes`. */
-export function leafSentence(c: Condition, ctx: WordsContext): string {
-  const body = c as unknown as Record<string, unknown>;
-  const [op] = opKeys(c);
-  if (op === undefined) return 'an unfinished condition';
-  if (op === 'const') return body['const'] === true ? 'always' : 'never';
-  if (op === 'isTrue') return `${subjectOf(body[op], ctx)} is Yes`;
-  if (op === 'answered') return `${subjectOf(body[op], ctx)} has been answered`;
-  const arg = body[op];
-  if (!Array.isArray(arg)) return 'an unfinished condition';
-  const subject = subjectOf(arg[0], ctx);
-  const operand = arg[1];
-  const q = ctx.questions.get(refOf(arg[0])?.ref ?? '');
-  switch (op) {
-    case 'eq':
-      if (typeof operand === 'boolean') return `${subject} is ${operand ? 'Yes' : 'No'}`;
-      return q?.options ? `${subject} is ${optionLabel(arg[0], operand, ctx)}` : `${subject} is ${typeof operand === 'number' ? String(operand) : quote(String(operand))}`;
-    case 'in':
-      return `${subject} is one of ${(Array.isArray(operand) ? operand : []).map((o) => optionLabel(arg[0], o, ctx)).join(', ')}`;
-    case 'includes':
-      return `${subject} includes ${optionLabel(arg[0], operand, ctx)}`;
-    default:
-      return `${subject} ${OPERATOR_TEXT[op] ?? op} ${String(operand)}`;
-  }
-}
-
-/** A whole rule as one sentence, mirroring its groups: `“A” is Yes and either “B” is No or “C” is Yes`. */
-export function describeCondition(cond: Condition, ctx: WordsContext): string {
-  const body = cond as unknown as Record<string, unknown>;
-  const [op] = opKeys(cond);
-  const join = (list: unknown, word: string, nested: boolean): string => {
-    const parts = (Array.isArray(list) ? list : []).map((x) => describeCondition(x as Condition, ctx));
-    if (parts.length === 0) return 'nothing is set';
-    if (parts.length === 1) return parts[0]!;
-    const text = parts.join(` ${word} `);
-    return nested ? `(${text})` : text;
-  };
-  if (op === 'all') return join(body['all'], 'and', false);
-  if (op === 'any') return (Array.isArray(body['any']) && body['any'].length > 1 ? 'either ' : '') + join(body['any'], 'or', false);
-  if (op === 'not') {
-    const inner = body['not'];
-    const [innerOp] = opKeys(inner);
-    if (innerOp === 'any' && isObj(inner)) return `none of these is true: ${(Array.isArray(inner['any']) ? inner['any'] : []).map((x) => describeCondition(x as Condition, ctx)).join('; ')}`;
-    if (innerOp === 'all' && isObj(inner)) return `these are not all true: ${(Array.isArray(inner['all']) ? inner['all'] : []).map((x) => describeCondition(x as Condition, ctx)).join('; ')}`;
-    return `it is not the case that ${describeCondition(inner as Condition, ctx)}`;
-  }
-  return leafSentence(cond, ctx);
-}
-
-/** The words for the result of a "Try it", with the parts that decided it. */
-export function explainLeafText(leaf: ExplainLeaf, ctx: WordsContext): string {
-  const r = refOf(leaf.ref);
-  const q = r && !r.fact ? ctx.questions.get(r.ref) : undefined;
-  const part =
-    leaf.op === 'invalid' || leaf.op === 'const'
-      ? 'this part'
-      : leafSentence(
-          (leaf.op === 'answered' || leaf.op === 'isTrue'
-            ? { [leaf.op]: leaf.ref }
-            : { [leaf.op]: [leaf.ref, leaf.operand] }) as unknown as Condition,
-          ctx,
-        );
-  const shown = leaf.actual === undefined || leaf.actual === null ? undefined : q ? formatAnswer(q, leaf.actual as AnswerValue) : String(leaf.actual);
-  const answered = r ? `${subjectOf(leaf.ref, ctx)} ${shown === undefined || shown === '' ? 'was not answered' : `was answered ${shown}`}` : 'This part could not be read';
-  const verdict = leaf.result === UNKNOWN ? 'cannot be decided yet' : leaf.result ? 'is met' : 'is not met';
-  return `${answered}, so the test ${part} ${verdict}.`;
-}
-
-export const truthWords = (t: Truth, yes: string, no: string, unknown = 'Cannot be decided yet'): string => (t === UNKNOWN ? unknown : t ? yes : no);
 
 // ── a question's place in the definition ──
 

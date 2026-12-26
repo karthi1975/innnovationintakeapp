@@ -1,0 +1,253 @@
+/**
+ * RuleConditions: a routing rule as sentences. "Ask this domain when one of these is true": each condition is one sentence on a button, and
+ * pressing it opens only that condition. A condition made only of ticked answers opens as those ticks; any other opens in the full rule
+ * builder (today's), for that condition alone. A rule with one condition is open at once. Nothing is sent by opening or closing; an edit
+ * sends the whole rule with only that condition changed (`ruleSentences.ts`).
+ */
+import { Checkbox, makeStyles, tokens } from '@fluentui/react-components';
+import { ChevronDown16Regular, ChevronRight16Regular } from '@fluentui/react-icons';
+import type { Condition, Question } from '@intake/shared/definitions/types';
+import { useEffect, useId, useRef, useState } from 'react';
+import { brand } from '../../theme/colors.ts';
+import { action } from '../../theme/semantic.ts';
+import { density, textStyle } from '../../theme/density.ts';
+import { AppButton } from '../common/index.ts';
+import { border, pad, radius } from '../common/styles.ts';
+import { AppConditionBuilder, type AppConditionBuilderProps } from './AppConditionBuilder.tsx';
+import { joinRule, sentenceOf, splitRule, toggleAnswer, type RulePart } from './ruleSentences.ts';
+
+export type BuilderShare = Omit<AppConditionBuilderProps, 'label' | 'condition' | 'onChange' | 'withReason' | 'removable'>;
+
+export interface RuleConditionsProps {
+  when: Condition;
+  questions: ReadonlyMap<string, Question>;
+  /** Everything the full builder needs except the condition itself. */
+  builder: BuilderShare;
+  /** The whole rule with one condition changed. Called only for a finished, valid rule. */
+  onChange: (when: Condition) => void;
+}
+
+const useStyles = makeStyles({
+  root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
+  item: { ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), backgroundColor: brand.white, display: 'flex', flexDirection: 'column' },
+  head: {
+    boxSizing: 'border-box',
+    width: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    columnGap: density.gap.inline,
+    textAlign: 'left',
+    cursor: 'pointer',
+    backgroundColor: 'transparent',
+    color: brand.bodyText,
+    ...textStyle.body,
+    ...border('transparent'),
+    ...pad(density.pad.rowV, density.pad.rowH),
+    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: action.main, outlineOffset: tokens.strokeWidthThick },
+  },
+  body: {
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: density.gap.field,
+    ...pad(density.pad.rowV, density.pad.rowH),
+    borderTop: `${tokens.strokeWidthThin} solid ${brand.saltFlat}`,
+  },
+  ticks: { display: 'flex', flexDirection: 'column' },
+  question: { ...textStyle.small, color: brand.slateGray, margin: 0 },
+  note: { ...textStyle.small, color: brand.slateGray, margin: 0 },
+  actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight },
+});
+
+/** The key of the builder for a new condition, among the ones kept for the conditions that are there. */
+const NEW = -1;
+const LOST = 'The rule changed while you were typing, so the condition that was not finished was cleared.';
+
+export function RuleConditions({ when, questions, builder, onChange }: RuleConditionsProps) {
+  const styles = useStyles();
+  const sayId = useId();
+  const parts = splitRule(when, questions);
+  const [open, setOpen] = useState<ReadonlySet<number>>(() => (parts.length === 1 ? new Set([0]) : new Set<number>()));
+  const [adding, setAdding] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  /** Conditions whose rows are being typed and are not a rule yet. Their builders stay (hidden when closed), so nothing typed is lost by closing. */
+  const [unfinished, setUnfinished] = useState<ReadonlySet<number>>(new Set());
+  const [lost, setLost] = useState(false);
+  const heads = useRef<(HTMLButtonElement | null)[]>([]);
+  const addButton = useRef<HTMLDivElement | null>(null);
+  const pending = useRef<{ head: number } | 'add' | null>(null);
+  const ctx = { questions, ...(builder.facts ? { facts: builder.facts } : {}) };
+
+  const mark = (k: number, on: boolean): void => setUnfinished((s) => (s.has(k) === on ? s : new Set(on ? [...s, k] : [...s].filter((x) => x !== k))));
+  // The rule changed under a condition being typed (an undo, someone else): that builder shows the new rule, and it is said in words that the rows were cleared.
+  const sig = parts.map((p) => JSON.stringify(p.condition)).join('\n');
+  const [seen, setSeen] = useState({ sig, list: parts.map((p) => JSON.stringify(p.condition)) });
+  if (sig !== seen.sig) {
+    const now = parts.map((p) => JSON.stringify(p.condition));
+    const gone = [...unfinished].filter((k) => k >= 0 && (now.length !== seen.list.length || now[k] !== seen.list[k]));
+    setSeen({ sig, list: now });
+    if (gone.length > 0) {
+      setUnfinished(new Set([...unfinished].filter((k) => !gone.includes(k))));
+      setLost(true);
+    }
+  }
+  useEffect(() => {
+    const p = pending.current;
+    const el = p === 'add' ? addButton.current?.querySelector('button') : p ? heads.current[p.head] : null;
+    if (el) {
+      pending.current = null;
+      el.focus();
+    }
+  });
+
+  const toggle = (i: number): void => {
+    pending.current = null;
+    setLost(false);
+    setOpen((o) => new Set(o.has(i) ? [...o].filter((x) => x !== i) : [...o, i]));
+  };
+  const replace = (i: number, c: Condition): void =>
+    onChange(
+      joinRule(
+        when,
+        parts.map((p, j) => (j === i ? c : p.condition)),
+      ),
+    );
+  const remove = (i: number): void => {
+    setOpen(new Set());
+    setUnfinished(new Set());
+    pending.current = { head: Math.max(0, i - 1) };
+    onChange(
+      joinRule(
+        when,
+        parts.filter((_, j) => j !== i).map((p) => p.condition),
+      ),
+    );
+  };
+  const stopAdding = (): void => {
+    setAdding(false);
+    mark(NEW, false);
+  };
+
+  const ticks = (p: RulePart, i: number) =>
+    p.ticks.map((t) => {
+      const q = questions.get(t.questionId);
+      const key = `${i}:${t.leaf}`;
+      return (
+        <div key={key} role="group" aria-label={`Answers for ${q?.label ?? t.questionId}`} aria-describedby={refused === key ? sayId : undefined} className={styles.ticks}>
+          <p className={styles.question}>{q?.label}</p>
+          {(q?.options ?? []).map((o) => (
+            <Checkbox
+              key={o.id}
+              label={o.label}
+              checked={t.answers.includes(o.id)}
+              onChange={(_, d) => {
+                if (!d.checked && t.answers.length === 1 && t.answers[0] === o.id) return setRefused(key);
+                setRefused(null);
+                replace(i, toggleAnswer(p.condition, t.leaf, o.id, d.checked === true));
+              }}
+            />
+          ))}
+          {refused === key ? (
+            <p id={sayId} role="alert" className={styles.note}>
+              Choose at least one answer.
+            </p>
+          ) : null}
+        </div>
+      );
+    });
+
+  return (
+    <div className={styles.root}>
+      {lost ? (
+        <p role="status" className={styles.note}>
+          {LOST}
+        </p>
+      ) : null}
+      {parts.map((p, i) => {
+        const isOpen = open.has(i);
+        const typing = unfinished.has(i);
+        return (
+          <div key={i} className={styles.item}>
+            <button
+              type="button"
+              ref={(el) => {
+                heads.current[i] = el;
+              }}
+              className={styles.head}
+              aria-expanded={isOpen}
+              onClick={() => toggle(i)}
+            >
+              {isOpen ? <ChevronDown16Regular aria-hidden /> : <ChevronRight16Regular aria-hidden />}
+              <span>{sentenceOf(p.condition, ctx)}</span>
+              {typing ? <span className={styles.note}>(not finished)</span> : null}
+            </button>
+            {isOpen || typing ? (
+              <div className={styles.body} hidden={!isOpen}>
+                {p.kind === 'sentence' ? (
+                  ticks(p, i)
+                ) : (
+                  <AppConditionBuilder
+                    {...builder}
+                    key={i}
+                    label={parts.length === 1 ? 'Routing rule' : `Condition ${i + 1}`}
+                    condition={p.condition}
+                    onChange={(c) => c && replace(i, c)}
+                    onUnfinished={(on) => mark(i, on)}
+                  />
+                )}
+                {parts.length > 1 ? (
+                  <div className={styles.actions}>
+                    <AppButton variant="ghost" onClick={() => remove(i)}>
+                      Remove this condition from the rule
+                    </AppButton>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      {adding ? (
+        <div className={styles.item}>
+          <div className={styles.body}>
+            <AppConditionBuilder
+              {...builder}
+              label="New condition"
+              condition={null}
+              onUnfinished={(on) => mark(NEW, on)}
+              onChange={(c) => {
+                if (!c) return;
+                stopAdding();
+                setOpen((o) => new Set([...o, parts.length]));
+                pending.current = { head: parts.length };
+                onChange(joinRule(when, [...parts.map((p) => p.condition), c]));
+              }}
+            />
+            <div className={styles.actions}>
+              <AppButton
+                variant="ghost"
+                onClick={() => {
+                  pending.current = 'add';
+                  stopAdding();
+                }}
+              >
+                {unfinished.has(NEW) ? 'Discard this condition' : 'Cancel'}
+              </AppButton>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.actions} ref={addButton}>
+          <AppButton
+            variant="secondary"
+            onClick={() => {
+              setLost(false);
+              setAdding(true);
+            }}
+          >
+            Add another condition
+          </AppButton>
+        </div>
+      )}
+    </div>
+  );
+}

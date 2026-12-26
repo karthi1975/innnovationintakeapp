@@ -4,7 +4,7 @@
  * one with `useDraftEditor`, because each one needs the revision the last one returned.
  */
 import type { AdminLintResponse, CreateTypeRequest, ExplainRequest, PublishRequest } from '@intake/shared/api/admin';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { adminService } from '../../services/adminService.ts';
 import { TYPES_QUERY_KEY } from './useTypes.ts';
@@ -67,7 +67,10 @@ export function useOpenDraft(typeId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => adminService.openDraft(typeId),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ADMIN_DRAFT_KEY(typeId) }),
+    onSuccess: () => {
+      dropTrials(qc);
+      void qc.invalidateQueries({ queryKey: ADMIN_DRAFT_KEY(typeId) });
+    },
   });
 }
 
@@ -90,11 +93,32 @@ export function useExplainOnServer(typeId: string) {
   return useMutation({ mutationFn: (body: ExplainRequest) => adminService.explain(typeId, body) });
 }
 
+/**
+ * The draft's routing rules tried on the requests already sent. `revision` is the saved draft it is asked for, and it is part of the key:
+ * a reply for an older revision is kept under its own key and never shown as the answer for a newer one. The last answer is kept while the
+ * next one comes (`isPlaceholderData`), so the pane can say it belongs to an older edit instead of going blank.
+ */
+/** A new draft can reuse a revision number, and a publish changes what "before" is: no trial kept under a number may be read as the answer for the next draft. */
+const dropTrials = (qc: QueryClient): void => qc.removeQueries({ queryKey: ['admin', 'routing-trial'] });
+
+export function useRoutingTrial(typeId: string, revision: number) {
+  return useQuery({
+    queryKey: ['admin', 'routing-trial', typeId, revision] as const,
+    queryFn: () => adminService.routingTrial(typeId),
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 60_000,
+    gcTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function usePublish(typeId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: PublishRequest) => adminService.publish(typeId, body),
     onSuccess: () => {
+      dropTrials(qc);
       void qc.invalidateQueries({ queryKey: ['admin'] });
       void qc.invalidateQueries({ queryKey: TYPES_QUERY_KEY });
     },
@@ -105,7 +129,10 @@ export function useDiscard(typeId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => adminService.discard(typeId),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['admin'] }),
+    onSuccess: () => {
+      dropTrials(qc);
+      void qc.invalidateQueries({ queryKey: ['admin'] });
+    },
   });
 }
 

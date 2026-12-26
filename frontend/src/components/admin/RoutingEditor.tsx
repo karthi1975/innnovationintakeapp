@@ -11,9 +11,12 @@ import type { AnswerValue, Condition, Definition, DomainRouting } from '@intake/
 import { useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppConditionBuilder } from './AppConditionBuilder.tsx';
+import { RuleConditions } from './RuleConditions.tsx';
 import { CommitTextarea } from './controls.tsx';
 import { describeCondition, isClosedForRouting } from './conditionModel.ts';
+
+/** A rule of one condition reads as one line under its heading; a rule of several is its sentences. */
+const isOneCondition = (when: Condition): boolean => !Array.isArray((when as { any?: unknown }).any) || (when as { any: unknown[] }).any.length < 2;
 
 export interface RoutingEditorProps {
   rule: DomainRouting;
@@ -44,12 +47,21 @@ export function RoutingEditor({ rule, definition, send, answers, onAnswerChange,
         <p className={styles.note}>
           The business analyst decides {domain} by hand, with a reason. The app does not decide it. The analyst sees the answers listed here, and the notice below.
         </p>
-        <CommitTextarea label={`What the analyst is told about ${domain}`} value={rule.notice} check={(t) => (t === '' ? 'The notice cannot be empty.' : null)} onCommit={(t) => update({ notice: t })} />
+        <CommitTextarea
+          label={`What the analyst is told about ${domain}`}
+          value={rule.notice}
+          check={(t) => (t === '' ? 'The notice cannot be empty.' : null)}
+          onCommit={(t) => update({ notice: t })}
+        />
         <div className={styles.group}>
           <Text as="h3" className={styles.heading}>
             Answers the analyst looks at
           </Text>
-          <ul>{rule.factIds.map((id) => <li key={id}>{byId.get(id)?.label ?? `A question that no longer exists (${id})`}</li>)}</ul>
+          <ul>
+            {rule.factIds.map((id) => (
+              <li key={id}>{byId.get(id)?.label ?? `A question that no longer exists (${id})`}</li>
+            ))}
+          </ul>
         </div>
       </div>
     );
@@ -59,31 +71,40 @@ export function RoutingEditor({ rule, definition, send, answers, onAnswerChange,
   const factLabels = new Map(rule.pass === 2 ? definition.routing.derivedFacts.map((f) => [f.id, 'The number of other domains routed'] as const) : []);
   return (
     <div className={styles.root}>
-      <p className={styles.note}>The app decides {domain} from the answers. {rule.pass === 2 ? 'This rule is worked out after the others, so it can use how many other domains were routed.' : ''}</p>
+      <p className={styles.note}>
+        The app decides {domain} from the answers. {rule.pass === 2 ? 'This rule is worked out after the others, so it can use how many other domains were routed.' : ''}
+      </p>
       <div className={styles.group} role="group" aria-label={`When ${domain} is routed`}>
         <Text as="h3" className={styles.heading}>
           Route to {domain} when
         </Text>
-        <p className={styles.note}>Now: {describeCondition(rule.when, { questions: byId, facts: factLabels })}.</p>
-        <AppConditionBuilder
+        {isOneCondition(rule.when) ? <p className={styles.note}>Now: {describeCondition(rule.when, { questions: byId, facts: factLabels })}.</p> : null}
+        <RuleConditions
           key={rule.domain}
-          label="Routing rule"
-          condition={rule.when}
-          allowed={closed}
-          everyQuestion={definition.questions}
-          facts={factLabels}
-          scopeNote="Routing can read only questions with a fixed set of answers: numbers, money, choices and Yes or No. Free text is not offered."
-          resultWords={{ yes: 'The domain would be routed.', no: 'The domain would not be routed.' }}
-          answers={answers}
-          onAnswerChange={onAnswerChange}
-          sampleFacts={facts}
-          onFactChange={(id, v) => setFacts((f) => ({ ...f, ...(v === undefined ? {} : { [id]: v }) }))}
-          onChange={(c) => c && update({ when: c })}
-          explainOnServer={explainOnServer}
+          when={rule.when}
+          questions={byId}
+          onChange={(c) => update({ when: c })}
+          builder={{
+            allowed: closed,
+            everyQuestion: definition.questions,
+            facts: factLabels,
+            scopeNote: 'Routing can read only questions with a fixed set of answers: numbers, money, choices and Yes or No. Free text is not offered.',
+            resultWords: { yes: 'The domain would be routed.', no: 'The domain would not be routed.' },
+            answers,
+            onAnswerChange,
+            sampleFacts: facts,
+            onFactChange: (id, v) => setFacts((f) => ({ ...f, ...(v === undefined ? {} : { [id]: v }) })),
+            explainOnServer,
+          }}
         />
       </div>
       <CommitTextarea label="Reason shown when it is routed" value={rule.reason} check={(t) => (t === '' ? 'A reason is needed.' : null)} onCommit={(t) => update({ reason: t })} />
-      <CommitTextarea label="Reason shown when it is not routed" value={rule.reasonNotRouted} check={(t) => (t === '' ? 'A reason is needed.' : null)} onCommit={(t) => update({ reasonNotRouted: t })} />
+      <CommitTextarea
+        label="Reason shown when it is not routed"
+        value={rule.reasonNotRouted}
+        check={(t) => (t === '' ? 'A reason is needed.' : null)}
+        onCommit={(t) => update({ reasonNotRouted: t })}
+      />
     </div>
   );
 }
