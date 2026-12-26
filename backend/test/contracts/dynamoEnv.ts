@@ -20,11 +20,11 @@ export function guardToDynamoLocal(): void {
 }
 
 /** A fresh table, created from schema.ts, dropped on dispose. Contract tests never touch the dev data. */
-export async function freshDynamoTable(): Promise<{ table: ItemTable; dispose: () => Promise<void> }> {
+export async function freshDynamoTable(): Promise<{ table: ItemTable; name: string; dispose: () => Promise<void> }> {
   if (!DYNAMO_ENDPOINT) throw new Error('DYNAMODB_LOCAL_ENDPOINT is not set');
   const name = tableName(`contract-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
   const low = createDynamoClient({ endpoint: DYNAMO_ENDPOINT });
   await ensureTable(low, name);
   const table = new DynamoItemTable(createDocumentClient({ endpoint: DYNAMO_ENDPOINT }), name);
-  return { table, dispose: () => dropTable(low, name) };
+  return { table, name, dispose: () => dropTable(low, name) };
 }

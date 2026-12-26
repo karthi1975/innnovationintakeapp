@@ -89,6 +89,8 @@ export class TransactionCancelledError extends Error {
  * - `count` returns the number of matching items without returning them.
  * - `transact` applies all ops or none (at most 100). A failed condition throws
  *   `TransactionCancelledError` and changes nothing.
+ * - `transact` and `increment` wait and try again while another transaction holds an item (AWS only). Still held
+ *   after a few tries, they throw `ConflictError` (the API answers 409); nothing was written.
  * - `increment` atomically adds to a counter and returns the new value; concurrent callers never
  *   see the same value. It is not part of a transaction, so a later failure leaves a gap.
  */

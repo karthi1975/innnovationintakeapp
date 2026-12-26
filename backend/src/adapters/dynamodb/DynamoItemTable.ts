@@ -1,6 +1,5 @@
 // The one production implementation of `ItemTable` (ARCH "Table seam"). It runs against AWS when
 // deployed and against the DynamoDB Local container on a local run. It has no scan and no filter.
-import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import {
   GetCommand,
   QueryCommand,
@@ -10,7 +9,6 @@ import {
   type TransactWriteCommandInput,
 } from '@aws-sdk/lib-dynamodb';
 import type {
-  CancelReason,
   Condition,
   CountArgs,
   ItemKey,
@@ -20,8 +18,9 @@ import type {
   TableItem,
   TransactOp,
 } from '../table/ItemTable.ts';
-import { InvalidCursorError, TransactionCancelledError } from '../table/ItemTable.ts';
+import { InvalidCursorError } from '../table/ItemTable.ts';
 import { gsiByName } from '../table/schema.ts';
+import { cancelledError, REAL_TIMING, retryWhileBusy, type RetryTiming } from './conflictRetry.ts';
 
 const MAX_TRANSACT_OPS = 100;
 
@@ -56,20 +55,6 @@ function withCondition(condition: Condition | undefined, prefix: string, attrs: 
 
 const nonEmpty = <T extends object>(o: T): T | undefined => (Object.keys(o).length > 0 ? o : undefined);
 
-function reasonOf(code: string | undefined): CancelReason {
-  switch (code) {
-    case undefined:
-    case 'None':
-      return 'none';
-    case 'ConditionalCheckFailed':
-      return 'conditionFailed';
-    case 'TransactionConflict':
-      return 'conflict';
-    default:
-      return 'other';
-  }
-}
-
 function encodeCursor(key: Record<string, unknown>): string {
   return Buffer.from(JSON.stringify(key)).toString('base64url');
 }
@@ -92,6 +77,7 @@ export class DynamoItemTable implements ItemTable {
   constructor(
     private readonly client: DynamoDBDocumentClient,
     private readonly tableName: string,
+    private readonly timing: RetryTiming = REAL_TIMING,
   ) {}
 
   async get(key: ItemKey, opts?: { consistent?: boolean }): Promise<TableItem | null> {
@@ -248,28 +234,29 @@ export class DynamoItemTable implements ItemTable {
         }
       }
     });
-    try {
-      await this.client.send(new TransactWriteCommand({ TransactItems: items }));
-    } catch (error) {
-      if (error instanceof TransactionCanceledException) {
-        const reasons = ops.map((_, i) => reasonOf(error.CancellationReasons?.[i]?.Code));
-        throw new TransactionCancelledError(reasons);
+    await retryWhileBusy(async () => {
+      try {
+        // A new command for each try: it gets its own request token.
+        await this.client.send(new TransactWriteCommand({ TransactItems: items }));
+      } catch (error) {
+        throw cancelledError(error, ops.length);
       }
-      throw error;
-    }
+    }, this.timing);
   }
 
   async increment(key: ItemKey, attribute: string, by: number): Promise<number> {
-    const out = await this.client.send(
-      new UpdateCommand({
-        TableName: this.tableName,
-        Key: { pk: key.pk, sk: key.sk },
-        UpdateExpression: 'SET #a = if_not_exists(#a, :zero) + :by',
-        ExpressionAttributeNames: { '#a': attribute },
-        ExpressionAttributeValues: { ':by': by, ':zero': 0 },
-        ReturnValues: 'UPDATED_NEW',
-      }),
-    );
+    const add = () =>
+      this.client.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: { pk: key.pk, sk: key.sk },
+          UpdateExpression: 'SET #a = if_not_exists(#a, :zero) + :by',
+          ExpressionAttributeNames: { '#a': attribute },
+          ExpressionAttributeValues: { ':by': by, ':zero': 0 },
+          ReturnValues: 'UPDATED_NEW',
+        }),
+      );
+    const out = await retryWhileBusy(add, this.timing);
     const value = out.Attributes?.[attribute];
     if (typeof value !== 'number') throw new Error('increment did not return a number');
     return value;

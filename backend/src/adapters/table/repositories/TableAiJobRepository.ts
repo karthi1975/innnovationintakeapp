@@ -60,7 +60,8 @@ export class TableAiJobRepository implements AiJobStore {
       await this.table.transact([{ kind: 'delete', key: aiKeys.lock(submissionId, task, domain), condition: { kind: 'attrEquals', attribute: 'owner', value: owner } }]);
     } catch (error) {
       // Not ours any more (expired and taken by another job) or already gone: nothing to release.
-      if (error instanceof TransactionCancelledError) return;
+      // Still busy after the table's retries: the lock runs out by itself, and a finished job must not fail because of it.
+      if (error instanceof TransactionCancelledError || error instanceof ConflictError) return;
       throw error;
     }
   }
