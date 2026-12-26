@@ -41,10 +41,21 @@ const question = z.strictObject({
   scope: z.enum(['request', 'door']).optional(),
   aiExcluded: z.literal(true).optional(),
   decisionOutcome: z.literal(true).optional(),
+  ai: z.strictObject({ whenNotStated: id.optional(), hint: text.optional(), negativeOptions: z.array(id).max(200).optional() }).optional(),
+  cues: z.strictObject({ phrases: z.array(short.min(1)).max(100), suggests: id }).optional(),
   columns: z.array(z.strictObject({ id, label: short.min(1), type: z.enum(['shortText', 'longText', 'number']), maxLength: z.number().int().optional() })).min(1).max(6).optional(),
 });
+/** Text by page group. */
+const pageText = z.record(z.string(), short);
 const layout = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('paged'), chunkBy: z.enum(['question', 'pageGroup']), outline: z.literal('stepLabel'), aiEntry: z.enum(['none', 'freeText']) }),
+  z.strictObject({
+    kind: z.literal('paged'),
+    chunkBy: z.enum(['question', 'pageGroup']),
+    outline: z.literal('stepLabel'),
+    aiEntry: z.enum(['none', 'freeText']),
+    pageLabels: pageText.optional(),
+    pageNotes: pageText.optional(),
+  }),
   z.strictObject({
     kind: z.literal('sectioned'),
     chunkSize: z.number().int().min(1).max(100),
@@ -101,6 +112,7 @@ const transition = z.strictObject({
   undoable: z.boolean(),
   confirm: text.optional(),
   effects: z.array(z.enum(TRANSITION_EFFECTS)).max(10).optional(),
+  branches: z.array(z.strictObject({ requires: z.array(requirement).max(50), to: id })).max(20).optional(),
 });
 const rubric = z.strictObject({
   id,
@@ -119,6 +131,14 @@ const aiTask = z.strictObject({
   maxItems: z.number().int().min(1).max(100).optional(),
   domains: z.array(id).max(50).optional(),
   documentKindIds: z.array(id).max(50).optional(),
+  intro: text.optional(),
+  deadline: z.strictObject({ attemptMs: z.number().int().min(1), retries: z.number().int().min(0) }).optional(),
+  output: z.enum(['suggestions', 'checks']).optional(),
+  retrieval: z.strictObject({ corpusId: id, maxItems: z.number().int().min(1).max(3) }).optional(),
+  version: z.literal(2).optional(),
+  insights: z.boolean().optional(),
+  runAfter: z.array(id).max(50).optional(),
+  modelSetting: z.enum(['default', 'alternate']).optional(),
 });
 
 const nullable = <T extends z.ZodType>(t: T) => t.nullable();

@@ -71,7 +71,10 @@ function conditionsOf(collection: EditCollection, item: unknown): Scoped[] {
     return r.mode === 'computed' && r.when !== undefined ? [{ condition: r.when, scope: { kind: 'routing', pass: r.pass === 2 ? 2 : 1 }, path: 'when' }] : [];
   }
   if (collection === 'transition') {
-    return (item as Transition).requires.flatMap((req, i) => ('condition' in req ? [{ condition: req.condition, scope: { kind: 'workflow' } as ConditionScope, path: `requires[${i}].condition` }] : []));
+    const t = item as Transition;
+    const inList = (reqs: Transition['requires'], at: string): Scoped[] =>
+      reqs.flatMap((req, i) => ('condition' in req ? [{ condition: req.condition, scope: { kind: 'workflow' }, path: `${at}requires[${i}].condition` }] : []));
+    return [...inList(t.requires, ''), ...(t.branches ?? []).flatMap((b, i) => inList(b.requires, `branches[${i}].`))];
   }
   return [];
 }
