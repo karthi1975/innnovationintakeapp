@@ -65,3 +65,13 @@ describe('rrf', () => {
     expect(rrf([])).toEqual([]);
   });
 });
+
+describe('a word that is also the name of something every object has', () => {
+  it('counts like any other word: it neither drops a match nor finds one', () => {
+    const docs = [doc('a', 'badge printers for the desk'), doc('b', 'constructor training for the desk'), doc('c', 'garage lighting')];
+    const stats = buildStats(docs);
+    expect(rankByWords(stats, ['constructor', 'badge'], docs).map((r) => r.id).sort()).toEqual(['a', 'b']);
+    expect(bm25Score(stats, ['constructor'], docs[0]!)).toBe(0);
+    expect(rankByWords(stats, ['constructor', 'badge'], docs).every((r) => Number.isFinite(r.score))).toBe(true);
+  });
+});

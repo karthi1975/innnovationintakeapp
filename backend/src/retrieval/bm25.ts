@@ -37,7 +37,8 @@ export function bm25Score(stats: Bm25Stats, queryTerms: Iterable<string>, doc: P
   const norm = stats.avgLength === 0 ? 1 : 1 - BM25_B + (BM25_B * doc.length) / stats.avgLength;
   let score = 0;
   for (const t of new Set(queryTerms)) {
-    const tf = doc.terms[t];
+    // Own words only: every object also has a `constructor`, which is not a count.
+    const tf = Object.hasOwn(doc.terms, t) ? doc.terms[t] : undefined;
     if (!tf) continue;
     score += (idf(stats, t) * tf * (BM25_K1 + 1)) / (tf + BM25_K1 * norm);
   }
