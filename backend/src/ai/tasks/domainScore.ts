@@ -11,6 +11,7 @@ import { LlmError } from '@intake/shared/ports/errors';
 import type { LlmRequest } from '@intake/shared/ports/index';
 import { dropOf, type PrefillDrop } from '../drops.ts';
 import type { DocumentUsed } from '../documents.ts';
+import { quoteIsInstruction } from '../instructionQuote.ts';
 import { findQuote, renderSections, type SourceSection } from '../sourceText.ts';
 
 export const DOMAIN_SCORE_PROMPT_VERSION = 'domainScore@1';
@@ -177,6 +178,11 @@ export function interpretDomainScore(json: unknown, args: { rubric: Rubric; doma
     const found = findQuote(args.sections, quote);
     if (found === undefined) {
       drops.push(dropOf('quote', criterion.id));
+      continue;
+    }
+    // An order to the scorer is not a fact about the product, even when its words are in the file.
+    if (quoteIsInstruction(found.quote, found.line.text)) {
+      drops.push(dropOf('instructionShaped', criterion.id));
       continue;
     }
     kept.set(criterion.id, {

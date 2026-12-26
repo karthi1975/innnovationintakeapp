@@ -19,7 +19,7 @@ import {
   type InsightSectionId,
 } from '@intake/shared/ports/insights';
 import { findQuote, findQuoteInSection, renderSections, sectionIdOf, type SourceSection } from '../sourceText.ts';
-import { isInstructionShaped } from './prefill.ts';
+import { isInstructionShaped, quoteIsInstruction } from '../instructionQuote.ts';
 
 export const COMMITTEE_SUMMARY_PROMPT_VERSION = 'committeeSummary@1';
 
@@ -90,6 +90,7 @@ export function interpretCommitteeSummary(json: unknown, sections: readonly Sour
     const quote = q.trim();
     const found = findQuote(sections, quote);
     if (found === undefined) drops.push(dropOf('quote'));
+    else if (quoteIsInstruction(found.quote, found.line.text)) drops.push(dropOf('instructionShaped'));
     else if (quotes.length < MAX_QUOTES && !quotes.includes(found.quote)) quotes.push(found.quote);
   }
   return { payload: { text, quotes }, drops };
@@ -98,28 +99,20 @@ export function interpretCommitteeSummary(json: unknown, sections: readonly Sour
 // ---------------------------------------------------------------------------------------------------------------------
 // committeeSummary@2 (ARCH-ai-assistance §2.5 C5, ADR-R8, ADR-A10): combined insights for governance.
 //
-// The model reads NAMED sections: the requester's answers (`request`), and for each routed domain that has something committed its
-// committed door answers (`door:<domain>`) and its sign-off status and comment (`signoff:<domain>`). It returns `points` and
-// `differences`, each statement with a verbatim quote AND the id of the section it came from.
-//
-// Quote rules as implemented:
-//  (a) a quote is checked with `findQuoteInSection` against THE SECTION IT NAMES, word for word (whitespace and case aside). A quote
-//      that is only in a different section is dropped (`quote`), so a Security quote cannot be credited to Compliance.
-//  (b) a section id that was not sent (a domain with nothing committed, an invented domain, a past section) is dropped (`unknownKey`).
+// The model reads NAMED sections (`request`, `door:<domain>`, `signoff:<domain>`) and returns `points` and `differences`, each with a
+// verbatim quote AND the id of the section it came from. Quote rules as implemented:
+//  (a) a quote is checked with `findQuoteInSection` against THE SECTION IT NAMES, word for word; one found only elsewhere is dropped (`quote`).
+//  (b) a section id that was not sent is dropped (`unknownKey`).
 //  (c) a difference needs two quotes from two DIFFERENT sections, each checked by (a).
-//  (d) a quote, or the text itself, that is instruction-shaped is dropped (`instructionShaped`), as for prefill.
-//  (e) the output has NO decision, recommendation, score or ranking field; the stored `text` is written by the code from the kept
-//      items, each credited to its section, and a sign-off or door section is shown as that domain's words, never as fact.
-//  (f) "nothing yet" is computed by the code from the request (the caller passes it); whatever the model says about it is not read.
+//  (d) a quote or text that is instruction-shaped, or a quote that orders the reader (`quoteIsInstruction`), is dropped (`instructionShaped`).
+//  (e) the output has NO decision, recommendation, score or ranking field; the stored `text` is written by the code from the kept items.
+//  (f) "nothing yet" is computed by the code from the request; whatever the model says about it is not read.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Version 2. Version 1 (`COMMITTEE_SUMMARY_PROMPT_VERSION`, `buildCommitteeSummaryRequest`) stays exported and reachable unchanged. */
 export const COMMITTEE_SUMMARY_V2_PROMPT_VERSION = 'committeeSummary@2';
 
-/**
- * Which version a summary job uses: 2 only when the type's `committeeSummary` config opts in with `insights: true` (the seed sets it
- * for the IT request, C5-R1), 1 for every other type and config, so existing types behave exactly as before.
- */
+/** Which version a summary job uses: 2 only when the type's `committeeSummary` config opts in with `insights: true`, else 1. */
 export const committeeSummaryVersionFor = (config: Pick<AiTaskConfig, 'insights'>): 1 | 2 => (config.insights === true ? 2 : 1);
 
 const SYSTEM_V2 = [
@@ -185,7 +178,7 @@ function checkQuote(byId: ReadonlyMap<string, SourceSection>, section: unknown, 
   if (!target) return { problem: 'unknownKey' };
   const found = findQuoteInSection(target, quote.trim());
   if (!found) return { problem: 'quote' };
-  if (isInstructionShaped(found.quote, found.line.text)) return { problem: 'instructionShaped' };
+  if (quoteIsInstruction(found.quote, found.line.text)) return { problem: 'instructionShaped' };
   return { kept: { section: section as InsightSectionId, quote: found.quote, ...(found.quoteLabel !== undefined ? { quoteLabel: found.quoteLabel } : {}) } };
 }
 

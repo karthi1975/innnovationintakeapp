@@ -6,6 +6,7 @@ import { FOLLOW_UP_LIMITS, FOLLOW_UP_TYPES, type FollowUpEdit, type FollowUpType
 import { LlmError } from '@intake/shared/ports/errors';
 import type { LlmRequest } from '@intake/shared/ports/index';
 import { dropOf, type PrefillDrop } from '../drops.ts';
+import { quoteIsInstruction } from '../instructionQuote.ts';
 import { findQuote, renderSections, sameWords, type SourceSection } from '../sourceText.ts';
 
 export const FOLLOW_UPS_PROMPT_VERSION = 'followUps@1';
@@ -155,6 +156,10 @@ export function interpretFollowUps(json: unknown, args: { sections: readonly Sou
     const count = quotes.length;
     if (count < FOLLOW_UP_LIMITS.evidence.min || count > FOLLOW_UP_LIMITS.evidence.max || found.some((f) => f === undefined)) {
       drops.push(dropOf('quote'));
+      continue;
+    }
+    if (found.some((f) => f !== undefined && quoteIsInstruction(f.quote, f.line.text))) {
+      drops.push(dropOf('instructionShaped'));
       continue;
     }
     if (kept.length >= args.maxItems) {
