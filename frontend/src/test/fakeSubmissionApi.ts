@@ -490,6 +490,9 @@ export class FakeSubmissionApi {
         sub.assigneeName = 'Bea Lin';
       } else if (req.transitionId === 'respondInfo') {
         if (from !== 'moreInfo') this.fail(config, 'WRONG_STAGE', 'There is nothing to answer.');
+        // As the server has it: the step needs round 1 whole as well as the reply (R5).
+        const round1 = viewComplete(this.def, 'round1', sub.answers);
+        if (!round1.complete) this.fail(config, 'REQUIREMENT_UNMET', 'Some questions still need an answer.', { blockedBy: round1.missing.map((x) => x.message) });
         if (typeof sub.answers['info.response'] !== 'string' || !(sub.followUps ?? []).every((f) => isAnswered(sub.answers[f.id])))
           this.fail(config, 'REQUIREMENT_UNMET', 'Answer the question first.', { blockedBy: ['Answer "Your response" to continue.'] });
         sub.stage = 'triage';

@@ -7,6 +7,7 @@ import type { SubmitterView } from '@intake/shared/policy/project';
 import type { AnswerValue, Question, QuestionId, View } from '@intake/shared/definitions/types';
 import { isFollowUpId } from '@intake/shared/engine/answers/index';
 import { INFO_RESPONSE_VIEW_ID } from '@intake/shared/definitions/seed/index';
+import { extrasOf, type AtOpen } from './replyPlan.ts';
 import { formatAnswer } from '../../components/fields/registry.ts';
 import { withFollowUps } from '../../components/submission/followUps.ts';
 import type { FormDefinition } from '../../components/renderer/types.ts';
@@ -36,15 +37,19 @@ export function answeredBefore(base: FormDefinition, info: Info, answers: Readon
 
 export interface ReplyForm {
   definition: FormDefinition;
-  /** The questions of the page, in order. */
-  questionIds: QuestionId[];
+  /** The questions asked, the other round 1 questions the page may show, the follow-ups. */
+  asked: QuestionId[];
+  extras: QuestionId[];
+  followUpIds: QuestionId[];
 }
 
-export function replyFormOf(base: FormDefinition, info: Info, before: Readonly<Record<QuestionId, string>>): ReplyForm {
+export function replyFormOf(base: FormDefinition, info: Info, before: Readonly<Record<QuestionId, string>>, open: AtOpen): ReplyForm {
   const withUps = withFollowUps(base, INFO_RESPONSE_VIEW_ID, info.followUps);
   const asked = info.askedQuestionIds.filter((id) => withUps.questions.some((q) => q.id === id));
   const followUpIds = info.followUps.map((f) => f.id).filter((id) => withUps.questions.some((q) => q.id === id));
-  const questionIds = [...asked, ...followUpIds, REPLY_QUESTION_ID];
+  // The other questions of round 1 that the page may have to show (replyPlan): in the view so the renderer judges them as the server does.
+  const extras = extrasOf(base, asked, open);
+  const questionIds = [...asked, ...extras, ...followUpIds, REPLY_QUESTION_ID];
   const changed = (q: Question): Question => {
     if (q.id === REPLY_QUESTION_ID) return q;
     const was = before[q.id];
@@ -58,5 +63,5 @@ export function replyFormOf(base: FormDefinition, info: Info, before: Readonly<R
     questionIds,
     layout: { kind: 'sectioned', chunkSize: 99, outline: 'side', context: [], density: 'comfortable', aiEntry: 'none' },
   };
-  return { definition: { ...withUps, questions: withUps.questions.map(changed), views: [...withUps.views, view] }, questionIds };
+  return { definition: { ...withUps, questions: withUps.questions.map(changed), views: [...withUps.views, view] }, asked, extras, followUpIds };
 }

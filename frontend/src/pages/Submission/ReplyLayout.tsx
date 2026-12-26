@@ -5,7 +5,9 @@
  */
 import { makeStyles } from '@fluentui/react-components';
 import { createContext, useContext, useId } from 'react';
+import type { QuestionId } from '@intake/shared/definitions/types';
 import { AppButton } from '../../components/common/index.ts';
+import { AppFold } from '../../components/motion/index.ts';
 import { useReadAgain } from '../../components/reviewer/answerLost.ts';
 import { ReloadFirst } from '../../components/reviewer/ReloadFirst.tsx';
 import type { LayoutContext } from '../../components/renderer/types.ts';
@@ -14,6 +16,9 @@ import { text as ink } from '../../theme/semantic.ts';
 
 /** What the foot says that the form does not know: who the answers go to. */
 export const ReplyWhoContext = createContext('');
+
+/** The questions on the page in their order (the asked ones, what they opened, the follow-ups, the reply), and those that arrived after it opened. */
+export const ReplyOrderContext = createContext<{ order: readonly QuestionId[]; arrived: ReadonlySet<QuestionId> }>({ order: [], arrived: new Set() });
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
@@ -25,8 +30,13 @@ const useStyles = makeStyles({
 export function ReplyLayout({ ctx }: { ctx: LayoutContext }) {
   const styles = useStyles();
   const who = useContext(ReplyWhoContext);
+  const { order, arrived } = useContext(ReplyOrderContext);
   const lineId = useId();
-  const ids = ctx.questions.map((q) => q.id);
+  const visible = new Map(ctx.questions.map((q) => [q.id, q] as const));
+  // Only what the page shows; a visible question that is missing is never left out (it would block Send unseen).
+  const listed = order.flatMap((id) => (visible.has(id) ? [visible.get(id)!] : []));
+  const onPage = order.length === 0 ? ctx.questions : [...listed, ...ctx.questions.filter((q) => !order.includes(q.id) && ctx.missing().some((m) => m.questionId === q.id))];
+  const ids = onPage.map((q) => q.id);
   // While it is not known whether the reply was sent, Send waits for Reload (the one red button then).
   const again = useReadAgain();
   const waiting = again.page && again.doubt;
@@ -45,7 +55,17 @@ export function ReplyLayout({ ctx }: { ctx: LayoutContext }) {
   return (
     <div className={styles.root}>
       {ctx.notice}
-      <div className={styles.questions}>{ctx.questions.map((q) => ctx.renderQuestion(q))}</div>
+      <div className={styles.questions}>
+        {onPage.map((q) =>
+          arrived.has(q.id) ? (
+            <AppFold key={q.id} open appear>
+              {ctx.renderQuestion(q)}
+            </AppFold>
+          ) : (
+            ctx.renderQuestion(q)
+          ),
+        )}
+      </div>
       <div className={styles.foot}>
         {/* A button that is unavailable but focusable swallows the press; this wrapper hears it, so the missing questions can be marked. */}
         <span
