@@ -24,6 +24,7 @@ import type { FormConflict } from '../components/renderer/types.ts';
 import type { SaveStatus } from '../components/layout/AppSaveStatus.tsx';
 import { toApiFailure } from '../services/submissionService.ts';
 import { refusedForms } from './refusedForms.ts';
+import { retryWait } from './retryWait.ts';
 import { useSaveAnswers } from './queries/useSubmissions.ts';
 import { onSignedBackIn } from './useAutosaveSession.ts';
 
@@ -108,6 +109,8 @@ export function useAutosave(opts: AutosaveOptions) {
   const waiters = useRef<(() => void)[]>([]);
   /** Ends the wait between two tries at once (the connection came back, or the person signed in again). */
   const wake = useRef<(() => void) | null>(null);
+  /** Told when a save failed and will be tried again (`saveNow` ends there). */
+  const onFailed = useRef<(() => void) | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
   const conflictsRef = useRef<Record<QuestionId, FormConflict>>({});
   const alive = useRef(true);
@@ -339,15 +342,8 @@ export function useAutosave(opts: AutosaveOptions) {
           continue;
         }
         if (alive.current) setStatus({ kind: 'retrying', attempt: failures, of: retryDelaysMs.length });
-        await new Promise<void>((resolve) => {
-          const t = setTimeout(done, retryDelaysMs[failures - 1] ?? 1000);
-          function done(): void {
-            clearTimeout(t);
-            wake.current = null;
-            resolve();
-          }
-          wake.current = done;
-        });
+        onFailed.current?.();
+        await retryWait(retryDelaysMs[failures - 1] ?? 1000, wake);
       }
     })().finally(() => {
       running.current = null;
@@ -367,6 +363,13 @@ export function useAutosave(opts: AutosaveOptions) {
     }
     return false;
   }, [drain, sendable]);
+
+  /** Saves at once, for a press that waits for it: `false` as soon as one save fails. The retries go on by themselves; a save that is only slow is waited for. */
+  const saveNow = useCallback((): Promise<boolean> => {
+    const failed = new Promise<boolean>((resolve) => (onFailed.current = () => resolve(false)));
+    wake.current?.();
+    return Promise.race([flush(), failed]);
+  }, [flush]);
 
   const change = useCallback(
     (id: QuestionId, value: AnswerValue | undefined) => {
@@ -436,10 +439,7 @@ export function useAutosave(opts: AutosaveOptions) {
   /** True while this question holds words the server has not got (typed and not yet saved, or not acceptable to save). */
   const isUnsaved = useCallback((id: QuestionId): boolean => dirty.current.has(id), []);
 
-  /**
-   * Pauses sending while a suggestion decision is on its way (it moves the version). Returns the function that lets
-   * saving go on; calling it twice is harmless.
-   */
+  /** Pauses sending while a suggestion decision is on its way (it moves the version). Returns the function that lets saving go on; twice is harmless. */
   const hold = useCallback((): (() => void) => {
     holds.current += 1;
     let released = false;
@@ -496,7 +496,6 @@ export function useAutosave(opts: AutosaveOptions) {
     void drain();
   }, [drain]);
 
-  // The person signed in again after the session ended: send what was waiting.
   // The connection came back, or the person signed in again: send what was waiting at once, not after the next wait.
   useEffect(() => {
     const restart = (): void => {
@@ -525,6 +524,7 @@ export function useAutosave(opts: AutosaveOptions) {
     setVersion,
     valueOf,
     flush,
+    saveNow,
     retry,
     status,
     unsaved,

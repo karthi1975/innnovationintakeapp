@@ -31,6 +31,7 @@ import { SponsorFactsContext, useSponsorFacts } from '../../components/renderer/
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { namesItsParts } from '../../components/submission/SubmissionForm.tsx';
 import { SubmissionForm, answersOf, pageOfQuestion, resumePoint } from '../../components/submission/index.ts';
+import { UnsentWords } from '../../components/submission/UnsentWords.tsx';
 import { useAiChecks } from '../../hooks/queries/useAiChecks.ts';
 import { useAiSuggestions, useDecideSuggestion } from '../../hooks/queries/useAiPrefill.ts';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
@@ -167,10 +168,13 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
 
   if (!editable) {
     return (
-      <AppMessageBar intent="info" title="This request can no longer be edited here.">
-        {submission.view.stage.id === 'draft' ? 'You are not allowed to change it.' : 'It has been sent. You can read it on its page.'}{' '}
-        <AppLink to={`/submissions/${id}`}>Open this request</AppLink>
-      </AppMessageBar>
+      <>
+        <AppMessageBar intent="info" title="This request can no longer be edited here.">
+          {submission.view.stage.id === 'draft' ? 'You are not allowed to change it.' : 'It has been sent. You can read it on its page.'}{' '}
+          <AppLink to={`/submissions/${id}`}>Open this request</AppLink>
+        </AppMessageBar>
+        <UnsentWords id={id} />
+      </>
     );
   }
 

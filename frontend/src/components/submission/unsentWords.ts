@@ -1,8 +1,9 @@
 /**
- * unsentWords: what was typed and had not reached the server when the request turned out to be sent. The form is gone then, so the words are
- * kept here until the person says Done (`UnsentWords`), by request. In memory only, never on the device (D-38).
+ * unsentWords: what was typed and had not reached the server when the form left the page. The words are kept here until the person says Done
+ * (`UnsentWords`), by request. In memory only, never on the device (D-38), and in the query cache, which every sign-in gate empties when the person
+ * changes (Switch person, sign out): the next person on the same open page never sees them.
  */
-import { useCallback, useSyncExternalStore } from 'react';
+import { skipToken, useQuery, type QueryClient } from '@tanstack/react-query';
 
 export interface UnsentWord {
   questionId: string;
@@ -10,28 +11,25 @@ export interface UnsentWord {
   text: string;
 }
 
-const kept = new Map<string, readonly UnsentWord[]>();
-const listeners = new Set<() => void>();
-const NONE: readonly UnsentWord[] = [];
-const tell = (): void => listeners.forEach((l) => l());
-const subscribe = (l: () => void): (() => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
+/** The request was `sent` without them; or it moved on without a Send, and they were not `saved`. */
+export interface UnsentWordsKept {
+  why: 'sent' | 'saved';
+  words: readonly UnsentWord[];
+}
 
-export function keepUnsentWords(id: string, words: readonly UnsentWord[]): void {
+const KEY = (id: string) => ['unsentWords', id] as const;
+
+export function keepUnsentWords(qc: QueryClient, id: string, words: readonly UnsentWord[], why: UnsentWordsKept['why'] = 'sent'): void {
   if (words.length === 0) return;
-  kept.set(id, words);
-  tell();
+  // Never thrown away by time: only Done, or another person.
+  qc.setQueryDefaults(KEY(id), { gcTime: Infinity, staleTime: Infinity });
+  qc.setQueryData<UnsentWordsKept>(KEY(id), { why, words });
 }
 
-export function clearUnsentWords(id: string): void {
-  if (kept.delete(id)) tell();
+export function clearUnsentWords(qc: QueryClient, id: string): void {
+  qc.setQueryData<UnsentWordsKept | null>(KEY(id), null);
 }
 
-export function useUnsentWords(id: string): readonly UnsentWord[] {
-  return useSyncExternalStore(
-    subscribe,
-    useCallback(() => kept.get(id) ?? NONE, [id]),
-  );
+export function useUnsentWords(id: string): UnsentWordsKept | null {
+  return useQuery<UnsentWordsKept | null>({ queryKey: KEY(id), queryFn: skipToken, gcTime: Infinity, staleTime: Infinity }).data ?? null;
 }

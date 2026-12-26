@@ -11,6 +11,7 @@
  * For every page that ends in a step of the requester: the page is wrapped in `FormReadAgain`, and `SendNotice` says `problem`.
  */
 import type { SubmissionResponse, SubmitterSubmissionResponse, TransitionResponse } from '@intake/shared/api/submissions';
+import { INFO_RESPONSE_VIEW_ID } from '@intake/shared/definitions/seed/index';
 import { sameValue } from '@intake/shared/engine/answers/index';
 import type { AnswerMap } from '@intake/shared/engine/answers/types';
 import { hashKey, onlineManager, useQueryClient } from '@tanstack/react-query';
@@ -48,7 +49,7 @@ const NOT_SAVED = 'Your answers are not all saved yet, so nothing was sent. Try 
 const TAKEN_BACK = 'The question was taken back while you were writing, so there is nothing to send. What you wrote stays on this page: copy what you want to keep.';
 const CLOSED = 'This request can no longer be sent from here. What you wrote stays on this page: copy what you want to keep.';
 
-type Auto = Pick<ReturnType<typeof useAutosave>, 'answers' | 'catchUp' | 'flush' | 'hasUnsaved' | 'retry' | 'unsavedAnswers' | 'valueOf' | 'version'>;
+type Auto = Pick<ReturnType<typeof useAutosave>, 'answers' | 'catchUp' | 'hasUnsaved' | 'retry' | 'saveNow' | 'unsavedAnswers' | 'valueOf' | 'version'>;
 
 export interface SendOptions {
   submission: SubmitterSubmissionResponse;
@@ -91,8 +92,8 @@ export function useSend({ submission, finish, auto, settleEdits }: SendOptions) 
     goOn({ submission: now });
     return true;
   };
-  const keepWords = (now: SubmitterSubmissionResponse): void =>
-    keepUnsentWords(id, wordsNotSent(auto.unsavedAnswers(), now.view, [...(definition?.questions ?? []), ...(submission.view.infoRequest?.followUps ?? [])]));
+  const keepWords = (now: SubmitterSubmissionResponse, why: 'sent' | 'saved' = 'sent'): void =>
+    keepUnsentWords(qc, id, wordsNotSent(auto.unsavedAnswers(), now.view, [...(definition?.questions ?? []), ...(submission.view.infoRequest?.followUps ?? [])]), why);
   const goOn = (res: Pick<TransitionResponse, 'submission'>): void => {
     if (finish.kind !== 'transition') return;
     finished.current = true;
@@ -134,6 +135,27 @@ export function useSend({ submission, finish, auto, settleEdits }: SendOptions) 
     [qc, id],
   );
 
+  // The request moved on without a Send from here (the question was withdrawn, it was sent from another tab) and the form leaves the page: what was
+  // typed and not saved is kept for the page that takes its place. Leaving by the person's own choice keeps nothing (the request is still open).
+  const mounted = useRef(true);
+  const onGone = useRef<() => void>(() => undefined);
+  useLayoutEffect(() => {
+    onGone.current = () => {
+      const now = readNow();
+      if (finished.current || now === undefined) return;
+      const reply = finish.kind === 'transition' && finish.transitionId === 'respondInfo';
+      const open = now.editableViewIds.includes(reply ? INFO_RESPONSE_VIEW_ID : 'round1') && (!reply || (now.view.stage.id === 'moreInfo' && now.view.infoRequest !== undefined));
+      if (!open) keepWords(now, 'saved');
+    };
+  });
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      onGone.current();
+    };
+  }, []);
+
   // Another question is asked now than when the form opened: the form is drawn anew for it, with its own old answers and an empty reply. What
   // was typed for the first one and not saved is shown to copy. Not while a Send is not settled: Reload tells that first.
   const askedAt = submission.view.infoRequest?.at;
@@ -145,15 +167,13 @@ export function useSend({ submission, finish, auto, settleEdits }: SendOptions) 
     page?.startAgain();
   });
 
-  /** The answers could not all be saved: whether there is still something to send, without touching what is on the page. */
-  const whyNotSaved = async (from: Pressed): Promise<string | null> => {
+  /** The answers could not all be saved, and the page has said so: whether there is still something to send, without touching what is on the page. */
+  const lookWhy = async (from: Pressed): Promise<void> => {
     const now = await submissionService.get(id).catch(() => undefined);
-    if (now?.audience !== 'submitter') return NOT_SAVED;
-    if (wentOn(now, from)) {
-      void qc.invalidateQueries({ queryKey: SUBMISSION_QUERY_KEY(id) });
-      return null;
-    }
-    return now.editableViewIds.length > 0 ? NOT_SAVED : from.stage === 'moreInfo' ? TAKEN_BACK : CLOSED;
+    // Not when the person has left, or has pressed Send again meanwhile.
+    if (now?.audience !== 'submitter' || !mounted.current || sending.current || finished.current || pressed.current !== from) return;
+    if (wentOn(now, from)) void qc.invalidateQueries({ queryKey: SUBMISSION_QUERY_KEY(id) });
+    else if (now.editableViewIds.length === 0) setProblem({ kind: 'refused', text: from.stage === 'moreInfo' ? TAKEN_BACK : CLOSED });
   };
 
   /** After a refusal for an old version (or stage): what is true now. */
@@ -177,7 +197,7 @@ export function useSend({ submission, finish, auto, settleEdits }: SendOptions) 
         const kept = f.keptChecks?.(auto.answers) ?? [];
         const res = await transition.mutateAsync({ transitionId: f.transitionId, expectedVersion: auto.version(), ...(kept.length > 0 ? { keptChecks: kept } : {}) });
         if (finished.current) return;
-        if (res.submission.audience === 'submitter') keepWords(res.submission);
+        if (mounted.current && res.submission.audience === 'submitter') keepWords(res.submission);
         return goOn(res);
       } catch (error) {
         if (finished.current) return;
@@ -217,10 +237,13 @@ export function useSend({ submission, finish, auto, settleEdits }: SendOptions) 
       page?.setHeld(true);
       page?.setAsked(null);
     }
+    let saved = true;
     try {
-      if (!(await auto.flush())) {
-        const why = finish.kind === 'transition' ? await whyNotSaved(from) : NOT_SAVED;
-        return why === null ? undefined : setProblem({ kind: 'refused', text: why });
+      // Nothing is sent before everything is saved: the first save that fails ends the press (its retries go on, and never send).
+      if (!(await auto.saveNow())) {
+        setProblem({ kind: 'refused', text: NOT_SAVED });
+        saved = false;
+        return;
       }
       await settleEdits?.();
       if (finish.kind === 'return') finish.onDone();
@@ -228,6 +251,7 @@ export function useSend({ submission, finish, auto, settleEdits }: SendOptions) 
     } finally {
       sending.current = false;
       if (!lost.current && !finished.current) page?.setHeld(false);
+      if (!saved && finish.kind === 'transition') void lookWhy(from);
     }
   };
 

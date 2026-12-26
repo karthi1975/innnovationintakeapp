@@ -8,6 +8,7 @@ import type { PinnedDefinition } from '../../services/typesService.ts';
 import { useParams } from 'react-router';
 import { AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { UnsentWords } from '../../components/submission/UnsentWords.tsx';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition } from '../../hooks/queries/useTypes.ts';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from '../Intake/pageState.tsx';
@@ -39,9 +40,12 @@ function RespondLoaded({ submission, base }: { submission: SubmitterSubmissionRe
   const v = submission.view;
   if (!v.infoRequest || v.stage.id !== 'moreInfo' || !submission.editableViewIds.includes(INFO_RESPONSE_VIEW_ID)) {
     return (
-      <AppMessageBar intent="info" title="Nothing is waiting for you on this request.">
-        <AppLink to={`/submissions/${v.id}`}>Open this request</AppLink>
-      </AppMessageBar>
+      <>
+        <AppMessageBar intent="info" title="Nothing is waiting for you on this request.">
+          <AppLink to={`/submissions/${v.id}`}>Open this request</AppLink>
+        </AppMessageBar>
+        <UnsentWords id={v.id} />
+      </>
     );
   }
   return <ReplyForm submission={submission} base={base} />;
