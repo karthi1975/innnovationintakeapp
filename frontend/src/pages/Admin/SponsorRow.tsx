@@ -27,6 +27,8 @@ const useStyles = makeStyles({
   small: { ...textStyle.small, margin: 0, color: brand.slateGray, overflowWrap: 'anywhere' },
   line: { display: 'block' },
   badges: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.tight, rowGap: density.gap.tight },
+  // Both words ('Make inactive', 'Make active') take the same room, so Edit stands in the same place on every line.
+  switch: { minWidth: '8.5rem' },
   actions: { display: 'flex', flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', columnGap: density.gap.inline },
 });
 
@@ -57,7 +59,7 @@ export function SponsorRow({ sponsor: s, busy, onEdit, onSwitch }: { sponsor: Ad
         <AppButton variant="secondary" aria-label={`Edit ${s.name}`} onClick={onEdit}>
           Edit
         </AppButton>
-        <AppButton variant="ghost" data-sponsor-switch={s.id} aria-label={`${word}: ${s.name}`} disabledFocusable={busy} onClick={onSwitch}>
+        <AppButton variant="ghost" className={styles.switch} data-sponsor-switch={s.id} aria-label={`${word}: ${s.name}`} disabledFocusable={busy} onClick={onSwitch}>
           {word}
         </AppButton>
       </span>

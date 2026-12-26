@@ -41,10 +41,10 @@ const useStyles = makeStyles({
   },
   // The predecessor's treatment, made compact (D-55): a white, sticky bar no taller than 48, with the
   // University of Utah Health lockup, a divider and an uppercase product name. A thin red rule ties it to the brand.
+  // Sticky from 720 px. On a phone the header is three rows high and would cover much of the page: there it scrolls away with the page.
   header: {
-    position: 'sticky',
-    top: 0,
-    zIndex: 100,
+    position: 'static',
+    [media.notNarrow]: { position: 'sticky', top: 0, zIndex: 100 },
     boxSizing: 'border-box',
     minHeight: density.size.header,
     backgroundColor: brand.white,
@@ -56,7 +56,16 @@ const useStyles = makeStyles({
     borderBottomColor: brand.saltFlat,
   },
   // Zero height, at the header's lower edge (past its border): the line that stays under a page's title hangs from here (AppPageTitle).
-  staySlot: { position: 'absolute', left: 0, right: 0, top: '100%', height: 0, marginTop: tokens.strokeWidthThin },
+  // On a phone the header is not sticky, so the line that stays hangs from the top of the window instead.
+  staySlot: {
+    position: 'fixed',
+    zIndex: 100,
+    left: 0,
+    right: 0,
+    top: 0,
+    height: 0,
+    [media.notNarrow]: { position: 'absolute', zIndex: 'auto', top: '100%', marginTop: tokens.strokeWidthThin },
+  },
   headerInner: {
     display: 'flex',
     alignItems: 'center',

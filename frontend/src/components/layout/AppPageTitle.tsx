@@ -18,7 +18,7 @@
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { density, media, textStyle, visuallyHidden } from '../../theme/density.ts';
+import { density, media, mediaQuery, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { transition } from '../../theme/motion.ts';
 import { border as edge, surface, text as ink } from '../../theme/semantic.ts';
 import { AppLink } from '../common/AppLink.tsx';
@@ -103,7 +103,11 @@ const useStyles = makeStyles({
 });
 
 /** How tall the sticky product header is, in CSS pixels (0 when the page has none). Its height, not its lower edge: that is further down while a bar above it has not yet scrolled away. */
-const headerHeight = (): number => document.querySelector('header')?.getBoundingClientRect().height ?? 0;
+const headerHeight = (): number => {
+  // On a phone the header scrolls away with the page: nothing covers the top of the window.
+  if (typeof window.matchMedia === 'function' && window.matchMedia(mediaQuery.narrow).matches) return 0;
+  return document.querySelector('header')?.getBoundingClientRect().height ?? 0;
+};
 const noSubscription = (): (() => void) => () => undefined;
 const slotOf = (): Element | null => document.querySelector('[data-stay-slot]');
 
@@ -133,8 +137,13 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
     if (header === null || typeof ResizeObserver !== 'function') return undefined;
     const watcher = new ResizeObserver(measure);
     watcher.observe(header);
+    const query = typeof window.matchMedia === 'function' ? window.matchMedia(mediaQuery.narrow) : null;
+    query?.addEventListener('change', measure);
     if (stayRef.current) watcher.observe(stayRef.current);
-    return () => watcher.disconnect();
+    return () => {
+      watcher.disconnect();
+      query?.removeEventListener('change', measure);
+    };
   }, [stay, slot]);
 
   useEffect(() => {
@@ -177,7 +186,12 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
     words
   );
   const stayLine = stay ? (
-    <div ref={stayRef} aria-hidden="true" data-stay={shown ? 'shown' : 'hidden'} className={mergeClasses(styles.stay, slot === null && styles.stayLoose, shown && styles.stayShown)}>
+    <div
+      ref={stayRef}
+      aria-hidden="true"
+      data-stay={shown ? 'shown' : 'hidden'}
+      className={mergeClasses(styles.stay, slot === null && styles.stayLoose, shown && styles.stayShown)}
+    >
       <div className={styles.stayInner}>
         {number ? <span className={styles.stayNumber}>{number}</span> : null}
         {number ? ' ' : null}
