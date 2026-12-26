@@ -7,13 +7,15 @@ import { computeRouting } from '../routing/route.ts';
 import type { RoutingResult } from '../routing/types.ts';
 import type { WorkflowEngineDef, WorkflowSubmission } from './types.ts';
 
-/** Views required to be complete by a transition that leaves a sign-off stage: the governance decision. */
+/**
+ * The governance decision: a view that a step out of a sign-off stage needs complete AND that is filled in at that stage. A step may also need
+ * an earlier form complete (the requester's first one); it is written elsewhere, so it is not the decision.
+ */
 export function decisionViewIds(def: Pick<WorkflowEngineDef, 'workflow'>): string[] {
-  const open = new Set(def.workflow.stages.filter((s) => s.signOffOpen === true).map((s) => s.id));
+  const writtenIn = new Map(def.workflow.stages.filter((s) => s.signOffOpen === true).map((s) => [s.id, new Set(s.editable.map((e) => e.viewId))]));
   const ids = new Set<string>();
   for (const t of def.workflow.transitions) {
-    if (!t.from.some((s) => open.has(s))) continue;
-    for (const r of t.requires) if ('viewComplete' in r) ids.add(r.viewComplete);
+    for (const r of t.requires) if ('viewComplete' in r && t.from.some((s) => writtenIn.get(s)?.has(r.viewComplete))) ids.add(r.viewComplete);
   }
   return [...ids];
 }
