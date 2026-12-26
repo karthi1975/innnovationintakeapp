@@ -14,21 +14,29 @@ if [ "${1:-}" = "--external-db" ]; then
   if [ -z "${DYNAMODB_LOCAL_ENDPOINT:-}" ]; then echo "--external-db needs DYNAMODB_LOCAL_ENDPOINT" >&2; exit 1; fi
 fi
 
+REPORT="$(mktemp -d)/report.json"
+STARTED_CONTAINER=0
+cleanup() {
+  trap - EXIT
+  rm -rf "$(dirname "$REPORT")"
+  if [ "$STARTED_CONTAINER" = "1" ]; then local_cli down; fi
+}
+trap cleanup EXIT
+
 if [ "$EXTERNAL" = "0" ]; then
   local_cli docker-check || exit 1
 
-  STARTED_CONTAINER=0
   local_cli container-running || STARTED_CONTAINER=1
-  cleanup() {
-    trap - EXIT
-    if [ "$STARTED_CONTAINER" = "1" ]; then local_cli down; fi
-  }
-  trap cleanup EXIT
-
   local_cli up
   DYNAMODB_LOCAL_ENDPOINT="http://127.0.0.1:8000"
 fi
 export DYNAMODB_LOCAL_ENDPOINT
 # Setting this variable is what switches the database-gated tests on (backend/test/contracts/dynamoEnv.ts). The gated files are
 # spread over several folders, so the whole backend suite runs.
-npm run test:run -w @intake/backend -- "$@"
+npm run test:run -w @intake/backend -- --reporter=default --reporter=json --outputFile.json="$REPORT" "$@"
+
+# A whole run must have run every test that needs the database, also one added later. A run of chosen files or test names is not whole.
+for arg in "$@"; do
+  case "$arg" in --testNamePattern*|-t*|[!-]*) exit 0 ;; esac
+done
+node tools/check-database-tests.mjs "$REPORT"
