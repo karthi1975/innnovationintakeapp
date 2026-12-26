@@ -44,16 +44,17 @@ export interface AppFoldProps {
 export function AppFold({ open, keepMounted = false, appear = false, moment = 'fold', className, id, children }: AppFoldProps) {
   const reduced = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
+  // Fixed at the first draw: a later change of `appear` must not stop a movement that is on.
+  const [still] = useState(!appear);
   const [closed, setClosed] = useState(!open);
   if (open && closed) setClosed(false);
 
-  // The first draw is not a movement: whatever Fluent held for it is let go once its own effects have run.
+  // The first draw is not a movement: whatever Fluent held for it is let go once its own effects have run. This runs every time Fluent's
+  // mount effect does, never "only once": StrictMode runs both twice, and a held animation keeps the fold at its first height, so
+  // anything that grows inside it is cut off. `reduced`, because Fluent's part also mounts when reduced motion is turned off.
   useLayoutEffect(() => {
-    if (!first.current) return;
-    first.current = false;
-    if (!appear) ref.current?.getAnimations?.().forEach((a) => a.cancel());
-  }, [appear]);
+    if (still) ref.current?.getAnimations?.().forEach((a) => a.cancel());
+  }, [still, reduced]);
 
   if (reduced) {
     if (!open && !keepMounted) return null;

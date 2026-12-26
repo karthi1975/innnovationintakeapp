@@ -2,7 +2,7 @@
 // and lets each animation end; real timing is measured in Chrome. Reduced motion must leave nothing running and nothing held.
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { StrictMode, useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { makeStyles } from '@fluentui/react-components';
@@ -220,6 +220,62 @@ describe('AppFold (moments 5, 7, 8)', () => {
     await user.click(screen.getByRole('button', { name: 'Toggle' }));
     await settle();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('AppFold when React runs its effects twice (StrictMode)', () => {
+  const strict = (ui: ReactElement) => render(<StrictMode>{ui}</StrictMode>);
+
+  // An animation held on the fold keeps it at the height it was measured at, so what grows in it later is cut off. No animation, no fixed height.
+  it.each([false, true])('a fold that starts open is held by nothing, so its content can grow (keepMounted: %s)', async (keep) => {
+    const ui = (more: boolean) => (
+      <StrictMode>
+        <AppFold open keepMounted={keep}>
+          <p>First</p>
+          {more ? <p>More</p> : null}
+        </AppFold>
+      </StrictMode>
+    );
+    const { rerender } = render(ui(false));
+    expect(runs.length).toBeGreaterThan(1);
+    expect(liveRuns()).toHaveLength(0);
+    rerender(ui(true));
+    await settle();
+    expect(screen.getByText('More')).toBeInTheDocument();
+    expect(liveRuns()).toHaveLength(0);
+  });
+
+  it.each([false, true])('a fold that starts closed opens and closes, and holds nothing (keepMounted: %s)', async (keep) => {
+    const user = userEvent.setup();
+    strict(<Folder keep={keep} />);
+    expect(liveRuns()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+    expect(runs.at(-1)!.options.duration).toBe(duration.fold);
+    await settle();
+    expect(screen.getByLabelText('Note').closest('[hidden]')).toBeNull();
+    expect(liveRuns()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Toggle' }));
+    await settle();
+    expect(screen.queryByLabelText('Note')?.closest('[hidden]') ?? null).toEqual(keep ? expect.anything() : null);
+    expect(liveRuns()).toHaveLength(0);
+  });
+
+  it('a fold that opens as it appears still moves, and holds nothing once it has ended', async () => {
+    strict(
+      <AppFold open appear>
+        Note
+      </AppFold>,
+    );
+    expect(liveRuns()).toHaveLength(1);
+    await settle();
+    expect(liveRuns()).toHaveLength(0);
+  });
+
+  it('with reduced motion makes no animation', async () => {
+    reduced(true);
+    strict(<AppFold open>First</AppFold>);
+    await settle();
+    expect(runs).toHaveLength(0);
   });
 });
 

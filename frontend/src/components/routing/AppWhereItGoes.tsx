@@ -6,7 +6,7 @@
  * person's own answer), Perceptibility (one live region says each change once), no meaning by colour alone.
  */
 import { makeStyles, tokens } from '@fluentui/react-components';
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useState } from 'react';
 import { density, media, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import { AppDisclosure } from '../common/index.ts';
@@ -68,16 +68,10 @@ function DomainPlace({ row, changes }: { row: WhereRow | undefined; changes: Che
   const [shown, setShown] = useState(row);
   if (row && row !== shown) setShown(row);
   const seen = row ?? shown;
-  const inside = useRef<HTMLDivElement>(null);
-  // A line that is there from the start has no movement. In development React mounts twice, and the second time Fluent's finished
-  // animation would stay and hold the line at its first height, hiding the question that opens in it.
-  useLayoutEffect(() => {
-    inside.current?.parentElement?.getAnimations?.().forEach((a) => a.cancel());
-  }, []);
   return (
     <AppFold open={row !== undefined} moment="line">
       {seen ? (
-        <div ref={inside} inert={row === undefined}>
+        <div inert={row === undefined}>
           <DomainLine row={seen} changes={changes} />
         </div>
       ) : null}
