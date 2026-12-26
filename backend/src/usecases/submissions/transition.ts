@@ -25,6 +25,8 @@ import { DomainError, invalid } from '../../http/domainError.ts';
 import { authorize, fromAggregate, loadSubmission, refusal, toAggregate } from './access.ts';
 import { buildResponse, loadDoorScopeFor, storedChecksFor, type DoorAwareDeps } from './response.ts';
 import { SUPPORTED_TRANSITIONS } from './supported.ts';
+import { askInstant, assertAskOfStep, assertSameAskNow } from './answersAsk.ts';
+import { governanceBodyFor, rejectBody, rejectFollowUps, sendableFollowUps } from './stepInputs.ts';
 import { loadSponsorFacts, sponsorBlockReasons, sponsorDepsOf } from './sponsorFacts.ts';
 import { extraBlockReasons } from '../workspace/guards.ts';
 import type { IndexQueueParts } from '../retrieval/deps.ts';
@@ -55,6 +57,8 @@ export async function runTransition(
   if (!SUPPORTED_TRANSITIONS.includes(input.transitionId)) {
     throw new DomainError('UNPROCESSABLE', 'That step is not available from this screen yet.');
   }
+  // Before the version: an old page with an old question is told that the question changed.
+  assertAskOfStep(ws, input.transitionId, input.answersAskAt);
   if (ws.version !== input.expectedVersion) {
     throw new DomainError('CONFLICT', 'This request changed since you loaded it. Reload and try again.', { currentVersion: ws.version, entity: 'submission' });
   }
@@ -78,7 +82,7 @@ export async function runTransition(
 
   const governanceBodyId = input.transitionId === 'toGovernance' ? governanceBodyFor(def, input.governanceBodyId) : rejectBody(input.governanceBodyId);
 
-  const now = deps.clock.now();
+  const now = input.transitionId === 'requestInfo' ? await askInstant(deps, id, deps.clock.now()) : deps.clock.now();
   // Check before Send (ARCH-ai-assistance 2.2, D-74): only on `submit`, only for a definition whose questions carry cues.
   const keptChecks = input.transitionId === 'submit' ? await keptChecksFor(deps.aiSuggestions, def, ws, input.keptChecks, now) : undefined;
   // The number is only proposed here (the one after the last handed out). The commit hands it out in the SAME transaction
@@ -192,6 +196,7 @@ export async function runTransition(
         (await deps.submissionWriter.currentReferenceSequence(ws.typeId, guard.year)) >= guard.sequence
       )
         return 'numberTaken';
+      if (error instanceof ConflictError) await assertSameAskNow(deps, id, input.answersAskAt, 'sent');
       throw error;
     }
   };
@@ -261,39 +266,6 @@ function withKeptChecks(ws: WorkflowSubmission, kept: CheckKept[], now: string):
   const { checkKept: _old, ...base } = ws.routing ?? { results: [], computedAt: now };
   void _old;
   return { ...ws, routing: kept.length > 0 ? { ...base, checkKept: kept } : base };
-}
-
-/** The body the BA picked, checked against the options of the governance body question (D-4). */
-function governanceBodyFor(def: Definition, picked: string | undefined): string | undefined {
-  const q = def.questions.find((x) => x.id === GOVERNANCE_BODY_QUESTION_ID);
-  if (!q) return undefined;
-  const options = q.options ?? [];
-  if (picked === undefined || picked.trim() === '') {
-    throw invalid('Pick the governance body.', { governanceBodyId: [`Choose who decides: ${options.map((o) => o.label).join(', ')}.`] });
-  }
-  if (!options.some((o) => o.id === picked)) {
-    throw invalid('That governance body does not exist.', { governanceBodyId: [`Choose one of: ${options.map((o) => o.label).join(', ')}.`] });
-  }
-  return picked;
-}
-
-/** The ids of approved follow-ups to send: each must exist and still be approved (not sent, answered or withdrawn); repeats count once. */
-function sendableFollowUps(ws: Pick<WorkflowSubmission, 'followUps'>, ids: readonly string[] | undefined): string[] {
-  const unique = [...new Set(ids ?? [])];
-  const bad = unique.filter((id) => ws.followUps.find((f) => f.id === id)?.status !== 'approved');
-  if (bad.length > 0)
-    throw invalid('Some of the follow-up questions cannot be sent.', { followUpIds: bad.map((id) => `"${id}" is not an approved follow-up question waiting to be sent.`) });
-  return unique;
-}
-
-function rejectFollowUps(ids: readonly string[] | undefined): string[] {
-  if (ids !== undefined && ids.length > 0) throw invalid('Follow-up questions only go with "Ask for more information".', { followUpIds: ['Leave this out for any other step.'] });
-  return [];
-}
-
-function rejectBody(picked: string | undefined): undefined {
-  if (picked !== undefined) throw invalid('A governance body only goes with "Send to governance".', { governanceBodyId: ['Leave this out for any other step.'] });
-  return undefined;
 }
 
 /**

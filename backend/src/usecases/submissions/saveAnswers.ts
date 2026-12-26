@@ -9,6 +9,7 @@ import { ConflictError } from '@intake/shared/ports/errors';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, loadSubmission, toAggregate } from './access.ts';
+import { assertSameAsk, assertSameAskNow } from './answersAsk.ts';
 import type { SubmissionDeps } from './deps.ts';
 import type { SuggestionStore } from '@intake/shared/ports/ai';
 import { storedChecksFor, transitionActions } from './response.ts';
@@ -34,12 +35,13 @@ export interface SaveAnswersInput extends Omit<SaveAnswersRequest, 'answers'> {
 const NOT_ON_FORM = 'This question is not part of this form. Reload the page.';
 const isFollowUpOpen = (status: string): boolean => status === 'sent' || status === 'answered';
 
-/** 409 for a stale write: the current version and the server's value for each sent question that differs. */
-async function staleError(deps: SubmissionDeps, id: string, sent: Record<QuestionId, unknown>): Promise<DomainError> {
+/** 409 for a stale write (or QUESTION_CHANGED, when that is what changed): the current version and the server's value for each sent question that differs. */
+async function staleError(deps: SubmissionDeps, id: string, input: Pick<SaveAnswersInput, 'answers' | 'answersAskAt'>): Promise<DomainError> {
+  await assertSameAskNow(deps, id, input.answersAskAt, 'saved');
   const fresh = await deps.submissionReader.load(id);
   if (!fresh) return notFound('That request was not found.');
   const currentAnswers: Record<QuestionId, AnswerValue | null> = {};
-  for (const [q, mine] of Object.entries(sent)) {
+  for (const [q, mine] of Object.entries(input.answers)) {
     const theirs = fresh.answers[q];
     if (!sameValue(theirs, mine === null ? undefined : (mine as AnswerValue))) currentAnswers[q] = theirs ?? null;
   }
@@ -60,17 +62,21 @@ export function titleAfter(ws: Pick<WorkflowSubmission, 'title'>, answers: Recor
 export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts & { aiSuggestions?: SuggestionStore }, actor: AuthContext, id: string, input: SaveAnswersInput): Promise<SaveAnswersResponse> {
   const { ws, def } = await loadSubmission(deps, id);
 
-  // 1. Who: a stranger is refused before anything about the request is revealed.
+  const owner = ws.submitter.oid === actor.oid;
+
+  // 1. Who: a stranger is refused before anything about the request is revealed. The owner of a question that is gone is told so first,
+  // before the stage and the version: their page is an old one.
+  if (owner) assertSameAsk(ws, input.answersAskAt, 'saved');
   authorize('saveAnswers', actor, { def, submission: ws, ...(input.reason !== undefined ? { reason: input.reason } : {}) });
+  assertSameAsk(ws, input.answersAskAt, 'saved');
   const view = def.views.find((v) => v.id === input.viewId);
   if (!view) throw invalid('That form does not exist.', { viewId: ['That form does not exist in this request type. Reload the page.'] });
   // 2. Which view in which stage.
   authorize('saveAnswers', actor, { def, submission: ws, viewId: input.viewId, ...(input.reason !== undefined ? { reason: input.reason } : {}) });
   // 3. The version the client saw.
-  if (ws.version !== input.expectedVersion) throw await staleError(deps, id, input.answers);
+  if (ws.version !== input.expectedVersion) throw await staleError(deps, id, input);
 
   // 4. Shapes. Only sent questions are checked, against the answers as they would stand after the save.
-  const owner = ws.submitter.oid === actor.oid;
   const allowed = new Set<string>(view.questionIds);
   if (owner) for (const f of ws.followUps) if (isFollowUpOpen(f.status)) allowed.add(f.id);
   const offered = Object.entries(input.answers);
@@ -186,7 +192,7 @@ export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts & { aiS
     if (touchesIndexedFields(def, changed)) await queueIndexJob(deps, actor.oid, ws.id, def, ws.stage);
     return { version: committed.version, updatedAt: now, savedQuestionIds: [...new Set([...changed, ...pendingToPublish])], title, actions: transitionActions(def, { ...next, version: committed.version }, actor, undefined, facts, await storedChecksFor(deps.aiSuggestions, def, next)) };
   } catch (error) {
-    if (error instanceof ConflictError) throw await staleError(deps, id, input.answers);
+    if (error instanceof ConflictError) throw await staleError(deps, id, input);
     throw error;
   }
 }

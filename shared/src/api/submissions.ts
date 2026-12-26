@@ -149,6 +149,11 @@ export interface SaveAnswersRequest {
   expectedVersion: number;
   /** Required when an admin corrects an answer outside the stage's editable views. */
   reason?: string | undefined;
+  /**
+   * The question these words were written for: `infoRequest.at` of the view the page shows, unchanged. When it is given and that question is
+   * no longer the open one (taken back, answered, or another one asked), 409 `QUESTION_CHANGED` and nothing is written, whatever version is sent.
+   */
+  answersAskAt?: IsoTimestamp | undefined;
 }
 
 export interface SaveAnswersResponse {
@@ -203,6 +208,12 @@ export interface TransitionRequest {
    * must be listed here, or the step is refused with 409 `CHECKS_UNANSWERED`. A check that no longer exists is ignored.
    */
   keptChecks?: { questionId: string; phrase: string }[] | undefined;
+  /**
+   * `respondInfo` only (400 with any other step).
+   * The question these words were written for: `infoRequest.at` of the view the page shows, unchanged. When it is given and that question is
+   * no longer the open one (taken back, answered, or another one asked), 409 `QUESTION_CHANGED` and nothing is written, whatever version is sent.
+   */
+  answersAskAt?: IsoTimestamp | undefined;
 }
 
 export interface TransitionResponse {

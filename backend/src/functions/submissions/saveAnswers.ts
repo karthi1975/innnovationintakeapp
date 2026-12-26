@@ -18,6 +18,7 @@ export const route = defineRoute({
       commit: z.boolean().optional(),
       expectedVersion: version,
       reason: z.string().max(2000).optional(),
+      answersAskAt: z.string().min(1).max(40).optional(),
     }),
   },
   run: async ({ actor, deps, input }) => ok(await saveAnswers(deps, actor, input.params.id, input.body)),

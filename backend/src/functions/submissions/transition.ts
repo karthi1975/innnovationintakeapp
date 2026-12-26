@@ -12,6 +12,7 @@ export const route = defineRoute({
       transitionId: z.string().min(1).max(60),
       expectedVersion: version,
       reason: z.string().max(2000).optional(),
+      answersAskAt: z.string().min(1).max(40).optional(),
       askedQuestionIds: z.array(z.string().min(1).max(100)).max(50).optional(),
       governanceBodyId: z.string().min(1).max(100).optional(),
       followUpIds: z.array(z.string().min(1).max(60)).max(20).optional(),
