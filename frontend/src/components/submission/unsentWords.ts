@@ -11,7 +11,7 @@ export interface UnsentWord {
   text: string;
 }
 
-/** The request was `sent` without them; or it moved on without a Send, and they were not `saved`. */
+/** The request was `sent` without them; or it moved on without a Send, and they were not `saved`. Both kinds together: `sent`, true of all of them. */
 export interface UnsentWordsKept {
   why: 'sent' | 'saved';
   words: readonly UnsentWord[];
@@ -21,9 +21,13 @@ const KEY = (id: string) => ['unsentWords', id] as const;
 
 export function keepUnsentWords(qc: QueryClient, id: string, words: readonly UnsentWord[], why: UnsentWordsKept['why'] = 'sent'): void {
   if (words.length === 0) return;
+  // Added to what is there: the person has not said Done to those yet. The same words once.
+  const before = qc.getQueryData<UnsentWordsKept | null>(KEY(id));
+  const all = [...(before?.words ?? [])];
+  for (const w of words) if (!all.some((x) => x.questionId === w.questionId && x.text === w.text)) all.push(w);
   // Never thrown away by time: only Done, or another person.
   qc.setQueryDefaults(KEY(id), { gcTime: Infinity, staleTime: Infinity });
-  qc.setQueryData<UnsentWordsKept>(KEY(id), { why, words });
+  qc.setQueryData<UnsentWordsKept>(KEY(id), { why: before && before.why !== why ? 'sent' : why, words: all });
 }
 
 export function clearUnsentWords(qc: QueryClient, id: string): void {

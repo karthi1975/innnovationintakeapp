@@ -10,16 +10,16 @@ import { ERROR_STATUS } from '@intake/shared/api/common';
 import type { MeResponse } from '@intake/shared/api/me';
 import type { SponsorListDto } from '@intake/shared/api/sponsors';
 import type { SaveAnswersRequest, SubmissionListItem, SubmitterSubmissionResponse, TransitionRequest } from '@intake/shared/api/submissions';
-import type { DefinitionResponse, SubmitterDefinition, TypeSummary } from '@intake/shared/api/types';
+import type { DefinitionResponse, TypeSummary } from '@intake/shared/api/types';
 import { INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
 import type { AiJobErrorCode, AiSuggestionResponse, DecideSuggestionsBatchRequest, DecideSuggestionsBatchResponse, SkippedSuggestion } from '@intake/shared/api/ai';
 import { aiErrorMessage } from '@intake/shared/api/ai';
 import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import { isAnswered, isQuestionVisible, sameValue, validateAnswer, validateFollowUpAnswer, viewComplete } from '@intake/shared/engine/answers/index';
 import { AI_PROVENANCE_EDITED_LABEL, AI_PROVENANCE_LABEL, FOLLOW_UP_LABEL, type SubmitterView } from '@intake/shared/policy/project';
-import { projectDefinitionForSubmitter } from '@intake/shared/policy/projectDefinition';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { api } from '../services/api.ts';
+import { submitterDefinition } from './submitterDefinition.ts';
 
 export interface FakeSubmission {
   id: string;
@@ -82,26 +82,7 @@ export const COMPLETE_ROUND1: Record<string, AnswerValue> = {
   'basics.involvesPHI': false,
 };
 
-/** The part of the definition a submitter is sent: the views they answer, those views' questions, the stage labels. */
-export function submitterDefinition(def: Definition = INNOVATION_DEFINITION): SubmitterDefinition {
-  if (def !== INNOVATION_DEFINITION) return projectDefinitionForSubmitter(def); // the real projection, as the server sends it
-  const views = INNOVATION_DEFINITION.views.filter((v) => ['round1', 'infoResponse'].includes(v.id));
-  const ids = new Set(views.flatMap((v) => v.questionIds));
-  return {
-    typeId: INNOVATION_DEFINITION.typeId,
-    version: INNOVATION_DEFINITION.version,
-    sections: INNOVATION_DEFINITION.sections,
-    questions: INNOVATION_DEFINITION.questions
-      .filter((q) => ids.has(q.id))
-      .map((q) => {
-        const { source, ...rest } = q;
-        void source;
-        return rest;
-      }),
-    views,
-    stages: INNOVATION_DEFINITION.workflow.stages.map(({ id, label, kind }) => ({ id, label, kind })),
-  };
-}
+export { submitterDefinition };
 
 export interface FakeCall {
   method: string;
@@ -324,7 +305,14 @@ export class FakeSubmissionApi {
               },
             ]
           : // As the server has it: the steps of the requester are always listed, and say that this is not their stage.
-            ['submit', 'respondInfo'].map((transitionId) => ({ transitionId, label: transitionId, allowed: false, code: 'WRONG_STAGE' as const, reasons: ['Not available now.'], reason: 'none' as const }));
+            ['submit', 'respondInfo'].map((transitionId) => ({
+              transitionId,
+              label: transitionId,
+              allowed: false,
+              code: 'WRONG_STAGE' as const,
+              reasons: ['Not available now.'],
+              reason: 'none' as const,
+            }));
     return {
       audience: 'submitter',
       version: s.version,
@@ -342,6 +330,10 @@ export class FakeSubmissionApi {
     throw new AxiosError(message, String(status), config, {}, { data: body, status, statusText: '', headers: {}, config });
   }
 
+  /** As the server has it: words written for a question that is no longer the open one are refused, whatever version comes with them. */
+  private sameQuestion(config: InternalAxiosRequestConfig, s: FakeSubmission, req: { answersAskAt?: string | undefined }): void {
+    if (req.answersAskAt !== undefined && (s.stage !== 'moreInfo' || s.infoRequest?.at !== req.answersAskAt)) this.fail(config, 'QUESTION_CHANGED', 'The question changed.');
+  }
   private ok<T>(config: InternalAxiosRequestConfig, data: T, status = 200) {
     return { data, status, statusText: 'OK', headers: {}, config, request: {} };
   }
@@ -425,6 +417,7 @@ export class FakeSubmissionApi {
         this.fail(config, 'INTERNAL', 'Something went wrong on our side.');
       }
       const req = body as SaveAnswersRequest;
+      this.sameQuestion(config, sub, req);
       const view = this.def.views.find((v) => v.id === req.viewId);
       const fieldErrors: Record<string, string[]> = {};
       for (const [qid, value] of Object.entries(req.answers)) {
@@ -479,6 +472,7 @@ export class FakeSubmissionApi {
 
     if (method === 'POST' && m[2] === 'transitions') {
       const req = body as TransitionRequest;
+      this.sameQuestion(config, sub, req);
       if (req.expectedVersion !== sub.version) this.fail(config, 'CONFLICT', 'Someone else changed this request.', { currentVersion: sub.version });
       const from = sub.stage;
       if (req.transitionId === 'submit') {

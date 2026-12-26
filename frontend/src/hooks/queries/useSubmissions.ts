@@ -2,6 +2,7 @@ import type { AnswerValue } from '@intake/shared/definitions/types';
 import type { CreateSubmissionRequest, SaveAnswersRequest, SubmissionResponse } from '@intake/shared/api/submissions';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
+import { openAsk } from '../openAsk.ts';
 import { submissionService, type SubmitTransitionRequest } from '../../services/submissionService.ts';
 
 export const MY_SUBMISSIONS_QUERY_KEY = ['submissions', 'mine'] as const;
@@ -74,16 +75,19 @@ export function useSubmission(id: string | undefined) {
 
 /**
  * Reads the request's answers and version as the server holds them now, for autosave to refresh what it did not send
- * (after a stale-version conflict). Not written to the cache: the form's starting answers are taken once.
+ * (after a stale-version conflict). Not written to the cache: the form's starting answers are taken once. `askedAt`: the question that waits for
+ * the person now; when it is not the one the form was opened for, `show` gives what was read to the page, which draws itself anew.
  */
 export function useReadCurrentAnswers(id: string) {
+  const qc = useQueryClient();
   return useCallback(async () => {
     const res = await submissionService.get(id);
     if (res.audience !== 'submitter') return undefined;
     const answers: Record<string, AnswerValue | undefined> = {};
     for (const [qid, a] of Object.entries(res.view.answers)) answers[qid] = a.value;
-    return { answers, version: res.version };
-  }, [id]);
+    const show = (): void => void qc.setQueryData<SubmissionResponse>(SUBMISSION_QUERY_KEY(id), res);
+    return { answers, version: res.version, askedAt: openAsk(res.view), show };
+  }, [id, qc]);
 }
 
 export function useCreateSubmission() {

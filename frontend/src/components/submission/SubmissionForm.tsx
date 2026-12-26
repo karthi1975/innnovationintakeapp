@@ -2,8 +2,7 @@
  * SubmissionForm: one `paged` view of one request, wired to autosave. The only place that joins the
  * controlled renderer to the server (page -> query hook -> service -> client; the renderer itself does no
  * fetching). It owns:
- *   - autosave and its status in words (Saving… / Saved 10:42 / Not saved. Trying again… / Not saved + Try again);
- *   - saving before moving on (Continue, a step in the step bar), "Save and finish later", and "Keep theirs / Keep mine" on a version conflict;
+ *   - autosave, its status in words, saving before moving on, "Save and finish later", and "Keep theirs / Keep mine" on a version conflict;
  *   - the leave-page warnings while anything is unsaved (D-38), and the AI suggestion cards, which never write an answer by themselves (AI-1, AI-2).
  * The last step is `useSend`, inside `FormReadAgain`: when its answer is lost nothing more is written until the request was read.
  * A view that names its pages is drawn as a whole page by `PartsLayout`, from the pieces given here (`FormPageContext`); any other has its
@@ -15,6 +14,7 @@ import type { Question, QuestionId } from '@intake/shared/definitions/types';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useNavigate } from 'react-router';
 import { useReadCurrentAnswers } from '../../hooks/queries/useSubmissions.ts';
+import { openAsk } from '../../hooks/openAsk.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import type { AiDecideInput, AiSuggestion } from '../../services/aiService.ts';
 import { brand } from '../../theme/colors.ts';
@@ -137,11 +137,11 @@ function Form(props: SubmissionFormProps & { onReadRef: RefObject<() => void> })
     initialAnswers: answersOf(submission.view.answers),
     initialVersion: submission.version,
     readCurrent,
+    askedAt: openAsk(submission.view),
   });
   const focusRef = useRef<{ id: QuestionId; from: Element | null } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
-  // The heading shows the title once it is saved, not while it is being typed.
-  const [savedTitle, setSavedTitle] = useState<string | undefined>(undefined);
+  const [savedTitle, setSavedTitle] = useState<string | undefined>(undefined); // the heading shows the title once it is saved, not while it is being typed
   const typedTitle = titleQuestionId ? auto.answers[titleQuestionId] : undefined;
   const nowSaved = typeof typedTitle === 'string' ? typedTitle.trim() : '';
   if (titleQuestionId && auto.unsaved === 0 && nowSaved !== savedTitle) setSavedTitle(nowSaved);

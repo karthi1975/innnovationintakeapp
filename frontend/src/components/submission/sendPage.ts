@@ -1,10 +1,10 @@
 /** What `useSend` and the page around it (`FormReadAgain`) share: whether the form is held, whether it was sent, and a new question that came meanwhile. */
 import { createContext } from 'react';
 
-/** The answers were sent, and somebody has asked again since: who, and when (which tells one question from the next). */
+/** Somebody asked something new while the page was open: who, and whether the answers to the question before were sent. */
 export interface AskedAgain {
   who: string;
-  at: string;
+  sent: boolean;
 }
 
 export interface SendPage {

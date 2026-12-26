@@ -67,6 +67,7 @@ function Reply({ submission, base, onReadRef }: { submission: SubmitterSubmissio
     initialAnswers: answersOf(v.answers),
     initialVersion: submission.version,
     readCurrent,
+    askedAt: info.at,
   });
   // The one place the reply is sent from: lost answer, offline and Reload are its (NOTE-send-and-reply-lost-answer).
   const sending = useSend({

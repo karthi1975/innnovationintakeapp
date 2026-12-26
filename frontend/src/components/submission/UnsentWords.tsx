@@ -19,10 +19,10 @@ export function UnsentWords({ id }: { id: string }) {
   return (
     <div role="status">
       <AppMessageBar intent="warning" layout="multiline" title={`These words were not ${kept.why}. Copy them if you still need them.`}>
-        {kept.words.map((w) => (
-          <div key={w.questionId} className={styles.word}>
-            <Label htmlFor={`${uid}-${w.questionId}`}>{w.label}</Label>
-            <Textarea id={`${uid}-${w.questionId}`} readOnly rows={3} resize="vertical" value={w.text} />
+        {kept.words.map((w, i) => (
+          <div key={`${w.questionId} ${w.text}`} className={styles.word}>
+            <Label htmlFor={`${uid}-${i}`}>{w.label}</Label>
+            <Textarea id={`${uid}-${i}`} readOnly rows={3} resize="vertical" value={w.text} />
           </div>
         ))}
         <AppButton variant="secondary" onClick={() => clearUnsentWords(qc, id)}>

@@ -36,8 +36,11 @@ export function SendNotice({ problem, reading, onReload, strong = false }: SendN
   return (
     <div ref={ref} {...(kind === 'askedAgain' ? { tabIndex: -1, role: 'status', className: styles.quiet } : {})}>
       {problem.kind === 'askedAgain' ? (
-        <AppMessageBar intent="info" title={`Your answers were sent. ${problem.who} has asked something new.`}>
-          The new question is on this page.
+        <AppMessageBar
+          intent="info"
+          title={problem.sent ? `Your answers were sent. ${problem.who} has asked something new.` : `${problem.who} asked something else while you were writing. Nothing was sent.`}
+        >
+          {problem.here ? 'The new question is on this page.' : 'Go back to the questions to read it.'}
         </AppMessageBar>
       ) : null}
       {problem.kind === 'lost' ? <LostNotice what="sent" earlier={!problem.own} state={reading} strong={strong} onReload={onReload} /> : null}

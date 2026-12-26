@@ -49,6 +49,13 @@ const missing = () => screen.getByRole('group', { name: 'What is missing' });
 const send = () => screen.getByRole('button', { name: /^(Send|Answer \d+ check)/ });
 
 describe('the check page of an IT request', () => {
+  it('the files stand in the column of the other answers, after them', async () => {
+    await open();
+    const files = screen.getByText(/^Files \(0\)/);
+    expect(others().parentElement).toContainElement(files);
+    expect(others()).not.toContainElement(files);
+  });
+
   it('ready: where it goes with its answers, the other answers by part with short names, one red button that names the number', async () => {
     const { container } = await open();
     expect(within(screen.getByRole('navigation', { name: 'Parts of your request' })).getByRole('button', { name: /^Check and send/ })).toHaveAttribute('aria-current', 'step');

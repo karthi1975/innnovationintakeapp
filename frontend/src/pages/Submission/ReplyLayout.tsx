@@ -4,9 +4,10 @@
  * Feedback). The foot is part of the page, after the last question, so it is never over a field.
  */
 import { makeStyles } from '@fluentui/react-components';
-import { createContext, useContext, useId } from 'react';
-import type { QuestionId } from '@intake/shared/definitions/types';
+import { createContext, useContext, useId, type ReactNode } from 'react';
+import type { Question, QuestionId } from '@intake/shared/definitions/types';
 import { AppButton } from '../../components/common/index.ts';
+import { answerHere } from '../../components/layouts/answerHere.ts';
 import { AppFold } from '../../components/motion/index.ts';
 import { useReadAgain } from '../../components/reviewer/answerLost.ts';
 import { ReloadFirst } from '../../components/reviewer/ReloadFirst.tsx';
@@ -40,7 +41,9 @@ export function ReplyLayout({ ctx }: { ctx: LayoutContext }) {
   // While it is not known whether the reply was sent, Send waits for Reload (the one red button then).
   const again = useReadAgain();
   const waiting = again.page && again.doubt;
-  const missing = ctx.missing().length > 0;
+  const gaps = ctx.missing();
+  const missing = gaps.length > 0;
+  const draw = (q: Question): ReactNode => answerHere(ctx.renderQuestion(q), q.id, gaps);
   const blocked = missing || waiting;
   const press = (): void => {
     if (waiting) return;
@@ -59,10 +62,10 @@ export function ReplyLayout({ ctx }: { ctx: LayoutContext }) {
         {onPage.map((q) =>
           arrived.has(q.id) ? (
             <AppFold key={q.id} open appear>
-              {ctx.renderQuestion(q)}
+              {draw(q)}
             </AppFold>
           ) : (
-            ctx.renderQuestion(q)
+            draw(q)
           ),
         )}
       </div>

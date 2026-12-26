@@ -100,6 +100,8 @@ const useStyles = makeStyles({
     alignItems: 'baseline',
     columnGap: tokens.spacingHorizontalS,
   },
+  // The tag and the help icon are one piece: the icon never stands alone on a line.
+  tagRow: { display: 'inline-flex', alignItems: 'center', columnGap: tokens.spacingHorizontalS, whiteSpace: 'nowrap' },
   groupLabel: { ...textStyle.labelDense },
   // One question on the screen: its label is 16 semibold. Where many share a screen it stays 14 semibold.
   prominentLabel: { ...textStyle.heading },
@@ -203,23 +205,27 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
             {question.label}
           </Label>
         )}
-        {showTag ? (
-          <span id={ids.reqId} className={styles.req}>
-            {required ? '(required)' : '(optional)'}
+        {showTag || helpAsIcon ? (
+          <span className={styles.tagRow}>
+            {showTag ? (
+              <span id={ids.reqId} className={styles.req}>
+                {required ? '(required)' : '(optional)'}
+              </span>
+            ) : null}
+            {helpAsIcon ? (
+              <button
+                type="button"
+                className={mergeClasses(styles.why, whyOpen && styles.whyOpen)}
+                aria-label={`${helpSummary[question.id] ?? 'Why we ask'}: ${question.label}`}
+                aria-expanded={whyOpen}
+                aria-controls={ids.whyId}
+                title={helpSummary[question.id] ?? 'Why we ask'}
+                onClick={() => setWhyOpen((o) => !o)}
+              >
+                <Info16Regular aria-hidden />
+              </button>
+            ) : null}
           </span>
-        ) : null}
-        {helpAsIcon ? (
-          <button
-            type="button"
-            className={mergeClasses(styles.why, whyOpen && styles.whyOpen)}
-            aria-label={`${helpSummary[question.id] ?? 'Why we ask'}: ${question.label}`}
-            aria-expanded={whyOpen}
-            aria-controls={ids.whyId}
-            title={helpSummary[question.id] ?? 'Why we ask'}
-            onClick={() => setWhyOpen((o) => !o)}
-          >
-            <Info16Regular aria-hidden />
-          </button>
         ) : null}
       </div>
       {/* No help text is written for this question (the source did not have any): show nothing, not an empty box or a dead "Why we ask" link. */}

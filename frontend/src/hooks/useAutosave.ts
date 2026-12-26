@@ -16,13 +16,13 @@
  *  - A conflict that turns out to be only a newer version re-reads the request, so answers this page did not send
  *    (a colleague's) are shown before Send (`readCurrent`); unsaved typing is never touched.
  */
-import type { AnswerValue, Definition, QuestionId } from '@intake/shared/definitions/types';
+import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
 import { isCannotAnswer, isFollowUpId, sameValue, validateAnswer } from '@intake/shared/engine/answers/index';
-import type { AnswerMap } from '@intake/shared/engine/answers/types';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormConflict } from '../components/renderer/types.ts';
 import type { SaveStatus } from '../components/layout/AppSaveStatus.tsx';
 import { toApiFailure } from '../services/submissionService.ts';
+import { AutosaveTimingContext, DEFAULT_DEBOUNCE_MS, DEFAULT_MAX_WAIT_MS, DEFAULT_RETRY_DELAYS_MS, type AutosaveOptions } from './autosaveOptions.ts';
 import { refusedForms } from './refusedForms.ts';
 import { retryWait } from './retryWait.ts';
 import { useSaveAnswers } from './queries/useSubmissions.ts';
@@ -30,46 +30,15 @@ import { onSignedBackIn } from './useAutosaveSession.ts';
 
 export type AutosaveStatus = { kind: 'idle' } | SaveStatus;
 
-export interface AutosaveOptions {
-  submissionId: string;
-  viewId: string;
-  /** The questions the answers are checked against (a follow-up question may be added to it). */
-  definition: Pick<Definition, 'questions'>;
-  initialAnswers: AnswerMap;
-  initialVersion: number;
-  /**
-   * The form (viewId) a question belongs to, when the page saves more than one form (the reply page: the question asked again in `round1`,
-   * the reply and follow-ups in `infoResponse`). Returns undefined for a question of `viewId`. Each save names one form; saves go one after
-   * another, each with the version the last one returned. Without it every question is saved under `viewId`.
-   */
-  viewIdOf?: (id: QuestionId) => string | undefined;
-  /** Quiet time before a typed change is sent. */
-  debounceMs?: number;
-  /** One entry per automatic retry; its length is the "of N" in the status. */
-  retryDelaysMs?: readonly number[];
-  /** The longest an unsaved change waits while the person keeps typing. */
-  maxWaitMs?: number;
-  /**
-   * Reads the request again (the answers and version the server holds now). Used after a stale-version conflict to show
-   * answers this page did not send. Optional: without it, only the questions this page sent are known.
-   */
-  readCurrent?: () => Promise<{ answers: Record<QuestionId, AnswerValue | undefined>; version: number } | undefined>;
-}
+export type { AutosaveOptions };
 
-export const DEFAULT_DEBOUNCE_MS = 1000;
-export const DEFAULT_MAX_WAIT_MS = 5000;
-export const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000, 8000, 16000];
-
-/** The waits autosave uses. A test provides short ones; the app uses the defaults. */
-export const AutosaveTimingContext = createContext<{ debounceMs: number; retryDelaysMs: readonly number[]; maxWaitMs?: number }>({
-  debounceMs: DEFAULT_DEBOUNCE_MS,
-  retryDelaysMs: DEFAULT_RETRY_DELAYS_MS,
-  maxWaitMs: DEFAULT_MAX_WAIT_MS,
-});
+export { AutosaveTimingContext, DEFAULT_DEBOUNCE_MS, DEFAULT_MAX_WAIT_MS, DEFAULT_RETRY_DELAYS_MS };
 
 const clock = (): string => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-type Outcome = 'saved' | 'nothing' | 'retry' | 'conflict' | 'adopted' | 'fatal';
+type Outcome = 'saved' | 'nothing' | 'retry' | 'conflict' | 'adopted' | 'fatal' | 'moved';
+/** Refusals that may mean that the question was taken back or replaced. */
+const ASK_REFUSED: ReadonlySet<string | undefined> = new Set(['QUESTION_CHANGED', 'WRONG_STAGE', 'FORBIDDEN']);
 
 export function useAutosave(opts: AutosaveOptions) {
   const timing = useContext(AutosaveTimingContext);
@@ -114,6 +83,9 @@ export function useAutosave(opts: AutosaveOptions) {
   const running = useRef<Promise<boolean> | null>(null);
   const conflictsRef = useRef<Record<QuestionId, FormConflict>>({});
   const alive = useRef(true);
+  const askedAt = useState(opts.askedAt)[0];
+  /** Another question is open than the one this page was opened for (or none): nothing is saved or sent from here any more. */
+  const moved = useRef(false);
   const questions = useMemo(() => new Map(definition.questions.map((q) => [q.id, q] as const)), [definition.questions]);
 
   useEffect(() => {
@@ -155,49 +127,57 @@ export function useAutosave(opts: AutosaveOptions) {
    * After a stale version: read what the server holds now and show the answers this page did not send (a colleague's),
    * without touching anything typed here (unsaved, in conflict) or the questions of this conflict.
    */
-  const refreshFromServer = useCallback(async (skip: Record<QuestionId, FormConflict>): Promise<boolean> => {
-    const read = readCurrentRef.current;
-    if (!read) return false;
-    let current: Awaited<ReturnType<typeof read>>;
-    // A read that began before a save and arrives after it is older than this form: its answers are never applied (they would take the box back
-    // to the old text). It is read again, at most twice more; if it is still older nothing is applied and the read counts as not made.
-    for (let tries = 0; ; tries++) {
-      try {
-        current = await read();
-      } catch {
-        return false;
+  const refreshFromServer = useCallback(
+    async (skip: Record<QuestionId, FormConflict>): Promise<boolean> => {
+      const read = readCurrentRef.current;
+      if (!read) return false;
+      let current: Awaited<ReturnType<typeof read>>;
+      // A read that began before a save and arrives after it is older than this form: its answers are never applied (they would take the box back
+      // to the old text). It is read again, at most twice more; if it is still older nothing is applied and the read counts as not made.
+      for (let tries = 0; ; tries++) {
+        try {
+          current = await read();
+        } catch {
+          return false;
+        }
+        if (!current) return false;
+        if (!alive.current) return true;
+        if (askedAt !== undefined && current.version >= version.current && current.askedAt !== askedAt) {
+          moved.current = true;
+          current.show?.();
+          return false;
+        }
+        if (current.version >= version.current) break;
+        if (tries >= 2) return false;
       }
-      if (!current) return false;
-      if (!alive.current) return true;
-      if (current.version >= version.current) break;
-      if (tries >= 2) return false;
-    }
-    const changed: Record<QuestionId, AnswerValue | undefined> = {};
-    if (current.version > version.current) version.current = current.version;
-    const ids = new Set([...Object.keys(current.answers), ...Object.keys(known.current), ...dirty.current.keys(), ...Object.keys(skip)]);
-    for (const id of ids) {
-      const fresh = current.answers[id];
-      if (dirty.current.has(id) || id in skip || id in conflictsRef.current) {
-        const mine = dirty.current.get(id);
-        const seen =
-          sameValue(fresh, known.current[id]) ||
-          (sent.current.get(id) ?? []).some((v) => sameValue(fresh, v === null ? undefined : v)) ||
-          (mine !== undefined && sameValue(fresh, mine === null ? undefined : mine)) ||
-          (id in skip && sameValue(fresh, skip[id]?.theirs)) ||
-          (id in conflictsRef.current && sameValue(fresh, conflictsRef.current[id]?.theirs));
-        // The newer version covers an answer to a question the person has typed in that this page has not seen: sending their
-        // words under it would replace it silently. Keep the unseen value; the next save of that question meets a conflict.
-        if (!seen) stale.current.set(id, fresh);
-        continue;
+      const changed: Record<QuestionId, AnswerValue | undefined> = {};
+      if (current.version > version.current) version.current = current.version;
+      const ids = new Set([...Object.keys(current.answers), ...Object.keys(known.current), ...dirty.current.keys(), ...Object.keys(skip)]);
+      for (const id of ids) {
+        const fresh = current.answers[id];
+        if (dirty.current.has(id) || id in skip || id in conflictsRef.current) {
+          const mine = dirty.current.get(id);
+          const seen =
+            sameValue(fresh, known.current[id]) ||
+            (sent.current.get(id) ?? []).some((v) => sameValue(fresh, v === null ? undefined : v)) ||
+            (mine !== undefined && sameValue(fresh, mine === null ? undefined : mine)) ||
+            (id in skip && sameValue(fresh, skip[id]?.theirs)) ||
+            (id in conflictsRef.current && sameValue(fresh, conflictsRef.current[id]?.theirs));
+          // The newer version covers an answer to a question the person has typed in that this page has not seen: sending their
+          // words under it would replace it silently. Keep the unseen value; the next save of that question meets a conflict.
+          if (!seen) stale.current.set(id, fresh);
+          continue;
+        }
+        if (sameValue(fresh, known.current[id])) continue;
+        known.current[id] = fresh;
+        changed[id] = fresh;
       }
-      if (sameValue(fresh, known.current[id])) continue;
-      known.current[id] = fresh;
-      changed[id] = fresh;
-    }
-    blind.current = null;
-    if (Object.keys(changed).length > 0) setAnswers((prev) => ({ ...prev, ...changed }));
-    return true;
-  }, []);
+      blind.current = null;
+      if (Object.keys(changed).length > 0) setAnswers((prev) => ({ ...prev, ...changed }));
+      return true;
+    },
+    [askedAt],
+  );
 
   const once = useCallback(
     async function once(form: string): Promise<Outcome> {
@@ -209,6 +189,7 @@ export function useAutosave(opts: AutosaveOptions) {
       if (known0) {
         const unknown = Object.keys(batch).filter((id) => !known0.has(id));
         if (unknown.length > 0 && !(await refreshFromServer({}))) {
+          if (moved.current) return 'moved';
           // Their current answers cannot be read: these questions are kept here, unsaved, and tried again; nothing is overwritten.
           for (const id of unknown) delete batch[id];
           if (alive.current) setProblem('Someone else saved changes and we could not check them yet. Some of your words are kept here and not saved yet. Trying again.');
@@ -236,7 +217,7 @@ export function useAutosave(opts: AutosaveOptions) {
       if (Object.keys(batch).length === 0) return 'nothing';
       for (const [id, value] of Object.entries(batch)) sent.current.set(id, [...(sent.current.get(id) ?? []), value]);
       try {
-        const res = await save({ viewId: form, answers: batch, expectedVersion: version.current });
+        const res = await save({ viewId: form, answers: batch, expectedVersion: version.current, ...(askedAt !== undefined ? { answersAskAt: askedAt } : {}) });
         version.current = res.version;
         for (const [id, value] of Object.entries(batch)) {
           sent.current.delete(id);
@@ -251,7 +232,13 @@ export function useAutosave(opts: AutosaveOptions) {
         return 'saved';
       } catch (error) {
         const f = toApiFailure(error);
+        if (askedAt !== undefined && ASK_REFUSED.has(f.code)) {
+          await refreshFromServer({});
+          if (moved.current) return 'moved';
+          if (f.code === 'QUESTION_CHANGED') return 'retry'; // it could not be read which question is open now
+        }
         if (f.code === 'CONFLICT' && f.error?.currentVersion !== undefined) {
+          const old = version.current;
           version.current = f.error.currentVersion;
           const real: Record<QuestionId, FormConflict> = {};
           for (const [id, theirsRaw] of Object.entries(f.error.currentAnswers ?? {})) {
@@ -276,6 +263,12 @@ export function useAutosave(opts: AutosaveOptions) {
           }
           refreshCount();
           const read = await refreshFromServer(real);
+          if (moved.current) return 'moved';
+          // Not known whether it is still the same question: the newer version is not taken, and the save is tried again.
+          if (!read && askedAt !== undefined) {
+            version.current = old;
+            return 'retry';
+          }
           if (Object.keys(real).length > 0) {
             conflictsRef.current = real;
             if (alive.current) setConflicts(real);
@@ -297,7 +290,7 @@ export function useAutosave(opts: AutosaveOptions) {
         return 'fatal';
       }
     },
-    [save, sendable, formOf, refreshFromServer, refusals, setProblem],
+    [save, sendable, formOf, refreshFromServer, refusals, setProblem, askedAt],
   );
 
   const drain = useCallback((): Promise<boolean> => {
@@ -308,7 +301,7 @@ export function useAutosave(opts: AutosaveOptions) {
       const refused = new Set<string>();
       for (;;) {
         while (holds.current > 0) await new Promise<void>((resolve) => waiters.current.push(resolve));
-        if (!alive.current) return false;
+        if (!alive.current || moved.current) return false;
         if (Object.keys(conflictsRef.current).length > 0) return false;
         if (Object.keys(sendable()).length === 0) {
           if (alive.current) setStatus((s) => (s.kind === 'idle' ? s : { kind: 'saved', at: s.kind === 'saved' ? s.at : clock() }));
@@ -327,6 +320,7 @@ export function useAutosave(opts: AutosaveOptions) {
           continue;
         }
         if (r === 'nothing') return true;
+        if (r === 'moved') return false;
         if (r === 'conflict') {
           if (alive.current) setStatus({ kind: 'saved', at: clock() });
           return false;
@@ -537,5 +531,7 @@ export function useAutosave(opts: AutosaveOptions) {
       Object.fromEntries([...dirty.current].map(([id, value]) => [id, { value, from: known.current[id] }])),
     restore,
     hasUnsaved: () => dirty.current.size > 0,
+    /** The question was taken back or replaced: what is here was written for another one. */
+    questionMoved: () => moved.current,
   };
 }

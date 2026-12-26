@@ -208,3 +208,21 @@ describe('the reply page, through the fake API (the IT request)', () => {
     expect(await axe(container, { rules: { 'color-contrast': { enabled: false } } })).toHaveNoViolations();
   });
 });
+
+it('an empty reply says so at its box, without naming the question a second time', async () => {
+  const fake = new FakeSubmissionApi();
+  fake.install();
+  try {
+    fake.def = DEF;
+    fake.add({ id: 'e1', stage: 'moreInfo', reference: 'IT-2026-0001', answers: IT_ANSWERS, infoRequest: info([]) } as never);
+    const user = userEvent.setup();
+    renderApp('/submissions/e1/respond');
+    const box = await screen.findByRole('textbox', { name: /Your response/ });
+    await user.click(screen.getByRole('button', { name: 'Send my answers to Bea Lin' }));
+    expect(await screen.findByText('Answer this question to continue.')).toBeInTheDocument();
+    expect(box).toHaveAccessibleDescription(/Answer this question to continue\./);
+    expect(screen.queryByText(/^Answer "/)).toBeNull();
+  } finally {
+    fake.uninstall();
+  }
+});

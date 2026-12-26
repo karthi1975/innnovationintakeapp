@@ -55,6 +55,14 @@ describe('AppFieldFrame help behind an icon (HelpAsIconContext)', () => {
   const asIcon = (help?: string, wrap: (n: ReactNode) => ReactNode = (n) => n) =>
     frame(question(help), (n) => <HelpAsIconContext.Provider value>{wrap(n)}</HelpAsIconContext.Provider>);
 
+  it('stays with "(optional)", without a line break between them', () => {
+    asIcon('Because');
+    const together = screen.getByRole('button', { name: 'Why we ask: Problem' }).parentElement!;
+    expect(together).toHaveTextContent('(optional)');
+    expect(together).not.toHaveTextContent('Problem');
+    expect(getComputedStyle(together).flexWrap).not.toBe('wrap');
+  });
+
   it('is a real button named after the question; the text opens under the question and closes again, by keyboard', async () => {
     const user = userEvent.setup();
     const { container, getByText } = asIcon('Why we ask: capacity is limited.\nExample: ten beds.');

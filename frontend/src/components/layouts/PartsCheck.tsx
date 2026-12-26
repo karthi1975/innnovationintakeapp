@@ -35,7 +35,17 @@ const useStyles = makeStyles({
     flexBasis: density.width.side,
     maxWidth: `calc(${density.width.term} * 4)`,
   },
-  others: { minWidth: 0, flexGrow: 2, flexShrink: 1, flexBasis: density.width.side, maxWidth: `calc(${density.width.term} * 4)` },
+  // The files stand under the other answers, in the same column, so their edges are the same at every width.
+  others: {
+    display: 'flex',
+    flexDirection: 'column',
+    rowGap: density.gap.section,
+    minWidth: 0,
+    flexGrow: 2,
+    flexShrink: 1,
+    flexBasis: density.width.side,
+    maxWidth: `calc(${density.width.term} * 4)`,
+  },
   text: { margin: 0 },
   pending: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight, alignItems: 'flex-start' },
 });
@@ -110,9 +120,9 @@ export function PartsCheck({ ctx, form, page, changes }: PartsCheckProps) {
           </div>
           <div className={styles.others}>
             <CheckOtherAnswers parts={form.parts} rows={ctx.checkRows} shown={shown} onChange={form.changeAnswer} />
+            {page?.after}
           </div>
         </div>
-        {page?.after}
         {ctx.phiWarning ? <p className={styles.text}>Check that nothing above identifies a patient.</p> : null}
         {ctx.notice}
         {page?.sendNotice}

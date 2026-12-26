@@ -9,8 +9,8 @@
  */
 import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { ErrorCircle16Filled } from '@fluentui/react-icons';
-import type { PagedLayout as PagedLayoutSpec, Question } from '@intake/shared/definitions/types';
-import { cloneElement, isValidElement, useContext, type ReactNode, type Ref } from 'react';
+import type { PagedLayout as PagedLayoutSpec } from '@intake/shared/definitions/types';
+import { useContext, type Ref } from 'react';
 import { statusTint } from '../../theme/colors.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
@@ -20,6 +20,7 @@ import { PhiStatement, PhiStatementContext } from '../fields/PhiCaption.tsx';
 import { usePageTitle } from '../layout/usePageTitle.ts';
 import type { LayoutContext } from '../renderer/types.ts';
 import { useCheckChanges } from '../routing/checkChangesContext.ts';
+import { answerHere } from './answerHere.ts';
 import { AppPartsList, type FormPart } from './AppPartsList.tsx';
 import { CheckPage } from './CheckPage.tsx';
 import { clearOfFootStyle, useClearOfFoot } from './clearOfFoot.ts';
@@ -64,8 +65,6 @@ const useStyles = makeStyles({
   gaps: { ...textStyle.labelDense, display: 'flex', alignItems: 'center', columnGap: density.gap.tight, margin: 0, color: statusTint.danger.foreground },
 });
 
-const HERE = 'Answer this question to continue.';
-
 /** The heading of the page, and the name of the browser tab: the part's name, never the words a person typed. */
 function Heading({ page, form, name, titleRef }: { page: FormPage; form: PagedForm; name: string; titleRef: Ref<HTMLHeadingElement> }) {
   const styles = useStyles();
@@ -97,13 +96,6 @@ export function PartsLayout({ ctx, layout }: { ctx: LayoutContext; layout: Paged
   const gaps = gapsLine(form.shownErrors.map((e) => ({ reason: missing.find((m) => m.questionId === e.questionId)?.reason })));
   const changes = useCheckChanges();
   const clear = useClearOfFoot();
-
-  /** At the question itself the name is already there, so the sentence does not repeat it. */
-  const question = (q: Question): ReactNode => {
-    const drawn = ctx.renderQuestion(q);
-    const blank = missing.find((m) => m.questionId === q.id && m.reason === 'unanswered');
-    return blank && isValidElement<{ error?: string }>(drawn) && drawn.props.error === blank.message ? cloneElement(drawn, { error: HERE }) : drawn;
-  };
 
   return (
     <div className={styles.root}>
@@ -137,7 +129,7 @@ export function PartsLayout({ ctx, layout }: { ctx: LayoutContext; layout: Paged
                   ) : null}
                   <FieldEmphasisContext.Provider value={chunk.length === 1 ? 'prominent' : 'normal'}>
                     {chunk.map((q) => (
-                      <div key={q.id}>{question(q)}</div>
+                      <div key={q.id}>{answerHere(ctx.renderQuestion(q), q.id, missing)}</div>
                     ))}
                   </FieldEmphasisContext.Provider>
                 </div>
