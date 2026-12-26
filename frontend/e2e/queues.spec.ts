@@ -1334,9 +1334,10 @@ test.describe('independent review: six faults', () => {
       await page.evaluate((to) => scrollTo(0, to), y);
       await page.waitForTimeout(350);
       if ((await stay.getAttribute('data-stay')) !== 'shown') continue;
-      gaps.push(await page.evaluate(() => document.querySelector('[data-stay]')!.getBoundingClientRect().top - document.querySelector('header')!.getBoundingClientRect().bottom));
+      gaps.push(await page.evaluate(() => document.querySelector('[data-stay]')!.getBoundingClientRect().top - Math.max(document.querySelector('header')!.getBoundingClientRect().bottom, 0)));
     }
-    note('F4', 'the gap between the header and the line that stays, at each scroll position where it is shown (px)', gaps);
+    // Since 07912ae the header scrolls away on a phone, so the line hangs from the top of the window: the edge it must meet is the header's lower edge or, when that is above the window, the window's edge.
+    note('F4', 'the gap between the header (or the top of the window) and the line that stays, at each scroll position where it is shown (px)', gaps);
     expect(gaps.length, 'the line was shown at some positions').toBeGreaterThan(2);
     expect.soft(gaps.filter((g) => Math.abs(g) > 0.5), 'no gap, at every position').toEqual([]);
   });
