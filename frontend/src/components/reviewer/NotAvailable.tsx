@@ -1,12 +1,6 @@
-/** The plain page for someone who may not open a staff screen: no broken layout, no detail, a way home. */
-import { AppLink, AppMessageBar } from '../common/index.ts';
-import { usePageTitle } from '../layout/usePageTitle.ts';
+import { PlainPage } from './PlainPage.tsx';
 
+/** A page the person has no right to. The words are always the same, so they never say whether the thing asked for exists. */
 export function NotAvailable() {
-  usePageTitle('Not available');
-  return (
-    <AppMessageBar intent="info" title="This page is not available to you.">
-      <AppLink to="/">Go to your start page</AppLink>
-    </AppMessageBar>
-  );
+  return <PlainPage tabTitle="Not available" title="You cannot open this page" line="This page is not available to you." />;
 }

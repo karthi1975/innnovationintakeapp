@@ -1,12 +1,6 @@
-import { Link } from 'react-router';
-import { AppMessageBar } from '../components/common/index.ts';
-import { usePageTitle } from '../components/layout/usePageTitle.ts';
+import { PlainPage } from '../components/reviewer/PlainPage.tsx';
 
+/** An address the app does not have. */
 export function NotFound() {
-  usePageTitle('Page not found');
-  return (
-    <AppMessageBar intent="warning" title="We could not find that page.">
-      Check the address, or <Link to="/">go to the start page</Link>.
-    </AppMessageBar>
-  );
+  return <PlainPage tabTitle="Page not found" title="We could not find that page" line="The address may be wrong." />;
 }

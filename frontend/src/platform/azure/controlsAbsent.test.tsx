@@ -21,6 +21,6 @@ describe('local test controls in a deployed build', () => {
         </FluentProvider>
       </QueryClientProvider>,
     );
-    expect(await screen.findByText('We could not find that page.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'We could not find that page' })).toBeInTheDocument();
   });
 });
