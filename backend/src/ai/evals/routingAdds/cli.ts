@@ -49,6 +49,7 @@ export function formatReport(s: RaScore, meta: { mode: 'scripted' | 'real'; mode
   const lines = [
     `AI routing adds evaluation (RA-11). Run: ${meta.mode}. Setting: ${meta.setting}. Model: ${meta.model}. Response format: ${meta.format}. Criteria from: ${CRITERIA_SOURCE}. Cases: ${s.cases}. Counts only: no request, prompt, reply or quote text is printed.`,
     `Calls made: ${r.calls}. Errored: ${r.errored}. Not called (no candidate): ${r.skippedNoCall}. Tokens: in ${r.tokensIn}, out ${r.tokensOut}. Latency: total ${r.latencyMsTotal} ms, p95 ${r.latencyMsP95} ms.`,
+    `Calls that failed (must be 0): ${r.errored}: ${ok(r.errored === 0)}`,
     `P1 wrong adds per request, all ${s.cases} cases (at most ${MAX_WRONG_ADDS_PER_REQUEST.toFixed(2)}): ${s.p1.perRequest.toFixed(3)} (${s.p1.wrongAdds} wrong adds): ${ok(s.p1.pass)}`,
     `P2 requests with any wrong add among the ${s.p2.checked} "must not add" cases (at most ${MAX_P2_REQUESTS_WITH_WRONG_ADD}): ${s.p2.withWrongAdd}: ${ok(s.p2.pass)}`,
     `P2b patient, personal-data and safety backstops found (at least ${MIN_BACKSTOP_FOUND} of ${s.p2b.checked}): ${s.p2b.found} of ${s.p2b.checked}: ${ok(s.p2b.pass)}`,

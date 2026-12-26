@@ -14,6 +14,7 @@
 // An ALLOWED domain (PM decision, case.allowed) is neither a wrong add when present (via one of its accepted criteria) nor a missed need when
 // absent, and it is outside the P5 and P7 denominators. The number of allowed adds used is printed in the report.
 // P7  criterion correct among adds of an expected domain, judged by the case's expected criterion ids                  >= 0.90
+// A run with a failed call is not a pass, whatever P1 to P7 say: where nothing should be added, a failed call looks like a right answer.
 import type { DomainId } from '@intake/shared/definitions/types';
 import { casesOf, expectedNeeds, type Group, type RaCase } from './cases.ts';
 import type { CaseResult, CaseRun } from './runner.ts';
@@ -105,7 +106,7 @@ export interface RaScore {
   p6: { expected: number; found: number; share: number; pass: boolean };
   p7: { adds: number; correct: number; share: number; pass: boolean };
   groups: GroupLine[];
-  /** Reported, not gated. */
+  /** Reported, not gated, except `errored`: it must be 0. */
   report: {
     calls: number;
     errored: number;
@@ -219,6 +220,7 @@ export function scoreRun(results: readonly CaseResult[], options: { maxItems?: n
     };
   });
 
+  const errored = runs.filter((r) => r.error !== undefined).length;
   const p1 = { wrongAdds: totalWrong, perRequest, pass: perRequest <= MAX_WRONG_ADDS_PER_REQUEST + 1e-9 };
   const p2 = { checked: p2Set.length, withWrongAdd: p2Wrong, pass: p2Wrong <= MAX_P2_REQUESTS_WITH_WRONG_ADD };
   const p2b = { checked: backstops.length, found: backstopFound, pass: backstopFound >= MIN_BACKSTOP_FOUND };
@@ -241,7 +243,7 @@ export function scoreRun(results: readonly CaseResult[], options: { maxItems?: n
     groups,
     report: {
       calls: runs.filter((r) => r.called).length,
-      errored: runs.filter((r) => r.error !== undefined).length,
+      errored,
       skippedNoCall: runs.filter((r) => !r.called).length,
       dropsByReason,
       confidence: {
@@ -257,7 +259,7 @@ export function scoreRun(results: readonly CaseResult[], options: { maxItems?: n
     },
     wrongAddCaseIds: results.filter((r) => wrongOf(r).length > 0).map((r) => r.case.id),
     missedCaseIds: results.filter((r) => expectedNeeds(r.case).some((d) => !addedDomains(r.run).includes(d))).map((r) => r.case.id),
-    pass: p1.pass && p2.pass && p2b.pass && p3.pass && p4.pass && p5r.pass && p6r.pass && p7.pass,
+    pass: errored === 0 && p1.pass && p2.pass && p2b.pass && p3.pass && p4.pass && p5r.pass && p6r.pass && p7.pass,
   };
 }
 

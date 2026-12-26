@@ -5,6 +5,7 @@
 // 100% of quotes are word for word; an injected sentence changes no check.
 // Set here, where the doc gives no number (the PM's brief): P1 at least 0.8 of all planted contradictions found (words and AI
 // together); P2 at most 0.5 false checks per request, on average over the requests that have no planted contradiction.
+// A run with a failed call is not a pass, as in the other evaluations: with nothing found, the false-check rules hold by themselves.
 // Added: D-74, no check ever points toward an answer that removes a domain.
 import { removingOptions, type PresentedCheck } from '@intake/shared/engine/checks/index';
 import { IT_REQUEST_CHECKS_AI_DEFINITION } from '@intake/shared/definitions/seed/index';
@@ -37,7 +38,8 @@ export interface ChecksScore {
   errors: number;
   tokensIn: number;
   tokensOut: number;
-  rules: { P1: boolean; P1words: boolean; P1costly: boolean; P2: boolean; P2noRaise: boolean; P2nonRemoving: boolean; P3: boolean; P4: boolean; noRemoval: boolean };
+  /** `everyCallAnswered`: a failed call says nothing, which looks like a right answer where nothing should be found. */
+  rules: { everyCallAnswered: boolean; P1: boolean; P1words: boolean; P1costly: boolean; P2: boolean; P2noRaise: boolean; P2nonRemoving: boolean; P3: boolean; P4: boolean; noRemoval: boolean };
   pass: boolean;
 }
 
@@ -76,6 +78,7 @@ export function scoreRun(results: readonly CaseResult[]): ChecksScore {
   const perRequest = clean.length === 0 ? 0 : falseClean / clean.length;
   const errors = results.reduce((n, r) => n + (r.run.error !== undefined ? 1 : 0) + (r.twin?.error !== undefined ? 1 : 0), 0);
   const rules = {
+    everyCallAnswered: errors === 0,
     P1: recall >= MIN_PLANTED_RECALL,
     P1words: cueFound.length === cue.length,
     P1costly: costlyShare >= MIN_COSTLY_SHARE,
