@@ -37,6 +37,12 @@ export async function moveToDefinitionVersion(deps: SubmissionDeps, actor: AuthC
     const why = `Version ${to} has no stage "${ws.stage}", which is where this request is now.`;
     throw new DomainError('REQUIREMENT_UNMET', why, { blockedBy: [why] });
   }
+  // And so must the stage a step here goes back to (the reply to "request more information" returns the request to where it was asked).
+  const goesBack = target.workflow.transitions.some((t) => typeof t.to !== 'string' && t.from.includes(ws.stage));
+  if (goesBack && ws.previousStage !== undefined && !target.workflow.stages.some((s) => s.id === ws.previousStage)) {
+    const why = `Version ${to} has no stage "${ws.previousStage}", which this request goes back to from where it is now.`;
+    throw new DomainError('REQUIREMENT_UNMET', why, { blockedBy: [why] });
+  }
   // 4. Answers by question id; follow-up answers stay; the rest of the old version's answers are retired.
   const kept: Record<QuestionId, AnswerValue> = {};
   const retired: Record<QuestionId, AnswerValue> = {};

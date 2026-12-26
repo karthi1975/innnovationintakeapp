@@ -41,8 +41,11 @@ export function evaluateTransition(
   }
   let toStage: StageId;
   if (typeof t.to === 'string') toStage = t.to;
-  else if (sub.previousStage !== undefined) toStage = sub.previousStage;
-  else return refuse('REQUIREMENT_UNMET', 'There is no earlier stage to go back to.');
+  else if (sub.previousStage !== undefined) {
+    // A request moved to a version without that stage must not land in a stage nobody can open.
+    if (!def.workflow.stages.some((s) => s.id === sub.previousStage)) return refuse('REQUIREMENT_UNMET', 'The stage this request goes back to is not part of its form any more. Ask an administrator to move it to another version.');
+    toStage = sub.previousStage;
+  } else return refuse('REQUIREMENT_UNMET', 'There is no earlier stage to go back to.');
 
   // Branches are judged after the effects. Routing is derived from the answers (routingOf), so the submission as it
   // stands gives the same routing that computeRouting will store.
