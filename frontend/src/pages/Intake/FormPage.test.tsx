@@ -52,6 +52,9 @@ describe('IntakeForm: the form page of an IT request (S28)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('3 questions still need an answer.')).toBeInTheDocument();
     expect(screen.getAllByText('Answer this question to continue.')).toHaveLength(3);
+    // The word is for a screen reader; the eye has the mark, the colour and the sentence.
+    for (const word of screen.getAllByText('Error:')) expect(word).toHaveStyle({ position: 'absolute', width: '1px' });
+    expect(first).toHaveAccessibleDescription(/Error: Answer this question/);
     expect(first).toHaveFocus();
     expect(first).toHaveAccessibleDescription(/Answer this question to continue\./);
     expect(screen.queryByRole('group', { name: 'There is a problem' })).toBeNull();

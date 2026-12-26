@@ -119,7 +119,9 @@ function Where({ changes }: { changes: CheckChanges }) {
       {domainCount === undefined ? (
         <p className={styles.text}>Answer the questions that are still missing to see where your request will go.</p>
       ) : domainCount > 0 ? (
-        <p className={styles.text}>{`Based on your answers, this request needs review by ${domains(domainCount)}. Each one works on its part at the same time.`}</p>
+        <p
+          className={styles.text}
+        >{`Based on your answers, this request needs review by ${domains(domainCount)}.${domainCount > 1 ? ' Each one works on its part at the same time.' : ''}`}</p>
       ) : (
         <p className={styles.text}>
           Based on your answers, no additional IT domain review is needed. Your request goes to the intake coordinator, who will tell you how it will be handled.

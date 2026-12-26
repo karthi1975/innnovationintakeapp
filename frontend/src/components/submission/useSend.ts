@@ -15,7 +15,7 @@ import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { SUBMISSION_QUERY_KEY, useTransition } from '../../hooks/queries/useSubmissions.ts';
 import type { useAutosave } from '../../hooks/useAutosave.ts';
-import { useSaveAfterDoubt } from '../../pages/Workspace/useSaveAfterDoubt.ts';
+import { useSaveAfterDoubt } from '../../hooks/useSaveAfterDoubt.ts';
 import { checksUnansweredMessage, toApiFailure, type KeptCheck } from '../../services/submissionService.ts';
 import { WriteOffline } from '../../services/writeGate.ts';
 import { isAnswerLost, readFresh, useReadAgain } from '../reviewer/answerLost.ts';

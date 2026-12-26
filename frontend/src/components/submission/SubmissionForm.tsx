@@ -212,7 +212,7 @@ function Form(props: SubmissionFormProps & { onReadRef: RefObject<() => void> })
     </>
   );
   const introShown = intro ? <AppSectionBoundary what="This part of the page">{intro}</AppSectionBoundary> : null;
-  const sendNotice = <SendNotice problem={sending.problem} reading={sending.reading} onReload={sending.reload} />;
+  const sendNotice = <SendNotice problem={sending.problem} reading={sending.reading} onReload={sending.reload} strong />;
   const decisionProblems = <DecisionProblems decisions={decisions} />;
   const parts: FormPage | null = namesItsParts(definition, viewId)
     ? {

@@ -7,7 +7,7 @@ import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeWorkspaceApi, type FakeRecord } from '../../test/fakeWorkspaceApi.ts';
 import { loseNextWrite } from '../../test/lostWrite.ts';
 import { renderApp } from '../../test/renderApp.tsx';
-import { useSaveAfterDoubt } from './useSaveAfterDoubt.ts';
+import { useSaveAfterDoubt } from '../../hooks/useSaveAfterDoubt.ts';
 
 let fake: FakeWorkspaceApi;
 const undos: Array<() => void> = [];

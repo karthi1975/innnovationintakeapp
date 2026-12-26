@@ -9,6 +9,8 @@ import { useContext, useId, useRef } from 'react';
 import { density } from '../../theme/density.ts';
 import { AppButton, AppInlineButton } from '../common/index.ts';
 import type { LayoutContext } from '../renderer/types.ts';
+import { useReadAgain } from '../reviewer/answerLost.ts';
+import { ReloadFirst } from '../reviewer/ReloadFirst.tsx';
 import { shortName } from '../routing/checkChange.ts';
 import type { CheckChanges } from '../routing/checkChangesContext.ts';
 import { AnswerChecksContext, CheckPageRoutingContext, checksNow, openChecks } from '../routing/CheckPageRoutingContext.ts';
@@ -72,9 +74,12 @@ export function PartsCheck({ ctx, form, page, changes }: PartsCheckProps) {
     if (missingRef.current) missingRef.current.focus();
     else changes.focusInPlace(missing[0]?.questionId ?? '');
   };
-  // One reason at a time, in the order the page is read.
+  const again = useReadAgain();
+  // One reason at a time: what is not known first, then in the order the page is read.
   const reason =
-    missing.length > 0 ? (
+    again.page && again.doubt ? (
+      <ReloadFirst />
+    ) : missing.length > 0 ? (
       <AppInlineButton onClick={toMissing}>First, answer what is missing.</AppInlineButton>
     ) : suggested !== undefined ? (
       `First, ${suggested.charAt(0).toLowerCase()}${suggested.slice(1)}.`

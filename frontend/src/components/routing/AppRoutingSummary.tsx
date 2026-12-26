@@ -84,7 +84,9 @@ function RoutingBlocks({ summary, onChange }: AppRoutingSummaryProps) {
       </h2>
       {summary.determined ? (
         routedCount > 0 ? (
-          <p className={styles.lead}>{`Based on your answers, this request needs review by ${count(routedCount)}. Each one works on its part at the same time.`}</p>
+          <p
+            className={styles.lead}
+          >{`Based on your answers, this request needs review by ${count(routedCount)}.${routedCount > 1 ? ' Each one works on its part at the same time.' : ''}`}</p>
         ) : (
           <p className={styles.lead}>
             Based on your answers, no additional IT domain review is needed. Your request goes to the intake coordinator, who will tell you how it will be handled.

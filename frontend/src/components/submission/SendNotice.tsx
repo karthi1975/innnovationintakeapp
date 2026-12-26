@@ -5,7 +5,15 @@ import type { ReadState } from '../reviewer/answerLost.ts';
 import { LostNotice } from '../reviewer/LostNotice.tsx';
 import type { SendProblem } from './useSend.ts';
 
-export function SendNotice({ problem, reading, onReload }: { problem: SendProblem | null; reading: ReadState; onReload: () => void }) {
+export interface SendNoticeProps {
+  problem: SendProblem | null;
+  reading: ReadState;
+  onReload: () => void;
+  /** Reload is the one main button: for a page whose Send is unavailable while it is not known. */
+  strong?: boolean;
+}
+
+export function SendNotice({ problem, reading, onReload, strong = false }: SendNoticeProps) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!problem) return undefined;
@@ -18,7 +26,7 @@ export function SendNotice({ problem, reading, onReload }: { problem: SendProble
   if (problem === null) return null;
   return (
     <div ref={ref}>
-      {problem.kind === 'lost' ? <LostNotice what="sent" earlier={!problem.own} state={reading} onReload={onReload} /> : null}
+      {problem.kind === 'lost' ? <LostNotice what="sent" earlier={!problem.own} state={reading} strong={strong} onReload={onReload} /> : null}
       {problem.kind === 'offline' ? (
         <AppMessageBar intent="warning" title="You are offline, so nothing was sent.">
           Your answers stay on this page. Send again when you are connected.

@@ -83,6 +83,24 @@ describe.each(KINDS)('Send with a lost answer: $kind', ({ send, start }) => {
     expect(sends()).toBe(1);
   });
 
+  it('while it is not known: Send is unavailable with a short reason that leads to the notice, and Reload is the one strong button', async () => {
+    const { user, button, container } = await open();
+    lose(false);
+    await user.click(button);
+    await screen.findByText(LOST);
+    const now = () => screen.getByRole('button', { name: send });
+    expect(now()).toHaveAttribute('aria-disabled', 'true');
+    expect(now()).toHaveAccessibleDescription('First, press Reload.');
+    const strong = Array.from(container.querySelectorAll('main [data-variant="primary"]')).filter((b) => b.getAttribute('aria-disabled') !== 'true');
+    expect(strong.map((b) => b.textContent)).toEqual(['Reload']);
+    await user.click(screen.getByRole('button', { name: 'First, press Reload.' }));
+    expect(screen.getByRole('alert')).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent(LOST);
+    await user.click(await reload());
+    await waitFor(() => expect(now()).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.queryByText('First, press Reload.')).toBeNull();
+  });
+
   it('it was not sent: Reload stays, keeps the answers, and Send works again', async () => {
     const { user, button } = await open();
     lose(false);

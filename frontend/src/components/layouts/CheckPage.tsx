@@ -5,12 +5,14 @@
 import { useContext, type Ref } from 'react';
 import { AppCheckAnswers } from '../renderer/AppCheckAnswers.tsx';
 import type { LayoutContext } from '../renderer/types.ts';
+import { useReadAgain } from '../reviewer/answerLost.ts';
 import { CheckPageRoutingContext } from '../routing/CheckPageRoutingContext.ts';
 import { holdReasonFor, RoutingReviewContext } from '../routing/RoutingReviewContext.ts';
 import type { PagedForm } from './usePagedForm.ts';
 
 export function CheckPage({ ctx, form, headingRef }: { ctx: LayoutContext; form: PagedForm; headingRef: Ref<HTMLHeadingElement> }) {
   const extra = useContext(CheckPageRoutingContext);
+  const again = useReadAgain();
   const routingReview = useContext(RoutingReviewContext);
   return (
     <>
@@ -19,6 +21,7 @@ export function CheckPage({ ctx, form, headingRef }: { ctx: LayoutContext; form:
         rows={ctx.checkRows}
         missing={form.missing}
         holdReason={holdReasonFor(routingReview) ?? extra?.holdReason?.(ctx.answers)}
+        reloadFirst={again.page && again.doubt}
         phiWarning={ctx.phiWarning}
         headingRef={headingRef}
         onChange={form.changeAnswer}

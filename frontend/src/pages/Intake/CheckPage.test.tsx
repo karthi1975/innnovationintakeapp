@@ -70,6 +70,15 @@ describe('the check page of an IT request', () => {
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 
+  it('says that each works at the same time only when there are two or more', async () => {
+    const { unmount } = await open();
+    expect(screen.getByText(/needs review by 3 IT domains\. Each one works on its part at the same time\.$/)).toBeInTheDocument();
+    unmount();
+    fake.submissions.clear();
+    await open({ ...READY, 'route.existingService': 'no', 'route.universityHosted': 'no', 'route.nonPublicData': 'no', 'basics.involvesPHI': undefined, 'route.usesAI': 'no' });
+    expect(screen.getByText(/needs review by 1 IT domain\.$/)).toBeInTheDocument();
+  });
+
   it('an answer that stands under a domain is not repeated among the others', async () => {
     await open();
     expect(screen.getByRole('button', { name: /^Artificial intelligence: Unsure\. Change it/ })).toBeInTheDocument();

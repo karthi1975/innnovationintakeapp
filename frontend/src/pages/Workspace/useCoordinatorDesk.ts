@@ -19,7 +19,7 @@ import { isAnswerLost, useReadAgain, type StepWords } from '../../components/rev
 import { NO_STEP, type RoutingStep } from '../../components/routing/index.ts';
 import { WORKSPACE_VIEW_KEY, useReadCurrentStaffAnswers, useWorkspaceActions } from '../../hooks/queries/useWorkspace.ts';
 import { useMe } from '../../hooks/queries/useMe.ts';
-import { useSaveAfterDoubt } from './useSaveAfterDoubt.ts';
+import { useSaveAfterDoubt } from '../../hooks/useSaveAfterDoubt.ts';
 import { useKeptAnswers } from './useKeptAnswers.ts';
 import { NONE, sameStep, stepOffered, type OpenStep } from './openStep.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';

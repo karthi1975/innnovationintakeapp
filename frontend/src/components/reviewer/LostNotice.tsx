@@ -1,6 +1,9 @@
 /** LostNotice: what a step says when its answer was lost. It may have been done: Reload reads the page again, and what was typed stays. */
+import { makeStyles } from '@fluentui/react-components';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 import { isLostText, useReadAgain, useRegisterNotice, type ReadState } from './answerLost.ts';
+
+const useStyles = makeStyles({ root: { outlineStyle: 'none' } });
 
 export const LOST_TITLE = 'We could not tell whether it was done.';
 
@@ -11,16 +14,20 @@ export function LostNotice({
   what = 'done',
   earlier = false,
   register = true,
+  strong = false,
 }: {
   state: ReadState;
   onReload: () => void;
   what?: string;
   earlier?: boolean;
   register?: boolean;
+  /** Reload is the page's one main button: for a page whose own main button waits meanwhile. */
+  strong?: boolean;
 }) {
+  const styles = useStyles();
   useRegisterNotice(register);
   return (
-    <div role="alert">
+    <div role="alert" tabIndex={-1} data-lost-notice="" className={styles.root}>
       <AppMessageBar intent="warning" title={earlier ? 'An earlier step may have been done. Reload first.' : `We could not tell whether it was ${what}.`}>
         {state === 'failed'
           ? `The page could not be read yet, so it is still not known whether it was ${earlier ? 'done' : what}. Nothing else is sent until it is. Reload to try again. What you wrote stays.`
@@ -28,7 +35,7 @@ export function LostNotice({
             ? 'Reading the page again…'
             : `The connection was lost or the server did not answer clearly, so it may have been ${what}. Reload to see what happened. What you wrote stays.`}{' '}
         {state === 'reading' ? null : (
-          <AppButton variant="secondary" onClick={onReload}>
+          <AppButton variant={strong ? 'primary' : 'secondary'} onClick={onReload}>
             Reload
           </AppButton>
         )}

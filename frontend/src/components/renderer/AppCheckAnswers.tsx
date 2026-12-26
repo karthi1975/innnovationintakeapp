@@ -11,6 +11,7 @@ import { useId, useImperativeHandle, useRef, type Ref } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { border, pad } from '../common/styles.ts';
+import { ReloadFirst } from '../reviewer/ReloadFirst.tsx';
 import { useCheckChanges } from '../routing/checkChangesContext.ts';
 import { AppErrorSummary } from './AppErrorSummary.tsx';
 import type { CheckRow, ErrorItem } from './types.ts';
@@ -20,6 +21,8 @@ export interface AppCheckAnswersProps {
   missing: readonly ErrorItem[];
   /** A reason Send waits that is not a missing answer ("Confirm or change 3 suggested answers"). */
   holdReason?: string | undefined;
+  /** It is not known whether an earlier Send was taken: Send waits until Reload was pressed. */
+  reloadFirst?: boolean | undefined;
   phiWarning: boolean;
   onChange: (questionId: string) => void;
   onSend?: (() => void) | undefined;
@@ -52,7 +55,19 @@ const useStyles = makeStyles({
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.field, rowGap: density.gap.inline },
 });
 
-export function AppCheckAnswers({ rows: all, missing, holdReason, phiWarning, onChange, onSend, sendLabel = 'Send', onBack, onSaveForLater, headingRef }: AppCheckAnswersProps) {
+export function AppCheckAnswers({
+  rows: all,
+  missing,
+  holdReason,
+  reloadFirst = false,
+  phiWarning,
+  onChange,
+  onSend,
+  sendLabel = 'Send',
+  onBack,
+  onSaveForLater,
+  headingRef,
+}: AppCheckAnswersProps) {
   const styles = useStyles();
   const changes = useCheckChanges();
   const rows = changes ? all.filter((r) => !changes.shown.has(r.questionId)) : all;
@@ -61,7 +76,8 @@ export function AppCheckAnswers({ rows: all, missing, holdReason, phiWarning, on
   const goTo = (id: string): void => {
     if (changes?.focusInPlace(id) !== true) onChange(id);
   };
-  const blocked = missing.length > 0 || holdReason !== undefined;
+  const waitId = useId();
+  const blocked = reloadFirst || missing.length > 0 || holdReason !== undefined;
   const pending = rows.filter((r) => r.suggestionPending === true);
   const pendingId = useId();
   return (
@@ -103,7 +119,7 @@ export function AppCheckAnswers({ rows: all, missing, holdReason, phiWarning, on
       </dl>
       {phiWarning ? <div>Check that nothing above identifies a patient.</div> : null}
       <div className={styles.actions}>
-        <AppButton variant="primary" disabledFocusable={blocked} onClick={blocked ? undefined : onSend}>
+        <AppButton variant="primary" disabledFocusable={blocked} aria-describedby={reloadFirst ? waitId : undefined} onClick={blocked ? undefined : onSend}>
           {sendLabel}
         </AppButton>
         {onBack ? (
@@ -116,8 +132,13 @@ export function AppCheckAnswers({ rows: all, missing, holdReason, phiWarning, on
             Save and finish later
           </AppButton>
         ) : null}
-        {holdReason !== undefined ? <span>{`${holdReason}. ${sendLabel} is unavailable until then.`}</span> : null}
-        {missing.length > 0 ? (
+        {reloadFirst ? (
+          <span id={waitId}>
+            <ReloadFirst />
+          </span>
+        ) : null}
+        {!reloadFirst && holdReason !== undefined ? <span>{`${holdReason}. ${sendLabel} is unavailable until then.`}</span> : null}
+        {!reloadFirst && missing.length > 0 ? (
           <span>{`${sendLabel} is unavailable until ${missing.length === 1 ? 'one question is' : `${missing.length} questions are`} ${missing.some((m) => m.reason === 'invalid') ? 'answered correctly' : 'answered'}.`}</span>
         ) : null}
       </div>

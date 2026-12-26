@@ -8,7 +8,7 @@ import { ErrorCircle16Filled, Info16Regular } from '@fluentui/react-icons';
 import type { Question } from '@intake/shared/definitions/types';
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { brand, statusTint } from '../../theme/colors.ts';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { action, surface, text } from '../../theme/semantic.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppFold } from '../motion/index.ts';
@@ -141,6 +141,7 @@ const useStyles = makeStyles({
     color: statusTint.danger.foreground,
     ...textStyle.labelDense,
   },
+  errorWord: { ...visuallyHidden },
   caption: { ...textStyle.small, color: tokens.colorNeutralForeground2 },
   status: {
     ...textStyle.small,
@@ -237,7 +238,8 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
         <div id={ids.errorId} className={styles.error}>
           <ErrorCircle16Filled aria-hidden />
           <span>
-            <span>Error: </span>
+            {/* For a screen reader; the eye has the mark, the colour and the sentence. */}
+            <span className={styles.errorWord}>Error: </span>
             {error}
           </span>
         </div>
