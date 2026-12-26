@@ -210,6 +210,10 @@ export interface ExplainResponse {
   leaves: ExplainedLeaf[];
 }
 
+// ── try the draft's rules on sent requests (ARCH-all-screens ADR-S9): GET /api/admin/types/{typeId}/draft/routing-trial?domain ──
+
+export type { RoutingTrialChange, RoutingTrialQuery, RoutingTrialResponse } from './routingTrial.ts';
+
 // ── versions ──
 
 export interface VersionSummary {

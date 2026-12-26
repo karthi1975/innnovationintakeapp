@@ -73,8 +73,8 @@ export class TableSubmissionRepository implements SubmissionReader, SubmissionWr
     return this.summaries({ index: 'GSI1', pk: `USER#${oid}`, forward: false }, page);
   }
 
-  async listByStage(typeId: TypeId, stage: StageId, page?: PageRequest): Promise<Page<SubmissionSummary>> {
-    return this.summaries({ index: 'GSI2', pk: keys.byStagePk(typeId, stage) }, page);
+  async listByStage(typeId: TypeId, stage: StageId, page?: PageRequest & { newestFirst?: boolean }): Promise<Page<SubmissionSummary>> {
+    return this.summaries({ index: 'GSI2', pk: keys.byStagePk(typeId, stage), forward: page?.newestFirst !== true }, page);
   }
 
   async listByDomain(typeId: TypeId, domain: DomainId, status: DomainReviewStatus, page?: PageRequest): Promise<Page<SubmissionSummary>> {

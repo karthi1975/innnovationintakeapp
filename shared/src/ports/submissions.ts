@@ -7,7 +7,7 @@ import type { DomainReview, DomainReviewStatus, HistoryEvent, Page, PageRequest,
 /**
  * Read side of submissions.
  *
- * Contract: every list is ordered as its index defines (byUser newest first, byStage oldest first,
+ * Contract: every list is ordered as its index defines (byUser newest first, byStage oldest first unless `newestFirst`,
  * byDomain oldest first), returns summaries only, and pages with an opaque cursor. `load` is a
  * consistent read and returns the root together with its domain reviews, or null when absent.
  * Nothing here scans: each method maps to one keyed query.
@@ -15,7 +15,8 @@ import type { DomainReview, DomainReviewStatus, HistoryEvent, Page, PageRequest,
 export interface SubmissionReader {
   load(id: string): Promise<SubmissionAggregate | null>;
   listByUser(oid: string, page?: PageRequest): Promise<Page<SubmissionSummary>>;
-  listByStage(typeId: TypeId, stage: StageId, page?: PageRequest): Promise<Page<SubmissionSummary>>;
+  /** By the date the request entered the stage. A cursor belongs to the direction it was read in. */
+  listByStage(typeId: TypeId, stage: StageId, page?: PageRequest & { newestFirst?: boolean }): Promise<Page<SubmissionSummary>>;
   listByDomain(typeId: TypeId, domain: DomainId, status: DomainReviewStatus, page?: PageRequest): Promise<Page<SubmissionSummary>>;
   /** Oldest first. With `staff: false`, events with visibility `staff` are left out. */
   history(id: string, opts: { staff: boolean }, page?: PageRequest): Promise<Page<HistoryEvent>>;

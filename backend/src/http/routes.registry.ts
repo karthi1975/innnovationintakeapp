@@ -9,6 +9,7 @@ import { route as adminEdit } from '../functions/admin/edit.ts';
 import { route as adminLint } from '../functions/admin/lint.ts';
 import { route as adminDiff } from '../functions/admin/diff.ts';
 import { route as adminExplain } from '../functions/admin/explain.ts';
+import { route as adminRoutingTrial } from '../functions/admin/routingTrial.ts';
 import { route as adminPublish } from '../functions/admin/publish.ts';
 import { route as adminDiscard } from '../functions/admin/discard.ts';
 import { route as adminImportLibrary } from '../functions/admin/importLibrary.ts';
@@ -137,6 +138,7 @@ export const ROUTES: readonly Route[] = [
   adminLint,
   adminDiff,
   adminExplain,
+  adminRoutingTrial,
   adminPublish,
   adminDiscard,
   adminImportLibrary,

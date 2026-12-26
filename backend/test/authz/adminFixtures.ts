@@ -22,6 +22,7 @@ export const adminFixtures: Fixtures<AdminSweepWorld> = {
   'admin.draft.lint': () => ({ pathParameters: t }),
   'admin.draft.diff': () => ({ pathParameters: t }),
   'admin.draft.explain': () => ({ pathParameters: t, body: json({ condition: { isTrue: { answer: 'basics.usesAI' } }, answers: { 'basics.usesAI': true } }) }),
+  'admin.draft.routingTrial': () => ({ pathParameters: t }),
   'admin.draft.publish': (p, w) => {
     const base = w.revision;
     if (p === 'admin') w.revision += 1;
