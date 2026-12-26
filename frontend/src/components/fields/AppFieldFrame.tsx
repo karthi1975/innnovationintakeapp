@@ -13,6 +13,7 @@ import { action, surface, text } from '../../theme/semantic.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppFold } from '../motion/index.ts';
 import { PhiCaption, usePhiDescription } from './PhiCaption.tsx';
+import { useFieldsReadOnly } from './readOnly.tsx';
 
 /** The accessibility wiring a control applies to its focusable element. */
 export interface ControlA11y {
@@ -26,6 +27,8 @@ export interface ControlA11y {
   required: boolean;
   /** Id the control may add to `describedBy` for its own caption or hint. */
   extraId: string;
+  /** The answer may be read but not changed for now (`FieldsReadOnlyContext`). */
+  readOnly: boolean;
 }
 
 /** Extra content a question puts between the label and the control (AI suggestion, carried value). */
@@ -174,6 +177,7 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
     extraId: `${uid}-extra`,
     whyId: `${uid}-why`,
   };
+  const readOnly = useFieldsReadOnly();
   const phi = usePhiDescription(ids.phiId, Boolean(phiCaption));
   const describedBy = [showTag ? ids.reqId : '', status ? ids.statusId : '', question.caption ? ids.captionId : '', phi.id ?? '', error ? ids.errorId : '']
     .filter(Boolean)
@@ -185,6 +189,7 @@ export function AppFieldFrame({ question, required, error, phiCaption, status, g
     invalid: Boolean(error),
     required,
     extraId: ids.extraId,
+    readOnly,
   };
   return (
     <div className={mergeClasses(styles.root, prominent && styles.prominentRoot)} id={anchorId} data-question-id={question.id}>
@@ -263,7 +268,11 @@ export const inputA11y = (a: ControlA11y) => ({
   'aria-describedby': a.describedBy,
   'aria-invalid': a.invalid || undefined,
   'aria-required': a.required || undefined,
+  readOnly: a.readOnly || undefined,
 });
+
+/** Attributes for a radio group: like any group, and it can be read-only. */
+export const radiosA11y = (a: ControlA11y) => ({ ...groupA11y(a), 'aria-readonly': a.readOnly || undefined });
 
 /** Attributes for a group control (radio group, checkbox group). */
 export const groupA11y = (a: ControlA11y) => ({

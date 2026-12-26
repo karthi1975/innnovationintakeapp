@@ -4,7 +4,7 @@
  */
 import { Radio, RadioGroup } from '@fluentui/react-components';
 import type { Question } from '@intake/shared/definitions/types';
-import { AppFieldFrame, groupA11y } from './AppFieldFrame.tsx';
+import { AppFieldFrame, radiosA11y } from './AppFieldFrame.tsx';
 import type { FieldControlProps } from './types.ts';
 import { asBool } from './values.ts';
 
@@ -19,7 +19,7 @@ export function AppYesNoField({ question, value, onChange, onBlur, required, err
     <AppFieldFrame question={question} required={required} error={error} status={status} anchorId={anchorId} grouped>
       {(a) => (
         <RadioGroup
-          {...groupA11y(a)}
+          {...radiosA11y(a)}
           layout="horizontal"
           value={b === undefined ? '' : b ? 'yes' : 'no'}
           onChange={(_, d) => onChange(d.value === 'yes')}

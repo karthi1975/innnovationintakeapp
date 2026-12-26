@@ -5,7 +5,7 @@
 import { Label, Radio, RadioGroup, Textarea, makeStyles, tokens } from '@fluentui/react-components';
 import { useId } from 'react';
 import type { Question } from '@intake/shared/definitions/types';
-import { AppFieldFrame, groupA11y } from './AppFieldFrame.tsx';
+import { AppFieldFrame, radiosA11y } from './AppFieldFrame.tsx';
 import { PhiCaption, usePhiDescription } from './PhiCaption.tsx';
 import type { FieldControlProps } from './types.ts';
 import { asYesNoDescribe } from './values.ts';
@@ -39,7 +39,7 @@ export function AppYesNoDescribeField({ question, value, onChange, onBlur, requi
       {(a) => (
         <>
           <RadioGroup
-            {...groupA11y(a)}
+            {...radiosA11y(a)}
             layout="horizontal"
             value={v === undefined ? '' : v.value ? 'yes' : 'no'}
             onChange={(_, d) => emit({ value: d.value === 'yes', describe: v?.describe })}
@@ -55,6 +55,7 @@ export function AppYesNoDescribeField({ question, value, onChange, onBlur, requi
                 id={`${a.id}-describe`}
                 aria-describedby={phi.id}
                 rows={3}
+                readOnly={a.readOnly || undefined}
                 resize="vertical"
                 style={{ width: '100%' }}
                 value={v.describe ?? ''}

@@ -1,7 +1,7 @@
 /** singleChoice: always radios, never a dropdown. The answer is the option id. */
 import { Radio, RadioGroup } from '@fluentui/react-components';
 import type { Question } from '@intake/shared/definitions/types';
-import { AppFieldFrame, groupA11y } from './AppFieldFrame.tsx';
+import { AppFieldFrame, radiosA11y } from './AppFieldFrame.tsx';
 import type { FieldControlProps } from './types.ts';
 import { asText } from './values.ts';
 
@@ -15,7 +15,7 @@ export function AppChoiceField({ question, value, onChange, onBlur, required, er
   return (
     <AppFieldFrame question={question} required={required} error={error} status={status} anchorId={anchorId} grouped>
       {(a) => (
-        <RadioGroup {...groupA11y(a)} value={selected} onChange={(_, d) => onChange(d.value)} onBlur={onBlur}>
+        <RadioGroup {...radiosA11y(a)} value={selected} onChange={(_, d) => onChange(d.value)} onBlur={onBlur}>
           {(question.options ?? []).map((o) => (
             <Radio key={o.id} value={o.id} label={o.label} />
           ))}

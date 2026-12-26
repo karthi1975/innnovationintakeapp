@@ -45,7 +45,7 @@ const useStyles = makeStyles({
   empty: { ...textStyle.body, color: tokens.colorNeutralForeground2, margin: 0 },
 });
 
-function NumberCell({ label, value, onChange, onBlur, id }: { label: string; value: number | undefined; onChange: (n: number | undefined) => void; onBlur: (() => void) | undefined; id: string }) {
+function NumberCell({ label, value, onChange, onBlur, id, readOnly }: { readOnly: boolean; label: string; value: number | undefined; onChange: (n: number | undefined) => void; onBlur: (() => void) | undefined; id: string }) {
   const parse = (t: string): number | undefined => {
     if (t.trim() === '') return undefined;
     const n = Number(t);
@@ -63,6 +63,7 @@ function NumberCell({ label, value, onChange, onBlur, id }: { label: string; val
       aria-label={label}
       type="number"
       inputMode="decimal"
+      readOnly={readOnly || undefined}
       value={text}
       style={{ width: '100%' }}
       onChange={(_, d) => {
@@ -150,11 +151,12 @@ export function AppTableField({ question, value, onChange, onBlur, required, err
                         return (
                           <td key={c.id} className={styles.td}>
                             {NUMBER_COLUMNS.has(c.type) ? (
-                              <NumberCell id={cellId} label={label} value={typeof cell === 'number' ? cell : undefined} onChange={(n) => setCell(i, c, n)} onBlur={onBlur} />
+                              <NumberCell readOnly={a.readOnly} id={cellId} label={label} value={typeof cell === 'number' ? cell : undefined} onChange={(n) => setCell(i, c, n)} onBlur={onBlur} />
                             ) : LONG_COLUMNS.has(c.type) ? (
                               <Textarea
                                 id={cellId}
                                 aria-label={label}
+                                readOnly={a.readOnly || undefined}
                                 rows={2}
                                 resize="vertical"
                                 className={styles.cell}
@@ -167,6 +169,7 @@ export function AppTableField({ question, value, onChange, onBlur, required, err
                               <Input
                                 id={cellId}
                                 aria-label={label}
+                                readOnly={a.readOnly || undefined}
                                 style={{ width: '100%' }}
                                 value={typeof cell === 'string' ? cell : ''}
                                 onChange={(_, d) => setCell(i, c, d.value)}
@@ -179,6 +182,7 @@ export function AppTableField({ question, value, onChange, onBlur, required, err
                       <td className={styles.td}>
                         <AppButton
                           variant="secondary"
+                          disabledFocusable={a.readOnly}
                           aria-label={`Remove row ${i + 1}`}
                           onClick={() => (rowHasContent(row) ? setConfirmIndex(i) : remove(i))}
                         >
@@ -192,7 +196,7 @@ export function AppTableField({ question, value, onChange, onBlur, required, err
             </div>
           )}
           <div ref={footerRef} className={styles.footer}>
-            <AppButton variant="secondary" disabledFocusable={full} onClick={add}>
+            <AppButton variant="secondary" disabledFocusable={full || a.readOnly} onClick={add}>
               Add row
             </AppButton>
             <span className={styles.count} aria-live="polite">

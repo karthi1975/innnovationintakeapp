@@ -21,6 +21,7 @@ import { border, pad, radius } from '../common/styles.ts';
 import { AppFieldFrame } from './AppFieldFrame.tsx';
 import { AppPersonField, formatPerson, NOT_CHECKED } from './AppPersonField.tsx';
 import { useSponsorContext } from './SponsorContext.tsx';
+import { useFieldsReadOnly } from './readOnly.tsx';
 import type { FieldControlProps } from './types.ts';
 import { useFieldWidths } from './fieldWidths.ts';
 import { asPerson } from './values.ts';
@@ -133,7 +134,8 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
   const typed = text.trim();
   const shown = typed === '' ? items : items.filter((s) => matches(s, typed));
   const noMatch = items.length > 0 && typed !== '' && shown.length === 0;
-  const listOpen = open && shown.length > 0;
+  const readOnly = useFieldsReadOnly();
+  const listOpen = open && shown.length > 0 && !readOnly;
   const noneYet = query.isSuccess && items.length === 0;
 
   const choose = (s: SponsorOptionDto): void => {
@@ -157,6 +159,7 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
     refocus.current = true;
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (readOnly) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (shown.length === 0) return;
@@ -203,9 +206,9 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
             <div className={styles.row}>
               <span className={styles.chip}>
                 <span>{chipText(person)}</span>
-                <AppButton variant="ghost" size="small" icon={<Dismiss16Regular />} aria-label={`Remove ${person.displayName}`} onClick={clear} />
+                <AppButton variant="ghost" size="small" icon={<Dismiss16Regular />} aria-label={`Remove ${person.displayName}`} disabledFocusable={readOnly} onClick={clear} />
               </span>
-              <AppButton data-sponsor-change variant="ghost" onClick={clear}>
+              <AppButton data-sponsor-change variant="ghost" disabledFocusable={readOnly} onClick={clear}>
                 Change
               </AppButton>
               {noLongerApproved ? <span className={styles.marker}>No longer an approved sponsor</span> : null}
@@ -228,6 +231,7 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
                     aria-activedescendant={listOpen && active >= 0 ? `${uid}-opt-${active}` : undefined}
                     id={a.id}
                     autoComplete="off"
+                    readOnly={readOnly || undefined}
                     value={text}
                     onChange={(_, d) => {
                       setText(d.value);
@@ -280,7 +284,7 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
               ) : null}
               {query.isSuccess && items.length > 0 ? (
                 <div>
-                  <AppButton variant="ghost" onClick={showAll}>
+                  <AppButton variant="ghost" disabledFocusable={readOnly} onClick={showAll}>
                     Show all approved sponsors
                   </AppButton>
                 </div>

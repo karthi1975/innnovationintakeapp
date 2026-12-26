@@ -5,7 +5,9 @@
 import { INNOVATION_DEFINITION } from '@intake/shared/definitions/seed/index';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { AxiosError } from 'axios';
 import type { ReactNode } from 'react';
+import { api } from '../services/api.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FakeSubmissionApi } from '../test/fakeSubmissionApi.ts';
 import { useAutosave, type AutosaveOptions } from './useAutosave.ts';
@@ -132,5 +134,47 @@ describe('two forms from one page', () => {
     });
     await waitFor(() => expect(result.current.unsaved).toBe(0));
     expect(fake.submissions.get('d1')?.answers).toMatchObject({ 'basics.title': 'Bedside checklist', 'info.response': 'Here is more.' });
+  });
+
+  /** The server refuses the title for a reason the page cannot know before. */
+  const refuseTitle = () => {
+    const inner = api.defaults.adapter as (c: never) => Promise<unknown>;
+    api.defaults.adapter = (async (c: { method?: string; data?: string }) => {
+      if (c.method === 'patch' && String(c.data).includes('Refused title')) {
+        const data = { error: { code: 'VALIDATION', message: 'Some answers need fixing.', fieldErrors: { 'basics.title': ['Use another title.'] } } };
+        throw new AxiosError('refused', '400', c as never, {}, { data, status: 400, statusText: '', headers: {}, config: c as never });
+      }
+      return inner(c as never);
+    }) as never;
+  };
+  it('one form is refused with a reason and the other saves after it: the reason stays until that form saves', async () => {
+    refuseTitle();
+    const { result } = setup();
+    act(() => result.current.change('basics.title', 'Refused title'));
+    await waitFor(() => expect(result.current.status.kind).toBe('failed'));
+    const reason = result.current.problem;
+    expect(reason).not.toBeNull();
+    expect(result.current.fieldErrors['basics.title']).toBeDefined();
+    act(() => result.current.change('info.response', 'Here is more.'));
+    await waitFor(() => expect(fake.submissions.get('d1')?.answers['info.response']).toBe('Here is more.'));
+    await waitFor(() => expect(result.current.status.kind).toBe('failed'));
+    expect(result.current.problem).toBe(reason);
+    expect(result.current.fieldErrors['basics.title']).toBeDefined();
+    act(() => result.current.change('basics.title', 'Short'));
+    await waitFor(() => expect(result.current.unsaved).toBe(0));
+    expect(result.current.problem).toBeNull();
+    expect(result.current.fieldErrors).toEqual({});
+  });
+  it('the refused form goes first and the other saves in the same round: the reason is still there', async () => {
+    refuseTitle();
+    const { result } = setup();
+    act(() => {
+      result.current.change('basics.title', 'Refused title');
+      result.current.change('info.response', 'Here is more.');
+    });
+    await waitFor(() => expect(fake.submissions.get('d1')?.answers['info.response']).toBe('Here is more.'));
+    await waitFor(() => expect(result.current.status.kind).toBe('failed'));
+    expect(result.current.problem).not.toBeNull();
+    expect(result.current.fieldErrors['basics.title']).toBeDefined();
   });
 });

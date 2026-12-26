@@ -51,6 +51,7 @@ export function AppMoneyRangeField({ question, value, onChange, onBlur, required
             <Input
               id={`${a.id}-low`}
               inputMode="decimal"
+              readOnly={a.readOnly || undefined}
               value={low}
               aria-invalid={a.invalid || undefined}
               contentBefore={<span aria-hidden>$</span>}
@@ -66,6 +67,7 @@ export function AppMoneyRangeField({ question, value, onChange, onBlur, required
             <Input
               id={`${a.id}-high`}
               inputMode="decimal"
+              readOnly={a.readOnly || undefined}
               value={high}
               aria-invalid={a.invalid || undefined}
               contentBefore={<span aria-hidden>$</span>}

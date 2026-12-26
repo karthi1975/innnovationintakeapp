@@ -3,11 +3,12 @@
  * the question under the line (`AppAnswerEditor`): the question, what the change does, and any question it opens. It stays open until
  * Done, so the arrow keys can move through the choices and nothing jumps away under the pointer or the cursor.
  */
-import { makeStyles } from '@fluentui/react-components';
+import { makeStyles, mergeClasses } from '@fluentui/react-components';
 import { ChevronDown16Regular, ChevronUp16Regular } from '@fluentui/react-icons';
 import { useContext } from 'react';
 import { density, textStyle } from '../../theme/density.ts';
-import { surface } from '../../theme/semantic.ts';
+import { surface, text as ink } from '../../theme/semantic.ts';
+import { useFieldsReadOnly } from '../fields/readOnly.tsx';
 import { AppButton, AppInlineButton } from '../common/index.ts';
 import { pad, radius } from '../common/styles.ts';
 import { CheckChangesContext } from './checkChangesContext.ts';
@@ -28,6 +29,7 @@ const useStyles = makeStyles({
   },
   question: { width: '100%' },
   note: { ...textStyle.body, margin: 0 },
+  held: { color: ink.muted, cursor: 'not-allowed', ':hover': { color: ink.muted } },
 });
 
 export interface AppAnswerButtonProps {
@@ -61,6 +63,7 @@ export function AppAnswerButton({ changeKey, questionId, label, answer }: AppAns
 /** "Now also Legal. Undo". For the eye; the check page's one live region says the same words once. */
 export function AppChangeNote() {
   const styles = useStyles();
+  const readOnly = useFieldsReadOnly();
   const changes = useContext(CheckChangesContext);
   if (!changes?.last) return null;
   const { last } = changes;
@@ -70,7 +73,9 @@ export function AppChangeNote() {
       {last.undone ? null : (
         <>
           {last.words === '' ? '' : ' '}
-          <AppInlineButton onClick={changes.undo}>Undo</AppInlineButton>
+          <AppInlineButton aria-disabled={readOnly || undefined} className={mergeClasses(readOnly && styles.held)} onClick={readOnly ? undefined : changes.undo}>
+            Undo
+          </AppInlineButton>
         </>
       )}
     </p>

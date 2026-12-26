@@ -1,9 +1,12 @@
-/** SendNotice: why Send did not go through, or that it is not known. It is brought into view: Send may be at the other end of the page. */
+/** SendNotice: why Send did not go through, that it is not known, or that something new was asked since. It is brought into view: Send may be at the other end of the page. */
+import { makeStyles } from '@fluentui/react-components';
 import { useEffect, useRef } from 'react';
 import { AppMessageBar } from '../common/index.ts';
 import type { ReadState } from '../reviewer/answerLost.ts';
 import { LostNotice } from '../reviewer/LostNotice.tsx';
 import type { SendProblem } from './useSend.ts';
+
+const useStyles = makeStyles({ quiet: { outlineStyle: 'none' } });
 
 export interface SendNoticeProps {
   problem: SendProblem | null;
@@ -14,7 +17,13 @@ export interface SendNoticeProps {
 }
 
 export function SendNotice({ problem, reading, onReload, strong = false }: SendNoticeProps) {
+  const styles = useStyles();
   const ref = useRef<HTMLDivElement>(null);
+  const kind = problem?.kind;
+  // The form was drawn anew for the new question, so the cursor has no place any more: it goes to the line that says why.
+  useEffect(() => {
+    if (kind === 'askedAgain') ref.current?.focus({ preventScroll: true });
+  }, [kind]);
   useEffect(() => {
     if (!problem) return undefined;
     const show = (): void => ref.current?.scrollIntoView?.({ block: 'center' });
@@ -25,7 +34,12 @@ export function SendNotice({ problem, reading, onReload, strong = false }: SendN
   }, [problem]);
   if (problem === null) return null;
   return (
-    <div ref={ref}>
+    <div ref={ref} {...(kind === 'askedAgain' ? { tabIndex: -1, role: 'status', className: styles.quiet } : {})}>
+      {problem.kind === 'askedAgain' ? (
+        <AppMessageBar intent="info" title={`Your answers were sent. ${problem.who} has asked something new.`}>
+          The new question is on this page.
+        </AppMessageBar>
+      ) : null}
       {problem.kind === 'lost' ? <LostNotice what="sent" earlier={!problem.own} state={reading} strong={strong} onReload={onReload} /> : null}
       {problem.kind === 'offline' ? (
         <AppMessageBar intent="warning" title="You are offline, so nothing was sent.">

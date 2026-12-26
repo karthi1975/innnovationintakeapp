@@ -3,14 +3,11 @@
  * controlled renderer to the server (page -> query hook -> service -> client; the renderer itself does no
  * fetching). It owns:
  *   - autosave and its status in words (Saving… / Saved 10:42 / Not saved. Trying again… / Not saved + Try again);
- *   - saving before moving on (Continue, a step in the step bar), and "Save and finish later";
- *   - the "Keep theirs / Keep mine" dialog on a version conflict;
- *   - the leave-page warnings while anything is unsaved (D-38);
- *   - the AI suggestion cards, which never write an answer without the person's action (AI-1, AI-2).
+ *   - saving before moving on (Continue, a step in the step bar), "Save and finish later", and "Keep theirs / Keep mine" on a version conflict;
+ *   - the leave-page warnings while anything is unsaved (D-38), and the AI suggestion cards, which never write an answer by themselves (AI-1, AI-2).
  * The last step is `useSend`, inside `FormReadAgain`: when its answer is lost nothing more is written until the request was read.
- * A view that names its pages is drawn as a whole page by `PartsLayout` (its heading is the part's name): this gives it the pieces
- * (`FormPageContext`). Any other view has its heading, status and messages here, above the form.
- * The step shown can be owned by the caller (`page`, `onPageChange`) so it can live in the address (D-52).
+ * A view that names its pages is drawn as a whole page by `PartsLayout`, from the pieces given here (`FormPageContext`); any other has its
+ * heading, status and messages here. The step shown can be owned by the caller (`page`, `onPageChange`), so it can live in the address (D-52).
  */
 import { Text, makeStyles } from '@fluentui/react-components';
 import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
@@ -22,10 +19,10 @@ import { useAutosave } from '../../hooks/useAutosave.ts';
 import type { AiDecideInput, AiSuggestion } from '../../services/aiService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppBadge, AppButton, AppSectionBoundary } from '../common/index.ts';
-import type { AppBadgeVariant } from '../common/index.ts';
+import { AppBadge, AppButton, AppSectionBoundary, type AppBadgeVariant } from '../common/index.ts';
 import { AppSaveStatus } from '../layout/AppSaveStatus.tsx';
 import { FormPageContext, type FormPage } from '../layouts/FormPageContext.ts';
+import { HeldWhileReadOnly } from '../fields/readOnly.tsx';
 import { AppFormRenderer } from '../renderer/AppFormRenderer.tsx';
 import type { FormDefinition } from '../renderer/types.ts';
 import { CheckChangesProvider } from '../routing/CheckChangesProvider.tsx';
@@ -52,9 +49,8 @@ export interface SubmissionFormProps {
   /** The question whose saved answer is the request's title: the heading follows it as soon as it is saved. */
   titleQuestionId?: QuestionId;
   finish: FormFinish;
-  /** First page shown when the caller does not own the page: a page index (past the last page is the check page). */
+  /** First page shown when the caller does not own the page: a page index (past the last page is the check page). `page`: the one it owns (the step in the address). */
   initialPage: number;
-  /** The page shown, when the caller owns it (the step in the address). */
   page?: number;
   /** Called with the new page index when the person moves. */
   onPageChange?: (index: number) => void;
@@ -213,7 +209,11 @@ function Form(props: SubmissionFormProps & { onReadRef: RefObject<() => void> })
   );
   const introShown = intro ? <AppSectionBoundary what="This part of the page">{intro}</AppSectionBoundary> : null;
   const sendNotice = <SendNotice problem={sending.problem} reading={sending.reading} onReload={sending.reload} strong />;
-  const decisionProblems = <DecisionProblems decisions={decisions} />;
+  const decisionProblems = (
+    <HeldWhileReadOnly label="Suggestions">
+      <DecisionProblems decisions={decisions} />
+    </HeldWhileReadOnly>
+  );
   const parts: FormPage | null = namesItsParts(definition, viewId)
     ? {
         requestTitle: shownHeading,

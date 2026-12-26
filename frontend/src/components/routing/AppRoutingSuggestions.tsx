@@ -26,6 +26,7 @@ import { brand, statusTint } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppBadge, AppButton } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
+import { useFieldsReadOnly } from '../fields/readOnly.tsx';
 import { formatAnswer } from '../fields/registry.ts';
 import { AppQuestion } from '../renderer/AppQuestion.tsx';
 import { AppAiTaskStatus, type AppAiTaskState } from '../submission/AppAiTaskStatus.tsx';
@@ -74,6 +75,7 @@ export function AppRoutingSuggestions() {
 function Block({ review }: { review: RoutingReview }) {
   const styles = useStyles();
   const uid = useId();
+  const readOnly = useFieldsReadOnly();
   const { items, pending, narrative, submissionId } = review;
   const request = useRequestPrefill(submissionId);
   const [jobId, setJobId] = useState<string | undefined>(undefined);
@@ -168,7 +170,7 @@ function Block({ review }: { review: RoutingReview }) {
           : 'AI can read your description and suggest answers to the questions about your request. Nothing is filled in until you confirm each one. You can also just answer the questions yourself.'}
       </p>
       <div className={styles.actions}>
-        <AppButton variant="secondary" disabledFocusable={!hasText || busy} aria-describedby={`${uid}-note`} onClick={() => void suggest()}>
+        <AppButton variant="secondary" disabledFocusable={!hasText || busy || readOnly} aria-describedby={`${uid}-note`} onClick={() => void suggest()}>
           {suggestLabel}
         </AppButton>
       </div>
@@ -241,7 +243,7 @@ function Block({ review }: { review: RoutingReview }) {
                   <>
                     <AppQuestion question={item.question} value={draft} required={false} phiWarning={false} onChange={setDraft} />
                     <div className={styles.actions}>
-                      <AppButton variant="secondary" disabledFocusable={!isAnswered(draft)} aria-label={`Save my answer to: ${label}`} onClick={() => void save(item)}>
+                      <AppButton variant="secondary" disabledFocusable={!isAnswered(draft) || readOnly} aria-label={`Save my answer to: ${label}`} onClick={() => void save(item)}>
                         Save my answer
                       </AppButton>
                       <AppButton variant="ghost" onClick={() => setEditing(null)}>
@@ -252,16 +254,16 @@ function Block({ review }: { review: RoutingReview }) {
                 ) : (
                   <div className={styles.actions}>
                     {decided || mayMean === undefined ? null : (
-                      <AppButton variant="secondary" aria-label={`Choose ${mayMeanLabel} as the answer to: ${label}`} onClick={() => void choose(item, mayMean.value)}>
+                      <AppButton variant="secondary" disabledFocusable={readOnly} aria-label={`Choose ${mayMeanLabel} as the answer to: ${label}`} onClick={() => void choose(item, mayMean.value)}>
                         {`Choose ${mayMeanLabel}`}
                       </AppButton>
                     )}
                     {decided ? null : (
-                      <AppButton variant="secondary" aria-label={`Confirm the suggested answer to: ${label}`} onClick={() => void confirm(item)}>
+                      <AppButton variant="secondary" disabledFocusable={readOnly} aria-label={`Confirm the suggested answer to: ${label}`} onClick={() => void confirm(item)}>
                         Confirm
                       </AppButton>
                     )}
-                    <AppButton variant={decided ? 'ghost' : 'secondary'} aria-label={`Change the answer to: ${label}`} onClick={() => open(item)}>
+                    <AppButton variant={decided ? 'ghost' : 'secondary'} disabledFocusable={readOnly} aria-label={`Change the answer to: ${label}`} onClick={() => open(item)}>
                       Change
                     </AppButton>
                   </div>

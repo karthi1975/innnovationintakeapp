@@ -20,6 +20,7 @@ import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { border, pad } from '../common/styles.ts';
+import { useFieldsReadOnly } from '../fields/readOnly.tsx';
 import { formatAnswer } from '../fields/registry.ts';
 import { AppAnswerEditor } from './AppAnswerInPlace.tsx';
 import { shortName } from './checkChange.ts';
@@ -86,6 +87,7 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
     else keepRefs.current.get(f.key)?.querySelector<HTMLElement>('[data-keep-choice]')?.focus();
   });
   const changes = useCheckChanges();
+  const readOnly = useFieldsReadOnly();
   // The check being answered with a change, and where it stood.
   const [open, setOpen] = useState<{ check: ShownCheck; index: number } | null>(null);
   const isOpen = (key: string): boolean => changes?.editing?.key === checkPlaceKey(key);
@@ -156,6 +158,7 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
                   <span>{`You kept ${answer} for “${label}”. It stays as your answer.`}</span>
                   <AppButton
                     variant="ghost"
+                    disabledFocusable={readOnly}
                     aria-label={`Undo: ask me again about ${label}`}
                     onClick={() => {
                       focusNext.current = { key, where: 'keep' };
@@ -175,6 +178,7 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
                 >
                   <AppButton
                     variant="secondary"
+                    disabledFocusable={readOnly}
                     aria-label={`Change my answer to: ${label}`}
                     {...(changeHere ? { 'aria-expanded': isOpen(key), 'data-change-key': checkPlaceKey(key) } : {})}
                     onClick={() => change(c, index)}
@@ -183,6 +187,7 @@ export function AppAnswerChecks({ checks, aiStatus, definition, answers, kept, o
                   </AppButton>
                   <AppButton
                     variant="secondary"
+                    disabledFocusable={readOnly}
                     aria-label={`${answer} is right for: ${label}`}
                     data-keep-choice="true"
                     onClick={() => {

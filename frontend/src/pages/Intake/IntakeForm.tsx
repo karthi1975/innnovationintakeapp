@@ -26,6 +26,7 @@ import {
 } from '../../components/routing/index.ts';
 import { REVIEW_NARRATIVE_QUESTION_ID } from '../../components/routing/RoutingReviewContext.ts';
 import { AppLink, AppMessageBar } from '../../components/common/index.ts';
+import { HeldWhileReadOnly } from '../../components/fields/readOnly.tsx';
 import { SponsorFactsContext, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { namesItsParts } from '../../components/submission/SubmissionForm.tsx';
@@ -197,13 +198,15 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
 
   const files = (
     <div className={styles.files}>
-      <AppFilesDisclosure
-        submissionId={id}
-        requestName={submission.view.reference ?? (submission.view.title || 'your request')}
-        title="Files"
-        note="optional"
-        initialCount={submission.view.attachments.length}
-      />
+      <HeldWhileReadOnly label="Files of this request">
+        <AppFilesDisclosure
+          submissionId={id}
+          requestName={submission.view.reference ?? (submission.view.title || 'your request')}
+          title="Files"
+          note="optional"
+          initialCount={submission.view.attachments.length}
+        />
+      </HeldWhileReadOnly>
     </div>
   );
 

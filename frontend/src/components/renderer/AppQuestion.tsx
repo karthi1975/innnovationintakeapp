@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { AppBadge, AppButton } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { FieldAsideContext } from '../fields/AppFieldFrame.tsx';
+import { HeldWhileReadOnly, useFieldsReadOnly } from '../fields/readOnly.tsx';
 import { CANNOT_ANSWER_TEXT, formatAnswer, FIELD_REGISTRY } from '../fields/registry.ts';
 import { CANNOT_ANSWER } from '../submission/followUps.ts';
 import { AI_ACCEPTED_NOTE, AI_EDITED_NOTE } from './aiNotes.ts';
@@ -64,7 +65,7 @@ export function AppQuestion({
   revealedReason,
   phiWarning,
   anchorId,
-  onChange,
+  onChange: change,
   onBlur,
   onConfirmCarried,
   suggestionSlot,
@@ -72,6 +73,9 @@ export function AppQuestion({
 }: AppQuestionProps) {
   const styles = useStyles();
   const { Control } = FIELD_REGISTRY[question.type];
+  // A choice (radio, checkbox) has no read-only state of its own in the browser: its press is not taken, so it keeps its answer.
+  const readOnly = useFieldsReadOnly();
+  const onChange = (v: AnswerValue | undefined): void => (readOnly ? undefined : change(v));
 
   if (meta?.readOnly) {
     const text = formatAnswer(question, value);
@@ -99,7 +103,7 @@ export function AppQuestion({
           <div className={styles.readOnlyValue} tabIndex={0}>{`You said: ${CANNOT_ANSWER_TEXT}.`}</div>
         </div>
         <div>
-          <AppButton variant="secondary" onClick={() => onChange(undefined)}>
+          <AppButton variant="secondary" disabledFocusable={readOnly} onClick={() => onChange(undefined)}>
             Answer it instead
           </AppButton>
         </div>
@@ -131,12 +135,12 @@ export function AppQuestion({
     showSuggestion || suggested !== undefined ? (
       <>
         {showSuggestion
-          ? (suggestionSlot ?? (
+          ? (suggestionSlot && <HeldWhileReadOnly label={`Suggestion for: ${question.label}`}>{suggestionSlot}</HeldWhileReadOnly>) || (
               <div className={styles.aside}>
                 <span className={styles.strong}>Suggested by AI, not saved</span>
                 <span>{meta?.suggestion?.text}</span>
               </div>
-            ))
+            )
           : null}
         {suggested !== undefined ? (
           <div className={styles.aside} role="group" aria-label={`Carried forward, to confirm: ${question.label}`}>
@@ -144,7 +148,7 @@ export function AppQuestion({
             <span>{`From your earlier answer: ${formatAnswer(question, suggested)}`}</span>
             <span className={styles.small}>{`${carried?.note ?? ''} It does not count as your answer until you confirm it.`}</span>
             <div>
-              <AppButton variant="secondary" onClick={() => onConfirmCarried?.(suggested)}>
+              <AppButton variant="secondary" disabledFocusable={readOnly} onClick={() => onConfirmCarried?.(suggested)}>
                 Confirm this answer
               </AppButton>
             </div>
@@ -170,7 +174,7 @@ export function AppQuestion({
       </FieldAsideContext.Provider>
       {followUp ? (
         <div>
-          <AppButton variant="secondary" onClick={() => onChange(CANNOT_ANSWER)}>
+          <AppButton variant="secondary" disabledFocusable={readOnly} onClick={() => onChange(CANNOT_ANSWER)}>
             {CANNOT_ANSWER_TEXT}
           </AppButton>
         </div>

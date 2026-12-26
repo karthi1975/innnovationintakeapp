@@ -20,6 +20,7 @@ import { density } from '../../theme/density.ts';
 import { useFieldWidths } from './fieldWidths.ts';
 import { useDirectory } from './DirectoryContext.tsx';
 import { AppFieldFrame } from './AppFieldFrame.tsx';
+import { useFieldsReadOnly } from './readOnly.tsx';
 import type { FieldControlProps } from './types.ts';
 import { asPerson } from './values.ts';
 
@@ -118,6 +119,7 @@ function ManualPerson({
   const styles = useStyles();
   const widths = useFieldWidths();
   const uid = useId();
+  const readOnly = useFieldsReadOnly();
   const [name, setName] = useState(value?.manual ? value.displayName : '');
   const [mail, setMail] = useState(value?.manual ? (value.mail ?? '') : '');
   const emit = (n: string, m: string): void => {
@@ -140,6 +142,7 @@ function ManualPerson({
           className={widths.wide}
           id={`${uid}-name`}
           autoComplete="off"
+          readOnly={readOnly || undefined}
           value={name}
           onChange={(_, d) => {
             setName(d.value);
@@ -155,6 +158,7 @@ function ManualPerson({
           id={`${uid}-mail`}
           type="email"
           autoComplete="off"
+          readOnly={readOnly || undefined}
           value={mail}
           onChange={(_, d) => {
             setMail(d.value);
@@ -166,7 +170,7 @@ function ManualPerson({
       <div className={styles.note}>What you type here is kept as you entered it.</div>
       {name.trim() ? <div className={styles.marker}>{`${NOT_CHECKED}.`}</div> : null}
       <div>
-        <AppButton variant="ghost" onClick={onBack}>
+        <AppButton variant="ghost" disabledFocusable={readOnly} onClick={onBack}>
           Search the directory instead
         </AppButton>
       </div>
@@ -224,7 +228,8 @@ export function AppPersonField({ question, value, onChange, onBlur, required, er
   const people = current?.status === 'ok' ? current.people : [];
   const shown = people.slice(0, MAX_RESULTS);
   const noMatch = current?.status === 'ok' && people.length === 0;
-  const listOpen = shown.length > 0 && !dismissed;
+  const readOnly = useFieldsReadOnly();
+  const listOpen = shown.length > 0 && !dismissed && !readOnly;
 
   const choose = (p: Person): void => {
     onChange({ oid: p.oid, displayName: p.displayName, mail: p.mail });
@@ -238,6 +243,7 @@ export function AppPersonField({ question, value, onChange, onBlur, required, er
     refocus.current = true;
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
+    if (readOnly) return;
     if (e.key === 'ArrowDown' && shown.length > 0) {
       e.preventDefault();
       setDismissed(false);
@@ -274,9 +280,9 @@ export function AppPersonField({ question, value, onChange, onBlur, required, er
             <div className={styles.row}>
               <span className={styles.chip}>
                 <span>{chosen.mail ? `${chosen.displayName} · ${chosen.mail}` : chosen.displayName}</span>
-                <AppButton variant="ghost" size="small" icon={<Dismiss16Regular />} aria-label={`Remove ${chosen.displayName}`} onClick={clear} />
+                <AppButton variant="ghost" size="small" icon={<Dismiss16Regular />} aria-label={`Remove ${chosen.displayName}`} disabledFocusable={readOnly} onClick={clear} />
               </span>
-              <AppButton variant="ghost" onClick={clear}>
+              <AppButton variant="ghost" disabledFocusable={readOnly} onClick={clear}>
                 Change
               </AppButton>
             </div>
@@ -296,6 +302,7 @@ export function AppPersonField({ question, value, onChange, onBlur, required, er
                 aria-activedescendant={listOpen && active >= 0 ? `${uid}-opt-${active}` : undefined}
                 id={a.id}
                 autoComplete="off"
+                readOnly={readOnly || undefined}
                 value={query}
                 onChange={(_, d) => {
                   setQuery(d.value);
@@ -340,7 +347,7 @@ export function AppPersonField({ question, value, onChange, onBlur, required, er
               {people.length > MAX_RESULTS ? <div className={styles.note}>Showing the first {MAX_RESULTS}. Keep typing to narrow.</div> : null}
               {!down && (shown.length > 0 || noMatch) ? (
                 <div>
-                  <AppButton variant="ghost" onClick={() => setManualOpen(true)}>
+                  <AppButton variant="ghost" disabledFocusable={readOnly} onClick={() => setManualOpen(true)}>
                     {shown.length > 0 ? "Can't find them? Enter a name and email yourself" : 'Enter a name and email yourself'}
                   </AppButton>
                 </div>

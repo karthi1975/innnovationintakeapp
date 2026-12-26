@@ -323,7 +323,8 @@ export class FakeSubmissionApi {
                 reason: 'none',
               },
             ]
-          : [];
+          : // As the server has it: the steps of the requester are always listed, and say that this is not their stage.
+            ['submit', 'respondInfo'].map((transitionId) => ({ transitionId, label: transitionId, allowed: false, code: 'WRONG_STAGE' as const, reasons: ['Not available now.'], reason: 'none' as const }));
     return {
       audience: 'submitter',
       version: s.version,

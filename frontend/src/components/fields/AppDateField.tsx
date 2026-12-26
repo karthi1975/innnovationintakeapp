@@ -95,6 +95,8 @@ export function AppDateField({ question, value, onChange, onBlur, required, erro
                 skipOpen.current = false;
                 return;
               }
+              // While the answer may only be read the calendar stays closed: nothing in it could be chosen.
+              if (next && a.readOnly) return;
               setOpen(next);
               if (!next) keepPlace();
             }}

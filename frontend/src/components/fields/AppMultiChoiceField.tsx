@@ -53,6 +53,7 @@ export function AppMultiChoiceField({ question, value, onChange, onBlur, require
                 <Checkbox
                   label={o.label}
                   checked={checked}
+                  aria-readonly={a.readOnly || undefined}
                   onChange={(_, d) => {
                     const selected = d.checked ? [...current.selected, o.id] : current.selected.filter((s) => s !== o.id);
                     emit({ ...current, selected });
@@ -65,6 +66,7 @@ export function AppMultiChoiceField({ question, value, onChange, onBlur, require
                       id={`${uid}-other`}
                       className={widths.wide}
                       aria-describedby={phi.id}
+                      readOnly={a.readOnly || undefined}
                       value={current.other ?? ''}
                       onChange={(_, d) => emit({ ...current, other: d.value })}
                     />

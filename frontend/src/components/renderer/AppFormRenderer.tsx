@@ -151,7 +151,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
   const ids = questions.map((q) => q.id);
 
   // Dyn-1 / Dyn-2: compare this render's visible set with the last one. Set during render so the
-  // notice is in the same commit as the answer that caused it.
+  // notice is in the same commit as the answer that caused it. A question this form does not ask any more (a new round) is not "kept".
   const key = `${viewId}|${ids.join('|')}`;
   const [snap, setSnap] = useState<Snapshot>({ key, ids, revealed: [], added: [], kept: [] });
   if (snap.key !== key) {
@@ -159,7 +159,7 @@ export function AppFormRenderer(props: AppFormRendererProps) {
     const before = new Set(snap.ids);
     const now = new Set(ids);
     const added = sameView ? ids.filter((id) => !before.has(id)) : [];
-    const hidden = sameView ? snap.ids.filter((id) => !now.has(id) && isAnswered(answers[id])) : [];
+    const hidden = sameView ? snap.ids.filter((id) => !now.has(id) && view?.questionIds.includes(id) && isAnswered(answers[id])) : [];
     setSnap({
       key,
       ids,

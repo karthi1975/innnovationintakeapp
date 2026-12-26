@@ -23,6 +23,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { FormConflict } from '../components/renderer/types.ts';
 import type { SaveStatus } from '../components/layout/AppSaveStatus.tsx';
 import { toApiFailure } from '../services/submissionService.ts';
+import { refusedForms } from './refusedForms.ts';
 import { useSaveAnswers } from './queries/useSubmissions.ts';
 import { onSignedBackIn } from './useAutosaveSession.ts';
 
@@ -84,8 +85,9 @@ export function useAutosave(opts: AutosaveOptions) {
   const [status, setStatus] = useState<AutosaveStatus>({ kind: 'idle' });
   const [unsaved, setUnsaved] = useState(0);
   const [conflicts, setConflicts] = useState<Record<QuestionId, FormConflict>>({});
-  const [fieldErrors, setFieldErrors] = useState<Record<QuestionId, string>>({});
-  const [problem, setProblem] = useState<string | null>(null);
+  const [{ problem, fieldErrors }, setSaid] = useState<{ problem: string | null; fieldErrors: Record<QuestionId, string> }>({ problem: null, fieldErrors: {} });
+  const [refusals] = useState(() => refusedForms((text, fields) => setSaid({ problem: text, fieldErrors: fields })));
+  const setProblem = useCallback((text: string) => setSaid((s) => ({ ...s, problem: text })), []);
 
   const dirty = useRef(new Map<QuestionId, AnswerValue | null>());
   const known = useRef<Record<QuestionId, AnswerValue | undefined>>({ ...initialAnswers });
@@ -241,8 +243,7 @@ export function useAutosave(opts: AutosaveOptions) {
         }
         if (alive.current) {
           refreshCount();
-          setFieldErrors({});
-          setProblem(null);
+          refusals.saved(form);
         }
         return 'saved';
       } catch (error) {
@@ -288,16 +289,12 @@ export function useAutosave(opts: AutosaveOptions) {
           return 'retry';
         }
         if (f.retryable) return 'retry';
-        if (f.code === 'VALIDATION' && f.error?.fieldErrors) {
-          const next: Record<QuestionId, string> = {};
-          for (const [id, msgs] of Object.entries(f.error.fieldErrors)) next[id] = msgs[0] ?? 'This answer needs fixing.';
-          if (alive.current) setFieldErrors(next);
-        }
-        if (alive.current) setProblem(f.message);
+        const bad = f.code === 'VALIDATION' ? Object.entries(f.error?.fieldErrors ?? {}) : [];
+        if (alive.current) refusals.refuse(form, f.message, Object.fromEntries(bad.map(([id, msgs]) => [id, msgs[0] ?? 'This answer needs fixing.'])));
         return 'fatal';
       }
     },
-    [save, sendable, formOf, refreshFromServer],
+    [save, sendable, formOf, refreshFromServer, refusals, setProblem],
   );
 
   const drain = useCallback((): Promise<boolean> => {

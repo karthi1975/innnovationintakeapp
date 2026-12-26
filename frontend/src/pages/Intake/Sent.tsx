@@ -14,6 +14,7 @@ import { AppButton, AppLink, AppMessageBar } from '../../components/common/index
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppFold, AppRequestLines } from '../../components/motion/index.ts';
 import { AppStateMark } from '../../components/progress/AppStateMark.tsx';
+import { UnsentWords } from '../../components/submission/UnsentWords.tsx';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import type { StateName } from '../../components/progress/stateWords.ts';
 import { text as ink } from '../../theme/semantic.ts';
@@ -46,7 +47,9 @@ export function Sent() {
   const reply = state?.reply ?? (subView?.history.at(-1)?.action === 'respondInfo' ? (subView.infoRequest?.askedBy ?? 'The intake team') : undefined);
   // Where it went, when the request's answers routed it: the IT domains, or the intake coordinator when none was needed.
   const routedTo = state?.routedTo;
-  usePageTitle(reply ? 'Your answers were sent' : 'Your request was sent');
+  // A question is open on it: nothing here may claim that it was answered.
+  const asking = subView?.stage.id === 'moreInfo' ? subView.infoRequest?.askedBy : undefined;
+  usePageTitle(asking ? 'A question for you' : reply ? 'Your answers were sent' : 'Your request was sent');
 
   const reviews = submission.data && isSubmitterView(submission.data) ? submission.data.view.domainReviews : undefined;
   // The domains of the lines: where it went when it was just sent, then any the request has since gained, each with its state when known.
@@ -85,6 +88,16 @@ export function Sent() {
       </AppMessageBar>
     );
   }
+  if (asking) {
+    return (
+      <div className={styles.page}>
+        <AppMessageBar intent="info" title={`${asking} has a question for you.`}>
+          Your request was sent, and it waits for your answer. <AppLink to={`/submissions/${v.id}/respond`}>Answer it</AppLink>
+        </AppMessageBar>
+        <UnsentWords id={v.id} />
+      </div>
+    );
+  }
   const n = lineDomains.length;
   const picture = reply !== undefined && v.domainReviews.length > 0;
   const strip = v.stageStrip;
@@ -109,6 +122,7 @@ export function Sent() {
           {reply ? 'Your answers were sent' : 'Your request was sent'}
         </h1>
       </div>
+      <UnsentWords id={v.id} />
       {/* Without the picture (no IT domain, or a reply) nothing else names the request, so it is named here, once. */}
       {n === 0 ? <Text className={styles.small}>{v.title || 'Untitled idea'}</Text> : null}
       {v.reference ? (
