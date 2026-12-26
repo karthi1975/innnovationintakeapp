@@ -4,7 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { api } from './support/queues.ts';
-import { DESK, FIVE, LONG_BODY, LONG_TITLE, freshServer, hooks, lanesOf, longBody, note, openRequest, requestLine, scenarios, shapeOf, squareOne } from './support/requester.ts';
+import { DESK, FIVE, LONG_BODY, LONG_TITLE, freshServer, hooks, lanesOf, longBody, note, openRequest, requestLine, scenarios, shapeOf, squareOne, todayShort } from './support/requester.ts';
 
 hooks('request-look');
 let ids: Record<string, string> = {};
@@ -22,7 +22,7 @@ const LINES: Record<(typeof STATES)[number], RegExp> = {
   nine: /^With 9 IT domains, 4 signed off\./,
   long: new RegExp(`^With governance \\(${LONG_BODY}\\), today\\.`),
   asked: /^Bea Lin asked you 1 question, today\./,
-  decided: new RegExp(`^Approved by ${LONG_BODY} on December 25\\.`),
+  decided: new RegExp(`^Approved by ${LONG_BODY} on ${todayShort()}\\.`),
   reopened: /^Reopened\. It is with the intake coordinator again\./,
 };
 

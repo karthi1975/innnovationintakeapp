@@ -2,7 +2,7 @@
 // API (the coordinator, the IT domains, the admin). At each stage the line on Home and the line on the request page are said, and true, and the
 // bars on Home agree with the picture on the request page. Words: components/submission/whereLine.ts. Helpers: support/requester.ts.
 import { expect, test, type Page } from '@playwright/test';
-import { ALL_NINE, ask, barsOf, decide, freshServer, homeLine, hooks, inReview, lanesOf, make, note, openHome, openRequest, reopen, requestLine, rowOf, sign, squash, toGovernance } from './support/requester.ts';
+import { ALL_NINE, ask, barsOf, decide, freshServer, homeLine, hooks, inReview, lanesOf, make, note, openHome, openRequest, reopen, requestLine, rowOf, sign, squash, todayShort, toGovernance } from './support/requester.ts';
 
 hooks('home-life');
 test.beforeAll(freshServer);
@@ -63,9 +63,8 @@ test('1: a request through its whole life, as its requester sees it', async ({ p
   await expect(answer).toHaveCount(1);
   await answer.click();
   await expect(page).toHaveURL(/\/respond$/);
-  const box = page.getByRole('textbox').first();
-  await box.fill('Nurses on four wards, and the ward clerks read it each morning.');
-  await page.getByRole('button', { name: 'Continue' }).click();
+  // the reply is one page (S29): the reply box, then Send
+  await page.getByRole('textbox', { name: /Your response to the/ }).fill('Nurses on four wards, and the ward clerks read it each morning.');
   await page.getByRole('button', { name: /^Send my answers/ }).click();
   await expect(page).toHaveURL(/\/sent$/, { timeout: 15_000 });
   s = await both(page, sent, TITLE + ' sent');
@@ -116,8 +115,8 @@ test('1: a request through its whole life, as its requester sees it', async ({ p
   await decide(sent, 'approved');
   s = await both(page, sent, TITLE + ' sent');
   note(1, 'decided', s);
-  expect(s.home).toMatch(/^Approved by EAC on December 25\./);
-  expect(s.req).toMatch(/^Approved by EAC on December 25\./);
+  expect(s.home).toMatch(new RegExp(`^Approved by EAC on ${todayShort()}\\.`));
+  expect(s.req).toMatch(new RegExp(`^Approved by EAC on ${todayShort()}\\.`));
 
   // reopened: no old decision anywhere
   await reopen(sent);

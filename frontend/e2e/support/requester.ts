@@ -182,3 +182,6 @@ export async function longBody(page: Page): Promise<void> {
 export async function bulk(n: number): Promise<void> {
   await control(`/bulk?n=${n}`);
 }
+
+/** Today as the pages say it (the browsers of these checks run in UTC, en-US): "December 25". The date is read when it is needed, so a run across midnight stays right. */
+export const todayShort = (): string => new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date());
