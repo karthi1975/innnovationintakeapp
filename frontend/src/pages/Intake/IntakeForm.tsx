@@ -12,18 +12,30 @@ import type { Definition } from '@intake/shared/definitions/types';
 import { effectiveAnswers } from '@intake/shared/engine/answers/index';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { AppFilesDisclosure } from '../../components/attachments/index.ts';
-import { AnswerChecksContext, AppRoutingSuggestions, checkKey, checkPageRoutingFor, checksNow, CheckPageRoutingContext, reviewQuestionIds, summarizeRouting, type AnswerChecksState, type RoutingPreviewDefinition } from '../../components/routing/index.ts';
+import {
+  AnswerChecksContext,
+  AppRoutingSuggestions,
+  checkKey,
+  checkPageRoutingFor,
+  checksNow,
+  CheckPageRoutingContext,
+  reviewQuestionIds,
+  summarizeRouting,
+  type AnswerChecksState,
+  type RoutingPreviewDefinition,
+} from '../../components/routing/index.ts';
 import { REVIEW_NARRATIVE_QUESTION_ID } from '../../components/routing/RoutingReviewContext.ts';
 import { AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { SponsorFactsContext, useSponsorFacts } from '../../components/renderer/AppFormRenderer.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
+import { namesItsParts } from '../../components/submission/SubmissionForm.tsx';
 import { SubmissionForm, answersOf, pageOfQuestion, resumePoint } from '../../components/submission/index.ts';
 import { useAiChecks } from '../../hooks/queries/useAiChecks.ts';
 import { useAiSuggestions, useDecideSuggestion } from '../../hooks/queries/useAiPrefill.ts';
 import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
 import { useDefinition, useTypes } from '../../hooks/queries/useTypes.ts';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
-import type { SubmitterSubmissionResponse, TransitionResponse } from '@intake/shared/api/submissions';
+import type { SubmissionResponse, SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
 import type { KeptCheck } from '../../services/submissionService.ts';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { density } from '../../theme/density.ts';
@@ -52,16 +64,36 @@ export function IntakeForm({ atCheck = false }: { atCheck?: boolean }) {
   return <IntakeFormPage key={id} id={id} atCheck={atCheck} />;
 }
 
+/** The browser tab while the form does not name it itself: the first-round view's title ("Your idea" for Innovation). */
+function TabTitle({ title }: { title: string }) {
+  usePageTitle(title);
+  return null;
+}
+
 function IntakeFormPage({ id, atCheck }: { id: string; atCheck: boolean }) {
   const submission = useSubmission(id);
   const type = submission.data && isSubmitterView(submission.data) ? submission.data.view.typeId : undefined;
   const definition = useDefinition(type, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
-  // The title comes from the definition's first-round view ("Your idea" for Innovation, "Your request" for an IT request).
-  usePageTitle(definition.data?.views.find((v) => v.id === ROUND1)?.title ?? 'Your idea');
+  // A form that names its parts is titled by the part it shows (`PartsLayout`).
+  const title =
+    definition.data && namesItsParts(definition.data, ROUND1) && submission.data && isSubmitterView(submission.data) && submission.data.editableViewIds.includes(ROUND1)
+      ? undefined
+      : (definition.data?.views.find((v) => v.id === ROUND1)?.title ?? 'Your idea');
+  return (
+    <>
+      {title === undefined ? null : <TabTitle title={title} />}
+      <IntakeFormBody submission={submission} definition={definition} atCheck={atCheck} />
+    </>
+  );
+}
+
+function IntakeFormBody({ submission, definition, atCheck }: { submission: ReturnType<typeof useSubmission>; definition: ReturnType<typeof useDefinition>; atCheck: boolean }) {
   // A failed re-read with the request already on screen is not "could not load": the form keeps what is typed (W1).
-  if (submission.data === undefined) return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
+  if (submission.data === undefined)
+    return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
   if (!isSubmitterView(submission.data)) return <NotSubmitterView />;
-  if (definition.data === undefined) return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
+  if (definition.data === undefined)
+    return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
   return <IntakeFormLoaded submission={submission.data} definition={definition.data} atCheck={atCheck} />;
 }
 
@@ -104,11 +136,15 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   // The checks the person kept (C2). Kept is by question and phrase; a check that no longer applies is simply not matched.
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
   const keep = useCallback((c: Parameters<AnswerChecksState['keep']>[0]) => setKept((k) => new Set(k).add(checkKey(c))), []);
-  const undo = useCallback((c: Parameters<AnswerChecksState['undo']>[0]) => setKept((k) => {
-    const next = new Set(k);
-    next.delete(checkKey(c));
-    return next;
-  }), []);
+  const undo = useCallback(
+    (c: Parameters<AnswerChecksState['undo']>[0]) =>
+      setKept((k) => {
+        const next = new Set(k);
+        next.delete(checkKey(c));
+        return next;
+      }),
+    [],
+  );
   // The AI layer of the checks (C2): the word checks show at once; this only adds checks a read of the description finds. It never holds Send.
   const aiRead = useAiChecks(id, preview !== undefined);
   const ai = useMemo<AnswerChecksState['ai']>(
@@ -120,7 +156,11 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   /** The kept checks that still apply to these answers, in the shape the server takes with Send. */
   const keptChecksFor = useCallback(
     (answers: Parameters<typeof checksNow>[1]): KeptCheck[] =>
-      preview ? checksNow(preview, answers, ai?.items).filter((c) => kept.has(checkKey(c))).map((c) => ({ questionId: c.questionId, phrase: c.phrase })) : [],
+      preview
+        ? checksNow(preview, answers, ai?.items)
+            .filter((c) => kept.has(checkKey(c)))
+            .map((c) => ({ questionId: c.questionId, phrase: c.phrase }))
+        : [],
     [preview, kept, ai],
   );
 
@@ -137,7 +177,7 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
   // A type whose answers route at Send names its destination on the check page; until it can, the button must not promise "the intake team".
   const sendLabel = preview ? 'Send the request' : 'Send to the intake team';
   // Where the request went, for the confirmation page: the names of the routed IT domains (none: the intake coordinator).
-  const routedNames = (res: TransitionResponse): string[] | undefined => {
+  const routedNames = (res: { submission: SubmissionResponse }): string[] | undefined => {
     if (!preview || res.submission.audience !== 'submitter') return undefined;
     const sent = res.submission;
     const data = summarizeRouting(preview, effectiveAnswers(preview, answersOf(sent.view.answers)));
@@ -155,47 +195,58 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
     (page === pageOfQuestion(definition, ROUND1, answersNow, REVIEW_NARRATIVE_QUESTION_ID) ||
       (firstReviewId !== undefined && page >= pageOfQuestion(definition, ROUND1, answersNow, firstReviewId)));
 
+  const files = (
+    <div className={styles.files}>
+      <AppFilesDisclosure
+        submissionId={id}
+        requestName={submission.view.reference ?? (submission.view.title || 'your request')}
+        title="Files"
+        note="optional"
+        initialCount={submission.view.attachments.length}
+      />
+    </div>
+  );
+
   return (
     <>
       <SponsorFactsContext.Provider value={sponsorFacts}>
-      <CheckPageRoutingContext.Provider value={checkRouting}>
-      <AnswerChecksContext.Provider value={checksState}>
-      <SubmissionForm
-        submission={submission}
-        definition={definition}
-        viewId={ROUND1}
-        heading={submission.view.title || 'Your new request'}
-        titleQuestionId="basics.title"
-        initialPage={page}
-        page={page}
-        onPageChange={(i) => setSearch({ step: String(i + 1) })}
-        badge={drafting ? { text: 'Draft, not sent', variant: 'neutral' } : { text: 'Asked to look again', variant: 'warning' }}
-        modeSwitch={drafting && aiEntry ? { label: 'Describe it and let AI draft the answers instead', to: `/submissions/${id}/describe` } : undefined}
-        finish={
-          drafting
-            ? { kind: 'transition', transitionId: 'submit', label: sendLabel, keptChecks: keptChecksFor, onDone: (res) => {
-                  const routedTo = routedNames(res);
-                  void navigate(`/submissions/${res.submission.audience === 'submitter' ? res.submission.view.id : id}/sent`, routedTo ? { state: { routedTo } } : undefined);
-                } }
-            : { kind: 'return', label: 'Done, back to the questions', onDone: () => void navigate(`/submissions/${id}/respond`) }
-        }
-        suggestions={suggestions.data ?? []}
-        reviewQuestionIds={reviewing ? reviewIds : undefined}
-        intro={showReview ? <AppRoutingSuggestions /> : undefined}
-        onDecide={(input) => decide.mutateAsync(input)}
-      />
-      </AnswerChecksContext.Provider>
-      </CheckPageRoutingContext.Provider>
+        <CheckPageRoutingContext.Provider value={checkRouting}>
+          <AnswerChecksContext.Provider value={checksState}>
+            <SubmissionForm
+              submission={submission}
+              definition={definition}
+              viewId={ROUND1}
+              heading={submission.view.title || 'Your new request'}
+              titleQuestionId="basics.title"
+              initialPage={page}
+              page={page}
+              onPageChange={(i) => setSearch({ step: String(i + 1) })}
+              badge={drafting ? { text: 'Draft, not sent', variant: 'neutral' } : { text: 'Asked to look again', variant: 'warning' }}
+              modeSwitch={drafting && aiEntry ? { label: 'Describe it and let AI draft the answers instead', to: `/submissions/${id}/describe` } : undefined}
+              finish={
+                drafting
+                  ? {
+                      kind: 'transition',
+                      transitionId: 'submit',
+                      label: sendLabel,
+                      keptChecks: keptChecksFor,
+                      onDone: (res) => {
+                        const routedTo = routedNames(res);
+                        void navigate(`/submissions/${res.submission.audience === 'submitter' ? res.submission.view.id : id}/sent`, routedTo ? { state: { routedTo } } : undefined);
+                      },
+                    }
+                  : { kind: 'return', label: 'Done, back to the questions', onDone: () => void navigate(`/submissions/${id}/respond`) }
+              }
+              suggestions={suggestions.data ?? []}
+              reviewQuestionIds={reviewing ? reviewIds : undefined}
+              intro={showReview ? <AppRoutingSuggestions /> : undefined}
+              onDecide={(input) => decide.mutateAsync(input)}
+              after={files}
+              preview={preview}
+            />
+          </AnswerChecksContext.Provider>
+        </CheckPageRoutingContext.Provider>
       </SponsorFactsContext.Provider>
-      <div className={styles.files}>
-        <AppFilesDisclosure
-          submissionId={id}
-          requestName={submission.view.reference ?? (submission.view.title || 'your request')}
-          title="Files"
-          note="optional"
-          initialCount={submission.view.attachments.length}
-        />
-      </div>
     </>
   );
 }

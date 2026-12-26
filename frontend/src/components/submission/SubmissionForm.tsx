@@ -7,45 +7,42 @@
  *   - the "Keep theirs / Keep mine" dialog on a version conflict;
  *   - the leave-page warnings while anything is unsaved (D-38);
  *   - the AI suggestion cards, which never write an answer without the person's action (AI-1, AI-2).
+ * The last step is `useSend`, inside `FormReadAgain`: when its answer is lost nothing more is written until the request was read.
+ * A view that names its pages is drawn as a whole page by `PartsLayout` (its heading is the part's name): this gives it the pieces
+ * (`FormPageContext`). Any other view has its heading, status and messages here, above the form.
  * The step shown can be owned by the caller (`page`, `onPageChange`) so it can live in the address (D-52).
  */
 import { Text, makeStyles } from '@fluentui/react-components';
-import type { SubmitterSubmissionResponse, TransitionResponse } from '@intake/shared/api/submissions';
+import type { SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
 import type { Question, QuestionId } from '@intake/shared/definitions/types';
-import type { AnswerMap } from '@intake/shared/engine/answers/types';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useNavigate } from 'react-router';
-import { useReadCurrentAnswers, useTransition } from '../../hooks/queries/useSubmissions.ts';
+import { useReadCurrentAnswers } from '../../hooks/queries/useSubmissions.ts';
 import { useAutosave } from '../../hooks/useAutosave.ts';
 import type { AiDecideInput, AiSuggestion } from '../../services/aiService.ts';
-import { checksUnansweredMessage, toApiFailure, type KeptCheck } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppBadge, AppButton, AppMessageBar, AppSectionBoundary } from '../common/index.ts';
+import { AppBadge, AppButton, AppSectionBoundary } from '../common/index.ts';
 import type { AppBadgeVariant } from '../common/index.ts';
-import { formatAnswer } from '../fields/registry.ts';
 import { AppSaveStatus } from '../layout/AppSaveStatus.tsx';
+import { FormPageContext, type FormPage } from '../layouts/FormPageContext.ts';
 import { AppFormRenderer } from '../renderer/AppFormRenderer.tsx';
-import { reviewItems, REVIEW_NARRATIVE_QUESTION_ID, RoutingReviewContext, type RoutingReview } from '../routing/RoutingReviewContext.ts';
 import type { FormDefinition } from '../renderer/types.ts';
-import { AppAiSuggestionCard } from './AppAiSuggestionCard.tsx';
+import { CheckChangesProvider } from '../routing/CheckChangesProvider.tsx';
+import { RoutingReviewContext } from '../routing/RoutingReviewContext.ts';
+import type { RoutingPreviewDefinition } from '../routing/summarizeRouting.ts';
+import { DecisionProblems } from './DecisionProblems.tsx';
+import { FormReadAgain } from './FormReadAgain.tsx';
 import { LeaveGuard } from './LeaveGuard.tsx';
 import { SaveProblems } from './SaveProblems.tsx';
+import { SendNotice } from './SendNotice.tsx';
 import { answersOf } from './resume.ts';
+import { useRoutingReview } from './useRoutingReview.ts';
+import { SuggestionSlot } from './SuggestionSlot.tsx';
+import { useSend, type FormFinish } from './useSend.ts';
 import { useSuggestionDecisions } from './useSuggestionDecisions.ts';
 
-export type FormFinish =
-  /** Send: runs a workflow step (`submit`, `respondInfo`). */
-  | {
-      kind: 'transition';
-      transitionId: string;
-      label: string;
-      onDone: (res: TransitionResponse) => void;
-      /** The checks the requester chose to keep, for these answers (C2); sent with the transition when there are any. */
-      keptChecks?: ((answers: AnswerMap) => KeptCheck[]) | undefined;
-    }
-  /** Done: nothing to send; return to where the person came from (editing while a question is open). */
-  | { kind: 'return'; label: string; onDone: () => void };
+export type { FormFinish } from './useSend.ts';
 
 export interface SubmissionFormProps {
   submission: SubmitterSubmissionResponse;
@@ -71,6 +68,10 @@ export interface SubmissionFormProps {
   modeSwitch?: { label: string; to: string } | undefined;
   /** A block above the form that stays on every page (the analyst's message). */
   intro?: ReactNode;
+  /** What follows the questions (the files). In a form with named parts it stands before the buttons, else under the whole form. */
+  after?: ReactNode;
+  /** The domains and rules, when the answers route the request: the check page then changes answers in place. */
+  preview?: RoutingPreviewDefinition | undefined;
   suggestions?: readonly AiSuggestion[];
   /**
    * Questions whose suggestions are decided in one block (`RoutingReviewContext`, IR-10), one at a time, and not under the
@@ -91,12 +92,47 @@ const useStyles = makeStyles({
   muted: { color: brand.slateGray },
 });
 
+/** Whether a view names its pages, so `PartsLayout` draws the whole page. */
+export const namesItsParts = (definition: FormDefinition, viewId: string): boolean => {
+  const layout = definition.views.find((v) => v.id === viewId)?.layout;
+  return layout?.kind === 'paged' && Object.keys(layout.pageLabels ?? {}).length > 0;
+};
+
 export function SubmissionForm(props: SubmissionFormProps) {
-  const { submission, definition, viewId, heading, titleQuestionId, finish, initialPage, page, onPageChange, homePath = '/', badge, note, modeSwitch, intro, suggestions = [], reviewQuestionIds, onDecide } = props;
+  const onReadRef = useRef<() => void>(() => undefined);
+  return (
+    <FormReadAgain id={props.submission.view.id} onReadRef={onReadRef}>
+      <Form {...props} onReadRef={onReadRef} />
+    </FormReadAgain>
+  );
+}
+
+function Form(props: SubmissionFormProps & { onReadRef: RefObject<() => void> }) {
+  const {
+    submission,
+    definition,
+    viewId,
+    heading,
+    titleQuestionId,
+    finish,
+    initialPage,
+    page,
+    onPageChange,
+    homePath = '/',
+    badge,
+    note,
+    modeSwitch,
+    intro,
+    after,
+    preview,
+    suggestions = [],
+    reviewQuestionIds,
+    onDecide,
+    onReadRef,
+  } = props;
   const styles = useStyles();
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
-  const transition = useTransition(submission.view.id);
   const readCurrent = useReadCurrentAnswers(submission.view.id);
   const auto = useAutosave({
     submissionId: submission.view.id,
@@ -106,7 +142,6 @@ export function SubmissionForm(props: SubmissionFormProps) {
     initialVersion: submission.version,
     readCurrent,
   });
-  const [sendError, setSendError] = useState<string | null>(null);
   const focusRef = useRef<{ id: QuestionId; from: Element | null } | null>(null);
   const [focusTick, setFocusTick] = useState(0);
   // The heading shows the title once it is saved, not while it is being typed.
@@ -115,7 +150,6 @@ export function SubmissionForm(props: SubmissionFormProps) {
   const nowSaved = typeof typedTitle === 'string' ? typedTitle.trim() : '';
   if (titleQuestionId && auto.unsaved === 0 && nowSaved !== savedTitle) setSavedTitle(nowSaved);
   const shownHeading = titleQuestionId && savedTitle !== undefined ? savedTitle || 'Untitled request' : heading;
-  const sending = useRef(false);
 
   const provenance = Object.fromEntries(Object.entries(submission.view.answers).map(([id, a]) => [id, a.provenance]));
   const decisions = useSuggestionDecisions({
@@ -146,164 +180,121 @@ export function SubmissionForm(props: SubmissionFormProps) {
 
   const suggestionSlot = (q: Question): ReactNode => {
     const s = decisions.open.get(q.id);
-    if (!s || reviewQuestionIds?.has(q.id)) return null;
-    return (
-      <AppSectionBoundary what="The suggestion">
-        <AppAiSuggestionCard
-          questionLabel={q.label}
-          text={formatAnswer(q, s.value)}
-          quote={s.quote}
-          onUse={() => void decisions.decide(s, 'accept')}
-          onEdit={() => void decisions.decide(s, 'edit')}
-          onReject={() => void decisions.decide(s, 'reject')}
-        />
-      </AppSectionBoundary>
-    );
+    return s && !reviewQuestionIds?.has(q.id) ? <SuggestionSlot question={q} suggestion={s} decide={decisions.decide} /> : null;
   };
 
-  const send = async (): Promise<void> => {
-    if (sending.current) return;
-    sending.current = true;
-    setSendError(null);
-    try {
-      const saved = await auto.flush();
-      if (saved) await decisions.settleEdits();
-      if (!saved) {
-        setSendError('Your answers are not all saved yet, so nothing was sent. Try again when the page says Saved.');
-        return;
-      }
-      if (finish.kind === 'return') {
-        finish.onDone();
-        return;
-      }
-      try {
-        const kept = finish.keptChecks?.(auto.answers) ?? [];
-        const res = await transition.mutateAsync({ transitionId: finish.transitionId, expectedVersion: auto.version(), ...(kept.length > 0 ? { keptChecks: kept } : {}) });
-        finish.onDone(res);
-      } catch (error) {
-        const f = toApiFailure(error);
-        setSendError(checksUnansweredMessage(f) ?? (f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message));
-      }
-    } finally {
-      sending.current = false;
-    }
-  };
+  const sending = useSend({ submission, finish, auto, settleEdits: decisions.settleEdits });
+  useEffect(() => {
+    onReadRef.current = sending.onRead;
+  });
 
-  const saveForLater = async (): Promise<void> => {
-    if (await auto.flush()) {
-      await decisions.settleEdits();
-      void navigate(homePath);
-    }
-  };
-
-  const switchMode = async (to: string): Promise<void> => {
-    if (await auto.flush()) {
-      await decisions.settleEdits();
-      void navigate(to);
-    }
+  /** Saves what is typed, then goes there. `false`: it could not be saved, and the person is still here. */
+  const leaveTo = async (to: string): Promise<boolean> => {
+    if (!(await auto.flush())) return false;
+    await decisions.settleEdits();
+    void navigate(to);
+    return true;
   };
 
   const status = auto.status;
-  // The routing questions are counted in their own block, and carry no "Suggested by AI, not saved" note under the question.
-  const reviewing = reviewQuestionIds !== undefined && reviewQuestionIds.size > 0;
-  const items = reviewing
-    ? reviewItems({ definition, ids: reviewQuestionIds, suggestions, open: decisions.open, answers: auto.answers })
-    : [];
-  const review: RoutingReview | null = reviewing
+  const { review, pending, total, meta } = useRoutingReview({ submissionId: submission.view.id, definition, ids: reviewQuestionIds, suggestions, auto, decisions });
+
+  const badgeShown = badge ? <AppBadge variant={badge.variant}>{badge.text}</AppBadge> : null;
+  const statusLine = (
+    <>
+      {status.kind === 'idle' ? <span className={styles.muted}>Your answers are saved as you go.</span> : <AppSaveStatus status={status} onRetry={auto.retry} />}
+      {modeSwitch ? (
+        <AppButton variant="ghost" onClick={() => void leaveTo(modeSwitch.to)}>
+          {modeSwitch.label}
+        </AppButton>
+      ) : null}
+      {pending > 0 ? <Text className={styles.muted}>{`${pending} of ${total} ${total === 1 ? 'suggestion' : 'suggestions'} still to check`}</Text> : null}
+    </>
+  );
+  const introShown = intro ? <AppSectionBoundary what="This part of the page">{intro}</AppSectionBoundary> : null;
+  const sendNotice = <SendNotice problem={sending.problem} reading={sending.reading} onReload={sending.reload} />;
+  const decisionProblems = <DecisionProblems decisions={decisions} />;
+  const parts: FormPage | null = namesItsParts(definition, viewId)
     ? {
-        submissionId: submission.view.id,
-        items,
-        pending: items.filter((i) => i.state === 'pending').length,
-        narrative: typeof auto.answers[REVIEW_NARRATIVE_QUESTION_ID] === 'string' ? auto.answers[REVIEW_NARRATIVE_QUESTION_ID] : '',
-        confirm: (item) => decisions.decide(item.suggestion, 'accept'),
-        change: async (item, value) => {
-          if (item.state === 'pending') await decisions.decide(item.suggestion, 'edit');
-          auto.change(item.question.id, value);
-        },
-        saveFirst: () => auto.flush(),
+        requestTitle: shownHeading,
+        badge: badgeShown,
+        status: statusLine,
+        problems: (
+          <>
+            <SaveProblems auto={auto} />
+            {decisionProblems}
+          </>
+        ),
+        intro: introShown,
+        after,
+        sendNotice,
+        saveFailed: status.kind === 'failed',
+        retrySave: auto.retry,
+        finishLater: () => leaveTo(homePath),
       }
     : null;
-  const pending = [...decisions.open.keys()].filter((id) => !reviewQuestionIds?.has(id)).length;
-  const total = decisions.total - items.length;
-  const meta = reviewing
-    ? Object.fromEntries(
-        Object.entries(decisions.meta).map(([id, m]) => {
-          if (!m || !reviewQuestionIds.has(id)) return [id, m];
-          const { suggestion: _suggestion, ...rest } = m;
-          void _suggestion;
-          return [id, rest];
-        }),
-      )
-    : decisions.meta;
   return (
     <RoutingReviewContext.Provider value={review}>
-    <div ref={rootRef} className={styles.page}>
-      <div className={styles.top}>
-        <div className={styles.titleRow}>
-          <Text as="h1" className={styles.title}>
-            {shownHeading}
-          </Text>
-          {badge ? <AppBadge variant={badge.variant}>{badge.text}</AppBadge> : null}
+      <FormPageContext.Provider value={parts}>
+        <div ref={rootRef} className={parts ? undefined : styles.page}>
+          {parts ? null : (
+            <>
+              <div className={styles.top}>
+                <div className={styles.titleRow}>
+                  <Text as="h1" className={styles.title}>
+                    {shownHeading}
+                  </Text>
+                  {badgeShown}
+                </div>
+                {note ? <Text className={styles.muted}>{note}</Text> : null}
+                <div className={styles.row}>{statusLine}</div>
+              </div>
+              {introShown}
+              <SaveProblems auto={auto} />
+              {sendNotice}
+              {decisionProblems}
+            </>
+          )}
+
+          <CheckChangesProvider
+            preview={preview}
+            definition={definition}
+            viewId={viewId}
+            answers={auto.answers}
+            onChange={auto.change}
+            onBlur={() => void auto.flush()}
+            meta={meta}
+            fieldErrors={auto.fieldErrors}
+          >
+            <AppFormRenderer
+              definition={definition}
+              viewId={viewId}
+              answers={auto.answers}
+              fieldErrors={auto.fieldErrors}
+              meta={meta}
+              conflicts={auto.conflicts}
+              onResolveConflict={auto.resolveConflict}
+              onChange={auto.change}
+              onBlur={() => void auto.flush()}
+              beforeContinue={async () => {
+                const ok = await auto.flush();
+                if (ok) await decisions.settleEdits();
+                return ok;
+              }}
+              onSubmit={() => void sending.send()}
+              submitLabel={finish.label}
+              onSaveForLater={() => void leaveTo(homePath)}
+              initialPage={initialPage}
+              {...(page !== undefined ? { page } : {})}
+              {...(onPageChange ? { onPageChange } : {})}
+              suggestionSlot={suggestionSlot}
+            />
+          </CheckChangesProvider>
+
+          <LeaveGuard auto={auto} />
         </div>
-        {note ? <Text className={styles.muted}>{note}</Text> : null}
-        <div className={styles.row}>
-          {status.kind === 'idle' ? <span className={styles.muted}>Your answers are saved as you go.</span> : <AppSaveStatus status={status} onRetry={auto.retry} />}
-          {modeSwitch ? (
-            <AppButton variant="ghost" onClick={() => void switchMode(modeSwitch.to)}>
-              {modeSwitch.label}
-            </AppButton>
-          ) : null}
-          {pending > 0 ? <Text className={styles.muted}>{`${pending} of ${total} ${total === 1 ? 'suggestion' : 'suggestions'} still to check`}</Text> : null}
-        </div>
-      </div>
-
-      {intro ? <AppSectionBoundary what="This part of the page">{intro}</AppSectionBoundary> : null}
-
-      <SaveProblems auto={auto} />
-      {sendError ? (
-        <AppMessageBar intent="error" title="Your request was not sent.">
-          {sendError}
-        </AppMessageBar>
-      ) : null}
-      {decisions.problem ? <AppMessageBar intent="warning" title={decisions.problem} /> : null}
-      {decisions.overwrite ? (
-        <AppMessageBar intent="warning" title="Replace your answer with the suggestion?">
-          You already answered this question. The suggestion is used only if you agree.{' '}
-          <AppButton variant="secondary" onClick={() => void decisions.confirmOverwrite()}>
-            Replace my answer
-          </AppButton>{' '}
-          <AppButton variant="ghost" onClick={decisions.dismissOverwrite}>
-            Keep my answer
-          </AppButton>
-        </AppMessageBar>
-      ) : null}
-
-      <AppFormRenderer
-        definition={definition}
-        viewId={viewId}
-        answers={auto.answers}
-        fieldErrors={auto.fieldErrors}
-        meta={meta}
-        conflicts={auto.conflicts}
-        onResolveConflict={auto.resolveConflict}
-        onChange={auto.change}
-        onBlur={() => void auto.flush()}
-        beforeContinue={async () => {
-          const ok = await auto.flush();
-          if (ok) await decisions.settleEdits();
-          return ok;
-        }}
-        onSubmit={() => void send()}
-        submitLabel={finish.label}
-        onSaveForLater={() => void saveForLater()}
-        initialPage={initialPage}
-        {...(page !== undefined ? { page } : {})}
-        {...(onPageChange ? { onPageChange } : {})}
-        suggestionSlot={suggestionSlot}
-      />
-
-      <LeaveGuard auto={auto} />
-    </div>
+        {parts ? null : after}
+      </FormPageContext.Provider>
     </RoutingReviewContext.Provider>
   );
 }

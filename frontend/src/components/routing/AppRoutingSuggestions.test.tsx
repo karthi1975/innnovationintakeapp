@@ -122,7 +122,7 @@ describe('Review what we understood: routing suggestions are decided one at a ti
     await waitFor(() => expect(fake.submissions.get('d1')?.answers['route.nonPublicData']).toBe('yes'));
   });
 
-  it('Send stays blocked with "Confirm or change N suggested answers" until every suggestion is decided, then opens', async () => {
+  it('Send stays blocked with "First, confirm or change N suggested answers." until every suggestion is decided, then opens', async () => {
     const user = userEvent.setup();
     fake.ai.suggestions = THREE();
     fake.addDraft(BASE, 'd1');
@@ -130,13 +130,13 @@ describe('Review what we understood: routing suggestions are decided one at a ti
     const b = await block();
     const send = () => screen.getByRole('button', { name: /^Send (the request|to )/ });
     expect(send()).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText(/Confirm or change 3 suggested answers\. .* is unavailable until then\./)).toBeInTheDocument();
+    expect(send()).toHaveAccessibleDescription('First, confirm or change 3 suggested answers.');
     await user.click(within(b).getByRole('button', { name: /Confirm the suggested answer to: .*nonpublic data/i }));
-    await screen.findByText(/Confirm or change 2 suggested answers/);
+    await screen.findByText(/^First, confirm or change 2 suggested answers\./);
     await user.click(within(b).getByRole('button', { name: /Confirm the suggested answer to: .*artificial intelligence/i }));
-    await screen.findByText(/Confirm or change 1 suggested answer\./);
+    await screen.findByText(/^First, confirm or change 1 suggested answer\./);
     await user.click(within(b).getByRole('button', { name: /Confirm the suggested answer to: .*IT work/i }));
-    await waitFor(() => expect(screen.queryByText(/Confirm or change/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/confirm or change/i)).toBeNull());
     expect(within(b).getByRole('status')).toHaveTextContent('All 3 suggested answers checked.');
     // The description says "uses no patient data" and the confirmed answer is No: a negated phrase raises no check (QA M1), so Send opens.
     expect(screen.queryByRole('button', { name: /^No is right for: / })).toBeNull();
@@ -150,9 +150,9 @@ describe('Review what we understood: routing suggestions are decided one at a ti
     renderApp(`/submissions/d1/edit?step=${CHECK_STEP}`);
     const b = await block();
     // Before deciding, the AI question is unanswered, so the summary has no AI line.
-    expect(screen.queryByText(/artificial intelligence.*Unsure/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Artificial intelligence: Unsure/ })).toBeNull();
     await user.click(within(b).getByRole('button', { name: /Confirm the suggested answer to: .*artificial intelligence/i }));
-    expect(await screen.findByText(/artificial intelligence.*Unsure/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Artificial intelligence: Unsure/ })).toBeInTheDocument();
   });
 
   it('a requester\'s own earlier answer wins over a suggestion and never blocks Send', async () => {
@@ -162,7 +162,7 @@ describe('Review what we understood: routing suggestions are decided one at a ti
     const b = await block();
     expect(within(b).getAllByText('Changed')).toHaveLength(2);
     expect(within(b).getAllByText('Confirmed')).toHaveLength(1);
-    expect(screen.queryByText(/Confirm or change/)).toBeNull();
+    expect(screen.queryByText(/confirm or change/i)).toBeNull();
   });
 
   it('keeps Innovation and every other type as before: no block, cards under the questions', async () => {

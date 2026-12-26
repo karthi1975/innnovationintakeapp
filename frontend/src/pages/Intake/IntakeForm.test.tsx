@@ -591,7 +591,7 @@ describe("IntakeForm: the requester's routing summary for the IT request, throug
     'route.effort': 'le80',
   };
 
-  it('titles the page from the definition: "Your request" for an IT request, "Your idea" for Innovation', async () => {
+  it('names the browser tab by the part, from the definition, for an IT request; never "Your idea"', async () => {
     fake.def = IT_REQUEST_DEFINITION;
     fake.types = [
       {
@@ -606,8 +606,9 @@ describe("IntakeForm: the requester's routing summary for the IT request, throug
       },
     ];
     fake.addDraft(IT_ANSWERS, 'it1');
-    renderApp('/submissions/it1/edit');
-    await waitFor(() => expect(document.title).toContain('Your request'));
+    renderApp('/submissions/it1/edit?step=2');
+    await waitFor(() => expect(document.title).toContain('Outcome · '));
+    expect(document.title).not.toContain('Faster badge printing'); // the words a person typed stay out of the browser's history
     expect(document.title).not.toContain('Your idea');
   });
 
@@ -632,11 +633,11 @@ describe("IntakeForm: the requester's routing summary for the IT request, throug
     setUpIt(IT_ANSWERS);
     renderApp('/submissions/it1/edit?step=1');
     await screen.findByRole('textbox', { name: /name of your request/i });
-    const bar = screen.getByRole('navigation', { name: /steps/i });
-    const names = within(bar)
+    const list = screen.getByRole('navigation', { name: 'Parts of your request' });
+    const names = within(list)
       .getAllByRole('button')
-      .map((b) => (b.textContent ?? '').replace(/^\d+\s*/, '').trim());
-    expect(names.join('|')).toMatch(/Your request.*Outcome.*IT services.*Design and data.*New work, AI and effort.*Check/);
+      .map((b) => (b.textContent ?? '').replace(/, (not )?(answered|done).*$/, ''));
+    expect(names).toEqual(['Your request', 'Outcome', 'IT services', 'Design and data', 'New work, AI and effort', 'Check and send']);
   });
 
   it('asks the optional narrative last on the Outcome page as "Anything else the reviewers should know?" (UX-7)', async () => {
@@ -654,7 +655,7 @@ describe("IntakeForm: the requester's routing summary for the IT request, throug
     renderApp('/submissions/it1/edit?step=3');
     await screen.findByRole('radiogroup', { name: /existing, approved IT service/ });
     expect(screen.getAllByText('Choose Unsure if you do not know. A specialist will check.')).toHaveLength(1);
-    const first = screen.getByRole('group', { name: /^Step 3 of/ });
+    const first = screen.getByRole('group', { name: /^Part 3 of 5: IT services$/ });
     expect(first.firstElementChild).toHaveTextContent('Choose Unsure if you do not know. A specialist will check.');
     // the first page has no such note
   });
@@ -662,7 +663,7 @@ describe("IntakeForm: the requester's routing summary for the IT request, throug
   it('names no intake team on the Send button of an IT request, before or after the routing is known (UX-7)', async () => {
     setUpIt({ ...IT_ANSWERS, 'route.usesAI': undefined, 'route.effort': undefined });
     renderApp('/submissions/it1/review');
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    await screen.findByRole('heading', { level: 1, name: 'Check and send' });
     expect(screen.queryByRole('button', { name: /intake team/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Send the request' })).toBeInTheDocument();
   });
@@ -670,12 +671,12 @@ describe("IntakeForm: the requester's routing summary for the IT request, throug
   it('shows one line for the IT domains that cannot be shown yet, not one block per domain (UX-8)', async () => {
     setUpIt({ ...IT_ANSWERS, 'route.effort': undefined, 'route.newProduct': undefined });
     renderApp('/submissions/it1/review');
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
-    expect(await screen.findByText(/We cannot show \d+ IT domains? yet\. Answer the questions listed above and (they|it) will appear here\./)).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: 'Check and send' });
+    expect(await screen.findByText(/We cannot show \d+ IT domains? yet\. Answer what is missing and (they|it) will appear here\./)).toBeInTheDocument();
     expect(screen.queryByText(/Cannot decide yet for/)).toBeNull();
   });
 
-  it('shows Data under Needed, AI under To check, and the Send button counts the routed domains', async () => {
+  it('names each IT domain with the answer that brings it in, and the Send button counts them', async () => {
     fake.def = IT_REQUEST_DEFINITION;
     fake.types = [
       {
@@ -691,13 +692,12 @@ describe("IntakeForm: the requester's routing summary for the IT request, throug
     ];
     fake.addDraft(IT_ANSWERS, 'it1');
     renderApp('/submissions/it1/review');
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
-    const group = (name: RegExp) => screen.getByRole('region', { name });
-    const needed = await screen.findByRole('region', { name: /^Needed/ });
-    expect(within(needed).getByText('Data')).toBeInTheDocument();
-    expect(within(needed).queryByText('AI')).toBeNull();
-    expect(within(group(/^To check/)).getByText('AI')).toBeInTheDocument();
-    expect(within(group(/^Also needed/)).getByText('Project Management')).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: 'Check and send' });
+    const lines = within(screen.getByRole('list', { name: 'IT domains it goes to' })).getAllByRole('listitem');
+    expect(lines).toHaveLength(3);
+    expect(lines.find((l) => l.textContent?.startsWith('Data'))).toHaveTextContent(/Yes/);
+    expect(lines.find((l) => l.textContent?.startsWith('AI'))).toHaveTextContent('Artificial intelligence: Unsure');
+    expect(lines.find((l) => l.textContent?.startsWith('Project Management'))).toHaveTextContent('Because of the 2 others');
     expect(screen.getByRole('button', { name: 'Send to 3 IT domains' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send to the intake team' })).toBeNull();
   });
@@ -751,24 +751,25 @@ describe('IntakeForm: check these answers before sending (C2, S-A1)', () => {
     expect(within(block).getAllByRole('listitem')).toHaveLength(1);
     const send = screen.getByRole('button', { name: 'Answer 1 check to send' });
     expect(send).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('1 check above still needs your answer. Answer 1 check to send is unavailable until then.')).toBeInTheDocument();
+    expect(send).toHaveAccessibleDescription('First, check the answer above.');
     await userEvent.setup().click(send);
     expect(fake.calls.some((c) => c.path.endsWith('/transitions'))).toBe(false);
   });
 
-  it('Change my answer goes to the question and back; after Yes the check is gone and AI is in the routing summary', async () => {
+  it('Change my answer opens the question in place; after Yes and Done the check is gone and AI is where it goes', async () => {
     const user = userEvent.setup();
     setUp(IT);
     renderApp('/submissions/it1/review');
     const block = await checkBlock();
-    expect(screen.queryByRole('region', { name: /^Needed/ })?.textContent ?? '').not.toContain('AI');
+    const goesTo = () => screen.getByRole('region', { name: 'Where it goes' });
+    expect(within(goesTo()).queryByText('AI')).toBeNull();
     await user.click(within(block).getByRole('button', { name: `Change my answer to: ${AI_QUESTION}` }));
     await user.click(within(await screen.findByRole('radiogroup', { name: new RegExp(AI_QUESTION.slice(0, 30)) })).getByRole('radio', { name: 'Yes' }));
     await user.type(await screen.findByRole('textbox', { name: /What would the AI do/ }), 'Rank results.');
-    await user.click(screen.getByRole('button', { name: 'Back to check your answers' }));
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await screen.findByRole('heading', { level: 1, name: 'Check and send' });
     expect(screen.queryByRole('region', { name: 'Check these answers before you send' })).toBeNull();
-    expect(within(screen.getByRole('region', { name: /^Needed/ })).getByText('AI')).toBeInTheDocument();
+    expect(within(goesTo()).getByText('AI')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Send to \d+ IT domains?$/ })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -800,7 +801,7 @@ describe('IntakeForm: check these answers before sending (C2, S-A1)', () => {
   it('raises no check for a Yes or Unsure answer, and a plain description sends without any', async () => {
     setUp({ ...IT, 'route.usesAI': 'yes', 'basics.aiPurpose': 'Ranking results.' });
     renderApp('/submissions/it1/review');
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    await screen.findByRole('heading', { level: 1, name: 'Check and send' });
     expect(screen.queryByRole('region', { name: 'Check these answers before you send' })).toBeNull();
     expect(screen.getByRole('button', { name: /^Send to / })).not.toHaveAttribute('aria-disabled', 'true');
   });
@@ -809,7 +810,7 @@ describe('IntakeForm: check these answers before sending (C2, S-A1)', () => {
     const user = userEvent.setup();
     setUp({ ...IT, 'route.usesAI': 'unsure' });
     renderApp('/submissions/it1/review');
-    await screen.findByRole('heading', { name: 'Check your answers before sending' });
+    await screen.findByRole('heading', { level: 1, name: 'Check and send' });
     expect(screen.queryByRole('region', { name: 'Check these answers before you send' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Send to / }));
     await screen.findByRole('heading', { level: 1, name: 'Your request was sent' });
