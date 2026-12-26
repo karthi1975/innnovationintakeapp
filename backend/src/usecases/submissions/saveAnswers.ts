@@ -11,8 +11,7 @@ import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, loadSubmission, toAggregate } from './access.ts';
 import { assertSameAsk, assertSameAskNow } from './answersAsk.ts';
 import type { SubmissionDeps } from './deps.ts';
-import type { SuggestionStore } from '@intake/shared/ports/ai';
-import { storedChecksFor, transitionActions } from './response.ts';
+import { loadDoorScopeFor, storedChecksFor, transitionActions, type DoorAwareDeps } from './response.ts';
 import { loadSponsorFacts, resolveSponsorAnswers, sponsorDepsOf } from './sponsorFacts.ts';
 import { TITLE_QUESTION_ID, UNTITLED } from './supported.ts';
 import type { IndexQueueParts } from '../retrieval/deps.ts';
@@ -59,8 +58,9 @@ export function titleAfter(ws: Pick<WorkflowSubmission, 'title'>, answers: Recor
   return typeof answer === 'string' && answer.trim() !== '' ? answer.trim() : UNTITLED;
 }
 
-export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts & { aiSuggestions?: SuggestionStore }, actor: AuthContext, id: string, input: SaveAnswersInput): Promise<SaveAnswersResponse> {
-  const { ws, def } = await loadSubmission(deps, id);
+export async function saveAnswers(deps: DoorAwareDeps & IndexQueueParts, actor: AuthContext, id: string, input: SaveAnswersInput): Promise<SaveAnswersResponse> {
+  const loaded = await loadSubmission(deps, id);
+  const { ws, def } = loaded;
 
   const owner = ws.submitter.oid === actor.oid;
 
@@ -119,12 +119,14 @@ export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts & { aiS
   // "Mark answered" (commit) publishes what the BA already saved privately, even when no value differs (B1).
   const pendingToPublish = !owner && input.commit === true ? [...new Set([...view.questionIds, ...incoming.map(([q]) => q)])].filter((q) => ws.answerMeta?.[q]?.pendingPublish === true) : [];
   const facts = await loadSponsorFacts(sponsorDepsOf(deps), def);
+  // The steps as the request itself offers them (`buildResponse`), door requirements included.
+  const actionsOf = async (s: WorkflowSubmission) => transitionActions(def, s, actor, await loadDoorScopeFor(deps, { ...loaded, ws: s }), facts, await storedChecksFor(deps.aiSuggestions, def, s));
   // An "edited" AI decision records its mark even when the saved value did not change: the person pressed "Edit" and kept the
   // suggestion's words, and the answer must still read "edited" after a reload. (Accepting a suggestion that equals the typed
   // answer stays a no-op, as before.)
   const aiMark = input.ai?.decision === 'edited' ? input.ai : undefined;
   const toMark = aiMark === undefined ? [] : incoming.filter(([q, v]) => v !== null && !(ws.answerMeta?.[q]?.source === 'ai' && ws.answerMeta[q]?.aiDecision === aiMark.decision)).map(([q]) => q);
-  if (changed.length === 0 && pendingToPublish.length === 0 && toMark.length === 0) return { version: ws.version, updatedAt: ws.updatedAt, savedQuestionIds: [], title: ws.title, actions: transitionActions(def, ws, actor, undefined, facts, await storedChecksFor(deps.aiSuggestions, def, ws)) };
+  if (changed.length === 0 && pendingToPublish.length === 0 && toMark.length === 0) return { version: ws.version, updatedAt: ws.updatedAt, savedQuestionIds: [], title: ws.title, actions: await actionsOf(ws) };
 
   // The owner's own answers are not layered. Staff typing stays private until committed (D-41).
   let visibleAnswers = ws.visibleAnswers;
@@ -186,11 +188,13 @@ export async function saveAnswers(deps: SubmissionDeps & IndexQueueParts & { aiS
     visibility: 'staff',
     detail: { viewId: input.viewId, changedQuestionIds: changed, ...(pendingToPublish.length > 0 ? { publishedQuestionIds: pendingToPublish } : {}), commit: input.commit === true, ...(input.ai !== undefined ? { ai: { ...input.ai } } : {}) },
   };
+  // Read before the save: a read that fails afterwards would report a saved answer as not saved.
+  const actions = await actionsOf(next);
   try {
     const committed = await deps.submissionWriter.commit(toAggregate(next), ws.version, [event]);
     // Similar-request index (ADR-A7): an indexed field changed after Send. Best effort; a draft is never indexed.
     if (touchesIndexedFields(def, changed)) await queueIndexJob(deps, actor.oid, ws.id, def, ws.stage);
-    return { version: committed.version, updatedAt: now, savedQuestionIds: [...new Set([...changed, ...pendingToPublish])], title, actions: transitionActions(def, { ...next, version: committed.version }, actor, undefined, facts, await storedChecksFor(deps.aiSuggestions, def, next)) };
+    return { version: committed.version, updatedAt: now, savedQuestionIds: [...new Set([...changed, ...pendingToPublish])], title, actions };
   } catch (error) {
     if (error instanceof ConflictError) throw await staleError(deps, id, input);
     throw error;
