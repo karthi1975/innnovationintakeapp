@@ -97,7 +97,8 @@ export function applyTransition(
   if (!d.allowed) return { ok: false, ...d };
   const { transition: t, toStage } = d;
   let next: WorkflowSubmission = {
-    ...sub,
+    // What the requester saw was the end the request had then; a step leads away from it, or to a new one they have not seen.
+    ...omit(sub, 'decisionSeenAt'),
     stage: toStage,
     previousStage: sub.stage,
     stageEnteredAt: ctx.now,
