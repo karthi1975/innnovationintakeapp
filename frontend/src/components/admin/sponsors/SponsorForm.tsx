@@ -11,12 +11,13 @@
 import { Field, Input, Spinner, makeStyles } from '@fluentui/react-components';
 import type { AdminSponsorDto, CreateSponsorRequest, SponsorHistoryItemDto } from '@intake/shared/api/sponsors';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useCreateSponsor, useSponsorHistory, useUpdateSponsor } from '../../../hooks/queries/useSponsors.ts';
+import { useQueryClient } from '@tanstack/react-query';
+import { ADMIN_SPONSORS_QUERY_KEY, useCreateSponsor, useSponsorHistory, useUpdateSponsor } from '../../../hooks/queries/useSponsors.ts';
 import { toApiFailure } from '../../../services/submissionService.ts';
 import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppButton, AppDisclosure, AppMessageBar, AppRadioGroup } from '../../common/index.ts';
-import { AppPanel } from '../../reviewer/index.ts';
+import { AppPanel, isAnswerLost, LostNotice, useReadAgain } from '../../reviewer/index.ts';
 import { dayWords } from '../../common/dates.ts';
 
 const MAX_TEXT = 120;
@@ -24,6 +25,9 @@ const MAX_EMAIL = 254;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const ACTIVE_LABEL = 'Active: submitters can choose this sponsor';
+/** What is said when a sponsor was made inactive: here, and on the sponsors page's quick button. */
+export const inactiveNote = (name: string): string => `${name} is now inactive. Drafts that name them cannot be sent until another sponsor is chosen.`;
+
 export const INACTIVE_LABEL = 'Inactive: stays on requests that already name this sponsor, but cannot be chosen';
 
 /** "March 2, 2026". The one date shape of this screen. */
@@ -117,6 +121,9 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
   const update = useUpdateSponsor();
   const formRef = useRef<HTMLFormElement>(null);
   const savingId = useId();
+  const qc = useQueryClient();
+  const again = useReadAgain();
+  const [lost, setLost] = useState(false);
   const [values, setValues] = useState<Record<FieldKey, string>>({
     name: sponsor?.name ?? '',
     email: sponsor?.email ?? '',
@@ -168,6 +175,7 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
     if (saving) return;
     const found = validate(values);
     setFailure(null);
+    setLost(false);
     if (Object.keys(found).length > 0) {
       refuse(found);
       return;
@@ -181,6 +189,11 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
       active,
     };
     const onError = (error: unknown): void => {
+      // The answer was lost: it is not known whether the sponsor was saved, so it is not said that it was not.
+      if (isAnswerLost(error)) {
+        setLost(true);
+        return;
+      }
       const f = toApiFailure(error);
       const code: string | undefined = f.code;
       if (code === 'DUPLICATE_EMAIL') {
@@ -204,13 +217,11 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
     // `mutateAsync`, not `mutate`'s callbacks: the refreshed list gives this form a new key, and a remounted form
     // would never hear the callbacks of the save that caused it.
     if (sponsor) {
-      update
-        .mutateAsync({ sponsorId: sponsor.id, body: { ...body, expectedVersion: sponsor.version } })
-        .then((saved) => {
-          if (sponsor.active && !saved.active) onDone(`${saved.name} is now inactive. Drafts that name them cannot be sent until another sponsor is chosen.`);
-          else if (!sponsor.active && saved.active) onDone(`${saved.name} is active again.`);
-          else onDone(`${saved.name} saved.`);
-        }, onError);
+      update.mutateAsync({ sponsorId: sponsor.id, body: { ...body, expectedVersion: sponsor.version } }).then((saved) => {
+        if (sponsor.active && !saved.active) onDone(inactiveNote(saved.name));
+        else if (!sponsor.active && saved.active) onDone(`${saved.name} is active again.`);
+        else onDone(`${saved.name} saved.`);
+      }, onError);
     } else {
       create.mutateAsync(body).then((saved) => onDone(`${saved.name} added.`), onError);
     }
@@ -224,7 +235,10 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
     errors[k]
       ? ({ validationState: 'error', validationMessage: errors[k] } as const)
       : underKeys.includes(k)
-        ? ({ validationState: 'warning', validationMessage: `Someone else changed this to “${nowSaved[k]}” while you were typing. Your words are kept. Save sponsor replaces it with yours.` } as const)
+        ? ({
+            validationState: 'warning',
+            validationMessage: `Someone else changed this to “${nowSaved[k]}” while you were typing. Your words are kept. Save sponsor replaces it with yours.`,
+          } as const)
         : ({ validationState: 'none' } as const);
 
   return (
@@ -264,6 +278,22 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
             Someone else set this sponsor to {sponsor?.active ? 'active' : 'inactive'} while you were choosing. Your choice is kept. Save sponsor replaces theirs with yours.
           </p>
         ) : null}
+        {lost ? (
+          <LostNotice
+            state={again.state}
+            onReload={() =>
+              void again.run().then((ok) => {
+                if (!ok) return;
+                setLost(false);
+                // A new sponsor that is in the list now was added: say so and close, rather than offer a second add that would be refused.
+                const made = sponsor
+                  ? undefined
+                  : qc.getQueryData<{ items: AdminSponsorDto[] }>(ADMIN_SPONSORS_QUERY_KEY)?.items.find((s) => s.email.toLowerCase() === values.email.trim().toLowerCase());
+                if (made) onDone(`${made.name} added.`);
+              })
+            }
+          />
+        ) : null}
         {failure ? (
           <div role="alert">
             <AppMessageBar intent="error" title="The sponsor was not saved.">
@@ -272,7 +302,7 @@ export function SponsorForm({ sponsor, others, onDone, onCancel, onConflict }: S
           </div>
         ) : null}
         <div className={styles.actions}>
-          <AppButton type="submit" variant="primary" disabledFocusable={saving} aria-describedby={saving ? savingId : undefined}>
+          <AppButton type="submit" variant="primary" disabledFocusable={saving || lost} aria-describedby={saving ? savingId : undefined}>
             Save sponsor
           </AppButton>
           <AppButton variant="ghost" onClick={onCancel}>

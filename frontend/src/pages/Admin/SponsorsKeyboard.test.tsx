@@ -42,7 +42,7 @@ describe('Keyboard only: the administrator keeps the approved list', () => {
   it('adds a sponsor, meets and fixes a duplicate email, edits and makes one inactive, sets the contact', async () => {
     const user = userEvent.setup();
     renderApp('/admin/sponsors');
-    await screen.findByRole('table', { name: 'Approved sponsors' });
+    await screen.findByRole('list', { name: 'Approved sponsors' });
 
     await press(user, role('button', 'Add a sponsor'));
     const add = await screen.findByRole('region', { name: 'Add a sponsor' });

@@ -8,19 +8,21 @@
  * Constraints (no delete), Tolerance (deactivating is reversible, so no confirmation, and the message says the
  * effect), Consistency (the same table and form pattern as Request types).
  */
-import { Field, Input, Spinner, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Field, Input, Spinner, Text, makeStyles } from '@fluentui/react-components';
 import type { AdminSponsorDto } from '@intake/shared/api/sponsors';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { AppBadge, AppButton, AppMessageBar, AppRadioGroup } from '../../components/common/index.ts';
-import { border, pad, radius } from '../../components/common/styles.ts';
+import { useEffect, useMemo, useState } from 'react';
+import { AppButton, AppDoneNote, AppMessageBar, AppRadioGroup } from '../../components/common/index.ts';
 import { IntakeContactPanel } from '../../components/admin/sponsors/IntakeContactPanel.tsx';
-import { SponsorForm, formatDay } from '../../components/admin/sponsors/SponsorForm.tsx';
+import { SponsorForm } from '../../components/admin/sponsors/SponsorForm.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
-import { ADMIN_SPONSORS_QUERY_KEY, useAdminSponsors } from '../../hooks/queries/useSponsors.ts';
+import { PanelProblem, PageDoubtBanner } from '../../components/reviewer/LostNotice.tsx';
+import { ReadAgainProvider } from '../../components/reviewer/ReadAgainProvider.tsx';
+import { ADMIN_SPONSORS_QUERY_KEY, SPONSORS_QUERY_KEY, useAdminSponsors } from '../../hooks/queries/useSponsors.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
-import { brand } from '../../theme/colors.ts';
-import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
+import { density, textStyle } from '../../theme/density.ts';
+import { SponsorRow } from './SponsorRow.tsx';
+import { useSponsorSwitch } from './useSponsorSwitch.ts';
 
 const useStyles = makeStyles({
   page: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
@@ -28,13 +30,7 @@ const useStyles = makeStyles({
   title: { ...textStyle.pageTitle },
   intro: { ...textStyle.body, margin: 0, maxWidth: density.width.measure },
   find: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: density.gap.section, rowGap: density.gap.field },
-  scroller: { overflowX: 'auto', ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), backgroundColor: brand.white },
-  table: { width: '100%', borderCollapse: 'collapse', ...textStyle.body },
-  caption: { ...visuallyHidden },
-  th: { textAlign: 'left', ...textStyle.small, fontWeight: tokens.fontWeightSemibold, color: brand.slateGray, ...pad(density.pad.rowV, density.pad.rowH), borderBottomWidth: tokens.strokeWidthThin, borderBottomStyle: 'solid', borderBottomColor: brand.saltFlat, whiteSpace: 'nowrap' },
-  td: { ...pad(density.gap.tight, density.pad.rowH), minHeight: density.size.row, boxSizing: 'border-box', borderBottomWidth: tokens.strokeWidthThin, borderBottomStyle: 'solid', borderBottomColor: brand.saltFlat, verticalAlign: 'middle' },
-  strong: { fontWeight: tokens.fontWeightSemibold },
-  badges: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.tight, rowGap: density.gap.tight },
+  list: { listStyleType: 'none', margin: 0, padding: 0 },
   message: { ...textStyle.body, margin: 0 },
 });
 
@@ -54,6 +50,15 @@ function matches(s: AdminSponsorDto, text: string): boolean {
 }
 
 export function Sponsors() {
+  const keys = useMemo(() => [ADMIN_SPONSORS_QUERY_KEY, SPONSORS_QUERY_KEY], []);
+  return (
+    <ReadAgainProvider keys={keys}>
+      <SponsorsPage />
+    </ReadAgainProvider>
+  );
+}
+
+function SponsorsPage() {
   const styles = useStyles();
   usePageTitle('Approved sponsors');
   const qc = useQueryClient();
@@ -65,7 +70,17 @@ export function Sponsors() {
   const [conflict, setConflict] = useState(false);
   const items = list.data?.items ?? [];
   const shown = items.filter((s) => (show === 'all' || (show === 'active') === s.active) && matches(s, text));
+  const swap = useSponsorSwitch((active) => show === 'all' || (show === 'active') === active);
   const being = editing?.kind === 'edit' ? items.find((s) => s.id === editing.id) : undefined;
+
+  // After "Undo" the line is drawn again: its button takes focus (the Undo button it was pressed from is gone).
+  useEffect(() => {
+    swap.focusWhenDrawn((id) => {
+      const button = document.querySelector<HTMLElement>(`[data-sponsor-switch="${CSS.escape(id)}"]`);
+      button?.focus();
+      return button !== null;
+    });
+  });
 
   const empty = (): string => {
     if (text.trim() !== '') return `No sponsors match “${text.trim()}”.`;
@@ -96,6 +111,11 @@ export function Sponsors() {
       <div role="status" aria-live="polite" className={styles.message}>
         {done}
       </div>
+      {swap.note ? (
+        <AppDoneNote key={swap.note.id} text={swap.note.text} focus={swap.note.focus} {...(swap.note.undo ? { undo: { label: 'Undo', onUndo: swap.note.undo } } : {})} />
+      ) : null}
+      {swap.problem ? <PanelProblem problem={swap.problem.text} notDone={swap.problem.notDone} onClear={swap.clearProblem} /> : null}
+      <PageDoubtBanner />
       {conflict ? (
         <div role="alert">
           <AppMessageBar intent="warning" title="Someone else changed this sponsor since you opened it.">
@@ -114,6 +134,7 @@ export function Sponsors() {
           onDone={(m) => {
             setEditing(null);
             setDone(m);
+            swap.clearNote();
           }}
         />
       ) : null}
@@ -134,6 +155,7 @@ export function Sponsors() {
             setEditing(null);
             setConflict(false);
             setDone(m);
+            swap.clearNote();
           }}
         />
       ) : null}
@@ -150,7 +172,7 @@ export function Sponsors() {
         </div>
       ) : null}
 
-      {list.isSuccess && items.length === 0 ? <p className={styles.message}>No sponsors yet. Submitters cannot send a request until at least one sponsor is added.</p> : null}
+      {list.isSuccess && items.length === 0 ? <p className={styles.message}>No sponsors yet. Nobody can send a request until one is added.</p> : null}
 
       {list.isSuccess && items.length > 0 ? (
         <>
@@ -163,59 +185,24 @@ export function Sponsors() {
           {shown.length === 0 ? (
             <p className={styles.message}>{empty()}</p>
           ) : (
-            <div className={styles.scroller}>
-              <table className={styles.table}>
-                <caption className={styles.caption}>Approved sponsors</caption>
-                <thead>
-                  <tr>
-                    {['Name', 'Title', 'Department', 'Work email', 'Status', 'Last changed'].map((h) => (
-                      <th key={h} scope="col" className={styles.th}>
-                        {h}
-                      </th>
-                    ))}
-                    <th scope="col" className={styles.th}>
-                      <span className={styles.caption}>Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((s) => (
-                    <tr key={s.id}>
-                      <td className={styles.td}>
-                        <span className={styles.strong}>{s.name}</span>
-                      </td>
-                      <td className={styles.td}>{s.title}</td>
-                      <td className={styles.td}>{s.department}</td>
-                      <td className={styles.td}>{s.email}</td>
-                      <td className={styles.td}>
-                        <span className={styles.badges}>
-                          <AppBadge variant={s.active ? 'success' : 'neutral'}>{s.active ? 'Active' : 'Inactive'}</AppBadge>
-                          {s.sample ? (
-                            <AppBadge variant="info" title="Made-up sample data for local testing.">
-                              Sample
-                            </AppBadge>
-                          ) : null}
-                        </span>
-                      </td>
-                      <td className={styles.td}>{`${formatDay(s.updatedAt)} by ${s.updatedByName}`}</td>
-                      <td className={styles.td}>
-                        <AppButton
-                          variant="secondary"
-                          aria-label={`Edit ${s.name}`}
-                          onClick={() => {
-                            setEditing({ kind: 'edit', id: s.id });
-                            setDone('');
-                            setConflict(false);
-                          }}
-                        >
-                          Edit
-                        </AppButton>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className={styles.list} aria-label="Approved sponsors">
+              {shown.map((s) => (
+                <SponsorRow
+                  key={s.id}
+                  sponsor={s}
+                  busy={swap.busy === s.id}
+                  onSwitch={() => {
+                    setDone('');
+                    void swap.flip(s);
+                  }}
+                  onEdit={() => {
+                    setEditing({ kind: 'edit', id: s.id });
+                    setDone('');
+                    setConflict(false);
+                  }}
+                />
+              ))}
+            </ul>
           )}
         </>
       ) : null}

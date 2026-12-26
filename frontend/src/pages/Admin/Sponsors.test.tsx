@@ -21,7 +21,7 @@ afterEach(() => {
 
 const open = async () => {
   const app = renderApp('/admin/sponsors');
-  await screen.findByRole('table', { name: 'Approved sponsors' });
+  await screen.findByRole('list', { name: 'Approved sponsors' });
   return app;
 };
 const form = (name: string) => screen.getByRole('region', { name });
@@ -53,32 +53,34 @@ describe('Sponsors: the list', () => {
   it('shows the title, the intro and one primary action', async () => {
     await open();
     expect(screen.getByRole('heading', { level: 1, name: 'Approved sponsors' })).toBeInTheDocument();
-    expect(screen.getByText('Submitters choose their sponsor from this list. Only active sponsors can be chosen. Inactive sponsors stay on requests that already name them.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Submitters choose their sponsor from this list. Only active sponsors can be chosen. Inactive sponsors stay on requests that already name them.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add a sponsor' })).toHaveAttribute('data-variant', 'primary');
     expect(document.title).toContain('Approved sponsors');
   });
 
-  it('has the columns, a row per sponsor, status in words, the sample badge and who changed it', async () => {
+  it('has a line per sponsor with status in words, the sample badge and who changed it', async () => {
     await open();
-    const table = screen.getByRole('table', { name: 'Approved sponsors' });
-    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Name', 'Title', 'Department', 'Work email', 'Status', 'Last changed', 'Actions']);
-    const row = within(table).getByRole('row', { name: /Quinn Example/ });
+    const list = screen.getByRole('list', { name: 'Approved sponsors' });
+    const line = (name: string) => within(list).getByText(name, { selector: 'p, p *' }).closest('li') as HTMLElement;
+    const row = line('Quinn Example');
     expect(within(row).getByText('Director')).toBeInTheDocument();
     expect(within(row).getByText('Imaging')).toBeInTheDocument();
     expect(within(row).getByText('sp1@example.org')).toBeInTheDocument();
     expect(within(row).getByText('Active')).toBeInTheDocument();
     expect(within(row).getByText(/March 2, 2026 by Ada Park/)).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: 'Edit Quinn Example' })).toBeInTheDocument();
-    expect(within(within(table).getByRole('row', { name: /Robin Sample/ })).getByText('Inactive')).toBeInTheDocument();
-    expect(within(within(table).getByRole('row', { name: /Sam Demo/ })).getByTitle('Made-up sample data for local testing.')).toHaveTextContent('Sample');
+    expect(within(line('Robin Sample')).getByText('Inactive')).toBeInTheDocument();
+    expect(within(line('Sam Demo')).getByTitle('Made-up sample data for local testing.')).toHaveTextContent('Sample');
     expect(within(row).queryByText('Sample')).toBeNull();
   });
 
   it('says what to do when there are no sponsors at all', async () => {
     fake.sponsors = [];
     renderApp('/admin/sponsors');
-    expect(await screen.findByText('No sponsors yet. Submitters cannot send a request until at least one sponsor is added.')).toBeInTheDocument();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(await screen.findByText('No sponsors yet. Nobody can send a request until one is added.')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Approved sponsors' })).toBeNull();
   });
 
   it('lays the find box (label above it) and the Show choice (beside it) in one wrapping row', async () => {
@@ -97,7 +99,7 @@ describe('Sponsors: the list', () => {
     const user = userEvent.setup();
     await open();
     await user.type(screen.getByRole('textbox', { name: 'Find a sponsor' }), 'pharmacy');
-    const table = screen.getByRole('table', { name: 'Approved sponsors' });
+    const table = screen.getByRole('list', { name: 'Approved sponsors' });
     expect(within(table).queryByText('Quinn Example')).toBeNull();
     expect(within(table).getByText('Robin Sample')).toBeInTheDocument();
     await user.clear(screen.getByRole('textbox', { name: 'Find a sponsor' }));
@@ -134,7 +136,7 @@ describe('Sponsors: the list', () => {
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText('We could not load the sponsors.')).toBeInTheDocument();
     await user.click(within(alert).getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('table', { name: 'Approved sponsors' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Approved sponsors' })).toBeInTheDocument();
   });
 });
 
@@ -184,7 +186,9 @@ describe('Sponsors: add', () => {
     await user.click(within(f).getByRole('button', { name: 'Save sponsor' }));
     await waitFor(() => expect(status()).toHaveTextContent('Jules Placeholder added.'));
     expect(status()).toHaveAttribute('aria-live', 'polite');
-    expect(fake.writes()).toEqual([{ method: 'POST', path: '/admin/sponsors', body: { name: 'Jules Placeholder', email: 'jules@example.org', department: 'Cardiology', title: 'Chief', active: true } }]);
+    expect(fake.writes()).toEqual([
+      { method: 'POST', path: '/admin/sponsors', body: { name: 'Jules Placeholder', email: 'jules@example.org', department: 'Cardiology', title: 'Chief', active: true } },
+    ]);
     expect(screen.queryByRole('region', { name: 'Add a sponsor' })).toBeNull();
     expect(await screen.findByRole('button', { name: 'Edit Jules Placeholder' })).toBeInTheDocument();
   });
@@ -203,7 +207,7 @@ describe('Sponsors: add', () => {
     expect(fake.sponsors).toHaveLength(3);
   });
 
-  it('shows a server failure plainly and keeps the form', async () => {
+  it('a server fault says it could not tell (it may have been saved) and keeps the form', async () => {
     const user = userEvent.setup();
     await open();
     await user.click(screen.getByRole('button', { name: 'Add a sponsor' }));
@@ -212,8 +216,8 @@ describe('Sponsors: add', () => {
     fake.failWrite = true;
     await user.click(within(f).getByRole('button', { name: 'Save sponsor' }));
     const alert = await within(f).findByRole('alert');
-    expect(alert).toHaveTextContent('The sponsor was not saved.');
-    expect(alert).toHaveTextContent('The sponsor could not be saved.');
+    expect(alert).toHaveTextContent('We could not tell whether it was done.');
+    expect(screen.queryByText('The sponsor was not saved.')).toBeNull();
     expect(within(f).getByRole('textbox', { name: 'Name' })).toHaveValue('Jules Placeholder');
   });
 });
@@ -331,7 +335,11 @@ describe('Sponsors: who submitters contact', () => {
     await user.type(within(panel()).getByRole('textbox', { name: 'Email' }), 'intake@example.org');
     await user.click(within(panel()).getByRole('button', { name: 'Save contact' }));
     await waitFor(() => expect(within(panel()).getByRole('status')).toHaveTextContent('Contact saved.'));
-    expect(fake.writes()[0]).toEqual({ method: 'PUT', path: '/admin/settings/intake-contact', body: { contact: { name: 'Intake team', email: 'intake@example.org' }, expectedVersion: 0 } });
+    expect(fake.writes()[0]).toEqual({
+      method: 'PUT',
+      path: '/admin/settings/intake-contact',
+      body: { contact: { name: 'Intake team', email: 'intake@example.org' }, expectedVersion: 0 },
+    });
     expect(within(panel()).queryByText(/^Not set\./)).toBeNull();
     expect(within(panel()).getByRole('textbox', { name: 'Name or team' })).toHaveValue('Intake team');
     await user.click(within(panel()).getByRole('button', { name: 'Remove contact' }));

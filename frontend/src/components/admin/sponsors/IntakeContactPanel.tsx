@@ -12,7 +12,7 @@ import { toApiFailure } from '../../../services/submissionService.ts';
 import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppButton, AppMessageBar } from '../../common/index.ts';
-import { AppPanel } from '../../reviewer/index.ts';
+import { AppPanel, isAnswerLost, LostNotice, useReadAgain } from '../../reviewer/index.ts';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NAME_ERROR = 'Enter a name or team.';
@@ -37,6 +37,8 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
   const qc = useQueryClient();
   const put = usePutIntakeContact();
   const reasonId = useId();
+  const again = useReadAgain();
+  const [lost, setLost] = useState(false);
   const [name, setName] = useState(contact?.name ?? '');
   const [email, setEmail] = useState(contact?.email ?? '');
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
@@ -71,6 +73,7 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
 
   const send = (next: Contact | null, said: string): void => {
     setFailure(null);
+    setLost(false);
     setSent({ contact: next });
     put.mutate(
       { contact: next, expectedVersion: version },
@@ -80,13 +83,21 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
           setDone(said);
         },
         onError: (error) => {
-          const f = toApiFailure(error);
           setSent(null);
           setDone('');
+          if (isAnswerLost(error)) {
+            setLost(true);
+            return;
+          }
+          const f = toApiFailure(error);
           if (f.code === 'CONFLICT') {
             void qc.invalidateQueries({ queryKey: ADMIN_SPONSORS_QUERY_KEY });
             setKept(true);
-            setFailure({ intent: 'warning', title: 'Someone else changed this contact since you opened it.', text: 'Their version is shown above your words, and your words are kept. Save contact replaces theirs with yours.' });
+            setFailure({
+              intent: 'warning',
+              title: 'Someone else changed this contact since you opened it.',
+              text: 'Their version is shown above your words, and your words are kept. Save contact replaces theirs with yours.',
+            });
             return;
           }
           const fields = f.error?.fieldErrors ?? {};
@@ -139,6 +150,7 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
         <Field label="Email" required {...v('email')}>
           <Input type="email" value={email} onChange={(_, d) => setEmail(d.value)} autoComplete="off" />
         </Field>
+        {lost ? <LostNotice state={again.state} onReload={() => void again.run().then((ok) => ok && setLost(false))} /> : null}
         {failure ? (
           <div role="alert">
             <AppMessageBar intent={failure.intent} title={failure.title}>
@@ -147,7 +159,7 @@ export function IntakeContactPanel({ contact, version }: IntakeContactPanelProps
           </div>
         ) : null}
         <div className={styles.actions}>
-          <AppButton type="submit" variant="primary" disabledFocusable={put.isPending}>
+          <AppButton type="submit" variant="secondary" disabledFocusable={put.isPending || lost}>
             Save contact
           </AppButton>
           <AppButton

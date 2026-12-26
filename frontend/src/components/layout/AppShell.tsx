@@ -82,7 +82,8 @@ const useStyles = makeStyles({
     letterSpacing: '0.08em',
     whiteSpace: 'nowrap',
   },
-  nav: { display: 'flex', columnGap: density.gap.tight, flexGrow: 1 },
+  // The links wrap onto a second line rather than push the page sideways (an administrator has four at 320 px).
+  nav: { display: 'flex', flexWrap: 'wrap', minWidth: 0, columnGap: density.gap.tight, flexGrow: 1 },
   navLink: {
     display: 'inline-flex',
     alignItems: 'center',

@@ -24,7 +24,7 @@ const emailBox = () => within(panel()).getByRole('textbox', { name: 'Email' });
 
 async function open() {
   const app = renderApp('/admin/sponsors');
-  await screen.findByRole('table', { name: 'Approved sponsors' });
+  await screen.findByRole('list', { name: 'Approved sponsors' });
   return app;
 }
 

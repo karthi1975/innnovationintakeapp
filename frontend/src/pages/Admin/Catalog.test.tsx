@@ -14,7 +14,7 @@ describe('Admin only', () => {
     renderApp('/admin');
     expect(await screen.findByText('This page is not available to you.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Request types' })).toBeNull();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Request types' })).toBeNull();
   });
 
   it('a reviewer cannot open the editor or the history either', async () => {
@@ -32,19 +32,19 @@ describe('Admin only', () => {
 });
 
 describe('Catalog', () => {
-  it('lists code, name, published version and draft state, and passes axe', async () => {
+  it('lists name, code, published version and draft state as one line each, and passes axe', async () => {
     fake().openDraft('innovation', 'Bea Lin');
     fake().otherAdminEdit({ op: 'update', collection: 'question', id: 'q.name', set: { help: 'x' } }, 'Bea Lin');
     const { container } = renderApp('/admin');
-    const table = await screen.findByRole('table', { name: 'Request types' });
-    const rows = within(table).getAllByRole('row').slice(1);
+    const list = await screen.findByRole('list', { name: 'Request types' });
+    const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText('INN')).toBeInTheDocument();
-    expect(within(rows[0]!).getByText('Locked: requests have been sent')).toBeInTheDocument();
-    expect(within(rows[0]!).getByText('Version 1')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText('Code locked: requests have been sent.')).toBeInTheDocument();
+    expect(await within(rows[0]!).findByText('Version 1 is published. A draft has 1 change.')).toBeInTheDocument();
     expect(await within(rows[0]!).findByText('Last changed by Bea Lin')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('Not published yet')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('Can change until the first request is sent')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Not ready yet.')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('The code can change until the first request is sent.')).toBeInTheDocument();
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 
@@ -54,7 +54,7 @@ describe('Catalog', () => {
     renderApp('/admin');
     expect(await screen.findByText('We could not load the request types.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByRole('table', { name: 'Request types' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Request types' })).toBeInTheDocument();
   });
 });
 
@@ -62,7 +62,7 @@ describe('New request type', () => {
   const open = async () => {
     const user = userEvent.setup();
     renderApp('/admin');
-    await screen.findByRole('table', { name: 'Request types' });
+    await screen.findByRole('list', { name: 'Request types' });
     await user.click(screen.getByRole('button', { name: 'New request type' }));
     return user;
   };
@@ -98,7 +98,13 @@ describe('New request type', () => {
 
 describe('Version history', () => {
   const many = (n: number): PublishedVersion[] =>
-    Array.from({ length: n }, (_, i) => ({ version: i + 1, publishedBy: 'Ada Park', publishedAt: '2026-01-05T09:00:00.000Z', notes: i === 0 ? 'First version' : '', definition: { ...fake().versions.get('innovation')![0]!.definition, version: i + 1 } }));
+    Array.from({ length: n }, (_, i) => ({
+      version: i + 1,
+      publishedBy: 'Ada Park',
+      publishedAt: '2026-01-05T09:00:00.000Z',
+      notes: i === 0 ? 'First version' : '',
+      definition: { ...fake().versions.get('innovation')![0]!.definition, version: i + 1 },
+    }));
 
   it('pages ten at a time, newest first, with who, when, notes and counts; passes axe', async () => {
     const user = userEvent.setup();
