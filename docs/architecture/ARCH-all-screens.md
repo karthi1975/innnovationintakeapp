@@ -477,6 +477,8 @@ Rules for every task: write the test first and see it fail. Edit only the owned 
 | **S35** | c | Sign-in and plain pages | `platform/mock/hosted/SignInPage.tsx`, `platform/mock/hosted/hosted.test.tsx`, `components/reviewer/NotAvailable.tsx`, `router/NotFound.tsx`, `router/plainPages.test.tsx` | Same behaviour and same words for a wrong name or password. One way back on each plain page. **Tests:** `hosted.test.tsx` only where it looks at layout |
 | **S36** | d | Browser check | `frontend/e2e/admin.spec.ts`, `frontend/e2e/baseline.json` | A rule is changed, tried and published with the keyboard. No axe failure at 1440. One column works at 390 |
 
+**Changed by D-103 (2026-12-26).** The editor page of S33 is now a three-pane workspace: `pages/Admin/EditorWorkspace.tsx`, `pages/Admin/useEditorPlace.ts`, `components/common/ScrollPane.tsx`, `components/admin/useOutline.ts`. A page asks `AppShell` to fill the window; no other page does. Publish and the versions open in the middle pane with the form kept behind them. Words that cannot be saved yet live in `components/admin/keptWords.ts` (page memory only). Its browser checks are `frontend/e2e/editor.{look,flow,words}.spec.ts`.
+
 ### Wave 7: command bar
 
 | id | step | goal | owns files | acceptance criterion |
