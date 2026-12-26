@@ -1,5 +1,6 @@
 import type { Definition, Question, QuestionId } from '../definitions/types.ts';
 import { FIXED_ROLES } from '../definitions/registries.ts';
+import { evaluationOrder } from '../engine/answers/effective.ts';
 import { LINT_RULES, type LintRuleId } from './rules.ts';
 import type { LintEntity, LintIssue, LintOptions } from './types.ts';
 
@@ -10,7 +11,9 @@ export interface LintContext {
   report(rule: LintRuleId, message: string, path: string, entity?: LintEntity): void;
   /** First occurrence wins when ids are duplicated. */
   questions: Map<QuestionId, Question>;
-  /** Global order: section order, then position in the list. */
+  /** The order the engine works the answers out in: what a condition may read is judged by this. */
+  engineOrder: Map<QuestionId, number>;
+  /** Reading order: section order, then position in the list. */
   questionOrder: Map<QuestionId, number>;
   sectionIds: Set<string>;
   viewIds: Set<string>;
@@ -38,6 +41,10 @@ export function createContext(def: Definition, opts: LintOptions): LintContext {
   ranked.forEach(({ q }, i) => {
     if (!questionOrder.has(q.id)) questionOrder.set(q.id, i);
   });
+  const engineOrder = new Map<QuestionId, number>();
+  evaluationOrder(def).forEach((q, i) => {
+    if (!engineOrder.has(q.id)) engineOrder.set(q.id, i);
+  });
 
   const domainIds = new Set(def.domains.map((d) => d.id));
   const ctx: LintContext = {
@@ -50,6 +57,7 @@ export function createContext(def: Definition, opts: LintOptions): LintContext {
       issues.push(issue);
     },
     questions,
+    engineOrder,
     questionOrder,
     sectionIds: new Set(def.sections.map((s) => s.id)),
     viewIds: new Set(def.views.map((v) => v.id)),

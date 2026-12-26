@@ -12,6 +12,9 @@ export interface EffectiveOptions {
 
 const hasOwn = (o: object, k: string): boolean => Object.hasOwn(o, k);
 
+/** The order questions are worked out in: the order of the list. Sections and views play no part. The linter reads it from here too. */
+export const evaluationOrder = (def: Pick<Definition, 'questions'>): readonly Question[] => def.questions;
+
 /**
  * Visibility of every question, evaluated in definition question order. A condition sees only the
  * effective answers of earlier questions, so a hidden question's answer cannot keep another visible.
@@ -24,7 +27,7 @@ export function resolveVisibility(
 ): { visible: Set<string>; answers: Record<string, AnswerValue> } {
   const visible = new Set<string>();
   const effective: Record<string, AnswerValue> = {};
-  for (const q of def.questions) {
+  for (const q of evaluationOrder(def)) {
     const shown = q.visibleWhen === undefined || evaluate(q.visibleWhen, { answers: effective, facts: opts.facts ?? {} }) === true;
     if (!shown) continue;
     visible.add(q.id);

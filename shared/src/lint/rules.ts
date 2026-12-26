@@ -25,6 +25,7 @@ export const LINT_RULES = {
   'condition-type-mismatch': { severity: 'error', summary: 'A condition operator is used on a question type it cannot compare.' },
   'condition-too-deep': { severity: 'error', summary: 'A condition is nested deeper than the allowed limit.' },
   'condition-forward-reference': { severity: 'error', summary: 'A condition (or carry-forward) reads the question itself or a later question.' },
+  'required-reads-later': { severity: 'warning', summary: 'Whether a question is required depends on a later question.' },
   'fact-in-question-condition': { severity: 'error', summary: 'A question condition reads a derived fact, which only routing and workflow may do.' },
   'required-never-visible': { severity: 'error', summary: 'A required question can never be shown to the person.' },
   'carry-forward-incompatible': { severity: 'error', summary: 'Carry-forward copies from a question whose type does not fit.' },

@@ -13,7 +13,7 @@ import type { LintEntity } from './types.ts';
 
 /** Where a condition lives decides what it may read. */
 export type ConditionScope =
-  | { kind: 'question'; ownerId: string }
+  | { kind: 'question'; ownerId: string; decides?: 'required' }
   | { kind: 'routing'; pass: 1 | 2 }
   | { kind: 'workflow' };
 
@@ -76,14 +76,16 @@ function checkAnswerRef(ctx: LintContext, id: string, op: ComparisonOperator, op
   }
   const label = ctx.describeQuestion(id);
   if (scope.kind === 'question') {
-    const own = ctx.questionOrder.get(scope.ownerId) ?? Infinity;
-    const theirs = ctx.questionOrder.get(id) ?? Infinity;
-    if (id === scope.ownerId || theirs >= own) {
+    const own = ctx.engineOrder.get(scope.ownerId) ?? Infinity;
+    const theirs = ctx.engineOrder.get(id) ?? Infinity;
+    if (id === scope.ownerId) ctx.report('condition-forward-reference', `${label} cannot depend on its own answer.`, path, entity);
+    else if (theirs >= own && scope.decides === 'required') {
+      // "Required" is worked out when every answer is known, so this rule works; the person only learns late that the question is required.
+      ctx.report('required-reads-later', `Whether this question is required depends on ${label}, which comes later in the list of questions. It works, but people learn it only after they answer the later one.`, path, entity);
+    } else if (theirs >= own) {
       ctx.report(
         'condition-forward-reference',
-        id === scope.ownerId
-          ? `${label} cannot depend on its own answer.`
-          : `This condition reads ${label}, which comes later than the question it controls. A condition may only read earlier questions.`,
+        `This condition reads ${label}, which comes later in the list of questions than the question it controls, so its answer is not known yet when this is worked out. Move that question up in the list, or read an earlier one.`,
         path,
         entity,
       );

@@ -61,9 +61,9 @@ function conditionsOf(collection: EditCollection, item: unknown): Scoped[] {
   if (collection === 'question') {
     const q = item as Question;
     const out: Scoped[] = [];
-    const scope: ConditionScope = { kind: 'question', ownerId: q.id };
+    const scope = { kind: 'question', ownerId: q.id } as const;
     if (q.visibleWhen !== undefined) out.push({ condition: q.visibleWhen, scope, path: 'visibleWhen' });
-    if (typeof q.required === 'object' && q.required !== null) out.push({ condition: q.required, scope, path: 'required' });
+    if (typeof q.required === 'object' && q.required !== null) out.push({ condition: q.required, scope: { ...scope, decides: 'required' }, path: 'required' });
     return out;
   }
   if (collection === 'routingRule') {
@@ -109,8 +109,9 @@ export function checkEdited(edit: DefinitionEdit, after: Definition, entity: str
   for (const c of conditionsOf(target.collection, item)) {
     checkCondition(ctx, c.condition as never, c.scope, c.path, { kind: target.collection, id: target.id });
   }
-  if (ctx.issues.length > 0) {
-    throw invalid(`The condition on ${describeEntityKey(entity)} cannot be used: ${ctx.issues[0]?.message ?? ''}`, { [entity]: ctx.issues.map((i) => i.message) });
+  const errors = ctx.issues.filter((i) => i.severity === 'error');
+  if (errors.length > 0) {
+    throw invalid(`The condition on ${describeEntityKey(entity)} cannot be used: ${errors[0]?.message ?? ''}`, { [entity]: errors.map((i) => i.message) });
   }
 }
 

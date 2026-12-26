@@ -54,7 +54,7 @@ function lintQuestion(ctx: LintContext, q: Question, path: string): void {
   }
   if (q.visibleWhen) checkCondition(ctx, q.visibleWhen, { kind: 'question', ownerId: q.id }, `${path}.visibleWhen`, entity);
   if (typeof q.required === 'object' && q.required !== null) {
-    checkCondition(ctx, q.required, { kind: 'question', ownerId: q.id }, `${path}.required`, entity);
+    checkCondition(ctx, q.required, { kind: 'question', ownerId: q.id, decides: 'required' }, `${path}.required`, entity);
   }
   if (q.required && (!ctx.inView.has(q.id) || (q.visibleWhen && neverTrue(q.visibleWhen)))) {
     const why = !ctx.inView.has(q.id) ? 'it is in no view' : 'its visibility condition can never be true';
