@@ -1,13 +1,14 @@
 // GET /api/queues/{typeId}/stages/{stage}: the BA's work queue for one type and stage. One key-condition query on
 // the stage index per page; "assigned to me" is applied to the projected assignee, never by scanning.
 import type { QueueItem, QueueQuery, QueueResponse } from '@intake/shared/api/workspace';
-import type { Stage } from '@intake/shared/definitions/types';
+import type { Definition, Stage } from '@intake/shared/definitions/types';
 import { attention, keptChecksQueueReason } from '@intake/shared/engine/attention/index';
 import type { DoorsInput } from '@intake/shared/engine/doors/index';
 import { allRoutedSignedOff, reviewStatuses } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, SubmissionSummary } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { fromAggregate } from '../submissions/access.ts';
+import { publishedVersions } from '../submissions/publishedVersions.ts';
 import type { DoorAwareDeps } from '../submissions/response.ts';
 import { openKeptCount } from './keptChecks.ts';
 
@@ -35,10 +36,13 @@ function attentionReason(stage: Stage, item: SubmissionSummary, actor: AuthConte
 export async function listQueue(deps: DoorAwareDeps, actor: AuthContext, typeId: string, stageId: string, query: QueueQuery): Promise<QueueResponse> {
   const entry = await deps.definitions.getCatalogEntry(typeId);
   if (!entry) throw notFound('That request type does not exist.');
-  const def = await deps.definitions.getPublished(typeId);
-  if (!def) throw new DomainError('TYPE_NOT_AVAILABLE', `${entry.label} requests cannot be started yet, so there is no queue.`);
-  const stage = def.workflow.stages.find((s) => s.id === stageId);
-  if (!stage || !stage.queue) throw invalid('That stage has no queue.', { stage: [`"${stageId}" has no work queue in ${entry.label}. Pick one of the stage tabs.`] });
+  const current = await deps.definitions.getPublished(typeId);
+  if (!current) throw new DomainError('TYPE_NOT_AVAILABLE', `${entry.label} requests cannot be started yet, so there is no queue.`);
+  const withQueue = (d: Definition): Stage | undefined => d.workflow.stages.find((s) => s.id === stageId && s.queue);
+  // A stage only an earlier version has still holds the requests of that version.
+  const def = withQueue(current) ? current : (await publishedVersions(deps.definitions, current)).find(withQueue);
+  const stage = def && withQueue(def);
+  if (!def || !stage) throw invalid('That stage has no queue.', { stage: [`"${stageId}" has no work queue in ${entry.label}. Pick one of the stage tabs.`] });
 
   const limit = query.limit ?? DEFAULT_LIMIT;
   const mineOnly = query.assignedToMe === true;

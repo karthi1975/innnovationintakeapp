@@ -9,6 +9,7 @@ import { allRoutedSignedOff, reviewStatuses, type WorkflowSubmission } from '@in
 import type { AuthContext, SubmissionAggregate, SubmissionSummary } from '@intake/shared/ports/models';
 import { DomainError, notFound } from '../../http/domainError.ts';
 import { fromAggregate } from '../submissions/access.ts';
+import { publishedVersions } from '../submissions/publishedVersions.ts';
 import type { DoorAwareDeps } from '../submissions/response.ts';
 import { openKeptCount } from './keptChecks.ts';
 import { READY_FOR_GOVERNANCE } from './queue.ts';
@@ -94,17 +95,18 @@ export async function listWork(deps: DoorAwareDeps, actor: AuthContext, typeId: 
   const current = await deps.definitions.getPublished(typeId);
   if (!current) throw new DomainError('TYPE_NOT_AVAILABLE', `${entry.label} requests cannot be started yet, so there is no work list.`);
   const mineOnly = query.assignedToMe === true;
-  const stages = current.workflow.stages.filter((s) => s.queue === true && s.kind === 'active');
+  // The stages of every version: a request of an earlier version may be in a stage the current one has not.
+  const stages = new Set((await publishedVersions(deps.definitions, current)).flatMap((d) => d.workflow.stages.filter((s) => s.queue === true && s.kind === 'active').map((s) => s.id)));
 
   // The index gives the stage, the assignee and the time in the stage: enough to choose which requests to load.
   const picked: SubmissionSummary[] = [];
   let total = 0;
   for (const stage of stages) {
-    total += await deps.submissionReader.countByStage(typeId, stage.id, mineOnly ? { assigneeOid: actor.oid } : {});
+    total += await deps.submissionReader.countByStage(typeId, stage, mineOnly ? { assigneeOid: actor.oid } : {});
     let cursor: string | undefined;
     let taken = 0;
     do {
-      const page = await deps.submissionReader.listByStage(typeId, stage.id, { limit: PAGE, ...(cursor ? { cursor } : {}) });
+      const page = await deps.submissionReader.listByStage(typeId, stage, { limit: PAGE, ...(cursor ? { cursor } : {}) });
       for (const s of mineOnly ? page.items.filter((i) => i.assigneeOid === actor.oid) : page.items) {
         if (taken >= MAX_ITEMS) break;
         picked.push(s);

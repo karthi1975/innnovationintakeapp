@@ -7,6 +7,7 @@ import type { DomainReviewState } from '@intake/shared/engine/workflow/index';
 import type { AuthContext, SubmissionSummary } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, fromAggregate } from '../submissions/access.ts';
+import { publishedVersions } from '../submissions/publishedVersions.ts';
 import type { DoorAwareDeps } from '../submissions/response.ts';
 import { isRemovedReview } from './removed.ts';
 import { doorsInputFor, domainStatesFor } from '../workspace/view.ts';
@@ -23,15 +24,19 @@ export async function listDomainQueue(deps: DoorAwareDeps, actor: AuthContext, t
   if (!entry) throw notFound('That request type does not exist.');
   const current = await deps.definitions.getPublished(typeId);
   if (!current) throw new DomainError('TYPE_NOT_AVAILABLE', `${entry.label} requests cannot be started yet, so there is no queue.`);
-  if (!current.domains.some((d) => d.id === domain)) throw invalid('That review domain does not exist.', { domain: [`"${domain}" is not a review domain of ${entry.label}.`] });
+  // A request stays on the version it was sent on: a domain only an earlier version has still has its requests.
+  const versions = await publishedVersions(deps.definitions, current);
+  const named = versions.find((d) => d.domains.some((x) => x.id === domain));
+  if (!named) throw invalid('That review domain does not exist.', { domain: [`"${domain}" is not a review domain of ${entry.label}.`] });
 
   const status = query.status ?? 'awaiting';
   const limit = query.limit ?? DEFAULT_LIMIT;
   // Only a request in a stage where sign-off is open is work for a domain. A request back with the coordinator, closed or not taken forward
   // keeps its reviews stored as they were (they come back when it is sent again), so they are left out here, on reading, by the stage the row
   // carries (every write of a request rewrites its reviews with its summary). No review is loaded for a row that is left out.
-  const closed = new Set(current.workflow.stages.filter((s) => s.signOffOpen !== true).map((s) => s.id));
-  const isOpen = (s: SubmissionSummary): boolean => !closed.has(s.stage);
+  // Judged by the request's own version, as its own page is.
+  const closed = new Map(versions.map((d) => [d.version, new Set(d.workflow.stages.filter((s) => s.signOffOpen !== true).map((s) => s.id))]));
+  const isOpen = (s: SubmissionSummary): boolean => !(closed.get(s.definitionVersion)?.has(s.stage) ?? false);
   const first = status === 'signedOff' ? undefined : await readOpen(deps, typeId, domain, status, limit, query.cursor, isOpen);
   const signedOffPage = status === 'signedOff' ? await deps.submissionReader.listByDomain(typeId, domain, status, { limit, ...(query.cursor ? { cursor: query.cursor } : {}) }) : undefined;
   const page = first?.page ?? (signedOffPage as { items: SubmissionSummary[]; cursor?: string | undefined });
@@ -55,7 +60,7 @@ export async function listDomainQueue(deps: DoorAwareDeps, actor: AuthContext, t
   // A sign-off the domain's own door answers or files have outdated since is "needs another look", though nothing stored says so (a door write is
   // not a write of the request). Judged here, only when something is signed off, and only for the two reads it changes: the `awaiting` read
   // (the default, and the one that is read most) stays one query and three counts, and its `counts` are the stored ones.
-  const stale = (status !== 'awaiting' && counts.signedOff > 0 ? await staleSignOffs(deps, actor, typeId, domain, current, defs, now) : []);
+  const stale = (status !== 'awaiting' && counts.signedOff > 0 ? await staleSignOffs(deps, actor, typeId, domain, versions, defs, now) : []);
   const staleIds = new Set(stale.map((r) => r.id));
   counts.signedOff -= stale.length;
   counts.needsReReview += stale.length;
@@ -76,7 +81,7 @@ export async function listDomainQueue(deps: DoorAwareDeps, actor: AuthContext, t
     counts.signedOff -= stale.length;
     counts.needsReReview += stale.length;
   }
-  return { items, total: counts[status], ...(nextCursor ? { cursor: nextCursor } : {}), typeId, domain: { id: domain, label: domainLabelOf(current, domain) }, status, counts };
+  return { items, total: counts[status], ...(nextCursor ? { cursor: nextCursor } : {}), typeId, domain: { id: domain, label: domainLabelOf(named, domain) }, status, counts };
 }
 
 interface OpenPage {
@@ -135,7 +140,7 @@ const holdsSignOffs = (s: Definition['workflow']['stages'][number]): boolean => 
  * open requests of the type in those stages, the same for this domain's two open buckets (to leave out what is not signed off), and one load
  * per signed-off open request (and its door read for a type with door requirements). Nothing is read when nothing is signed off.
  */
-async function staleSignOffs(deps: DoorAwareDeps, actor: AuthContext, typeId: string, domain: DomainId, current: Definition, defs: Map<number, Definition>, now: number): Promise<DomainQueueItem[]> {
+async function staleSignOffs(deps: DoorAwareDeps, actor: AuthContext, typeId: string, domain: DomainId, versions: readonly Definition[], defs: Map<number, Definition>, now: number): Promise<DomainQueueItem[]> {
   const all = async (read: (cursor: string | undefined) => Promise<{ items: SubmissionSummary[]; cursor?: string | undefined }>): Promise<SubmissionSummary[]> => {
     const out: SubmissionSummary[] = [];
     let cursor: string | undefined;
@@ -147,8 +152,8 @@ async function staleSignOffs(deps: DoorAwareDeps, actor: AuthContext, typeId: st
     return out;
   };
   const open = new Set<string>();
-  for (const st of current.workflow.stages.filter(holdsSignOffs)) {
-    for (const s of await all((cursor) => deps.submissionReader.listByStage(typeId, st.id, { limit: 100, ...(cursor ? { cursor } : {}) }))) if (s.finalDomains.length === 0 || s.finalDomains.includes(domain)) open.add(s.id);
+  for (const st of new Set(versions.flatMap((d) => d.workflow.stages.filter(holdsSignOffs).map((s) => s.id)))) {
+    for (const s of await all((cursor) => deps.submissionReader.listByStage(typeId, st, { limit: 100, ...(cursor ? { cursor } : {}) }))) if (s.finalDomains.length === 0 || s.finalDomains.includes(domain)) open.add(s.id);
   }
   if (open.size === 0) return [];
   for (const st of ['awaiting', 'needsReReview'] as const) {
