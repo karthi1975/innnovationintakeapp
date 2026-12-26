@@ -5,6 +5,7 @@ import { can } from '@intake/shared/policy/index';
 import type { AuthContext, PageRequest } from '@intake/shared/ports/models';
 import { DomainError, notFound } from '../../http/domainError.ts';
 import { refusal, fromAggregate } from '../submissions/access.ts';
+import { publishedVersions } from '../submissions/publishedVersions.ts';
 import { requestCorpusKey, requestsCorpusOf, type IndexRunDeps } from './deps.ts';
 import { writeIndexEntry } from './indexRequest.ts';
 
@@ -32,10 +33,13 @@ export async function rebuildIndex(deps: IndexRunDeps, actor: AuthContext | unde
   const seen = new Set<string>();
   let indexed = 0;
   let wordsOnly = 0;
-  for (const stage of def.workflow.stages.filter((s) => s.kind !== 'draft')) {
+  // A request may wait in a stage that only an earlier version has. Missing it here would also remove its entry below.
+  const versions = await publishedVersions(deps.definitions, def);
+  const stageIds = new Set(versions.flatMap((v) => v.workflow.stages.filter((s) => s.kind !== 'draft').map((s) => s.id)));
+  for (const stageId of stageIds) {
     let page: PageRequest = { limit: PAGE };
     for (;;) {
-      const result = await deps.submissionReader.listByStage(typeId, stage.id, page);
+      const result = await deps.submissionReader.listByStage(typeId, stageId, page);
       for (const summary of result.items) {
         const agg = await deps.submissionReader.load(summary.id);
         if (!agg) continue;
