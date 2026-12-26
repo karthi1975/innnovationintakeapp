@@ -3,6 +3,7 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { freshServer, hooks } from './support/coordinator.ts';
+import { REVIEW_API } from './support/domainReview.ts';
 import { covered, editor, openEditor, outline, pageScrolls, panel, row, side, SPONSOR, tab } from './support/editor.ts';
 import { shapeOf, squareOne } from './support/requester.ts';
 
@@ -128,4 +129,49 @@ test('a rule changed so that past requests change: their titles fit the right pa
   await panel(page).locator('summary').filter({ hasText: 'Equipment loan booking page' }).first().click();
   await expect(panel(page).getByText(/^Does this request require a new solution/).filter({ visible: true })).toHaveCount(1);
   await shot(page, 'trial-open-1440x780');
+});
+
+test('typing while a publish is on its way: the words and the keyboard stay, and they save on the new draft', async ({ page }) => {
+  await openEditor(page, [1440, 780]);
+  await editor(page).getByRole('textbox', { name: 'Short name' }).fill('Owner');
+  await editor(page).getByRole('textbox', { name: 'Short name' }).blur();
+  await expect(page.getByText(/^Saved /)).toBeVisible();
+  let release = (): void => undefined;
+  const gate = new Promise<void>((done) => (release = done));
+  await page.route('**/draft/publish', async (route) => {
+    const answer = await route.fetch({ url: `${REVIEW_API}${new URL(route.request().url()).pathname}` }); // the server has published; its answer waits
+    await gate;
+    await route.fulfill({ response: answer });
+  });
+  await page.getByRole('button', { name: 'Publish…' }).click();
+  await page.getByRole('checkbox', { name: /^I have read the warnings/ }).check();
+  await page.getByRole('button', { name: 'Publish IT request version 2' }).click();
+  await row(page, /^What outcome do you expect/).click();
+  await expect(heading(page)).toHaveText('What outcome do you expect?');
+  const note = editor(page).getByRole('textbox', { name: 'Note under the question' });
+  await note.click();
+  await page.keyboard.type('One ');
+  release();
+  await expect(page.getByText(/^Published IT request version 2/)).toBeVisible();
+  await expect(note).toBeFocused();
+  await page.keyboard.type('line.');
+  await expect(note).toHaveValue('One line.');
+  await page.keyboard.press('Tab');
+  await expect(page.getByText('Draft from version 2 · 1 change')).toBeVisible();
+  await expect(row(page, /^What outcome do you expect/)).toContainText('Changed');
+  await page.reload();
+  await expect(note).toHaveValue('One line.');
+});
+
+test('leaving with an item marked "Not saved" asks first', async ({ page }) => {
+  await openEditor(page, [1440, 780]);
+  const short = editor(page).getByRole('textbox', { name: 'Short name' });
+  await short.fill(LONG);
+  await page.getByRole('link', { name: 'Request types' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('Your text is not saved.');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Stay' }).click();
+  await expect(short).toHaveValue(LONG);
+  await page.getByRole('link', { name: 'Request types' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Leave' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
 });

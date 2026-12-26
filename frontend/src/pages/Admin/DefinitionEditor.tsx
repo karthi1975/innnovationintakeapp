@@ -4,6 +4,7 @@ import { NoDraft } from './NoDraft.tsx';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
 import { useAdminDraft, useAdminTypes } from '../../hooks/queries/useAdmin.ts';
 import { Link, useParams } from 'react-router';
+import { UnsavedGuard } from '../../components/layout/unsaved/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 import { density } from '../../theme/density.ts';
@@ -49,13 +50,14 @@ export function DefinitionEditor() {
   if (draft.data === undefined) return null;
   if (draft.data.draft === null) return <NoDraft type={type} typeId={typeId} />;
   return (
-    <EditorWorkspace
-      key={typeId}
-      typeId={typeId}
-      type={type}
-      initial={draft.data.draft}
-      refreshFailed={failure?.message ?? null}
-      onRefresh={() => void Promise.all([draft.refetch(), types.refetch()])}
-    />
+    <UnsavedGuard key={typeId}>
+      <EditorWorkspace
+        typeId={typeId}
+        type={type}
+        initial={draft.data.draft}
+        refreshFailed={failure?.message ?? null}
+        onRefresh={() => void Promise.all([draft.refetch(), types.refetch()])}
+      />
+    </UnsavedGuard>
   );
 }

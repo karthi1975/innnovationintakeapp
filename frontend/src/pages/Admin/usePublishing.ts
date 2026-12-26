@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { LintIssue } from '@intake/shared/lint/index';
 import type { Settled } from '../../components/admin/PublishStep.tsx';
-import type { DraftEditor } from '../../components/admin/useDraftEditor.ts';
+import type { DraftEditor } from '../../components/admin/draftEditor.ts';
 import { adminService } from '../../services/adminService.ts';
 
 export function usePublishing(
@@ -34,8 +34,9 @@ export function usePublishing(
         ? 'Your last edit is still being saved.'
         : null;
 
+  // The form is open to the person meanwhile: what they typed or could not save since stays, and is saved on the new draft.
   const onPublished = (res: PublishResponse): void => {
-    editor.adopt(res.draft);
+    void editor.takeNew(res.draft);
     setPublishing(false);
     reset();
     setDone(`Published ${type.label} version ${res.version}. Requests already started keep their version; new requests use version ${res.version}.`);
@@ -53,19 +54,18 @@ export function usePublishing(
         onPublished({ typeId, version, publishedAt: found.publishedAt, warnings: [], diffCounts: { added: 0, removed: 0, changed: 0 }, draft: d.draft });
         return { kind: 'mine' };
       }
-      if (!unsaved) editor.adopt(d.draft);
+      await editor.takeNew(d.draft);
       return { kind: 'other', version, by: found.publishedBy };
     } catch {
       return { kind: 'unread' };
     }
   };
 
-  /** Reads the draft again. It never drops an edit that is not saved yet, and says whether it could be read. */
+  /** Reads the draft again, keeping what is not saved yet. It says whether it could be read. */
   const readAgain = async (): Promise<boolean> => {
-    if (unsaved) return false;
     try {
       const r = await adminService.getDraft(typeId);
-      if (r.draft) editor.adopt(r.draft);
+      if (r.draft) await editor.takeNew(r.draft);
       return r.draft !== null;
     } catch {
       return false;

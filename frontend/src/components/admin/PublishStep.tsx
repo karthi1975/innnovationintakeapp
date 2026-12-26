@@ -16,6 +16,7 @@ import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppDisclosure, AppMessageBar } from '../common/index.ts';
 import { isAnswerLost } from '../reviewer/answerLost.ts';
 import { LostNotice } from '../reviewer/LostNotice.tsx';
+import type { Moved } from './draftEditor.ts';
 import { entrySentence, issueSentence } from './editorModel.ts';
 
 /** What reading again after a lost answer found: this person's version, another administrator's version with that number, no such version, or nothing read. */
@@ -48,7 +49,9 @@ export interface PublishStepProps extends PublishNote {
   onCancel: () => void;
   /** It was not published, or the answer was lost: a person who has moved on meanwhile is brought back to read it. */
   onTrouble?: (() => void) | undefined;
-  /** The draft moved under us: read it again. */
+  /** The draft moved under us: who did it, and whether this page has it already. */
+  movedBy: (since: number, now: number | undefined) => Promise<Moved>;
+  /** Read it again. */
   onReload: () => Promise<boolean>;
   /** After a lost answer: read the draft and the versions again, and say what was found: this person's version, another administrator's, no such version, or nothing could be read. */
   onSettle: (version: number) => Promise<Settled>;
@@ -62,6 +65,10 @@ const useStyles = makeStyles({
   note: { ...textStyle.small, color: brand.slateGray, margin: 0 },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: density.gap.inline, rowGap: density.gap.tight },
 });
+
+const MOVED: Record<Moved['by'], string> = { me: 'You changed the draft.', other: 'Someone else changed the draft.', unknown: 'The draft is not the same any more.' };
+// The server may still be working on the first one. A second is then refused: it names the draft the first one has already moved on.
+const NOT_YET = 'It is not published yet. Your note is kept. If you publish again and it was published meanwhile, nothing is published twice.';
 
 type Refusal = { title: string; lines: string[]; stale: boolean };
 
@@ -98,16 +105,17 @@ export function PublishStep(p: PublishStepProps) {
       );
     } catch (error) {
       const f = toApiFailure(error);
+      const moved = f.status === 409 && f.code === 'CONFLICT' ? await p.movedBy(p.revision, f.error?.currentVersion) : null;
       sending.current = false;
       setBusy(false);
       p.onTrouble?.();
       if (isAnswerLost(error)) setLost('idle');
       else if (f.status === 422) setRefusal({ title: 'It was not published: the draft has errors.', lines: f.error?.blockedBy ?? [f.message], stale: false });
-      else if (f.status === 409 && f.code === 'CONFLICT')
+      else if (moved)
         setRefusal({
           title: 'It was not published: the draft changed after you opened this step.',
-          lines: ['Someone else changed the draft. Read it again, look at the changes, and publish when you are sure.'],
-          stale: true,
+          lines: [`${MOVED[moved.by]} ${moved.here ? 'Look' : 'Read it again, look'} at the changes, and publish when you are sure.`],
+          stale: !moved.here,
         });
       else if (f.status === 409)
         setRefusal({ title: 'It was not published.', lines: f.error?.blockedBy && f.error.blockedBy.length > 0 ? f.error.blockedBy : [f.message], stale: false });
@@ -118,7 +126,7 @@ export function PublishStep(p: PublishStepProps) {
     setLost('reading');
     const found = await p.onSettle(sentFor.current);
     if (found.kind === 'unread') return setLost('failed');
-    if (found.kind === 'none') setTaken('It was not published. Your note is kept. You can publish again.');
+    if (found.kind === 'none') setTaken(NOT_YET);
     if (found.kind === 'other') setTaken(`Version ${found.version} was published by ${found.by}. This one was not published. Your note is kept.`);
     setLost(null);
   };

@@ -191,7 +191,7 @@ describe('The publish step after a refusal or a lost answer', () => {
     fake().publishLost = 'before';
     await user.click(within(s).getByRole('button', { name: 'Publish Innovation version 2' }));
     await user.click(await screen.findByRole('button', { name: 'Reload' }));
-    expect(await screen.findByText('It was not published. Your note is kept. You can publish again.')).toBeInTheDocument();
+    expect(await screen.findByText('It is not published yet. Your note is kept. If you publish again and it was published meanwhile, nothing is published twice.')).toBeInTheDocument();
     expect(within(await step()).getByRole('textbox', { name: /Notes about this version/ })).toHaveValue('Keep me');
   });
 });

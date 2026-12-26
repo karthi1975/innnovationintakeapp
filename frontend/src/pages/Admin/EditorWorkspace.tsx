@@ -82,12 +82,12 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
   const me = useMe();
   const editor = useDraftEditor(typeId, initial, me.data?.name);
   const def = editor.definition;
-  const words = useKeptWords(editor);
   const [answers, setAnswers] = useState<Record<string, AnswerValue | undefined>>({ ...EMPTY });
   const [discarding, setDiscarding] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [added, setAdded] = useState<{ id: string; message: string } | null>(null);
   const [written, setWritten] = useState<QuestionInWriting | null>(null);
+  const words = useKeptWords(editor, written);
   const [highlightCleared, setHighlightCleared] = useState<string | null>(null);
 
   const diffQ = useDraftDiff(typeId, editor.revision);
@@ -101,9 +101,9 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
   const pub = usePublishing(typeId, type, editor, setDone, me.data?.name, merged.warnings);
   const at = useEditorPlace(def, pub.publishing);
   const doneRef = useRef<HTMLDivElement>(null);
-  // After publishing (or discarding) the keyboard is taken to the message that says so.
+  // After publishing (or discarding) the keyboard is taken to the message that says so, but never out of a box the person is writing in by then.
   useEffect(() => {
-    if (done) doneRef.current?.focus();
+    if (done && !document.activeElement?.matches('input, textarea, select')) doneRef.current?.focus();
   }, [done]);
 
   const diff = diffQ.data?.diff;
@@ -191,7 +191,7 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
                     setAdded({ id, message: `Added “${info.label}” at the end of “${where}”.` });
                   }}
                   onImported={(res) => {
-                    editor.adopt(res.draft);
+                    void editor.takeNew(res.draft, res.entities);
                     editor.setLintFromServer(res.lint);
                   }}
                 />
@@ -219,6 +219,7 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
                     at.close('publish');
                     pub.setPublishing(false);
                   }}
+                  movedBy={editor.movedBy}
                   onReload={async () => {
                     const ok = await pub.readAgain();
                     if (ok) {

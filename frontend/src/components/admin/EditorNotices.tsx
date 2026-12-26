@@ -1,6 +1,6 @@
 /** EditorNotices: what the draft has to say above the editor: a refresh that failed, a conflict, a refused edit, and a change made by someone else. */
 import { ConflictBar } from './ConflictBar.tsx';
-import type { DraftEditor } from './useDraftEditor.ts';
+import type { DraftEditor } from './draftEditor.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 
 export function EditorNotices({ refreshFailed, onRefresh, editor }: { refreshFailed: string | null; onRefresh: () => void; editor: DraftEditor }) {

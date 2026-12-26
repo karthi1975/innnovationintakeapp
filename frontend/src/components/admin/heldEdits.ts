@@ -1,0 +1,114 @@
+/** What the person answers about the edits that were not kept: try them again, see theirs, reapply mine, keep theirs. */
+import { applyEdit, describeEntityKey, entityKeyOf } from '@intake/shared/definitions/edits';
+import { adminService } from '../../services/adminService.ts';
+import { clock, type DraftCore, type SendAgain } from './draftEditor.ts';
+
+/** Read the newest draft, unless saves are on their way (then the copy in hand is the newest we know). */
+async function freshen(core: DraftCore): Promise<void> {
+  const { typeId, pending, chain, take } = core;
+  await chain.current;
+  const res = await adminService.getDraft(typeId);
+  if (res.draft && pending.current === 0) take(res.draft);
+}
+
+export async function retryFailed(core: DraftCore, send: SendAgain): Promise<void> {
+  const { confirmed, revs, held, chain, retrying, commit, refresh, savedAlready, setStatus, setNotice } = core;
+  if (retrying.current) return;
+  const order = held.current.filter((h) => h.kind === 'failed').map((h) => h.seq);
+  if (order.length === 0) return;
+  retrying.current = true;
+  try {
+    // The failed edits stay in the list while the newest draft is read, so a newer edit of the same item made
+    // meanwhile still folds them in.
+    setStatus({ kind: 'saving' });
+    try {
+      await freshen(core);
+    } catch {
+      refresh(); // Still cannot reach it: nothing changed.
+      return;
+    }
+    let sentAny = false;
+    for (const seq of order) {
+      await chain.current; // edits already on their way may fold this one in first
+      const h = held.current.find((x) => x.seq === seq && x.kind === 'failed');
+      if (!h) continue; // saved, folded into a newer edit, or discarded since
+      const key = entityKeyOf(h.edit);
+      const rest = held.current.filter((x) => x !== h);
+      if (savedAlready(h, confirmed.current, revs.current)) {
+        commit(rest);
+        continue;
+      }
+      const again = applyEdit(confirmed.current, h.edit);
+      const done = !again.ok && again.code === 'NOT_FOUND' && h.edit.op === 'remove';
+      if (done && h.edit.op === 'remove') {
+        commit(rest);
+        setNotice(`${describeEntityKey(key)} was already removed.`);
+        continue;
+      }
+      commit(rest);
+      sentAny = true;
+      await send(h.edit, { replay: true, seq: h.seq, seen: h.base });
+    }
+    // Always: the last held edit may have been kept already, after the save line was set for the one before it.
+    refresh(sentAny ? clock() : undefined);
+  } finally {
+    retrying.current = false;
+  }
+}
+
+export async function seeTheirs(core: DraftCore): Promise<void> {
+  const { typeId, held, chain, commit, refresh, take, setProblem, replaceWords } = core;
+  const target = held.current.find((h) => h.kind === 'conflict');
+  if (!target) return;
+  // Our own saves still on their way move the revision. Read the draft after them, or the read is thrown away
+  // (`take` is skipped while saves are pending) and mine goes out against an old revision and conflicts again.
+  await chain.current.catch(() => false);
+  if (!held.current.includes(target)) return;
+  let res;
+  try {
+    res = await adminService.getDraft(typeId);
+  } catch {
+    setProblem('We could not read their version just now. Your change is still waiting: try again.');
+    return;
+  }
+  if (res.draft) take(res.draft);
+  replaceWords();
+  // A new edit of an item folds its failed ones in, and clears its conflict: the two never wait together.
+  commit(held.current.map((h) => (h === target || (h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(target.edit)) ? { ...h, theirsShown: true } : h)));
+  refresh();
+}
+
+export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<void> {
+  const { typeId, rev, held, pending, chain, commit, take, setProblem } = core;
+  const target = held.current.find((h) => h.kind === 'conflict');
+  if (!target) return;
+  // Our own saves still on their way move the revision. Read the draft after them, or the read is thrown away
+  // (`take` is skipped while saves are pending) and mine goes out against an old revision and conflicts again.
+  await chain.current.catch(() => false);
+  if (!held.current.includes(target)) return;
+  let res;
+  try {
+    res = await adminService.getDraft(typeId);
+  } catch {
+    setProblem('We could not read the latest draft just now, so your change was not sent. It is still waiting: try again.');
+    return;
+  }
+  if (res.draft && pending.current === 0) take(res.draft);
+  // Every change that waits on the item goes out, in the order it was made; the first on top of the newest version.
+  const key = entityKeyOf(target.edit);
+  const group = held.current.filter((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === key);
+  for (const [i, entry] of group.entries()) {
+    if (!held.current.includes(entry)) return;
+    commit(held.current.filter((h) => h !== entry));
+    const base = i === 0 ? { base: rev.current } : {};
+    if (!(await send(entry.edit, { replay: true, seq: entry.seq, seen: rev.current, ...base }))) return; // the rest keep waiting
+  }
+}
+
+export function dismissConflict(core: DraftCore): void {
+  const { held, commit, refresh, replaceWords } = core;
+  const target = held.current.find((h) => h.kind === 'conflict');
+  if (target) commit(held.current.filter((h) => !(h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(target.edit))));
+  replaceWords(); // "Keep theirs": the boxes show theirs
+  refresh();
+}

@@ -7,7 +7,7 @@ import { describeEntityKey } from '@intake/shared/definitions/edits';
 import { useState } from 'react';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 import { waitingSentence } from './fieldNames.ts';
-import type { EditConflict } from './useDraftEditor.ts';
+import type { EditConflict } from './draftEditor.ts';
 
 export interface ConflictBarProps {
   conflict: EditConflict;

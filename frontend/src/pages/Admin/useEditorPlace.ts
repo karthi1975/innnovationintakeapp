@@ -4,6 +4,7 @@
  */
 import type { Definition } from '@intake/shared/definitions/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import { selectionFromParams, type Selection } from '../../components/admin/editorModel.ts';
 import type { MiddleView } from '../../components/admin/EditorMiddle.tsx';
@@ -61,7 +62,11 @@ export function useEditorPlace(def: Definition, publishing: boolean) {
   // A box sends its words when the person leaves it. The browser's Back takes the box away without that, so it is left first (before the page moves).
   useBeforeBack(
     useCallback(() => {
-      if (document.activeElement instanceof HTMLElement && editorRef.current?.contains(document.activeElement)) document.activeElement.blur();
+      if (document.activeElement instanceof HTMLElement && editorRef.current?.contains(document.activeElement)) {
+        const box = document.activeElement;
+        // At once: whether words are kept is asked when the page is about to be left.
+        flushSync(() => box.blur());
+      }
     }, []),
   );
 
