@@ -14,11 +14,11 @@ export interface KeptWords {
   lost: { notSaved: number; newQuestion: boolean };
   /** The item whose colleague's version is shown now. */
   replaced: string | null;
-  /** "Keep theirs" of the conflict. */
-  dismissConflict: () => void;
+  /** "Keep theirs" of the conflict: theirs is read first when it is not on screen yet. */
+  dismissConflict: () => Promise<void>;
 }
 
-export function useKeptWords({ definition, status, conflict, itemsHeld, dismissConflict }: DraftEditor, written: QuestionInWriting | null): KeptWords {
+export function useKeptWords({ definition, status, conflict, itemsHeld, seeTheirs, dismissConflict }: DraftEditor, written: QuestionInWriting | null): KeptWords {
   const replaced = conflict?.theirsShown === true ? conflict.entity : null;
   // While a save is on its way (or failed) an item may only seem to be gone.
   const settled = status === null || status.kind === 'saved';
@@ -44,9 +44,10 @@ export function useKeptWords({ definition, status, conflict, itemsHeld, dismissC
     items: kept,
     lost: { notSaved: new Set([...kept, ...itemsHeld]).size, newQuestion },
     replaced,
-    dismissConflict: () => {
-      if (conflict) store.forget(conflict.entity);
-      dismissConflict();
+    dismissConflict: async () => {
+      if (!conflict || (!conflict.theirsShown && !(await seeTheirs()))) return;
+      store.forget(conflict.entity);
+      dismissConflict(conflict.entity);
     },
   };
 }

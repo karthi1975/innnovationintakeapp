@@ -52,10 +52,10 @@ export function useAdminDraft(typeId: string | undefined, enabled = true) {
   return query;
 }
 
-/** What the server's draft differs by now, read fresh each time the Discard question is asked. */
-export function useDiscardCount(typeId: string, enabled: boolean) {
+/** What the server's draft differs by now, read fresh each time the Discard question is asked (`opening`) and when the draft moves meanwhile. */
+export function useDiscardCount(typeId: string, revision: number, opening: number, enabled: boolean) {
   return useQuery({
-    queryKey: ['admin', 'discard-count', typeId] as const,
+    queryKey: ['admin', 'discard-count', typeId, revision, opening] as const,
     queryFn: () => adminService.diff(typeId),
     enabled,
     staleTime: 0,

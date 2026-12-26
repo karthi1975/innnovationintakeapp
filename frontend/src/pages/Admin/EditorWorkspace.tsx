@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorHead } from '../../components/admin/EditorHead.tsx';
 import { useEditorPlace } from './useEditorPlace.ts';
 import { useKeptWords } from './useKeptWords.ts';
+import { useDiscarding } from './useDiscarding.ts';
 import { usePublishing } from './usePublishing.ts';
 import { EditorNotices } from '../../components/admin/EditorNotices.tsx';
 import { EditorArea } from '../../components/admin/EditorArea.tsx';
@@ -24,7 +25,7 @@ import { EditorRail, findingsWords } from '../../components/admin/EditorRail.tsx
 import { changedKeys, keyOfSelection } from '../../components/admin/editorModel.ts';
 import { useEditorChecks } from '../../components/admin/useEditorChecks.ts';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
-import { useDiscard, useDiscardCount, useDraftDiff, usePublish, useServerLint, useVersion } from '../../hooks/queries/useAdmin.ts';
+import { useDraftDiff, usePublish, useServerLint, useVersion } from '../../hooks/queries/useAdmin.ts';
 import { adminService } from '../../services/adminService.ts';
 import { DiscardDialog } from '../../components/admin/DiscardDialog.tsx';
 import { EditorNavigator } from '../../components/admin/EditorNavigator.tsx';
@@ -83,7 +84,6 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
   const editor = useDraftEditor(typeId, initial, me.data?.name);
   const def = editor.definition;
   const [answers, setAnswers] = useState<Record<string, AnswerValue | undefined>>({ ...EMPTY });
-  const [discarding, setDiscarding] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [added, setAdded] = useState<{ id: string; message: string } | null>(null);
   const [written, setWritten] = useState<QuestionInWriting | null>(null);
@@ -94,12 +94,18 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
   const published = useVersion(typeId, initial.basedOnVersion);
   const serverLint = useServerLint(typeId);
   const publish = usePublish(typeId);
-  const discard = useDiscard(typeId);
-  const discardCount = useDiscardCount(typeId, discarding);
   const merged = useEditorChecks(def, published.data?.definition, editor.serverLint ?? serverLint.data ?? null, editor.revision);
 
   const pub = usePublishing(typeId, type, editor, setDone, me.data?.name, merged.warnings);
   const at = useEditorPlace(def, pub.publishing);
+  const discarding = useDiscarding(typeId, editor, (draft) => {
+    words.store.clear();
+    setWritten(null);
+    if (draft) editor.adopt(draft);
+    pub.reset();
+    setDone(`The draft of ${type.label} was discarded.`);
+    at.go(null);
+  });
   const doneRef = useRef<HTMLDivElement>(null);
   // After publishing (or discarding) the keyboard is taken to the message that says so, but never out of a box the person is writing in by then.
   useEffect(() => {
@@ -135,8 +141,8 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
               at.show('publish');
             }}
             onVersions={() => (at.view === 'versions' ? at.close('versions') : at.show('versions'))}
-            onDiscard={() => setDiscarding(true)}
-            discarding={discarding}
+            onDiscard={discarding.ask}
+            discarding={discarding.open}
             publishRef={at.publishRef}
             versionsRef={at.versionsRef}
             side={
@@ -151,7 +157,7 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
             <div role="status" aria-live="polite" tabIndex={-1} ref={doneRef}>
               {done ? <AppMessageBar intent="success" title={done} /> : null}
             </div>
-            <EditorNotices refreshFailed={refreshFailed} onRefresh={onRefresh} editor={{ ...editor, dismissConflict: words.dismissConflict }} />
+            <EditorNotices refreshFailed={refreshFailed} onRefresh={onRefresh} editor={editor} onKeepTheirs={words.dismissConflict} />
           </div>
         </div>
 
@@ -267,24 +273,15 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
             />
           </section>
         </div>
-        {discarding ? (
+        {discarding.open ? (
           <DiscardDialog
             typeLabel={type.label}
-            changes={discardCount.data ? discardCount.data.diff.entries.length : null}
+            changes={discarding.changes}
             {...words.lost}
-            countFailed={discardCount.isError}
+            countFailed={discarding.countFailed}
             publishedVersion={type.publishedVersion}
-            onCancel={() => setDiscarding(false)}
-            onDiscard={async () => {
-              const res = await discard.mutateAsync();
-              words.store.clear();
-              setWritten(null);
-              if (res.draft) editor.adopt(res.draft);
-              setDiscarding(false);
-              pub.reset();
-              setDone(`The draft of ${type.label} was discarded.`);
-              at.go(null);
-            }}
+            onCancel={discarding.cancel}
+            onDiscard={discarding.discard}
           />
         ) : null}
       </div>

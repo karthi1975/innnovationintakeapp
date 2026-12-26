@@ -49,9 +49,11 @@ export interface DraftEditor {
   /** Send one typed edit. Resolves true when the server kept it. */
   send: (edit: DefinitionEdit) => Promise<boolean>;
   retry: () => void;
-  seeTheirs: () => Promise<void>;
+  /** False when their version could not be read: the change still waits. */
+  seeTheirs: () => Promise<boolean>;
   reapplyMine: () => Promise<void>;
-  dismissConflict: () => void;
+  /** Gives up the changes that wait on this item (without one: on the first conflict). */
+  dismissConflict: (item?: string) => void;
   dismissNotice: () => void;
   /** Replace everything with what the server holds: the person discarded the draft, and their unsaved edits with it. */
   adopt: (draft: DraftView) => void;
@@ -63,6 +65,8 @@ export interface DraftEditor {
   /** Who moved the draft on from revision `since` to `now` (a refused publish), and whether this page already has that draft. */
   movedBy: (since: number, now: number | undefined) => Promise<Moved>;
   setLintFromServer: (lint: AdminLintResponse) => void;
+  /** Resolves when no save is on its way, and no retry or reapply is about to send one. */
+  settled: () => Promise<void>;
 }
 
 interface Box<T> {
@@ -81,6 +85,8 @@ export interface DraftCore {
   chain: Box<Promise<unknown>>;
   ownRev: Box<Record<string, number>>;
   retrying: Box<boolean>;
+  /** Retries and reapplies at work: they read the draft first, and send after that. */
+  answers: Box<Set<Promise<unknown>>>;
   commit: (list: Held[]) => void;
   refresh: (savedAt?: string) => void;
   /** False when the draft is older than the one in hand: nothing is taken. */
@@ -96,5 +102,12 @@ export interface DraftCore {
   replaceWords: (item: string) => void;
 }
 export type SendAgain = (edit: DefinitionEdit, opts: { replay: true; seq: number; seen: number; base?: number }) => Promise<boolean>;
+
+/** The notice says what is true: another person's change is in, unless a box the person is typing in keeps their words. */
+export function noticeWords(raw: string | { who: string; n: number } | null, typing: boolean): string | null {
+  if (typeof raw === 'string' || raw === null) return raw;
+  const included = typing ? 'In the box you are typing in, your words are kept until you leave it.' : `${raw.n === 1 ? 'It is' : 'They are'} included now.`;
+  return `${raw.who} also changed ${raw.n === 1 ? 'another item' : `${raw.n} other items`} while you were working. ${included}`;
+}
 
 export const clock = (): string => new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });

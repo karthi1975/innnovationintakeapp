@@ -14,8 +14,8 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ADMIN_DRAFT_KEY } from '../../hooks/queries/useAdmin.ts';
 import { adminService } from '../../services/adminService.ts';
 import type { SaveStatus } from '../layout/index.ts';
-import { clock, type DraftCore, type DraftEditor, type EditConflict, type Moved } from './draftEditor.ts';
-import { dismissConflict, reapplyMine, retryFailed, seeTheirs } from './heldEdits.ts';
+import { clock, noticeWords, type DraftCore, type DraftEditor, type EditConflict, type Moved } from './draftEditor.ts';
+import { answering, dismissConflict, reapplyMine, retryFailed, seeTheirs, settled } from './heldEdits.ts';
 import { postEdit } from './postEdit.ts';
 import { joinWaiting, type Held } from './waiting.ts';
 import type { ScreenVersion, TypingApi } from './typing.ts';
@@ -44,6 +44,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const held = useRef<Held[]>([]);
   const entityRevsRef = useRef(initial.entityRevs);
   const retrying = useRef(false);
+  const answers = useRef(new Set<Promise<unknown>>());
   /** What the screen shows: the revision, and each item's revision there. Edits are judged against this, not against what replies carried. */
   const [shown, setShown] = useState({ rev: initial.revision, revs: initial.entityRevs as DraftView['entityRevs'] });
   const screen = useRef(shown);
@@ -184,7 +185,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
 
   const core = useCallback(
     (): DraftCore => ({
-      ...{ typeId, self, rev, local, confirmed, revs: entityRevsRef, held, pending, chain, ownRev, retrying },
+      ...{ typeId, self, rev, local, confirmed, revs: entityRevsRef, held, pending, chain, ownRev, retrying, answers },
       ...{ commit, refresh, take, saved, savedAlready, setDefinition, setStatus, setProblem, setNotice: setNoticeRaw },
       replaceWords: (item) => setResets((r) => ({ ...r, of: { ...r.of, [item]: (r.of[item] ?? 0) + 1 } })),
     }),
@@ -260,14 +261,6 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     [resets],
   );
 
-  // The notice says what is true: another person's change is in, unless a box you are typing in keeps your words.
-  const notice =
-    typeof noticeRaw === 'string' || noticeRaw === null
-      ? noticeRaw
-      : `${noticeRaw.who} also changed ${noticeRaw.n === 1 ? 'another item' : `${noticeRaw.n} other items`} while you were working. ${
-          kept > 0 ? 'In the box you are typing in, your words are kept until you leave it.' : `${noticeRaw.n === 1 ? 'It is' : 'They are'} included now.`
-        }`;
-
   const conflict: EditConflict | null = first
     ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, also: groupOf(first).slice(1).map((h) => h.edit), theirsShown: first.theirsShown === true }
     : null;
@@ -279,21 +272,22 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     status,
     serverLint,
     conflict,
-    notice,
+    notice: noticeWords(noticeRaw, kept > 0),
     typing,
     problem,
     lastEdited,
     send,
-    retry: () => void retryFailed(core(), send),
+    retry: () => void answering(core(), retryFailed(core(), send)),
     seeTheirs: () => seeTheirs(core()),
-    reapplyMine: () => reapplyMine(core(), send),
+    reapplyMine: () => answering(core(), reapplyMine(core(), send)),
     itemsHeld: [...new Set(heldList.map((h) => entityKeyOf(h.edit)))],
     conflictsWaiting: new Set(heldList.filter((h) => h.kind === 'conflict').map((h) => entityKeyOf(h.edit))).size,
-    dismissConflict: () => dismissConflict(core()),
+    dismissConflict: (item) => dismissConflict(core(), item),
     dismissNotice: () => setNoticeRaw(null),
     adopt,
     takeNew,
     movedBy,
     setLintFromServer: setServerLint,
+    settled: () => settled(core()),
   };
 }

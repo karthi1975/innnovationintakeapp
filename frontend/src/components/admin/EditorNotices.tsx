@@ -3,7 +3,14 @@ import { ConflictBar } from './ConflictBar.tsx';
 import type { DraftEditor } from './draftEditor.ts';
 import { AppButton, AppMessageBar } from '../common/index.ts';
 
-export function EditorNotices({ refreshFailed, onRefresh, editor }: { refreshFailed: string | null; onRefresh: () => void; editor: DraftEditor }) {
+interface EditorNoticesProps {
+  refreshFailed: string | null;
+  onRefresh: () => void;
+  editor: DraftEditor;
+  onKeepTheirs: () => Promise<void>;
+}
+
+export function EditorNotices({ refreshFailed, onRefresh, editor, onKeepTheirs }: EditorNoticesProps) {
   return (
     <>
       {refreshFailed !== null ? (
@@ -22,7 +29,7 @@ export function EditorNotices({ refreshFailed, onRefresh, editor }: { refreshFai
           waiting={editor.conflictsWaiting}
           onSeeTheirs={editor.seeTheirs}
           onReapply={editor.reapplyMine}
-          onDismiss={editor.dismissConflict}
+          onDismiss={onKeepTheirs}
         />
       ) : null}
       {editor.problem ? (

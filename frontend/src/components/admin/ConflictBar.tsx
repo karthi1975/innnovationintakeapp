@@ -13,14 +13,14 @@ export interface ConflictBarProps {
   conflict: EditConflict;
   /** How many conflicts wait, this one included. */
   waiting?: number;
-  onSeeTheirs: () => Promise<void>;
+  onSeeTheirs: () => Promise<unknown>;
   onReapply: () => Promise<void>;
-  onDismiss: () => void;
+  onDismiss: () => Promise<void>;
 }
 
 export function ConflictBar({ conflict, waiting = 1, onSeeTheirs, onReapply, onDismiss }: ConflictBarProps) {
   const [busy, setBusy] = useState(false);
-  const run = (f: () => Promise<void>) => () => {
+  const run = (f: () => Promise<unknown>) => () => {
     setBusy(true);
     f().finally(() => setBusy(false));
   };
@@ -39,7 +39,7 @@ export function ConflictBar({ conflict, waiting = 1, onSeeTheirs, onReapply, onD
         <AppButton variant="secondary" disabledFocusable={busy} onClick={busy ? undefined : run(onReapply)}>
           Reapply mine
         </AppButton>{' '}
-        <AppButton variant="ghost" onClick={onDismiss}>
+        <AppButton variant="ghost" disabledFocusable={busy} onClick={busy ? undefined : run(onDismiss)}>
           Keep theirs
         </AppButton>
       </AppMessageBar>

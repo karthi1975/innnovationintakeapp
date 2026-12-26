@@ -11,6 +11,17 @@ async function freshen(core: DraftCore): Promise<void> {
   if (res.draft && pending.current === 0) take(res.draft);
 }
 
+/** Marks a retry or a reapply as at work until it is done, for `settled`. */
+export function answering<T>({ answers }: DraftCore, work: Promise<T>): Promise<T> {
+  answers.current.add(work);
+  return work.finally(() => answers.current.delete(work));
+}
+
+/** Waits until every save has been answered, kept or not. */
+export async function settled({ pending, chain, answers }: DraftCore): Promise<void> {
+  while (pending.current > 0 || answers.current.size > 0) await Promise.allSettled([chain.current, ...answers.current]);
+}
+
 export async function retryFailed(core: DraftCore, send: SendAgain): Promise<void> {
   const { confirmed, revs, held, chain, retrying, commit, refresh, savedAlready, setStatus, setNotice } = core;
   if (retrying.current) return;
@@ -56,26 +67,28 @@ export async function retryFailed(core: DraftCore, send: SendAgain): Promise<voi
   }
 }
 
-export async function seeTheirs(core: DraftCore): Promise<void> {
+export async function seeTheirs(core: DraftCore): Promise<boolean> {
   const { typeId, held, chain, commit, refresh, take, setProblem, replaceWords } = core;
   const target = held.current.find((h) => h.kind === 'conflict');
-  if (!target) return;
+  if (!target) return false;
   // Our own saves still on their way move the revision. Read the draft after them, or the read is thrown away
   // (`take` is skipped while saves are pending) and mine goes out against an old revision and conflicts again.
   await chain.current.catch(() => false);
-  if (!held.current.includes(target)) return;
+  if (!held.current.includes(target)) return false;
   let res;
   try {
     res = await adminService.getDraft(typeId);
   } catch {
     setProblem('We could not read their version just now. Your change is still waiting: try again.');
-    return;
+    return false;
   }
+  setProblem(null); // an earlier try may have failed
   if (res.draft) take(res.draft);
   replaceWords(entityKeyOf(target.edit));
   // A new edit of an item folds its failed ones in, and clears its conflict: the two never wait together.
   commit(held.current.map((h) => (h === target || (h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(target.edit)) ? { ...h, theirsShown: true } : h)));
   refresh();
+  return true;
 }
 
 export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<void> {
@@ -105,9 +118,9 @@ export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<voi
   }
 }
 
-export function dismissConflict(core: DraftCore): void {
+export function dismissConflict(core: DraftCore, item?: string): void {
   const { held, commit, refresh, replaceWords } = core;
-  const target = held.current.find((h) => h.kind === 'conflict');
+  const target = held.current.find((h) => h.kind === 'conflict' && (item === undefined || entityKeyOf(h.edit) === item));
   if (!target) return;
   const key = entityKeyOf(target.edit);
   commit(held.current.filter((h) => !(h.kind === 'conflict' && entityKeyOf(h.edit) === key)));
