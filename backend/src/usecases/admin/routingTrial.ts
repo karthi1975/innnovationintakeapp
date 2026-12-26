@@ -162,10 +162,11 @@ function checkRules(draft: Definition): void {
   draft.routing.rules.forEach((r, i) => {
     if (r.mode === 'computed') checkCondition(ctx, r.when, { kind: 'routing', pass: r.pass }, `routing.rules[${i}].when`, { kind: 'routing rule', id: r.domain });
   });
-  if (ctx.issues.length === 0) return;
+  const errors = ctx.issues.filter((i) => i.severity === 'error');
+  if (errors.length === 0) return;
   throw new DomainError('UNPROCESSABLE', 'A routing rule cannot be tried yet. Fix the rule first.', {
-    blockedBy: ctx.issues.map(issueSentence),
-    fieldErrors: groupByEntity(ctx.issues),
+    blockedBy: errors.map(issueSentence),
+    fieldErrors: groupByEntity(errors),
   });
 }
 

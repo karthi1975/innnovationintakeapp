@@ -23,6 +23,7 @@ export const LINT_RULES = {
   // conditions
   'unknown-operator': { severity: 'error', summary: 'A condition is malformed or uses an operator the app does not have.' },
   'condition-type-mismatch': { severity: 'error', summary: 'A condition operator is used on a question type it cannot compare.' },
+  'condition-never-met': { severity: 'warning', summary: 'A condition can never be met by any answer.' },
   'condition-too-deep': { severity: 'error', summary: 'A condition is nested deeper than the allowed limit.' },
   'condition-forward-reference': { severity: 'error', summary: 'A condition (or carry-forward) reads the question itself or a later question.' },
   'required-reads-later': { severity: 'warning', summary: 'Whether a question is required depends on a later question.' },

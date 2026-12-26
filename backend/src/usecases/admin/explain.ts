@@ -74,7 +74,8 @@ export async function explainCondition(deps: AdminDeps, actor: AuthContext, type
   if (!draft) throw notFound('There is no draft yet. Open one first.');
   const ctx = createContext(draft.body, {});
   checkCondition(ctx, input.condition, { kind: 'workflow' }, 'condition');
-  if (ctx.issues.length > 0) throw invalid(`This condition cannot be evaluated: ${ctx.issues[0]?.message ?? ''}`, { condition: ctx.issues.map((i) => i.message) });
+  const errors = ctx.issues.filter((i) => i.severity === 'error');
+  if (errors.length > 0) throw invalid(`This condition cannot be evaluated: ${errors[0]?.message ?? ''}`, { condition: errors.map((i) => i.message) });
   const answers = input.answers as Record<string, AnswerValue>;
   const result = explain(input.condition, { answers, ...(input.facts ? { facts: input.facts } : {}) });
   const leaves: ExplainedLeaf[] = result.leaves.map((l) => ({ result: l.result, text: sentence(l, draft.body) }));

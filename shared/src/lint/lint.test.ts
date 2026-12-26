@@ -75,6 +75,7 @@ const cases: Case[] = [
     },
   },
   { rule: 'condition-forward-reference', mutate: (d) => void (q(d, 'q.kind').visibleWhen = { isTrue: { answer: 'q.flag' } }) },
+  { rule: 'condition-never-met', mutate: (d) => void (q(d, 'q.detail').visibleWhen = { any: [] }) },
   { rule: 'required-reads-later', mutate: (d) => void (q(d, 'q.kind').required = { isTrue: { answer: 'q.flag' } }) },
   { rule: 'condition-forward-reference', mutate: (d) => void (q(d, 'q.flag').visibleWhen = { isTrue: { answer: 'q.flag' } }) },
   { rule: 'fact-in-question-condition', mutate: (d) => void (q(d, 'q.detail').visibleWhen = { gt: [{ fact: 'routing.count' }, 0] }) },

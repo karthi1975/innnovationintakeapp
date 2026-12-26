@@ -8,6 +8,7 @@ import {
 } from '../definitions/registries.ts';
 import { conditionDepth } from '../engine/condition/analyze.ts';
 import { MAX_CONDITION_DEPTH } from '../engine/condition/evaluate.ts';
+import { factProblem, valueProblem } from './conditionValues.ts';
 import type { LintContext } from './context.ts';
 import type { LintEntity } from './types.ts';
 
@@ -45,6 +46,7 @@ function visit(ctx: LintContext, node: unknown, scope: ConditionScope, path: str
       ctx.report('unknown-operator', `"${op}" needs a list of conditions.`, `${path}.${op}`, entity);
       return;
     }
+    if (op === 'any' && arg.length === 0) ctx.report('condition-never-met', '"Any of" has no conditions in it, so it can never be met. Add a condition, or remove it.', `${path}.any`, entity);
     arg.forEach((c, i) => visit(ctx, c, scope, `${path}.${op}[${i}]`, entity));
     return;
   }
@@ -65,7 +67,7 @@ function visit(ctx: LintContext, node: unknown, scope: ConditionScope, path: str
     return;
   }
   if (typeof ref['answer'] === 'string') checkAnswerRef(ctx, ref['answer'], op, operand, scope, `${path}.${op}`, entity);
-  else if (typeof ref['fact'] === 'string') checkFactRef(ctx, ref['fact'], scope, `${path}.${op}`, entity);
+  else if (typeof ref['fact'] === 'string') checkFactRef(ctx, ref['fact'], op, operand, scope, `${path}.${op}`, entity);
 }
 
 function checkAnswerRef(ctx: LintContext, id: string, op: ComparisonOperator, operand: unknown, scope: ConditionScope, path: string, entity?: LintEntity): void {
@@ -99,6 +101,8 @@ function checkAnswerRef(ctx: LintContext, id: string, op: ComparisonOperator, op
     ctx.report('condition-type-mismatch', `"${op}" cannot be used on ${label}, which is a "${q.type}" question. It works on: ${allowed.join(', ')}.`, path, entity);
     return;
   }
+  const problem = valueProblem(q, op, operand, label);
+  if (problem) ctx.report(problem.rule, problem.message, path, entity);
   checkOptionOperand(ctx, q, op, operand, label, path, entity);
 }
 
@@ -114,11 +118,13 @@ function checkOptionOperand(ctx: LintContext, q: Question, op: ComparisonOperato
   }
 }
 
-function checkFactRef(ctx: LintContext, id: string, scope: ConditionScope, path: string, entity?: LintEntity): void {
+function checkFactRef(ctx: LintContext, id: string, op: ComparisonOperator, operand: unknown, scope: ConditionScope, path: string, entity?: LintEntity): void {
   if (!ctx.factIds.has(id)) {
     ctx.report('unknown-fact', `This condition refers to the derived fact "${id}", which is not defined.`, path, entity);
     return;
   }
+  const problem = factProblem(id, op, operand);
+  if (problem) ctx.report(problem.rule, problem.message, path, entity);
   if (scope.kind === 'question') {
     ctx.report('fact-in-question-condition', `Question conditions cannot read the derived fact "${id}". Only routing and workflow conditions may.`, path, entity);
   } else if (scope.kind === 'routing' && scope.pass === 1) {
@@ -131,7 +137,7 @@ export function neverTrue(c: unknown): boolean {
   if (!isObj(c)) return false;
   if (typeof c['const'] === 'boolean') return c['const'] === false;
   if (Array.isArray(c['all'])) return c['all'].some(neverTrue);
-  if (Array.isArray(c['any'])) return c['any'].length > 0 && c['any'].every(neverTrue);
+  if (Array.isArray(c['any'])) return c['any'].every(neverTrue);
   if ('not' in c) return alwaysTrue(c['not']);
   return false;
 }
