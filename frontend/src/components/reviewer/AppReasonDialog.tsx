@@ -39,6 +39,7 @@ export interface AppReasonDialogProps {
 const useStyles = makeStyles({
   content: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, ...textStyle.body },
   intro: { margin: 0 },
+  sent: { ...textStyle.small, alignSelf: 'center' },
 });
 
 export function AppReasonDialog({
@@ -131,8 +132,14 @@ export function AppReasonDialog({
             ) : null}
           </DialogContent>
           <DialogActions>
-            <AppButton variant="secondary" onClick={onCancel}>
-              Cancel
+            {busy ? (
+              <span id={`${uid}-sent`} className={styles.sent}>
+                It is already sent.
+              </span>
+            ) : null}
+            {/* Cancel cannot stop a step that is already on its way, and after a lost answer closing does not undo it: the words say so. */}
+            <AppButton variant="secondary" disabledFocusable={busy} aria-describedby={busy ? `${uid}-sent` : undefined} onClick={busy ? undefined : onCancel}>
+              {ownLost ? 'Close' : 'Cancel'}
             </AppButton>
             <AppButton variant={variant} disabledFocusable={busy || lost || !!confirmBlocked} onClick={() => void submit()}>
               {confirmLabel}
