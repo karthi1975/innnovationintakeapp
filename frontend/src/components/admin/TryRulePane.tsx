@@ -26,6 +26,8 @@ export interface TryRulePaneProps {
   /** An edit is not saved yet (on its way, failed, or waiting): the result is the one before it. */
   unsaved: boolean;
   definition: Definition;
+  /** Reads the draft again (another admin saved). Offered beside the words that say so; unavailable while an edit of mine is not saved, so nothing typed is lost. */
+  onReadAgain?: (() => Promise<boolean>) | undefined;
 }
 
 const useStyles = makeStyles({
@@ -36,7 +38,7 @@ const useStyles = makeStyles({
   hidden: visuallyHidden,
 });
 
-export function TryRulePane({ typeId, domain, revision, unsaved, definition }: TryRulePaneProps) {
+export function TryRulePane({ typeId, domain, revision, unsaved, definition, onReadAgain }: TryRulePaneProps) {
   const styles = useStyles();
   const [asked, setAsked] = useState(revision);
   useEffect(() => {
@@ -46,6 +48,7 @@ export function TryRulePane({ typeId, domain, revision, unsaved, definition }: T
   }, [revision, unsaved, asked]);
 
   const q = useRoutingTrial(typeId, asked);
+  const [readFailed, setReadFailed] = useState(false);
   const failure = q.isError ? toApiFailure(q.error) : null;
   const older = q.isPlaceholderData || unsaved || asked !== revision;
 
@@ -94,7 +97,22 @@ export function TryRulePane({ typeId, domain, revision, unsaved, definition }: T
         <p className={styles.note}>{unsaved ? 'Your edit is not saved yet. This is the result before it.' : 'Trying your latest edit. This is the result before it.'}</p>
       ) : null}
       {newer ? (
-        <p className={styles.line}>Someone else has changed the draft since this page was read. Read the draft again to try the rules as they are now.</p>
+        <div className={styles.root}>
+          <p className={styles.line}>Someone else has changed the draft since this page was read. Read the draft again to try the rules as they are now.</p>
+          {onReadAgain ? (
+            <div>
+              <AppButton variant="secondary" disabledFocusable={unsaved} onClick={unsaved ? undefined : () => void onReadAgain().then((ok) => setReadFailed(!ok))}>
+                Read the draft again
+              </AppButton>
+              {unsaved ? <p className={styles.note}>Your edit is not saved yet. Read it again once it is.</p> : null}
+              {readFailed ? (
+                <p role="alert" className={styles.note}>
+                  The draft could not be read. Nothing was changed. Try again.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       ) : (
         <div data-testid="trial-result" aria-busy={older} className={older ? styles.older : undefined}>
           <TryRuleResult result={result} domain={domain} definition={definition} />

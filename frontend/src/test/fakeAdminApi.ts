@@ -143,6 +143,10 @@ export class FakeAdminApi {
    * there is nothing to try it on. `trialFailure` makes it refuse, as the server does with 404, 422 and 500.
    */
   trial: ((revision: number) => RoutingTrialResponse | Promise<RoutingTrialResponse>) | null = null;
+  /** The next publish loses its answer (a server fault): `before` it was taken, `after` it was. */
+  publishLost: 'before' | 'after' | null = null;
+  /** The next read of the draft fails (a server fault). */
+  failDraftRead = false;
   trialFailure: { code: ErrorCode; message: string; extra?: Partial<ApiErrorBody['error']> } | null = null;
   extraServerErrors: LintIssue[] = [];
   extraServerWarnings: LintIssue[] = [];
@@ -189,6 +193,18 @@ export class FakeAdminApi {
     d.entityRevs[r.entity] = { rev: d.revision, by, at: new Date().toISOString() };
     d.updatedBy = by;
     this.refreshFlags();
+  }
+
+  /** Another administrator publishes the draft as the next version, with their own note. */
+  otherAdminPublishes(notes = 'Theirs', by = BEA_ADMIN, typeId = 'innovation'): number {
+    const d = this.drafts.get(typeId) ?? this.openDraft(typeId, by);
+    const version = (this.latest(typeId)?.version ?? 0) + 1;
+    this.versions.set(typeId, [
+      ...(this.versions.get(typeId) ?? []),
+      { version, publishedBy: by, publishedAt: new Date().toISOString(), notes, definition: { ...structuredClone(d.definition), version } },
+    ]);
+    this.refreshFlags();
+    return version;
   }
 
   draftOf(typeId = 'innovation'): DraftState {
@@ -293,6 +309,10 @@ export class FakeAdminApi {
     if (!type) this.fail(config, 'NOT_FOUND', 'That request type does not exist.');
 
     if (sub === 'draft' && method === 'GET') {
+      if (this.failDraftRead) {
+        this.failDraftRead = false;
+        this.fail(config, 'INTERNAL', 'The server had a problem.');
+      }
       const d = this.drafts.get(typeId);
       return this.ok(config, { typeId, draft: d ? this.view(typeId, d) : null });
     }
@@ -439,6 +459,9 @@ export class FakeAdminApi {
       return this.ok(config, { typeId, draft: this.view(typeId, fresh) });
     }
     if (sub === 'draft/publish') {
+      const lost = this.publishLost;
+      this.publishLost = null;
+      if (lost === 'before') this.fail(config, 'INTERNAL', 'The server had a problem.');
       const req = body as PublishRequest;
       if (req.baseRevision !== d.revision) this.fail(config, 'CONFLICT', 'The draft changed since you last looked.', { currentVersion: d.revision });
       const latest = this.latest(typeId);
@@ -466,6 +489,7 @@ export class FakeAdminApi {
       fresh.revision = d.revision + 1;
       this.refreshFlags();
       const counts = diff?.counts ?? { added: 0, removed: 0, changed: 0 };
+      if (lost === 'after') this.fail(config, 'INTERNAL', 'The server had a problem.');
       return this.ok(config, { typeId, version, publishedAt: published.publishedAt, warnings: lint.warnings, diffCounts: counts, draft: this.view(typeId, fresh) });
     }
     return this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);

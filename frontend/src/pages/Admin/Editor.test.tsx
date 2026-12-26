@@ -33,7 +33,7 @@ describe('Editor: layout and the area navigator', () => {
   it('workflow and rubric are read-only views that say so, with no code box', async () => {
     const user = userEvent.setup();
     await openEditor(fake());
-    await user.click(within(nav()).getByRole('button', { name: /^Workflow/ }));
+    await user.click(within(nav()).getByRole('button', { name: /^Workflow \(/ }));
     expect(await screen.findByText('The workflow is shown here to read. It cannot be edited yet.')).toBeInTheDocument();
     expect(within(editorRegion()).queryByRole('textbox')).toBeNull();
     await user.click(within(nav()).getByRole('button', { name: /^Rubric/ }));
@@ -77,7 +77,11 @@ describe('Editor: each question edit is one typed operation with the current rev
     await waitFor(() => expect(fake().edits()).toHaveLength(1));
     await user.click(within(editorRegion()).getByRole('button', { name: 'Move down' }));
     await waitFor(() => expect(fake().edits()).toHaveLength(2));
-    expect(fake().edits().map((e) => e.baseRevision)).toEqual([1, 2]);
+    expect(
+      fake()
+        .edits()
+        .map((e) => e.baseRevision),
+    ).toEqual([1, 2]);
     expect(fake().edits()[1]?.edit).toMatchObject({ op: 'move', collection: 'question', id: 'q.cost', toIndex: 2 });
   });
 
@@ -96,7 +100,11 @@ describe('Editor: each question edit is one typed operation with the current rev
     await openEditor(fake());
     await selectQuestion(user, 'What will it cost?');
     const type = within(editorRegion()).getByRole('combobox', { name: 'Answer type' });
-    expect(within(type).getAllByRole('option').map((o) => o.textContent)).toContain('Yes or No, then describe');
+    expect(
+      within(type)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toContain('Yes or No, then describe');
     await user.selectOptions(type, 'singleChoice');
     await waitFor(() => expect(fake().edits()).toHaveLength(1));
     const edit = fake().edits()[0]!.edit;
@@ -124,7 +132,11 @@ describe('Editor: each question edit is one typed operation with the current rev
     await pick(user, editorRegion(), 'Section', 's2');
     await user.click(within(editorRegion()).getByRole('button', { name: 'Add this question' }));
     await waitFor(() => expect(fake().edits()).toHaveLength(1));
-    expect(fake().edits()[0]!.edit).toMatchObject({ op: 'add', collection: 'question', item: { id: 's2.who-sponsors-it', sectionId: 's2', label: 'Who sponsors it?', type: 'shortText' } });
+    expect(fake().edits()[0]!.edit).toMatchObject({
+      op: 'add',
+      collection: 'question',
+      item: { id: 's2.who-sponsors-it', sectionId: 's2', label: 'Who sponsors it?', type: 'shortText' },
+    });
     expect(await within(nav()).findByRole('button', { name: /Who sponsors it/ })).toBeInTheDocument();
   });
 

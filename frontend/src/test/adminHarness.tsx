@@ -22,11 +22,19 @@ export function installFakeAdmin(): { fake: () => FakeAdminApi } {
   return { fake: () => fake };
 }
 
-export async function openEditor(fake: FakeAdminApi, search = ''): Promise<ReturnType<typeof renderApp>> {
+/**
+ * Opens the editor page. The outline starts with every group closed (none is open until one is chosen); most tests work in it at once, so unless
+ * `groups: 'closed'` is asked for, the groups are opened first, as a person would by pressing each heading.
+ */
+export async function openEditor(fake: FakeAdminApi, search = '', options: { groups?: 'open' | 'closed' } = {}): Promise<ReturnType<typeof renderApp>> {
   if (!fake.drafts.has('innovation')) fake.openDraft('innovation');
   const app = renderApp(`/admin/types/innovation${search}`);
   await screen.findByRole('heading', { level: 1, name: 'Innovation' });
-  await screen.findByRole('navigation', { name: 'Areas of the definition' });
+  const outline = await screen.findByRole('navigation', { name: 'Areas of the definition' });
+  if (options.groups !== 'closed') {
+    const user = userEvent.setup();
+    for (const toggle of within(outline).queryAllByRole('button', { expanded: false })) await user.click(toggle);
+  }
   return app;
 }
 
@@ -38,6 +46,8 @@ export const railPanel = (name: 'Preview' | 'Checks' | 'Changes') => screen.getB
 
 /** Open a question in the navigator by its wording. */
 export async function selectQuestion(user: ReturnType<typeof userEvent.setup>, label: string): Promise<void> {
+  // A page that has just been opened starts with its groups closed: open the ones that are shut.
+  for (const toggle of within(nav()).queryAllByRole('button', { expanded: false })) await user.click(toggle);
   await user.click(within(nav()).getByRole('button', { name: new RegExp(`^${label.replace(/[?]/g, '\\?')}`) }));
 }
 

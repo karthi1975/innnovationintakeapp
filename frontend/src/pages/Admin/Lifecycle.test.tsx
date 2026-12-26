@@ -39,8 +39,12 @@ describe('Checks: errors and warnings in words, linked to the item, and publishi
     expect(publishButton()).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText(/Publishing is unavailable while \d+ errors? (is|are) open\. See Checks\./)).toBeInTheDocument();
     await user.click(publishButton());
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(fake().writes().filter((c) => c.path.endsWith('/publish'))).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: /^Publish Innovation version/ })).toBeNull();
+    expect(
+      fake()
+        .writes()
+        .filter((c) => c.path.endsWith('/publish')),
+    ).toHaveLength(0);
   });
 
   it('a label that looks like an id is a warning, and "Check with the server" runs the server\'s checks', async () => {
@@ -115,10 +119,10 @@ describe('Publish: the plan first, then one administrator publishes (D-28, D-29)
     await rewordCost(user);
     await saved();
     await user.click(publishButton());
-    const dialog = await screen.findByRole('alertdialog', { name: 'Publish Innovation version 2' });
+    const dialog = await screen.findByRole('region', { name: 'Publish Innovation version 2' });
     expect(within(dialog).getByText('Changed the wording of the question “What will it cost in total?”')).toBeInTheDocument();
-    expect(within(dialog).getByText(/Requests already started stay on the version they started with/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Requests started after you publish use version 2/)).toBeInTheDocument();
+    expect(within(dialog).getByText('It publishes 1 change. New requests use version 2. The requests already started keep theirs.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/cannot be edited or deleted/)).toBeInTheDocument();
     expect(within(dialog).queryByRole('checkbox')).toBeNull();
     await user.type(within(dialog).getByRole('textbox', { name: /Notes about this version/ }), 'Clearer cost wording');
     await user.click(within(dialog).getByRole('button', { name: 'Publish Innovation version 2' }));
@@ -126,7 +130,7 @@ describe('Publish: the plan first, then one administrator publishes (D-28, D-29)
     const call = fake().calls.find((c) => c.path.endsWith('/draft/publish'))!;
     expect(call.body).toEqual({ baseRevision: 2, notes: 'Clearer cost wording' });
     expect(fake().versions.get('innovation')).toHaveLength(2);
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('region', { name: /^Publish Innovation version/ })).toBeNull();
   });
 
   it('warnings must be acknowledged: nothing is sent until the box is ticked, then it goes with acknowledgeWarnings', async () => {
@@ -135,7 +139,7 @@ describe('Publish: the plan first, then one administrator publishes (D-28, D-29)
     await rewordCost(user, 'fact.hasAgreement');
     await saved();
     await user.click(publishButton());
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('region', { name: /^Publish Innovation version/ });
     expect(within(dialog).getByText(/looks like a technical id/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Publish Innovation version 2' }));
     expect(await within(dialog).findByText('Tick the box to say you have read the warnings.')).toBeInTheDocument();
@@ -151,10 +155,16 @@ describe('Publish: the plan first, then one administrator publishes (D-28, D-29)
     await openEditor(fake());
     await rewordCost(user);
     await saved();
-    const issue: LintIssue = { rule: 'routing-example-failed', severity: 'error', message: 'Routing example "Patient data" fails: expected Security.', path: 'routing.examples[0]', entity: { kind: 'routing example', id: 'ex1' } };
+    const issue: LintIssue = {
+      rule: 'routing-example-failed',
+      severity: 'error',
+      message: 'Routing example "Patient data" fails: expected Security.',
+      path: 'routing.examples[0]',
+      entity: { kind: 'routing example', id: 'ex1' },
+    };
     fake().extraServerErrors = [issue];
     await user.click(publishButton());
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('region', { name: /^Publish Innovation version/ });
     await user.click(within(dialog).getByRole('button', { name: 'Publish Innovation version 2' }));
     expect(await within(dialog).findByText('It was not published: the draft has errors.')).toBeInTheDocument();
     expect(within(dialog).getByText(/Routing example "ex1": Routing example "Patient data" fails/)).toBeInTheDocument();
@@ -166,9 +176,11 @@ describe('Publish: the plan first, then one administrator publishes (D-28, D-29)
     await openEditor(fake());
     await rewordCost(user);
     await saved();
-    fake().extraServerWarnings = [{ rule: 'sample-rubric', severity: 'warning', message: 'A sample rubric is disabled in deployed stages.', path: 'rubrics[0]', entity: { kind: 'rubric', id: 'r1' } }];
+    fake().extraServerWarnings = [
+      { rule: 'sample-rubric', severity: 'warning', message: 'A sample rubric is disabled in deployed stages.', path: 'rubrics[0]', entity: { kind: 'rubric', id: 'r1' } },
+    ];
     await user.click(publishButton());
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('region', { name: /^Publish Innovation version/ });
     await user.click(within(dialog).getByRole('button', { name: 'Publish Innovation version 2' }));
     expect(await within(dialog).findByText('It was not published.')).toBeInTheDocument();
     expect(within(dialog).getAllByText(/Rubric "r1": A sample rubric is disabled/).length).toBeGreaterThan(0);
@@ -180,12 +192,12 @@ describe('Publish: the plan first, then one administrator publishes (D-28, D-29)
     await rewordCost(user);
     await saved();
     await user.click(publishButton());
-    const dialog = await screen.findByRole('alertdialog');
+    const dialog = await screen.findByRole('region', { name: /^Publish Innovation version/ });
     fake().otherAdminEdit({ op: 'update', collection: 'question', id: 'q.size', set: { help: 'Why we ask: capacity.' } });
     await user.click(within(dialog).getByRole('button', { name: 'Publish Innovation version 2' }));
-    expect(await within(dialog).findByText('It was not published: the draft changed after you opened this window.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('It was not published: the draft changed after you opened this step.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Read the draft again' }));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('region', { name: /^Publish Innovation version/ })).toBeNull());
     await chooseTab(user, 'Changes');
     expect(await within(railPanel('Changes')).findByText(/Changed the help text of the question “How many people will use it\?”/)).toBeInTheDocument();
   });
@@ -244,7 +256,9 @@ describe('Two administrators: conflicts name who and offer the choice (Learned h
     await waitFor(() => expect(fake().edits()).toHaveLength(2));
     expect(fake().edits()[1]).toMatchObject({ baseRevision: 2, edit: { set: { help: 'Why we ask: budget.' } } });
     await waitFor(() => expect(screen.queryByText('question "q.cost" was changed by someone else.')).toBeNull());
-    const q = fake().draftOf().definition.questions.find((x) => x.id === 'q.cost')!;
+    const q = fake()
+      .draftOf()
+      .definition.questions.find((x) => x.id === 'q.cost')!;
     expect(q).toMatchObject({ label: 'What is the total cost?', help: 'Why we ask: budget.' });
   });
 

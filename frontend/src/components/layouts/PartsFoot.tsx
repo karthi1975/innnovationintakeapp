@@ -3,7 +3,7 @@
  * of the window where there is room for it (wide and tall), and is simply the end of the page on a smaller window or with a large zoom.
  * Finish later saves first; when that fails it says so here, beside the button, and the person stays.
  */
-import { makeStyles, tokens } from '@fluentui/react-components';
+import { makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { useState, type ReactNode } from 'react';
 import { density, media } from '../../theme/density.ts';
 import { border, surface } from '../../theme/semantic.ts';
@@ -26,6 +26,8 @@ const useStyles = makeStyles({
     [media.wide]: { flexBasis: '100%' },
     [media.twoPane]: { position: 'sticky', bottom: 0, zIndex: 5 },
   },
+  // Inside a preview (the admin editor) the foot is only the end of the preview: it never sticks over the page.
+  inline: { position: 'static', borderTopWidth: 0 },
   words: { minWidth: 0, overflowWrap: 'anywhere' },
 });
 
@@ -42,9 +44,11 @@ export interface PartsFootProps {
   page: FormPage | null;
   /** Finish later without a page around the form (a preview); absent: no such button. */
   onSaveForLater?: (() => void) | undefined;
+  /** A preview inside another page: not sticky. */
+  inline?: boolean | undefined;
 }
 
-export function PartsFoot({ children, reason, onBack, busy, stayed, page, onSaveForLater }: PartsFootProps) {
+export function PartsFoot({ children, reason, onBack, busy, stayed, page, onSaveForLater, inline }: PartsFootProps) {
   const styles = useStyles();
   const [leaving, setLeaving] = useState(false);
   const [kept, setKept] = useState(false);
@@ -61,7 +65,7 @@ export function PartsFoot({ children, reason, onBack, busy, stayed, page, onSave
     setKept(!left);
   };
   return (
-    <div className={styles.foot}>
+    <div className={mergeClasses(styles.foot, inline && styles.inline)}>
       {children}
       {onBack ? (
         <AppButton variant="secondary" onClick={onBack}>

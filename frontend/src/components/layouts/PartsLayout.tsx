@@ -142,8 +142,8 @@ export function PartsLayout({ ctx, layout }: { ctx: LayoutContext; layout: Paged
         </div>
       )}
       {review ? null : (
-        <PartsFoot page={page} busy={form.holding} stayed={form.stayed} onBack={idx > 0 ? form.back : undefined} onSaveForLater={ctx.onSaveForLater}>
-          <AppButton variant="primary" disabledFocusable={form.holding} onClick={form.onContinue}>
+        <PartsFoot inline={ctx.embedded} page={page} busy={form.holding} stayed={form.stayed} onBack={idx > 0 ? form.back : undefined} onSaveForLater={ctx.onSaveForLater}>
+          <AppButton variant={ctx.embedded ? 'secondary' : 'primary'} disabledFocusable={form.holding} onClick={form.onContinue}>
             {form.holding ? 'Saving before moving on…' : form.returnToCheck ? 'Back to check your answers' : 'Continue'}
           </AppButton>
         </PartsFoot>

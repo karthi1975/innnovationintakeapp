@@ -123,6 +123,16 @@ describe('Try this rule: what the draft would change on the requests already sen
     expect(screen.getByRole('status')).toHaveTextContent('');
   });
 
+  it('offers to read the draft again beside that, unless an edit of mine is not saved (nothing typed is lost)', async () => {
+    fake.trial = () => result({ revision: 5 });
+    const again = vi.fn(() => Promise.resolve(true));
+    const { set } = mount({ revision: 2, onReadAgain: again });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Read the draft again' }));
+    expect(again).toHaveBeenCalledTimes(1);
+    set({ revision: 2, unsaved: true, onReadAgain: again });
+    expect(screen.getByRole('button', { name: 'Read the draft again' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('fails on its own and tries again when asked', async () => {
     fake.trialFailure = { code: 'INTERNAL', message: 'The server had a problem.' };
     mount();

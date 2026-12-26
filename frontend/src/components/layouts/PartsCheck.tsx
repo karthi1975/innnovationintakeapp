@@ -128,6 +128,7 @@ export function PartsCheck({ ctx, form, page, changes }: PartsCheckProps) {
         {page?.sendNotice}
       </div>
       <PartsFoot
+        inline={ctx.embedded}
         page={page}
         busy={form.holding}
         stayed={form.stayed}
@@ -135,7 +136,12 @@ export function PartsCheck({ ctx, form, page, changes }: PartsCheckProps) {
         onSaveForLater={ctx.onSaveForLater}
         reason={blocked ? <span id={reasonId}>{reason}</span> : null}
       >
-        <AppButton variant="primary" disabledFocusable={blocked} aria-describedby={blocked ? reasonId : undefined} onClick={blocked ? undefined : ctx.onSubmit}>
+        <AppButton
+          variant={ctx.embedded ? 'secondary' : 'primary'}
+          disabledFocusable={blocked}
+          aria-describedby={blocked ? reasonId : undefined}
+          onClick={blocked ? undefined : ctx.onSubmit}
+        >
           {extra?.sendLabel(ctx.answers) ?? ctx.submitLabel ?? 'Send'}
         </AppButton>
       </PartsFoot>

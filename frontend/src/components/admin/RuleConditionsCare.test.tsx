@@ -111,3 +111,12 @@ describe('Focus goes to a button, never to the page', () => {
     expect(screen.getByRole('group', { name: /^Answers for/ })).toHaveAccessibleDescription('Choose at least one answer.');
   });
 });
+
+describe('The arrows beside long sentences', () => {
+  it('never shrink', () => {
+    mount({ any: [first, second] });
+    const arrow = head(/is more than 10/).querySelector('svg');
+    expect(arrow).not.toBeNull();
+    expect(getComputedStyle(arrow as Element).flexShrink).toBe('0');
+  });
+});

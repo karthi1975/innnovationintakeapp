@@ -18,7 +18,8 @@ const labelOf = (id: string): string | undefined => fake().draftOf().definition.
 
 describe('W7: reopening the editor shows the current draft', () => {
   async function leaveAndComeBack(user: User): Promise<void> {
-    await user.click(screen.getByRole('link', { name: 'Version history' }));
+    await user.click(screen.getByRole('button', { name: 'Version history' }));
+    await user.click(await screen.findByRole('link', { name: 'All versions' }));
     await screen.findByRole('link', { name: 'Back to the editor' });
     await user.click(screen.getByRole('link', { name: 'Back to the editor' }));
     await screen.findByRole('navigation', { name: 'Areas of the definition' });
@@ -47,7 +48,8 @@ describe('W7: reopening the editor shows the current draft', () => {
     await openEditor(fake());
     await reword(user, 'How many people will use it?', 'How many staff will use it?');
     await screen.findByText(/^Saved /);
-    await user.click(screen.getByRole('link', { name: 'Version history' }));
+    await user.click(screen.getByRole('button', { name: 'Version history' }));
+    await user.click(await screen.findByRole('link', { name: 'All versions' }));
     await screen.findByRole('link', { name: 'Back to the editor' });
     fake().otherAdminEdit({ op: 'update', collection: 'question', id: 'q.cost', set: { label: 'What is the total cost?' } });
     await user.click(screen.getByRole('link', { name: 'Back to the editor' }));

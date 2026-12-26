@@ -65,7 +65,7 @@ function PagedBody({ ctx, layout }: { ctx: LayoutContext; layout: PagedLayoutSpe
       {ctx.notice}
       {review ? null : (
         <div className={styles.actions}>
-          <AppButton variant="primary" disabledFocusable={holding} onClick={form.onContinue}>
+          <AppButton variant={ctx.embedded ? 'secondary' : 'primary'} disabledFocusable={holding} onClick={form.onContinue}>
             {holding ? 'Saving before moving on…' : form.returnToCheck ? 'Back to check your answers' : 'Continue'}
           </AppButton>
           {idx > 0 ? (

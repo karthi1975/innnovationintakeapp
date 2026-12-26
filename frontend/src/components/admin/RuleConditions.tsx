@@ -4,7 +4,7 @@
  * builder (today's), for that condition alone. A rule with one condition is open at once. Nothing is sent by opening or closing; an edit
  * sends the whole rule with only that condition changed (`ruleSentences.ts`).
  */
-import { Checkbox, makeStyles, tokens } from '@fluentui/react-components';
+import { Checkbox, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { ChevronDown16Regular, ChevronRight16Regular } from '@fluentui/react-icons';
 import type { Condition, Question } from '@intake/shared/definitions/types';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -52,6 +52,9 @@ const useStyles = makeStyles({
     ...pad(density.pad.rowV, density.pad.rowH),
     borderTop: `${tokens.strokeWidthThin} solid ${brand.saltFlat}`,
   },
+  // `hidden` alone loses to the display of `body`: a closed condition that is kept for its unfinished rows must really be gone from the screen.
+  shut: { display: 'none' },
+  arrow: { flexShrink: 0 },
   ticks: { display: 'flex', flexDirection: 'column' },
   question: { ...textStyle.small, color: brand.slateGray, margin: 0 },
   note: { ...textStyle.small, color: brand.slateGray, margin: 0 },
@@ -176,12 +179,12 @@ export function RuleConditions({ when, questions, builder, onChange }: RuleCondi
               aria-expanded={isOpen}
               onClick={() => toggle(i)}
             >
-              {isOpen ? <ChevronDown16Regular aria-hidden /> : <ChevronRight16Regular aria-hidden />}
+              {isOpen ? <ChevronDown16Regular aria-hidden className={styles.arrow} /> : <ChevronRight16Regular aria-hidden className={styles.arrow} />}
               <span>{sentenceOf(p.condition, ctx)}</span>
               {typing ? <span className={styles.note}>(not finished)</span> : null}
             </button>
             {isOpen || typing ? (
-              <div className={styles.body} hidden={!isOpen}>
+              <div className={mergeClasses(styles.body, !isOpen && styles.shut)} hidden={!isOpen}>
                 {p.kind === 'sentence' ? (
                   ticks(p, i)
                 ) : (

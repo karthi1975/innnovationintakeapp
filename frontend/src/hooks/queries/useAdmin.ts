@@ -93,14 +93,14 @@ export function useExplainOnServer(typeId: string) {
   return useMutation({ mutationFn: (body: ExplainRequest) => adminService.explain(typeId, body) });
 }
 
+/** A new draft can reuse a revision number, and a publish changes what "before" is: no trial kept under a number may be read as the answer for the next draft. */
+const dropTrials = (qc: QueryClient): void => qc.removeQueries({ queryKey: ['admin', 'routing-trial'] });
+
 /**
  * The draft's routing rules tried on the requests already sent. `revision` is the saved draft it is asked for, and it is part of the key:
  * a reply for an older revision is kept under its own key and never shown as the answer for a newer one. The last answer is kept while the
  * next one comes (`isPlaceholderData`), so the pane can say it belongs to an older edit instead of going blank.
  */
-/** A new draft can reuse a revision number, and a publish changes what "before" is: no trial kept under a number may be read as the answer for the next draft. */
-const dropTrials = (qc: QueryClient): void => qc.removeQueries({ queryKey: ['admin', 'routing-trial'] });
-
 export function useRoutingTrial(typeId: string, revision: number) {
   return useQuery({
     queryKey: ['admin', 'routing-trial', typeId, revision] as const,

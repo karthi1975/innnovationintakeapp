@@ -2,7 +2,7 @@
  * Small form controls for the definition editor: a labelled text box that saves when it loses focus (one typed edit
  * per change, not one per key), a labelled text area likewise, and a labelled list to pick from.
  */
-import { Field, Input, Select, Textarea } from '@fluentui/react-components';
+import { Field, Input, Select, Textarea, makeStyles } from '@fluentui/react-components';
 import { useEffect, useId, useState } from 'react';
 import { useTypingApi, type ScreenVersion } from './typing.ts';
 
@@ -81,7 +81,13 @@ export function CommitInput({ label, value, onCommit, check, hint, required, dis
     if (msg === null && next !== value) run(() => onCommit(next));
   };
   return (
-    <Field label={label} {...(hint ? { hint } : {})} {...(required ? { required } : {})} validationState={problem ? 'error' : under ? 'warning' : 'none'} {...(problem ? { validationMessage: problem } : under ? { validationMessage: SOMEONE_CHANGED } : {})}>
+    <Field
+      label={label}
+      {...(hint ? { hint } : {})}
+      {...(required ? { required } : {})}
+      validationState={problem ? 'error' : under ? 'warning' : 'none'}
+      {...(problem ? { validationMessage: problem } : under ? { validationMessage: SOMEONE_CHANGED } : {})}
+    >
       <Input value={text} disabled={disabled} onChange={(_, d) => change(d.value)} onBlur={finish} />
     </Field>
   );
@@ -97,7 +103,13 @@ export function CommitTextarea({ label, value, onCommit, check, hint, required, 
     if (msg === null && next !== value) run(() => onCommit(next));
   };
   return (
-    <Field label={label} {...(hint ? { hint } : {})} {...(required ? { required } : {})} validationState={problem ? 'error' : under ? 'warning' : 'none'} {...(problem ? { validationMessage: problem } : under ? { validationMessage: SOMEONE_CHANGED } : {})}>
+    <Field
+      label={label}
+      {...(hint ? { hint } : {})}
+      {...(required ? { required } : {})}
+      validationState={problem ? 'error' : under ? 'warning' : 'none'}
+      {...(problem ? { validationMessage: problem } : under ? { validationMessage: SOMEONE_CHANGED } : {})}
+    >
       <Textarea value={text} rows={rows} resize="vertical" disabled={disabled} onChange={(_, d) => change(d.value)} onBlur={finish} />
     </Field>
   );
@@ -121,9 +133,13 @@ export interface SelectFieldProps {
   hideLabel?: boolean | undefined;
 }
 
+/** A list is never wider than its place: a long answer is cut inside it, not pushed out of the window. */
+const useSelectStyles = makeStyles({ fit: { minWidth: 0, maxWidth: '100%' } });
+
 export function SelectField({ label, value, choices, onChange, hint, placeholder, disabled, hideLabel }: SelectFieldProps) {
+  const fit = useSelectStyles().fit;
   const select = (
-    <Select aria-label={hideLabel ? label : undefined} value={value} disabled={disabled} onChange={(_, d) => onChange(d.value)}>
+    <Select className={fit} aria-label={hideLabel ? label : undefined} value={value} disabled={disabled} onChange={(_, d) => onChange(d.value)}>
       {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
       {choices.map((c) => (
         <option key={c.value} value={c.value}>
@@ -132,7 +148,9 @@ export function SelectField({ label, value, choices, onChange, hint, placeholder
       ))}
     </Select>
   );
-  return hideLabel ? select : (
+  return hideLabel ? (
+    select
+  ) : (
     <Field label={label} {...(hint ? { hint } : {})}>
       {select}
     </Field>
