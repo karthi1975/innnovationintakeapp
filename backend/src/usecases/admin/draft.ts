@@ -4,6 +4,7 @@
 // questions both succeed, because the loser of a storage race re-reads and re-checks instead of failing.
 import type { DiscardResponse, DraftDiffResponse, DraftResponse, EditRequest, EditResponse, OpenDraftResponse, AdminLintResponse } from '@intake/shared/api/admin';
 import { applyEdit, describeEntityKey, editedItem, entityKeyOf, ID_FIELD, type DefinitionEdit, type EditCollection } from '@intake/shared/definitions/edits';
+import type { DoorRequirement } from '@intake/shared/definitions/doors';
 import type { Definition, Question, Transition } from '@intake/shared/definitions/types';
 import { diffDefinitions } from '@intake/shared/engine/diff/diff';
 import { checkCondition, type ConditionScope } from '@intake/shared/lint/conditions';
@@ -75,6 +76,12 @@ function conditionsOf(collection: EditCollection, item: unknown): Scoped[] {
     const inList = (reqs: Transition['requires'], at: string): Scoped[] =>
       reqs.flatMap((req, i) => ('condition' in req ? [{ condition: req.condition, scope: { kind: 'workflow' }, path: `${at}requires[${i}].condition` }] : []));
     return [...inList(t.requires, ''), ...(t.branches ?? []).flatMap((b, i) => inList(b.requires, `branches[${i}].`))];
+  }
+  if (collection === 'doorRequirement') {
+    // Only while it is switched on, as the linter does: a broken condition must never stop an admin from switching the requirement off.
+    const { status, settings } = item as DoorRequirement;
+    const when = settings.appliesWhen;
+    return status === 'active' && when !== null && when !== 'always' ? [{ condition: when, scope: { kind: 'workflow' }, path: 'settings.appliesWhen' }] : [];
   }
   return [];
 }
