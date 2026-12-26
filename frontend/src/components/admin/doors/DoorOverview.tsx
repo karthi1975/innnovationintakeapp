@@ -155,7 +155,7 @@ function AddRequirement({ domain, label, definition, send, onAdded }: { domain: 
     if (!item) return setProblem(missing ?? 'Choose what it uses.');
     setProblem(null);
     if (await send({ op: 'add', collection: 'doorRequirement', item })) {
-      added({ ...value, name: '', purpose: '', problem: null });
+      added({ ...value, name: '', purpose: '', problem: null }, value);
       onAdded(item.id);
     }
   };

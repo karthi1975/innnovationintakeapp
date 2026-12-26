@@ -52,8 +52,10 @@ export interface DraftEditor {
   /** False when their version could not be read: the change still waits. */
   seeTheirs: () => Promise<boolean>;
   reapplyMine: () => Promise<void>;
-  /** Gives up the changes that wait on this item (without one: on the first conflict). */
-  dismissConflict: (item?: string) => void;
+  /** Gives up what waits on the first conflict, at once and without reading theirs. */
+  dismissConflict: () => void;
+  /** "Keep theirs": reads and shows theirs, then gives up what waited when it was pressed. */
+  keepTheirs: () => Promise<void>;
   dismissNotice: () => void;
   /** Replace everything with what the server holds: the person discarded the draft, and their unsaved edits with it. */
   adopt: (draft: DraftView) => void;
@@ -98,8 +100,8 @@ export interface DraftCore {
   setStatus: (status: SaveStatus | null) => void;
   setProblem: (words: string | null) => void;
   setNotice: (words: string) => void;
-  /** The boxes of this item show what is saved. */
-  replaceWords: (item: string) => void;
+  /** The boxes of this item show what is saved, but for words typed after `pressed`. */
+  replaceWords: (item: string, pressed: number) => void;
 }
 export type SendAgain = (edit: DefinitionEdit, opts: { replay: true; seq: number; seen: number; base?: number }) => Promise<boolean>;
 

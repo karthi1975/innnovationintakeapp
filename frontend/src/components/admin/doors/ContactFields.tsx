@@ -51,7 +51,7 @@ export function ContactFields({ label, value, onCommit, onRemove, removeLabel }:
   const typing = useTypingApi();
   // Each box follows its own saved value, and keeps typed words when it moves under them (see `useTyped`).
   const kept = useKept<KeptContact>(fieldOf(label));
-  const from = (k: keyof ContactProblems) => ({ first: kept.first?.boxes[k], stays: kept.stays });
+  const from = (k: keyof ContactProblems) => ({ first: kept.first?.boxes[k], firstAt: kept.firstAt, stays: kept.stays });
   const name = useTyped(value?.name ?? '', from('name'));
   const email = useTyped(value?.email ?? '', from('email'));
   const role = useTyped(value?.role ?? '', from('role'));
@@ -67,7 +67,7 @@ export function ContactFields({ label, value, onCommit, onRemove, removeLabel }:
     for (const b of Object.values(boxes)) b.settle();
     if (Object.keys(problems).length > 0) {
       const words = name.text.trim() !== (value?.name ?? '') || email.text.trim() !== (value?.email ?? '') || role.text.trim() !== (value?.role ?? '');
-      if (words) kept.keep({ boxes: { name: { text: text.name.trim(), started: name.started }, email: { text: text.email.trim(), started: email.started }, role: { text: text.role.trim(), started: role.started } }, touched: left });
+      if (words) kept.keep({ boxes: { name: { text: text.name.trim(), started: name.started }, email: { text: text.email.trim(), started: email.started }, role: { text: text.role.trim(), started: role.started } }, touched: left }, Math.max(name.typedAt, email.typedAt, role.typedAt));
       else kept.forget();
       return;
     }

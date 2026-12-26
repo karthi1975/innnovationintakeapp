@@ -7,10 +7,9 @@ interface EditorNoticesProps {
   refreshFailed: string | null;
   onRefresh: () => void;
   editor: DraftEditor;
-  onKeepTheirs: () => Promise<void>;
 }
 
-export function EditorNotices({ refreshFailed, onRefresh, editor, onKeepTheirs }: EditorNoticesProps) {
+export function EditorNotices({ refreshFailed, onRefresh, editor }: EditorNoticesProps) {
   return (
     <>
       {refreshFailed !== null ? (
@@ -29,7 +28,7 @@ export function EditorNotices({ refreshFailed, onRefresh, editor, onKeepTheirs }
           waiting={editor.conflictsWaiting}
           onSeeTheirs={editor.seeTheirs}
           onReapply={editor.reapplyMine}
-          onDismiss={onKeepTheirs}
+          onDismiss={editor.keepTheirs}
         />
       ) : null}
       {editor.problem ? (

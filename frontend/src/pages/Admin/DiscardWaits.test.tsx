@@ -1,6 +1,7 @@
 /** Discard asks only when the saves on their way have landed: it never says "nothing to lose" of words just typed, and no save lands after it. */
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError } from 'axios';
 import { describe, expect, it } from 'vitest';
 import { editorRegion, installFakeAdmin, openEditor } from '../../test/adminHarness.tsx';
 import { api } from '../../services/api.ts';
@@ -9,7 +10,10 @@ const { fake } = installFakeAdmin();
 type User = ReturnType<typeof userEvent.setup>;
 type Adapter = (c: { url?: string }) => Promise<unknown>;
 const why = () => within(editorRegion()).getByRole('textbox', { name: /^Why we ask/ });
-const help = () => fake().draftOf().definition.questions.find((q) => q.id === 'q.cost')!.help;
+const help = () =>
+  fake()
+    .draftOf()
+    .definition.questions.find((q) => q.id === 'q.cost')!.help;
 const pause = () => act(async () => void (await new Promise((done) => setTimeout(done, 60))));
 
 /** Holds every call of this path before it reaches the server, until it is let go. */
@@ -118,6 +122,68 @@ describe('Discard with a save on its way', () => {
     await screen.findByText('The draft of Innovation was discarded.');
     await pause();
     expect(help()).not.toBe('Budget');
+  });
+});
+
+describe('A discard that was sent', () => {
+  const sent = async (user: User, path: () => () => void): Promise<{ dialog: HTMLElement; release: () => void }> => {
+    await openEditor(fake(), '?area=question&item=q.cost');
+    await user.type(why(), 'Budget');
+    await user.click(screen.getByRole('button', { name: 'Discard draft…' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await waitFor(() => expect(dialog).toHaveTextContent('You will lose 1 unpublished change.'));
+    const release = path();
+    await user.click(red(dialog));
+    return { dialog, release };
+  };
+  const keep = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Keep editing' });
+
+  it('cannot be walked away from: neither "Keep editing" nor Escape closes the box, and it says "Discarding…"', async () => {
+    const user = userEvent.setup();
+    const { dialog, release } = await sent(user, () => hold(/draft\/discard$/));
+    await waitFor(() => expect(red(dialog)).toHaveTextContent(/^Discarding…$/));
+    expect(keep(dialog)).toHaveAttribute('aria-disabled', 'true');
+    await user.click(keep(dialog));
+    await user.keyboard('{Escape}');
+    await pause();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    release();
+    await screen.findByText('The draft of Innovation was discarded.');
+  });
+
+  it.each([
+    ['was refused', 400, 'The draft was not discarded.'],
+    ['has no answer in time', undefined, 'We could not tell whether the draft was discarded.'],
+  ])('that %s: the box says so, and both buttons and Escape work again', async (_, status, words) => {
+    const user = userEvent.setup();
+    const { dialog } = await sent(user, () => {
+      const real = api.defaults.adapter as unknown as Adapter;
+      api.defaults.adapter = (async (c: { url?: string }) => {
+        if (!/draft\/discard$/.test(c.url ?? '')) return real(c);
+        const answer = status ? ({ status, data: { error: { code: 'VALIDATION', message: 'No.' } } } as never) : undefined;
+        throw new AxiosError('timeout of 30000ms exceeded', 'ECONNABORTED', c as never, {}, answer);
+      }) as never;
+      return () => undefined;
+    });
+    expect(await within(dialog).findByText(words)).toBeInTheDocument();
+    expect(red(dialog)).toHaveTextContent(/^Discard 1 change$/);
+    expect(red(dialog)).not.toHaveAttribute('aria-disabled', 'true');
+    expect(keep(dialog)).not.toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(why()).toHaveValue('Budget');
+  });
+
+  it('while it still waits for saves, Escape closes the box and nothing is discarded', async () => {
+    const user = userEvent.setup();
+    await openEditor(fake(), '?area=question&item=q.cost');
+    const release = hold(EDITS);
+    await typeAndAsk(user);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    release();
+    await waitFor(() => expect(help()).toBe('Budget'));
+    expect(sentDiscards()).toBe(0);
   });
 });
 

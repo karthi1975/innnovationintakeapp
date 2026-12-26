@@ -7,6 +7,10 @@
 import { createContext, useContext } from 'react';
 import type { DraftView } from '@intake/shared/api/admin';
 
+let moments = 0;
+/** The next moment of this page. Typing and the person's choices take one each, so it is known which came first. */
+export const moment = (): number => (moments += 1);
+
 /** What the screen showed: the draft revision and each item's revision. */
 export interface ScreenVersion {
   rev: number;
@@ -20,7 +24,7 @@ export interface TypingApi {
   withSeen: <T>(version: ScreenVersion, run: () => T) => T;
   /** A box says it keeps typed words that differ from a newer saved value (so the notice stays true). */
   keep: (id: string, on: boolean) => void;
-  /** Goes up when the person chose to replace what is shown (discard, "See theirs"): typed words give way. Inside an item's form (`KeptItem`) it is that item's own. */
+  /** The moment the person last chose to replace what is shown (discard, "See theirs", "Keep theirs"): words typed before it give way, words typed since stay. Inside an item's form (`KeptItem`) it is that item's own. */
   resets: number;
   /** The same for one item, by entity key: "See theirs" replaces the item of the conflict and no other. */
   resetsOf?: (item: string) => number;

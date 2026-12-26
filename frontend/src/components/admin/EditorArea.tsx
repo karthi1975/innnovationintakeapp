@@ -8,7 +8,7 @@ import { pad } from '../common/styles.ts';
 import { AppPanel } from '../reviewer/index.ts';
 import { DoorsArea } from './doors/DoorsArea.tsx';
 import { AREA_NAMES, type Selection } from './editorModel.ts';
-import { NewQuestion, type QuestionInWriting } from './NewQuestion.tsx';
+import { NewQuestion, type NewQuestionProps, type QuestionInWriting } from './NewQuestion.tsx';
 import { QuestionEditor } from './QuestionEditor.tsx';
 import { RubricView, WorkflowView } from './ReadOnlyAreas.tsx';
 import { RoutingEditor } from './RoutingEditor.tsx';
@@ -37,7 +37,7 @@ export interface EditorAreaProps {
   go: (s: Selection | null) => void;
   /** The question being written under "Add a question", kept by the page. */
   written: QuestionInWriting | null;
-  onWrite: (q: QuestionInWriting | null) => void;
+  onWrite: NewQuestionProps['onWrite'];
   onCreated: (id: string, info: { label: string; sectionId: string }) => void;
   onImported: (res: ImportLibraryResponse) => void;
 }

@@ -1,7 +1,8 @@
 /**
  * useDiscarding: the Discard question of the editor. Saves on their way finish first, then the server counts what
  * would be lost (again whenever something is saved while the box is open). The same wait comes before the discard is
- * sent, so no save lands after it. "Keep editing" closes the box at any time, and a discard that still waits is not sent.
+ * sent, so no save lands after it. "Keep editing" closes the box until
+ * then, and a discard that still waits is not sent.
  */
 import type { DraftView } from '@intake/shared/api/admin';
 import { useRef, useState } from 'react';
@@ -13,6 +14,8 @@ export interface Discarding {
   /** How many changes would be lost; `null` while saves are on their way, while it is being counted, or when it could not be. */
   changes: number | null;
   countFailed: boolean;
+  /** The discard went to the server and has no answer yet: it cannot be taken back. */
+  sent: boolean;
   ask: () => void;
   cancel: () => void;
   discard: () => Promise<void>;
@@ -29,6 +32,7 @@ export function useDiscarding(typeId: string, { settled, revision }: DraftEditor
     open,
     changes: count.data ? count.data.diff.entries.length : null,
     countFailed: count.isError,
+    sent: discard.isPending,
     ask: () => {
       const mine = ++opening.current;
       setQuiet(0);

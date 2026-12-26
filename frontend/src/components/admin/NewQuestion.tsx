@@ -7,7 +7,7 @@ import { Field, Input, makeStyles } from '@fluentui/react-components';
 import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import { FIELD_TYPES } from '@intake/shared/definitions/registries';
 import type { Definition, FieldType, Question } from '@intake/shared/definitions/types';
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { density } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { SelectField } from './controls.tsx';
@@ -24,7 +24,7 @@ export interface QuestionInWriting {
 export interface NewQuestionProps {
   definition: Definition;
   written: QuestionInWriting | null;
-  onWrite: (q: QuestionInWriting | null) => void;
+  onWrite: Dispatch<SetStateAction<QuestionInWriting | null>>;
   send: (edit: DefinitionEdit) => Promise<boolean>;
   /** Called once the add was saved: the new id, its words and the section it landed in (at the end of that section). */
   onCreated: (id: string, info: { label: string; sectionId: string }) => void;
@@ -92,7 +92,8 @@ export function NewQuestion({ definition, written, onWrite, send, onCreated }: N
       index: last + 1,
     });
     if (!ok) return;
-    onWrite(null);
+    // The next question may have been begun while this one was being saved.
+    onWrite((q) => (q?.label.trim() === text ? null : q));
     onCreated(id, { label: text, sectionId });
   };
 

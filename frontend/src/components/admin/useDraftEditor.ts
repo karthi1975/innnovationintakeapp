@@ -15,10 +15,10 @@ import { ADMIN_DRAFT_KEY } from '../../hooks/queries/useAdmin.ts';
 import { adminService } from '../../services/adminService.ts';
 import type { SaveStatus } from '../layout/index.ts';
 import { clock, noticeWords, type DraftCore, type DraftEditor, type EditConflict, type Moved } from './draftEditor.ts';
-import { answering, dismissConflict, reapplyMine, retryFailed, seeTheirs, settled } from './heldEdits.ts';
+import { answering, dismissConflict, keepTheirs, reapplyMine, retryFailed, seeTheirs, settled } from './heldEdits.ts';
 import { postEdit } from './postEdit.ts';
 import { joinWaiting, type Held } from './waiting.ts';
-import type { ScreenVersion, TypingApi } from './typing.ts';
+import { moment, type ScreenVersion, type TypingApi } from './typing.ts';
 
 export function useDraftEditor(typeId: string, initial: DraftView, self: string | undefined): DraftEditor {
   const [definition, setDefinition] = useState<Definition>(initial.definition);
@@ -100,7 +100,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     (draft: DraftView): void => {
       take(draft);
       commit([]);
-      setResets((r) => ({ ...r, all: r.all + 1 }));
+      setResets({ all: moment(), of: {} });
       refresh();
     },
     [take, commit, refresh],
@@ -187,7 +187,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     (): DraftCore => ({
       ...{ typeId, self, rev, local, confirmed, revs: entityRevsRef, held, pending, chain, ownRev, retrying, answers },
       ...{ commit, refresh, take, saved, savedAlready, setDefinition, setStatus, setProblem, setNotice: setNoticeRaw },
-      replaceWords: (item) => setResets((r) => ({ ...r, of: { ...r.of, [item]: (r.of[item] ?? 0) + 1 } })),
+      replaceWords: (item, pressed) => setResets((r) => ({ ...r, of: { ...r.of, [item]: pressed } })),
     }),
     [typeId, self, commit, refresh, take, saved, savedAlready],
   );
@@ -256,7 +256,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         setKept(keptIds.current.size);
       },
       resets: resets.all,
-      resetsOf: (item) => resets.all + (resets.of[item] ?? 0),
+      resetsOf: (item) => Math.max(resets.all, resets.of[item] ?? 0),
     }),
     [resets],
   );
@@ -282,7 +282,8 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     reapplyMine: () => answering(core(), reapplyMine(core(), send)),
     itemsHeld: [...new Set(heldList.map((h) => entityKeyOf(h.edit)))],
     conflictsWaiting: new Set(heldList.filter((h) => h.kind === 'conflict').map((h) => entityKeyOf(h.edit))).size,
-    dismissConflict: (item) => dismissConflict(core(), item),
+    dismissConflict: () => dismissConflict(core()),
+    keepTheirs: () => keepTheirs(core()),
     dismissNotice: () => setNoticeRaw(null),
     adopt,
     takeNew,

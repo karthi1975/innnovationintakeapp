@@ -119,7 +119,7 @@ export function DocumentKindsList({ definition, send, onSelect }: { definition: 
     setProblem(null);
     const id = freshId('', label, new Set(kinds.map((x) => x.id)));
     if (await send({ op: 'add', collection: 'documentKind', item: { id, label, description: '', acceptedExtensions: ['pdf'], templateUrl: null, extractor: 'none', contact: null } })) {
-      added({ name: '', problem: null });
+      added({ name: '', problem: null }, value);
       onSelect(id);
     }
   };

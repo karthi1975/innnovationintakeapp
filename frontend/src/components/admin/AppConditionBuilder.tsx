@@ -23,7 +23,7 @@ import { ConditionRows } from './ConditionRows.tsx';
 import { conditionFromRows, describeCondition, emptyGroup, emptyLeaf, problemsOf, rowsFromCondition, type GroupRow, type RowNode } from './conditionModel.ts';
 import { RULE_CHANGED, ruleSig, useKept, type KeptRows } from './keptWords.ts';
 import { TryCondition } from './TryCondition.tsx';
-import { useTypingApi } from './typing.ts';
+import { moment, useTypingApi } from './typing.ts';
 
 export interface AppConditionBuilderProps {
   /** Names the builder for assistive technology ("Show or hide rule"). */
@@ -111,6 +111,7 @@ export function AppConditionBuilder({
   const [reason, setReason] = useState(back?.reason ?? condition?.label ?? '');
   /** A reason typed before there is a rule to send it with. */
   const [reasonTyped, setReasonTyped] = useState(back !== undefined && back.rows.children.length === 0);
+  const [typedAt, setTypedAt] = useState(kept.firstAt);
   const [shownAt, setShownAt] = useState(resets);
   const lastSaved = useRef(ruleSig(condition));
   const [seen, setSeen] = useState(ruleSig(condition));
@@ -148,14 +149,15 @@ export function AppConditionBuilder({
   }
   const saved = ruleSig(condition);
   useEffect(() => {
-    if (words && rows) kept.keep({ rows, reason, saved });
+    if (words && rows) kept.keep({ rows, reason, saved }, typedAt);
     else kept.forget();
-  }, [words, rows, reason, saved, kept]);
+  }, [words, rows, reason, saved, typedAt, kept]);
   const generated = finished && rows ? describeCondition(conditionFromRows(rows, byId), ctx) : '';
   const built = finished && rows ? conditionFromRows(rows, byId, reason.trim() === '' && withReason ? `${generated}` : reason) : null;
 
   const commit = (next: GroupRow, nextReason = reason): void => {
     setRows(next);
+    setTypedAt(moment());
     setMoved(false);
     setReasonTyped(false);
     const p = problemsOf(next, byId, factMap);
@@ -230,6 +232,7 @@ export function AppConditionBuilder({
             onChange={(_, d) => {
               setReason(d.value);
               setReasonTyped(true);
+              setTypedAt(moment());
             }}
             onBlur={() => {
               if (finished && rows) commit(rows, reason);

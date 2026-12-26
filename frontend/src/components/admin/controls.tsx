@@ -6,7 +6,7 @@ import { Field, Input, Select, Textarea, makeStyles } from '@fluentui/react-comp
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { density } from '../../theme/density.ts';
 import { useKept } from './keptWords.ts';
-import { useTypingApi, type ScreenVersion } from './typing.ts';
+import { moment, useTypingApi, type ScreenVersion } from './typing.ts';
 
 /**
  * The text being typed. It follows the saved value when nobody is typing. When the saved value changes under words
@@ -17,6 +17,7 @@ import { useTypingApi, type ScreenVersion } from './typing.ts';
  */
 export interface TypedKept {
   first: { text: string; started: TypingStart | null } | undefined;
+  firstAt: number;
   stays: () => boolean;
 }
 export interface TypingStart {
@@ -30,10 +31,12 @@ export function useTyped(value: string, kept?: TypedKept) {
   const [seen, setSeen] = useState(value);
   const [resets, setResets] = useState(typing.resets);
   const [started, setStarted] = useState<TypingStart | null>(kept?.first?.started ?? null);
+  /** When the last key was pressed (`moment`). */
+  const [typedAt, setTypedAt] = useState(kept?.firstAt ?? 0);
   const replaced = typing.resets !== resets;
   if (replaced) setResets(typing.resets);
-  if (replaced && kept?.stays() !== true) {
-    // The person replaced what is shown (discard, See theirs, Keep theirs): the box shows it.
+  if (replaced && typedAt <= typing.resets && kept?.stays() !== true) {
+    // The person replaced what is shown (discard, See theirs, Keep theirs): the box shows it, unless they typed after they chose.
     setSeen(value);
     setText(value);
     setStarted(null);
@@ -53,6 +56,7 @@ export function useTyped(value: string, kept?: TypedKept) {
   const change = (v: string): void => {
     if (started === null || text.trim() === value) setStarted({ version: typing.snapshot(), value });
     setText(v);
+    setTypedAt(moment());
   };
   /** The words as they will be sent (trimmed, and the box shows the same). Ends the session when nothing is to send. */
   const settle = (): string => {
@@ -66,7 +70,7 @@ export function useTyped(value: string, kept?: TypedKept) {
     if (started) typing.withSeen(started.version, commit);
     else commit();
   };
-  return { text, change, under, settle, run, started, startedAt: started?.version ?? null } as const;
+  return { text, change, under, settle, run, started, startedAt: started?.version ?? null, typedAt } as const;
 }
 
 export const SOMEONE_CHANGED = 'Someone else changed this while you were typing. Your words are kept. Leaving the box sends them, and then you choose between theirs and yours.';
@@ -89,7 +93,7 @@ export interface CommitTextProps {
 function useCommit({ label, value, onCommit, check, field = label }: CommitTextProps) {
   const { resets } = useTypingApi();
   const kept = useKept<{ text: string; started: TypingStart | null; said: string }>(`text ${field}`);
-  const { text, change, under, settle, run, started } = useTyped(value, kept);
+  const { text, change, under, settle, run, started, typedAt } = useTyped(value, kept);
   const [said, setSaid] = useState<{ words: string; resets: number } | null>(kept.first ? { words: kept.first.said, resets } : null);
   const same = text.trim() === value;
   useEffect(() => {
@@ -99,7 +103,7 @@ function useCommit({ label, value, onCommit, check, field = label }: CommitTextP
     const next = settle();
     const words = check?.(next) ?? null;
     setSaid(words === null ? null : { words, resets });
-    if (words !== null && next !== value) kept.keep({ text: next, started, said: words });
+    if (words !== null && next !== value) kept.keep({ text: next, started, said: words }, typedAt);
     else kept.forget();
     if (words === null && next !== value) run(() => onCommit(next));
   };

@@ -2,6 +2,8 @@
 import { applyEdit, describeEntityKey, entityKeyOf } from '@intake/shared/definitions/edits';
 import { adminService } from '../../services/adminService.ts';
 import { clock, type DraftCore, type SendAgain } from './draftEditor.ts';
+import { moment } from './typing.ts';
+import type { Held } from './waiting.ts';
 
 /** Read the newest draft, unless saves are on their way (then the copy in hand is the newest we know). */
 async function freshen(core: DraftCore): Promise<void> {
@@ -67,14 +69,21 @@ export async function retryFailed(core: DraftCore, send: SendAgain): Promise<voi
   }
 }
 
+const waitsOn =
+  (key: string) =>
+  (h: Held): boolean =>
+    h.kind === 'conflict' && entityKeyOf(h.edit) === key;
+
 export async function seeTheirs(core: DraftCore): Promise<boolean> {
   const { typeId, held, chain, commit, refresh, take, setProblem, replaceWords } = core;
   const target = held.current.find((h) => h.kind === 'conflict');
   if (!target) return false;
+  const key = entityKeyOf(target.edit);
+  const pressed = moment(); // words typed from here on stay
   // Our own saves still on their way move the revision. Read the draft after them, or the read is thrown away
   // (`take` is skipped while saves are pending) and mine goes out against an old revision and conflicts again.
   await chain.current.catch(() => false);
-  if (!held.current.includes(target)) return false;
+  if (!held.current.some(waitsOn(key))) return false; // a change made meanwhile may have joined it
   let res;
   try {
     res = await adminService.getDraft(typeId);
@@ -84,9 +93,9 @@ export async function seeTheirs(core: DraftCore): Promise<boolean> {
   }
   setProblem(null); // an earlier try may have failed
   if (res.draft) take(res.draft);
-  replaceWords(entityKeyOf(target.edit));
+  replaceWords(key, pressed);
   // A new edit of an item folds its failed ones in, and clears its conflict: the two never wait together.
-  commit(held.current.map((h) => (h === target || (h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(target.edit)) ? { ...h, theirsShown: true } : h)));
+  commit(held.current.map((h) => (waitsOn(key)(h) ? { ...h, theirsShown: true } : h)));
   refresh();
   return true;
 }
@@ -118,12 +127,31 @@ export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<voi
   }
 }
 
-export function dismissConflict(core: DraftCore, item?: string): void {
-  const { held, commit, refresh, replaceWords } = core;
-  const target = held.current.find((h) => h.kind === 'conflict' && (item === undefined || entityKeyOf(h.edit) === item));
+/** Gives up at once every change that waits on the item of the first conflict. */
+export function dismissConflict(core: DraftCore): void {
+  const { held, pending, local, confirmed, commit, refresh, replaceWords, setDefinition } = core;
+  const target = held.current.find((h) => h.kind === 'conflict');
   if (!target) return;
   const key = entityKeyOf(target.edit);
-  commit(held.current.filter((h) => !(h.kind === 'conflict' && entityKeyOf(h.edit) === key)));
-  replaceWords(key); // "Keep theirs": the boxes of the item show theirs
+  commit(held.current.filter((h) => !waitsOn(key)(h)));
+  if (pending.current === 0) {
+    // A change that joined the waiting ones was on screen already.
+    local.current = confirmed.current;
+    setDefinition(confirmed.current);
+  }
+  replaceWords(key, moment());
+  refresh();
+}
+
+/** "Keep theirs": theirs is read first when it is not on screen yet. Only what waited when it was pressed is given up; a change made since still waits. */
+export async function keepTheirs(core: DraftCore): Promise<void> {
+  const { held, commit, refresh } = core;
+  const target = held.current.find((h) => h.kind === 'conflict');
+  if (!target) return;
+  if (target.theirsShown === true) return dismissConflict(core);
+  const mark = (givenUp: boolean): void => commit(held.current.map((h) => (waitsOn(entityKeyOf(target.edit))(h) ? { ...h, givenUp } : h)));
+  mark(true);
+  if (!(await seeTheirs(core))) return mark(false);
+  commit(held.current.filter((h) => h.givenUp !== true));
   refresh();
 }

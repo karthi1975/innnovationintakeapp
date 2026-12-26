@@ -6,12 +6,12 @@ import { useMemo, type ReactNode } from 'react';
 import { KeptContext, useKeptPlace, type KeptStore } from './keptWords.ts';
 import { TypingContext, useTypingApi } from './typing.ts';
 
-export function KeptItem({ store, item, replaced, children }: { store: KeptStore; item: string; replaced: string | null; children: ReactNode }) {
+export function KeptItem({ store, item, children }: { store: KeptStore; item: string; children: ReactNode }) {
   const typing = useTypingApi();
   const own = useMemo(() => ({ ...typing, resets: typing.resetsOf?.(item) ?? typing.resets }), [typing, item]);
   return (
     <TypingContext.Provider value={own}>
-      <KeptContext.Provider value={useKeptPlace(store, item, replaced)}>{children}</KeptContext.Provider>
+      <KeptContext.Provider value={useKeptPlace(store, item)}>{children}</KeptContext.Provider>
     </TypingContext.Provider>
   );
 }

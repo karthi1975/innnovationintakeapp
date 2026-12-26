@@ -10,8 +10,8 @@ import { useTypingApi } from './typing.ts';
 export interface KeptAdd<T> {
   value: T;
   change: (next: T) => void;
-  /** It was added: the box starts again from this. */
-  added: (next: T) => void;
+  /** `sent` was added: the box starts again from `next`, unless the person began something else while it was being saved. */
+  added: (next: T, sent?: T) => void;
 }
 
 /** The same but for spaces at the ends. The message of a check (`problem`) is not something a person began. */
@@ -19,7 +19,7 @@ const said = (value: unknown): string => JSON.stringify(value, (key, v: unknown)
 
 /** `fits` says whether what was kept can still be added (a chosen question may be gone); when it cannot, the box starts empty. */
 export function useKeptAdd<T>(field: string, empty: T, fits: (value: T) => boolean = () => true): KeptAdd<T> {
-  const { first, stays, keep, forget } = useKept<T>(`add ${field}`);
+  const { first, now: keptNow, stays, keep, forget } = useKept<T>(`add ${field}`);
   const { resets } = useTypingApi();
   const [start, setStart] = useState(empty);
   const [now, setNow] = useState(first ?? empty);
@@ -42,10 +42,12 @@ export function useKeptAdd<T>(field: string, empty: T, fits: (value: T) => boole
       if (said(next) === said(start)) forget();
       else keep(next);
     },
-    added: (next) => {
+    added: (next, sent) => {
+      const same = (v: T): boolean => sent === undefined || said(v) === said(sent);
       setStart(next);
-      setNow(next);
-      forget();
+      setNow((v) => (same(v) ? next : v));
+      const words = keptNow();
+      if (words !== undefined && same(words)) forget();
     },
   };
 }

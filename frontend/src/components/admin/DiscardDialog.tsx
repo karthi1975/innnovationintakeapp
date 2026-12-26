@@ -5,6 +5,7 @@
 import { DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
 import { useState } from 'react';
 import { toApiFailure } from '../../services/submissionService.ts';
+import { isAnswerLost, LOST_TEXT } from '../reviewer/answerLost.ts';
 import { AppButton, AppDialog, AppMessageBar } from '../common/index.ts';
 import { countOf } from './adminWords.ts';
 
@@ -18,6 +19,8 @@ export interface DiscardDialogProps {
   newQuestion: boolean;
   /** The count could not be read: say so rather than guess. */
   countFailed?: boolean;
+  /** The discard is on its way to the server: the box stays until there is an answer. */
+  sent?: boolean;
   publishedVersion: number | null;
   onDiscard: () => Promise<void>;
   onCancel: () => void;
@@ -34,12 +37,12 @@ export function lossWords(changes: number | null, notSaved: number, newQuestion:
   return `You will lose ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`}.`;
 }
 
-export function DiscardDialog({ typeLabel, changes, notSaved, newQuestion, countFailed = false, publishedVersion, onDiscard, onCancel }: DiscardDialogProps) {
+export function DiscardDialog({ typeLabel, changes, notSaved, newQuestion, countFailed = false, sent = false, publishedVersion, onDiscard, onCancel }: DiscardDialogProps) {
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ title: string; text: string } | null>(null);
   const counting = changes === null && !countFailed;
   return (
-    <AppDialog open modalType="alert">
+    <AppDialog open modalType="alert" onOpenChange={(_, d) => !d.open && !sent && onCancel()}>
       <DialogSurface>
         <DialogBody>
           <DialogTitle>{`Discard the draft of ${typeLabel}?`}</DialogTitle>
@@ -50,14 +53,14 @@ export function DiscardDialog({ typeLabel, changes, notSaved, newQuestion, count
             </p>
             {failure ? (
               <div role="alert">
-                <AppMessageBar intent="error" title="The draft was not discarded.">
-                  {failure}
+                <AppMessageBar intent="error" title={failure.title}>
+                  {failure.text}
                 </AppMessageBar>
               </div>
             ) : null}
           </DialogContent>
           <DialogActions>
-            <AppButton variant="secondary" onClick={onCancel}>
+            <AppButton variant="secondary" disabledFocusable={sent} onClick={sent ? undefined : onCancel}>
               Keep editing
             </AppButton>
             <AppButton
@@ -71,12 +74,16 @@ export function DiscardDialog({ typeLabel, changes, notSaved, newQuestion, count
                       setFailure(null);
                       onDiscard().catch((e: unknown) => {
                         setBusy(false);
-                        setFailure(toApiFailure(e).message);
+                        setFailure(
+                          isAnswerLost(e)
+                            ? { title: 'We could not tell whether the draft was discarded.', text: LOST_TEXT }
+                            : { title: 'The draft was not discarded.', text: toApiFailure(e).message },
+                        );
                       });
                     }
               }
             >
-              {changes === null || changes === 0 ? 'Discard the draft' : `Discard ${countOf(changes, 'change')}`}
+              {sent ? 'Discarding…' : changes === null || changes === 0 ? 'Discard the draft' : `Discard ${countOf(changes, 'change')}`}
             </AppButton>
           </DialogActions>
         </DialogBody>

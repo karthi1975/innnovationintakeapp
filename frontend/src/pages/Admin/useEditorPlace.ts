@@ -59,16 +59,16 @@ export function useEditorPlace(def: Definition, publishing: boolean) {
     if (document.activeElement === null || document.activeElement === document.body) editorRef.current?.focus({ preventScroll: true });
   }, [itemKey]);
 
-  // A box sends its words when the person leaves it. The browser's Back takes the box away without that, so it is left first (before the page moves).
-  useBeforeBack(
-    useCallback(() => {
-      if (document.activeElement instanceof HTMLElement && editorRef.current?.contains(document.activeElement)) {
-        const box = document.activeElement;
-        // At once: whether words are kept is asked when the page is about to be left.
-        flushSync(() => box.blur());
-      }
-    }, []),
-  );
+  // A box sends its words when the person leaves it. The browser's Back, and an item that opens by itself once it is saved (a copy, a new question),
+  // take the box away without that, so it is left first (before the page moves).
+  const leaveBox = useCallback(() => {
+    if (document.activeElement instanceof HTMLElement && editorRef.current?.contains(document.activeElement)) {
+      const box = document.activeElement;
+      // At once: whether words are kept is asked when the page is about to be left.
+      flushSync(() => box.blur());
+    }
+  }, []);
+  useBeforeBack(leaveBox);
 
   /** The keyboard to the heading of the item. The router draws it some frames later: the heading of the item before must not get it. */
   const focusEditor = (s: Selection | null): void => {
@@ -96,6 +96,7 @@ export function useEditorPlace(def: Definition, publishing: boolean) {
   const go = (s: Selection | null, keepTab = false): void => {
     showForm();
     if (s?.area === selection?.area && s?.id === selection?.id) return;
+    if (document.activeElement?.matches('input, textarea')) leaveBox();
     const next = new URLSearchParams(params);
     next.delete('area');
     next.delete('item');

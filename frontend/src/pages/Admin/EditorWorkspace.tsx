@@ -157,7 +157,7 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
             <div role="status" aria-live="polite" tabIndex={-1} ref={doneRef}>
               {done ? <AppMessageBar intent="success" title={done} /> : null}
             </div>
-            <EditorNotices refreshFailed={refreshFailed} onRefresh={onRefresh} editor={editor} onKeepTheirs={words.dismissConflict} />
+            <EditorNotices refreshFailed={refreshFailed} onRefresh={onRefresh} editor={editor} />
           </div>
         </div>
 
@@ -178,7 +178,7 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
             paneRef={at.editorRef}
             className={at.sideOpen ? styles.away : undefined}
             form={
-              <KeptItem key={at.itemKey} store={words.store} item={at.selection ? keyOfSelection(at.selection) : ''} replaced={words.replaced}>
+              <KeptItem key={at.itemKey} store={words.store} item={at.selection ? keyOfSelection(at.selection) : ''}>
                 <EditorArea
                   typeId={typeId}
                   selection={at.selection}
@@ -279,6 +279,7 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
             changes={discarding.changes}
             {...words.lost}
             countFailed={discarding.countFailed}
+            sent={discarding.sent}
             publishedVersion={type.publishedVersion}
             onCancel={discarding.cancel}
             onDiscard={discarding.discard}

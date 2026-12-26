@@ -16,6 +16,8 @@ export interface Held {
   message?: string;
   currentRevision?: number | undefined;
   theirsShown?: boolean;
+  /** "Keep theirs" was pressed while it waited: it goes when theirs has been read. Nothing joins it. */
+  givenUp?: boolean;
 }
 
 /**
@@ -26,10 +28,14 @@ export interface Held {
  */
 export function joinWaiting(list: readonly Held[], edit: DefinitionEdit, nextSeq: () => number): Held[] | string {
   const key = entityKeyOf(edit);
-  const group = list.filter((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === key);
+  const waiting = list.filter((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === key);
+  const group = waiting.filter((h) => h.givenUp !== true);
   const first = group[0];
   const last = group[group.length - 1];
-  if (!first || !last) return [...list];
+  if (!first || !last) {
+    const before = waiting[waiting.length - 1];
+    return before ? [...list, { ...before, seq: nextSeq(), edit, givenUp: false }] : [...list];
+  }
   if (edit.op === 'remove') return [...list.filter((h) => !group.includes(h)), { ...first, edit }];
   if (last.edit.op === 'remove') return 'Not saved. This is waiting to be removed. Answer that first: Reapply mine, or Keep theirs.';
   const both = mergeEdits(last.edit, edit);
