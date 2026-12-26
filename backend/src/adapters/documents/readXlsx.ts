@@ -6,6 +6,7 @@ import ExcelJS from 'exceljs';
 import { OutcomeError } from './OutcomeError.ts';
 import { TextCollector } from './TextCollector.ts';
 import { finish, type DocumentReader } from './readers.ts';
+import { countsFrom1904, dateStyles, dateText, kindOfMark } from './xlsxDates.ts';
 import { ZIP_LIMITS, guardZipContainer, readZipEntry, rebuildZip } from './zipGuard.ts';
 
 export const XLSX_LIMITS = {
@@ -13,6 +14,8 @@ export const XLSX_LIMITS = {
   genericSheets: 10,
   genericColumns: 30,
   genericCellChars: 1000,
+  /** A larger styles part is not read: the text still is, with dates as the numbers the cells hold. */
+  stylesBytes: 20 * 1024 * 1024,
 } as const;
 
 const HECVAT_SHEETS = [
@@ -47,6 +50,14 @@ export function cellText(value: unknown): string {
   return '';
 }
 
+/** The text of a cell: `cellText`, and a number whose format is a date or a time as that date or time (typed or the result of a formula). */
+function textOfCell(cell: ExcelJS.Cell, from1904: boolean): string {
+  const kind = kindOfMark(cell.numFmt);
+  const value: unknown = cell.value;
+  const number = typeof value === 'object' && value !== null && 'result' in value ? value.result : value;
+  return kind !== undefined && typeof number === 'number' ? dateText(number, kind, from1904) : cellText(value);
+}
+
 function columnLetters(n: number): string {
   let s = '';
   for (let c = n; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + ((c - 1) % 26)) + s;
@@ -55,12 +66,17 @@ function columnLetters(n: number): string {
 
 type Mode = 'hecvat4' | 'generic';
 
-async function readWorkbook(bytes: Uint8Array, mode: Mode, limitChars: number): Promise<TextCollector | typeof FALLBACK> {
+interface Workbook {
+  bytes: Uint8Array;
+  from1904: boolean;
+}
+
+async function readWorkbook({ bytes, from1904 }: Workbook, mode: Mode, limitChars: number): Promise<TextCollector | typeof FALLBACK> {
   const collector = new TextCollector(limitChars);
   const reader = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([Buffer.from(bytes)]), {
     sharedStrings: 'cache',
     hyperlinks: 'ignore',
-    styles: 'ignore',
+    styles: 'cache', // the small part of `dateStyles`, never the file's own
     worksheets: 'emit',
   });
   let sheetsSeen = 0;
@@ -88,12 +104,12 @@ async function readWorkbook(bytes: Uint8Array, mode: Mode, limitChars: number): 
       if (mode === 'hecvat4') {
         if (isStart && !versionOk && row.number <= 20) {
           row.eachCell((cell) => {
-            if (cellText(cell.value).includes('Version 4.')) versionOk = true;
+            if (textOfCell(cell, from1904).includes('Version 4.')) versionOk = true;
           });
         }
-        const id = cellText(row.getCell(1).value);
+        const id = textOfCell(row.getCell(1), from1904);
         if (!HECVAT_ID.test(id)) continue;
-        const cols = [id, cellText(row.getCell(2).value), cellText(row.getCell(3).value), cellText(row.getCell(4).value)].map((c) =>
+        const cols = [id, textOfCell(row.getCell(2), from1904), textOfCell(row.getCell(3), from1904), textOfCell(row.getCell(4), from1904)].map((c) =>
           c.replace(/\s+/g, ' '),
         );
         while (cols.length > 1 && cols[cols.length - 1] === '') cols.pop();
@@ -102,7 +118,7 @@ async function readWorkbook(bytes: Uint8Array, mode: Mode, limitChars: number): 
       } else {
         const cells = Math.min(row.cellCount, XLSX_LIMITS.genericColumns);
         for (let c = 1; c <= cells; c++) {
-          const t = cellText(row.getCell(c).value).replace(/\s+/g, ' ').slice(0, XLSX_LIMITS.genericCellChars);
+          const t = textOfCell(row.getCell(c), from1904).replace(/\s+/g, ' ').slice(0, XLSX_LIMITS.genericCellChars);
           if (t === '') continue;
           const addr = `${name}!${columnLetters(c)}${row.number}`;
           if (!collector.add(`${addr}: ${t}`, `rows up to ${addr}`)) return collector;
@@ -123,8 +139,11 @@ async function readWorkbook(bytes: Uint8Array, mode: Mode, limitChars: number): 
 
 const WORKBOOK_PARTS = ['xl/_rels/workbook.xml.rels', 'xl/workbook.xml', 'xl/sharedStrings.xml'];
 
-/** Keeps only the parts needed to read cell values, shared strings first. Everything else is dropped unread. */
-function sanitize(bytes: Uint8Array): Buffer {
+/**
+ * Keeps only the parts needed to read cell values, shared strings first. Everything else is dropped unread,
+ * and of the styles only which cells hold a date is kept (`dateStyles`).
+ */
+function sanitize(bytes: Uint8Array): Workbook {
   const entries = guardZipContainer(bytes);
   const budget = { left: ZIP_LIMITS.maxUncompressedBytes };
   const byName = new Map(entries.map((e) => [e.name, e]));
@@ -140,17 +159,29 @@ function sanitize(bytes: Uint8Array): Buffer {
     const at = rebuilt.findIndex((p) => p.name.startsWith('xl/worksheets/'));
     rebuilt.splice(at, 0, { name: 'xl/sharedStrings.xml', data: Buffer.from('<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="0" uniqueCount="0"/>') });
   }
-  return rebuildZip(rebuilt);
+  // Read last, so it never takes from what the sheets may use; a styles part that cannot be read costs the dates, not the document.
+  const styles = byName.get('xl/styles.xml');
+  let source: string | undefined;
+  if (styles !== undefined && styles.uncompressedSize <= XLSX_LIMITS.stylesBytes) {
+    try {
+      source = readZipEntry(bytes, styles, budget).toString('utf8');
+    } catch {
+      source = undefined;
+    }
+  }
+  rebuilt.unshift({ name: 'xl/styles.xml', data: Buffer.from(dateStyles(source)) });
+  const workbook = rebuilt.find((p) => p.name === 'xl/workbook.xml')?.data.toString('utf8') ?? '';
+  return { bytes: rebuildZip(rebuilt), from1904: countsFrom1904(workbook) };
 }
 
 export const readXlsx: DocumentReader = async (input, ctx) => {
   try {
-    const bytes = sanitize(input);
+    const book = sanitize(input);
     let notes: string[] = [];
-    let result = await readWorkbook(bytes, ctx.profile, ctx.limitChars);
+    let result = await readWorkbook(book, ctx.profile, ctx.limitChars);
     if (result === FALLBACK) {
       notes = ['This is not a HECVAT 4.x workbook, so it was read as a general spreadsheet.'];
-      result = await readWorkbook(bytes, 'generic', ctx.limitChars);
+      result = await readWorkbook(book, 'generic', ctx.limitChars);
     }
     if (result === FALLBACK) throw new OutcomeError('corrupt');
     if (result.text.trim() === '') throw new OutcomeError('noText');
