@@ -60,6 +60,15 @@ const PAGES = [
     send: '',
     gone: 'This request can no longer be edited here.',
   },
+  {
+    page: 'the page that describes the idea',
+    path: '/submissions/m1/describe',
+    start: () => void fake.addDraft(COMPLETE_ROUND1, 'm1'),
+    box: /describe your idea|your idea|own words/i,
+    was: '',
+    send: '',
+    gone: 'This request can no longer be edited here.',
+  },
 ];
 
 describe.each(PAGES)('$page leaves the page by itself', ({ path, start, box, was, gone }) => {

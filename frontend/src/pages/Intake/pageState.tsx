@@ -3,6 +3,7 @@ import { Spinner } from '@fluentui/react-components';
 import type { SubmissionResponse, SubmitterSubmissionResponse } from '@intake/shared/api/submissions';
 import { useParams } from 'react-router';
 import { AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
+import { UnsentWords } from '../../components/submission/UnsentWords.tsx';
 import { toApiFailure } from '../../services/submissionService.ts';
 
 export function Loading({ what }: { what: string }) {
@@ -16,10 +17,7 @@ export function LoadFailed({ what, error, onRetry }: { what: string; error: unkn
   const missing = f.status === 404;
   return (
     <div role="alert">
-      <AppMessageBar
-        intent="error"
-        title={forbidden ? 'You do not have access to this request.' : missing ? 'We could not find that request.' : `We could not load ${what}.`}
-      >
+      <AppMessageBar intent="error" title={forbidden ? 'You do not have access to this request.' : missing ? 'We could not find that request.' : `We could not load ${what}.`}>
         {forbidden
           ? 'You can only open requests you sent in.'
           : missing
@@ -58,5 +56,17 @@ export function NotSubmitterView() {
       ) : null}
       <AppLink to="/">Back to the start page</AppLink>
     </AppMessageBar>
+  );
+}
+
+/** The page that describes the idea has nothing to show: its form has no idea box, or the request is closed. Words typed before it closed and not saved are here to copy. */
+export function CannotDescribe({ id, editable }: { id: string; editable: boolean }) {
+  return (
+    <>
+      <AppMessageBar intent="info" title={editable ? 'Describing your idea is not part of this form.' : 'This request can no longer be edited here.'}>
+        <AppLink to={editable ? `/submissions/${id}/edit` : `/submissions/${id}`}>{editable ? 'Answer the questions' : 'Open this request'}</AppLink>
+      </AppMessageBar>
+      <UnsentWords id={id} />
+    </>
   );
 }

@@ -20,7 +20,7 @@ import { isAnswered, resolveVisibility, viewComplete } from '@intake/shared/engi
 import type { Question } from '@intake/shared/definitions/types';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { AppBadge, AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
+import { AppBadge, AppButton, AppMessageBar } from '../../components/common/index.ts';
 import { FieldEmphasisContext, RequirementTagContext } from '../../components/fields/AppFieldFrame.tsx';
 import { PhiStatement, PhiStatementContext } from '../../components/fields/PhiCaption.tsx';
 import { formatAnswer } from '../../components/fields/registry.ts';
@@ -38,6 +38,7 @@ import { AppAiSuggestionCard } from '../../components/submission/AppAiSuggestion
 import { AppAiTaskStatus, AppDraftHint, AppSendBar, type AppAiTaskState, answersOf, plural } from '../../components/submission/index.ts';
 import { LeaveGuard } from '../../components/submission/LeaveGuard.tsx';
 import { SaveProblems } from '../../components/submission/SaveProblems.tsx';
+import { useKeepWhenClosed } from '../../components/submission/useKeepWhenClosed.ts';
 import { useSuggestionDecisions } from '../../components/submission/useSuggestionDecisions.ts';
 import { AppQuestion } from '../../components/renderer/AppQuestion.tsx';
 import { useAiJob, useAiSuggestions, useDecideSuggestion, useDecideSuggestions, useRequestPrefill } from '../../hooks/queries/useAiPrefill.ts';
@@ -48,7 +49,7 @@ import { aiFailureCause } from '../../services/aiService.ts';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, media, textStyle } from '../../theme/density.ts';
-import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
+import { CannotDescribe, isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
 
 export const NARRATIVE_QUESTION_ID = 'basics.ideaNarrative';
 const ROUND1 = 'round1';
@@ -83,9 +84,11 @@ function DescribeIdeaPage({ id }: { id: string }) {
   const definition = useDefinition(type, submission.data && isSubmitterView(submission.data) ? submission.data.definitionVersion : undefined);
   usePageTitle('Describe your idea');
   // A failed re-read with the request already on screen is not "could not load": the page keeps what is typed (W1).
-  if (submission.data === undefined) return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
+  if (submission.data === undefined)
+    return submission.isError ? <LoadFailed what="your request" error={submission.error} onRetry={() => void submission.refetch()} /> : <Loading what="your request" />;
   if (!isSubmitterView(submission.data)) return <NotSubmitterView />;
-  if (definition.data === undefined) return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
+  if (definition.data === undefined)
+    return definition.isError ? <LoadFailed what="the questions" error={definition.error} onRetry={() => void definition.refetch()} /> : <Loading what="the questions" />;
   return <DescribeIdeaLoaded submission={submission.data} definition={definition.data} />;
 }
 
@@ -108,16 +111,13 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
     initialVersion: submission.version,
     readCurrent,
   });
+  useKeepWhenClosed(editable, submission.view, auto, definition.questions);
 
   // The form beside the idea is the same round-1 questions in the view's own order, without the idea box (it is on the left).
   const formDefinition = useMemo<FormDefinition>(
     () => ({
       ...definition,
-      views: definition.views.map((v) =>
-        v.id === ROUND1
-          ? { ...v, questionIds: v.questionIds.filter((q) => q !== NARRATIVE_QUESTION_ID) }
-          : v,
-      ),
+      views: definition.views.map((v) => (v.id === ROUND1 ? { ...v, questionIds: v.questionIds.filter((q) => q !== NARRATIVE_QUESTION_ID) } : v)),
     }),
     [definition],
   );
@@ -251,13 +251,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
     });
   };
 
-  if (!narrativeQuestion || !editable) {
-    return (
-      <AppMessageBar intent="info" title={editable ? 'Describing your idea is not part of this form.' : 'This request can no longer be edited here.'}>
-        <AppLink to={editable ? `/submissions/${id}/edit` : `/submissions/${id}`}>{editable ? 'Answer the questions' : 'Open this request'}</AppLink>
-      </AppMessageBar>
-    );
-  }
+  if (!narrativeQuestion || !editable) return <CannotDescribe id={id} editable={editable} />;
 
   // A form with routing questions takes its AI suggestions one at a time in the questions, never with "Accept all" here.
   if (reviewQuestionIds(definition).size > 0) return <Navigate to={`/submissions/${id}/edit`} replace />;
@@ -286,9 +280,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
 
   const status = auto.status;
   const statementId = `${uid}-phi`;
-  const draftNote =
-    pending > 0 ? `Drafting again replaces the ${plural(pending, 'suggestion')} you have not checked yet. Answers already filled in stay.` : null;
-
+  const draftNote = pending > 0 ? `Drafting again replaces the ${plural(pending, 'suggestion')} you have not checked yet. Answers already filled in stay.` : null;
 
   const ideaPane = (
     <TextHighlightContext.Provider value={highlight}>
@@ -320,7 +312,13 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
                 {!hasText ? 'Write something about your idea first, then AI can draft answers.' : draftNote}
               </div>
               {task.state === 'failed' ? null : <AppDraftHint drafted={drafted} needed={needed} />}
-              <AppAiTaskStatus task={task} needed={needed} onTryAgain={() => void draft()} onManual={() => goTo(`/submissions/${id}/edit`)} manualLabel="Answer one question at a time" />
+              <AppAiTaskStatus
+                task={task}
+                needed={needed}
+                onTryAgain={() => void draft()}
+                onManual={() => goTo(`/submissions/${id}/edit`)}
+                manualLabel="Answer one question at a time"
+              />
             </div>
           </RequirementTagContext.Provider>
         </FieldEmphasisContext.Provider>
@@ -405,12 +403,7 @@ function DescribeIdeaLoaded({ submission, definition }: { submission: SubmitterS
               />
             }
             endFooter={
-              <AppSendBar
-                missing={sendMissing}
-                onCheckAndSend={checkAndSend}
-                onSaveLater={() => void settle().then((ok) => ok && navigate('/'))}
-                onGoTo={focusQuestion}
-              />
+              <AppSendBar missing={sendMissing} onCheckAndSend={checkAndSend} onSaveLater={() => void settle().then((ok) => ok && navigate('/'))} onGoTo={focusQuestion} />
             }
           />
         </GuidedLayoutContext.Provider>
