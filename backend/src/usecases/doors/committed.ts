@@ -63,7 +63,8 @@ export function documentExtras(input: ExtrasInput): DocumentExtras {
     return t === '' ? undefined : t;
   };
   const submitted = history.find((e) => e.action === 'submit');
-  const decided = history.find((e) => e.action === 'recordDecision');
+  // The last one: a reopened request that was decided again shows the decision that stands, with its own day.
+  const decided = history.findLast((e) => e.action === 'recordDecision');
   const decision = text(GOVERNANCE_DECISION_QUESTION_ID);
   const body = text(GOVERNANCE_BODY_QUESTION_ID);
   const cs = ws.committeeSummary;

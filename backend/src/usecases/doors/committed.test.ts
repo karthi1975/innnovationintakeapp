@@ -38,4 +38,14 @@ describe('documentExtras: the governance decision of a decided request', () => {
       { kind: 'text', label: 'Date', text: '2026-04-01' },
     ]);
   });
+
+  it('prints the day of the decision that stands when a reopened request was decided again', () => {
+    const committed = { 'gov.body': 'eac', 'gov.decision': 'approved' };
+    const agg = makeAggregate({ typeId: 'itRequest', stage: 'decided', title: 'A made-up request', answers: committed });
+    const at = (action: string, day: string) => makeEvent(agg, { action, at: `${day}T10:00:00.000Z` });
+    const history = [at('submit', '2026-03-01'), at('recordDecision', '2026-04-01'), at('reopen', '2026-05-02'), at('recordDecision', '2026-06-03'), at('decisionSeen', '2026-06-04')];
+    const extras = documentExtras({ def, ws: agg as unknown as WorkflowSubmission, committed, typeLabel: 'IT request', history });
+    expect(extras.governance?.date).toBe('2026-06-03');
+    expect(extras.submittedAt).toBe('2026-03-01');
+  });
 });
