@@ -13,7 +13,8 @@ import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppButton } from '../../common/index.ts';
 import { border, pad, radius } from '../../common/styles.ts';
-import { SOMEONE_CHANGED, useTyped } from '../controls.tsx';
+import { SOMEONE_CHANGED, useTyped, type TypingStart } from '../controls.tsx';
+import { useHadKept, useKept } from '../keptWords.ts';
 import { useTypingApi } from '../typing.ts';
 import { contactProblems, toContact, type ContactProblems } from './doorModel.ts';
 
@@ -27,6 +28,13 @@ const useStyles = makeStyles({
 });
 
 type Touched = Partial<Record<keyof ContactProblems, boolean>>;
+
+/** A contact that is not valid yet is not sent: its words are kept for the item (`keptWords.ts`). */
+interface KeptContact {
+  boxes: Record<keyof ContactProblems, { text: string; started: TypingStart | null }>;
+  touched: Touched;
+}
+const fieldOf = (label: string): string => `contact ${label}`;
 
 export interface ContactFieldsProps {
   /** Names the contact in every box label, for example "Form owner". */
@@ -42,27 +50,36 @@ export function ContactFields({ label, value, onCommit, onRemove, removeLabel }:
   const styles = useStyles();
   const typing = useTypingApi();
   // Each box follows its own saved value, and keeps typed words when it moves under them (see `useTyped`).
-  const name = useTyped(value?.name ?? '');
-  const email = useTyped(value?.email ?? '');
-  const role = useTyped(value?.role ?? '');
+  const kept = useKept<KeptContact>(fieldOf(label));
+  const from = (k: keyof ContactProblems) => ({ first: kept.first?.boxes[k], stays: kept.stays });
+  const name = useTyped(value?.name ?? '', from('name'));
+  const email = useTyped(value?.email ?? '', from('email'));
+  const role = useTyped(value?.role ?? '', from('role'));
   const boxes = { name, email, role } as const;
-  const [touched, setTouched] = useState<Touched>({});
+  const [touched, setTouched] = useState<Touched>(kept.first?.touched ?? {});
   const text = { name: name.text, email: email.text, role: role.text };
   const problems = contactProblems(text);
   const shown = (k: keyof ContactProblems): string | undefined => (touched[k] ? problems[k] : undefined);
 
   const leave = (k: keyof ContactProblems): void => {
-    setTouched((t) => ({ ...t, [k]: true }));
+    const left = { ...touched, [k]: true };
+    setTouched(left);
     for (const b of Object.values(boxes)) b.settle();
-    if (Object.keys(problems).length > 0) return;
+    if (Object.keys(problems).length > 0) {
+      const words = name.text.trim() !== (value?.name ?? '') || email.text.trim() !== (value?.email ?? '') || role.text.trim() !== (value?.role ?? '');
+      if (words) kept.keep({ boxes: { name: { text: text.name.trim(), started: name.started }, email: { text: text.email.trim(), started: email.started }, role: { text: text.role.trim(), started: role.started } }, touched: left });
+      else kept.forget();
+      return;
+    }
+    kept.forget();
     const next = toContact(text);
     if (value === null || value.name !== next.name || value.email !== next.email || (value.role ?? '') !== (next.role ?? '')) {
       // Judged against the oldest version any of the three boxes started from.
-      const from = Object.values(boxes)
+      const oldest = Object.values(boxes)
         .map((b) => b.startedAt)
         .filter((v): v is NonNullable<typeof v> => v !== null)
         .sort((x, y) => x.rev - y.rev)[0];
-      if (from) typing.withSeen(from, () => onCommit(next));
+      if (oldest) typing.withSeen(oldest, () => onCommit(next));
       else onCommit(next);
     }
   };
@@ -105,7 +122,7 @@ export interface ContactSlotProps {
 /** One contact that may be missing: "Contact not set yet" until an Admin adds it. */
 export function ContactSlot({ label, value, onChange, hint }: ContactSlotProps) {
   const styles = useStyles();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(useHadKept(fieldOf(label)));
   if (value === null && !adding) {
     return (
       <div className={styles.box} role="group" aria-label={label}>
@@ -147,7 +164,8 @@ export interface ContactListProps {
 /** The contacts of an IT domain: any number, each added and checked one at a time. */
 export function ContactList({ label, contacts, onChange }: ContactListProps) {
   const styles = useStyles();
-  const [adding, setAdding] = useState(false);
+  const fresh = `New ${label.toLowerCase()}`;
+  const [adding, setAdding] = useState(useHadKept(fieldOf(fresh)));
   return (
     <div className={styles.stack}>
       {contacts.length === 0 && !adding ? <p className={styles.none}>Contact not set yet.</p> : null}
@@ -163,7 +181,7 @@ export function ContactList({ label, contacts, onChange }: ContactListProps) {
       ))}
       {adding ? (
         <ContactFields
-          label={`New ${label.toLowerCase()}`}
+          label={fresh}
           value={null}
           onCommit={(c) => {
             setAdding(false);

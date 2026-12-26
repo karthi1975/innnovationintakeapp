@@ -8,43 +8,23 @@
  * Tolerance (removal says what depends on the question and names it on the button), Feedback (the saved or refused
  * state is in the page's save line; a refused edit says why).
  */
-import { Checkbox, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Checkbox, Field, Text, makeStyles } from '@fluentui/react-components';
 import type { ExplainResponse } from '@intake/shared/api/admin';
 import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import { FIELD_TYPES } from '@intake/shared/definitions/registries';
 import type { AnswerValue, Condition, Definition, FieldType, Option, Question } from '@intake/shared/definitions/types';
-import { collectRefs } from '@intake/shared/engine/condition/index';
 import { useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
-import { AppButton, AppDialog, AppRadioGroup } from '../common/index.ts';
-import { border, pad, radius } from '../common/styles.ts';
+import { AppButton, AppRadioGroup } from '../common/index.ts';
+import { AnswerOptions } from './AnswerOptions.tsx';
+import { HAS_OPTIONS, TYPE_NAMES } from './answerTypes.ts';
 import { AppConditionBuilder } from './AppConditionBuilder.tsx';
 import { CommitInput, CommitTextarea, SelectField } from './controls.tsx';
 import { earlierThan, freshId, describeCondition } from './conditionModel.ts';
+import { useHadKept } from './keptWords.ts';
+import { RemoveQuestionDialog } from './RemoveQuestionDialog.tsx';
 import { TableColumnsEditor } from './doors/TableColumnsEditor.tsx';
-
-/** Plain names for the answer types (the admin never sees the type ids). */
-export const TYPE_NAMES: Readonly<Record<FieldType, string>> = {
-  shortText: 'Short text',
-  longText: 'Long text',
-  number: 'Number',
-  money: 'Money (US dollars)',
-  date: 'Date',
-  singleChoice: 'Choose one',
-  multiChoice: 'Choose any',
-  yesNo: 'Yes or No',
-  yesNoDescribe: 'Yes or No, then describe',
-  person: 'A person',
-  approvedSponsor: 'Approved sponsor (from the list)',
-  moneyRange: 'Money range (US dollars)',
-  table: 'Table',
-};
-
-/** Types whose answers come from a list the admin writes. */
-const HAS_OPTIONS: Readonly<Record<FieldType, boolean>> = {
-  shortText: false, longText: false, number: false, money: false, date: false, singleChoice: true, multiChoice: true, yesNo: false, yesNoDescribe: false, person: false, approvedSponsor: false, moneyRange: false, table: false,
-};
 
 const SHORT_LABEL_MAX = 24;
 
@@ -63,36 +43,15 @@ const useStyles = makeStyles({
   group: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0 },
   heading: { ...textStyle.heading },
   actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, alignItems: 'center' },
-  optionRow: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.inline, rowGap: density.gap.tight, alignItems: 'flex-end', ...border(brand.saltFlat), ...radius(tokens.borderRadiusMedium), ...pad(density.pad.rowV, density.pad.rowH) },
-  optionLabel: { flexGrow: 1, minWidth: density.width.term },
   note: { ...textStyle.small, color: brand.slateGray, margin: 0 },
-  list: { margin: 0, paddingLeft: density.pad.cardH, ...textStyle.body },
   small: { width: density.width.shortInput },
 });
-
-/** What else in the definition reads or lists this question, in words. */
-export function dependentsOf(def: Definition, id: string): string[] {
-  const out: string[] = [];
-  const reads = (c: Condition | boolean | undefined): boolean => typeof c === 'object' && c !== null && collectRefs(c).some((r) => 'answer' in r && r.answer === id);
-  for (const q of def.questions) {
-    if (q.id === id) continue;
-    if (reads(q.visibleWhen)) out.push(`The question “${q.label}” is shown only depending on this answer.`);
-    if (reads(q.required)) out.push(`The question “${q.label}” is required depending on this answer.`);
-    if (q.carryForward?.from === id) out.push(`The question “${q.label}” is filled from this answer.`);
-  }
-  for (const v of def.views) if (v.questionIds.includes(id)) out.push(`It is on the page “${v.title}”.`);
-  const labelOf = (domain: string): string => def.domains.find((d) => d.id === domain)?.label ?? domain;
-  for (const r of def.routing.rules) if (r.mode === 'computed' && reads(r.when)) out.push(`The routing rule for ${labelOf(r.domain)} reads this answer.`);
-  for (const r of def.routing.rules) if (r.mode === 'manual' && r.factIds.includes(id)) out.push(`The routing rule for ${labelOf(r.domain)} shows this answer to the analyst.`);
-  for (const rb of def.rubrics) for (const c of rb.criteria) if (c.evidenceQuestionIds.includes(id)) out.push(`The rubric criterion “${c.label}” uses it as evidence.`);
-  for (const t of def.workflow.transitions) for (const r of t.requires) if ('condition' in r && reads(r.condition)) out.push(`The step “${t.label}” has a requirement that reads this answer.`);
-  return out;
-}
 
 export function QuestionEditor({ question: q, definition, send, onSelectQuestion, answers, onAnswerChange, explainOnServer }: QuestionEditorProps) {
   const styles = useStyles();
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [requiredWhen, setRequiredWhen] = useState(typeof q.required === 'object');
+  // A rule begun and not finished comes back with its choice.
+  const [requiredWhen, setRequiredWhen] = useState(useHadKept('rule Required rule') || typeof q.required === 'object');
   const [prevId, setPrevId] = useState(q.id);
   if (prevId !== q.id) {
     setPrevId(q.id);
@@ -109,9 +68,7 @@ export function QuestionEditor({ question: q, definition, send, onSelectQuestion
   const sameSection = questions.filter((x) => x.sectionId === q.sectionId);
   const posInSection = sameSection.findIndex((x) => x.id === q.id);
 
-  const setOptions = (next: Option[]): Promise<boolean> => set({ options: next });
   const requiredMode = typeof q.required === 'object' || requiredWhen ? 'when' : q.required === true ? 'always' : 'never';
-  const dependents = dependentsOf(definition, q.id);
 
   const defaultOptions = (): Option[] => [{ id: freshId('opt.', 'first answer', new Set()), label: 'First answer' }, { id: freshId('opt.', 'second answer', new Set()), label: 'Second answer' }];
   const changeType = (type: FieldType): Promise<boolean> => {
@@ -176,46 +133,7 @@ export function QuestionEditor({ question: q, definition, send, onSelectQuestion
         />
       ) : null}
 
-      {optionsHere ? (
-        <div className={styles.group} role="group" aria-label="Answers to choose from">
-          <Text as="h3" className={styles.heading}>
-            Answers to choose from
-          </Text>
-          {options.map((o, i) => (
-            <div key={o.id} className={styles.optionRow}>
-              <div className={styles.optionLabel}>
-                <CommitInput
-                  label={`Answer ${i + 1}`}
-                  value={o.label}
-                  check={(t) => (t === '' ? 'An answer needs wording.' : null)}
-                  onCommit={(t) => void setOptions(options.map((x) => (x.id === o.id ? { ...x, label: t } : x)))}
-                />
-              </div>
-              <AppButton variant="secondary" aria-label={`Move answer ${i + 1} up`} disabledFocusable={i === 0} onClick={i === 0 ? undefined : () => void setOptions(swap(options, i, i - 1))}>
-                Up
-              </AppButton>
-              <AppButton variant="secondary" aria-label={`Move answer ${i + 1} down`} disabledFocusable={i === options.length - 1} onClick={i === options.length - 1 ? undefined : () => void setOptions(swap(options, i, i + 1))}>
-                Down
-              </AppButton>
-              <AppButton variant="ghost" aria-label={`Remove answer ${i + 1}: ${o.label}`} onClick={() => void setOptions(options.filter((x) => x.id !== o.id))}>
-                Remove
-              </AppButton>
-            </div>
-          ))}
-          <div className={styles.actions}>
-            <AppButton
-              variant="secondary"
-              onClick={() => {
-                const taken = new Set(options.map((x) => x.id));
-                const label = `Answer ${options.length + 1}`;
-                void setOptions([...options, { id: freshId('opt.', `${q.id} ${label}`, taken), label }]);
-              }}
-            >
-              Add an answer
-            </AppButton>
-          </div>
-        </div>
-      ) : null}
+      {optionsHere ? <AnswerOptions questionId={q.id} options={options} onChange={(next) => void set({ options: next })} /> : null}
 
       <div className={styles.group} role="group" aria-label="Required or not">
         <AppRadioGroup
@@ -356,50 +274,16 @@ export function QuestionEditor({ question: q, definition, send, onSelectQuestion
       </div>
 
       {confirmRemove ? (
-        <AppDialog open modalType="alert" onOpenChange={(_, d) => !d.open && setConfirmRemove(false)}>
-          <DialogSurface>
-            <DialogBody>
-              <DialogTitle>Remove “{q.label}”?</DialogTitle>
-              <DialogContent>
-                {dependents.length === 0 ? (
-                  <p>Nothing else depends on this question.</p>
-                ) : (
-                  <>
-                    <p>This is used elsewhere. Removing it leaves these without it, and the checks will say what to fix:</p>
-                    <ul className={styles.list}>
-                      {dependents.map((d) => (
-                        <li key={d}>{d}</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                <p className={styles.note}>Requests already started keep their version. Undo it from Changes until you publish.</p>
-              </DialogContent>
-              <DialogActions>
-                <AppButton variant="secondary" onClick={() => setConfirmRemove(false)}>
-                  Keep it
-                </AppButton>
-                <AppButton
-                  variant="danger"
-                  onClick={() => {
-                    setConfirmRemove(false);
-                    void send({ op: 'remove', collection: 'question', id: q.id }).then((ok) => ok && onSelectQuestion(null));
-                  }}
-                >
-                  Remove “{q.label}”
-                </AppButton>
-              </DialogActions>
-            </DialogBody>
-          </DialogSurface>
-        </AppDialog>
+        <RemoveQuestionDialog
+          question={q}
+          definition={definition}
+          onKeep={() => setConfirmRemove(false)}
+          onRemove={() => {
+            setConfirmRemove(false);
+            void send({ op: 'remove', collection: 'question', id: q.id }).then((ok) => ok && onSelectQuestion(null));
+          }}
+        />
       ) : null}
     </div>
   );
 }
-
-function swap<T>(list: readonly T[], a: number, b: number): T[] {
-  const next = [...list];
-  [next[a], next[b]] = [next[b]!, next[a]!];
-  return next;
-}
-

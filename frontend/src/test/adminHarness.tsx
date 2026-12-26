@@ -10,21 +10,31 @@ export const noContrast = { rules: { 'color-contrast': { enabled: false } } };
 
 export function installFakeAdmin(): { fake: () => FakeAdminApi } {
   let fake: FakeAdminApi;
+  const media = window.matchMedia;
   beforeEach(() => {
     fake = new FakeAdminApi();
     fake.install();
+    // A desk window: jsdom's own is 1024 wide, where the editor has two panes.
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    sessionStorage.clear(); // the outline remembers what was open
     usePersonaStore.setState({ personaId: 'ada-park' });
   });
   afterEach(() => {
     fake.uninstall();
+    window.matchMedia = media;
     usePersonaStore.setState({ personaId: null });
   });
   return { fake: () => fake };
 }
 
 /**
- * Opens the editor page. The outline starts with every group closed (none is open until one is chosen); most tests work in it at once, so unless
- * `groups: 'closed'` is asked for, the groups are opened first, as a person would by pressing each heading.
+ * Opens the editor page. The outline starts with only the section of the open item open; most tests work in it at once, so unless
+ * `groups: 'closed'` is asked for, everything is opened first, as a person would with "Expand all".
  */
 export async function openEditor(fake: FakeAdminApi, search = '', options: { groups?: 'open' | 'closed' } = {}): Promise<ReturnType<typeof renderApp>> {
   if (!fake.drafts.has('innovation')) fake.openDraft('innovation');
@@ -32,8 +42,8 @@ export async function openEditor(fake: FakeAdminApi, search = '', options: { gro
   await screen.findByRole('heading', { level: 1, name: 'Innovation' });
   const outline = await screen.findByRole('navigation', { name: 'Areas of the definition' });
   if (options.groups !== 'closed') {
-    const user = userEvent.setup();
-    for (const toggle of within(outline).queryAllByRole('button', { expanded: false })) await user.click(toggle);
+    const all = within(outline).queryByRole('button', { name: 'Expand all' });
+    if (all) await userEvent.setup().click(all);
   }
   return app;
 }
@@ -46,8 +56,9 @@ export const railPanel = (name: 'Preview' | 'Checks' | 'Changes') => screen.getB
 
 /** Open a question in the navigator by its wording. */
 export async function selectQuestion(user: ReturnType<typeof userEvent.setup>, label: string): Promise<void> {
-  // A page that has just been opened starts with its groups closed: open the ones that are shut.
-  for (const toggle of within(nav()).queryAllByRole('button', { expanded: false })) await user.click(toggle);
+  // A page that has just been opened starts with its groups closed.
+  const all = within(nav()).queryByRole('button', { name: 'Expand all' });
+  if (all) await user.click(all);
   await user.click(within(nav()).getByRole('button', { name: new RegExp(`^${label.replace(/[?]/g, '\\?')}`) }));
 }
 

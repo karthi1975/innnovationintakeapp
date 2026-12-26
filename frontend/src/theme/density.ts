@@ -20,7 +20,8 @@ export const GRID = 4;
 const u = (units: number): string => `${units * GRID}px`;
 
 /** The breakpoints, in CSS pixels. Narrow is a phone or a very small window; wide fits two columns. */
-export const BREAKPOINT = { narrow: 720, wide: 1024, paneHeight: 600, deskHeight: 660 } as const;
+/** `workspace` and `threePanes`: the request type editor has two panes from 900 and three from 1200 (its brief, 2026-12-26). */
+export const BREAKPOINT = { narrow: 720, workspace: 900, wide: 1024, threePanes: 1200, paneHeight: 600, deskHeight: 660 } as const;
 
 /** Media-query keys for Griffel's `makeStyles`. Written here so no screen has its own pixel number. */
 export const media = {
@@ -32,6 +33,11 @@ export const media = {
   twoPane: `@media (min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
   /** The review desk has a sign-off area under its work pane, so it needs 60 px more than the request form (ARCH-evidence-desk ADR-E5). */
   desk: `@media (min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.deskHeight}px)`,
+  /** The editor fills the window and its panes scroll on their own; under it, one column and ordinary page scrolling (a high zoom too). */
+  workspace: `@media (min-width: ${BREAKPOINT.workspace}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
+  // Two and three panes never hold together: rules under two media keys that do are not applied in the order they are written.
+  twoOfThree: `@media (min-width: ${BREAKPOINT.workspace}px) and (max-width: ${BREAKPOINT.threePanes - 0.02}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
+  threePanes: `@media (min-width: ${BREAKPOINT.threePanes}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
 } as const;
 
 /** `matchMedia` queries for behaviour that cannot be done in CSS (the step bar collapsing to a menu). */
@@ -39,6 +45,10 @@ export const mediaQuery = {
   narrow: `(max-width: ${BREAKPOINT.narrow - 1}px)`,
   twoPane: `(min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
   desk: `(min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.deskHeight}px)`,
+  /** Not `media.workspace`: the editor is one column. (A zoomed window can be 899.5 wide, so the edge is just under the breakpoint.) */
+  oneColumn: `(max-width: ${BREAKPOINT.workspace - 0.02}px), (max-height: ${BREAKPOINT.paneHeight - 0.02}px)`,
+  /** `media.workspace` without room for the third pane. */
+  twoOfThree: `(min-width: ${BREAKPOINT.workspace}px) and (max-width: ${BREAKPOINT.threePanes - 0.02}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
 } as const;
 
 /** The height of the test-version bar: the one value the bar, the window fill and the sticky offset all count. */
@@ -103,11 +113,16 @@ export const density = {
     /** The side column of the analyst's workspace (next steps, routing, what the submitter said). */
     rail: u(96),
     /** The definition editor: the navigator on the left and the tabbed rail (preview, checks, changes) on the right. */
-    navigator: u(68),
-    editorRail: u(112),
+    navigator: u(75),
+    editorRail: u(96),
     /** A text box that holds a short name or a number. */
     shortInput: u(48),
   },
+  /** The most a long text box in the editor grows before it scrolls inside itself (12 lines). */
+  growMax: u(60),
+  /** A pane of the editor: the fade at an edge with more behind it, and the most the notices above the panes may take. */
+  paneFade: u(2),
+  noticesMax: '30vh',
   /** How far under the top of the window a section heading counts as "the current one" while scrolling. */
   scrollTop: u(20),
   /** Height that fills the window under the app chrome. A Griffel fallback list: `vh` first, `dvh` where supported. */

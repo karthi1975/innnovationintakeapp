@@ -12,23 +12,36 @@ import { density } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { SelectField } from './controls.tsx';
 import { freshId } from './conditionModel.ts';
-import { TYPE_NAMES } from './QuestionEditor.tsx';
+import { TYPE_NAMES } from './answerTypes.ts';
+
+/** A question being written, before it is added. The page keeps it, so looking at another item does not lose it. */
+export interface QuestionInWriting {
+  label: string;
+  type: FieldType;
+  sectionId: string;
+}
 
 export interface NewQuestionProps {
   definition: Definition;
-  defaultSectionId: string | undefined;
+  written: QuestionInWriting | null;
+  onWrite: (q: QuestionInWriting | null) => void;
   send: (edit: DefinitionEdit) => Promise<boolean>;
   /** Called once the add was saved: the new id, its words and the section it landed in (at the end of that section). */
   onCreated: (id: string, info: { label: string; sectionId: string }) => void;
 }
 
-const useStyles = makeStyles({ root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field } });
+const useStyles = makeStyles({
+  root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field },
+});
 
-export function NewQuestion({ definition, defaultSectionId, send, onCreated }: NewQuestionProps) {
+export function NewQuestion({ definition, written, onWrite, send, onCreated }: NewQuestionProps) {
   const styles = useStyles();
-  const [label, setLabel] = useState('');
-  const [type, setType] = useState<FieldType>('shortText');
-  const [sectionId, setSectionId] = useState(defaultSectionId ?? definition.sections[0]?.id ?? '');
+  const now: QuestionInWriting = written ?? {
+    label: '',
+    type: 'shortText',
+    sectionId: definition.sections[0]?.id ?? '',
+  };
+  const { label, type, sectionId } = now;
   const [problem, setProblem] = useState<string | null>(null);
 
   const create = async (): Promise<void> => {
@@ -49,22 +62,66 @@ export function NewQuestion({ definition, defaultSectionId, send, onCreated }: N
       label: text,
       type,
       groups: [1],
-      ...(type === 'table' ? { columns: [{ id: 'col.column-1', label: 'Column 1', type: 'shortText' as const }], constraints: { maxRows: 10 } } : {}),
-      ...(type === 'singleChoice' || type === 'multiChoice' ? { options: [{ id: 'opt.first', label: 'First answer' }, { id: 'opt.second', label: 'Second answer' }] } : {}),
+      ...(type === 'table'
+        ? {
+            columns: [
+              {
+                id: 'col.column-1',
+                label: 'Column 1',
+                type: 'shortText' as const,
+              },
+            ],
+            constraints: { maxRows: 10 },
+          }
+        : {}),
+      ...(type === 'singleChoice' || type === 'multiChoice'
+        ? {
+            options: [
+              { id: 'opt.first', label: 'First answer' },
+              { id: 'opt.second', label: 'Second answer' },
+            ],
+          }
+        : {}),
     };
     // After the last question of its section, so it appears where the person expects it.
     const last = definition.questions.map((q, i) => (q.sectionId === sectionId ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
-    const ok = await send({ op: 'add', collection: 'question', item, index: last + 1 });
-    if (ok) onCreated(id, { label: text, sectionId });
+    const ok = await send({
+      op: 'add',
+      collection: 'question',
+      item,
+      index: last + 1,
+    });
+    if (!ok) return;
+    onWrite(null);
+    onCreated(id, { label: text, sectionId });
   };
 
   return (
     <div className={styles.root}>
-      <Field label="Question" required hint="Write it as the person answering will read it." validationState={problem ? 'error' : 'none'} {...(problem ? { validationMessage: problem } : {})}>
-        <Input value={label} onChange={(_, d) => setLabel(d.value)} />
+      <Field
+        label="Question"
+        required
+        hint="Write it as the person answering will read it."
+        validationState={problem ? 'error' : 'none'}
+        {...(problem ? { validationMessage: problem } : {})}
+      >
+        <Input value={label} onChange={(_, d) => onWrite({ ...now, label: d.value })} />
       </Field>
-      <SelectField label="Answer type" value={type} choices={FIELD_TYPES.map((t) => ({ value: t, label: TYPE_NAMES[t] }))} onChange={(v) => setType(v as FieldType)} />
-      <SelectField label="Section" value={sectionId} choices={definition.sections.map((s) => ({ value: s.id, label: s.title }))} onChange={setSectionId} />
+      <SelectField
+        label="Answer type"
+        value={type}
+        choices={FIELD_TYPES.map((t) => ({ value: t, label: TYPE_NAMES[t] }))}
+        onChange={(v) => onWrite({ ...now, type: v as FieldType })}
+      />
+      <SelectField
+        label="Section"
+        value={sectionId}
+        choices={definition.sections.map((s) => ({
+          value: s.id,
+          label: s.title,
+        }))}
+        onChange={(v) => onWrite({ ...now, sectionId: v })}
+      />
       <div>
         <AppButton variant="secondary" onClick={() => void create()}>
           Add this question

@@ -30,7 +30,16 @@ export interface AppShellProps {
 }
 
 const useStyles = makeStyles({
-  root: { minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: brand.background, color: brand.bodyText, ...textStyle.body },
+  root: {
+    minHeight: '100vh',
+    display: 'flex',
+    flexDirection: 'column',
+    backgroundColor: brand.background,
+    color: brand.bodyText,
+    ...textStyle.body,
+    // A page that fills the window (it marks its root with `data-fill-window`) gets exactly the room under the header; its panes scroll, not the page.
+    [media.workspace]: { ':has([data-fill-window])': { height: ['100vh', '100dvh'], minHeight: '0' } },
+  },
   skip: {
     // Off the top of the page until it is focused, then in view: a transform, so no pixel length is needed.
     position: 'absolute',
@@ -119,6 +128,7 @@ const useStyles = makeStyles({
     alignSelf: 'center',
     ...pad(density.gap.section, density.pad.cardH),
     outlineStyle: 'none',
+    [media.workspace]: { ':has(> [data-fill-window])': { minHeight: 0, display: 'flex', flexDirection: 'column' } },
   },
 });
 

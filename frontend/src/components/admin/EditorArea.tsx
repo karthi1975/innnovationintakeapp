@@ -3,11 +3,12 @@ import { makeStyles } from '@fluentui/react-components';
 import type { AnswerValue, Condition, Definition } from '@intake/shared/definitions/types';
 import type { LintIssue } from '@intake/shared/lint/index';
 import { brand } from '../../theme/colors.ts';
-import { textStyle } from '../../theme/density.ts';
+import { density, textStyle } from '../../theme/density.ts';
+import { pad } from '../common/styles.ts';
 import { AppPanel } from '../reviewer/index.ts';
 import { DoorsArea } from './doors/DoorsArea.tsx';
 import { AREA_NAMES, type Selection } from './editorModel.ts';
-import { NewQuestion } from './NewQuestion.tsx';
+import { NewQuestion, type QuestionInWriting } from './NewQuestion.tsx';
 import { QuestionEditor } from './QuestionEditor.tsx';
 import { RubricView, WorkflowView } from './ReadOnlyAreas.tsx';
 import { RoutingEditor } from './RoutingEditor.tsx';
@@ -15,7 +16,14 @@ import { ViewEditor } from './ViewEditor.tsx';
 import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { ExplainResponse, ImportLibraryResponse } from '@intake/shared/api/admin';
 
-const useStyles = makeStyles({ empty: { ...textStyle.body, color: brand.slateGray } });
+const useStyles = makeStyles({
+  empty: {
+    ...textStyle.body,
+    margin: 0,
+    color: brand.slateGray,
+    ...pad(density.pad.cardV, density.pad.cardH),
+  },
+});
 
 export interface EditorAreaProps {
   typeId: string;
@@ -27,17 +35,34 @@ export interface EditorAreaProps {
   onAnswerChange: (id: string, value: AnswerValue | undefined) => void;
   explainOnServer: (condition: Condition, answers: Record<string, AnswerValue>) => Promise<ExplainResponse>;
   go: (s: Selection | null) => void;
+  /** The question being written under "Add a question", kept by the page. */
+  written: QuestionInWriting | null;
+  onWrite: (q: QuestionInWriting | null) => void;
   onCreated: (id: string, info: { label: string; sectionId: string }) => void;
   onImported: (res: ImportLibraryResponse) => void;
 }
 
-export function EditorArea({ typeId, selection, definition: def, send, checks, answers, onAnswerChange, explainOnServer, go, onCreated, onImported }: EditorAreaProps) {
+export function EditorArea({
+  typeId,
+  selection,
+  definition: def,
+  send,
+  checks,
+  answers,
+  onAnswerChange,
+  explainOnServer,
+  go,
+  written,
+  onWrite,
+  onCreated,
+  onImported,
+}: EditorAreaProps) {
   const styles = useStyles();
   if (!selection) return <p className={styles.empty}>Choose a question, page or rule on the left to edit it.</p>;
   if (selection.area === 'newQuestion') {
     return (
       <AppPanel title="Add a question">
-        <NewQuestion definition={def} defaultSectionId={undefined} send={send} onCreated={onCreated} />
+        <NewQuestion definition={def} written={written} onWrite={onWrite} send={send} onCreated={onCreated} />
       </AppPanel>
     );
   }

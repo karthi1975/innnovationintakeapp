@@ -1,19 +1,17 @@
 /** VersionsBox: the newest five published versions (who, when, the note), and a way to all of them. Read only. */
-import { Text, makeStyles, tokens } from '@fluentui/react-components';
+import { Text, makeStyles } from '@fluentui/react-components';
 import { useVersions } from '../../hooks/queries/useAdmin.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton, AppLink } from '../common/index.ts';
 import { dayWords } from '../common/dates.ts';
-import { border, pad, radius } from '../common/styles.ts';
+import { pad } from '../common/styles.ts';
 
 const useStyles = makeStyles({
   root: {
     display: 'flex',
     flexDirection: 'column',
     rowGap: density.gap.inline,
-    ...border(brand.saltFlat),
-    ...radius(tokens.borderRadiusMedium),
     ...pad(density.pad.cardV, density.pad.cardH),
     backgroundColor: brand.white,
   },

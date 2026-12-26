@@ -5,7 +5,7 @@ import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { LintIssue } from '@intake/shared/lint/index';
 import { AppTabs, type AppTab } from '../common/index.ts';
 import { ChangesPane } from './ChangesPane.tsx';
-import { ChecksPane } from './ChecksPane.tsx';
+import { ChecksPane, ChecksSummary } from './ChecksPane.tsx';
 import type { Selection } from './editorModel.ts';
 import { PreviewPane } from './PreviewPane.tsx';
 import { TryRulePane } from './TryRulePane.tsx';
@@ -52,6 +52,9 @@ export const tabOpen = (asked: string | null, selection: Selection | null, def: 
 export const isTryable = (selection: Selection | null, def: Definition): boolean =>
   selection?.area === 'routingRule' && def.routing.rules.some((r) => r.domain === selection.id && r.mode === 'computed');
 
+/** "0 errors, 9 warnings", on the tab and on the button that opens this pane where there is no room beside the form. */
+export const findingsWords = (errors: number, warnings: number): string => `${errors} ${errors === 1 ? 'error' : 'errors'}, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}`;
+
 export function EditorRail(p: EditorRailProps) {
   const errorsCount = p.errors.length;
   const warnCount = p.warnings.length;
@@ -61,6 +64,7 @@ export function EditorRail(p: EditorRailProps) {
           {
             id: 'try',
             label: 'Try this rule',
+            place: `try ${p.selection.id}`,
             panel: <TryRulePane typeId={p.typeId} domain={p.selection.id} revision={p.revision} unsaved={p.unsaved} definition={p.definition} onReadAgain={p.onReadAgain} />,
           },
         ]
@@ -83,7 +87,8 @@ export function EditorRail(p: EditorRailProps) {
     {
       id: 'checks',
       label: 'Checks',
-      note: errorsCount + warnCount === 0 ? 'None' : `${errorsCount} ${errorsCount === 1 ? 'error' : 'errors'}, ${warnCount} ${warnCount === 1 ? 'warning' : 'warnings'}`,
+      note: errorsCount + warnCount === 0 ? 'None' : findingsWords(errorsCount, warnCount),
+      top: <ChecksSummary errors={p.errors} warnings={p.warnings} />,
       panel: (
         <ChecksPane
           definition={p.definition}
@@ -115,5 +120,5 @@ export function EditorRail(p: EditorRailProps) {
       ),
     },
   ];
-  return <AppTabs label="Preview, checks and changes" selected={p.tab} onSelect={p.onTab} tabs={tabs} />;
+  return <AppTabs label="Preview, checks and changes" selected={p.tab} onSelect={p.onTab} tabs={tabs} fill />;
 }

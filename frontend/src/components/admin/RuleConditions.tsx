@@ -7,16 +7,17 @@
 import { Checkbox, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
 import { ChevronDown16Regular, ChevronRight16Regular } from '@fluentui/react-icons';
 import type { Condition, Question } from '@intake/shared/definitions/types';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { action } from '../../theme/semantic.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppConditionBuilder, type AppConditionBuilderProps } from './AppConditionBuilder.tsx';
+import { KeptContext, RULE_CHANGED, ruleSig, type KeptRows } from './keptWords.ts';
 import { joinRule, sentenceOf, splitRule, toggleAnswer, type RulePart } from './ruleSentences.ts';
 
-export type BuilderShare = Omit<AppConditionBuilderProps, 'label' | 'condition' | 'onChange' | 'withReason' | 'removable'>;
+export type BuilderShare = Omit<AppConditionBuilderProps, 'label' | 'field' | 'condition' | 'onChange' | 'withReason' | 'removable'>;
 
 export interface RuleConditionsProps {
   when: Condition;
@@ -63,18 +64,28 @@ const useStyles = makeStyles({
 
 /** The key of the builder for a new condition, among the ones kept for the conditions that are there. */
 const NEW = -1;
-const LOST = 'The rule changed while you were typing, so the condition that was not finished was cleared.';
+/** The name its rows are kept under (`keptWords.ts`). */
+const fieldOf = (k: number): string => `when ${k}`;
 
 export function RuleConditions({ when, questions, builder, onChange }: RuleConditionsProps) {
   const styles = useStyles();
   const sayId = useId();
   const parts = splitRule(when, questions);
-  const [open, setOpen] = useState<ReadonlySet<number>>(() => (parts.length === 1 ? new Set([0]) : new Set<number>()));
-  const [adding, setAdding] = useState(false);
+  // Conditions left unfinished when another item was opened are open again. One whose rule is another one now cannot come back.
+  const place = useContext(KeptContext);
+  const keptAt = (k: number): KeptRows | undefined => place?.store.get(place.item, `rule ${fieldOf(k)}`) as KeptRows | undefined;
+  const comesBack = (k: number): boolean => parts[k]?.kind !== 'sentence' && keptAt(k)?.saved === ruleSig(parts[k]?.condition);
+  const [begun] = useState(() => (place?.store.fieldsOf(place.item) ?? []).filter((f) => f.startsWith('rule when ')).map((f) => Number(f.slice('rule when '.length))));
+  const [back] = useState(() => begun.filter((k) => k !== NEW && comesBack(k)));
+  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set([...(parts.length === 1 ? [0] : []), ...back]));
+  const [adding, setAdding] = useState(begun.includes(NEW));
   const [refused, setRefused] = useState<string | null>(null);
   /** Conditions whose rows are being typed and are not a rule yet. Their builders stay (hidden when closed), so nothing typed is lost by closing. */
-  const [unfinished, setUnfinished] = useState<ReadonlySet<number>>(new Set());
-  const [lost, setLost] = useState(false);
+  const [unfinished, setUnfinished] = useState<ReadonlySet<number>>(new Set(back));
+  const [lost, setLost] = useState(begun.some((k) => k !== NEW && !back.includes(k)));
+  useEffect(() => {
+    for (const k of begun) if (k !== NEW && !back.includes(k)) place?.store.forget(place.item, `rule ${fieldOf(k)}`);
+  }, [begun, back, place]);
   const heads = useRef<(HTMLButtonElement | null)[]>([]);
   const addButton = useRef<HTMLDivElement | null>(null);
   const pending = useRef<{ head: number } | 'add' | null>(null);
@@ -162,7 +173,7 @@ export function RuleConditions({ when, questions, builder, onChange }: RuleCondi
     <div className={styles.root}>
       {lost ? (
         <p role="status" className={styles.note}>
-          {LOST}
+          {RULE_CHANGED}
         </p>
       ) : null}
       {parts.map((p, i) => {
@@ -191,6 +202,7 @@ export function RuleConditions({ when, questions, builder, onChange }: RuleCondi
                   <AppConditionBuilder
                     {...builder}
                     key={i}
+                    field={fieldOf(i)}
                     label={parts.length === 1 ? 'Routing rule' : `Condition ${i + 1}`}
                     condition={p.condition}
                     onChange={(c) => c && replace(i, c)}
@@ -214,6 +226,7 @@ export function RuleConditions({ when, questions, builder, onChange }: RuleCondi
           <div className={styles.body}>
             <AppConditionBuilder
               {...builder}
+              field={fieldOf(NEW)}
               label="New condition"
               condition={null}
               onUnfinished={(on) => mark(NEW, on)}

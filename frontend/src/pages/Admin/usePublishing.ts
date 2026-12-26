@@ -60,9 +60,21 @@ export function usePublishing(
     }
   };
 
+  /** Reads the draft again. It never drops an edit that is not saved yet, and says whether it could be read. */
+  const readAgain = async (): Promise<boolean> => {
+    if (unsaved) return false;
+    try {
+      const r = await adminService.getDraft(typeId);
+      if (r.draft) editor.adopt(r.draft);
+      return r.draft !== null;
+    } catch {
+      return false;
+    }
+  };
+
   const reset = (): void => {
     setNote('');
     setTickedFor(null);
   };
-  return { publishing, setPublishing, note, setNote, acknowledged, setAcknowledged, nextVersion, unsaved, editBlock, onPublished, settle, reset };
+  return { publishing, setPublishing, note, setNote, acknowledged, setAcknowledged, nextVersion, unsaved, editBlock, onPublished, settle, readAgain, reset };
 }

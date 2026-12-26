@@ -9,12 +9,12 @@
 import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { Definition, LayoutSpec, View } from '@intake/shared/definitions/types';
-import { useState } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { CommitInput, SelectField } from './controls.tsx';
+import { useKeptAdd } from './useKeptAdd.ts';
 
 export interface ViewEditorProps {
   view: View;
@@ -143,10 +143,10 @@ export function ViewEditor({ view, definition, send }: ViewEditorProps) {
 
 function AddToView({ questions, onAdd }: { questions: { value: string; label: string }[]; onAdd: (id: string) => void }) {
   const styles = useStyles();
-  const [pick, setPick] = useState('');
+  const { value: pick, change, added } = useKeptAdd('question', '', (id) => id === '' || questions.some((q) => q.value === id));
   return (
     <div className={styles.actions}>
-      <SelectField label="Add a question to this page" value={pick} placeholder="Choose a question" choices={questions} onChange={setPick} />
+      <SelectField label="Add a question to this page" value={pick} placeholder="Choose a question" choices={questions} onChange={change} />
       <AppButton
         variant="secondary"
         disabledFocusable={pick === ''}
@@ -155,7 +155,7 @@ function AddToView({ questions, onAdd }: { questions: { value: string; label: st
             ? undefined
             : () => {
                 onAdd(pick);
-                setPick('');
+                added('');
               }
         }
       >

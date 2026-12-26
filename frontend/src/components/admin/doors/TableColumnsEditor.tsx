@@ -61,7 +61,7 @@ export function TableColumnsEditor({ columns, maxRows, onColumns, onMaxRows }: T
       {columns.map((c, i) => (
         <div key={c.id} className={styles.row}>
           <div className={styles.grow}>
-            <CommitInput label={`Column ${i + 1}`} value={c.label} check={(t) => (t === '' ? 'A column needs a name.' : null)} onCommit={(t) => patch(c.id, { label: t })} />
+            <CommitInput field={`column ${c.id}`} label={`Column ${i + 1}`} value={c.label} check={(t) => (t === '' ? 'A column needs a name.' : null)} onCommit={(t) => patch(c.id, { label: t })} />
           </div>
           <SelectField
             label={`Answer in column ${i + 1}`}

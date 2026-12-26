@@ -26,7 +26,7 @@ const publishButton = () => screen.getByRole('button', { name: 'Publish…' });
 const step = () => screen.findByRole('region', { name: 'Publish Innovation version 2' });
 
 describe('The outline starts shut', () => {
-  it('shows only the group headings until one is opened', async () => {
+  it('shows only the headings of the sections and areas until one is opened', async () => {
     await openEditor(fake(), '', { groups: 'closed' });
     for (const t of within(nav()).getAllByRole('button', { expanded: false })) expect(t).toHaveAttribute('aria-expanded', 'false');
     expect(within(nav()).queryByRole('button', { name: /^What will it cost/ })).toBeNull();
@@ -152,7 +152,7 @@ describe('On a phone', () => {
     })) as typeof window.matchMedia;
     try {
       await openEditor(fake(), '', { groups: 'closed' });
-      await user.click(within(nav()).getByRole('button', { name: /^Questions \(/ }));
+      await user.click(within(nav()).getByRole('button', { name: /^Basics \(/ }));
       await user.click(await within(nav()).findByRole('button', { name: /^What will it cost/ }));
       const fold = await within(nav()).findByRole('button', { name: /^Outline: What will it cost/ });
       expect(fold).toHaveAttribute('aria-expanded', 'false');

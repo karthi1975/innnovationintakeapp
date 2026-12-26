@@ -37,8 +37,8 @@ describe('Keyboard only: the administrator publishes a new rule', () => {
     await press(user, role('button', 'Start a draft'));
     await screen.findByRole('navigation', { name: 'Areas of the definition' });
 
-    // select a question from the list (the groups of the outline start closed: open the questions first)
-    await press(user, role('button', /^Questions \(/));
+    // select a question from the list (the sections of the outline start closed: open this one first)
+    await press(user, role('button', /^Risk \(/));
     await press(user, role('button', /^Does it touch patient data\?/));
     const region = await screen.findByRole('region', { name: 'Editor' });
     expect(within(region).getByRole('heading', { name: 'Does it touch patient data?' })).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('Keyboard only: the administrator publishes a new rule', () => {
 
     // publish
     await press(user, role('button', 'Publish…'));
-    // The plan opens in place at the foot, with no dialog to trap focus: the next Tab stops reach its button.
+    // The plan opens in the middle pane, with no dialog to trap focus: the next Tab stops reach its button.
     await press(user, role('button', 'Publish Innovation version 2'));
     expect(await screen.findByText(/Published Innovation version 2\./)).toBeInTheDocument();
     expect(fake().versions.get('innovation')).toHaveLength(2);

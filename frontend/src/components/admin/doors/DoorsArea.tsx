@@ -27,7 +27,7 @@ export interface DoorsAreaProps {
   onImported: (res: ImportLibraryResponse) => void;
 }
 
-const gone = (what: string) => <p>That {what} is no longer in the draft.</p>;
+const gone = (what: string) => <AppPanel title={`That ${what} is no longer in the draft.`}>{null}</AppPanel>;
 
 export function DoorsArea({ selection, typeId, definition: def, send, checks, answers, onAnswerChange, explainOnServer, onSelect, onImported }: DoorsAreaProps) {
   switch (selection.area) {

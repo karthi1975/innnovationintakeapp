@@ -10,13 +10,13 @@ import { Field, Input, Text, Textarea, makeStyles, tokens } from '@fluentui/reac
 import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { DoorProfile } from '@intake/shared/definitions/doors';
 import type { Definition } from '@intake/shared/definitions/types';
-import { useState } from 'react';
 import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppBadge, AppButton } from '../../common/index.ts';
 import { border, pad, radius } from '../../common/styles.ts';
 import { AppSampleSetup } from '../../doors/AppSampleSetup.tsx';
 import { CommitTextarea, SelectField } from '../controls.tsx';
+import { useKeptAdd } from '../useKeptAdd.ts';
 import type { Selection } from '../editorModel.ts';
 import { ContactList } from './ContactFields.tsx';
 import { EntityChecks, issuesOf, type Checks } from './EntityChecks.tsx';
@@ -122,16 +122,26 @@ export function DoorOverview({ domain, definition, send, checks, onSelect }: Doo
   );
 }
 
+interface BegunRequirement {
+  kind: RequirementKind;
+  name: string;
+  purpose: string;
+  viewId: string;
+  documentKindId: string;
+  problem: string | null;
+}
+const NOTHING_BEGUN: BegunRequirement = { kind: 'questions', name: '', purpose: '', viewId: '', documentKindId: '', problem: null };
+
 function AddRequirement({ domain, label, definition, send, onAdded }: { domain: string; label: string; definition: Definition; send: DoorOverviewProps['send']; onAdded: (id: string) => void }) {
   const styles = useStyles();
-  const [kind, setKind] = useState<RequirementKind>('questions');
-  const [name, setName] = useState('');
-  const [purpose, setPurpose] = useState('');
-  const [viewId, setViewId] = useState('');
-  const [documentKindId, setDocumentKindId] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const { value, change, added } = useKeptAdd<BegunRequirement>('requirement', NOTHING_BEGUN);
+  const { kind, name, purpose, problem } = value;
+  const setProblem = (words: string | null): void => change({ ...value, problem: words });
   const views = doorViewChoices(definition, undefined, undefined);
   const kinds = definition.documentKinds ?? [];
+  // A page or a kind of document chosen before may be gone by now.
+  const viewId = views.some((v) => v.id === value.viewId) ? value.viewId : '';
+  const documentKindId = kinds.some((k) => k.id === value.documentKindId) ? value.documentKindId : '';
   const missing =
     kind === 'questions' && views.length === 0
       ? 'No page of this IT domain’s own questions is free. Import one from the library first.'
@@ -145,8 +155,7 @@ function AddRequirement({ domain, label, definition, send, onAdded }: { domain: 
     if (!item) return setProblem(missing ?? 'Choose what it uses.');
     setProblem(null);
     if (await send({ op: 'add', collection: 'doorRequirement', item })) {
-      setName('');
-      setPurpose('');
+      added({ ...value, name: '', purpose: '', problem: null });
       onAdded(item.id);
     }
   };
@@ -155,15 +164,15 @@ function AddRequirement({ domain, label, definition, send, onAdded }: { domain: 
       <Text as="h4" className={styles.heading}>
         Add a requirement
       </Text>
-      <SelectField label="Kind" value={kind} choices={(Object.keys(KIND_NAMES) as RequirementKind[]).map((k) => ({ value: k, label: KIND_NAMES[k] }))} onChange={(v) => setKind(v as RequirementKind)} />
+      <SelectField label="Kind" value={kind} choices={(Object.keys(KIND_NAMES) as RequirementKind[]).map((k) => ({ value: k, label: KIND_NAMES[k] }))} onChange={(v) => change({ ...value, kind: v as RequirementKind })} />
       <Field label="Name of the requirement">
-        <Input value={name} onChange={(_, d) => setName(d.value)} />
+        <Input value={name} onChange={(_, d) => change({ ...value, name: d.value })} />
       </Field>
       <Field label="Why this IT domain needs it" hint="Up to 400 characters.">
-        <Textarea value={purpose} rows={2} resize="vertical" onChange={(_, d) => setPurpose(d.value)} />
+        <Textarea value={purpose} rows={2} resize="vertical" onChange={(_, d) => change({ ...value, purpose: d.value })} />
       </Field>
-      {kind === 'questions' && views.length > 0 ? <SelectField label="Page of questions" value={viewId || views[0]!.id} choices={views.map((v) => ({ value: v.id, label: v.title }))} onChange={setViewId} /> : null}
-      {kind === 'requiredDocument' && kinds.length > 0 ? <SelectField label="Kind of document" value={documentKindId || kinds[0]!.id} choices={kinds.map((k) => ({ value: k.id, label: k.label }))} onChange={setDocumentKindId} /> : null}
+      {kind === 'questions' && views.length > 0 ? <SelectField label="Page of questions" value={viewId || views[0]!.id} choices={views.map((v) => ({ value: v.id, label: v.title }))} onChange={(v) => change({ ...value, viewId: v })} /> : null}
+      {kind === 'requiredDocument' && kinds.length > 0 ? <SelectField label="Kind of document" value={documentKindId || kinds[0]!.id} choices={kinds.map((k) => ({ value: k.id, label: k.label }))} onChange={(v) => change({ ...value, documentKindId: v })} /> : null}
       {missing ? <p className={styles.note}>{missing}</p> : <p className={styles.note}>It starts switched off, with every setting not decided.</p>}
       {problem ? <p role="alert">{problem}</p> : null}
       <div>

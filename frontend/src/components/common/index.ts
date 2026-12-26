@@ -15,6 +15,7 @@ export { AppDisclosure } from './AppDisclosure.tsx';
 export type { AppDisclosureProps } from './AppDisclosure.tsx';
 export { AppPagination, rangeText } from './AppPagination.tsx';
 export type { AppPaginationProps } from './AppPagination.tsx';
+export { ScrollPane } from './ScrollPane.tsx';
 export { AppTabs } from './AppTabs.tsx';
 export type { AppTab, AppTabsProps } from './AppTabs.tsx';
 export { AppInlineButton } from './AppInlineButton.tsx';

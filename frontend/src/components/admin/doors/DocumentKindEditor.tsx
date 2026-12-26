@@ -12,12 +12,12 @@ import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { DocumentKind } from '@intake/shared/definitions/doors';
 import { DOCUMENT_EXTRACTORS } from '@intake/shared/definitions/registries';
 import type { Definition } from '@intake/shared/definitions/types';
-import { useState } from 'react';
 import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppButton } from '../../common/index.ts';
 import { freshId } from '../conditionModel.ts';
 import { CommitInput, CommitTextarea, SelectField } from '../controls.tsx';
+import { useKeptAdd } from '../useKeptAdd.ts';
 import { ContactSlot } from './ContactFields.tsx';
 import { EntityChecks, type Checks } from './EntityChecks.tsx';
 import { EXTENSIONS, EXTRACTOR_NAMES, linkProblem } from './doorModel.ts';
@@ -110,15 +110,16 @@ export function DocumentKindEditor({ kind: k, definition, send, checks, onRemove
 export function DocumentKindsList({ definition, send, onSelect }: { definition: Definition; send: DocumentKindEditorProps['send']; onSelect: (id: string) => void }) {
   const styles = useStyles();
   const kinds = definition.documentKinds ?? [];
-  const [name, setName] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
+  const { value, change, added } = useKeptAdd<{ name: string; problem: string | null }>('document kind', { name: '', problem: null });
+  const { name, problem } = value;
+  const setProblem = (words: string | null): void => change({ name, problem: words });
   const add = async (): Promise<void> => {
     const label = name.trim();
     if (label === '') return setProblem('Name the kind of document.');
     setProblem(null);
     const id = freshId('', label, new Set(kinds.map((x) => x.id)));
     if (await send({ op: 'add', collection: 'documentKind', item: { id, label, description: '', acceptedExtensions: ['pdf'], templateUrl: null, extractor: 'none', contact: null } })) {
-      setName('');
+      added({ name: '', problem: null });
       onSelect(id);
     }
   };
@@ -127,7 +128,7 @@ export function DocumentKindsList({ definition, send, onSelect }: { definition: 
       <p className={styles.note}>{kinds.length === 0 ? 'There are no kinds of document yet. Add one, or import some from the library.' : `${kinds.length} ${kinds.length === 1 ? 'kind' : 'kinds'} of document. Choose one in the list on the left to edit it.`}</p>
       <div className={styles.group} role="group" aria-label="Add a kind of document">
         <Field label="Name of the new kind of document" hint="It starts as a PDF that AI never reads. Change both after adding." validationState={problem ? 'error' : 'none'} {...(problem ? { validationMessage: problem } : {})}>
-          <Input value={name} onChange={(_, d) => setName(d.value)} />
+          <Input value={name} onChange={(_, d) => change({ name: d.value, problem })} />
         </Field>
         <div>
           <AppButton variant="secondary" onClick={() => void add()}>

@@ -1,63 +1,82 @@
 /**
- * EditorNavigator: the left part of the editor. Areas of the definition with counts (Questions by section, Pages,
- * Routing rules, Workflow, Rubric) and a search box. The selected item is marked with `aria-current` and words.
- * Items changed since the published version say "Changed" (never colour alone).
+ * EditorNavigator: the outline of a request type. Its head stays: the search, "Questions (n)", "Add a question", and one control that opens or closes
+ * everything. Under it scroll the sections of the questions and the other areas, each a heading that opens and closes (`useOutline`), each heading
+ * staying at the top while its own rows scroll. In one column (a small window or a high zoom) it folds to one line once an item is chosen.
  *
- * HCI: Discoverability (every area and its size is always visible), Structure (questions under their section),
- * Perceptibility (where you are, what changed), Flexibility (search).
+ * HCI: Recognition over recall (every section and its count is in view), Progressive disclosure (the rows on demand), Visibility (a closed section
+ * says that the open item is inside).
  */
-import { Field, Input, Text, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Field, Input, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { ChevronRight16Regular } from '@fluentui/react-icons';
 import type { Definition } from '@intake/shared/definitions/types';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { brand } from '../../theme/colors.ts';
-import { BREAKPOINT, density, textStyle } from '../../theme/density.ts';
+import { useEffect, useRef, useState } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
-import { ChevronDown16Regular, ChevronRight16Regular } from '@fluentui/react-icons';
-import { AppButton } from '../common/index.ts';
+import { brand } from '../../theme/colors.ts';
+import { density, media, mediaQuery, textStyle } from '../../theme/density.ts';
+import { AppButton, ScrollPane } from '../common/index.ts';
 import { border, pad } from '../common/styles.ts';
-import { AREA_NAMES, keyOfSelection, type Selection } from './editorModel.ts';
+import { keyOfSelection, type Selection } from './editorModel.ts';
+import { OutlineHeading } from './OutlineHeading.tsx';
+import { nameOfSelection, outlineOf, QUESTIONS, rowsOf, type OutlineGroup, type OutlineRow } from './outlineModel.ts';
+import { useOutline } from './useOutline.ts';
 
 export interface EditorNavigatorProps {
+  typeId: string;
   definition: Definition;
   selected: Selection | null;
   onSelect: (s: Selection) => void;
-  /** Entity keys changed since the published version. */
+  /** Entity keys ("question:q.name") that differ from the published version. */
   changed: ReadonlySet<string>;
-  /** A question just added: its id (to scroll to) and the words saying where it went. Cleared by the parent. */
-  added?: { id: string; message: string } | undefined;
-  /** A phone: an item was chosen, so the page brings its editor into view. */
-  onPicked?: (() => void) | undefined;
+  /** Entity keys of the items with words that are kept and cannot be saved yet. */
+  notSaved: ReadonlySet<string>;
+  /** The words saying where a question just added went. Cleared by the parent. */
+  added?: string | undefined;
+  /** Changes when the selected item must be brought into view again. */
+  reveal: number;
 }
 
 const useStyles = makeStyles({
-  root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section, minWidth: 0 },
-  group: { display: 'flex', flexDirection: 'column', rowGap: density.gap.tight },
-  heading: { ...textStyle.heading, margin: 0 },
-  toggle: {
-    boxSizing: 'border-box',
-    width: '100%',
+  root: {
     display: 'flex',
+    flexDirection: 'column',
+    rowGap: density.gap.inline,
+    minWidth: 0,
+    [media.workspace]: { minHeight: 0 },
+  },
+  head: { flexShrink: 0, '& > :not(:first-child):not(:empty)': { marginTop: density.gap.inline } },
+  controls: {
+    display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'space-between',
     columnGap: density.gap.inline,
-    minHeight: density.size.control,
-    textAlign: 'left',
-    cursor: 'pointer',
-    backgroundColor: 'transparent',
-    color: brand.bodyText,
-    font: 'inherit',
-    ...pad(density.gap.tight, density.pad.controlH),
-    borderTopWidth: 0,
-    borderRightWidth: 0,
-    borderBottomWidth: 0,
-    borderLeftWidth: 0,
-    ':hover': { backgroundColor: brand.saltFlat },
-    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red },
+    rowGap: density.gap.tight,
   },
   shut: { display: 'none' },
-  arrow: { flexShrink: 0 },
-  folded: { ...border(brand.saltFlat), backgroundColor: brand.white },
-  section: { ...textStyle.small, color: brand.slateGray, fontWeight: tokens.fontWeightSemibold, margin: 0, paddingTop: density.gap.tight },
-  list: { listStyleType: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' },
+  group: { paddingBottom: density.gap.tight },
+  // The first area after the sections of the questions starts something else.
+  apart: {
+    marginTop: density.gap.inline,
+    paddingTop: density.gap.inline,
+    borderTopWidth: tokens.strokeWidthThin,
+    borderTopStyle: 'solid',
+    borderTopColor: brand.saltFlat,
+  },
+  small: {
+    ...textStyle.small,
+    color: brand.slateGray,
+    fontWeight: tokens.fontWeightSemibold,
+    margin: 0,
+    paddingTop: density.gap.tight,
+    paddingLeft: `calc(${density.gap.page} + ${density.gap.field})`,
+  },
+  list: {
+    listStyleType: 'none',
+    margin: 0,
+    padding: 0,
+    display: 'flex',
+    flexDirection: 'column',
+  },
   item: {
     ...textStyle.body,
     display: 'flex',
@@ -66,7 +85,9 @@ const useStyles = makeStyles({
     alignItems: 'center',
     columnGap: density.gap.inline,
     minHeight: density.size.control,
-    ...pad(density.gap.tight, density.pad.controlH),
+    // In from its heading, under the words after the arrow.
+    ...pad(density.gap.tight, density.gap.inline),
+    paddingLeft: `calc(${density.gap.page} + ${density.gap.field})`,
     textAlign: 'left',
     backgroundColor: 'transparent',
     color: brand.bodyText,
@@ -78,216 +99,150 @@ const useStyles = makeStyles({
     borderLeftStyle: 'solid',
     borderLeftColor: 'transparent',
     ':hover': { backgroundColor: brand.saltFlat },
-    ':focus-visible': { outlineWidth: tokens.strokeWidthThicker, outlineStyle: 'solid', outlineColor: brand.red },
+    ':focus-visible': {
+      outlineWidth: tokens.strokeWidthThicker,
+      outlineStyle: 'solid',
+      outlineColor: brand.red,
+      outlineOffset: `calc(-1 * ${tokens.strokeWidthThicker})`,
+    },
   },
-  current: { fontWeight: tokens.fontWeightSemibold, borderLeftColor: brand.red, backgroundColor: brand.saltFlat },
+  current: {
+    fontWeight: tokens.fontWeightSemibold,
+    borderLeftColor: brand.red,
+    backgroundColor: brand.saltFlat,
+  },
+  // Several marks go under the words: beside them they would leave them no width.
+  over: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' },
   text: { minWidth: 0, overflowWrap: 'anywhere' },
   note: { ...textStyle.small, margin: 0, color: brand.bodyText },
   mark: { ...textStyle.small, color: brand.slateGray, flexShrink: 0 },
+  folded: {
+    ...border(brand.saltFlat),
+    ...pad(density.gap.tight, density.pad.controlH),
+    paddingLeft: density.pad.controlH,
+    justifyContent: 'flex-start',
+    backgroundColor: brand.white,
+  },
+  arrow: { flexShrink: 0 },
 });
 
-/** The keys of the items each group holds. */
-const HOLDS: Readonly<Record<string, readonly string[]>> = {
-  questions: ['question:'],
-  views: ['view:'],
-  routing: ['routingRule:'],
-  doors: ['door', 'documentKind', 'library'],
-  workflow: ['workflow', 'rubric'],
-};
-
-/** The group an open item belongs to: a new question belongs to Questions. */
-function groupHolding(s: Selection): string | null {
-  if (s.area === 'newQuestion') return 'questions';
-  const key = keyOfSelection(s);
-  return Object.keys(HOLDS).find((id) => (HOLDS[id] ?? []).some((p) => key.startsWith(p))) ?? null;
-}
-
-/** The words for what is open, for the one line a phone folds the outline to. */
-function nameOfSelection(s: Selection, def: Definition, labelOf: (domain: string) => string): string {
-  if (s.area === 'question') return def.questions.find((q) => q.id === s.id)?.label ?? 'A question';
-  if (s.area === 'view') return def.views.find((v) => v.id === s.id)?.title ?? 'A page';
-  if (s.area === 'routingRule') return `Routing: ${s.id ? labelOf(s.id) : ''}`;
-  if (s.area === 'newQuestion') return 'Add a question';
-  return AREA_NAMES[s.area];
-}
-
-const matches = (text: string, term: string): boolean => text.toLowerCase().includes(term.trim().toLowerCase());
-
-export function EditorNavigator({ definition: def, selected, onSelect, changed, added, onPicked }: EditorNavigatorProps) {
+export function EditorNavigator({ typeId, definition: def, selected, onSelect, changed, notSaved, added, reveal }: EditorNavigatorProps) {
   const styles = useStyles();
-  const [term, setTerm] = useState('');
-  // Every group starts closed, except the one that holds the open item. A search opens all that match.
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const compact = useMediaQuery(`(max-width: ${BREAKPOINT.wide - 1}px)`);
-  const [outline, setOutline] = useState(selected === null);
-  // A newly chosen item opens the group that holds it (and the group still closes and opens on its heading like the others).
-  const holder = selected ? groupHolding(selected) : null;
-  const holderKey = selected ? `${selected.area}:${selected.id ?? ''}` : '';
-  const [seenKey, setSeenKey] = useState(holderKey);
-  if (holderKey !== seenKey) {
-    setSeenKey(holderKey);
-    if (holder && !opened.has(holder)) setOpened(new Set([...opened, holder]));
-  }
-  const rootRef = useRef<HTMLElement>(null);
-  const addedId = added?.id;
-  useEffect(() => {
-    if (addedId === undefined) return;
-    const el = rootRef.current?.querySelector(`[data-key="${CSS.escape(`question:${addedId}`)}"]`);
-    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
-  }, [addedId]);
+  const oneColumn = useMediaQuery(mediaQuery.oneColumn);
+  const [unfolded, setUnfolded] = useState(selected === null);
   const current = selected ? keyOfSelection(selected) : '';
-  const labelOf = (domain: string): string => def.domains.find((d) => d.id === domain)?.label ?? domain;
+  const groups = outlineOf(def);
+  const o = useOutline(typeId, groups, selected, reveal);
 
-  const row = (key: string, text: string, sel: Selection, extra?: string) => (
-    <li key={key}>
-      <button
-        type="button"
-        data-key={key}
-        className={mergeClasses(styles.item, current === key && styles.current)}
-        aria-current={current === key ? 'true' : undefined}
-        onClick={() => {
-          onSelect(sel);
-          if (compact) {
-            setOutline(false);
-            onPicked?.();
-          }
-        }}
-      >
-        <span className={styles.text}>{text}</span>
-        <span className={styles.mark}>{[changed.has(key) ? 'Changed' : '', extra ?? ''].filter(Boolean).join(' · ')}</span>
-      </button>
-    </li>
-  );
+  // The item is brought into view when something else chose it (a link, Back, "Go to it"). A press in the outline moves nothing: it is in view.
+  const root = useRef<HTMLElement>(null);
+  const pressed = useRef<string | null>(null);
+  useEffect(() => {
+    const mine = pressed.current === current;
+    pressed.current = null;
+    if (mine || oneColumn || current === '') return;
+    const el = root.current?.querySelector(`[data-key="${CSS.escape(current)}"]`);
+    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+  }, [current, reveal, oneColumn]);
 
-  /** A group that opens and closes. Its heading is the button, so the heading still names the group; a search opens every group. */
-  const group = (id: string, title: string, changedCount: number, body: ReactNode) => {
-    const closed = !opened.has(id) && term.trim() === '';
+  const choose = (key: string, sel: Selection): void => {
+    if (key !== current) pressed.current = key;
+    onSelect(sel);
+    setUnfolded(false);
+  };
+  const adding = selected?.area === 'newQuestion';
+  const holds = (id: string): boolean => o.holders.includes(id);
+  const notSavedIn = (g: OutlineGroup): number => rowsOf(g).filter((r) => notSaved.has(r.key)).length;
+  const changedIn = (g: OutlineGroup): number => rowsOf(g).filter((r) => changed.has(r.key)).length;
+
+  const row = (r: OutlineRow) => {
+    const marks = [notSaved.has(r.key) ? 'Not saved' : '', changed.has(r.key) ? 'Changed' : '', r.extra ?? ''].filter(Boolean);
     return (
-      <section className={styles.group} aria-labelledby={`nav-${id}`}>
-        <Text as="h2" id={`nav-${id}`} className={styles.heading}>
-          <button
-            type="button"
-            className={styles.toggle}
-            aria-expanded={!closed}
-            aria-controls={`nav-${id}-body`}
-            onClick={() => setOpened((o) => new Set(o.has(id) ? [...o].filter((x) => x !== id) : [...o, id]))}
-          >
-            {closed ? <ChevronRight16Regular aria-hidden className={styles.arrow} /> : <ChevronDown16Regular aria-hidden className={styles.arrow} />}
-            <span>{title}</span>
-            {changedCount > 0 && closed ? <span className={styles.mark}>{`${changedCount} changed`}</span> : null}
-          </button>
-        </Text>
-        <div id={`nav-${id}-body`} className={mergeClasses(styles.group, closed && styles.shut)}>
-          {body}
-        </div>
-      </section>
+      <li key={r.key}>
+        <button
+          type="button"
+          data-key={r.key}
+          className={mergeClasses(styles.item, marks.length > 1 && styles.over, current === r.key && styles.current)}
+          aria-current={current === r.key ? 'true' : undefined}
+          onClick={() => choose(r.key, r.sel)}
+        >
+          <span className={styles.text}>{r.text}</span>
+          <span className={styles.mark}>{marks.join(' · ')}</span>
+        </button>
+      </li>
     );
   };
-  const changedIn = (prefix: string): number => [...changed].filter((k) => k.startsWith(prefix)).length;
+  const group = (g: OutlineGroup, apart: boolean) => (
+    <section key={g.id} className={mergeClasses(styles.group, apart && styles.apart)} aria-labelledby={`nav-${g.id}`}>
+      <OutlineHeading
+        id={g.id}
+        title={g.title}
+        level={g.section ? 3 : 2}
+        open={o.isOpen(g.id)}
+        holds={holds(g.id)}
+        notSaved={notSavedIn(g)}
+        changed={changedIn(g)}
+        onToggle={() => o.toggle(g.id)}
+      />
+      <div id={`nav-${g.id}-body`} className={mergeClasses(!o.isOpen(g.id) && styles.shut)}>
+        {g.lists.map((l, i) => (
+          <div key={l.label ?? l.heading ?? i}>
+            {l.heading ? <h3 className={styles.small}>{l.heading}</h3> : null}
+            <ul className={styles.list} {...(l.label ? { 'aria-label': l.label } : {})}>
+              {l.rows.map(row)}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 
-  const questions = def.questions.filter((q) => term.trim() === '' || matches(q.label, term));
-  const views = def.views.filter((v) => term.trim() === '' || matches(v.title, term));
-  const rules = def.routing.rules.filter((r) => term.trim() === '' || matches(labelOf(r.domain), term));
-  const bySection = def.sections.map((s) => ({ section: s, items: questions.filter((q) => q.sectionId === s.id) })).filter((g) => g.items.length > 0);
-  const none = term.trim() !== '' && questions.length + views.length + rules.length === 0;
-
-  const name = selected ? nameOfSelection(selected, def, labelOf) : '';
-  if (compact && selected && !outline) {
+  if (oneColumn && selected && !unfolded) {
     return (
-      <nav aria-label="Areas of the definition" className={styles.root} ref={rootRef}>
-        <button type="button" className={mergeClasses(styles.toggle, styles.folded)} aria-expanded={false} onClick={() => setOutline(true)}>
+      <nav aria-label="Areas of the definition" className={styles.root} ref={root}>
+        <button type="button" className={mergeClasses(styles.item, styles.folded)} aria-expanded={false} onClick={() => setUnfolded(true)}>
           <ChevronRight16Regular aria-hidden className={styles.arrow} />
-          <span className={styles.text}>{`Outline: ${name}`}</span>
+          <span className={styles.text}>{`Outline: ${nameOfSelection(selected, def)}`}</span>
         </button>
       </nav>
     );
   }
+  const sections = o.shown.filter((g) => g.section);
+  const areas = o.shown.filter((g) => !g.section);
+  const found = o.results === 0 ? `Nothing matches “${o.term.trim()}”.` : `${o.results} ${o.results === 1 ? 'result' : 'results'}`;
   return (
-    <nav aria-label="Areas of the definition" className={styles.root} ref={rootRef}>
-      <Field label="Search the definition">
-        <Input type="search" value={term} onChange={(_, d) => setTerm(d.value)} />
-      </Field>
-      {none ? <p role="status">Nothing matches “{term.trim()}”.</p> : null}
-
-      {group(
-        'questions',
-        `Questions (${def.questions.length})`,
-        changedIn('question:'),
-        <>
-          <div>
-            <AppButton variant="secondary" aria-current={current === '' && selected?.area === 'newQuestion' ? 'true' : undefined} onClick={() => onSelect({ area: 'newQuestion' })}>
-              Add a question
-            </AppButton>
-          </div>
-          <div role="status">{added ? <p className={styles.note}>{added.message}</p> : null}</div>
-          {bySection.map(({ section, items }) => (
-            <div key={section.id}>
-              <p className={styles.section}>
-                {section.title} ({items.length})
-              </p>
-              <ul className={styles.list}>{items.map((q) => row(`question:${q.id}`, q.label, { area: 'question', id: q.id }, q.visibleWhen ? 'Conditional' : undefined))}</ul>
-            </div>
-          ))}
-        </>,
-      )}
-      {group(
-        'views',
-        `Pages (${def.views.length})`,
-        changedIn('view:'),
-        <ul className={styles.list}>{views.map((v) => row(`view:${v.id}`, v.title, { area: 'view', id: v.id }, `${v.questionIds.length} questions`))}</ul>,
-      )}
-      {group(
-        'routing',
-        `Routing rules (${def.routing.rules.length})`,
-        changedIn('routingRule:'),
-        <ul className={styles.list}>
-          {rules.map((r) => row(`routingRule:${r.domain}`, labelOf(r.domain), { area: 'routingRule', id: r.domain }, r.mode === 'manual' ? 'By hand' : undefined))}
-        </ul>,
-      )}
-      {group(
-        'doors',
-        `IT domains (${def.domains.length})`,
-        changedIn('door') + changedIn('documentKind'),
-        <>
-          {def.domains
-            .filter((d) => term.trim() === '' || matches(d.label, term) || (def.doorRequirements ?? []).some((r) => r.domain === d.id && matches(r.label, term)))
-            .map((d) => {
-              const reqs = (def.doorRequirements ?? []).filter((r) => r.domain === d.id && (term.trim() === '' || matches(r.label, term) || matches(d.label, term)));
-              return (
-                <div key={d.id}>
-                  <ul className={styles.list} aria-label={d.label}>
-                    {row(
-                      `doorProfile:${d.id}`,
-                      `What ${d.label} needs`,
-                      { area: 'door', id: d.id },
-                      `${(def.doorRequirements ?? []).filter((r) => r.domain === d.id).length} requirements`,
-                    )}
-                    {reqs.map((r) => row(`doorRequirement:${r.id}`, r.label, { area: 'doorRequirement', id: r.id }, r.status === 'active' ? 'On' : 'Off'))}
-                  </ul>
-                </div>
-              );
-            })}
-          <Text as="h3" className={styles.section}>
-            Document kinds ({(def.documentKinds ?? []).length})
-          </Text>
-          <ul className={styles.list}>
-            {row('documentKinds', 'All document kinds', { area: 'documentKinds' })}
-            {(def.documentKinds ?? [])
-              .filter((k) => term.trim() === '' || matches(k.label, term))
-              .map((k) => row(`documentKind:${k.id}`, k.label, { area: 'documentKind', id: k.id }))}
-          </ul>
-          <ul className={styles.list}>{row('library', 'Import from library', { area: 'library' })}</ul>
-        </>,
-      )}
-      {group(
-        'workflow',
-        'Workflow and rubric',
-        0,
-        <ul className={styles.list}>
-          {row('workflow', `Workflow (${def.workflow.stages.length} stages)`, { area: 'workflow' }, 'Read only')}
-          {row('rubric:', `Rubric (${def.rubrics.length})`, { area: 'rubric' }, 'Read only')}
-        </ul>,
-      )}
+    <nav aria-label="Areas of the definition" className={styles.root} ref={root}>
+      <div className={styles.head}>
+        <Field label="Search the definition">
+          <Input type="search" value={o.term} onChange={(_, d) => o.setTerm(d.value)} />
+        </Field>
+        <OutlineHeading
+          id={QUESTIONS}
+          title={`Questions (${def.questions.length})`}
+          level={2}
+          open={o.isOpen(QUESTIONS)}
+          holds={holds(QUESTIONS)}
+          notSaved={groups.filter((g) => g.section).reduce((n, g) => n + notSavedIn(g), 0)}
+          changed={groups.filter((g) => g.section).reduce((n, g) => n + changedIn(g), 0)}
+          onToggle={() => o.toggle(QUESTIONS)}
+          stays={false}
+        />
+        <div className={styles.controls}>
+          <AppButton variant="secondary" aria-current={adding ? 'true' : undefined} onClick={() => choose('', { area: 'newQuestion' })}>
+            Add a question
+          </AppButton>
+          <AppButton variant="ghost" onClick={o.toggleAll}>
+            {o.allOpen ? 'Collapse all' : 'Expand all'}
+          </AppButton>
+        </div>
+        <div role="status">{o.searching ? <p className={styles.note}>{found}</p> : added !== undefined ? <p className={styles.note}>{added}</p> : null}</div>
+      </div>
+      <ScrollPane label="List of areas">
+        <div id={`nav-${QUESTIONS}-body`} className={mergeClasses(!o.isOpen(QUESTIONS) && styles.shut)}>
+          {sections.map((g) => group(g, false))}
+        </div>
+        {areas.map((g, i) => group(g, i === 0 && sections.length > 0))}
+      </ScrollPane>
     </nav>
   );
 }

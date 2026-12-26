@@ -10,13 +10,13 @@ import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { DocumentTemplate, TemplateSection, TemplateSource } from '@intake/shared/definitions/doors';
 import { TEMPLATE_SYSTEM_SOURCES } from '@intake/shared/definitions/registries';
 import type { Question } from '@intake/shared/definitions/types';
-import { useState } from 'react';
 import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppButton } from '../../common/index.ts';
 import { border, pad, radius } from '../../common/styles.ts';
 import { freshId } from '../conditionModel.ts';
 import { CommitInput, CommitTextarea, SelectField } from '../controls.tsx';
+import { useKeptAdd } from '../useKeptAdd.ts';
 import { SYSTEM_SOURCE_NAMES } from './doorModel.ts';
 
 const useStyles = makeStyles({
@@ -40,17 +40,22 @@ export const sourceWords = (src: TemplateSource, byId: ReadonlyMap<string, Quest
 };
 
 type Kind = 'answer' | 'system' | 'committeeSummary' | 'governance';
+interface NewSource {
+  kind: Kind;
+  answer: string;
+  system: (typeof TEMPLATE_SYSTEM_SOURCES)[number];
+}
+const NO_SOURCE: NewSource = { kind: 'answer', answer: '', system: TEMPLATE_SYSTEM_SOURCES[0] };
 
 function AddSource({ section, questions, onAdd }: { section: TemplateSection; questions: readonly Question[]; onAdd: (s: TemplateSource) => void }) {
   const styles = useStyles();
-  const [kind, setKind] = useState<Kind>('answer');
-  const [answer, setAnswer] = useState('');
-  const [system, setSystem] = useState<(typeof TEMPLATE_SYSTEM_SOURCES)[number]>(TEMPLATE_SYSTEM_SOURCES[0]);
+  const { value, change, added } = useKeptAdd<NewSource>(`source ${section.id}`, NO_SOURCE, (v) => v.answer === '' || questions.some((q) => q.id === v.answer));
+  const { kind, answer, system } = value;
   const ready = kind !== 'answer' || answer !== '';
   const add = (): void => {
     if (!ready) return;
     onAdd(kind === 'answer' ? { answer } : kind === 'system' ? { system } : kind === 'committeeSummary' ? { committeeSummary: true } : { governance: true });
-    setAnswer('');
+    added({ ...value, answer: '' });
   };
   return (
     <div className={styles.picker} role="group" aria-label={`Add a source to ${section.heading}`}>
@@ -63,13 +68,13 @@ function AddSource({ section, questions, onAdd }: { section: TemplateSection; qu
           { value: 'committeeSummary', label: 'The confirmed committee summary' },
           { value: 'governance', label: 'The governance outcome' },
         ]}
-        onChange={(v) => setKind(v as Kind)}
+        onChange={(v) => change({ ...value, kind: v as Kind })}
       />
       {kind === 'answer' ? (
-        <SelectField label={`Question for ${section.heading}`} value={answer} placeholder="Choose a question" choices={questions.map((q) => ({ value: q.id, label: q.label }))} onChange={setAnswer} />
+        <SelectField label={`Question for ${section.heading}`} value={answer} placeholder="Choose a question" choices={questions.map((q) => ({ value: q.id, label: q.label }))} onChange={(v) => change({ ...value, answer: v })} />
       ) : null}
       {kind === 'system' ? (
-        <SelectField label={`Detail for ${section.heading}`} value={system} choices={TEMPLATE_SYSTEM_SOURCES.map((s) => ({ value: s, label: SYSTEM_SOURCE_NAMES[s] }))} onChange={(v) => setSystem(v as (typeof TEMPLATE_SYSTEM_SOURCES)[number])} />
+        <SelectField label={`Detail for ${section.heading}`} value={system} choices={TEMPLATE_SYSTEM_SOURCES.map((s) => ({ value: s, label: SYSTEM_SOURCE_NAMES[s] }))} onChange={(v) => change({ ...value, system: v as NewSource['system'] })} />
       ) : null}
       <AppButton variant="secondary" aria-label={`Add this source to ${section.heading}`} disabledFocusable={!ready} onClick={ready ? add : undefined}>
         Add source
@@ -119,7 +124,7 @@ export function TemplateEditor({ template, questions, onChange }: TemplateEditor
           <Text as="h4" className={styles.heading}>
             Section {i + 1}
           </Text>
-          <CommitInput label={`Heading of section ${i + 1}`} value={s.heading} check={(t) => (t === '' ? 'A section needs a heading.' : null)} onCommit={(t) => patch(s.id, { heading: t })} />
+          <CommitInput field={`heading ${s.id}`} label={`Heading of section ${i + 1}`} value={s.heading} check={(t) => (t === '' ? 'A section needs a heading.' : null)} onCommit={(t) => patch(s.id, { heading: t })} />
           <CommitInput label={`Group heading of section ${i + 1}`} hint="Optional. Sections with the same group sit under one heading." value={s.group ?? ''} onCommit={(t) => (t === '' ? patch(s.id, {}, ['group']) : patch(s.id, { group: t }))} />
           <CommitTextarea label={`Guidance of section ${i + 1}`} hint="Optional. Shown in the preview when the section is empty." rows={2} value={s.guidance ?? ''} onCommit={(t) => (t === '' ? patch(s.id, {}, ['guidance']) : patch(s.id, { guidance: t }))} />
           {s.sources.length === 0 ? <p className={styles.note}>This section has no sources yet. Add one, or remove the section.</p> : null}

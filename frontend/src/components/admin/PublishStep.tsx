@@ -1,5 +1,5 @@
 /**
- * PublishStep: the plan for a publish, in place at the foot of the editor (no dialog that hides the draft). It says how many changes it
+ * PublishStep: the plan for a publish, in place of the form in the middle pane (no dialog that hides the draft). It says how many changes it
  * publishes, that new requests use the next version, that requests already started keep theirs and that it cannot be edited or deleted
  * afterwards; it lists the warnings that must be ticked and takes a note. The note and the tick live in the page, so closing the step and
  * opening it again keeps them. A refusal (errors, a draft that moved, warnings not ticked) is said in words and nothing was published. When the
@@ -39,11 +39,15 @@ export interface PublishStepProps extends PublishNote {
   diff: DefinitionDiff | undefined;
   errors: readonly LintIssue[];
   warnings: readonly LintIssue[];
+  /** How many items have words that could not be saved. They stop nothing: they are only said. */
+  notSaved: number;
   /** Why publishing cannot be done now (an edit not saved, a conflict), said beside the button. */
   blockedText: string | null;
   publish: (body: PublishRequest) => Promise<PublishResponse>;
   onPublished: (res: PublishResponse) => void;
   onCancel: () => void;
+  /** It was not published, or the answer was lost: a person who has moved on meanwhile is brought back to read it. */
+  onTrouble?: (() => void) | undefined;
   /** The draft moved under us: read it again. */
   onReload: () => Promise<boolean>;
   /** After a lost answer: read the draft and the versions again, and say what was found: this person's version, another administrator's, no such version, or nothing could be read. */
@@ -96,6 +100,7 @@ export function PublishStep(p: PublishStepProps) {
       const f = toApiFailure(error);
       sending.current = false;
       setBusy(false);
+      p.onTrouble?.();
       if (isAnswerLost(error)) setLost('idle');
       else if (f.status === 422) setRefusal({ title: 'It was not published: the draft has errors.', lines: f.error?.blockedBy ?? [f.message], stale: false });
       else if (f.status === 409 && f.code === 'CONFLICT')
@@ -124,6 +129,7 @@ export function PublishStep(p: PublishStepProps) {
     <section className={styles.root} aria-labelledby={`${uid}-h`}>
       <h2 id={`${uid}-h`} ref={heading} tabIndex={-1} className={styles.heading}>{`Publish ${p.typeLabel} version ${p.nextVersion}`}</h2>
       <p className={styles.line}>{`It publishes ${count}. New requests use version ${p.nextVersion}. The requests already started keep theirs.`}</p>
+      {p.notSaved > 0 ? <p className={styles.line}>{`${p.notSaved} ${p.notSaved === 1 ? 'item has' : 'items have'} words that are not saved and will not be published.`}</p> : null}
       <AppDisclosure title="What changes" count={entries.length}>
         {entries.length === 0 ? (
           <p>Nothing has changed since the published version.</p>

@@ -18,6 +18,7 @@ import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppBadge, AppButton, AppRadioGroup } from '../../common/index.ts';
 import { AppConditionBuilder } from '../AppConditionBuilder.tsx';
+import { useHadKept } from '../keptWords.ts';
 import { useState, type ReactNode } from 'react';
 import { notDecidedText, ROLE_NAMES, SETTING_KEYS, SETTING_LABELS, settingNumbers, stageChoices, transitionChoices, type SettingKey } from './doorModel.ts';
 
@@ -41,7 +42,8 @@ export interface SettingsEditorProps {
 
 export function SettingsEditor({ requirement: r, definition, send, answers, onAnswerChange, explainOnServer }: SettingsEditorProps) {
   const styles = useStyles();
-  const [whenMode, setWhenMode] = useState<'always' | 'when' | null>(r.settings.appliesWhen === 'always' ? 'always' : r.settings.appliesWhen ? 'when' : null);
+  const begun = useHadKept('rule appliesWhen');
+  const [whenMode, setWhenMode] = useState<'always' | 'when' | null>(begun ? 'when' : r.settings.appliesWhen === 'always' ? 'always' : r.settings.appliesWhen ? 'when' : null);
   const [prevId, setPrevId] = useState(r.id);
   if (prevId !== r.id) {
     setPrevId(r.id);
@@ -166,6 +168,7 @@ export function SettingsEditor({ requirement: r, definition, send, answers, onAn
                 />
                 {whenMode === 'when' ? (
                   <AppConditionBuilder
+                    field="appliesWhen"
                     label={`When ${r.label} applies`}
                     condition={s.appliesWhen !== null && s.appliesWhen !== 'always' ? s.appliesWhen : null}
                     allowed={requestQuestions}

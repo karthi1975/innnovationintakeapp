@@ -40,6 +40,23 @@ const useStyles = makeStyles({
 const sentence = issueSentence;
 const entityKey = (i: LintIssue): string => (i.entity ? describeEntityKey(`${i.entity.kind.replace(/ (\w)/g, (_m, c: string) => c.toUpperCase())}:${i.entity.id}`) : 'the draft');
 
+/** What the checks found, in one line. It stays above the list while the list scrolls. */
+export function ChecksSummary({ errors, warnings }: Pick<ChecksPaneProps, 'errors' | 'warnings'>) {
+  const styles = useStyles();
+  return (
+    <p className={styles.status} role="status" aria-live="polite">
+      {errors.length === 0 && warnings.length === 0
+        ? 'No problems found. You can publish.'
+        : [
+            errors.length > 0 ? `${errors.length} ${errors.length === 1 ? 'error blocks' : 'errors block'} publishing.` : 'No errors.',
+            warnings.length > 0 ? `${warnings.length} ${warnings.length === 1 ? 'warning needs' : 'warnings need'} acknowledging when you publish.` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+    </p>
+  );
+}
+
 export function ChecksPane({ definition, errors, warnings, onGo, onCheckAgain, checking, serverProblem }: ChecksPaneProps) {
   const styles = useStyles();
   const list = (issues: readonly LintIssue[], kind: string) => (
@@ -61,16 +78,6 @@ export function ChecksPane({ definition, errors, warnings, onGo, onCheckAgain, c
   );
   return (
     <div className={styles.root}>
-      <p className={styles.status} role="status" aria-live="polite">
-        {errors.length === 0 && warnings.length === 0
-          ? 'No problems found. You can publish.'
-          : [
-              errors.length > 0 ? `${errors.length} ${errors.length === 1 ? 'error blocks' : 'errors block'} publishing.` : 'No errors.',
-              warnings.length > 0 ? `${warnings.length} ${warnings.length === 1 ? 'warning needs' : 'warnings need'} acknowledging when you publish.` : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-      </p>
       {errors.length > 0 ? (
         <>
           <Text as="h3" className={styles.heading}>
