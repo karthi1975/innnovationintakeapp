@@ -48,6 +48,25 @@ describe('questions answered for an earlier request', () => {
   });
 });
 
+describe('the old answer in the question asked again', () => {
+  it('is quoted exactly as written, and an answer over about 120 characters is shortened to its start with the whole of it in the box', async () => {
+    const long = `${'A long answer about the pilot units. '.repeat(5)}The end.`;
+    add({ answers: { ...COMPLETE_ROUND1, 'basics.beneficiaries': long } });
+    renderApp('/submissions/m1/respond');
+    const box = await screen.findByRole('textbox', { name: /Who would benefit from this idea/ });
+    expect(box).toHaveValue(long);
+    const caption = screen.getByText(/^You answered “/);
+    expect(caption.textContent).toMatch(/^You answered “.{1,121}…” Is that still right\?$/);
+    expect(caption.textContent).not.toContain('The end.');
+  });
+
+  it('names a choice by its label in the same quotes', async () => {
+    add({ infoRequest: { ...askedAgain, askedQuestionIds: ['basics.usesAI'] } });
+    renderApp('/submissions/m1/respond');
+    expect(await screen.findByText('You answered “No”. Is that still right?')).toBeInTheDocument();
+  });
+});
+
 describe('the reply, on one page', () => {
   it('has the heading with the count, who asked, the message, the question asked again with its old answer, the follow-ups and the reply, with one red button', async () => {
     add();
@@ -58,7 +77,7 @@ describe('the reply, on one page', () => {
     expect(screen.getByText('“Which units?”')).toBeInTheDocument();
     // Asked again: the old answer stands in the box, and the box says so.
     expect(screen.getByRole('textbox', { name: /Who would benefit from this idea/ })).toHaveValue('Inpatient nurses and discharge planners.');
-    expect(screen.getByText(/You answered.*Inpatient nurses and discharge planners.*Is that still right\?/)).toBeInTheDocument();
+    expect(screen.getByText('You answered “Inpatient nurses and discharge planners.” Is that still right?')).toBeInTheDocument();
     // Follow-ups: marked as drafted by AI, each with "I can't answer this".
     expect(screen.getAllByText('Drafted with AI and checked by the analyst')).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: "I can't answer this" })).toHaveLength(2);

@@ -20,6 +20,9 @@ type Info = NonNullable<SubmitterView['infoRequest']>;
 /** The form a question is saved to: the reply and the follow-ups to `infoResponse`, any other to `round1` (autosave's own `viewId`). */
 export const formOf = (id: QuestionId): string | undefined => (id === REPLY_QUESTION_ID || isFollowUpId(id) ? INFO_RESPONSE_VIEW_ID : undefined);
 
+/** The old answer as written, or its start with "…" when it is long (the whole of it stands in the box). */
+const shortened = (text: string, most = 120): string => (text.length <= most ? text : `${text.slice(0, most).trimEnd()}…`);
+
 /** What each question asked again was answered before, in words, taken once when the page opens: it is not rewritten while the person types. */
 export function answeredBefore(base: FormDefinition, info: Info, answers: Readonly<Record<QuestionId, AnswerValue | undefined>>): Record<QuestionId, string> {
   const out: Record<QuestionId, string> = {};
@@ -45,7 +48,9 @@ export function replyFormOf(base: FormDefinition, info: Info, before: Readonly<R
   const changed = (q: Question): Question => {
     if (q.id === REPLY_QUESTION_ID) return q;
     const was = before[q.id];
-    return was === undefined ? q : { ...q, caption: [`You answered ${was.replace(/[.!?]+$/, '')}. Is that still right?`, q.caption].filter(Boolean).join(' ') };
+    return was === undefined
+      ? q
+      : { ...q, caption: [`You answered “${shortened(was)}”${/[.!?…]$/.test(shortened(was)) ? '' : '.'} Is that still right?`, q.caption].filter(Boolean).join(' ') };
   };
   const view: View = {
     id: REPLY_VIEW_ID,
