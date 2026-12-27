@@ -38,6 +38,7 @@
 | "Reapply mine" fix | Live on the test site 2026-12-26 (`d7100fd`) |
 | Six known problems (D-104), and four spreadsheet reading faults | Built and reviewed (`docs/qa/QA-known-problems.md`). Live on the test site 2026-12-27 (`5c6ec50`) |
 | Wave 7: S37, S38 (D-105), the command bar | Being built. Not live |
+| Four small fixes after the live look (D-107) | After wave 7. Not live |
 | All others | Not started |
 
 ## Titles and motion (D-98)
