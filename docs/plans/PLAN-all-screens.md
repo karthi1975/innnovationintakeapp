@@ -36,7 +36,7 @@
 | S43 (added): Send and Reply when the answer is lost | Part of S28 and S29: the page says it cannot tell, sends nothing twice, and Reload settles it |
 | Wave 6: S31 to S36 (D-102), with the three-pane editor (D-103) | Built and checked (`docs/qa/QA-wave6.md`). Live on the test site 2026-12-26 (`c648478`) |
 | "Reapply mine" fix | Live on the test site 2026-12-26 (`d7100fd`) |
-| Six known problems (D-104) | K1 to K4 (editor): being built. K5 (PDF letters): being built. K6 (Excel reader): after K5, because both change the packages. Not live |
+| Six known problems (D-104), and four spreadsheet reading faults | Built and reviewed (`docs/qa/QA-known-problems.md`). Not live |
 | All others | Not started |
 
 ## Titles and motion (D-98)

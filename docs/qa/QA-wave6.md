@@ -27,8 +27,8 @@ Date: 2026-12-26. Branch `evidence-desk`, app code at `2389565`. Plan: `docs/pla
 
 ## Known limits
 
-- PDFs: names in scripts other than Latin print as question marks; "Ł" prints as "L". A larger font would solve it for most.
-- `unzipper` stays on an older version with a published weakness, because the newer one reads our spreadsheets as empty. The weakness is in unpacking to disk, which this app never does.
+- (Until D-104, see `QA-known-problems.md`.) PDFs: names in scripts other than Latin print as question marks; "Ł" prints as "L". A larger font would solve it for most.
+- (Until D-104.) `unzipper` stays on an older version with a published weakness, because the newer one reads our spreadsheets as empty. The weakness is in unpacking to disk, which this app never does.
 - Trying a rule reads the newest 500 requests. Its speed with that many was not measured.
 
 ## Not checked
