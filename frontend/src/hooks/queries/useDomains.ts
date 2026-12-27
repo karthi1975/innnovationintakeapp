@@ -59,20 +59,25 @@ async function readAll(typeId: string, domain: string, status: ReviewStatus): Pr
  */
 export function useDomainWork(typeId: string | undefined, domain: string | undefined) {
   return useQuery<DomainWork>({
-    queryKey: [...DOMAIN_QUEUE_KEY(typeId ?? '', domain ?? ''), 'work'] as const,
-    queryFn: async () => {
-      const [awaiting, again] = await Promise.all([readAll(typeId ?? '', domain ?? '', 'awaiting'), readAll(typeId ?? '', domain ?? '', 'needsReReview')]);
-      const items = [...awaiting.items, ...again.items].sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
-      return { items, counts: again.first.counts, domain: awaiting.first.domain, cut: awaiting.cut || again.cut };
-    },
+    ...domainWorkOptions(typeId ?? '', domain ?? ''),
     enabled: typeId !== undefined && domain !== undefined,
-    staleTime: 15_000,
     // Coming back to the queue after a step (a sign-off, a withdrawal), the list is read again at once, not when it is 15 seconds old.
     refetchOnMount: 'always',
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   });
 }
+
+/** The key and the read of one domain's open work, so that the command bar shares the queue's cache and asks no differently. */
+export const domainWorkOptions = (typeId: string, domain: string) => ({
+  queryKey: [...DOMAIN_QUEUE_KEY(typeId, domain), 'work'] as const,
+  queryFn: async (): Promise<DomainWork> => {
+    const [awaiting, again] = await Promise.all([readAll(typeId, domain, 'awaiting'), readAll(typeId, domain, 'needsReReview')]);
+    const items = [...awaiting.items, ...again.items].sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id));
+    return { items, counts: again.first.counts, domain: awaiting.first.domain, cut: awaiting.cut || again.cut };
+  },
+  staleTime: 15_000,
+});
 
 /**
  * "Assign to me" from the queue. The queue row carries the review's own version, so the assignment is made against it

@@ -30,7 +30,12 @@ describe('AppShell', () => {
   });
 
   it('marks the current page in the nav', () => {
-    renderWithProviders(<AppShell nav={nav}><p>x</p></AppShell>, { route: '/gallery' });
+    renderWithProviders(
+      <AppShell nav={nav}>
+        <p>x</p>
+      </AppShell>,
+      { route: '/gallery' },
+    );
     expect(screen.getByRole('link', { name: 'Design gallery' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
   });
@@ -47,5 +52,23 @@ describe('AppShell', () => {
     expect(top.length).toBeGreaterThan(0);
     expect(top.every((r) => /max-width:\s*719px/.test(r.media))).toBe(true);
     expect(rules.some((r) => /padding-bottom: (?!0)/.test(r.css))).toBe(false);
+  });
+
+  it('shows the tools it is given in the header, before the person, and draws nothing for them when there are none', () => {
+    const { unmount } = renderWithProviders(
+      <AppShell nav={nav} user={{ name: 'Ana Shah', roleLabel: 'BA' }} tools={<button type="button">Find a request or page</button>}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    const header = screen.getByRole('banner');
+    const tool = within(header).getByRole('button', { name: 'Find a request or page' });
+    expect(tool.compareDocumentPosition(within(header).getByText('Ana Shah')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+    renderWithProviders(
+      <AppShell nav={nav} user={{ name: 'Ana Shah', roleLabel: 'BA' }}>
+        <h1>Page</h1>
+      </AppShell>,
+    );
+    expect(within(screen.getByRole('banner')).queryByRole('button')).toBeNull();
   });
 });

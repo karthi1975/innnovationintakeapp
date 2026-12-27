@@ -26,6 +26,12 @@ export const BREAKPOINT = { narrow: 720, workspace: 900, wide: 1024, threePanes:
 /** Media-query keys for Griffel's `makeStyles`. Written here so no screen has its own pixel number. */
 export const media = {
   narrow: `@media (max-width: ${BREAKPOINT.narrow - 1}px)`,
+  /** The shortcut hint shows only where there is a mouse or trackpad and room. */
+  keyHint: `@media (hover: hover) and (pointer: fine) and (min-width: ${BREAKPOINT.threePanes}px)`,
+  /** The command control shows its words (not only the icon) from here. */
+  wideHeader: `@media (min-width: ${BREAKPOINT.threePanes}px)`,
+  /** A phone, or a window too short for a box and a list: the command bar fills the screen. */
+  small: `@media (max-width: ${BREAKPOINT.narrow - 1}px), (max-height: ${BREAKPOINT.paneHeight - 1}px)`,
   notNarrow: `@media (min-width: ${BREAKPOINT.narrow}px)`,
   wide: `@media (min-width: ${BREAKPOINT.wide}px)`,
   belowWide: `@media (max-width: ${BREAKPOINT.wide - 1}px)`,
@@ -43,6 +49,7 @@ export const media = {
 /** `matchMedia` queries for behaviour that cannot be done in CSS (the step bar collapsing to a menu). */
 export const mediaQuery = {
   narrow: `(max-width: ${BREAKPOINT.narrow - 1}px)`,
+  small: `(max-width: ${BREAKPOINT.narrow - 1}px), (max-height: ${BREAKPOINT.paneHeight - 1}px)`,
   twoPane: `(min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.paneHeight}px)`,
   desk: `(min-width: ${BREAKPOINT.wide}px) and (min-height: ${BREAKPOINT.deskHeight}px)`,
   /** Not `media.workspace`: the editor is one column. (A zoomed window can be 899.5 wide, so the edge is just under the breakpoint.) */
@@ -115,6 +122,8 @@ export const density = {
     /** The definition editor: the navigator on the left and the tabbed rail (preview, checks, changes) on the right. */
     navigator: u(75),
     editorRail: u(96),
+    /** The command bar: wide enough for a title and a reference, never wider than the window (the bar sets that). */
+    command: u(150),
     /** A text box that holds a short name or a number. */
     shortInput: u(48),
   },

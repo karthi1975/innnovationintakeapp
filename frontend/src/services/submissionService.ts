@@ -4,6 +4,7 @@
  */
 import type { ApiErrorBody, ErrorCode } from '@intake/shared/api/common';
 import type {
+  ByReferenceResponse,
   CreateSubmissionRequest,
   CreateSubmissionResponse,
   HistoryResponse,
@@ -44,6 +45,8 @@ export const submissionService = {
   /** `GET /api/submissions/{id}/history?limit&cursor`: one page of the request's history, oldest first. */
   history: (id: string, { limit, cursor }: PageParams): Promise<HistoryResponse> =>
     get<HistoryResponse>(endpoints.submissionHistory(id), { params: { limit, ...(cursor ? { cursor } : {}) } }),
+  /** `GET /api/submissions/by-reference/{ref}`: the request with that number, when the person may read it (404 for both "no such number" and "not yours"). */
+  byReference: (reference: string): Promise<ByReferenceResponse> => get<ByReferenceResponse>(`/submissions/by-reference/${encodeURIComponent(reference)}`),
   get: (id: string): Promise<SubmissionResponse> => get<SubmissionResponse>(endpoints.submission(id)),
   saveAnswers: (id: string, body: SaveAnswersRequest): Promise<SaveAnswersResponse> => patch<SaveAnswersResponse>(endpoints.submissionAnswers(id), body, { keepsTrying: body.commit !== true }),
   // Every step a person takes on a request (the workspace, governance, a review) answers here: the step is recorded with the version the

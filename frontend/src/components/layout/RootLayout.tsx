@@ -5,6 +5,7 @@ import { sponsorService } from '../../services/sponsorService.ts';
 import { useOpenedRowGuard } from '../../hooks/openedRow.ts';
 import { isAdmin, isStaff, useMe } from '../../hooks/queries/useMe.ts';
 import { roleLabelOf } from '../../platform/types.ts';
+import { AppCommandBar } from '../command/index.ts';
 import { AppShell, type AppShellNavItem } from './AppShell.tsx';
 
 /** The design gallery is a developer page (D-55): it is linked from the mock banner only, not from the main navigation. */
@@ -33,8 +34,9 @@ export function RootLayout() {
   // A reviewer of an IT domain also has that domain's queue.
   // Such a person (not intake staff) starts on that queue, so their Home link goes to /home, not to "/".
   const nav = me.data && me.data.domains.length > 0 ? [...(base === NAV ? REVIEWER_HOME_NAV : base), REVIEWER_NAV] : base;
+  const pages = nav.map((n) => ({ to: n.to, label: n.label }));
   return (
-    <AppShell banner={<PlatformBanner />} nav={nav} user={user ? { name: user.displayName, roleLabel: roleLabelOf(user) } : undefined}>
+    <AppShell banner={<PlatformBanner />} nav={nav} tools={<AppCommandBar pages={pages} />} user={user ? { name: user.displayName, roleLabel: roleLabelOf(user) } : undefined}>
       <SponsorProvider value={{ source: sponsorService, directoryForTesting: me.data?.capabilities.sponsorDirectoryForTesting === true }}>
         <Outlet />
       </SponsorProvider>

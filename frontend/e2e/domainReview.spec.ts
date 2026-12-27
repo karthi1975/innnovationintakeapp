@@ -679,6 +679,8 @@ test.describe('actions from the queue to signed off (these change the sample dat
 // The baseline holds 6 links, not 7: "Sign-offs and governance" moved into the Details dialog (plan S14, row 3); coordinator.layout.spec 2k checks it there.
 // The baseline holds 4 buttons, not 3: "Show full questions" belongs to the request pane (plan S14-coordinator-page.md line 5, AppRequestPane) and is the approved design.
 // A count alone hides a swap, so the NAMES of the visible buttons are checked too, at every width.
+// Wave 7 (S37, D-105) adds one more: the control that opens the command bar, first in the header for staff and reviewers.
+const FIND = /^Find a request or page/;
 const WORKSPACE_BUTTONS = ['Switch person', 'Details', 'Show full questions', 'Send to governance'];
 test.describe('check 21: the coordinator page is as the baseline', () => {
   const stored = JSON.parse(readFileSync(fileURLToPath(new URL('./baseline.json', import.meta.url)), 'utf8')) as { results: Record<string, { contrast: number; otherAxe: number; sidewaysPx: number; links: number; buttons: number }> };
@@ -695,7 +697,7 @@ test.describe('check 21: the coordinator page is as the baseline', () => {
         const was = stored.results[`2 Coordinator workspace / workspace @ ${w.name}`]!;
         note(21, `workspace at ${w.name}: links / buttons now, links / buttons in the baseline`, [m.links, m.buttons, was.links, was.buttons]);
         expect(m.links, 'the same links').toBe(was.links);
-        expect(m.buttons, 'the same buttons').toBe(was.buttons);
+        expect(m.buttons, 'the same buttons, and the command bar control').toBe(was.buttons + 1);
         const names = await page.evaluate(() =>
           [...document.querySelectorAll('button, [role="button"]')]
             .filter((el) => {
@@ -706,7 +708,8 @@ test.describe('check 21: the coordinator page is as the baseline', () => {
             .map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()),
         );
         note(21, `workspace at ${w.name}: the names of the visible buttons`, names);
-        expect(names, 'the same buttons by name, in this order').toEqual(WORKSPACE_BUTTONS);
+        expect(names.filter((n) => !FIND.test(n)), 'the same buttons by name, in this order').toEqual(WORKSPACE_BUTTONS);
+        expect(names.filter((n) => FIND.test(n)), 'the command bar control, once').toHaveLength(1);
         expect(m.contrast).toBeLessThanOrEqual(was.contrast);
         expect(m.otherAxe).toBeLessThanOrEqual(was.otherAxe);
         expect(m.sidewaysPx).toBeLessThanOrEqual(was.sidewaysPx);

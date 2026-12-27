@@ -1,0 +1,146 @@
+// What the command bar offers, worked out from lists the person may already read. Pure: nothing is read, written or remembered here.
+// Four groups, always in this order (ARCH-all-screens §8, ADR-S12): "On this request", "You can do now", "Requests", "Pages".
+import type { DomainQueueItem } from '@intake/shared/api/review';
+import type { WorkItem } from '@intake/shared/api/workspace';
+import { whyWords } from '../queue/waitWords.ts';
+import { nextStep } from '../queue/nextStep.ts';
+
+export const GROUPS = ['On this request', 'You can do now', 'Requests', 'Pages'] as const;
+export type CommandGroup = (typeof GROUPS)[number];
+
+/** How many of each group show before anything is typed, and when words are typed. */
+const SHOWN_AT_REST: Record<CommandGroup, number> = { 'On this request': 3, 'You can do now': 4, Requests: 5, Pages: 6 };
+const SHOWN_TYPING = 12;
+
+/** What choosing an entry does: go to a page, assign (the one write), or look a whole reference number up. */
+export type CommandDo =
+  | { kind: 'go'; href: string }
+  | { kind: 'assign'; source: 'work'; item: WorkItem }
+  | { kind: 'assign'; source: 'review'; item: DomainQueueItem }
+  | { kind: 'lookup'; reference: string };
+
+export interface Command {
+  id: string;
+  group: CommandGroup;
+  label: string;
+  /** The reference number and the reason, in small words after the label. */
+  note: string;
+  /** Hidden until something is typed: Requests, and "Assign to me" (a step of its own that is never the first thing offered). */
+  quiet?: true;
+  does: CommandDo;
+}
+
+export interface Page {
+  to: string;
+  label: string;
+}
+
+export interface Sources {
+  work: readonly WorkItem[];
+  reviews: readonly DomainQueueItem[];
+  pages: readonly Page[];
+  /** The request the person is on, when the address names one. */
+  here?: string | undefined;
+}
+
+const refOf = (i: { reference?: string | undefined; title: string }): string => i.reference ?? '';
+const nameOf = (i: { reference?: string | undefined; title: string }): string => i.title || refOf(i) || 'Untitled request';
+export const reviewHref = (i: Pick<DomainQueueItem, 'id' | 'domain'>): string => `/submissions/${i.id}/domains/${i.domain}`;
+const joined = (...parts: string[]): string => parts.filter((p) => p !== '').join(' · ');
+
+export function buildCommands({ work, reviews, pages, here }: Sources): Command[] {
+  const out: Command[] = [];
+  const group = (id: string, base: CommandGroup): CommandGroup => (here === id ? 'On this request' : base);
+
+  for (const item of work) {
+    const step = nextStep(item);
+    const mine = item.group === 'needsYou';
+    if (mine)
+      out.push({
+        id: `step:${item.id}`,
+        group: group(item.id, 'You can do now'),
+        label: `${step.label}: ${nameOf(item)}`,
+        note: refOf(item),
+        does: { kind: 'go', href: step.href },
+      });
+    if (!item.assignedToMe)
+      out.push({
+        id: `assign:${item.id}`,
+        group: group(item.id, 'You can do now'),
+        label: `Assign to me: ${nameOf(item)}`,
+        note: refOf(item),
+        quiet: true,
+        does: { kind: 'assign', source: 'work', item },
+      });
+    out.push({ id: `request:${item.id}`, group: 'Requests', label: nameOf(item), note: joined(refOf(item), whyWords(item)), quiet: true, does: { kind: 'go', href: step.href } });
+  }
+  for (const item of reviews) {
+    const again = item.reviewStatus !== 'awaiting';
+    out.push({
+      id: `review:${item.id}:${item.domain}`,
+      group: group(item.id, 'You can do now'),
+      label: `${again ? 'Look again' : 'Open the review'}: ${nameOf(item)}`,
+      note: refOf(item),
+      does: { kind: 'go', href: reviewHref(item) },
+    });
+    if (!item.assignedToMe)
+      out.push({
+        id: `assignReview:${item.id}:${item.domain}`,
+        group: group(item.id, 'You can do now'),
+        label: `Assign to me: ${nameOf(item)}`,
+        note: refOf(item),
+        quiet: true,
+        does: { kind: 'assign', source: 'review', item },
+      });
+    // A request that is on both lists is one row: the coordinator's step wins.
+    if (!work.some((w) => w.id === item.id))
+      out.push({
+        id: `request:${item.id}`,
+        group: 'Requests',
+        label: nameOf(item),
+        note: joined(refOf(item), item.submitterName),
+        quiet: true,
+        does: { kind: 'go', href: reviewHref(item) },
+      });
+  }
+  for (const p of pages) out.push({ id: `page:${p.to}`, group: 'Pages', label: p.label, note: '', does: { kind: 'go', href: p.to } });
+  return out;
+}
+
+/** A whole reference number as the server reads it: type code, year, sequence; typed in any case. */
+const REFERENCE = /^[A-Za-z]{2,4}-\d{4}-\d{4,}$/;
+
+/** The words typed, each of which must be somewhere in an entry's label or note (any order, any case). */
+const wordsOf = (typed: string): string[] => typed.toLowerCase().split(/\s+/).filter(Boolean);
+
+export interface Shown {
+  group: CommandGroup;
+  items: Command[];
+}
+
+/** The entries to show for what is typed: filtered, in the order of the groups, with the group's limit. Empty groups are left out. */
+export function showCommands(all: readonly Command[], typed: string): Shown[] {
+  const words = wordsOf(typed);
+  let list = all.filter((c) => words.every((w) => `${c.label} ${c.note}`.toLowerCase().includes(w)));
+  const trimmed = typed.trim();
+  // A whole reference number that no list holds is asked of the server, which checks the right to read it.
+  if (REFERENCE.test(trimmed) && !all.some((c) => c.note.toLowerCase().split(' · ').includes(trimmed.toLowerCase()))) {
+    const reference = trimmed.toUpperCase();
+    list = [...list, { id: `lookup:${reference}`, group: 'Requests', label: `Open ${reference}`, note: 'Look it up', does: { kind: 'lookup', reference } }];
+  }
+  // Inside a group the steps come before "Assign to me", each in the order of the list.
+  const first = (c: Command): number => (c.does.kind === 'assign' ? 1 : 0);
+  return GROUPS.map((g) => ({
+    group: g,
+    items: list
+      .filter((c) => c.group === g && (words.length > 0 || c.quiet !== true))
+      .sort((a, b) => first(a) - first(b))
+      .slice(0, words.length > 0 ? SHOWN_TYPING : SHOWN_AT_REST[g]),
+  })).filter((s) => s.items.length > 0);
+}
+
+/** The words said politely after every change: the count, or that nothing matches. */
+export function countWords(n: number, typed: string): string {
+  if (n > 0) return `${n} ${n === 1 ? 'result' : 'results'}`;
+  return typed.trim() === '' ? 'Nothing to show' : 'Nothing matches';
+}

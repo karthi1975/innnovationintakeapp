@@ -25,6 +25,8 @@ export interface AppShellProps {
   nav?: readonly AppShellNavItem[];
   /** Save status or similar, shown in the header. */
   status?: ReactNode;
+  /** A control that is always in sight in the header (the command bar's), between the links and the person. */
+  tools?: ReactNode;
   user?: { name: string; roleLabel: string } | undefined;
   children: ReactNode;
 }
@@ -101,7 +103,7 @@ const useStyles = makeStyles({
     whiteSpace: 'nowrap',
   },
   // The links wrap onto a second line rather than push the page sideways (an administrator has four at 320 px).
-  nav: { display: 'flex', flexWrap: 'wrap', minWidth: 0, columnGap: density.gap.tight, flexGrow: 1 },
+  nav: { display: 'flex', flexWrap: 'wrap', minWidth: 0, columnGap: density.gap.tight, flexGrow: 1, [media.narrow]: { order: 2 } },
   navLink: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -118,8 +120,13 @@ const useStyles = makeStyles({
   },
   navLinkCurrent: { fontWeight: tokens.fontWeightBold, color: brand.red, borderBottomColor: brand.red },
   status: { backgroundColor: brand.background, color: brand.bodyText, ...pad(density.gap.tight, density.pad.rowH), ...radius(tokens.borderRadiusCircular) },
-  user: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline },
-  userName: { fontWeight: tokens.fontWeightSemibold },
+  // With the command control in the header, the words "Innovation Intake" (the logo says whose it is) make room for it below 1024 px.
+  makeRoom: { [media.belowWide]: { display: 'none' } },
+  // On a phone the control sits at the end of the first line, beside the logo; the person stays with the links.
+  trailing: { display: 'flex', alignItems: 'center', flexShrink: 0, columnGap: density.gap.inline, [media.narrow]: { display: 'contents' } },
+  tools: { display: 'flex', alignItems: 'center', flexShrink: 0, [media.narrow]: { order: 1, marginInlineStart: 'auto' } },
+  user: { display: 'flex', alignItems: 'center', columnGap: density.gap.inline, [media.narrow]: { order: 3 } },
+  userName: { fontWeight: tokens.fontWeightSemibold, whiteSpace: 'nowrap' },
   main: {
     flexGrow: 1,
     width: '100%',
@@ -132,7 +139,7 @@ const useStyles = makeStyles({
   },
 });
 
-export function AppShell({ banner, nav = [], status, user, children }: AppShellProps) {
+export function AppShell({ banner, nav = [], status, tools, user, children }: AppShellProps) {
   const styles = useStyles();
   const { pathname } = useLocation();
   return (
@@ -145,8 +152,8 @@ export function AppShell({ banner, nav = [], status, user, children }: AppShellP
         <div className={styles.headerInner}>
           <div className={styles.brand}>
             <img src={uhealthLogo} alt="University of Utah Health" className={styles.logo} />
-            <span className={styles.divider} aria-hidden="true" />
-            <Text className={styles.product}>Innovation Intake</Text>
+            <span className={mergeClasses(styles.divider, tools ? styles.makeRoom : undefined)} aria-hidden="true" />
+            <Text className={mergeClasses(styles.product, tools ? styles.makeRoom : undefined)}>Innovation Intake</Text>
           </div>
           <nav aria-label="Main" className={styles.nav}>
             {nav.map((item) => (
@@ -162,12 +169,16 @@ export function AppShell({ banner, nav = [], status, user, children }: AppShellP
             ))}
           </nav>
           {status ? <div className={styles.status}>{status}</div> : null}
-          {user ? (
-            <div className={styles.user}>
-              <Text className={styles.userName}>{user.name}</Text>
-              <AppBadge variant="neutral">{user.roleLabel}</AppBadge>
-            </div>
-          ) : null}
+          {/* The control and the person are one group, so that the control never makes the person wrap onto a line of their own. */}
+          <div className={styles.trailing}>
+            {tools ? <div className={styles.tools}>{tools}</div> : null}
+            {user ? (
+              <div className={styles.user}>
+                <Text className={styles.userName}>{user.name}</Text>
+                <AppBadge variant="neutral">{user.roleLabel}</AppBadge>
+              </div>
+            ) : null}
+          </div>
         </div>
         <div data-stay-slot="" className={styles.staySlot} />
       </header>
