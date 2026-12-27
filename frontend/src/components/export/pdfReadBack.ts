@@ -11,7 +11,8 @@ export interface PdfReadBack {
   searchableFonts: number;
 }
 
-const utf16 = (hex: string): string => {
+const utf16 = (spaced: string): string => {
+  const hex = spaced.replace(/\s+/g, '');
   let out = '';
   for (let i = 0; i + 3 < hex.length + 1; i += 4) out += String.fromCharCode(parseInt(hex.slice(i, i + 4), 16));
   return out;
@@ -21,17 +22,17 @@ const utf16 = (hex: string): string => {
 function parseCmap(cmap: string): Map<number, string> {
   const map = new Map<number, string>();
   for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
-    for (const m of (block[1] ?? '').matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) map.set(parseInt(m[1] ?? '', 16), utf16(m[2] ?? ''));
+    for (const m of (block[1] ?? '').matchAll(/<([0-9a-fA-F\s]+)>\s*<([0-9a-fA-F\s]+)>/g)) map.set(parseInt(m[1] ?? '', 16), utf16(m[2] ?? ''));
   }
   for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
     // `<from> <to> [<text> <text> ...]`, one text for each glyph; or `<from> <to> <text>`, counting up from it.
-    for (const m of (block[1] ?? '').matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:\[([^\]]*)\]|<([0-9a-fA-F]+)>)/g)) {
+    for (const m of (block[1] ?? '').matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:\[([^\]]*)\]|<([0-9a-fA-F\s]+)>)/g)) {
       const from = parseInt(m[1] ?? '', 16);
       const to = parseInt(m[2] ?? '', 16);
       if (m[3] !== undefined) {
-        [...m[3].matchAll(/<([0-9a-fA-F]+)>/g)].forEach((u, i) => map.set(from + i, utf16(u[1] ?? '')));
+        [...m[3].matchAll(/<([0-9a-fA-F\s]+)>/g)].forEach((u, i) => map.set(from + i, utf16(u[1] ?? '')));
       } else {
-        const start = m[4] ?? '';
+        const start = (m[4] ?? '').replace(/\s+/g, '');
         const last = parseInt(start.slice(-4), 16);
         for (let g = from; g <= to; g += 1) map.set(g, utf16(start.slice(0, -4)) + String.fromCharCode(last + g - from));
       }
@@ -85,7 +86,7 @@ export async function readBackPdf(blob: Blob): Promise<PdfReadBack> {
       for (const h of (tj[1] ?? '').matchAll(/<([0-9a-fA-F]+)>/g)) {
         const hex = h[1] ?? '';
         if (cmap) for (let i = 0; i < hex.length; i += 4) text += cmap.get(parseInt(hex.slice(i, i + 4), 16)) ?? '\uFFFD';
-        else text += Buffer.from(hex, 'hex').toString('latin1');
+        else text += new TextDecoder('windows-1252').decode(Buffer.from(hex, 'hex'));
       }
     }
   }
