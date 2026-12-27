@@ -18,7 +18,7 @@ export interface Held {
   currentRevision?: number | undefined;
   /** "Reapply mine" met a change that is newer than what the person was told. */
   again?: boolean;
-  /** "Reapply mine" found that the item is not there any more. */
+  /** "Reapply mine" or "See theirs" found that the item is not there any more. */
   gone?: boolean;
   theirsShown?: boolean;
   /** "Keep theirs" was pressed while it waited: it goes when theirs has been read. Nothing joins it. */

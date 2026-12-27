@@ -63,6 +63,8 @@ export async function postEdit(core: DraftCore, first: DefinitionEdit, firstSeq:
     return true;
   } catch (error) {
     const f = toApiFailure(error);
+    // Several people saved at the same moment and the server gave up: nobody changed this item, so it can simply be sent again.
+    if (f.status === 409 && f.error?.entity === 'definition') return fail('failed', {});
     if (f.status === 409 && f.error?.entity !== undefined) {
       return fail('conflict', { message: inYourWords(f.message, self), currentRevision: f.error.currentVersion, theirsShown: false, again });
     }

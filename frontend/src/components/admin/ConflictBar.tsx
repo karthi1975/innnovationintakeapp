@@ -35,7 +35,7 @@ export function ConflictBar({ conflict, waiting = 1, onSeeTheirs, onReapply, onD
     <div role="alert">
       <AppMessageBar intent="warning" title={titleOf(conflict)}>
         {conflict.message.replace(/ Your change was not saved\.$/, '')} {waitingSentence([conflict.mine, ...conflict.also], conflict.again || conflict.gone)}{' '}
-        {conflict.theirsShown ? 'You are looking at their version.' : ''}
+        {conflict.theirsShown && !conflict.gone ? 'You are looking at their version.' : ''}
         {waiting > 1 ? ` ${waiting - 1} more ${waiting === 2 ? 'change is' : 'changes are'} waiting after this one.` : ''}
         <span> </span>
         {conflict.theirsShown ? null : (
