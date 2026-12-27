@@ -22,6 +22,7 @@ beforeAll(async () => {
   writeFileSync(join(root, 'assets', 'app-abc123.css'), 'body{}');
   writeFileSync(join(root, 'assets', 'font.woff2'), 'w');
   writeFileSync(join(root, 'assets', 'data.bin'), 'x');
+  writeFileSync(join(root, 'assets', 'Roboto-Regular-abc123.ttf'), 'ttf');
   writeFileSync(join(root, '.env'), 'NOPE=1');
   writeFileSync(join(root, 'logo.svg'), '<svg/>');
   symlinkSync(outside, join(root, 'assets', 'linked'));
@@ -77,6 +78,13 @@ describe('static files', () => {
     expect((await raw('/logo.svg')).headers['content-type']).toBe('image/svg+xml');
   });
 
+  it('serves the PDF font file with the font type and the long cache header', async () => {
+    const font = await raw('/assets/Roboto-Regular-abc123.ttf');
+    expect(font.status).toBe(200);
+    expect(font.headers['content-type']).toBe('font/ttf');
+    expect(font.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+  });
+
   it('the sign-in page is part of the app: /access and /access/anything are client-side routes', async () => {
     for (const path of ['/access', '/access/']) expect((await raw(path)).body).toContain('<title>app</title>');
   });
@@ -90,7 +98,21 @@ describe('static files', () => {
   });
 
   it('404 for paths that leave the root, dot-files, symlinks out, and unknown extensions', async () => {
-    for (const path of ['/../package.json', '/%2e%2e/package.json', '/assets/../../package.json', '/%2e%2e%2fpackage.json', '/.env', '/assets/%2e%2e/.env', '/assets/data.bin', '/assets/linked/secret.txt', '/assets/x%00.js', '/%E0%A4%A', '/assets\\..\\package.json', '/missing.js', '/assets/missing.css']) {
+    for (const path of [
+      '/../package.json',
+      '/%2e%2e/package.json',
+      '/assets/../../package.json',
+      '/%2e%2e%2fpackage.json',
+      '/.env',
+      '/assets/%2e%2e/.env',
+      '/assets/data.bin',
+      '/assets/linked/secret.txt',
+      '/assets/x%00.js',
+      '/%E0%A4%A',
+      '/assets\\..\\package.json',
+      '/missing.js',
+      '/assets/missing.css',
+    ]) {
       const r = await raw(path);
       expect(r.status, path).toBe(404);
       expect(r.body, path).not.toContain('outside');

@@ -15,6 +15,7 @@ const TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
   '.json': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
 };
@@ -56,13 +57,13 @@ export async function serveStatic(req: IncomingMessage, res: ServerResponse, url
   const method = (req.method ?? 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') return false;
   const segments = relativeOf(url.pathname);
-  if (segments === null) return notFound(res), true;
+  if (segments === null) return (notFound(res), true);
 
   let realRoot: string;
   try {
     realRoot = await realpath(options.root);
   } catch {
-    return notFound(res), true;
+    return (notFound(res), true);
   }
 
   const wanted = segments.length === 0 ? ['index.html'] : segments;
@@ -75,19 +76,19 @@ export async function serveStatic(req: IncomingMessage, res: ServerResponse, url
       name = 'index.html';
     }
   } else if (TYPES[extension] === undefined) {
-    return notFound(res), true;
+    return (notFound(res), true);
   }
   const finalExtension = extname(name).toLowerCase();
   const type = TYPES[finalExtension];
-  if (type === undefined) return notFound(res), true;
+  if (type === undefined) return (notFound(res), true);
 
   let real: string;
   try {
     real = await realpath(target);
   } catch {
-    return notFound(res), true;
+    return (notFound(res), true);
   }
-  if (!real.startsWith(realRoot + sep) || !(await isFile(real))) return notFound(res), true;
+  if (!real.startsWith(realRoot + sep) || !(await isFile(real))) return (notFound(res), true);
 
   const body = await readFile(real);
   const hashed = segments[0] === 'assets';

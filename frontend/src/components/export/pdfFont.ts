@@ -30,24 +30,34 @@ export function resetPdfFontForTests(): void {
   loaded = null;
 }
 
-/** The font, or null when it could not be loaded (the caller then makes the old Helvetica PDF). */
+const GIVE_UP_AFTER_MS = 5000;
+
+async function fetchOne(name: string, url: string, signal: AbortSignal): Promise<[string, string] | null> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) return null;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  return isTrueType(bytes) ? [name, base64(bytes)] : null;
+}
+
+/** The font, or null when it could not be loaded in about five seconds (the caller then makes the old Helvetica PDF). A failure is not remembered, so the next PDF tries again. */
 export async function loadPdfFont(): Promise<PdfFont | null> {
   if (loaded) return loaded;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), GIVE_UP_AFTER_MS);
+  const gaveUp = new Promise<null>((resolve) => stop.signal.addEventListener('abort', () => resolve(null)));
   try {
-    const files: Record<string, string> = {};
-    for (const [name, url] of Object.entries(FILES)) {
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      if (!isTrueType(bytes)) return null;
-      files[name] = base64(bytes);
-    }
+    const both = Promise.all(Object.entries(FILES).map(([name, url]) => fetchOne(name, url, stop.signal)));
+    const got = await Promise.race([both, gaveUp]);
+    if (got === null || got.some((g) => g === null)) return null;
     loaded = {
-      files,
+      files: Object.fromEntries(got as [string, string][]),
       family: { [PDF_FONT_ROBOTO]: { normal: 'Roboto-Regular.ttf', bold: 'Roboto-Medium.ttf', italics: 'Roboto-Regular.ttf', bolditalics: 'Roboto-Medium.ttf' } },
     };
     return loaded;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
   }
 }

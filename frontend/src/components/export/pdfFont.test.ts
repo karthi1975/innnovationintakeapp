@@ -93,3 +93,38 @@ describe('the font loads only when a PDF is made, once', () => {
     expect(fetched).toHaveLength(2);
   });
 });
+
+describe('a font that never arrives', () => {
+  it('gives up after about five seconds and the PDF is made in Helvetica; the next PDF tries again', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      vi.stubGlobal('fetch', (url: string) => {
+        calls += 1;
+        if (calls <= 2) return new Promise<Response>(() => undefined);
+        return Promise.resolve(new Response(readFileSync(join(FONTS, basename(String(url).split('?')[0] ?? '')))));
+      });
+      const { loadPdfFont } = await import('./pdfFont.ts');
+      const first = loadPdfFont();
+      await vi.advanceTimersByTimeAsync(5100);
+      expect(await first).toBeNull();
+      expect(calls).toBe(2); // both files asked at once
+      const second = await loadPdfFont();
+      expect(second).not.toBeNull();
+      expect(calls).toBe(4);
+      await loadPdfFont();
+      expect(calls).toBe(4); // success is kept
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a failed answer is not remembered either', async () => {
+    let ok = false;
+    vi.stubGlobal('fetch', async (url: string) => (ok ? new Response(readFileSync(join(FONTS, basename(String(url).split('?')[0] ?? '')))) : new Response('no', { status: 404 })));
+    const { loadPdfFont } = await import('./pdfFont.ts');
+    expect(await loadPdfFont()).toBeNull();
+    ok = true;
+    expect(await loadPdfFont()).not.toBeNull();
+  });
+});
