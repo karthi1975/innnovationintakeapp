@@ -9,7 +9,7 @@ import type { LlmRequest } from '@intake/shared/ports/index';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import type { PrefillDrop } from '../../ai/drops.ts';
-import { prepareDocuments } from '../../ai/documents.ts';
+import { prepareDocuments, withReadNotes } from '../../ai/documents.ts';
 import { answersSection, hasSource, type SourceSection } from '../../ai/sourceText.ts';
 import { buildCommitteeSummaryRequest, buildCommitteeSummaryV2Request, committeeSummaryVersionFor, interpretCommitteeSummary, interpretCommitteeSummaryV2 } from '../../ai/tasks/committeeSummary.ts';
 import { buildDomainScoreRequest, domainScoreConfigFor, interpretDomainScore, rubricFor } from '../../ai/tasks/domainScore.ts';
@@ -117,9 +117,10 @@ export async function prepareStaffTask(deps: AiDeps, job: AiTaskJob, ws: Workflo
     // D-59: only a score reads files, only of the kinds its config names, and only while uploads exist at all.
     const docs = deps.capabilities.attachmentsAvailable ? await prepareDocuments(deps, ws.id, config.documentKindIds, def.documentKinds, job.requestedBy) : { used: [] };
     const withDocs = docs.section ? [...answersOnly, docs.section] : answersOnly;
+    const forModel = docs.section ? [...answersOnly, withReadNotes(docs.section, docs.used)] : answersOnly;
     const domainLabel = def.domains.find((d) => d.id === domain)?.label ?? domain;
     return {
-      request: buildDomainScoreRequest({ rubric, domainLabel, sections: withDocs, mode }),
+      request: buildDomainScoreRequest({ rubric, domainLabel, sections: forModel, mode }),
       interpret: (json) => {
         const out = interpretDomainScore(json, { rubric, domain, sections: withDocs, documents: docs.used });
         return { payloads: out.payload ? [out.payload] : [], drops: out.drops };

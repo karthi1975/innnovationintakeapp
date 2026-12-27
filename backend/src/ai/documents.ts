@@ -7,7 +7,7 @@
 import type { AttachmentConfig } from '@intake/shared/api/attachments';
 import type { DocumentKind, DocumentKindId } from '@intake/shared/definitions/doors';
 import { safeId } from '@intake/shared/ports/logger';
-import type { DocumentOutcome, DocumentTextExtractor } from '@intake/shared/ports/documents';
+import type { DocumentOutcome, DocumentTextExtractor, ExtractedDocumentText } from '@intake/shared/ports/documents';
 import type { AttachmentRecord, AttachmentStore, BlobStore } from '@intake/shared/ports/attachments';
 import type { SourceLine, SourceSection } from './sourceText.ts';
 
@@ -25,7 +25,7 @@ export interface DocumentUsed {
   /** "HECVAT file 1": the kind's label and the file's place among those of that kind. */
   name: string;
   read: boolean;
-  /** Plain words: why it was not read, or where reading stopped. */
+  /** Plain words: why it was not read, or how it was (where reading stopped, what the reader left out). */
   note?: string;
 }
 
@@ -69,6 +69,26 @@ function locatorOf(line: string, index: number): string {
   const cell = /^([^\n!]{1,60}![A-Z]{1,3}\d{1,6}):/.exec(line);
   if (cell) return cell[1]!;
   return `line ${index + 1}`;
+}
+
+/** Where reading stopped, then what the reader says of the file; undefined for a file read whole and as expected. */
+function readNote(result: ExtractedDocumentText): string | undefined {
+  const stopped = result.truncated ? [result.truncationLocator ?? 'only the first part was read'] : [];
+  // One line: where reading stopped names a sheet, and a sheet's name is the file's own words.
+  const note = [...stopped, ...result.notes].map((n) => n.replace(/\s+/g, ' ').trim()).join('. ');
+  return note === '' ? undefined : note;
+}
+
+/**
+ * The documents as the model reads them: each file that has a note starts with it, so the model knows that the text is not all there is.
+ * Only for the prompt. A quote is looked for in the section itself, so our own note is never evidence for a rating.
+ */
+export function withReadNotes(section: SourceSection, used: readonly DocumentUsed[]): SourceSection {
+  const notes = used.flatMap((u): SourceLine[] => {
+    const first = u.read && u.note !== undefined ? section.lines.find((l) => l.ref === u.ref) : undefined;
+    return first ? [{ ...first, text: `(How the app read this file: ${u.note})` }] : [];
+  });
+  return { ...section, lines: [...notes, ...section.lines] };
 }
 
 export async function prepareDocuments(
@@ -138,7 +158,8 @@ export async function prepareDocuments(
       budget -= result.chars;
       const textLines = result.text.split('\n').filter((l) => l.trim() !== '');
       textLines.forEach((text, i) => lines.push({ label: name, text, ref, kind: kind?.label ?? kindId, locator: `${kind?.label ?? kindId}, ${locatorOf(text, i)}` }));
-      used.push({ ref, kindId, name, read: true, ...(result.truncated && result.truncationLocator ? { note: result.truncationLocator } : result.truncated ? { note: 'only the first part was read' } : {}) });
+      const note = readNote(result);
+      used.push({ ref, kindId, name, read: true, ...(note !== undefined ? { note } : {}) });
     } catch {
       // The extractor never throws; a store that does is the same to the reader of the draft: this file was not read.
       fail(NOT_READ_REASON.unavailable);

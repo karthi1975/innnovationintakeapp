@@ -43,6 +43,17 @@ describe('a formula with the stored result', () => {
     expect(await linesOf(cells, { formats: ['yyyy-mm-dd'] })).toEqual(['S!A1: true', 'S!B1: false', 'S!C1: true', 'S!D1: false', 'S!E1: true', 'S!F1: false']);
   });
 
+  it.each([
+    ['', 'typed'],
+    ['<f>X</f>', 'a formula'],
+    ['<f t="shared" si="0"/>', 'a shared formula'],
+  ])('a yes or no cell reads its words in any letter case, and other words as they stand (%s %s)', async (f) => {
+    const stored = ['1', '0', 'true', 'false', 'TRUE', 'FALSE', 'True', 'False', ' false ', 'nope', '#N/A', '2', ''];
+    const cells = stored.map((v, i) => `<c r="${'ABCDEFGHIJKLM'[i]}1" t="b">${f}<v>${v}</v></c>`).join('');
+    const read = ['true', 'false', 'true', 'false', 'true', 'false', 'true', 'false', 'false', 'nope', '#N/A', '2'];
+    expect(await linesOf(cells)).toEqual(read.map((t, i) => `S!${'ABCDEFGHIJKLM'[i]}1: ${t}`));
+  });
+
   it('0 and FALSE are in a HECVAT answer', async () => {
     const start = '<row r="1"><c r="A1" t="str"><v>Version 4.1</v></c></row>';
     const row = `<row r="2">${inline('A2', '<t>DOCU-01</t>')}${inline('B2', '<t>How many?</t>')}<c r="C2"><f>X</f><v>0</v></c><c r="D2" t="b"><f>X</f><v>0</v></c></row>`;

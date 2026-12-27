@@ -167,6 +167,13 @@ function Loaded({ submissionId, domain, data, requestName, desk }: { submissionI
               </ul>
             ) : null}
             {readDocs.length > 0 ? <span className={styles.small}>{`Documents read: ${readDocs.join(', ')}.`}</span> : null}
+            {draft.documents.map((d) =>
+              d.read && d.note ? (
+                <span key={d.ref} className={styles.small}>
+                  {`How ${d.name} was read: ${d.note.replace(/\.$/, '')}.`}
+                </span>
+              ) : null,
+            )}
             {draft.notReadNotes.map((n) => (
               <span key={n} className={styles.small}>
                 {n}

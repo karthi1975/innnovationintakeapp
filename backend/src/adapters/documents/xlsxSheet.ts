@@ -44,18 +44,23 @@ interface Cell {
   runs?: string;
 }
 
+/** 1 and 0, or the words some programs write; anything else stays as it stands, so that it never turns into a yes. */
+function yesOrNo(stored: string): string {
+  const word = stored.toLowerCase();
+  if (word === '1' || word === 'true') return 'true';
+  return word === '0' || word === 'false' ? 'false' : stored;
+}
+
 function textOf(cell: Cell, { strings, from1904 }: CellSources): string {
   const { type } = cell;
   const value = cell.runs ?? cell.value;
   if (value === undefined) return '';
   const isFormula = cell.formula !== undefined;
   if (type === 'str' || (type === 'inlineStr' && !isFormula)) return value.trim();
-  // A formula without a stored result gives nothing. Some programs write the words, not 1 and 0.
-  if (type === 'b' && isFormula) return value.trim() === '' ? '' : String(value.trim() !== 'false' && parseInt(value, 10) !== 0);
+  if (type === 'b') return yesOrNo(value.trim());
   if (!isFormula) {
     if (type === 's') return strings[parseInt(value, 10)] ?? '';
     if (type === 'e') return '';
-    if (type === 'b') return String(parseInt(value, 10) !== 0);
   }
   const number = parseFloat(value);
   // A formula whose stored result is no number (an error) adds nothing.
