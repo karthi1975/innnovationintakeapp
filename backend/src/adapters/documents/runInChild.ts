@@ -5,7 +5,7 @@
 // The child gets an EMPTY environment (no key, no secret), no standard error, and no handles but its three pipes (stdin gets the bytes,
 // stdout carries the answer). It also runs under Node's permission model: it may read only the reader code, `node_modules` and the
 // package files Node looks up, and write nothing: no other file (so `.env`, `.local` and `/data` are out of reach, on a developer's
-// computer too), no network, no further processes, no worker threads. Spreadsheets need no temporary file (`readXlsx` sees to that).
+// computer too), no network, no further processes, no worker threads. No reader needs a temporary file.
 // What this cannot stop: the child can still send signals to processes of the same user (the server included), because that needs a
 // sandbox that only privileged setup gives (seccomp or a separate user); the memory and time limits above are enforced from the server.
 import { spawn } from 'node:child_process';

@@ -1,26 +1,23 @@
 // A date in a spreadsheet is stored as a number of days; only the cell's format says it is a date. The text must hold the date, not the number.
-import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { createDocumentTextExtractor } from './createDocumentTextExtractor.ts';
-import { countsFrom1904, dateStyles, dateText, formatKindOf, STYLE_LIMITS } from './xlsxDates.ts';
-import { rebuildZip } from './zipGuard.ts';
+import { rawXlsx } from '../../../test/fixtures/documents/rawXlsx.ts';
+import { countsFrom1904, dateText, formatKindOf, STYLE_LIMITS, styleKinds } from './xlsxDates.ts';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-async function textOf(profile: 'generic' | 'hecvat4', sheets: Record<string, [unknown, string?][][]>, date1904 = false): Promise<string[]> {
-  const book = new ExcelJS.Workbook();
-  book.properties.date1904 = date1904;
-  for (const [name, rows] of Object.entries(sheets)) {
-    const sheet = book.addWorksheet(name);
-    rows.forEach((cells, r) =>
-      cells.forEach(([value, numFmt], c) => {
-        const cell = sheet.getCell(r + 1, c + 1);
-        cell.value = value as ExcelJS.CellValue;
-        if (numFmt !== undefined) cell.numFmt = numFmt;
-      }),
-    );
-  }
-  const bytes = new Uint8Array(await book.xlsx.writeBuffer());
+/** A cell: text, a number of days, or a formula with its stored result; then its number format. */
+type Typed = [string | number | { formula: string; result: number }, string?];
+
+async function textOf(profile: 'generic' | 'hecvat4', sheets: Record<string, Typed[][]>, date1904 = false): Promise<string[]> {
+  const formats = [...new Set(Object.values(sheets).flatMap((rows) => rows.flatMap((cells) => cells.flatMap(([, format]) => format ?? []))))];
+  const xmlOf = ([value, format]: Typed, ref: string): string => {
+    const style = format === undefined ? '' : ` s="${formats.indexOf(format) + 1}"`;
+    if (typeof value === 'string') return `<c r="${ref}"${style} t="inlineStr"><is><t>${value}</t></is></c>`;
+    return typeof value === 'number' ? `<c r="${ref}"${style}><v>${value}</v></c>` : `<c r="${ref}"${style}><f>${value.formula}</f><v>${value.result}</v></c>`;
+  };
+  const sheetXml = (rows: Typed[][]): string => rows.map((cells, r) => `<row r="${r + 1}">${cells.map((c, i) => xmlOf(c, `${'ABCD'[i]}${r + 1}`)).join('')}</row>`).join('');
+  const bytes = rawXlsx({ sheets: Object.fromEntries(Object.entries(sheets).map(([name, rows]) => [name, sheetXml(rows)])), formats, date1904 });
   const r = await createDocumentTextExtractor().extract({ bytes, contentType: XLSX, profile });
   if (!r.ok) throw new Error(r.outcome);
   return r.text.split('\n');
@@ -28,7 +25,7 @@ async function textOf(profile: 'generic' | 'hecvat4', sheets: Record<string, [un
 
 describe('dates in a spreadsheet', () => {
   it('are read as dates in a general spreadsheet, typed or computed, and numbers stay numbers', async () => {
-    const rows: [unknown, string?][][] = [
+    const rows: Typed[][] = [
       [[46085, 'mm-dd-yy']],
       [[46085.5, 'd mmm yyyy h:mm']],
       [[{ formula: 'A1+30', result: 46115 }, 'yyyy\\-mm\\-dd']],
@@ -51,7 +48,7 @@ describe('dates in a spreadsheet', () => {
   });
 
   it('are read as dates in a HECVAT answer', async () => {
-    const rows: [unknown, string?][][] = [[['DOCU-01'], ['When was the last audit?'], [46085, 'mm-dd-yy']]];
+    const rows: Typed[][] = [[['DOCU-01'], ['When was the last audit?'], [46085, 'mm-dd-yy']]];
     expect(await textOf('hecvat4', { 'START HERE': [[['Version 4.16']]], Organization: rows })).toEqual(['DOCU-01 | When was the last audit? | 2026-03-04']);
   });
 
@@ -94,16 +91,11 @@ describe('a styles part made to waste time', () => {
   const SIZE = 20 * 1024 * 1024 - 200;
   const fill = (piece: string): string => piece.repeat(Math.floor(SIZE / piece.length));
   const inStyles = (text: string): string => `<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/>${text}</cellXfs></styleSheet>`;
-  const NS = 'http://schemas.openxmlformats.org';
   const bookWith = (styles: string): Uint8Array =>
-    rebuildZip(
-      Object.entries({
-        'xl/workbook.xml': `<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets><sheet name="Plan" sheetId="1" r:id="rId1"/></sheets></workbook>`,
-        'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
-        'xl/worksheets/sheet1.xml': `<worksheet xmlns="${NS}/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Go live</t></is></c><c r="B1" s="1"><v>46085</v></c></row></sheetData></worksheet>`,
-        'xl/styles.xml': styles,
-      }).map(([name, data]) => ({ name, data: Buffer.from(data) })),
-    );
+    rawXlsx({
+      sheets: { Plan: '<row r="1"><c r="A1" t="inlineStr"><is><t>Go live</t></is></c><c r="B1" s="1"><v>46085</v></c></row>' },
+      parts: { 'xl/styles.xml': styles },
+    });
 
   it.each([
     ['<numFmt '],
@@ -120,7 +112,7 @@ describe('a styles part made to waste time', () => {
   ])('20 MB of %j takes well under a second', (piece) => {
     const text = fill(piece);
     const workbook = text.replaceAll('numFmt', 'workbookPr');
-    for (const read of [() => dateStyles(text), () => dateStyles(inStyles(text)), () => countsFrom1904(workbook)]) {
+    for (const read of [() => styleKinds(text), () => styleKinds(inStyles(text)), () => countsFrom1904(workbook)]) {
       const start = performance.now();
       read();
       expect(performance.now() - start).toBeLessThan(900);
@@ -137,10 +129,10 @@ describe('a styles part made to waste time', () => {
   it('the same small workbook without the filler has the date, also when a style has no attributes', async () => {
     const read = async (styles: string) => createDocumentTextExtractor().extract({ bytes: bookWith(styles), contentType: XLSX, profile: 'generic' });
     expect(await read(inStyles(''))).toMatchObject({ text: 'Plan!A1: Go live\nPlan!B1: 2026-03-04' });
-    expect(dateStyles('<cellXfs><xf/><xf numFmtId="14"/></cellXfs>')).toMatch(/<cellXfs count="2"><xf numFmtId="0"\/><xf numFmtId="200"\/>/);
+    expect(styleKinds('<cellXfs><xf/><xf numFmtId="14"/></cellXfs>')).toEqual([undefined, 'date']);
   });
 
   it('takes no more styles than a spreadsheet program can write', () => {
-    expect(dateStyles(inStyles('<xf numFmtId="14"/>'.repeat(STYLE_LIMITS.styles + 10)))).toContain(`<cellXfs count="${STYLE_LIMITS.styles}">`);
+    expect(styleKinds(inStyles('<xf numFmtId="14"/>'.repeat(STYLE_LIMITS.styles + 10)))).toHaveLength(STYLE_LIMITS.styles);
   });
 });

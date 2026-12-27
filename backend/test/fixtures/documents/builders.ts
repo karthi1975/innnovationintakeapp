@@ -95,7 +95,7 @@ function sheetXml(s: SheetSpec): string {
 
 const EMPTY_SST = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="0" uniqueCount="0"/>';
 
-/** `sharedStringsLast` imitates Excel's own part order (sheets before the shared strings), which makes exceljs spool sheets to temp files. */
+/** `sharedStringsLast` imitates Excel's own part order (sheets before the shared strings). */
 export function buildXlsx(sheets: readonly SheetSpec[], extraEntries: readonly ZipEntry[] = [], sharedStringsLast = false): Buffer {
   const ct =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +

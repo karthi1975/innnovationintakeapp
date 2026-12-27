@@ -29,7 +29,6 @@
     "@aws-sdk/s3-presigned-post": "^3.1188.0",
     "@aws-sdk/s3-request-presigner": "^3.1188.0",
     "@intake/shared": "*",
-    "exceljs": "4.4.0",
     "jose": "^6.3.1",
     "mammoth": "1.13.1",
     "ulid": "^3.0.2",

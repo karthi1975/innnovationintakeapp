@@ -1,12 +1,6 @@
 // Dates in a spreadsheet. A cell holds a number of days; only its number format says "this is a date". The styles part of a workbook can
-// be large and is untrusted, so only the formats are taken from it, and the spreadsheet library is given a small part written here: one
-// style for each style of the file, with a mark for the four kinds below and nothing else.
+// be large and is untrusted, so only which styles show a date is taken from it.
 export type FormatKind = 'date' | 'dateTime' | 'time' | 'elapsed';
-
-/** The marks. Not real format codes, and without a letter the library itself takes for a date, so it leaves the number alone. */
-const MARKS: Readonly<Record<FormatKind, string>> = { date: 'D', dateTime: 'DT', time: 'T', elapsed: 'E' };
-const KIND_OF_MARK = new Map(Object.entries(MARKS).map(([kind, mark]) => [mark, kind as FormatKind]));
-export const kindOfMark = (numFmt: string | undefined): FormatKind | undefined => (numFmt === undefined ? undefined : KIND_OF_MARK.get(numFmt));
 
 /** The formats every spreadsheet program has by number, without writing them in the file. 27 to 36 and 50 to 58 are East Asian dates. */
 function builtInKind(id: number): FormatKind | undefined {
@@ -65,7 +59,7 @@ function tagsNamed(name: string, source: string, most: number): string[] | undef
 }
 
 /** What each style of the file shows, by its number; empty when that cannot be told. */
-function styleKinds(source: string): (FormatKind | undefined)[] {
+export function styleKinds(source: string): (FormatKind | undefined)[] {
   const from = source.search(/<(?:\w{1,20}:)?cellXfs[\s>]/);
   const to = source.search(/<\/(?:\w{1,20}:)?cellXfs\s{0,20}>/);
   if (from < 0 || to < from) return [];
@@ -81,15 +75,6 @@ function styleKinds(source: string): (FormatKind | undefined)[] {
     const id = Number(attribute(tag, 'numFmtId') ?? 0);
     return custom.has(id) ? custom.get(id) : builtInKind(id);
   });
-}
-
-/** The small styles part: `source` is the file's own, or undefined when there is none that can be read. */
-export function dateStyles(source: string | undefined): string {
-  const kinds = source === undefined ? [] : styleKinds(source);
-  const ids = Object.keys(MARKS) as FormatKind[];
-  const formats = ids.map((k, i) => `<numFmt numFmtId="${200 + i}" formatCode="${MARKS[k]}"/>`).join('');
-  const styles = (kinds.length > 0 ? kinds : [undefined]).map((k) => `<xf numFmtId="${k === undefined ? 0 : 200 + ids.indexOf(k)}"/>`).join('');
-  return `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="${ids.length}">${formats}</numFmts><cellXfs count="${Math.max(kinds.length, 1)}">${styles}</cellXfs></styleSheet>`;
 }
 
 /** True when the workbook counts its days from 1904 (old Mac files). */

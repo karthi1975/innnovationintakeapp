@@ -155,9 +155,8 @@ export function verifyZipEntries(bytes: Uint8Array, entries: readonly ZipEntryIn
 }
 
 /**
- * Builds a new zip from the named entries, in the given order, stored uncompressed with true sizes. Reordering puts the
- * shared strings before the sheets (exceljs's streaming reader loses sheets otherwise, and spools them to disk),
- * and leaving everything else out drops macros, external links, embedded objects, hyperlinks and styles.
+ * Builds a new zip from the named entries, in the given order, stored uncompressed with true sizes. Leaving everything
+ * else out drops macros, external links and embedded objects.
  */
 export function rebuildZip(parts: readonly { name: string; data: Buffer }[]): Buffer {
   const locals: Buffer[] = [];
