@@ -38,7 +38,8 @@ Safari and other browsers, a real screen reader, browser zoom on the editor, the
 ## Later
 
 - Run the database tests on this computer two at a time, as GitHub does, so that they do not run out of time.
-- "Reapply mine" goes on top of the newest draft. When a colleague changes the same field a second time while the conflict bar is open, that second change is overwritten without a word. It was so before this wave. Plan this one first.
+- When the sample data is loaded again while an editor page is open, that page must be reloaded: until then it can overwrite a newer change without a word.
+- When a colleague discards the whole draft while a change waits, "Reapply mine" puts it on the published text without a word.
 - An edit the server refuses outright says "Not saved" and the box goes back to the saved text.
 - Two people publish at the same moment: the second is told to look at the changes, without a button to read the draft again. Pressing Publish again puts it right.
 - "Nothing to lose" can be said while an import from the library is on its way.
@@ -46,3 +47,9 @@ Safari and other browsers, a real screen reader, browser zoom on the editor, the
 - `fakeAdminApi.ts` forgets the revision of each item on publish; the server does not.
 - When a rule change makes stored examples wrong, the editor lists one error for each.
 - Speed of a rule trial on 500 requests.
+
+## After going live: "Reapply mine" (`0745c56`)
+
+"Reapply mine" sent the change on top of whatever was newest, so a second change by a colleague was overwritten without a word. Now it goes out over the version the person was told about; a newer change of the same item asks again, and the words are kept. "See theirs" counts as told only what is on screen, and reads at most three times. When several people save at the same moment the page says "Not saved" with "Try again" and no longer that someone changed the item.
+
+Checked: independent review (two rounds, passed); all 414 browser checks on `eddebda`; on `0745c56` every test (backend with DynamoDB Local, two at a time) and the browser checks of the admin pages, the editor, the dialogs and the shared look.
