@@ -34,7 +34,7 @@
 | Wave 5: S25 to S30, with two additions (D-101) | Live since 2026-12-25 (`c4d0f40`), approved by the Director the same day. Report: `docs/qa/QA-wave5.md` |
 | S42 (added): the requester's earlier replies | In the requester's view, their own earlier question and reply. Owns `shared/src/policy/project.ts`, its test, and the backend tests of the requester's view |
 | S43 (added): Send and Reply when the answer is lost | Part of S28 and S29: the page says it cannot tell, sends nothing twice, and Reload settles it |
-| Wave 6: S31 to S36 (D-102), with the three-pane editor (D-103) | Built and checked (`docs/qa/QA-wave6.md`). Not live |
+| Wave 6: S31 to S36 (D-102), with the three-pane editor (D-103) | Built and checked (`docs/qa/QA-wave6.md`). Live on the test site 2026-12-26 (`c648478`) |
 | All others | Not started |
 
 ## Titles and motion (D-98)
