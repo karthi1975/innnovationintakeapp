@@ -77,6 +77,7 @@ export function draftItem(draft: DefinitionDraft, typeLabel: string): MappedItem
       updatedBy: draft.updatedBy,
       updatedAt: draft.updatedAt,
       ...(draft.entityRevs !== undefined ? { entityRevs: draft.entityRevs } : {}),
+      ...(draft.start !== undefined ? { start: draft.start } : {}),
     },
     { gsi5: attn ? keys.attention(attn.target, draft.updatedAt, draft.typeId) : null },
   );
@@ -92,6 +93,7 @@ export function draftFromItem(item: TableItem): DefinitionDraft {
     updatedBy: String(item['updatedBy']),
     updatedAt: String(item['updatedAt']),
     ...(typeof item['entityRevs'] === 'object' && item['entityRevs'] !== null ? { entityRevs: item['entityRevs'] as NonNullable<DefinitionDraft['entityRevs']> } : {}),
+    ...(typeof item['start'] === 'object' && item['start'] !== null ? { start: item['start'] as NonNullable<DefinitionDraft['start']> } : {}),
   };
 }
 

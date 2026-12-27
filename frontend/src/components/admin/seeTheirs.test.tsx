@@ -149,17 +149,29 @@ function countReads(during: (n: number) => Promise<unknown> | void = () => undef
 }
 const NOT_READ = 'We could not read their version just now. Your change is still waiting: try again.';
 
-it('a server whose revision fell below the page’s (its data was loaded again) is read once, and nothing counts as told', async () => {
+it('a server whose revision fell below the page’s (its data was loaded again) is read once, and the new draft is what the person is told of', async () => {
   const { result } = await conflicted();
-  const before = result.current.conflict;
   await act(async () => void (await result.current.send(update({ label: 'Cost mine' }, 'q.cost'))));
   fake.openDraft('innovation');
   const reads = countReads();
   await act(async () => void (await result.current.seeTheirs()));
   expect(reads()).toBe(1);
+  expect(result.current.problem).toBeNull();
+  expect(result.current.revision).toBe(1);
+  expect(result.current.conflict).toMatchObject({ news: 'draft', theirsShown: true, currentRevision: 1, message: 'The form was loaded again. You see the draft as it is now.' });
+  await act(() => result.current.settled());
+});
+
+it('a server that does not say how a draft began: nothing is taken, and nothing counts as told', async () => {
+  delete fake.draftOf().start;
+  const { result } = await conflicted();
+  const before = result.current.conflict;
+  await act(async () => void (await result.current.send(update({ label: 'Cost mine' }, 'q.cost'))));
+  delete fake.openDraft('innovation').start;
+  await act(async () => void (await result.current.seeTheirs()));
   expect(result.current.problem).toBe(NOT_READ);
   expect(result.current.conflict).toEqual(before);
-  await act(() => result.current.settled());
+  expect(fake.edits().every((e) => !('draftId' in e))).toBe(true);
 });
 
 it('saves of mine that keep coming while it reads: three reads at most, then it says so', async () => {

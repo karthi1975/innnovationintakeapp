@@ -10,15 +10,17 @@ import type { AdminLintResponse, DraftView } from '@intake/shared/api/admin';
 import { applyEdit, describeEntityKey, entityKeyOf, type DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { Definition } from '@intake/shared/definitions/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ADMIN_DRAFT_KEY } from '../../hooks/queries/useAdmin.ts';
-import { adminService } from '../../services/adminService.ts';
 import type { SaveStatus } from '../layout/index.ts';
-import { clock, noticeWords, type DraftCore, type DraftEditor, type EditConflict, type Moved } from './draftEditor.ts';
+import { clock, idOf, noticeWords, type DraftCore, type DraftEditor, type EditConflict } from './draftEditor.ts';
 import { answering, dismissConflict, keepTheirs, reapplyMine, retryFailed, seeTheirs, settled } from './heldEdits.ts';
 import { postEdit } from './postEdit.ts';
 import { isGone, joinWaiting, type Held } from './waiting.ts';
-import { moment, type ScreenVersion, type TypingApi } from './typing.ts';
+import { movedBy } from './movedBy.ts';
+import { isLater, putOn, startWords, type Origin } from './draftStart.ts';
+import type { ScreenVersion } from './typing.ts';
+import { useBoxes } from './useBoxes.ts';
 
 export function useDraftEditor(typeId: string, initial: DraftView, self: string | undefined): DraftEditor {
   const [definition, setDefinition] = useState<Definition>(initial.definition);
@@ -28,10 +30,6 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const [serverLint, setServerLint] = useState<AdminLintResponse | null>(null);
   const [heldList, setHeldList] = useState<Held[]>([]);
   const [noticeRaw, setNoticeRaw] = useState<string | { who: string; n: number } | null>(null);
-  const [kept, setKept] = useState(0);
-  const [resets, setResets] = useState<{ all: number; of: Record<string, number> }>({ all: 0, of: {} });
-  const override = useRef<ScreenVersion | null>(null);
-  const keptIds = useRef(new Set<string>());
   const [problem, setProblem] = useState<string | null>(null);
   const [lastEdited, setLastEdited] = useState<string | null>(null);
   const qc = useQueryClient();
@@ -46,12 +44,15 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const retrying = useRef(false);
   const answers = useRef(new Set<Promise<unknown>>());
   /** What the screen shows: the revision, and each item's revision there. Edits are judged against this, not against what replies carried. */
-  const [shown, setShown] = useState({ rev: initial.revision, revs: initial.entityRevs as DraftView['entityRevs'] });
+  const [shown, setShown] = useState<ScreenVersion>({ rev: initial.revision, revs: initial.entityRevs, draft: 0 });
   const screen = useRef(shown);
   // Only once it is drawn: an edit sent between a reply and the next drawing was made against the old text.
   useLayoutEffect(() => {
     screen.current = shown;
   }, [shown]);
+  const { typing, override, followed, keeping, replaceAll, replaceWords } = useBoxes(screen);
+  const origin = useRef<Origin>({ start: initial.start, n: 0, rev: initial.revision, unread: false });
+  const [draftId, setDraftId] = useState(() => idOf({ start: initial.start, n: 0, rev: 0, unread: false }));
   /** The revision of each item as this editor last saved it. Its own saves are never a conflict for it. */
   const ownRev = useRef<Record<string, number>>({});
   const seqCounter = useRef(0);
@@ -76,13 +77,34 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     [qc, typeId],
   );
 
-  /** Take the server's draft as it is, keeping the unsaved edits (they are replayed onto it). */
+  /** The draft of an answer is the one the page is on from here. `told`: the person is told that it is another one. */
+  const isOn = useCallback((draft: DraftView, told: boolean): void => {
+    const { n, rev: at } = origin.current;
+    origin.current = { start: draft.start, n: told ? n + 1 : n, rev: told ? draft.revision : at, unread: false };
+    setDraftId(idOf(origin.current));
+  }, []);
+
+  /** Take the server's draft as it is, keeping the unsaved edits (they are replayed onto it). `own`: the person's own discard gave it. */
   const take = useCallback(
-    (draft: DraftView): boolean => {
+    (draft: DraftView, own = false): boolean => {
+      const later = origin.current.unread || isLater(origin.current.start, draft.start);
       // An older read that arrives after a newer save must never be put back on screen.
-      if (draft.revision < rev.current) return false;
+      if (!own && !later && draft.revision < rev.current) return false;
+      const back = draft.revision < rev.current;
+      // The person's own discard is no news, unless the numbers started over as well: then nothing known by number holds.
+      const told = back || (later && !own && !(draft.start?.reason === 'discarded' && draft.start.by === self));
+      isOn(draft, told);
+      if (told) {
+        ownRev.current = {};
+        // Told once: by what waits, or in a line of its own.
+        setNoticeRaw(own || held.current.some((h) => h.kind === 'conflict') ? null : startWords(draft.start, self));
+        commit(putOn(origin.current, draft.definition, held.current, self));
+        setServerLint(null);
+        // What was read for a number of the draft before is not true for the same number of this one.
+        for (const read of ['diff', 'routing-trial']) void qc.invalidateQueries({ queryKey: ['admin', read, typeId] });
+      }
       keepCache(draft);
-      setShown({ rev: draft.revision, revs: draft.entityRevs });
+      setShown({ rev: draft.revision, revs: draft.entityRevs, draft: origin.current.n });
       local.current = draft.definition;
       confirmed.current = draft.definition;
       rev.current = draft.revision;
@@ -92,18 +114,18 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       entityRevsRef.current = draft.entityRevs;
       return true;
     },
-    [keepCache],
+    [keepCache, commit, isOn, qc, self, typeId],
   );
 
   /** Replace everything with the server's draft (discard): the unsaved edits belonged to the old one. */
   const adopt = useCallback(
     (draft: DraftView): void => {
-      take(draft);
+      take(draft, true);
       commit([]);
-      setResets({ all: moment(), of: {} });
+      replaceAll();
       refresh();
     },
-    [take, commit, refresh],
+    [take, commit, refresh, replaceAll],
   );
 
   const takeNew = useCallback(
@@ -119,23 +141,6 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   );
 
   const isMine = useCallback((by: string): boolean => self === undefined || by === self, [self]);
-
-  const movedBy = useCallback(
-    async (since: number, now = since + 1): Promise<Moved> => {
-      while (pending.current > 0) await chain.current; // the person's own edit may be what moved it
-      const here = rev.current >= now;
-      let revs = entityRevsRef.current;
-      try {
-        if (!here) revs = (await adminService.getDraft(typeId)).draft?.entityRevs ?? {};
-      } catch {
-        return { by: 'unknown', here };
-      }
-      const newer = Object.values(revs).filter((r) => r.rev > since);
-      // A publish moves the draft and changes no item.
-      return { by: newer.length === 0 ? 'unknown' : newer.every((r) => isMine(r.by)) ? 'me' : 'other', here };
-    },
-    [typeId, isMine],
-  );
 
   /**
    * Did the server keep this edit although its reply never came? Yes when the item is newer than the person saw (and
@@ -157,6 +162,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
 
   const saved = useCallback(
     (draft: DraftView, lint: AdminLintResponse, entity: string, sentBase: number): void => {
+      if (draft.start?.id !== origin.current.start?.id) isOn(draft, false); // discarded by this person in another window
       rev.current = draft.revision;
       confirmed.current = draft.definition;
       pending.current -= 1;
@@ -171,8 +177,8 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       keepCache(draft);
       const written = draft.entityRevs[entity];
       if (written) ownRev.current[entity] = written.rev;
-      if (pending.current === 0) setShown({ rev: draft.revision, revs: draft.entityRevs });
-      else if (written) setShown((now) => ({ rev: now.rev, revs: { ...now.revs, [entity]: written } }));
+      if (pending.current === 0) setShown({ rev: draft.revision, revs: draft.entityRevs, draft: origin.current.n });
+      else if (written) setShown((now) => ({ ...now, revs: { ...now.revs, [entity]: written } }));
       refresh(clock());
       const others = Object.entries(draft.entityRevs).filter(([k, r]) => k !== entity && r.rev > sentBase && r.by !== (self ?? draft.updatedBy));
       if (others.length > 0) {
@@ -180,21 +186,23 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         setNoticeRaw({ who, n: others.length });
       }
     },
-    [self, keepCache, refresh],
+    [self, keepCache, refresh, isOn],
   );
 
   const core = useCallback(
     (): DraftCore => ({
-      ...{ typeId, self, rev, local, confirmed, revs: entityRevsRef, held, pending, chain, ownRev, retrying, answers },
-      ...{ commit, refresh, take, saved, savedAlready, setDefinition, setStatus, setProblem, setNotice: setNoticeRaw },
-      replaceWords: (item, pressed) => setResets((r) => ({ ...r, of: { ...r.of, [item]: pressed } })),
+      ...{ typeId, self, rev, local, confirmed, revs: entityRevsRef, held, pending, chain, ownRev, retrying, answers, origin },
+      ...{ commit, refresh, take, saved, savedAlready, setDefinition, setStatus, setProblem, setNotice: setNoticeRaw, replaceWords },
     }),
-    [typeId, self, commit, refresh, take, saved, savedAlready],
+    [typeId, self, commit, refresh, take, saved, savedAlready, replaceWords],
   );
 
   const send = useCallback(
     (edit: DefinitionEdit, opts: { replay?: boolean; seq?: number; seen?: number; again?: boolean } = {}): Promise<boolean> => {
       const replay = opts.replay === true;
+      const box = followed.current;
+      // A box that sent it says why it was refused; for anything else the page does.
+      const refuse = (reason: string): void => (box ? box.refuse(reason) : setProblem(`Not saved. ${reason}`));
       const next = applyEdit(local.current, edit);
       if (!next.ok) {
         if (replay) {
@@ -205,7 +213,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
           commit([...held.current, { seq: opts.seq ?? ++seqCounter.current, edit, base, kind: 'conflict', message, currentRevision: rev.current, theirsShown: false, again: news, gone: opts.again === true && isGone(edit, next.code) }]);
           refresh();
         } else {
-          setProblem(`Not saved. ${next.message}`);
+          refuse(next.message);
         }
         return Promise.resolve(false);
       }
@@ -214,7 +222,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         // A change to an item whose conflict waits joins it: all wait for the one answer, and nothing is sent over theirs.
         const joined = joinWaiting(held.current, edit, () => ++seqCounter.current);
         if (typeof joined === 'string') {
-          setProblem(joined);
+          refuse(joined);
           return Promise.resolve(false);
         }
         commit(joined);
@@ -231,52 +239,33 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       pending.current += 1;
       const seq = opts.seq ?? ++seqCounter.current;
       const from = override.current ?? screen.current;
-      const seen = opts.seen ?? from.revs[entityKeyOf(edit)]?.rev ?? from.rev;
-      const run = chain.current.then(() => postEdit(core(), edit, seq, seen, opts.again));
+      // Words begun on the draft before, and sent when the person has been told of this one, are judged from there.
+      const { n, rev: told } = origin.current;
+      const seen = opts.seen ?? (from.draft === n ? (from.revs[entityKeyOf(edit)]?.rev ?? from.rev) : told);
+      const run = chain.current.then(() => postEdit(core(), { edit, seq, seen, refuse, replay, again: opts.again === true, madeOn: replay ? n : (screen.current.draft ?? n) }));
       chain.current = run;
+      box?.sent(run);
       return run;
     },
-    [core, commit, refresh],
+    [core, commit, refresh, followed, override],
   );
 
   const first = heldList.find((h) => h.kind === 'conflict');
   const groupOf = (h: Held | undefined): Held[] => (h ? heldList.filter((x) => x.kind === 'conflict' && entityKeyOf(x.edit) === entityKeyOf(h.edit)) : []);
 
-  const typing = useMemo<TypingApi>(
-    () => ({
-      snapshot: () => screen.current,
-      withSeen: (version, run) => {
-        override.current = version;
-        try {
-          return run();
-        } finally {
-          override.current = null;
-        }
-      },
-      keep: (id, on) => {
-        if (on === keptIds.current.has(id)) return;
-        if (on) keptIds.current.add(id);
-        else keptIds.current.delete(id);
-        setKept(keptIds.current.size);
-      },
-      resets: resets.all,
-      resetsOf: (item) => Math.max(resets.all, resets.of[item] ?? 0),
-    }),
-    [resets],
-  );
-
   const conflict: EditConflict | null = first
-    ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, also: groupOf(first).slice(1).map((h) => h.edit), theirsShown: first.theirsShown === true, again: first.again === true, gone: first.gone === true }
+    ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, also: groupOf(first).slice(1).map((h) => h.edit), theirsShown: first.theirsShown === true, again: first.again === true, gone: first.gone === true, news: first.news ?? null }
     : null;
 
   return {
     definition,
     revision,
     entityRevs,
+    draftId,
     status,
     serverLint,
     conflict,
-    notice: noticeWords(noticeRaw, kept > 0),
+    notice: noticeWords(noticeRaw, keeping),
     typing,
     problem,
     lastEdited,
@@ -291,7 +280,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     dismissNotice: () => setNoticeRaw(null),
     adopt,
     takeNew,
-    movedBy,
+    movedBy: (since, now) => movedBy(core(), since, now),
     setLintFromServer: setServerLint,
     settled: () => settled(core()),
   };

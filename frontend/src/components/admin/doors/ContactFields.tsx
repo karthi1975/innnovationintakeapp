@@ -8,14 +8,14 @@
  */
 import { Field, Input, makeStyles, tokens } from '@fluentui/react-components';
 import type { Contact } from '@intake/shared/definitions/doors';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { brand } from '../../../theme/colors.ts';
 import { density, textStyle } from '../../../theme/density.ts';
 import { AppButton } from '../../common/index.ts';
 import { border, pad, radius } from '../../common/styles.ts';
 import { SOMEONE_CHANGED, useTyped, type TypingStart } from '../controls.tsx';
 import { useHadKept, useKept } from '../keptWords.ts';
-import { useTypingApi } from '../typing.ts';
+import { moment, useTypingApi } from '../typing.ts';
 import { contactProblems, toContact, type ContactProblems } from './doorModel.ts';
 
 const useStyles = makeStyles({
@@ -33,7 +33,14 @@ type Touched = Partial<Record<keyof ContactProblems, boolean>>;
 interface KeptContact {
   boxes: Record<keyof ContactProblems, { text: string; started: TypingStart | null }>;
   touched: Touched;
+  /** The server refused it: why, and the box that was left. */
+  said?: Said;
 }
+interface Said {
+  box: keyof ContactProblems;
+  words: string;
+}
+const BOXES = ['name', 'email', 'role'] as const;
 const fieldOf = (label: string): string => `contact ${label}`;
 
 export interface ContactFieldsProps {
@@ -42,11 +49,13 @@ export interface ContactFieldsProps {
   value: Contact | null;
   /** Called with a valid contact, only when it changed. */
   onCommit: (c: Contact) => void;
+  /** The server refused it. Its words are kept, for a place that was closed when they were sent. */
+  onRefused?: (() => void) | undefined;
   onRemove?: (() => void) | undefined;
   removeLabel?: string | undefined;
 }
 
-export function ContactFields({ label, value, onCommit, onRemove, removeLabel }: ContactFieldsProps) {
+export function ContactFields({ label, value, onCommit, onRefused, onRemove, removeLabel }: ContactFieldsProps) {
   const styles = useStyles();
   const typing = useTypingApi();
   // Each box follows its own saved value, and keeps typed words when it moves under them (see `useTyped`).
@@ -57,17 +66,41 @@ export function ContactFields({ label, value, onCommit, onRemove, removeLabel }:
   const role = useTyped(value?.role ?? '', from('role'));
   const boxes = { name, email, role } as const;
   const [touched, setTouched] = useState<Touched>(kept.first?.touched ?? {});
+  const [said, setSaid] = useState<Said | null>(kept.first?.said ?? null);
+  const lastKey = useRef(kept.firstAt);
   const text = { name: name.text, email: email.text, role: role.text };
   const problems = contactProblems(text);
-  const shown = (k: keyof ContactProblems): string | undefined => (touched[k] ? problems[k] : undefined);
+  // A refusal is about these very words, and goes when they are replaced or changed.
+  const same = (k: keyof ContactProblems): boolean => text[k].trim() === (value?.[k] ?? '');
+  const refused = said !== null && !(same('name') && same('email') && same('role')) ? said : null;
+  const shown = (k: keyof ContactProblems): string | undefined => (touched[k] ? problems[k] : undefined) ?? (refused?.box === k ? refused.words : undefined);
+
+  const send = async (k: keyof ContactProblems, run: () => void, words: KeptContact): Promise<void> => {
+    if (!typing.follow) return run();
+    const pressed = lastKey.current;
+    const at = Math.max(name.typedAt, email.typedAt, role.typedAt);
+    const reason = await typing.follow(run);
+    if (reason === null) return;
+    for (const b of BOXES) boxes[b].putBack({ ...words.boxes[b], typedAt: at });
+    if (lastKey.current !== pressed) return; // other words by now: leaving the box sends those
+    const why = { box: k, words: `Not saved. ${reason}` };
+    kept.keep({ ...words, said: why }, at);
+    setSaid(why);
+    onRefused?.();
+  };
 
   const leave = (k: keyof ContactProblems): void => {
     const left = { ...touched, [k]: true };
     setTouched(left);
     for (const b of Object.values(boxes)) b.settle();
+    if (refused) return;
+    const now: KeptContact = {
+      boxes: { name: { text: text.name.trim(), started: name.started }, email: { text: text.email.trim(), started: email.started }, role: { text: text.role.trim(), started: role.started } },
+      touched: left,
+    };
     if (Object.keys(problems).length > 0) {
       const words = name.text.trim() !== (value?.name ?? '') || email.text.trim() !== (value?.email ?? '') || role.text.trim() !== (value?.role ?? '');
-      if (words) kept.keep({ boxes: { name: { text: text.name.trim(), started: name.started }, email: { text: text.email.trim(), started: email.started }, role: { text: text.role.trim(), started: role.started } }, touched: left }, Math.max(name.typedAt, email.typedAt, role.typedAt));
+      if (words) kept.keep(now, Math.max(name.typedAt, email.typedAt, role.typedAt));
       else kept.forget();
       return;
     }
@@ -79,8 +112,7 @@ export function ContactFields({ label, value, onCommit, onRemove, removeLabel }:
         .map((b) => b.startedAt)
         .filter((v): v is NonNullable<typeof v> => v !== null)
         .sort((x, y) => x.rev - y.rev)[0];
-      if (oldest) typing.withSeen(oldest, () => onCommit(next));
-      else onCommit(next);
+      void send(k, () => (oldest ? typing.withSeen(oldest, () => onCommit(next)) : onCommit(next)), now);
     }
   };
   const box = (k: keyof ContactProblems, caption: string, optional = false) => {
@@ -89,7 +121,11 @@ export function ContactFields({ label, value, onCommit, onRemove, removeLabel }:
     const warn = !msg && b.under;
     return (
       <Field label={`${label}: ${caption}`} {...(optional ? { hint: 'Optional' } : {})} validationState={msg ? 'error' : warn ? 'warning' : 'none'} {...(msg ? { validationMessage: msg } : warn ? { validationMessage: SOMEONE_CHANGED } : {})}>
-        <Input value={b.text} {...(k === 'email' ? { type: 'email' as const } : {})} onChange={(_, d) => b.change(d.value)} onBlur={() => leave(k)} />
+        <Input value={b.text} {...(k === 'email' ? { type: 'email' as const } : {})} onChange={(_, d) => {
+          b.change(d.value);
+          lastKey.current = moment();
+          setSaid(null);
+        }} onBlur={() => leave(k)} />
       </Field>
     );
   };
@@ -146,6 +182,7 @@ export function ContactSlot({ label, value, onChange, hint }: ContactSlotProps) 
         setAdding(false);
         onChange(c);
       }}
+      onRefused={() => setAdding(value === null)}
       onRemove={() => {
         setAdding(false);
         onChange(null);
@@ -187,6 +224,7 @@ export function ContactList({ label, contacts, onChange }: ContactListProps) {
             setAdding(false);
             onChange([...contacts, c]);
           }}
+          onRefused={() => setAdding(true)}
           onRemove={() => setAdding(false)}
           removeLabel={`Cancel the new ${label.toLowerCase()}`}
         />

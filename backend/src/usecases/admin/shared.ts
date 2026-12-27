@@ -6,7 +6,7 @@ import { runRoutingExamples } from '@intake/shared/engine/routing/examples';
 import { lintDefinition } from '@intake/shared/lint/lint';
 import type { LintIssue, RunRoutingExamples } from '@intake/shared/lint/types';
 import { can } from '@intake/shared/policy/index';
-import type { AuthContext, CatalogEntry, DefinitionDraft } from '@intake/shared/ports/models';
+import type { AuthContext, CatalogEntry, DefinitionDraft, DraftStart } from '@intake/shared/ports/models';
 import { DomainError, notFound } from '../../http/domainError.ts';
 import type { AdminDeps } from './deps.ts';
 
@@ -53,8 +53,22 @@ export const toDraftView = (draft: DefinitionDraft): DraftView => ({
   updatedBy: draft.updatedBy,
   updatedAt: draft.updatedAt,
   entityRevs: draft.entityRevs ?? {},
+  start: draft.start ?? null,
   definition: draft.body,
 });
+
+export const startOf = (deps: AdminDeps, actor: AuthContext, reason: DraftStart['reason']): DraftStart => ({ id: deps.ids.ulid(), reason, by: actor.name, at: deps.clock.now() });
+
+/**
+ * Whether what is sent was made on another draft than this one: the number is one this draft never had (its data was loaded again), or its `draftId`
+ * is that of a draft before it. A page that sends no `draftId` is judged by the number alone. The person's own discard is no news to them, and the
+ * revisions go on over a discard, so the item is still judged as usual.
+ */
+export function madeOnAnotherDraft(draft: DefinitionDraft, actor: AuthContext, input: { baseRevision: number; draftId?: string | null | undefined }): boolean {
+  if (input.baseRevision > draft.revision) return true;
+  if (input.draftId === undefined || input.draftId === (draft.start?.id ?? null)) return false;
+  return !(draft.start?.reason === 'discarded' && draft.start.by === actor.name);
+}
 
 const examples: RunRoutingExamples = (def) =>
   runRoutingExamples(def)

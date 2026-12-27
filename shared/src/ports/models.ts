@@ -138,6 +138,16 @@ export interface DefinitionDraft {
   updatedAt: IsoTimestamp;
   /** Entity key (`question:q.name`) to its last change. Absent on a draft that has had no typed edit. */
   entityRevs?: Record<string, EntityRevision>;
+  /** How this draft began. Absent on a draft stored before this was kept, until it is discarded. */
+  start?: DraftStart;
+}
+
+/** How a draft began: opened, or put back to the published version by a discard. A new `id` each time, so an edit made on an earlier draft can be told apart. */
+export interface DraftStart {
+  id: string;
+  reason: 'opened' | 'discarded';
+  by: string;
+  at: IsoTimestamp;
 }
 
 /** Who is asking. `roles` follows the `Role` type of the definitions. */

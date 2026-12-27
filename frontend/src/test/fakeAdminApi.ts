@@ -21,6 +21,8 @@ import type {
   VersionSummary,
 } from '@intake/shared/api/admin';
 import type { ApiErrorBody, ErrorCode } from '@intake/shared/api/common';
+import type { DraftStart } from '@intake/shared/ports/models';
+import { beganAnew, startOf } from './fakeDraftStart.ts';
 import { ERROR_STATUS } from '@intake/shared/api/common';
 import type { MeResponse } from '@intake/shared/api/me';
 import { applyEdit, describeEntityKey, entityKeyOf, type DefinitionEdit } from '@intake/shared/definitions/edits';
@@ -69,6 +71,7 @@ interface DraftState {
   entityRevs: Record<string, { rev: number; by: string; at: string }>;
   updatedBy: string;
   updatedAt: string;
+  start?: DraftStart | null;
 }
 
 export interface PublishedVersion {
@@ -178,6 +181,7 @@ export class FakeAdminApi {
       entityRevs: {},
       updatedBy: by,
       updatedAt: new Date().toISOString(),
+      start: startOf('opened', by),
     };
     this.drafts.set(typeId, d);
     return d;
@@ -192,6 +196,13 @@ export class FakeAdminApi {
     d.definition = r.definition;
     d.entityRevs[r.entity] = { rev: d.revision, by, at: new Date().toISOString() };
     d.updatedBy = by;
+    this.refreshFlags();
+  }
+
+  /** Another administrator (or this one, in another window) discards the draft. */
+  otherAdminDiscards(by = BEA_ADMIN, typeId = 'innovation'): void {
+    const { revision } = this.draftOf(typeId);
+    Object.assign(this.openDraft(typeId, by), { revision: revision + 1, start: startOf('discarded', by) });
     this.refreshFlags();
   }
 
@@ -248,6 +259,7 @@ export class FakeAdminApi {
       updatedAt: d.updatedAt,
       entityRevs: structuredClone(d.entityRevs),
       definition: structuredClone(d.definition),
+      ...(d.start !== undefined ? { start: d.start } : {}),
     };
   }
   private dirty(typeId: string, d: DraftState): boolean {
@@ -359,6 +371,8 @@ export class FakeAdminApi {
         this.fail(config, 'INTERNAL', 'The server had a problem.');
       }
       const entity = entityKeyOf(req.edit);
+      const anew = beganAnew(d, this.actor, req);
+      if (anew !== null) this.fail(config, 'CONFLICT', anew, { entity: req.draftId === undefined ? entity : 'draft', currentVersion: d.revision });
       const seen = d.entityRevs[entity];
       if (seen && seen.rev > req.baseRevision) {
         const message = `${seen.by} changed ${describeEntityKey(entity)} while you were editing it. Your change was not saved.`;
@@ -453,17 +467,15 @@ export class FakeAdminApi {
       return this.ok(config, await (this.trial ? this.trial(at) : { revision: at, tried: 0, undecided: 0, perDomain: [], changed: [] }));
     }
     if (sub === 'draft/discard') {
-      const fresh = this.openDraft(typeId, this.actor);
-      fresh.revision = d.revision + 1;
-      this.refreshFlags();
-      return this.ok(config, { typeId, draft: this.view(typeId, fresh) });
+      this.otherAdminDiscards(this.actor, typeId);
+      return this.ok(config, { typeId, draft: this.view(typeId, this.draftOf(typeId)) });
     }
     if (sub === 'draft/publish') {
       const lost = this.publishLost;
       this.publishLost = null;
       if (lost === 'before') this.fail(config, 'INTERNAL', 'The server had a problem.');
       const req = body as PublishRequest;
-      if (req.baseRevision !== d.revision) this.fail(config, 'CONFLICT', 'The draft changed since you last looked.', { currentVersion: d.revision });
+      if (req.baseRevision !== d.revision || beganAnew(d, this.actor, req) !== null) this.fail(config, 'CONFLICT', 'The draft changed since you last looked.', { currentVersion: d.revision });
       const latest = this.latest(typeId);
       const diff = latest ? diffDefinitions(latest.definition, d.definition) : null;
       if (diff?.isEmpty) this.fail(config, 'REQUIREMENT_UNMET', 'There are no changes to publish.', { blockedBy: ['There are no changes to publish.'] });

@@ -58,6 +58,8 @@ export interface AppConditionBuilderProps {
   onFactChange?: ((id: string, value: number | undefined) => void) | undefined;
   /** Told when rows are being typed that are not a finished rule (and when that stops), so the page can keep them and say so. */
   onUnfinished?: ((unfinished: boolean) => void) | undefined;
+  /** The server refused the rule. Its rows are kept, for a place that was closed when they were sent. */
+  onRefused?: (() => void) | undefined;
 }
 
 const useStyles = makeStyles({
@@ -94,6 +96,7 @@ export function AppConditionBuilder({
   sampleFacts,
   onFactChange,
   onUnfinished,
+  onRefused,
   resultWords,
 }: AppConditionBuilderProps) {
   const styles = useStyles();
@@ -104,8 +107,12 @@ export function AppConditionBuilder({
 
   // Rows that were not finished come back, on the rule they were begun on.
   const kept = useKept<KeptRows>(`rule ${field}`);
-  const { resets } = useTypingApi();
+  const { resets, follow } = useTypingApi();
+  /** Refused rows, put back once the saved rule is shown again. */
+  const [putBack, setPutBack] = useState<(KeptRows & { typedAt: number }) | null>(null);
   const back = kept.first?.saved === ruleSig(condition) ? kept.first : undefined;
+  /** Why the server refused these rows. Any change of them is sent again. */
+  const [refused, setRefused] = useState<string | null>(back?.said ?? null);
   const [moved, setMoved] = useState(kept.first !== undefined && back === undefined);
   const [rows, setRows] = useState<GroupRow | null>(() => back?.rows ?? rowsFromCondition(condition, byId));
   const [reason, setReason] = useState(back?.reason ?? condition?.label ?? '');
@@ -115,13 +122,23 @@ export function AppConditionBuilder({
   const [shownAt, setShownAt] = useState(resets);
   const lastSaved = useRef(ruleSig(condition));
   const [seen, setSeen] = useState(ruleSig(condition));
-  // A rule changed from outside (someone else, an undo): show it.
-  if (ruleSig(condition) !== seen) {
+  if (putBack !== null) {
+    setPutBack(null);
+    setSeen(ruleSig(condition));
+    lastSaved.current = ruleSig(condition);
+    if (typedAt <= putBack.typedAt) {
+      setRows(putBack.rows);
+      setReason(putBack.reason);
+      setRefused(putBack.said ?? null);
+    }
+  } else if (ruleSig(condition) !== seen) {
+    // A rule changed from outside (someone else, an undo): show it.
     setSeen(ruleSig(condition));
     if (ruleSig(condition) !== lastSaved.current) {
       lastSaved.current = ruleSig(condition);
       setRows(rowsFromCondition(condition, byId));
       setReason(condition?.label ?? '');
+      setRefused(null);
     }
   }
 
@@ -135,7 +152,7 @@ export function AppConditionBuilder({
     visit(rows);
   }
   const finished = rows !== null && problems.size === 0 && rows.children.length > 0;
-  const unfinished = rows !== null && rows.children.length > 0 && problems.size > 0;
+  const unfinished = rows !== null && rows.children.length > 0 && (problems.size > 0 || refused !== null);
   useEffect(() => onUnfinished?.(unfinished), [unfinished, onUnfinished]);
   const words = unfinished || (rows !== null && rows.children.length === 0 && reasonTyped && reason.trim() !== '');
   if (shownAt !== resets) {
@@ -145,19 +162,31 @@ export function AppConditionBuilder({
       setRows(rowsFromCondition(condition, byId));
       setReason(condition?.label ?? '');
       setReasonTyped(false);
+      setRefused(null);
     }
   }
   const saved = ruleSig(condition);
   useEffect(() => {
-    if (words && rows) kept.keep({ rows, reason, saved }, typedAt);
+    if (words && rows) kept.keep({ rows, reason, saved, said: refused ?? undefined }, typedAt);
     else kept.forget();
-  }, [words, rows, reason, saved, typedAt, kept]);
+  }, [words, rows, reason, saved, refused, typedAt, kept]);
   const generated = finished && rows ? describeCondition(conditionFromRows(rows, byId), ctx) : '';
   const built = finished && rows ? conditionFromRows(rows, byId, reason.trim() === '' && withReason ? `${generated}` : reason) : null;
 
+  const send = async (cond: Condition, sent: KeptRows, at: number): Promise<void> => {
+    if (!follow) return onChange(cond);
+    const why = await follow(() => onChange(cond));
+    if (why === null) return;
+    const back = { ...sent, said: `Not saved. ${why}` };
+    kept.keep(back, at);
+    setPutBack({ ...back, typedAt: at });
+    onRefused?.();
+  };
   const commit = (next: GroupRow, nextReason = reason): void => {
+    const at = moment();
     setRows(next);
-    setTypedAt(moment());
+    setTypedAt(at);
+    setRefused(null);
     setMoved(false);
     setReasonTyped(false);
     const p = problemsOf(next, byId, factMap);
@@ -173,7 +202,7 @@ export function AppConditionBuilder({
     const sentence = describeCondition(conditionFromRows(next, byId), ctx);
     const cond = conditionFromRows(next, byId, withReason ? (nextReason.trim() === '' ? sentence : nextReason) : undefined);
     lastSaved.current = ruleSig(cond);
-    onChange(cond);
+    void send(cond, { rows: next, reason: nextReason, saved }, at);
   };
 
   const update = (key: string, change: (n: RowNode) => RowNode): void => {
@@ -216,6 +245,11 @@ export function AppConditionBuilder({
         </p>
       ) : null}
       <p className={styles.note}>{scopeNote}</p>
+      {refused !== null ? (
+        <p className={styles.note} role="alert">
+          {refused}
+        </p>
+      ) : null}
       {finished ? (
         <p className={styles.sentence} aria-live="polite">
           In words: {generated}.
@@ -235,7 +269,7 @@ export function AppConditionBuilder({
               setTypedAt(moment());
             }}
             onBlur={() => {
-              if (finished && rows) commit(rows, reason);
+              if (finished && rows && (refused === null || reasonTyped)) commit(rows, reason);
             }}
           />
         </Field>

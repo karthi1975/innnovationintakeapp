@@ -2,6 +2,9 @@
 import { entityKeyOf, type DefinitionEdit, type EditFailureCode } from '@intake/shared/definitions/edits';
 import { mergeEdits } from './mergeEdits.ts';
 
+/** The draft began anew (`draft`); it did, and is not read yet (`unread`); or the server refused the edit itself (`refused`). */
+export type ConflictNews = 'draft' | 'unread' | 'refused';
+
 /**
  * An edit the server has not kept. `failed`: it could not be reached, so "Try again" replays it. `conflict`: someone
  * else changed the item, or it no longer applies; it waits for the person to choose. Kept in the order the edits
@@ -20,6 +23,8 @@ export interface Held {
   again?: boolean;
   /** "Reapply mine" or "See theirs" found that the item is not there any more. */
   gone?: boolean;
+  /** Why it waits, when that is not a colleague's change of the item: see `ConflictNews`. */
+  news?: ConflictNews;
   theirsShown?: boolean;
   /** "Keep theirs" was pressed while it waited: it goes when theirs has been read. Nothing joins it. */
   givenUp?: boolean;
@@ -42,7 +47,7 @@ export function joinWaiting(list: readonly Held[], edit: DefinitionEdit, nextSeq
     return before ? [...list, { ...before, seq: nextSeq(), edit, givenUp: false }] : [...list];
   }
   if (edit.op === 'remove') return [...list.filter((h) => !group.includes(h)), { ...first, edit }];
-  if (last.edit.op === 'remove') return 'Not saved. This is waiting to be removed. Answer that first: Reapply mine, or Keep theirs.';
+  if (last.edit.op === 'remove') return 'This is waiting to be removed. Answer that first: Reapply mine, or Keep theirs.';
   const both = mergeEdits(last.edit, edit);
   if (both) return list.map((h) => (h === last ? { ...h, edit: both } : h));
   return [...list, { ...last, seq: nextSeq(), edit }];

@@ -1,5 +1,5 @@
 /**
- * Words that cannot be saved yet: a text that fails its check, a contact or a condition that is not finished. They are never sent. This keeps them
+ * Words that cannot be saved yet: a text that fails its check, a contact or a condition that is not finished, and what the server refused. They are not sent until they change. This keeps them
  * in the page's memory (not in storage), per item and field, so another item can be opened and they are there on return. A field forgets its words
  * when they are sent, when the saved value is put back, or when its row is taken away; the page forgets them on discard, when the item is
  * removed, and when the person takes a colleague's version of the item (`useKeptStore`); words typed after that choice stay.
@@ -158,6 +158,8 @@ export interface KeptRows {
   rows: GroupRow;
   reason: string;
   saved: string;
+  /** Why the server refused them. */
+  said?: string | undefined;
 }
 /** Tells one rule from another. */
 export const ruleSig = (c: Condition | null | undefined): string => JSON.stringify(c ?? null);

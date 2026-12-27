@@ -1,10 +1,10 @@
 /** What the person answers about the edits that were not kept: try them again, see theirs, reapply mine, keep theirs. */
 import { applyEdit, describeEntityKey, entityKeyOf } from '@intake/shared/definitions/edits';
-import type { Definition } from '@intake/shared/definitions/types';
 import { adminService } from '../../services/adminService.ts';
 import { clock, type DraftCore, type SendAgain } from './draftEditor.ts';
 import { moment } from './typing.ts';
-import { isGone, type Held } from './waiting.ts';
+import { goneFrom } from './draftStart.ts';
+import type { Held } from './waiting.ts';
 
 /** Read the newest draft, unless saves are on their way (then the copy in hand is the newest we know). */
 async function freshen(core: DraftCore): Promise<void> {
@@ -26,11 +26,12 @@ export async function settled({ pending, chain, answers }: DraftCore): Promise<v
 }
 
 export async function retryFailed(core: DraftCore, send: SendAgain): Promise<void> {
-  const { confirmed, revs, held, chain, retrying, commit, refresh, savedAlready, setStatus, setNotice } = core;
+  const { origin, confirmed, revs, held, chain, retrying, commit, refresh, savedAlready, setStatus, setNotice } = core;
   if (retrying.current) return;
   const order = held.current.filter((h) => h.kind === 'failed').map((h) => h.seq);
   if (order.length === 0) return;
   retrying.current = true;
+  const { n } = origin.current;
   try {
     // The failed edits stay in the list while the newest draft is read, so a newer edit of the same item made
     // meanwhile still folds them in.
@@ -41,9 +42,12 @@ export async function retryFailed(core: DraftCore, send: SendAgain): Promise<voi
       refresh(); // Still cannot reach it: nothing changed.
       return;
     }
+    // The draft began anew: the person is told first, and the next press sends.
+    if (origin.current.n !== n) return refresh();
     let sentAny = false;
     for (const seq of order) {
       await chain.current; // edits already on their way may fold this one in first
+      if (origin.current.n !== n) break;
       const h = held.current.find((x) => x.seq === seq && x.kind === 'failed');
       if (!h) continue; // saved, folded into a newer edit, or discarded since
       const key = entityKeyOf(h.edit);
@@ -74,11 +78,6 @@ const waitsOn =
   (key: string) =>
   (h: Held): boolean =>
     h.kind === 'conflict' && entityKeyOf(h.edit) === key;
-
-const goneFrom = (definition: Definition, h: Held): boolean => {
-  const now = applyEdit(definition, h.edit);
-  return !now.ok && isGone(h.edit, now.code);
-};
 
 /** How often "See theirs" reads when saves of our own keep making the read too old. */
 const MOST_READS = 3;
@@ -124,9 +123,10 @@ export async function seeTheirs(core: DraftCore): Promise<boolean> {
  * "See theirs"), not over whatever is newest: when someone changed that item again since, the server refuses, and the change waits again with the news.
  */
 export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<void> {
-  const { typeId, held, pending, chain, local, commit, refresh, take, setProblem, setNotice } = core;
+  const { typeId, origin, held, pending, chain, local, commit, refresh, take, setProblem, setNotice } = core;
   const target = held.current.find((h) => h.kind === 'conflict');
   if (!target) return;
+  const { n } = origin.current;
   const key = entityKeyOf(target.edit);
   // What was told of the item when this was pressed was told for all of them. The saves of the first ones count as this editor's own (`ownRev`).
   const told = Math.max(...held.current.filter(waitsOn(key)).map((h) => h.currentRevision ?? h.base));
@@ -141,6 +141,8 @@ export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<voi
     return;
   }
   if (res.draft && pending.current === 0) take(res.draft);
+  if (origin.current.n !== n) return refresh(); // The draft began anew: the person is told first, and the next press sends.
+  setProblem(null);
   const group = held.current.filter(waitsOn(key));
   for (const entry of group) {
     if (!held.current.includes(entry)) return;

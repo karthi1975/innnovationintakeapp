@@ -128,7 +128,7 @@ describe('Publish: the plan first, then one administrator publishes (D-28, D-29)
     await user.click(within(dialog).getByRole('button', { name: 'Publish Innovation version 2' }));
     expect(await screen.findByText(/Published Innovation version 2\./)).toBeInTheDocument();
     const call = fake().calls.find((c) => c.path.endsWith('/draft/publish'))!;
-    expect(call.body).toEqual({ baseRevision: 2, notes: 'Clearer cost wording' });
+    expect(call.body).toEqual({ baseRevision: 2, draftId: fake().draftOf().start?.id, notes: 'Clearer cost wording' });
     expect(fake().versions.get('innovation')).toHaveLength(2);
     expect(screen.queryByRole('region', { name: /^Publish Innovation version/ })).toBeNull();
   });

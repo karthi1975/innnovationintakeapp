@@ -6,6 +6,9 @@
 // the `baseRevision` the editor last saw. The server refuses an edit with 409 `CONFLICT` (`error.entity` = the entity key,
 // `error.currentVersion` = the draft's current revision, `error.fieldErrors[entityKey]` = who changed it and when) only
 // when someone else changed THE SAME entity after that revision; edits to different entities all succeed.
+// The revision starts over when the sample data is loaded again, and a discard forgets who changed what. `draft.start` says how the draft began;
+// a page sends its `id` back as `draftId`. An edit made on an earlier draft is refused with 409 `CONFLICT` and `error.entity` = 'draft' (without
+// `draftId`, from an older page: only when `baseRevision` is higher than the draft's revision, with the entity key). One's own discard refuses nothing.
 // Publish needs `baseRevision` equal to the current revision, so nothing unseen is ever published.
 //
 // Errors beyond the common ones: 400 `VALIDATION` (a code that is not 2 to 4 letters, a malformed edit, a condition the
@@ -18,7 +21,7 @@ import type { DefinitionEdit } from '../definitions/edits.ts';
 import type { DefinitionDiff } from '../engine/diff/diff.ts';
 import type { Truth } from '../engine/condition/evaluate.ts';
 import type { LintIssue, LintResult } from '../lint/types.ts';
-import type { EntityRevision, IsoTimestamp } from '../ports/models.ts';
+import type { DraftStart, EntityRevision, IsoTimestamp } from '../ports/models.ts';
 
 // ── request types (the catalog) ──
 
@@ -84,6 +87,8 @@ export interface DraftView {
   updatedAt: IsoTimestamp;
   /** Entity key to its last change. */
   entityRevs: Record<string, EntityRevision>;
+  /** How this draft began; null when that is not known (stored before it was kept). Absent from a server that does not tell. */
+  start?: DraftStart | null;
   /** The whole definition as edited. May be invalid while it is being edited (see lint). */
   definition: Definition;
 }
@@ -100,6 +105,8 @@ export type OpenDraftResponse = { typeId: TypeId; draft: DraftView; created: boo
 /** POST /api/admin/types/{typeId}/draft/edits. One edit changes one entity. See `DefinitionEdit` for the operations. */
 export interface EditRequest {
   baseRevision: number;
+  /** `draft.start.id` of the draft the edit was made on (null when it had none). Left out: not compared. */
+  draftId?: string | null | undefined;
   edit: DefinitionEdit;
 }
 export interface EditResponse {
@@ -167,6 +174,8 @@ export interface DraftDiffResponse {
 /** POST /api/admin/types/{typeId}/draft/publish. */
 export interface PublishRequest {
   baseRevision: number;
+  /** As for an edit: a draft that began anew is not published unseen, also when its number is the same. */
+  draftId?: string | null | undefined;
   notes?: string | undefined;
   /** Required `true` when lint reports warnings. */
   acknowledgeWarnings?: boolean | undefined;

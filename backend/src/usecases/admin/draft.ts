@@ -14,7 +14,7 @@ import type { AuthContext, CatalogEntry, DefinitionDraft, EntityRevision } from 
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import type { AdminDeps } from './deps.ts';
 import { ITEM_SCHEMAS, schemaMessages } from './itemSchemas.ts';
-import { baseDefinition, lintOnServer, requireAdmin, requireType, toDraftView } from './shared.ts';
+import { baseDefinition, lintOnServer, madeOnAnotherDraft, requireAdmin, requireType, startOf, toDraftView } from './shared.ts';
 
 /** How often an edit re-reads the draft after losing a storage race before it gives up. */
 const MAX_RETRIES = 12;
@@ -32,7 +32,7 @@ export async function createDraft(deps: AdminDeps, actor: AuthContext, entry: Ca
   const { definition, basedOnVersion } = await baseDefinition(deps, entry);
   try {
     const saved = await deps.definitionStore.saveDraft(
-      { typeId: entry.id, body: definition, basedOnVersion, revision: 0, dirty: false, updatedBy: actor.name, updatedAt: deps.clock.now(), entityRevs: {} },
+      { typeId: entry.id, body: definition, basedOnVersion, revision: 0, dirty: false, updatedBy: actor.name, updatedAt: deps.clock.now(), entityRevs: {}, start: startOf(deps, actor, 'opened') },
       null,
     );
     return { draft: saved, created: true };
@@ -130,7 +130,13 @@ function entityChanged(entity: string, rev: EntityRevision, current: number): Do
   });
 }
 
-/** Applies one edit. 409 only when the same entity changed after `baseRevision`; a storage race is retried. */
+/** `entity`: 'draft' for a page that knows drafts by their beginning; an older page is told of the item it changed. */
+function draftBeganAnew(draft: DefinitionDraft, actor: AuthContext, entity: string): DomainError {
+  const what = draft.start?.reason === 'discarded' && draft.start.by !== actor.name ? `${draft.start.by} discarded the draft after you opened it.` : 'The form was loaded again after you opened it.';
+  return new DomainError('CONFLICT', `${what} Your change was not saved. Reload the page to see the draft as it is now.`, { entity, currentVersion: draft.revision });
+}
+
+/** Applies one edit. 409 only when the same entity changed after `baseRevision`, or the draft itself began anew; a storage race is retried. */
 export async function applyDraftEdit(deps: AdminDeps, actor: AuthContext, typeId: string, input: EditRequest): Promise<EditResponse> {
   requireAdmin(actor);
   const entry = await requireType(deps, typeId);
@@ -138,6 +144,7 @@ export async function applyDraftEdit(deps: AdminDeps, actor: AuthContext, typeId
 
   for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
     const { draft } = await createDraft(deps, actor, entry);
+    if (madeOnAnotherDraft(draft, actor, input)) throw draftBeganAnew(draft, actor, input.draftId === undefined ? entity : 'draft');
     const seen = draft.entityRevs?.[entity];
     if (seen !== undefined && seen.rev > input.baseRevision) throw entityChanged(entity, seen, draft.revision);
 
@@ -177,7 +184,7 @@ export async function discardDraft(deps: AdminDeps, actor: AuthContext, typeId: 
     const { definition, basedOnVersion } = await baseDefinition(deps, entry);
     try {
       const saved = await deps.definitionStore.saveDraft(
-        { ...draft, body: definition, basedOnVersion, dirty: false, updatedBy: actor.name, updatedAt: deps.clock.now(), entityRevs: {} },
+        { ...draft, body: definition, basedOnVersion, dirty: false, updatedBy: actor.name, updatedAt: deps.clock.now(), entityRevs: {}, start: startOf(deps, actor, 'discarded') },
         draft.revision,
       );
       return { typeId, draft: toDraftView(saved) };

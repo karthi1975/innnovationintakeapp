@@ -4,7 +4,8 @@ import type { DefinitionEdit } from '@intake/shared/definitions/edits';
 import type { Definition } from '@intake/shared/definitions/types';
 import type { SaveStatus } from '../layout/index.ts';
 import type { TypingApi } from './typing.ts';
-import type { Held } from './waiting.ts';
+import type { Origin } from './draftStart.ts';
+import type { ConflictNews, Held } from './waiting.ts';
 
 /** Who changed the draft, as far as it can be told. */
 export interface Moved {
@@ -28,12 +29,16 @@ export interface EditConflict {
   again: boolean;
   /** The item is not in the draft any more. */
   gone: boolean;
+  /** Why it waits, when that is not a colleague's change of the item. */
+  news: ConflictNews | null;
 }
 
 export interface DraftEditor {
   definition: Definition;
   revision: number;
   entityRevs: DraftView['entityRevs'];
+  /** Goes with what is sent, so the server can tell this draft from one that began anew. Empty when the server does not tell. */
+  draftId: { draftId?: string | null };
   status: SaveStatus | null;
   /** The server's last checks (it answers with them after each edit). */
   serverLint: AdminLintResponse | null;
@@ -93,9 +98,10 @@ export interface DraftCore {
   retrying: Box<boolean>;
   /** Retries and reapplies at work: they read the draft first, and send after that. */
   answers: Box<Set<Promise<unknown>>>;
+  origin: Box<Origin>;
   commit: (list: Held[]) => void;
   refresh: (savedAt?: string) => void;
-  /** False when the draft is older than the one in hand: nothing is taken. */
+  /** False when the draft is older than the one in hand: nothing is taken. A draft that began anew is taken whatever its number, and is told. */
   take: (draft: DraftView) => boolean;
   /** An edit was kept: the server's answer goes on screen. */
   saved: (draft: DraftView, lint: AdminLintResponse, entity: string, sentBase: number) => void;
@@ -103,11 +109,13 @@ export interface DraftCore {
   setDefinition: (definition: Definition) => void;
   setStatus: (status: SaveStatus | null) => void;
   setProblem: (words: string | null) => void;
-  setNotice: (words: string) => void;
+  setNotice: (words: string | null) => void;
   /** The boxes of this item show what is saved, but for words typed after `pressed`. */
   replaceWords: (item: string, pressed: number) => void;
 }
 export type SendAgain = (edit: DefinitionEdit, opts: { replay: true; seq: number; seen: number; again?: boolean }) => Promise<boolean>;
+
+export const idOf = ({ start }: Origin): { draftId?: string | null } => (start === undefined ? {} : { draftId: start?.id ?? null });
 
 /** The notice says what is true: another person's change is in, unless a box the person is typing in keeps their words. */
 export function noticeWords(raw: string | { who: string; n: number } | null, typing: boolean): string | null {

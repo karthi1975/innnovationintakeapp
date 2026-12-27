@@ -218,7 +218,7 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
                   acknowledged={pub.acknowledged}
                   setAcknowledged={pub.setAcknowledged}
                   blockedText={pub.editBlock}
-                  publish={(body) => publish.mutateAsync(body)}
+                  publish={(body) => publish.mutateAsync({ ...body, ...editor.draftId })}
                   onPublished={pub.onPublished}
                   onTrouble={() => at.show('publish')}
                   onCancel={() => {

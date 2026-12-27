@@ -61,7 +61,7 @@ describe('Editor: each question edit is one typed operation with the current rev
     await user.type(box, 'How many staff will use it?');
     await user.tab();
     await waitFor(() => expect(fake().edits()).toHaveLength(1));
-    expect(fake().edits()[0]).toEqual({ baseRevision: 1, edit: { op: 'update', collection: 'question', id: 'q.size', set: { label: 'How many staff will use it?' } } });
+    expect(fake().edits()[0]).toEqual({ baseRevision: 1, draftId: fake().draftOf().start?.id, edit: { op: 'update', collection: 'question', id: 'q.size', set: { label: 'How many staff will use it?' } } });
     expect(await screen.findByText(/^Saved /)).toBeInTheDocument();
     expect(within(railPanel('Preview')).getByText('How many staff will use it?')).toBeInTheDocument();
     expect(within(railPanel('Preview')).getByText('Edited just now')).toBeInTheDocument();

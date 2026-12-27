@@ -17,7 +17,7 @@ import { AppConditionBuilder, type AppConditionBuilderProps } from './AppConditi
 import { KeptContext, RULE_CHANGED, ruleSig, type KeptRows } from './keptWords.ts';
 import { joinRule, sentenceOf, splitRule, toggleAnswer, type RulePart } from './ruleSentences.ts';
 
-export type BuilderShare = Omit<AppConditionBuilderProps, 'label' | 'field' | 'condition' | 'onChange' | 'withReason' | 'removable'>;
+export type BuilderShare = Omit<AppConditionBuilderProps, 'onRefused' | 'label' | 'field' | 'condition' | 'onChange' | 'withReason' | 'removable'>;
 
 export interface RuleConditionsProps {
   when: Condition;
@@ -230,6 +230,7 @@ export function RuleConditions({ when, questions, builder, onChange }: RuleCondi
               label="New condition"
               condition={null}
               onUnfinished={(on) => mark(NEW, on)}
+              onRefused={() => setAdding(true)}
               onChange={(c) => {
                 if (!c) return;
                 stopAdding();

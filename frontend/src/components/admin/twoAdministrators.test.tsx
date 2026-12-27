@@ -40,7 +40,8 @@ function rng(seed: number): () => number {
 
 describe('random sequences: two administrators, edits, removals, reorders, failed and lost replies', () => {
   const SEEDS = Array.from({ length: Number(process.env['SEEDS'] ?? 40) }, (_, i) => i + 1);
-  it.each(SEEDS)('seed %i: nothing foreign is overwritten unseen, no conflict names only you, and the editor ends settled', async (seed) => {
+  // `anew`: the draft is also discarded (by the colleague, or by me in another window), its data is loaded again, and the server refuses edits outright.
+  it.each(SEEDS.flatMap((seed) => [[seed, false] as const, [seed, true] as const]))('seed %i (anew: %s): nothing foreign is overwritten unseen, no conflict names only you, and the editor ends settled', async (seed, anew) => {
     const rand = rng(seed);
     const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
     const { result } = await open();
@@ -52,6 +53,16 @@ describe('random sequences: two administrators, edits, removals, reorders, faile
     const told = new Map<string, string | undefined>();
     const onServer = (id: string | undefined): string | undefined => fake.draftOf().definition.questions.find((q) => q.id === id)?.label;
     let lostNext = false;
+    let refuseNext = false;
+    let knownDraft = result.current.draftId.draftId;
+    /** When the page shows a draft that began anew, all that waits was told of what is there now. */
+    const heard = (): void => {
+      if (result.current.draftId.draftId === knownDraft) return;
+      knownDraft = result.current.draftId.draftId;
+      for (const q of result.current.definition.questions) told.set(q.id, q.label);
+      for (const value of screenAtSend.keys()) if (!reapplied.has(value)) sinceNews.add(value);
+    };
+    const sinceNews = new Set<string>();
     const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
     api.defaults.adapter = ((c: { url?: string; data?: string }) => {
       const answer = (): Promise<unknown> => real(c as never).catch((e: unknown) => {
@@ -67,8 +78,22 @@ describe('random sequences: two administrators, edits, removals, reorders, faile
           const d = fake.draftOf();
           const entry = d.entityRevs[`question:${body.edit.id}`];
           const now = onServer(body.edit.id);
-          const known = reapplied.has(value) ? told.get(String(body.edit.id)) : screenAtSend.get(value);
-          if (entry && entry.by === 'Bea Lin' && entry.rev <= body.baseRevision && now !== known) violations.push(`${value} overwrote ${now} (the person knew ${known})`);
+          const known = reapplied.has(value) || sinceNews.has(value) ? told.get(String(body.edit.id)) : screenAtSend.get(value);
+          if (refuseNext) {
+            refuseNext = false;
+            const error = { code: 'VALIDATION', message: 'No.' };
+            return Promise.reject(new AxiosError('Bad', '400', c as never, {}, { status: 400, data: { error }, statusText: '', headers: {}, config: c as never }));
+          }
+          const shownDraft = result.current.draftId.draftId;
+          const lost = lostNext;
+          lostNext = false;
+          return answer().then((res) => {
+            // It was kept: the person knew what it went over, and which draft it went to.
+            if (entry && entry.by === 'Bea Lin' && now !== known) violations.push(`${value} overwrote ${now} (the person knew ${known})`);
+            if (d.start?.by === 'Bea Lin' && d.start.id !== shownDraft) violations.push(`${value} went to a draft the person was not told of`);
+            if (lost) throw new AxiosError('Network Error', 'ERR_NETWORK', c as never);
+            return res;
+          });
         }
         if (lostNext) {
           lostNext = false;
@@ -106,8 +131,9 @@ describe('random sequences: two administrators, edits, removals, reorders, faile
       else act(() => result.current.dismissConflict());
     };
 
-    for (let step = 0; step < 14; step += 1) {
-      const op = Math.floor(rand() * 11);
+    for (let step = 0; step < (anew ? 20 : 14); step += 1) {
+      heard();
+      const op = Math.floor(rand() * (anew ? 15 : 11));
       if (op <= 1) await mine(false);
       else if (op === 2) await mine(true);
       else if (op === 3) {
@@ -126,6 +152,13 @@ describe('random sequences: two administrators, edits, removals, reorders, faile
         }
       } else if (op === 8) act(() => result.current.retry());
       else if (op === 9) await answerConflict();
+      else if (op === 11) fake.otherAdminDiscards();
+      else if (op === 12) fake.otherAdminDiscards('Ada Park');
+      else if (op === 13) {
+        fake.openDraft('innovation', 'Bea Lin');
+        if (rand() < 0.7) fake.otherAdminEdit(label('q.size', `B${(n += 1)}`));
+        if (rand() < 0.5) fake.draftOf().revision += 20;
+      } else if (op === 14) refuseNext = true;
       else if (result.current.conflict?.entity.startsWith('question:')) {
         // The colleague goes on changing the item whose conflict waits.
         const id = result.current.conflict.entity.slice('question:'.length);
@@ -139,8 +172,10 @@ describe('random sequences: two administrators, edits, removals, reorders, faile
     // The network works now: answer every conflict and try again until nothing is left.
     fake.failEdits = 0;
     lostNext = false;
+    refuseNext = false;
     for (let round = 0; round < 12; round += 1) {
       await new Promise((r) => setTimeout(r, 60));
+      heard();
       if (result.current.conflict) {
         expect(result.current.conflict.message.startsWith('You changed') || result.current.conflict.message.startsWith('Ada Park')).toBe(false);
         act(() => result.current.dismissConflict());

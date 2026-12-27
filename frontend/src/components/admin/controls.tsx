@@ -33,9 +33,18 @@ export function useTyped(value: string, kept?: TypedKept) {
   const [started, setStarted] = useState<TypingStart | null>(kept?.first?.started ?? null);
   /** When the last key was pressed (`moment`). */
   const [typedAt, setTypedAt] = useState(kept?.firstAt ?? 0);
+  /** Words the server refused, to be put back in the box; `value` is the saved one again by then. */
+  const [back, setBack] = useState<{ text: string; started: TypingStart | null; typedAt: number } | null>(null);
   const replaced = typing.resets !== resets;
   if (replaced) setResets(typing.resets);
-  if (replaced && typedAt <= typing.resets && kept?.stays() !== true) {
+  if (back !== null) {
+    setBack(null);
+    setSeen(value);
+    if (typedAt <= back.typedAt) {
+      setText(back.text);
+      setStarted(back.started);
+    } else if (started && back.started) setStarted({ ...started, value: back.started.value }); // typed on meanwhile: from the same saved words
+  } else if (replaced && typedAt <= typing.resets && kept?.stays() !== true) {
     // The person replaced what is shown (discard, See theirs, Keep theirs): the box shows it, unless they typed after they chose.
     setSeen(value);
     setText(value);
@@ -70,7 +79,7 @@ export function useTyped(value: string, kept?: TypedKept) {
     if (started) typing.withSeen(started.version, commit);
     else commit();
   };
-  return { text, change, under, settle, run, started, startedAt: started?.version ?? null, typedAt } as const;
+  return { text, change, under, settle, run, started, startedAt: started?.version ?? null, typedAt, putBack: setBack } as const;
 }
 
 export const SOMEONE_CHANGED = 'Someone else changed this while you were typing. Your words are kept. Leaving the box sends them, and then you choose between theirs and yours.';
@@ -89,23 +98,44 @@ export interface CommitTextProps {
   field?: string | undefined;
 }
 
-/** A box that sends its words when it is left. Words that fail their check are not sent: they and the message are kept for the item. */
+/** A box that sends its words when it is left. Words that fail their check are not sent, and the server may refuse others: they and the message are kept for the item. */
 function useCommit({ label, value, onCommit, check, field = label }: CommitTextProps) {
-  const { resets } = useTypingApi();
-  const kept = useKept<{ text: string; started: TypingStart | null; said: string }>(`text ${field}`);
-  const { text, change, under, settle, run, started, typedAt } = useTyped(value, kept);
+  const { resets, follow } = useTypingApi();
+  const kept = useKept<{ text: string; started: TypingStart | null; said: string; refused?: boolean }>(`text ${field}`);
+  const { text, change: typed, under, settle, run, started, typedAt, putBack } = useTyped(value, kept);
+  /** The words the server refused. They are sent again when they are other words. */
+  const [refused, setRefused] = useState(kept.first?.refused ? kept.first.text : null);
+  const lastKey = useRef(typedAt);
+  const change = (v: string): void => {
+    typed(v);
+    lastKey.current = moment();
+  };
   const [said, setSaid] = useState<{ words: string; resets: number } | null>(kept.first ? { words: kept.first.said, resets } : null);
   const same = text.trim() === value;
   useEffect(() => {
     if (same) kept.forget();
   }, [same, kept]);
+  const send = async (next: string): Promise<void> => {
+    const pressed = lastKey.current;
+    const reason = await follow?.(() => run(() => onCommit(next)));
+    if (typeof reason !== 'string') return;
+    putBack({ text: next, started, typedAt });
+    if (lastKey.current !== pressed) return; // other words by now: leaving the box sends those
+    kept.keep({ text: next, started, said: `Not saved. ${reason}`, refused: true }, typedAt);
+    setRefused(next);
+    setSaid({ words: `Not saved. ${reason}`, resets });
+  };
   const finish = (): void => {
     const next = settle();
+    if (next === refused && next !== value) return;
+    setRefused(null);
     const words = check?.(next) ?? null;
     setSaid(words === null ? null : { words, resets });
     if (words !== null && next !== value) kept.keep({ text: next, started, said: words }, typedAt);
     else kept.forget();
-    if (words === null && next !== value) run(() => onCommit(next));
+    if (words !== null || next === value) return;
+    if (follow) void send(next);
+    else run(() => onCommit(next));
   };
   // Words that were replaced take their message with them.
   const problem = said !== null && (said.resets === resets || kept.stays()) ? said.words : null;

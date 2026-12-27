@@ -6,14 +6,14 @@ import { ConflictError } from '@intake/shared/ports/errors';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError } from '../../http/domainError.ts';
 import type { AdminDeps } from './deps.ts';
-import { baseDefinition, groupByEntity, issueSentence, lintOnServer, requireAdmin, requireType, toDraftView } from './shared.ts';
+import { baseDefinition, groupByEntity, issueSentence, lintOnServer, madeOnAnotherDraft, requireAdmin, requireType, toDraftView } from './shared.ts';
 
 export async function publishDraft(deps: AdminDeps, actor: AuthContext, typeId: string, input: PublishRequest): Promise<PublishResponse> {
   requireAdmin(actor);
   const entry = await requireType(deps, typeId);
   const draft = await deps.definitionStore.getDraft(typeId);
   if (!draft) throw new DomainError('REQUIREMENT_UNMET', 'There is no draft to publish.', { blockedBy: ['There is no draft to publish.'] });
-  if (input.baseRevision !== draft.revision) {
+  if (input.baseRevision !== draft.revision || madeOnAnotherDraft(draft, actor, input)) {
     throw new DomainError('CONFLICT', 'The draft changed since you looked at it. Review the changes, then publish again.', { entity: 'definition', currentVersion: draft.revision });
   }
 
@@ -43,7 +43,9 @@ export async function publishDraft(deps: AdminDeps, actor: AuthContext, typeId: 
     });
   } catch (error) {
     if (error instanceof ConflictError) {
-      throw new DomainError('CONFLICT', 'Someone published or edited this at the same moment. Reload to see their version.', { entity: 'definition', currentVersion: draft.revision });
+      // The number the draft has now, so the page knows that what it shows is not the newest.
+      const now = await deps.definitionStore.getDraft(typeId);
+      throw new DomainError('CONFLICT', 'Someone published or edited this at the same moment. Reload to see their version.', { entity: 'definition', currentVersion: now?.revision ?? draft.revision });
     }
     throw error;
   }

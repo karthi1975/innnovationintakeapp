@@ -31,6 +31,7 @@ describe('Rule builder: a valid rule for each kind of question, from lists (Cons
     await waitFor(() => expect(fake().edits()).toHaveLength(1));
     expect(fake().edits()[0]).toEqual({
       baseRevision: 1,
+      draftId: fake().draftOf().start?.id,
       edit: { op: 'setVisibleWhen', questionId: 'q.fact', condition: { label: '“Is a vendor involved?” is Yes', isTrue: { answer: 'q.flag' } } },
     });
     expect(await within(editorRegion()).findByText('In words: “Is a vendor involved?” is Yes.')).toBeInTheDocument();

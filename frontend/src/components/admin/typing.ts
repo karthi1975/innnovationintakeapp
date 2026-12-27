@@ -15,6 +15,8 @@ export const moment = (): number => (moments += 1);
 export interface ScreenVersion {
   rev: number;
   revs: DraftView['entityRevs'];
+  /** Which draft it was (`Origin.n`). */
+  draft?: number;
 }
 
 export interface TypingApi {
@@ -22,6 +24,8 @@ export interface TypingApi {
   snapshot: () => ScreenVersion;
   /** Run `send` calls made inside `run` against `version` (what the person started from). */
   withSeen: <T>(version: ScreenVersion, run: () => T) => T;
+  /** Run `run` (which sends) and wait for the answer: the server's reason when it refused, or null. The box then says it, and not the page. */
+  follow?: (run: () => void) => Promise<string | null>;
   /** A box says it keeps typed words that differ from a newer saved value (so the notice stays true). */
   keep: (id: string, on: boolean) => void;
   /** The moment the person last chose to replace what is shown (discard, "See theirs", "Keep theirs"): words typed before it give way, words typed since stay. Inside an item's form (`KeptItem`) it is that item's own. */

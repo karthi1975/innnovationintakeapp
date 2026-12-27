@@ -50,13 +50,17 @@ const editSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('setInitialStage'), stageId: id }),
 ]);
 
+const draftId = z.string().max(64).nullable().optional();
+
 export const editBody = z.object({
   baseRevision: z.number().int().min(0),
+  draftId,
   edit: editSchema.transform((e) => e as unknown as DefinitionEdit),
 });
 
 export const publishBody = z.object({
   baseRevision: z.number().int().min(0),
+  draftId,
   notes: z.string().max(2000).optional(),
   acknowledgeWarnings: z.boolean().optional(),
 });
