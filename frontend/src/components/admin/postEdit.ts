@@ -5,7 +5,7 @@ import { toApiFailure } from '../../services/submissionService.ts';
 import { idOf, type DraftCore } from './draftEditor.ts';
 import { putOn } from './draftStart.ts';
 import { mergeEdits } from './mergeEdits.ts';
-import type { Held } from './waiting.ts';
+import { joinWaiting, type Held } from './waiting.ts';
 
 /** The server names who changed the item; when that is the person themselves, say "You". */
 const inYourWords = (message: string, self: string | undefined): string =>
@@ -35,6 +35,19 @@ export async function postEdit(core: DraftCore, { edit: first, seq: firstSeq, se
   let seen = seenAtStart;
   // An earlier failed edit of the same item is replaced by this newer one, folded together so nothing is lost.
   const key = entityKeyOf(edit);
+  const waits = again ? undefined : held.current.find((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === key);
+  if (waits) {
+    // An edit before it was refused while this one stood in line (or was to be tried again): it joins that one, and is not sent over what the person is told only now.
+    const joined = joinWaiting(held.current, edit, () => seq);
+    pending.current -= 1;
+    local.current = confirmed.current;
+    setDefinition(confirmed.current);
+    if (typeof joined !== 'string') commit(joined);
+    else if (replay) commit([...held.current, { ...waits, seq, edit }]); // it waited before, so it waits on
+    else refuse(joined);
+    refresh();
+    return false;
+  }
   const olderFailed = () => held.current.filter((h) => h.kind === 'failed' && h.seq < firstSeq && entityKeyOf(h.edit) === key);
   if (olderFailed().length > 0) {
     // A failed edit of this item may have been saved after all (its reply was lost): ask before folding.

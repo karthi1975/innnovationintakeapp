@@ -17,6 +17,7 @@ import { clock, idOf, noticeWords, type DraftCore, type DraftEditor, type EditCo
 import { answering, dismissConflict, keepTheirs, reapplyMine, retryFailed, seeTheirs, settled } from './heldEdits.ts';
 import { postEdit } from './postEdit.ts';
 import { isGone, joinWaiting, type Held } from './waiting.ts';
+import { OnWay } from './onWay.ts';
 import { movedBy } from './movedBy.ts';
 import { isLater, putOn, startWords, type Origin } from './draftStart.ts';
 import type { ScreenVersion } from './typing.ts';
@@ -56,6 +57,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   /** The revision of each item as this editor last saved it. Its own saves are never a conflict for it. */
   const ownRev = useRef<Record<string, number>>({});
   const seqCounter = useRef(0);
+  const [onWay] = useState(() => new OnWay());
 
   const commit = useCallback((list: Held[]): void => {
     held.current = [...list].sort((x, y) => x.seq - y.seq);
@@ -191,10 +193,10 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
 
   const core = useCallback(
     (): DraftCore => ({
-      ...{ typeId, self, rev, local, confirmed, revs: entityRevsRef, held, pending, chain, ownRev, retrying, answers, origin },
+      ...{ typeId, self, rev, local, confirmed, revs: entityRevsRef, held, pending, chain, ownRev, retrying, answers, origin, onWay },
       ...{ commit, refresh, take, saved, savedAlready, setDefinition, setStatus, setProblem, setNotice: setNoticeRaw, replaceWords },
     }),
-    [typeId, self, commit, refresh, take, saved, savedAlready, replaceWords],
+    [typeId, self, commit, refresh, take, saved, savedAlready, replaceWords, onWay],
   );
 
   const send = useCallback(
@@ -203,10 +205,10 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       const box = followed.current;
       // A box that sent it says why it was refused; for anything else the page does.
       const refuse = (reason: string): void => (box ? box.refuse(reason) : setProblem(`Not saved. ${reason}`));
+      const key = entityKeyOf(edit);
       const next = applyEdit(local.current, edit);
       if (!next.ok) {
         if (replay) {
-          const key = entityKeyOf(edit);
           const base = opts.seen ?? rev.current;
           const news = opts.again === true && (entityRevsRef.current[key]?.rev ?? 0) > Math.max(base, ownRev.current[key] ?? 0);
           const message = `That change to ${describeEntityKey(key)} no longer applies: ${next.message}`;
@@ -218,8 +220,9 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
         return Promise.resolve(false);
       }
       setProblem(null);
-      if (!replay && held.current.some((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === entityKeyOf(edit))) {
-        // A change to an item whose conflict waits joins it: all wait for the one answer, and nothing is sent over theirs.
+      if (!replay && !onWay.has(key) && held.current.some((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === key)) {
+        // A change to an item whose conflict waits joins it: all wait for the one answer, and nothing is sent over theirs. (Behind another one in line it
+        // joins when its turn comes, so the order stays: `postEdit`.)
         const joined = joinWaiting(held.current, edit, () => ++seqCounter.current);
         if (typeof joined === 'string') {
           refuse(joined);
@@ -241,13 +244,15 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       const from = override.current ?? screen.current;
       // Words begun on the draft before, and sent when the person has been told of this one, are judged from there.
       const { n, rev: told } = origin.current;
-      const seen = opts.seen ?? (from.draft === n ? (from.revs[entityKeyOf(edit)]?.rev ?? from.rev) : told);
-      const run = chain.current.then(() => postEdit(core(), { edit, seq, seen, refuse, replay, again: opts.again === true, madeOn: replay ? n : (screen.current.draft ?? n) }));
+      const seen = opts.seen ?? onWay.lowest(key, from.draft === n ? (from.revs[key]?.rev ?? from.rev) : told);
+      const madeOn = replay ? n : (screen.current.draft ?? n);
+      const work = chain.current.then(() => postEdit(core(), { edit, seq, seen, refuse, replay, again: opts.again === true, madeOn }));
+      const run = onWay.track(key, seen, work);
       chain.current = run;
       box?.sent(run);
       return run;
     },
-    [core, commit, refresh, followed, override],
+    [core, commit, refresh, followed, override, onWay],
   );
 
   const first = heldList.find((h) => h.kind === 'conflict');
@@ -257,6 +262,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, also: groupOf(first).slice(1).map((h) => h.edit), theirsShown: first.theirsShown === true, again: first.again === true, gone: first.gone === true, news: first.news ?? null }
     : null;
 
+  const pressed = { n: shown.draft ?? 0, conflict };
   return {
     definition,
     revision,
@@ -270,9 +276,9 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     problem,
     lastEdited,
     send,
-    retry: () => void answering(core(), retryFailed(core(), send)),
+    retry: () => void answering(core(), retryFailed(core(), send, pressed)),
     seeTheirs: () => seeTheirs(core()),
-    reapplyMine: () => answering(core(), reapplyMine(core(), send)),
+    reapplyMine: () => answering(core(), reapplyMine(core(), send, pressed)),
     itemsHeld: [...new Set(heldList.map((h) => entityKeyOf(h.edit)))],
     conflictsWaiting: new Set(heldList.filter((h) => h.kind === 'conflict').map((h) => entityKeyOf(h.edit))).size,
     dismissConflict: () => dismissConflict(core()),

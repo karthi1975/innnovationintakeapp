@@ -193,3 +193,19 @@ it('words begun on the draft before, and left after the person was told, are jud
   await act(async () => void (await hook.result.current.typing.withSeen(begun, () => hook.result.current.send(update({ label: 'Mine' })))));
   expect(saved()).toBe('Mine');
 });
+
+it('"Reapply mine" pressed when the news is known but not drawn yet: it is told first', async () => {
+  const hook = await open();
+  fake.otherAdminEdit(update({ label: 'Theirs' }));
+  await send(hook, update({ label: 'Mine' }));
+  fake.otherAdminDiscards();
+  await act(async () => {
+    const before = hook.result.current; // what is on screen until this `act` ends
+    await before.reapplyMine();
+    await before.reapplyMine();
+  });
+  expect(saved()).toBe(published('q.size'));
+  expect(hook.result.current.conflict).toMatchObject({ message: DISCARDED });
+  await reapply(hook);
+  expect(saved()).toBe('Mine');
+});

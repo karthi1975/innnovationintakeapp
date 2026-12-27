@@ -5,6 +5,7 @@ import type { Definition } from '@intake/shared/definitions/types';
 import type { SaveStatus } from '../layout/index.ts';
 import type { TypingApi } from './typing.ts';
 import type { Origin } from './draftStart.ts';
+import type { OnWay } from './onWay.ts';
 import type { ConflictNews, Held } from './waiting.ts';
 
 /** Who changed the draft, as far as it can be told. */
@@ -99,6 +100,7 @@ export interface DraftCore {
   /** Retries and reapplies at work: they read the draft first, and send after that. */
   answers: Box<Set<Promise<unknown>>>;
   origin: Box<Origin>;
+  onWay: OnWay;
   commit: (list: Held[]) => void;
   refresh: (savedAt?: string) => void;
   /** False when the draft is older than the one in hand: nothing is taken. A draft that began anew is taken whatever its number, and is told. */
