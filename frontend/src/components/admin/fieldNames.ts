@@ -79,9 +79,10 @@ export function shownChanges(e: DefinitionEdit): Shown[] {
   return [{ name: OTHER }];
 }
 
-/** "Your 2 changes were not saved: Short name (“Cost”), Why we ask, and an example (emptied)." */
-export function waitingSentence(edits: readonly DefinitionEdit[]): string {
+/** "Your 2 changes were not saved: Short name (“Cost”), Why we ask, and an example (emptied)." With `still`, for changes that were told before: "are still waiting". */
+export function waitingSentence(edits: readonly DefinitionEdit[], still = false): string {
   const all = edits.flatMap(shownChanges);
   const list = all.map((c) => (c.words !== undefined ? `${c.name} (“${c.words}”)` : c.emptied ? `${c.name} (emptied)` : c.name)).join(', ');
-  return `${all.length === 1 ? 'Your change was' : `Your ${all.length} changes were`} not saved: ${list}${list.endsWith('?') ? '' : '.'}`;
+  const [one, many] = still ? ['is still waiting', 'are still waiting'] : ['was not saved', 'were not saved'];
+  return `${all.length === 1 ? `Your change ${one}` : `Your ${all.length} changes ${many}`}: ${list}${list.endsWith('?') ? '' : '.'}`;
 }

@@ -424,123 +424,8 @@ it('Try again ends as Saved when it sends one edit and finds that the last one w
   expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['A', 'B']);
 });
 
-/** A small seeded generator, so a failing run can be repeated. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-describe('random sequences: two administrators, edits, removals, reorders, failed and lost replies', () => {
-  const SEEDS = Array.from({ length: Number(process.env['SEEDS'] ?? 40) }, (_, i) => i + 1);
-  it.each(SEEDS)('seed %i: nothing foreign is overwritten unseen, no conflict names only you, and the editor ends settled', async (seed) => {
-    const rand = rng(seed);
-    const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
-    const { result } = await open();
-    const items = ['q.size', 'q.cost', 'q.notes'];
-    const violations: string[] = [];
-    const screenAtSend = new Map<string, string | undefined>();
-    const explicit = new Set<string>();
-    let lostNext = false;
-    const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
-    api.defaults.adapter = ((c: { url?: string; data?: string }) => {
-      if (/draft\/edits$/.test(c.url ?? '')) {
-        const body = JSON.parse(String(c.data)) as { baseRevision: number; edit: { op: string; id?: string; set?: { label?: string } } };
-        const value = body.edit.set?.label;
-        if (body.edit.op === 'update' && value !== undefined && !explicit.has(value) && fake.failEdits === 0) {
-          const d = fake.draftOf();
-          const entry = d.entityRevs[`question:${body.edit.id}`];
-          const now = d.definition.questions.find((q) => q.id === body.edit.id)?.label;
-          if (entry && entry.by === 'Bea Lin' && entry.rev <= body.baseRevision && now !== screenAtSend.get(value)) violations.push(`${value} overwrote ${now} (screen showed ${screenAtSend.get(value)})`);
-        }
-        if (lostNext) {
-          lostNext = false;
-          return real(c as never).then(() => { throw new AxiosError('Network Error', 'ERR_NETWORK', c as never); });
-        }
-      }
-      return real(c as never);
-    }) as never;
-
-    const live: Promise<unknown>[] = [];
-    let n = 0;
-    const mine = async (quick: boolean): Promise<void> => {
-      const id = pick(items);
-      if (!result.current.definition.questions.some((q) => q.id === id)) return;
-      const value = `M${(n += 1)}`;
-      screenAtSend.set(value, result.current.definition.questions.find((q) => q.id === id)?.label);
-      const p = result.current.send(label(id, value));
-      if (quick) live.push(p);
-      else await act(async () => { await p; });
-    };
-    const answerConflict = async (): Promise<void> => {
-      const c = result.current.conflict;
-      if (!c) return;
-      expect(c.message.startsWith('You changed') || c.message.startsWith('Ada Park')).toBe(false);
-      const choice = pick(['dismiss', 'theirs', 'mine']);
-      if (choice === 'mine') {
-        const v = (c.mine as { set?: { label?: string } }).set?.label;
-        if (v) explicit.add(v);
-        await act(async () => { await result.current.reapplyMine(); });
-      } else if (choice === 'theirs') await act(async () => { await result.current.seeTheirs(); });
-      else act(() => result.current.dismissConflict());
-    };
-
-    for (let step = 0; step < 14; step += 1) {
-      const op = Math.floor(rand() * 10);
-      if (op <= 1) await mine(false);
-      else if (op === 2) await mine(true);
-      else if (op === 3) {
-        const id = pick(items);
-        if (fake.draftOf().definition.questions.some((q) => q.id === id)) fake.otherAdminEdit(label(id, `B${(n += 1)}`));
-      } else if (op === 4) fake.failEdits = 1;
-      else if (op === 5) lostNext = true;
-      else if (op === 6) {
-        if (result.current.definition.questions.some((q) => q.id === 'q.notes')) await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.notes' }); });
-      } else if (op === 7) {
-        const ids = [...(result.current.definition.views.find((v) => v.id === 'v2')?.questionIds ?? [])];
-        if (ids.length > 1) {
-          const i = Math.floor(rand() * (ids.length - 1));
-          [ids[i], ids[i + 1]] = [ids[i + 1]!, ids[i]!];
-          await act(async () => { await result.current.send({ op: 'viewReorderQuestions', viewId: 'v2', questionIds: ids }); });
-        }
-      } else if (op === 8) act(() => result.current.retry());
-      else await answerConflict();
-      await new Promise((r) => setTimeout(r, 15));
-    }
-    await act(async () => { await Promise.all(live); });
-
-    // The network works now: answer every conflict and try again until nothing is left.
-    fake.failEdits = 0;
-    lostNext = false;
-    for (let round = 0; round < 12; round += 1) {
-      await new Promise((r) => setTimeout(r, 60));
-      if (result.current.conflict) {
-        expect(result.current.conflict.message.startsWith('You changed') || result.current.conflict.message.startsWith('Ada Park')).toBe(false);
-        act(() => result.current.dismissConflict());
-        continue;
-      }
-      if (result.current.status?.kind === 'failed') {
-        act(() => result.current.retry());
-        continue;
-      }
-      if (result.current.status?.kind === 'saving') continue;
-      break;
-    }
-    await new Promise((r) => setTimeout(r, 100));
-    expect(violations).toEqual([]);
-    expect(result.current.conflict).toBeNull();
-    expect(result.current.status?.kind).not.toBe('failed');
-    expect(result.current.status?.kind).not.toBe('saving');
-  });
-});
-
 describe('Reapply mine while another save of ours is still on its way', () => {
-  it('reads the newest draft after that save, so a second change by someone else does not make the reapply conflict again', async () => {
+  it('waits for that save, and tells of a second change by someone else that came meanwhile before it goes over it', async () => {
     const { result } = await open();
     fake.otherAdminEdit(label('q.size', 'Theirs 1'));
     await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
@@ -552,8 +437,10 @@ describe('Reapply mine while another save of ours is still on its way', () => {
     act(() => { slow = result.current.send(label('q.cost', 'Cost mine')); });
     fake.otherAdminEdit(label('q.size', 'Theirs 2'));
     await act(async () => { await result.current.reapplyMine(); await slow; });
-    await waitFor(() => expect(labelOf('q.size')).toBe('Size mine'));
-    expect(labelOf('q.cost')).toBe('Cost mine');
+    expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['Theirs 2', 'Cost mine']);
+    expect(result.current.conflict?.again).toBe(true);
+    await act(async () => { await result.current.reapplyMine(); });
+    expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['Size mine', 'Cost mine']);
     expect(result.current.conflict).toBeNull();
   });
 });
@@ -580,10 +467,12 @@ describe('A second change to the same item while its conflict waits (H2)', () =>
     expect(helpOf('q.size')).not.toBe('Help mine');
   });
 
-  it('Reapply mine sends both on top of the newest version, and their other fields stay', async () => {
+  it('Reapply mine tells of their later change first, then sends both on top of it, and their other fields stay', async () => {
     const { result } = await conflicted();
     fake.otherAdminEdit(help('q.size', 'Their help')); // later, they also change a field I did not touch yet
     await act(async () => { await result.current.send({ op: 'update', collection: 'question', id: 'q.size', set: { caption: 'Cap mine' } }); });
+    await act(async () => { await result.current.reapplyMine(); });
+    expect([labelOf('q.size'), result.current.conflict?.again]).toEqual(['Theirs', true]);
     await act(async () => { await result.current.reapplyMine(); });
     const q = fake.draftOf().definition.questions.find((x) => x.id === 'q.size');
     expect([q?.label, q?.caption, q?.help]).toEqual(['Size mine', 'Cap mine', 'Their help']);

@@ -24,6 +24,10 @@ export interface EditConflict {
   also: DefinitionEdit[];
   /** "See theirs" was pressed: the editor now shows their version. */
   theirsShown: boolean;
+  /** "Reapply mine" was pressed, and the item had been changed again since the person was told. */
+  again: boolean;
+  /** The item is not in the draft any more. */
+  gone: boolean;
 }
 
 export interface DraftEditor {
@@ -103,7 +107,7 @@ export interface DraftCore {
   /** The boxes of this item show what is saved, but for words typed after `pressed`. */
   replaceWords: (item: string, pressed: number) => void;
 }
-export type SendAgain = (edit: DefinitionEdit, opts: { replay: true; seq: number; seen: number; base?: number }) => Promise<boolean>;
+export type SendAgain = (edit: DefinitionEdit, opts: { replay: true; seq: number; seen: number; again?: boolean }) => Promise<boolean>;
 
 /** The notice says what is true: another person's change is in, unless a box the person is typing in keeps their words. */
 export function noticeWords(raw: string | { who: string; n: number } | null, typing: boolean): string | null {

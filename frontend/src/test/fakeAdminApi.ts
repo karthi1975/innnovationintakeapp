@@ -203,6 +203,8 @@ export class FakeAdminApi {
       ...(this.versions.get(typeId) ?? []),
       { version, publishedBy: by, publishedAt: new Date().toISOString(), notes, definition: { ...structuredClone(d.definition), version } },
     ]);
+    d.revision += 1;
+    d.basedOn = version;
     this.refreshFlags();
     return version;
   }
@@ -451,10 +453,8 @@ export class FakeAdminApi {
       return this.ok(config, await (this.trial ? this.trial(at) : { revision: at, tried: 0, undecided: 0, perDomain: [], changed: [] }));
     }
     if (sub === 'draft/discard') {
-      const latest = this.latest(typeId);
       const fresh = this.openDraft(typeId, this.actor);
       fresh.revision = d.revision + 1;
-      void latest;
       this.refreshFlags();
       return this.ok(config, { typeId, draft: this.view(typeId, fresh) });
     }
@@ -485,12 +485,13 @@ export class FakeAdminApi {
         definition: { ...structuredClone(d.definition), version },
       };
       this.versions.set(typeId, [...(this.versions.get(typeId) ?? []), published]);
-      const fresh = this.openDraft(typeId, this.actor);
-      fresh.revision = d.revision + 1;
+      // As the server does: the draft goes on from the new version and keeps the revisions of its items.
+      d.revision += 1;
+      d.basedOn = version;
       this.refreshFlags();
       const counts = diff?.counts ?? { added: 0, removed: 0, changed: 0 };
       if (lost === 'after') this.fail(config, 'INTERNAL', 'The server had a problem.');
-      return this.ok(config, { typeId, version, publishedAt: published.publishedAt, warnings: lint.warnings, diffCounts: counts, draft: this.view(typeId, fresh) });
+      return this.ok(config, { typeId, version, publishedAt: published.publishedAt, warnings: lint.warnings, diffCounts: counts, draft: this.view(typeId, d) });
     }
     return this.fail(config, 'NOT_FOUND', `fake: no route ${method} ${path}`);
   }

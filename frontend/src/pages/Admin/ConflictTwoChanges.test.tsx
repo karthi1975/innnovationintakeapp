@@ -105,3 +105,30 @@ describe('a change of another kind to the same question while its conflict waits
   });
 });
 
+
+it('changed again after "See theirs": Reapply mine says so, offers theirs again, and saves once it was told', async () => {
+  const user = userEvent.setup();
+  await openEditor(fake());
+  await selectQuestion(user, 'What will it cost?');
+  const theirs = (label: string) => fake().otherAdminEdit({ op: 'update', collection: 'question', id: 'q.cost', set: { label } });
+  theirs('Bo cost');
+  await user.clear(box(/^Question/));
+  await user.type(box(/^Question/), 'Ada cost words');
+  await user.tab();
+  await user.click(await screen.findByRole('button', { name: 'See theirs' }));
+  await screen.findByText(/You are looking at their version/);
+  theirs('Bo cost again');
+  await user.type(box(/^Short name/), 'A short name that is far too long');
+  await user.tab();
+  await user.click(screen.getByRole('button', { name: 'Reapply mine' }));
+  const bar = (await screen.findByText('question "q.cost" was changed again by someone else.')).closest('[role="alert"]') as HTMLElement;
+  expect(bar).toHaveTextContent('Your change is still waiting: Question (“Ada cost words”).');
+  expect(q('q.cost')?.label).toBe('Bo cost again');
+  expect(box(/^Short name/)).toHaveValue('A short name that is far too long');
+  await user.click(await within(bar).findByRole('button', { name: 'See theirs' }));
+  await screen.findByText(/You are looking at their version/);
+  expect(box(/^Question/)).toHaveValue('Bo cost again');
+  await user.click(screen.getByRole('button', { name: 'Reapply mine' }));
+  await screen.findByText(/^Saved /);
+  expect(q('q.cost')?.label).toBe('Ada cost words');
+});

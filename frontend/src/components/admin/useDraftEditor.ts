@@ -17,7 +17,7 @@ import type { SaveStatus } from '../layout/index.ts';
 import { clock, noticeWords, type DraftCore, type DraftEditor, type EditConflict, type Moved } from './draftEditor.ts';
 import { answering, dismissConflict, keepTheirs, reapplyMine, retryFailed, seeTheirs, settled } from './heldEdits.ts';
 import { postEdit } from './postEdit.ts';
-import { joinWaiting, type Held } from './waiting.ts';
+import { isGone, joinWaiting, type Held } from './waiting.ts';
 import { moment, type ScreenVersion, type TypingApi } from './typing.ts';
 
 export function useDraftEditor(typeId: string, initial: DraftView, self: string | undefined): DraftEditor {
@@ -193,12 +193,16 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   );
 
   const send = useCallback(
-    (edit: DefinitionEdit, opts: { replay?: boolean; seq?: number; seen?: number; base?: number } = {}): Promise<boolean> => {
+    (edit: DefinitionEdit, opts: { replay?: boolean; seq?: number; seen?: number; again?: boolean } = {}): Promise<boolean> => {
       const replay = opts.replay === true;
       const next = applyEdit(local.current, edit);
       if (!next.ok) {
         if (replay) {
-          commit([...held.current, { seq: opts.seq ?? ++seqCounter.current, edit, base: opts.seen ?? rev.current, kind: 'conflict', message: `That change to ${describeEntityKey(entityKeyOf(edit))} no longer applies: ${next.message}`, theirsShown: false }]);
+          const key = entityKeyOf(edit);
+          const base = opts.seen ?? rev.current;
+          const news = opts.again === true && (entityRevsRef.current[key]?.rev ?? 0) > Math.max(base, ownRev.current[key] ?? 0);
+          const message = `That change to ${describeEntityKey(key)} no longer applies: ${next.message}`;
+          commit([...held.current, { seq: opts.seq ?? ++seqCounter.current, edit, base, kind: 'conflict', message, currentRevision: rev.current, theirsShown: false, again: news, gone: opts.again === true && isGone(edit, next.code) }]);
           refresh();
         } else {
           setProblem(`Not saved. ${next.message}`);
@@ -228,7 +232,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
       const seq = opts.seq ?? ++seqCounter.current;
       const from = override.current ?? screen.current;
       const seen = opts.seen ?? from.revs[entityKeyOf(edit)]?.rev ?? from.rev;
-      const run = chain.current.then(() => postEdit(core(), edit, seq, seen, opts.base));
+      const run = chain.current.then(() => postEdit(core(), edit, seq, seen, opts.again));
       chain.current = run;
       return run;
     },
@@ -262,7 +266,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   );
 
   const conflict: EditConflict | null = first
-    ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, also: groupOf(first).slice(1).map((h) => h.edit), theirsShown: first.theirsShown === true }
+    ? { entity: entityKeyOf(first.edit), message: first.message ?? '', currentRevision: first.currentRevision, mine: first.edit, also: groupOf(first).slice(1).map((h) => h.edit), theirsShown: first.theirsShown === true, again: first.again === true, gone: first.gone === true }
     : null;
 
   return {

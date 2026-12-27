@@ -75,7 +75,7 @@ const waitsOn =
     h.kind === 'conflict' && entityKeyOf(h.edit) === key;
 
 export async function seeTheirs(core: DraftCore): Promise<boolean> {
-  const { typeId, held, chain, commit, refresh, take, setProblem, replaceWords } = core;
+  const { typeId, rev, held, chain, commit, refresh, take, setProblem, replaceWords } = core;
   const target = held.current.find((h) => h.kind === 'conflict');
   if (!target) return false;
   const key = entityKeyOf(target.edit);
@@ -95,19 +95,23 @@ export async function seeTheirs(core: DraftCore): Promise<boolean> {
   if (res.draft) take(res.draft);
   replaceWords(key, pressed);
   // A new edit of an item folds its failed ones in, and clears its conflict: the two never wait together.
-  commit(held.current.map((h) => (waitsOn(key)(h) ? { ...h, theirsShown: true } : h)));
+  commit(held.current.map((h) => (waitsOn(key)(h) ? { ...h, theirsShown: true, currentRevision: rev.current } : h)));
   refresh();
   return true;
 }
 
+/**
+ * Sends the waiting changes of the first conflict's item, in the order they were made. They go over what the person was told about (the refusal, or
+ * "See theirs"), not over whatever is newest: when someone changed that item again since, the server refuses, and the change waits again with the news.
+ */
 export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<void> {
-  const { typeId, rev, held, pending, chain, commit, take, setProblem } = core;
+  const { typeId, held, pending, chain, local, commit, refresh, take, setProblem, setNotice } = core;
   const target = held.current.find((h) => h.kind === 'conflict');
   if (!target) return;
-  // Our own saves still on their way move the revision. Read the draft after them, or the read is thrown away
-  // (`take` is skipped while saves are pending) and mine goes out against an old revision and conflicts again.
+  const key = entityKeyOf(target.edit);
+  // Our own saves still on their way move the draft. Read it after them, so mine is put on top of the newest one.
   await chain.current.catch(() => false);
-  if (!held.current.includes(target)) return;
+  if (!held.current.some(waitsOn(key))) return;
   let res;
   try {
     res = await adminService.getDraft(typeId);
@@ -116,14 +120,19 @@ export async function reapplyMine(core: DraftCore, send: SendAgain): Promise<voi
     return;
   }
   if (res.draft && pending.current === 0) take(res.draft);
-  // Every change that waits on the item goes out, in the order it was made; the first on top of the newest version.
-  const key = entityKeyOf(target.edit);
-  const group = held.current.filter((h) => h.kind === 'conflict' && entityKeyOf(h.edit) === key);
-  for (const [i, entry] of group.entries()) {
+  const group = held.current.filter(waitsOn(key));
+  // What was told of the item was told for all of them. The saves of the first ones count as this editor's own (`ownRev`).
+  const told = Math.max(...group.map((h) => h.currentRevision ?? h.base));
+  for (const entry of group) {
     if (!held.current.includes(entry)) return;
     commit(held.current.filter((h) => h !== entry));
-    const base = i === 0 ? { base: rev.current } : {};
-    if (!(await send(entry.edit, { replay: true, seq: entry.seq, seen: rev.current, ...base }))) return; // the rest keep waiting
+    const now = entry.edit.op === 'remove' ? applyEdit(local.current, entry.edit) : null;
+    if (now && !now.ok && now.code === 'NOT_FOUND') {
+      setNotice(`${describeEntityKey(key)} was already removed.`);
+      refresh();
+      continue;
+    }
+    if (!(await send(entry.edit, { replay: true, seq: entry.seq, seen: told, again: true }))) return; // the rest keep waiting
   }
 }
 

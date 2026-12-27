@@ -12,7 +12,7 @@ const inYourWords = (message: string, self: string | undefined): string =>
     ? message.replace(`${self} changed`, 'You changed').replace('while you were editing it', 'in another window or an earlier save')
     : message;
 
-export async function postEdit(core: DraftCore, first: DefinitionEdit, firstSeq: number, seenAtStart: number, forcedBase?: number): Promise<boolean> {
+export async function postEdit(core: DraftCore, first: DefinitionEdit, firstSeq: number, seenAtStart: number, again = false): Promise<boolean> {
   const { typeId, self, held, pending, local, confirmed, ownRev, commit, refresh, saved, savedAlready, setDefinition, setProblem } = core;
   let edit = first;
   let seq = firstSeq;
@@ -47,7 +47,7 @@ export async function postEdit(core: DraftCore, first: DefinitionEdit, firstSeq:
   }
   // One rule: an edit is judged against its item as the person saw it, or as this editor last saved it, whichever
   // is newer. A change by anyone else after that is a conflict the server reports.
-  const sentBase = forcedBase ?? Math.max(seen, ownRev.current[key] ?? 0);
+  const sentBase = Math.max(seen, ownRev.current[key] ?? 0);
   const fail = (kind: 'failed' | 'conflict', extra: Partial<Held>): false => {
     pending.current -= 1;
     local.current = confirmed.current;
@@ -64,7 +64,7 @@ export async function postEdit(core: DraftCore, first: DefinitionEdit, firstSeq:
   } catch (error) {
     const f = toApiFailure(error);
     if (f.status === 409 && f.error?.entity !== undefined) {
-      return fail('conflict', { message: inYourWords(f.message, self), currentRevision: f.error.currentVersion, theirsShown: false });
+      return fail('conflict', { message: inYourWords(f.message, self), currentRevision: f.error.currentVersion, theirsShown: false, again });
     }
     if (f.status !== undefined && f.status < 500 && f.status !== 429 && f.status !== 408 && f.status !== 401) {
       fail('failed', {});

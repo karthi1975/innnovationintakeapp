@@ -1,5 +1,5 @@
 /** The changes a person made that the server has not kept, and how a new change joins one that waits on a conflict. */
-import { entityKeyOf, type DefinitionEdit } from '@intake/shared/definitions/edits';
+import { entityKeyOf, type DefinitionEdit, type EditFailureCode } from '@intake/shared/definitions/edits';
 import { mergeEdits } from './mergeEdits.ts';
 
 /**
@@ -14,7 +14,12 @@ export interface Held {
   base: number;
   kind: 'failed' | 'conflict';
   message?: string;
+  /** For a conflict: the draft's revision when the person was last told what the item is now (by the refusal, or by "See theirs"). A newer change of it is news. */
   currentRevision?: number | undefined;
+  /** "Reapply mine" met a change that is newer than what the person was told. */
+  again?: boolean;
+  /** "Reapply mine" found that the item is not there any more. */
+  gone?: boolean;
   theirsShown?: boolean;
   /** "Keep theirs" was pressed while it waited: it goes when theirs has been read. Nothing joins it. */
   givenUp?: boolean;
@@ -42,3 +47,6 @@ export function joinWaiting(list: readonly Held[], edit: DefinitionEdit, nextSeq
   if (both) return list.map((h) => (h === last ? { ...h, edit: both } : h));
   return [...list, { ...last, seq: nextSeq(), edit }];
 }
+
+/** Whether an edit was refused because its item itself is not there. (A page that does not list a question is there.) */
+export const isGone = (edit: DefinitionEdit, code: EditFailureCode): boolean => code === 'NOT_FOUND' && !('viewId' in edit);

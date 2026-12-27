@@ -1,7 +1,7 @@
 /**
  * ConflictBar: someone else changed the same item. It says who (the server's sentence), keeps the person's change
  * safe in words, and offers the two ways on: "See theirs" (read the draft as it is now) and "Reapply mine" (send the
- * change again on top of theirs). Nothing is lost silently.
+ * change again on top of theirs). When it was changed again since, it says so and offers both again. Nothing is lost silently.
  */
 import { describeEntityKey } from '@intake/shared/definitions/edits';
 import { useState } from 'react';
@@ -18,6 +18,13 @@ export interface ConflictBarProps {
   onDismiss: () => Promise<void>;
 }
 
+function titleOf({ entity, message, again, gone }: EditConflict): string {
+  const item = describeEntityKey(entity);
+  if (gone) return `${item} is not in the draft any more.`;
+  if (again && message.startsWith('You changed')) return `${item} was changed again.`;
+  return `${item} was changed ${again ? 'again ' : ''}by someone else.`;
+}
+
 export function ConflictBar({ conflict, waiting = 1, onSeeTheirs, onReapply, onDismiss }: ConflictBarProps) {
   const [busy, setBusy] = useState(false);
   const run = (f: () => Promise<unknown>) => () => {
@@ -26,8 +33,8 @@ export function ConflictBar({ conflict, waiting = 1, onSeeTheirs, onReapply, onD
   };
   return (
     <div role="alert">
-      <AppMessageBar intent="warning" title={`${describeEntityKey(conflict.entity)} was changed by someone else.`}>
-        {conflict.message.replace(/ Your change was not saved\.$/, '')} {waitingSentence([conflict.mine, ...conflict.also])}{' '}
+      <AppMessageBar intent="warning" title={titleOf(conflict)}>
+        {conflict.message.replace(/ Your change was not saved\.$/, '')} {waitingSentence([conflict.mine, ...conflict.also], conflict.again || conflict.gone)}{' '}
         {conflict.theirsShown ? 'You are looking at their version.' : ''}
         {waiting > 1 ? ` ${waiting - 1} more ${waiting === 2 ? 'change is' : 'changes are'} waiting after this one.` : ''}
         <span> </span>
