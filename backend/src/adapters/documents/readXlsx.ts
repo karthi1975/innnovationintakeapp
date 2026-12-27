@@ -29,7 +29,7 @@ function columnLetters(n: number): string {
 
 type Mode = 'hecvat4' | 'generic';
 
-function readWorkbook({ sheets, sources }: Workbook, mode: Mode, limitChars: number): TextCollector | typeof FALLBACK {
+function readWorkbook({ sheets, sources }: Workbook, mode: Mode, limitChars: number, withZeros = true): TextCollector | typeof FALLBACK {
   const collector = new TextCollector(limitChars);
   let sheetsSeen = 0;
   let sawStartHere = false;
@@ -63,7 +63,7 @@ function readWorkbook({ sheets, sources }: Workbook, mode: Mode, limitChars: num
       } else {
         for (let c = 1; c <= XLSX_LIMITS.genericColumns && row.cells.size > 0; c++) {
           const t = text(c).slice(0, XLSX_LIMITS.genericCellChars);
-          if (t === '') continue;
+          if (t === '' || (!withZeros && row.zeros.has(c))) continue;
           const addr = `${name}!${columnLetters(c)}${row.number}`;
           if (!collector.add(`${addr}: ${t}`, `rows up to ${addr}`)) return collector;
         }
@@ -81,14 +81,27 @@ function readWorkbook({ sheets, sources }: Workbook, mode: Mode, limitChars: num
   return collector;
 }
 
+/**
+ * A sheet can hold thousands of formulas that give 0. When the text does not fit with them, they are left out, so that they never take the
+ * place of words that come later; the note says so. A HECVAT answer of 0 always stays.
+ */
+function readGeneral(book: Workbook, limitChars: number, notes: string[]): TextCollector | typeof FALLBACK {
+  const all = readWorkbook(book, 'generic', limitChars);
+  if (all === FALLBACK || !all.full) return all;
+  const without = readWorkbook(book, 'generic', limitChars, false);
+  if (without === FALLBACK || without.text === all.text || without.text.trim() === '') return all;
+  notes.push('Formulas that give 0 were left out, because the text did not fit with them.');
+  return without;
+}
+
 export const readXlsx: DocumentReader = async (input, ctx) => {
   try {
     const book = openWorkbook(input);
-    let notes: string[] = [];
-    let result = readWorkbook(book, ctx.profile, ctx.limitChars);
+    const notes: string[] = [];
+    let result = ctx.profile === 'generic' ? readGeneral(book, ctx.limitChars, notes) : readWorkbook(book, ctx.profile, ctx.limitChars);
     if (result === FALLBACK) {
-      notes = ['This is not a HECVAT 4.x workbook, so it was read as a general spreadsheet.'];
-      result = readWorkbook(book, 'generic', ctx.limitChars);
+      notes.push('This is not a HECVAT 4.x workbook, so it was read as a general spreadsheet.');
+      result = readGeneral(book, ctx.limitChars, notes);
     }
     if (result === FALLBACK) throw new OutcomeError('corrupt');
     if (result.text.trim() === '') throw new OutcomeError('noText');

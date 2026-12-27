@@ -41,6 +41,11 @@ export class TextCollector {
     this.capNote = this.capNote || note;
   }
 
+  /** True when the characters ran out. */
+  get full(): boolean {
+    return this.charCut;
+  }
+
   get text(): string {
     return this.parts.join('\n');
   }

@@ -41,6 +41,10 @@ describe('a spreadsheet of 40 MB made to waste time or memory', () => {
       () => `<!DOCTYPE w [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;">${fill('<!ENTITY c "&b;&b;">')}]>${sheet(cell('&c;'))}`,
       /^(corrupt|containerRefused)$/,
     ],
+    ['formulas that give 0', SHEET, () => sheet(fill('<row r="1"><c r="A1"><f>X</f><v>0</v></c></row>')), /^ok S!A1: 0\n/],
+    ['CDATA in pieces', SHEET, () => sheet(cell(fill('<![CDATA[a]]>'))), /^(ok S!A1: a{1000}|tooLarge)$/],
+    ['one CDATA of entities', SHEET, () => sheet(cell(`<![CDATA[${fill('&lt;')}]]>`)), /^ok S!A1: (&lt;){250}$/],
+    ['pieces of rich text in a cell', SHEET, () => sheet(`<row r="1"><c r="A1" t="inlineStr"><is>${fill('<r><t>a</t></r>')}</is></c></row>`), /^(ok S!A1: a{1000}|tooLarge)$/],
     ['shared texts', 'xl/sharedStrings.xml', () => `<sst>${noise}${fill('<si><t>abc</t></si>')}</sst>`, /^(ok S!A1: hi|tooLarge)$/],
     ['sheets in the workbook', 'xl/workbook.xml', () => `<workbook>${noise}<sheets>${fill('<sheet name="S" r:id="rId1"/>')}</sheets></workbook>`, /^(ok S!A1: hi|tooLarge)$/],
   ])('%s', async (_, part, xml, expected) => {

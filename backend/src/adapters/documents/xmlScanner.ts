@@ -53,6 +53,8 @@ export class XmlScanner {
   name = '';
   /** The text just read. */
   text = '';
+  /** True when that text stood in CDATA: it is exactly what it says, so nothing in it is an entity. */
+  literal = false;
   private readonly bytes: Buffer;
   private readonly first: number;
   private at: number;
@@ -73,7 +75,7 @@ export class XmlScanner {
     return raw === undefined ? undefined : decoded(raw.replace(/\r\n|[\t\r\n]/g, ' '));
   }
 
-  /** The next tag or piece of text. Comments, instructions, a DOCTYPE and CDATA are passed over. */
+  /** The next tag or piece of text. CDATA is text; comments, instructions and a DOCTYPE are passed over. */
   next(): XmlToken {
     if (this.selfClosed) {
       this.selfClosed = false;
@@ -90,6 +92,7 @@ export class XmlScanner {
         if (this.open.length > 0) {
           if (raw.includes(']]>')) throw corrupt();
           this.text = decoded(raw);
+          this.literal = false;
           return 'text';
         }
         if (/[^ \t\r\n]/.test(raw)) throw corrupt(); // words outside the root
@@ -97,7 +100,7 @@ export class XmlScanner {
       }
       const kind = bytes[start + 1];
       if (kind === BANG || kind === QUESTION) {
-        this.pass(start, kind);
+        if (this.pass(start, kind)) return 'text';
         continue;
       }
       const end = this.tagEnd(start + 1);
@@ -164,31 +167,35 @@ export class XmlScanner {
     }
   }
 
-  /** Moves past a comment, an instruction, CDATA or a DOCTYPE. */
-  private pass(start: number, kind: number): void {
+  /** Moves past a comment, an instruction, CDATA or a DOCTYPE; true when that was text (CDATA with something in it). */
+  private pass(start: number, kind: number): boolean {
     const { bytes } = this;
     const starts = (word: string): boolean => bytes.toString('latin1', start, start + word.length) === word;
     if (kind === QUESTION) {
       const head = bytes.toString('latin1', start, start + 300);
       const end = this.passTo('?>', start + 2);
-      if (!end) return;
+      if (!end) return false;
       // The declaration stands only at the start; any other instruction has a name.
       const isDeclaration = /^<\?xml[^\w:.-]/i.test(head);
       if (isDeclaration ? start !== this.first || !DECLARATION.test(head) : !/^<\?[:A-Za-z_\x80-\xff]/.test(head)) throw corrupt();
-      return;
+      return false;
     }
     if (starts('<!--')) {
       if (this.passTo('--', start + 4) && this.at < bytes.length && bytes[this.at++] !== GT) throw corrupt();
-      return;
+      return false;
     }
     if (starts('<![CDATA[')) {
       if (this.open.length === 0) throw corrupt();
-      this.passTo(']]>', start + 9);
-      return;
+      if (!this.passTo(']]>', start + 9) || this.at === start + 12) return false; // it never ends, or it is empty
+      this.text = bytes.toString('utf8', start + 9, this.at - 3);
+      if (NOT_ALLOWED.test(this.text)) throw corrupt();
+      this.literal = true;
+      return true;
     }
     if (!starts('<!DOCTYPE') || this.rootSeen) {
-      if (bytes.length - start < 9) return void (this.at = bytes.length);
-      throw corrupt();
+      if (bytes.length - start >= 9) throw corrupt();
+      this.at = bytes.length;
+      return false;
     }
     let quote = 0;
     let inside = false;
@@ -199,9 +206,13 @@ export class XmlScanner {
       } else if (b === DOUBLE || b === SINGLE) quote = b;
       else if (b === OPEN_BRACKET) inside = true;
       else if (b === CLOSE_BRACKET) inside = false;
-      else if (b === GT && !inside) return void (this.at = i + 1);
+      else if (b === GT && !inside) {
+        this.at = i + 1;
+        return false;
+      }
     }
     this.at = bytes.length;
+    return false;
   }
 
   /** Moves past the next `end`; false when there is none, and then the part is at its end. */

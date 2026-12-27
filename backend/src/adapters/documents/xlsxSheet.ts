@@ -8,6 +8,8 @@ export interface SheetRow {
   readonly number: number;
   /** The text of each cell by column (A is 1); cells without a value are left out. */
   readonly cells: ReadonlyMap<number, string>;
+  /** The columns whose formula gives 0. */
+  readonly zeros: ReadonlySet<number>;
 }
 
 /** What the cells of a sheet refer to. */
@@ -38,23 +40,31 @@ interface Cell {
   readonly kind: FormatKind | undefined;
   formula?: string;
   value?: string;
+  /** The pieces of rich text read so far. */
+  runs?: string;
 }
 
 function textOf(cell: Cell, { strings, from1904 }: CellSources): string {
-  const { type, value } = cell;
+  const { type } = cell;
+  const value = cell.runs ?? cell.value;
   if (value === undefined) return '';
   const isFormula = cell.formula !== undefined;
-  if (type === 'str' || (type === 'inlineStr' && !isFormula)) return decodedAgain(value).trim();
+  if (type === 'str' || (type === 'inlineStr' && !isFormula)) return value.trim();
+  // A formula without a stored result gives nothing. Some programs write the words, not 1 and 0.
+  if (type === 'b' && isFormula) return value.trim() === '' ? '' : String(value.trim() !== 'false' && parseInt(value, 10) !== 0);
   if (!isFormula) {
     if (type === 's') return strings[parseInt(value, 10)] ?? '';
     if (type === 'e') return '';
     if (type === 'b') return String(parseInt(value, 10) !== 0);
   }
   const number = parseFloat(value);
-  // As before: a formula whose stored result is 0, or no number (an error), adds nothing.
-  if (cell.formula !== undefined && cell.formula !== '' && !number) return '';
+  // A formula whose stored result is no number (an error) adds nothing.
+  if (cell.formula !== undefined && cell.formula !== '' && Number.isNaN(number)) return '';
   return cell.kind === undefined ? String(number) : dateText(number, cell.kind, from1904);
 }
+
+/** Not for a formula shared with other cells, whose 0 was always read. */
+const isZeroOfFormula = ({ formula, type, value }: Cell): boolean => formula !== undefined && formula !== '' && type !== 'str' && type !== 'b' && parseFloat(value ?? '') === 0;
 
 export function* rowsOf(part: Buffer, sources: CellSources): Generator<SheetRow> {
   const xml = new XmlScanner(part);
@@ -67,12 +77,15 @@ export function* rowsOf(part: Buffer, sources: CellSources): Generator<SheetRow>
   let inData = false;
   let number = 0;
   let row: Map<number, string> | undefined;
+  let zeros = new Set<number>();
   let rowKind: FormatKind | undefined;
   let cell: Cell | undefined;
   let into: 'formula' | 'value' | undefined;
   for (let token = xml.next(); token !== 'end'; token = xml.next()) {
     if (token === 'text') {
-      if (cell !== undefined && into !== undefined) cell[into] += xml.text;
+      if (cell === undefined || into === undefined) continue;
+      const again = into === 'value' && !xml.literal && (cell.type === 'str' || cell.type === 'inlineStr');
+      cell[into] += again ? decodedAgain(xml.text) : xml.text;
       continue;
     }
     const { name } = xml;
@@ -82,21 +95,30 @@ export function* rowsOf(part: Buffer, sources: CellSources): Generator<SheetRow>
         const given = parseInt(xml.attribute('r') ?? '', 10);
         number = given >= 0 ? given : number + 1;
         row = new Map();
+        if (zeros.size > 0) zeros = new Set();
         rowKind = kindOf(xml.attribute('s'));
       } else if (name === 'c' && row !== undefined) {
         const style = xml.attribute('s');
         cell = { column: columnOf(xml.attribute('r')), type: xml.attribute('t'), kind: parseInt(style ?? '', 10) === 0 ? rowKind : kindOf(style, rowKind) };
         into = undefined;
       } else if (cell !== undefined && (name === 'f' || name === 'v' || name === 'is' || name === 't')) {
-        // Each starts anew, so of rich text held in the cell itself the last run counts, as before.
+        // Each starts anew: what counts is the last text, or the pieces kept at the end of each run (`r`), as in the shared table.
         into = name === 'f' ? 'formula' : 'value';
         cell[into] = '';
+        if (name === 'is' || name === 'v') delete cell.runs;
       }
+    } else if (name === 'r' && cell !== undefined && into === 'value') {
+      cell.runs = (cell.runs ?? '') + (cell.value ?? '');
+      cell.value = '';
     } else if (name === 'c' && row !== undefined && cell !== undefined) {
-      if (cell.formula !== undefined || cell.value !== undefined) row.set(cell.column, textOf(cell, sources));
+      if (cell.formula !== undefined || cell.value !== undefined) {
+        row.set(cell.column, textOf(cell, sources));
+        if (isZeroOfFormula(cell)) zeros.add(cell.column);
+        else zeros.delete(cell.column);
+      }
       cell = undefined;
     } else if (name === 'row' && row !== undefined) {
-      yield { number, cells: row };
+      yield { number, cells: row, zeros };
       row = undefined;
     } else if (name === 'sheetData') inData = false;
   }
