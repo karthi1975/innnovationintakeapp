@@ -23,6 +23,7 @@ import { transition } from '../../theme/motion.ts';
 import { border as edge, surface, text as ink } from '../../theme/semantic.ts';
 import { AppLink } from '../common/AppLink.tsx';
 import { AppTravelTitle } from '../motion/travel.tsx';
+import { useTitleFocus } from './useTitleFocus.ts';
 
 export interface AppPageTitleProps {
   /** The heading: at most 5 words for a page, a request's own title for a request. */
@@ -41,7 +42,7 @@ export interface AppPageTitleProps {
    * Only the words travel; the number stays where it is. Needs `<MotionStyles />` high in the app.
    */
   travelId?: string | undefined;
-  /** Move focus to the heading when the page opens (a page reached by a press), without scrolling. It is never a tab stop. */
+  /** Move focus to the heading when the page opens (a page reached by a press), without scrolling. It is never a tab stop. See `useTitleFocus`. */
   focus?: boolean | undefined;
   /** Wraps the title text for the travelling title. It must return its argument inside whatever it adds. */
   wrapTitle?: ((title: ReactNode) => ReactNode) | undefined;
@@ -114,6 +115,7 @@ const slotOf = (): Element | null => document.querySelector('[data-stay-slot]');
 export function AppPageTitle({ title, number, line, badge, back, travelId, focus = false, wrapTitle, stay = true, numberUnseen = false, badgeUp = false }: AppPageTitleProps) {
   const styles = useStyles();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const backRef = useTitleFocus({ page: travelId && back ? `${travelId} ${back.to}` : undefined, focus, heading: headingRef });
   const stayRef = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(false);
   const [top, setTop] = useState(0);
@@ -173,10 +175,6 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
     };
   }, [stay, top, shown, lineHeight]);
 
-  useEffect(() => {
-    if (focus) headingRef.current?.focus({ preventScroll: true });
-  }, [focus]);
-
   const words = <span>{title}</span>;
   const traveling = travelId ? (
     <AppTravelTitle id={travelId} heading>
@@ -203,7 +201,7 @@ export function AppPageTitle({ title, number, line, badge, back, travelId, focus
   ) : null;
   return (
     <div className={mergeClasses(styles.root, badgeUp && styles.rootUp)}>
-      {back ? <AppLink to={back.to} onClick={back.onClick} className={badgeUp ? styles.upBack : undefined}>{`\u2039 ${back.label}`}</AppLink> : null}
+      {back ? <AppLink ref={backRef} to={back.to} onClick={back.onClick} className={badgeUp ? styles.upBack : undefined}>{`\u2039 ${back.label}`}</AppLink> : null}
       <div className={mergeClasses(styles.row, badgeUp && styles.upRow)}>
         <h1 ref={headingRef} className={mergeClasses(styles.title, focus && styles.focusable)} {...(focus ? { tabIndex: -1 } : {})}>
           {number ? <span className={numberUnseen ? styles.unseen : styles.number}>{number}</span> : null}

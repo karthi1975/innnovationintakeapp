@@ -70,3 +70,4 @@ Safari and other browsers, a real phone, a screen reader, the real AI, spreadshe
 - `AppReasonStep.tsx`: `goRef` is never attached to anything.
 - "analyst" is still written in `RoutingEditor.tsx` and in the person picker.
 - The PDF of a request in review says "Not started" where the page says "Working on it".
+- While a request is still loading, someone who tabs to another link (the top menu) loses focus to the heading when the request arrives. Read from the code, not tested. The same fault on the way-back link is fixed.
