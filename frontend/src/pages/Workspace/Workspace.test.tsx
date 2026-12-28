@@ -55,9 +55,10 @@ describe('Workspace: header, privacy and what the submitter said', () => {
     expect(document.body.textContent).not.toContain('March 1, 2025');
   });
 
-  it('with no sent day from the server it falls back to the day the request was created', async () => {
+  it('with no sent day from the server it says no day, not the day the draft was started', async () => {
     await open({ createdAt: '2025-03-01T18:00:00.000Z' });
-    expect(screen.getByText(/INN-2026-0001 · Sam Ortiz, March 1, 2025/)).toBeInTheDocument();
+    expect(screen.getByText(/INN-2026-0001 · Sam Ortiz ·/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('March 1');
   });
 
   it('F9: while the requester has the request, the line says whom it waits for, true for the coordinator (not "Waiting for you")', async () => {

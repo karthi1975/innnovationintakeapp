@@ -129,6 +129,33 @@ describe('"assign" and Enter take the request that is open, or nothing when it i
     expect(fake.records.get('r1')?.assignee).toBeUndefined();
   });
 
+  it.each(['assign', 'assign to me', 'Assign t'])('when the open request is already theirs, "%s" chooses nothing: Enter does not take the only other one', async (typed) => {
+    fake.records.get('r2')!.assignee = { oid: BEA.oid, name: BEA.name };
+    const { user, box } = await open('/submissions/r2/workspace');
+    await user.type(box, typed);
+    await screen.findByRole('option', { name: /^Assign to me: Beta/ });
+    expect(box).not.toHaveAttribute('aria-activedescendant');
+    await user.keyboard('{Enter}');
+    expect(writes()).toHaveLength(0);
+    // The title says which one is meant.
+    await user.clear(box);
+    await user.type(box, 'assign beta');
+    await user.keyboard('{Enter}');
+    await screen.findAllByText('Assigned to you.');
+    expect(fake.records.get('r1')?.assignee?.oid).toBe(BEA.oid);
+  });
+
+  it("the same on a review's page, and while the open request is in no list yet", () => {
+    const review = (id: string, domain: string, assignedToMe: boolean) => ({ id, domain, typeId: 'innovation', reference: 'INN-2026-0001', title: 'Same', submitterName: 'Sam', reviewStatus: 'awaiting', assignedToMe, version: 1 });
+    const rows = (reviews: unknown[]) => showCommands(buildCommands({ work: [], reviews: reviews as never, pages: [], here: 'r1', hereDomain: 'legal' }), 'assign').flatMap((s) => s.items);
+    const mine = rows([review('r1', 'legal', true), review('r1', 'security', false)]);
+    expect(mine.map((c) => c.id)).toEqual(['assignReview:r1:security']);
+    expect(startOf(mine, 'assign', true, true)).toBeUndefined();
+    const unknown = rows([review('r9', 'legal', false)]);
+    expect(startOf(unknown, 'assign', true, true)).toBeUndefined();
+    expect(startOf(unknown, 'assign', true, false)?.id).toBe('assignReview:r9:legal');
+  });
+
   it('there its title opens it first, and "Assign to me" stands after it in the same group', async () => {
     const { user, box } = await open('/submissions/r2/workspace');
     await user.type(box, 'gamma');

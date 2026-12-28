@@ -74,7 +74,7 @@ function domainSection(input: DomainProgressInput, undecided: readonly { label: 
   for (const r of notInvolved) lines.push(field(`${r.label}: Not involved`, r.reason));
   for (const u of undecided) lines.push(field(`${u.label}: Not decided yet`, ''));
   if (lines.length === 0 && input.work === 'ended') return { heading: 'IT domains on this request', lines: [text('No IT domain was asked.')] };
-  return { heading: domainProgressHeading(total, signed, domainsAtWork(input.work, input.reviews)), lines: lines.length > 0 ? lines : [text(DOMAIN_PROGRESS_EMPTY)] };
+  return { heading: domainProgressHeading(total, signed, domainsAtWork(input.work)), lines: lines.length > 0 ? lines : [text(DOMAIN_PROGRESS_EMPTY)] };
 }
 
 function doorLines(items: readonly SubmitterDoorItem[], questions: readonly Question[]): ExportLine[] {

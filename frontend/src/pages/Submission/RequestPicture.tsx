@@ -29,7 +29,7 @@ export function RequestPicture({ view, rows, total, signed, deciders, sentOn }: 
   return (
     <section aria-labelledby="domain-progress-heading" className={styles.region}>
       <Text as="h2" id="domain-progress-heading" className={styles.heading}>
-        {domainProgressHeading(total, signed, domainsAtWork(view.domainWork, view.domainReviews))}
+        {domainProgressHeading(total, signed, domainsAtWork(view.domainWork))}
       </Text>
       <AppRequestLanes rows={rows} stageId={view.stage.id} sentOn={sentOn} renderName={(row) => <AppDomainName facts={factsOf(row, view, deciders, new Date())} />} />
     </section>

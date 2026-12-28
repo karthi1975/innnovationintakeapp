@@ -22,11 +22,8 @@ export interface DomainProgressInput {
   work?: DomainWork | undefined;
 }
 
-/**
- * Whether the heading may say the IT domains are working on it: not on an ended request, and not where they were asked and cannot work now.
- * Before any was asked (a first question to the requester) nothing was stopped, so it says what it always said.
- */
-export const domainsAtWork = (work: DomainWork | undefined, reviews: readonly unknown[]): boolean => work !== 'ended' && !(work === 'paused' && reviews.length > 0);
+/** Whether the heading may say the IT domains are working on it: not where they cannot work now, asked or not yet, and not on an ended request. */
+export const domainsAtWork = (work: DomainWork | undefined): boolean => work !== 'ended' && work !== 'paused';
 
 export interface DomainProgressRow {
   key: string;
@@ -102,9 +99,9 @@ export function domainProgress({ routing, reviews, items = [], work }: DomainPro
     }
     const stopped = { variant: 'neutral' as const, signed: false, state: 'waiting' as const, comment: review?.comment, withdrawn: review?.withdrawalReason };
     if (work === 'ended') return { ...base, ...stopped, status: 'Not finished' };
+    if (review !== undefined && work === 'paused') return { ...base, ...stopped, status: 'Paused' };
     if (review?.status === 'needsReReview')
       return { ...base, status: 'Needs another look', variant: 'warning', signed: false, state: 'again', comment: review.comment, withdrawn: review.withdrawalReason };
-    if (review !== undefined && work === 'paused') return { ...base, ...stopped, status: 'Paused' };
     return {
       ...base,
       status: started ? 'Working on it' : 'Not started',
@@ -138,7 +135,7 @@ export function domainProgress({ routing, reviews, items = [], work }: DomainPro
  * (`domainsAtWork`) says "on this request" instead, because nobody is working on it then.
  */
 export const domainProgressHeading = (total: number, signed: number, atWork = true): string =>
-  total > 0 ? `IT domains ${atWork ? 'working on this' : 'on this request'}: ${signed} of ${total} signed off` : 'IT domains working on this';
+  `IT domains ${atWork ? 'working on this' : 'on this request'}${total > 0 ? `: ${signed} of ${total} signed off` : ''}`;
 
 /** What the list says while no domain is routed yet. */
 export const DOMAIN_PROGRESS_EMPTY = 'Not decided yet. Each IT domain and the reason will be listed here.';

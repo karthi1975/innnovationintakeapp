@@ -218,6 +218,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
           <CommandPanel
             data={data}
             commands={commands}
+            onRequest={hereOf(pathname) !== undefined}
             outcome={outcome}
             working={looking !== null ? `Looking for ${looking}…` : busy ? 'Assigning…' : null}
             onChoose={(c) => void choose(c)}

@@ -23,7 +23,7 @@ describe('domainProgress by what the domains can do', () => {
   it('open: as before', () => expect(words('open')).toEqual(['Asked 5 days ago', 'Signed off', 'Needs another look']));
   it('not known (an older server): as before', () => expect(words(undefined)).toEqual(words('open')));
   it('paused: also for work that was begun', () => {
-    expect(words('paused')).toEqual(['Paused', 'Signed off', 'Needs another look']);
+    expect(words('paused')).toEqual(['Paused', 'Signed off', 'Paused']);
     expect(words('paused', started)[0]).toBe('Paused');
   });
   it('ended: not finished, whatever it was', () => {
@@ -31,14 +31,16 @@ describe('domainProgress by what the domains can do', () => {
     expect(words('ended', started)[0]).toBe('Not finished');
     expect(domainProgress({ routing, reviews: [], work: 'ended' }).rows.map((r) => r.status)).toEqual(['Not finished', 'Not finished', 'Not finished']);
   });
-  it('a first question, before any domain was asked, stays as it was', () => {
+  it('before any domain was asked: not started, and the heading does not say they are working on it', () => {
     expect(domainProgress({ routing, reviews: [], work: 'paused' }).rows.map((r) => r.status)).toEqual(['Not started', 'Not started', 'Not started']);
-    expect(domainsAtWork('paused', [])).toBe(true);
+    expect(domainProgressHeading(3, 0, domainsAtWork('paused'))).toBe('IT domains on this request: 0 of 3 signed off');
+    expect(domainProgressHeading(0, 0, domainsAtWork('paused'))).toBe('IT domains on this request');
+    expect(domainProgressHeading(0, 0, domainsAtWork('open'))).toBe('IT domains working on this');
   });
-  it('the heading: "on this request" once they were asked and cannot work', () => {
-    expect(domainProgressHeading(3, 1, domainsAtWork('paused', reviews))).toBe('IT domains on this request: 1 of 3 signed off');
-    expect(domainProgressHeading(3, 1, domainsAtWork('open', reviews))).toBe('IT domains working on this: 1 of 3 signed off');
-    expect(domainsAtWork('ended', [])).toBe(false);
+  it('the heading: "on this request" wherever they cannot work', () => {
+    expect(domainProgressHeading(3, 1, domainsAtWork('paused'))).toBe('IT domains on this request: 1 of 3 signed off');
+    expect(domainProgressHeading(3, 1, domainsAtWork('open'))).toBe('IT domains working on this: 1 of 3 signed off');
+    expect(domainsAtWork('ended')).toBe(false);
   });
   it('the holder is the intake team while the domains are paused', () => {
     expect(holderOf({ domainReviews: reviews, domainWork: 'paused' }, false)).toBe('The intake team');

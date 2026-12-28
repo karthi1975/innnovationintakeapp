@@ -131,6 +131,12 @@ describe('the one line under the title', () => {
     expect(screen.queryByRole('heading', { name: /IT domains working on this/ })).toBeNull();
   });
 
+  it('with the coordinator, routed but not asked yet: the heading does not say the IT domains are working on it', async () => {
+    fake.add({ id: 'b5', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1, routing });
+    renderApp('/submissions/b5');
+    expect(await screen.findByRole('heading', { name: /^IT domains on this request: 0 of/ })).toBeInTheDocument();
+  });
+
   it('not taken forward with IT domains that had not signed off: not finished', async () => {
     fake.add({
       id: 'b4',

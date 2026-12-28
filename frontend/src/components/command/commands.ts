@@ -158,17 +158,22 @@ export function showCommands(all: readonly Command[], typed: string, lookup = tr
   }).filter((s) => s.items.length > 0);
 }
 
+/** The words of the row "Assign to me: …" itself: typed alone, they name no request. */
+const ASSIGN_WORDS = ['assign', 'to', 'me:'];
+
 /**
  * The entry that Enter means before the person moves: the first one that is not "Assign to me" (the one write). That one only when the word
  * "assign" is typed and it is clear which request is meant: the open one, or the only one that matches when every list was read whole (`complete`).
- * Otherwise nothing is chosen, and the person moves to the one they mean.
+ * Otherwise nothing is chosen, and the person moves to the one they mean. `onRequest`: a request is open (the address says so, also while it is
+ * in no list yet). The word alone then means that one, never another: with no "Assign to me" of its own nothing is chosen until a title is typed.
  */
-export function startOf(flat: readonly Command[], typed: string, complete: boolean): Command | undefined {
+export function startOf(flat: readonly Command[], typed: string, complete: boolean, onRequest = false): Command | undefined {
   const opens = flat.find((c) => c.does.kind !== 'assign');
   if (!typed.toLowerCase().includes('assign') || (opens && opens === flat[0])) return opens;
   const takes = flat.filter((c) => c.does.kind === 'assign');
   const here = takes.filter((c) => c.group === 'On this request');
   if (here.length === 1) return here[0];
+  if (onRequest && wordsOf(typed).every((w) => ASSIGN_WORDS.some((a) => a.startsWith(w)))) return opens;
   return opens ?? (complete && takes.length === 1 ? takes[0] : undefined);
 }
 

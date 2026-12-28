@@ -107,6 +107,8 @@ const useStyles = makeStyles({
 export interface CommandPanelProps {
   data: CommandData;
   commands: readonly Command[];
+  /** The page behind the bar is a request's own. */
+  onRequest?: boolean | undefined;
   /** What happened to the one write, or to a lookup that found nothing. */
   outcome: AssignOutcome | null;
   /** What is going on, said while it does ('Looking for …', 'Assigning…'); null when nothing. */
@@ -117,7 +119,7 @@ export interface CommandPanelProps {
   onClose: () => void;
 }
 
-export function CommandPanel({ data, commands, outcome, working, onChoose, onTyped, onClose }: CommandPanelProps) {
+export function CommandPanel({ data, commands, onRequest, outcome, working, onChoose, onTyped, onClose }: CommandPanelProps) {
   const styles = useStyles();
   const uid = useId();
   const [typed, setTyped] = useState('');
@@ -132,7 +134,7 @@ export function CommandPanel({ data, commands, outcome, working, onChoose, onTyp
   const visible = useVisibleHeight(small);
   const shown: Shown[] = useMemo(() => showCommands(commands, typed, data.state !== 'loading'), [commands, typed, data.state]);
   const flat = shown.flatMap((s) => s.items);
-  const start = startOf(flat, typed, data.state === 'ready' && !data.cut);
+  const start = startOf(flat, typed, data.state === 'ready' && !data.cut, onRequest);
   const current = active === null ? undefined : active === 'first' ? start : flat.find((c) => c.id === active);
   const optionId = (c: Command): string => `${uid}-${c.id.replace(/\s/g, '_')}`;
   // Pinned or dropped as the list arrives (state adjusted while drawing, never after).

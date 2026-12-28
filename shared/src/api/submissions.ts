@@ -107,7 +107,7 @@ export interface SubmitterSubmissionResponse extends SubmissionResponseBase {
 export interface StaffSubmissionResponse extends SubmissionResponseBase {
   audience: 'staff';
   submission: WorkflowSubmission;
-  /** When the requester sent it (the `submit` step). Absent for a draft: `submission.createdAt` is when that was started. */
+  /** When the requester sent it (the `submit` step). Absent for a draft, and when it could not be read: then no day is said (`submission.createdAt` is when the draft was started). */
   sentAt?: IsoTimestamp;
   /**
    * The provenance line for each answer that came from an AI suggestion, in the third person: "Suggested by AI,

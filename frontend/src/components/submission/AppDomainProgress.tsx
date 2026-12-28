@@ -26,7 +26,7 @@ const useStyles = makeStyles({
 export function AppDomainProgress(props: AppDomainProgressProps) {
   const styles = useStyles();
   const { rows, total, signed, notInvolved } = domainProgress(props);
-  const heading = domainProgressHeading(total, signed, domainsAtWork(props.work, props.reviews));
+  const heading = domainProgressHeading(total, signed, domainsAtWork(props.work));
   return (
     <section aria-labelledby="domain-progress-heading" className={styles.region}>
       <Text as="h2" id="domain-progress-heading" className={styles.heading}>

@@ -576,6 +576,12 @@ describe('a decided or closed request does not say that somebody still has it, o
     expect(t).toContain('Security: Paused');
   });
 
+  it('no copy says the domains are working on it before any was asked', () => {
+    const t = textFor(view({ stage: { id: 'triage', label: 'With the intake coordinator' }, domainWork: 'paused', domainReviews: [] }));
+    expect(t).toContain('IT domains on this request: 0 of 1 signed off');
+    expect(t).toContain('Security: Not started');
+  });
+
   it('a question after that: still paused; an ended request: not finished', () => {
     const domainReviews = [{ domain: 'security', label: 'Security', status: 'awaiting' as const, openedAt: '2026-01-04T00:00:00.000Z' }];
     const asked = textFor(view({ stage: { id: 'moreInfo', label: 'Waiting for you' }, domainWork: 'paused', domainReviews }));
@@ -615,6 +621,11 @@ describe('a decided or closed request does not say that somebody still has it, o
       const t = file('decided', []);
       expect(t).not.toMatch(/Not assigned|Assigned to|\byet\b|Scores|Summary for the committee|working on this/);
       expect(file('decided', [], 'Bea Lin')).toContain('Was assigned to');
+    });
+    it('with the coordinator, before any domain was asked: not "working on this"', () => {
+      const routing = { rows: [{ domain: 'security', label: 'Security', routed: true, reason: 'r' }] } as never;
+      const ex = staffRequestExport({ record: record('triage'), definition: def([]), typeLabel: 'IT request', stageLabel: 'x', routing, snapshots: [] });
+      expect(ex.sections.map((s) => s.heading)).toContain('IT domains on this request: 0 of 1 signed off');
     });
     it('an unsigned domain by the stage: paused, at work or not finished', () => {
       const said = (stage: string): string =>

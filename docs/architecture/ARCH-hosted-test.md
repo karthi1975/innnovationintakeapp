@@ -173,7 +173,7 @@ Files: `backend/src/local/hosted/gate/**` (`gate.ts`, `accounts.ts`), `backend/s
   - It shows the heading "Sign in to the test site", the line "Ask the person who invited you for your user name and password.", labelled fields "User name" and "Password", and a button "Sign in". Enter submits.
   - A problem shows in a block with `role="alert"` that takes focus: "The user name or password is not right.", "Too many tries. Wait N minutes, then try again.", "Enter your user name and password.", or "Could not reach the test site. Check your connection and try again." Nothing says which of the two was wrong.
   - After a session ends while the person was working, it adds: "You were signed out after one hour. Sign in again to continue." It says this only once the hour is over; when the session ended earlier (signed out in another tab): "You are signed out. Sign in again to continue."
-  - Nothing is written to browser storage. The server cookie is the session.
+  - The server cookie is the session. Browser storage holds only small notes, never a user name, a password, a secret or typed words: the time the session ends (`localStorage`, `intake.hosted.endsAt`, a timestamp only, shared by the tabs so the page can say "after one hour" only when that is why; removed at sign-out), a mark that this tab was signed in (`sessionStorage`, `intake.hosted.signedIn`), and the id of the chosen sample person (`sessionStorage`).
 - **Sign-in contract** (JSON, `cache-control: no-store`).
   - `POST /access/sign-in`, `content-type: application/json`, body at most 2 KB, `{ "username", "password" }`.
     - 204 and the cookie on success.
