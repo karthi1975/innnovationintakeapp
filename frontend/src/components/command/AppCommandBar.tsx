@@ -12,11 +12,13 @@ import { Search16Regular } from '@fluentui/react-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { isStaff, useMe } from '../../hooks/queries/useMe.ts';
+import { useSessionBehind } from '../../hooks/useAutosaveSession.ts';
+import { domainService } from '../../services/domainService.ts';
 import { submissionService, toApiFailure } from '../../services/submissionService.ts';
 import { AppDialog } from '../common/AppDialog.tsx';
 import { AppButton } from '../common/index.ts';
 import { density, media, textStyle, visuallyHidden } from '../../theme/density.ts';
-import { buildCommands, type Command, type Page } from './commands.ts';
+import { buildCommands, reviewHref, type Command, type Page } from './commands.ts';
 import { CommandPanel } from './CommandPanel.tsx';
 import { useCommandAssign, useCommandData, type AssignOutcome } from './useCommandData.ts';
 
@@ -59,9 +61,21 @@ function Bar({ pages }: { pages: readonly Page[] }) {
   const [used, setUsed] = useState(false);
   const [outcome, setOutcome] = useState<AssignOutcome | null>(null);
   const [looking, setLooking] = useState(false);
-  const data = useCommandData(open);
+  // While the app is hidden behind the sign-in page the bar is shut and does nothing: no lock on the page, no shortcut, no read, and it does not open by itself afterwards.
+  const behind = useSessionBehind();
+  const me = useMe();
+  const data = useCommandData(open && !behind);
   const { assign, busy } = useCommandAssign(data.domainLabels);
-  const commands = useMemo(() => buildCommands({ work: data.work, reviews: data.reviews, pages, here: hereOf(pathname) }), [data.work, data.reviews, pages, pathname]);
+  const commands = useMemo(
+    () => buildCommands({ work: data.work, reviews: data.reviews, pages, here: hereOf(pathname), domainLabels: data.domainLabels }),
+    [data.work, data.reviews, data.domainLabels, pages, pathname],
+  );
+  // Which look-up or choice is the latest: one that comes back after the bar was closed, or after something else was chosen, goes nowhere.
+  const ticket = useRef(0);
+  useEffect(() => {
+    if (!open) ticket.current += 1;
+  }, [open]);
+  if (behind && open) setOpen(false); // the session ended: closed now, and it does not open itself again after signing in
 
   // What had the cursor when the bar opened: it has it again when the bar closes without a move to another page, unless the person has done anything since.
   const opener = useRef<Element | null>(null);
@@ -75,7 +89,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
   // The shortcut: Command K on an Apple computer, Control K elsewhere (Control K on an Apple keyboard cuts a line of text, so it is left alone).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key.toLowerCase() !== 'k' || e.shiftKey || e.altKey || e.defaultPrevented || e.isComposing || e.repeat) return;
+      if (behind || e.key.toLowerCase() !== 'k' || e.shiftKey || e.altKey || e.defaultPrevented || e.isComposing || e.repeat) return;
       if (isApple() ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return;
       if (open) {
         e.preventDefault();
@@ -87,7 +101,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open, show]);
+  }, [open, show, behind]);
 
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -110,21 +124,39 @@ function Bar({ pages }: { pages: readonly Page[] }) {
 
   // The page behind does not scroll while the bar is open (a phone would otherwise scroll it under the finger), and is as it was after.
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || behind) return undefined;
     const root = document.documentElement;
     const was = root.style.overflow;
     root.style.overflow = 'hidden';
+    // Every way the bar ends gives the page back: it closes, the session ends, or the bar is taken out of the page (an error in it included).
     return () => {
       root.style.overflow = was;
     };
-  }, [open]);
+  }, [open, behind]);
+
+  /** Where a whole reference number opens for this person: staff in the workspace, a reviewer in the review of their own domain, anybody else on the request's own page. */
+  const landing = async (id: string): Promise<string> => {
+    const roles = me.data?.roles ?? [];
+    if (isStaff(roles)) return `/submissions/${id}/workspace`;
+    for (const domain of me.data?.domains ?? []) {
+      try {
+        await domainService.review(id, domain);
+        return reviewHref({ id, domain });
+      } catch {
+        // not a review of this domain: the next one
+      }
+    }
+    return `/submissions/${id}`;
+  };
 
   const choose = async (c: Command): Promise<void> => {
     setOutcome(null);
+    const mine = ++ticket.current;
     if (c.does.kind === 'go') {
       opener.current = null; // going to another page: the page it opens decides where the cursor starts
       setOpen(false);
-      void navigate(c.does.href);
+      // The page the person is already on is not opened again: that would drop what its address says (/?view=mine).
+      if (c.does.href !== pathname) void navigate(c.does.href);
     } else if (c.does.kind === 'assign') {
       setOutcome(await assign(c.does));
     } else {
@@ -133,10 +165,13 @@ function Bar({ pages }: { pages: readonly Page[] }) {
       setLooking(true);
       try {
         const found = await submissionService.byReference(reference);
+        const to = await landing(found.id);
+        if (ticket.current !== mine) return; // closed, or something else was chosen, while it was asked
         opener.current = null;
         setOpen(false);
-        void navigate(`/submissions/${found.id}`);
+        void navigate(to);
       } catch (error) {
+        if (ticket.current !== mine) return;
         const status = toApiFailure(error).status;
         setOutcome(
           status === 404 || status === 403

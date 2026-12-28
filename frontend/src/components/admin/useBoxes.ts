@@ -10,13 +10,18 @@ export interface Followed {
 
 export function useBoxes(screen: RefObject<ScreenVersion>) {
   const [kept, setKept] = useState(0);
+  // How many times typing has begun in a box (a count only), for the line that tells about the past and goes when the person writes again.
+  const [began, setBegan] = useState(0);
   const [resets, setResets] = useState<{ all: number; of: Record<string, number> }>({ all: 0, of: {} });
   const override = useRef<ScreenVersion | null>(null);
   const followed = useRef<Followed | null>(null);
   const keptIds = useRef(new Set<string>());
   const typing = useMemo<TypingApi>(
     () => ({
-      snapshot: () => screen.current,
+      snapshot: () => {
+        setBegan((n) => n + 1);
+        return screen.current;
+      },
       withSeen: (version, run) => {
         override.current = version;
         try {
@@ -50,5 +55,5 @@ export function useBoxes(screen: RefObject<ScreenVersion>) {
   );
   const replaceAll = useCallback((): void => setResets({ all: moment(), of: {} }), []);
   const replaceWords = useCallback((item: string, pressed: number): void => setResets((r) => ({ ...r, of: { ...r.of, [item]: pressed } })), []);
-  return { typing, override, followed, keeping: kept > 0, replaceAll, replaceWords };
+  return { typing, override, followed, keeping: kept > 0, began, replaceAll, replaceWords };
 }

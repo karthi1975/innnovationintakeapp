@@ -41,15 +41,23 @@ export interface Sources {
   pages: readonly Page[];
   /** The request the person is on, when the address names one. */
   here?: string | undefined;
+  /** The name of each IT domain, said on the rows of a reviewer of more than one. */
+  domainLabels?: ReadonlyMap<string, string> | undefined;
 }
 
 const refOf = (i: { reference?: string | undefined; title: string }): string => i.reference ?? '';
 const nameOf = (i: { reference?: string | undefined; title: string }): string => i.title || refOf(i) || 'Untitled request';
 export const reviewHref = (i: Pick<DomainQueueItem, 'id' | 'domain'>): string => `/submissions/${i.id}/domains/${i.domain}`;
+/** A request somebody else has says so, as the review page does when it offers to take it over. */
+const heldBy = (i: { assignee?: { name: string } | undefined; assignedToMe: boolean }): string => (i.assignee && !i.assignedToMe ? `Now with ${i.assignee.name}` : '');
 const joined = (...parts: string[]): string => parts.filter((p) => p !== '').join(' · ');
 
-export function buildCommands({ work, reviews, pages, here }: Sources): Command[] {
+export function buildCommands({ work, reviews, pages, here, domainLabels }: Sources): Command[] {
   const out: Command[] = [];
+  // A reviewer of two domains sees one request twice: the rows say which domain each is for.
+  const many = new Set(reviews.map((r) => r.domain)).size > 1;
+  const inDomain = (r: DomainQueueItem): string => (many ? ` (${domainLabels?.get(r.domain) ?? r.domain})` : '');
+  const listed = new Set<string>();
   const group = (id: string, base: CommandGroup): CommandGroup => (here === id ? 'On this request' : base);
 
   for (const item of work) {
@@ -68,7 +76,7 @@ export function buildCommands({ work, reviews, pages, here }: Sources): Command[
         id: `assign:${item.id}`,
         group: group(item.id, 'You can do now'),
         label: `Assign to me: ${nameOf(item)}`,
-        note: refOf(item),
+        note: joined(refOf(item), heldBy(item)),
         quiet: true,
         does: { kind: 'assign', source: 'work', item },
       });
@@ -79,7 +87,7 @@ export function buildCommands({ work, reviews, pages, here }: Sources): Command[
     out.push({
       id: `review:${item.id}:${item.domain}`,
       group: group(item.id, 'You can do now'),
-      label: `${again ? 'Look again' : 'Open the review'}: ${nameOf(item)}`,
+      label: `${again ? 'Look again' : 'Open the review'}: ${nameOf(item)}${inDomain(item)}`,
       note: refOf(item),
       does: { kind: 'go', href: reviewHref(item) },
     });
@@ -87,13 +95,14 @@ export function buildCommands({ work, reviews, pages, here }: Sources): Command[
       out.push({
         id: `assignReview:${item.id}:${item.domain}`,
         group: group(item.id, 'You can do now'),
-        label: `Assign to me: ${nameOf(item)}`,
-        note: refOf(item),
+        label: `Assign to me: ${nameOf(item)}${inDomain(item)}`,
+        note: joined(refOf(item), heldBy(item)),
         quiet: true,
         does: { kind: 'assign', source: 'review', item },
       });
     // A request that is on both lists is one row: the coordinator's step wins.
-    if (!work.some((w) => w.id === item.id))
+    if (!work.some((w) => w.id === item.id) && !listed.has(item.id)) {
+      listed.add(item.id);
       out.push({
         id: `request:${item.id}`,
         group: 'Requests',
@@ -102,6 +111,7 @@ export function buildCommands({ work, reviews, pages, here }: Sources): Command[
         quiet: true,
         does: { kind: 'go', href: reviewHref(item) },
       });
+    }
   }
   for (const p of pages) out.push({ id: `page:${p.to}`, group: 'Pages', label: p.label, note: '', does: { kind: 'go', href: p.to } });
   return out;
@@ -116,27 +126,30 @@ const wordsOf = (typed: string): string[] => typed.toLowerCase().split(/\s+/).fi
 export interface Shown {
   group: CommandGroup;
   items: Command[];
+  /** More matched than are shown (only while words are typed). */
+  cut?: true;
 }
 
+export const CUT_WORDS = `Showing the first ${SHOWN_TYPING}. Type more to narrow it.`;
+
 /** The entries to show for what is typed: filtered, in the order of the groups, with the group's limit. Empty groups are left out. */
-export function showCommands(all: readonly Command[], typed: string): Shown[] {
+export function showCommands(all: readonly Command[], typed: string, lookup = true): Shown[] {
   const words = wordsOf(typed);
   let list = all.filter((c) => words.every((w) => `${c.label} ${c.note}`.toLowerCase().includes(w)));
   const trimmed = typed.trim();
   // A whole reference number that no list holds is asked of the server, which checks the right to read it.
-  if (REFERENCE.test(trimmed) && !all.some((c) => c.note.toLowerCase().split(' · ').includes(trimmed.toLowerCase()))) {
+  // (Not while the lists are still being read: they may hold it.)
+  if (lookup && REFERENCE.test(trimmed) && !all.some((c) => c.note.toLowerCase().split(' · ').includes(trimmed.toLowerCase()))) {
     const reference = trimmed.toUpperCase();
     list = [...list, { id: `lookup:${reference}`, group: 'Requests', label: `Open ${reference}`, note: 'Look it up', does: { kind: 'lookup', reference } }];
   }
   // Inside a group the steps come before "Assign to me", each in the order of the list.
   const first = (c: Command): number => (c.does.kind === 'assign' ? 1 : 0);
-  return GROUPS.map((g) => ({
-    group: g,
-    items: list
-      .filter((c) => c.group === g && (words.length > 0 || c.quiet !== true))
-      .sort((a, b) => first(a) - first(b))
-      .slice(0, words.length > 0 ? SHOWN_TYPING : SHOWN_AT_REST[g]),
-  })).filter((s) => s.items.length > 0);
+  return GROUPS.map((g): Shown => {
+    const all = list.filter((c) => c.group === g && (words.length > 0 || c.quiet !== true)).sort((a, b) => first(a) - first(b));
+    const limit = words.length > 0 ? SHOWN_TYPING : SHOWN_AT_REST[g];
+    return { group: g, items: all.slice(0, limit), ...(words.length > 0 && all.length > limit ? { cut: true as const } : {}) };
+  }).filter((s) => s.items.length > 0);
 }
 
 /** The words said politely after every change: the count, or that nothing matches. */

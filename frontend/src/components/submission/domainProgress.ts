@@ -39,7 +39,7 @@ export interface DomainProgressRow {
 
 function day(iso: string | undefined): string {
   if (!iso) return '';
-  return dayWords(iso, { locale: 'en-GB' });
+  return dayWords(iso);
 }
 
 function itemNotes(items: readonly SubmitterDoorItem[]): string[] {

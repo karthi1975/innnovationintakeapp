@@ -59,9 +59,15 @@ it('"Reapply mine" that is refused: my change waits on, with the reason, and can
   await act(() => result.current.reapplyMine());
   expect(result.current.conflict).toMatchObject({ news: 'refused', message: 'The server does not take this.', mine: { set: { label: 'Mine' } } });
   renderWithProviders(
-    <ConflictBar conflict={result.current.conflict!} onSeeTheirs={result.current.seeTheirs} onReapply={result.current.reapplyMine} onDismiss={result.current.keepTheirs} />,
+    <ConflictBar
+      definition={{} as never}
+      conflict={result.current.conflict!}
+      onSeeTheirs={result.current.seeTheirs}
+      onReapply={result.current.reapplyMine}
+      onDismiss={result.current.keepTheirs}
+    />,
   );
-  expect(screen.getByRole('alert')).toHaveTextContent('Your change to question "q.size" was not saved.');
+  expect(screen.getByRole('alert')).toHaveTextContent('Your change to the question “q.size” was not saved.');
   expect(screen.getByRole('button', { name: 'Keep what is saved' })).toBeInTheDocument();
   refusing = false;
   await act(() => result.current.reapplyMine());

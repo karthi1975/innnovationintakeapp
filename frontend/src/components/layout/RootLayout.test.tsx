@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FakeSubmissionApi } from '../../test/fakeSubmissionApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
+import { rulesFor } from '../../test/cssOf.ts';
 
 let fake: FakeSubmissionApi;
 beforeEach(() => {
@@ -40,5 +41,18 @@ describe('RootLayout navigation (ARCH-approved-sponsors 3.6)', () => {
     renderApp('/home');
     await mainNav();
     expect(screen.queryByRole('button', { name: 'Find a request or page' })).toBeNull();
+  });
+
+  it('hides "Innovation Intake" on a narrow header only where the control really is (not for a requester)', async () => {
+    const hidden = () => rulesFor(within(screen.getByRole('banner')).getByText('Innovation Intake')).some((r) => r.media !== '' && /display: none/.test(r.css));
+    fake.me = { ...fake.me, roles: ['submitter'], domains: [] } as typeof fake.me;
+    const requester = renderApp('/home');
+    await mainNav();
+    expect(hidden()).toBe(false);
+    requester.unmount();
+    fake.me = { ...fake.me, roles: ['ba'] };
+    renderApp('/home');
+    await screen.findByRole('button', { name: 'Find a request or page' });
+    expect(hidden()).toBe(true);
   });
 });

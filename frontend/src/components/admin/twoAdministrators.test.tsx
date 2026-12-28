@@ -239,8 +239,7 @@ describe('random sequences: two administrators, edits, removals, reorders, faile
       else if (op === 12) {
         // Not while a reload is untold: my own discard then hides it from the server's check (known, and very rare).
         if (lines.get(draftShown()) === line) colleague(() => fake.otherAdminDiscards('Ada Park'));
-      }
-      else if (op === 13) {
+      } else if (op === 13) {
         colleague(() => fake.openDraft('innovation', 'Bea Lin'));
         if (rand() < 0.7) theirs('q.size');
         if (rand() < 0.5) colleague(() => (fake.draftOf().revision += 20));

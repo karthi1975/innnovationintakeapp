@@ -55,7 +55,7 @@ function holdAnswer(fits: (c: Call) => boolean): () => void {
 }
 const wordsOf = (conflict: EditConflict): string => {
   const nothing = () => Promise.resolve();
-  const { unmount } = renderWithProviders(<ConflictBar conflict={conflict} onSeeTheirs={nothing} onReapply={nothing} onDismiss={nothing} />);
+  const { unmount } = renderWithProviders(<ConflictBar definition={{} as never} conflict={conflict} onSeeTheirs={nothing} onReapply={nothing} onDismiss={nothing} />);
   const words = screen.getByRole('alert').textContent ?? '';
   unmount();
   return words;

@@ -25,8 +25,31 @@ export function longDate(iso: string): string {
 
 export function footerFor(meta: ExportMeta): NonNullable<TDocumentDefinitions['footer']> {
   const line = `Exported by ${meta.exportedBy} on ${longDate(meta.exportedOn)}; handle according to University policy`;
-  return (page, pages) => ({ margin: [40, 8, 40, 0], columns: [{ text: line, style: 'meta' }, { text: `Page ${page} of ${pages}`, style: 'meta', alignment: 'right' }] });
+  return (page, pages) => ({
+    margin: [40, 8, 40, 0],
+    columns: [
+      { text: line, style: 'meta' },
+      { text: `Page ${page} of ${pages}`, style: 'meta', alignment: 'right' },
+    ],
+  });
 }
+
+/** Parts written one after another as sentences: each ends once ("Yes." is not followed by another full stop). Empty parts are left out. */
+export function sentences(parts: readonly (string | undefined)[]): string {
+  const kept = parts.map((p) => p?.trim() ?? '').filter((p) => p !== '');
+  return kept.map((p, i) => (i < kept.length - 1 && !/[.!?]$/.test(p) ? `${p}.` : p)).join(' ');
+}
+
+/**
+ * A heading is never left alone at the foot of a page, and neither is the label of a question: unless its first line of words (and, for a heading
+ * that is followed by a label, the label with it) comes after it on the same page, it starts the next page. pdfmake asks, for each node, which
+ * nodes follow it on its page.
+ */
+const keepWithNext = (node: { headlineLevel?: number; style?: string | string[] }, following: readonly unknown[]): boolean => {
+  const style = Array.isArray(node.style) ? node.style : [node.style];
+  if (node.headlineLevel !== undefined || style.includes('h3')) return following.length < 2;
+  return style.includes('label') && following.length < 1;
+};
 
 export function baseDefinition(title: string, content: Content[], meta: ExportMeta): TDocumentDefinitions {
   return {
@@ -39,6 +62,7 @@ export function baseDefinition(title: string, content: Content[], meta: ExportMe
     defaultStyle: { ...PDF_DEFAULT_STYLE },
     styles: PDF_STYLES,
     content,
+    pageBreakBefore: (node, queries) => keepWithNext(node as never, queries.getFollowingNodesOnPage()),
     footer: footerFor(meta),
   };
 }

@@ -7,11 +7,12 @@ import { brand } from '../../theme/colors.ts';
 import { density, mediaQuery, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { action, border as quiet, surface, text } from '../../theme/semantic.ts';
 import { AppButton } from '../common/index.ts';
-import { countWords, showCommands, type Command, type Shown } from './commands.ts';
+import { countWords, CUT_WORDS, GROUPS, showCommands, type Command, type Shown } from './commands.ts';
 import type { AssignOutcome, CommandData } from './useCommandData.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { useVisibleHeight } from './useVisibleHeight.ts';
 
+const CUT_LIST_WORDS = 'Only the oldest requests are listed here. Type a whole reference number to find any other.';
 const COARSE = '@media (pointer: coarse)';
 /** The size of a finger target by touch (44 x 44 CSS pixels). */
 const FINGER = `calc(${tokens.spacingHorizontalXXL} + ${tokens.spacingHorizontalXXL} - ${tokens.spacingHorizontalXS})`;
@@ -109,7 +110,7 @@ export interface CommandPanelProps {
   /** What happened to the one write, or to a lookup that found nothing. */
   outcome: AssignOutcome | null;
   busy: boolean;
-  onChoose: (command: Command) => void;
+  onChoose: (command: Command) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -117,14 +118,22 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
   const styles = useStyles();
   const uid = useId();
   const [typed, setTyped] = useState('');
-  const [active, setActive] = useState(0);
+  // The entry the person chose, kept by what it is (its id), never by where it stands: a list read again may move it. 'first' is the one at the top
+  // until the list is ready, when it is pinned by its id. null: nothing is active (after a choice, or when the chosen entry has gone).
+  const [active, setActive] = useState<string | null>('first');
+  // One choice at a time: a second Enter in the same tick, or while the first is on its way, sends nothing.
+  const gate = useRef(false);
+  // The row the finger or pointer went down on: it is the one a click means, even if the list slid under it meanwhile.
+  const down = useRef<{ command: Command; timer: number } | null>(null);
   const small = useMediaQuery(mediaQuery.small);
   const visible = useVisibleHeight(small);
-  const shown: Shown[] = useMemo(() => showCommands(commands, typed), [commands, typed]);
+  const shown: Shown[] = useMemo(() => showCommands(commands, typed, data.state !== 'loading'), [commands, typed, data.state]);
   const flat = shown.flatMap((s) => s.items);
-  const at = Math.min(active, Math.max(flat.length - 1, 0));
-  const optionId = (c: Command): string => `${uid}-${c.id}`;
-  const current = flat[at];
+  const current = active === null ? undefined : active === 'first' ? flat[0] : flat.find((c) => c.id === active);
+  const optionId = (c: Command): string => `${uid}-${c.id.replace(/\s/g, '_')}`;
+  // Pinned or dropped as the list arrives (state adjusted while drawing, never after).
+  if (active === 'first' && flat[0]) setActive(flat[0].id);
+  else if (active !== null && active !== 'first' && !flat.some((c) => c.id === active)) setActive(null);
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (current) listRef.current?.querySelector<HTMLElement>(`[id="${optionId(current)}"]`)?.scrollIntoView?.({ block: 'nearest' });
@@ -134,16 +143,36 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
   const onKey = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      if (flat.length > 0) setActive((at + (e.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length);
+      if (flat.length === 0) return;
+      const at = current ? flat.indexOf(current) : e.key === 'ArrowDown' ? -1 : 0;
+      setActive(flat[(at + (e.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length]?.id ?? null);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (current && !busy) onChoose(current);
+      // Not a held key, and not the Enter that accepts text from an input method.
+      if (e.repeat || e.nativeEvent.isComposing || e.keyCode === 229) return;
+      if (current) void choose(current);
+    }
+  };
+  const choose = async (c: Command): Promise<void> => {
+    if (busy || gate.current) return;
+    gate.current = true;
+    try {
+      await onChoose(c);
+    } finally {
+      gate.current = false;
+      // After a write nothing is active until the person moves or types (the next row would slide under the cursor).
+      if (c.does.kind === 'assign') setActive(null);
     }
   };
 
-  const say = data.state === 'loading' ? 'Loading your requests' : countWords(flat.length, typed);
+  const cutShown = shown.some((s) => s.cut === true);
+  const say = data.state === 'loading' ? 'Loading your requests' : `${countWords(flat.length, typed)}${cutShown ? `. ${CUT_WORDS}` : ''}`;
   return (
-    <DialogSurface className={styles.surface} style={small ? { ...FULL, height: visible ?? '100dvh' } : undefined} aria-label="Find a request or page">
+    <DialogSurface
+      className={styles.surface}
+      style={small ? { ...FULL, height: visible?.height ?? '100dvh', ...(visible ? { top: visible.top, bottom: 'auto' } : {}) } : undefined}
+      aria-label="Find a request or page"
+    >
       <DialogBody className={styles.body}>
         <div className={styles.top}>
           <input
@@ -164,7 +193,7 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
             className={styles.input}
             onChange={(e) => {
               setTyped(e.target.value);
-              setActive(0);
+              setActive('first');
             }}
             onKeyDown={onKey}
           />
@@ -175,8 +204,8 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
         <div className={styles.list} ref={listRef}>
           <div id={`${uid}-list`} role="listbox" aria-label="Results">
             {shown.map((s) => (
-              <div key={s.group} role="group" aria-labelledby={`${uid}-g-${s.group}`} className={styles.group}>
-                <p id={`${uid}-g-${s.group}`} className={styles.groupTitle}>
+              <div key={s.group} role="group" aria-labelledby={`${uid}-g-${GROUPS.indexOf(s.group)}`} className={styles.group}>
+                <p id={`${uid}-g-${GROUPS.indexOf(s.group)}`} className={styles.groupTitle}>
                   {s.group}
                 </p>
                 {s.items.map((c) => {
@@ -188,8 +217,17 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
                       role="option"
                       aria-selected={on}
                       className={mergeClasses(styles.option, on && styles.active)}
-                      onClick={() => !busy && onChoose(c)}
-                      onMouseMove={() => setActive(flat.indexOf(c))}
+                      onPointerDown={() => {
+                        if (down.current) window.clearTimeout(down.current.timer);
+                        down.current = { command: c, timer: window.setTimeout(() => (down.current = null), 1500) };
+                      }}
+                      onClick={() => {
+                        const meant = down.current?.command ?? c;
+                        if (down.current) window.clearTimeout(down.current.timer);
+                        down.current = null;
+                        void choose(meant);
+                      }}
+                      onMouseMove={() => setActive(c.id)}
                     >
                       <span className={mergeClasses(styles.what, on && styles.whatActive)}>{c.label}</span>
                       {c.note ? (
@@ -205,9 +243,11 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
                     </div>
                   );
                 })}
+                {s.cut ? <p className={styles.words}>{CUT_WORDS}</p> : null}
               </div>
             ))}
           </div>
+          {data.cut ? <p className={styles.words}>{CUT_LIST_WORDS}</p> : null}
           {data.state === 'loading' ? <p className={styles.words}>Loading your requests…</p> : null}
           {data.state === 'failed' ? (
             <div className={styles.words}>

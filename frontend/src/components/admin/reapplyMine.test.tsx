@@ -277,10 +277,12 @@ it('the bar says it in words', async () => {
   fake.otherAdminEdit(update({ label: 'Theirs 2' }));
   await reapply(hook);
   const nothing = () => Promise.resolve();
-  const { rerender } = renderWithProviders(<ConflictBar conflict={hook.result.current.conflict!} onSeeTheirs={nothing} onReapply={nothing} onDismiss={nothing} />);
-  expect(screen.getByText('question "q.size" was changed again by someone else.')).toBeInTheDocument();
+  const { rerender } = renderWithProviders(
+    <ConflictBar definition={{} as never} conflict={hook.result.current.conflict!} onSeeTheirs={nothing} onReapply={nothing} onDismiss={nothing} />,
+  );
+  expect(screen.getByText(/^The question “[^”]*” was changed again by someone else\.$/)).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Your change is still waiting: Question (“Mine”).');
   await userEvent.click(screen.getByRole('button', { name: 'See theirs' }));
-  rerender(<ConflictBar conflict={{ ...hook.result.current.conflict!, gone: true }} onSeeTheirs={nothing} onReapply={nothing} onDismiss={nothing} />);
-  expect(screen.getByText('question "q.size" is not in the draft any more.')).toBeInTheDocument();
+  rerender(<ConflictBar definition={{} as never} conflict={{ ...hook.result.current.conflict!, gone: true }} onSeeTheirs={nothing} onReapply={nothing} onDismiss={nothing} />);
+  expect(screen.getByText('The question “q.size” is not in the draft any more.')).toBeInTheDocument();
 });

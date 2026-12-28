@@ -25,7 +25,7 @@ describe('AppDomainProgress: one list of IT domains', () => {
     const list = screen.getByRole('list', { name: /IT domains working on this/ });
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0]!).getByText(/Signed off on 12 November/)).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(/Signed off on November 12/)).toBeInTheDocument();
     expect(within(rows[0]!).getByText('Why: "Does it use data?" is Yes (rule: Yes)')).toBeInTheDocument();
     expect(within(rows[0]!).getByText('“All clear.”')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Not started')).toBeInTheDocument();

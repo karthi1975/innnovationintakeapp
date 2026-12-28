@@ -11,6 +11,7 @@ import type { PinnedDefinition } from '../../services/typesService.ts';
 import { requirementView } from '../../test/fakeDoorsApi.ts';
 import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading } from '../submission/domainProgress.ts';
 import { HOLDER_DOMAINS, HOLDER_INTAKE, HOLDER_YOU, holderOf } from '../submission/holder.ts';
+import { longDate } from './pdfCommon.ts';
 import { requestPdfDefinition, staffRequestExport, submitterRequestExport } from './requestExport.ts';
 
 const definition = {
@@ -403,7 +404,7 @@ describe('the PDF and the request page say the same thing', () => {
     expect(sections.map((s) => s.heading)).not.toContain('Which IT domains are involved, and why');
     expect(sections.map((s) => s.heading)).not.toContain('Domain sign-offs');
     const t = textFor(view({ routing, domainReviews: reviews }));
-    expect(t).toContain('Security: Signed off on 1 February');
+    expect(t).toContain('Security: Signed off on February 1, 2026');
     expect(t).toContain('Why: It stores data.');
     expect(t).toContain('“Fine.”');
     expect(t).toContain('Legal: Not started');
@@ -415,7 +416,9 @@ describe('the PDF and the request page say the same thing', () => {
   it("is built by the same function as the page: the rows and the heading are the page's", () => {
     const { rows, total, signed } = domainProgress({ routing, reviews });
     const lines = sectionsOf(view({ routing, domainReviews: reviews })).find((s) => s.heading === domainProgressHeading(total, signed))!.lines;
-    for (const r of rows) expect(lines.some((l) => l.kind === 'field' && l.label === `${r.label}: ${r.status}`)).toBe(true);
+    // The page says the day without this year; a PDF is kept, so its day always has the year.
+    const said = (r: (typeof rows)[number]): string => (r.signed && r.signedOffAt ? `Signed off on ${longDate(r.signedOffAt)}` : r.status);
+    for (const r of rows) expect(lines.some((l) => l.kind === 'field' && l.label === `${r.label}: ${said(r)}`)).toBe(true);
   });
 
   it('says what the page says while nothing is routed yet', () => {
@@ -492,7 +495,7 @@ describe('the PDF and the request page say the same thing', () => {
       expect(headings).not.toContain('Routing');
       expect(headings).not.toContain('Domain sign-offs');
       const t = textOf(requestPdfDefinition(ex, meta)).join('\n');
-      expect(t).toContain('Security: Signed off on 1 February');
+      expect(t).toContain('Security: Signed off on February 1, 2026');
       expect(t).toContain('Why: It stores data.');
       expect(t).toContain('Legal: Not started');
       expect(t).toContain('AI: Not involved');

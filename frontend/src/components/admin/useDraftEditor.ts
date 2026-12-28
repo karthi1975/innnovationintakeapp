@@ -33,6 +33,8 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const [noticeRaw, setNoticeRaw] = useState<string | { who: string; n: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [lastEdited, setLastEdited] = useState<string | null>(null);
+  // How many edits the person has made on this page (a count only): a line about the past, such as "discarded", goes when this moves.
+  const [edits, setEdits] = useState(0);
   const qc = useQueryClient();
 
   const local = useRef<Definition>(initial.definition);
@@ -51,7 +53,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   useLayoutEffect(() => {
     screen.current = shown;
   }, [shown]);
-  const { typing, override, followed, keeping, replaceAll, replaceWords } = useBoxes(screen);
+  const { typing, override, followed, keeping, began, replaceAll, replaceWords } = useBoxes(screen);
   const origin = useRef<Origin>({ start: initial.start, n: 0, rev: initial.revision, unread: false });
   const [draftId, setDraftId] = useState(() => idOf({ start: initial.start, n: 0, rev: 0, unread: false }));
   /** The revision of each item as this editor last saved it. Its own saves are never a conflict for it. */
@@ -202,6 +204,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
   const send = useCallback(
     (edit: DefinitionEdit, opts: { replay?: boolean; seq?: number; seen?: number; again?: boolean } = {}): Promise<boolean> => {
       const replay = opts.replay === true;
+      if (!replay) setEdits((n) => n + 1);
       const box = followed.current;
       // A box that sent it says why it was refused; for anything else the page does.
       const refuse = (reason: string): void => (box ? box.refuse(reason) : setProblem(`Not saved. ${reason}`));
@@ -275,6 +278,7 @@ export function useDraftEditor(typeId: string, initial: DraftView, self: string 
     typing,
     problem,
     lastEdited,
+    edits: edits + began,
     send,
     retry: () => void answering(core(), retryFailed(core(), send, pressed)),
     seeTheirs: () => seeTheirs(core()),

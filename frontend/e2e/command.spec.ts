@@ -109,23 +109,42 @@ test.describe('leaving with words that are not saved', () => {
     await leave(page, /workspace$/, words, 'Do not lose this.');
   });
 
-  test('the review page', async ({ page }) => {
-    const id = await inDomainReview(['security']);
-    await visit(page, 'reviewer-security', `/submissions/${id}/domains/security`, [1440, 900]);
-    const words = page.getByRole('textbox').first();
-    await words.waitFor();
-    await words.fill('A note I have not saved.');
-    await page.locator('body').click({ position: { x: 5, y: 300 } });
-    await page.keyboard.press(KEY);
-    await page.keyboard.type('Domain queue');
-    await page.keyboard.press('Enter');
-    const warning = page.getByRole('alertdialog');
-    await expect(warning).toBeVisible();
-    await expect(page).toHaveURL(/domains\/security$/);
-    // Leaving is stopped the same way as by a header link (what the box holds after Stay is the review page's own business). Leave goes.
-    await warning.getByRole('button', { name: /^Leave/ }).click();
-    await expect(page).toHaveURL(/\/domains$/);
-  });
+  // The review page has two boxes, the question of the door (it appears a moment after the page) and the sign-off comment. Both are named,
+  // because the first box on the page is a different one before and after the door has come (a wrong guess lost nothing: it read the wrong box).
+  for (const how of ['the command bar', 'a header link'] as const) {
+    test(`the review page, by ${how}: Stay keeps both boxes, Leave goes`, async ({ page }) => {
+      const id = await inDomainReview(['security']);
+      await visit(page, 'reviewer-security', `/submissions/${id}/domains/security`, [1440, 900]);
+      const door = page.getByRole('textbox', { name: /anticipated security risk/ });
+      const comment = page.getByRole('textbox', { name: /^Comment/ });
+      await door.waitFor();
+      await comment.fill('A note I have not saved.');
+      await door.click();
+      await page.keyboard.type('Medium.');
+      await comment.click();
+      const away = async (): Promise<void> => {
+        if (how === 'the command bar') {
+          await page.keyboard.press(KEY);
+          await page.keyboard.type('Domain queue');
+          await page.keyboard.press('Enter');
+        } else {
+          await page.getByRole('navigation').getByRole('link', { name: 'Domain queue' }).click();
+        }
+      };
+      await away();
+      const warning = page.getByRole('alertdialog');
+      await expect(warning).toBeVisible();
+      await warning.getByRole('button', { name: 'Stay' }).click();
+      await expect(page).toHaveURL(/domains\/security$/);
+      await expect(comment).toHaveValue('A note I have not saved.');
+      await expect(door).toHaveValue('Medium.');
+      await page.waitForTimeout(2500); // the door's own save, started by leaving its box, ends: the warning then names only the comment
+      await away();
+      await expect(warning).toBeVisible();
+      await warning.getByRole('button', { name: /^Leave/ }).click();
+      await expect(page).toHaveURL(/\/domains$/);
+    });
+  }
 
   test('the admin editor', async ({ page }) => {
     await openEditor(page, [1440, 780], SPONSOR);

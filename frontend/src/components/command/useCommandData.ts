@@ -7,7 +7,8 @@ import { domainWorkOptions, type DomainWork } from '../../hooks/queries/useDomai
 import { isStaff, useMe } from '../../hooks/queries/useMe.ts';
 import { TYPES_QUERY_KEY } from '../../hooks/queries/useTypes.ts';
 import { WORK_KEY } from '../../hooks/queries/useQueues.ts';
-import { recordStep, reviewScope } from '../../hooks/stepRecord.ts';
+import { WORKSPACE_SUBMISSION_KEY, WORKSPACE_VIEW_KEY } from '../../hooks/queries/useWorkspace.ts';
+import { recordBarAssign, recordStep, reviewScope } from '../../hooks/stepRecord.ts';
 import { domainService } from '../../services/domainService.ts';
 import { queueService } from '../../services/queueService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
@@ -21,6 +22,8 @@ export interface CommandData {
   reviews: DomainQueueItem[];
   /** The label of each domain, for the words after assigning a review. */
   domainLabels: ReadonlyMap<string, string>;
+  /** A list the server cut short (more requests than it sends): a whole reference number still finds the rest. */
+  cut: boolean;
   /** Some list was read; none holds anything. */
   empty: boolean;
   retry: () => void;
@@ -47,7 +50,9 @@ export function useCommandData(open: boolean): CommandData {
   const reviewItems = (readsReviews ? reviews : []).flatMap((r) => (r.data as DomainWork | undefined)?.items ?? []);
   const labels = new Map<string, string>();
   for (const r of readsReviews ? reviews : []) if (r.data) labels.set(r.data.domain.id, r.data.domain.label);
+  const cut = (readsWork ? work : []).some((r) => r.data?.truncated === true) || (readsReviews ? reviews : []).some((r) => (r.data as DomainWork | undefined)?.cut === true);
   return {
+    cut,
     state: failed ? 'failed' : loading ? 'loading' : 'ready',
     work: workItems,
     reviews: reviewItems,
@@ -82,6 +87,7 @@ export function useCommandAssign(domainLabels: ReadonlyMap<string, string>) {
           const before = does.item.assignee;
           const res = await queueService.assign(item.id, { oid, expectedVersion: does.item.version });
           recordStep(item.id, res.version);
+          recordBarAssign(item.id, res.version);
           qc.setQueryData(WORK_KEY(does.item.typeId, false), (old: { items: WorkItem[] } | undefined) =>
             old
               ? {
@@ -90,12 +96,16 @@ export function useCommandAssign(domainLabels: ReadonlyMap<string, string>) {
                 }
               : old,
           );
+          // The request's own page, if it is open, reads the new version: its next step must not be refused as somebody else's change.
+          void qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(item.id) });
+          void qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(item.id) });
           return { ok: true, words: before ? `Taken over from ${before.name}.` : 'Assigned to you.' };
         }
         const review = does.item;
         const res = await domainService.assign(review.id, review.domain, { oid, expectedVersion: review.version });
         recordStep(review.id, res.review.version, reviewScope(review.domain));
         await qc.invalidateQueries({ queryKey: ['domainQueue', review.typeId, review.domain] });
+        void qc.invalidateQueries({ queryKey: ['review', review.id] });
         return {
           ok: true,
           words:

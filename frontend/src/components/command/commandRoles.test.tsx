@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { submissionService } from '../../services/submissionService.ts';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { resetSteps } from '../../hooks/stepRecord.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
@@ -43,6 +44,17 @@ describe('a reviewer of an IT domain', () => {
     const { router } = renderApp('/home');
     const { dialog } = await openBar();
     await userEvent.click(await within(dialog).findByRole('option', { name: /Open the review: Bedside discharge checklist/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/submissions/r1/domains/security'));
+  });
+
+  it('a whole reference number opens the review of their own domain', async () => {
+    const { router } = renderApp('/home');
+    const look = vi.spyOn(submissionService, 'byReference');
+    const { user, dialog } = await openBar();
+    const input = within(dialog).getByRole('combobox');
+    look.mockResolvedValueOnce({ id: 'r1', reference: 'INN-2026-0777', title: 'x', typeId: 'innovation', stage: { id: 'triage', label: 'Triage' } } as never);
+    await user.type(input, 'inn-2026-0777');
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(router.state.location.pathname).toBe('/submissions/r1/domains/security'));
   });
 });

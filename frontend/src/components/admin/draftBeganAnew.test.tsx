@@ -88,7 +88,13 @@ describe('the data was loaded again', () => {
     expect(hook.result.current.conflict).toMatchObject({ news: 'unread', theirsShown: false });
     const { result } = hook;
     renderWithProviders(
-      <ConflictBar conflict={result.current.conflict!} onSeeTheirs={result.current.seeTheirs} onReapply={result.current.reapplyMine} onDismiss={result.current.keepTheirs} />,
+      <ConflictBar
+        definition={{} as never}
+        conflict={result.current.conflict!}
+        onSeeTheirs={result.current.seeTheirs}
+        onReapply={result.current.reapplyMine}
+        onDismiss={result.current.keepTheirs}
+      />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('The form was loaded again after you opened it.');
     expect(screen.getByRole('button', { name: 'Read the draft again' })).toBeInTheDocument();
@@ -126,9 +132,15 @@ describe('a colleague discarded the draft', () => {
     expect(hook.result.current.conflict).toMatchObject({ message: DISCARDED, mine: { set: { label: 'Mine' } } });
     const { result } = hook;
     renderWithProviders(
-      <ConflictBar conflict={result.current.conflict!} onSeeTheirs={result.current.seeTheirs} onReapply={result.current.reapplyMine} onDismiss={result.current.keepTheirs} />,
+      <ConflictBar
+        definition={{} as never}
+        conflict={result.current.conflict!}
+        onSeeTheirs={result.current.seeTheirs}
+        onReapply={result.current.reapplyMine}
+        onDismiss={result.current.keepTheirs}
+      />,
     );
-    expect(screen.getByRole('alert')).toHaveTextContent('Your change to question "q.size" is waiting.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Your change to the question “q.size” is waiting.');
     expect(screen.getByRole('alert')).toHaveTextContent('Your change is still waiting: Question (“Mine”).');
     expect(screen.getByRole('alert')).not.toHaveTextContent('their version');
     await reapply(hook);

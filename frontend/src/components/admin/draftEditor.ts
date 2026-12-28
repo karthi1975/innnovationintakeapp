@@ -56,6 +56,8 @@ export interface DraftEditor {
   problem: string | null;
   /** The entity key of the item edited last, for the preview to mark. */
   lastEdited: string | null;
+  /** How many edits the person has made since the page opened: it moves with every one. */
+  edits: number;
   /** Send one typed edit. Resolves true when the server kept it. */
   send: (edit: DefinitionEdit) => Promise<boolean>;
   retry: () => void;

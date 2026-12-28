@@ -124,4 +124,19 @@ describe('Small words', () => {
     expect(await screen.findByText(/^Read only\. Set up with the app on /)).toBeInTheDocument();
     expect(screen.queryByText(/system:seed/)).toBeNull();
   });
+
+  it('the green "was discarded" line goes away when the person edits again, and what they type stays', async () => {
+    const user = userEvent.setup();
+    await openEditor(fake(), COST);
+    await user.type(box(/^Why we ask/), 'Budget');
+    await user.tab();
+    await screen.findByText(/^Saved /);
+    await user.click(button(await discard(user)));
+    await screen.findByText('The draft of Innovation was discarded.');
+    await selectQuestion(user, 'How many people will use it?');
+    expect(screen.getByText('The draft of Innovation was discarded.')).toBeInTheDocument();
+    await user.type(box(/^Why we ask/), 'Fresh words');
+    await waitFor(() => expect(screen.queryByText('The draft of Innovation was discarded.')).toBeNull());
+    expect(box(/^Why we ask/)).toHaveValue('Fresh words');
+  });
 });

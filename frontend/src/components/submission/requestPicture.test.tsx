@@ -240,7 +240,7 @@ describe('domainProgress keeps what the PDF reads', () => {
       items: [saved('Legal')],
     });
     expect(rows.map((r) => [r.status, r.state])).toEqual([
-      ['Signed off on 20 December', 'signedOff'],
+      ['Signed off on December 20', 'signedOff'],
       ['Working on it', 'working'],
       ['Not started', 'waiting'],
     ]);

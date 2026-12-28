@@ -34,9 +34,16 @@ export function RootLayout() {
   // A reviewer of an IT domain also has that domain's queue.
   // Such a person (not intake staff) starts on that queue, so their Home link goes to /home, not to "/".
   const nav = me.data && me.data.domains.length > 0 ? [...(base === NAV ? REVIEWER_HOME_NAV : base), REVIEWER_NAV] : base;
+  // The control is there only for intake staff and a reviewer of an IT domain; for anybody else the header keeps its product name at every width.
+  const canFind = me.data !== undefined && (isStaff(me.data.roles) || me.data.domains.length > 0);
   const pages = nav.map((n) => ({ to: n.to, label: n.label }));
   return (
-    <AppShell banner={<PlatformBanner />} nav={nav} tools={<AppCommandBar pages={pages} />} user={user ? { name: user.displayName, roleLabel: roleLabelOf(user) } : undefined}>
+    <AppShell
+      banner={<PlatformBanner />}
+      nav={nav}
+      tools={canFind ? <AppCommandBar pages={pages} /> : undefined}
+      user={user ? { name: user.displayName, roleLabel: roleLabelOf(user) } : undefined}
+    >
       <SponsorProvider value={{ source: sponsorService, directoryForTesting: me.data?.capabilities.sponsorDirectoryForTesting === true }}>
         <Outlet />
       </SponsorProvider>

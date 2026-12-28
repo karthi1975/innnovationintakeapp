@@ -24,7 +24,20 @@ export function takeStep(id: string, scope = 'request'): void {
   steps.delete(keyOf(id, scope));
 }
 
+/**
+ * The command bar's "Assign to me" on a request: the version it left the request at. An open workspace page for that request follows it (it
+ * was this person's own step), once; no other step is recorded here, so a page never follows a version it did not see.
+ */
+const barAssigns = new Map<string, number>();
+export const recordBarAssign = (id: string, version: number): void => void barAssigns.set(id, version);
+export function takeBarAssign(id: string): number | undefined {
+  const v = barAssigns.get(id);
+  barAssigns.delete(id);
+  return v;
+}
+
 /** For tests. */
 export function resetSteps(): void {
   steps.clear();
+  barAssigns.clear();
 }

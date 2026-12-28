@@ -7,6 +7,7 @@
  *  - the done note: what was just done, said once.
  * It draws nothing and owns no layout.
  */
+import { takeBarAssign } from '../../hooks/stepRecord.ts';
 import type { TransitionAction, StaffSubmissionResponse } from '@intake/shared/api/submissions';
 import type { CarriedItem, WorkspaceView } from '@intake/shared/api/workspace';
 import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
@@ -103,6 +104,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     if (again.doubt) throw new WriteBlocked(); // nothing is saved or sent before the page was read again; typed answers stay
     if (!onlineManager.isOnline()) throw new WriteOffline(); // offline: refused at once, not after autosave's tries
     if (!(await auto.flush())) throw new Error('Your answers are not all saved yet. Use Try again beside the save status, then continue.');
+    followDismiss(takeBarAssign(id) ?? 0); // the command bar's "Assign to me" on this request is this person's own step: follow it
     return auto.version();
   };
 
@@ -221,9 +223,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     const expectedVersion = await settled();
     auto.setVersion((await actions.resolveFlag.mutateAsync({ flagId, body: { resolution, reason, expectedVersion } })).version);
   };
-  const dismissCheck = async (questionId: string): Promise<void> => {
-    followDismiss((await actions.dismissKeptCheck.mutateAsync(questionId)).version);
-  };
+  const dismissCheck = async (questionId: string): Promise<void> => followDismiss((await actions.dismissKeptCheck.mutateAsync(questionId)).version);
   useSaveAfterDoubt(again.doubt, auto, submission.version);
   useKeptAnswers({ auto, words, activeView: definition.views.find((v) => v.id === viewId), questions: definition.questions, current: record.answers });
   const reload = (): void => {

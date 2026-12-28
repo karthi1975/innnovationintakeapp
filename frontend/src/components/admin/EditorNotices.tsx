@@ -25,6 +25,7 @@ export function EditorNotices({ refreshFailed, onRefresh, editor }: EditorNotice
       {editor.conflict ? (
         <ConflictBar
           conflict={editor.conflict}
+          definition={editor.definition}
           waiting={editor.conflictsWaiting}
           onSeeTheirs={editor.seeTheirs}
           onReapply={editor.reapplyMine}

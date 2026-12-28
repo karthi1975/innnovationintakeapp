@@ -42,7 +42,7 @@ describe('typed words are kept when the saved value changes under them', () => {
     expect(questionBox()).toHaveFocus();
     expect(await screen.findByText(/Someone else changed this while you were typing/)).toBeInTheDocument();
     await user.tab();
-    expect(await screen.findByText('question "q.cost" was changed by someone else.')).toBeInTheDocument();
+    expect(await screen.findByText(/^The question “[^”]*” was changed by someone else\.$/)).toBeInTheDocument();
     expect(labelOf('q.cost')).toBe('Bo cost');
     await user.click(screen.getByRole('button', { name: 'Reapply mine' }));
     await screen.findByText(/^Saved /);
@@ -74,6 +74,6 @@ describe('typed words are kept when the saved value changes under them', () => {
     const sent = fake().edits().length;
     await user.tab();
     expect(fake().edits().length).toBe(sent);
-    expect(screen.queryByText('question "q.cost" was changed by someone else.')).toBeNull();
+    expect(screen.queryByText(/^The question “[^”]*” was changed by someone else\.$/)).toBeNull();
   });
 });

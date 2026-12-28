@@ -12,10 +12,11 @@ import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/pro
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { formatAnswer } from '../fields/registry.ts';
+import { STATE_WORDS } from '../doors/doorWords.ts';
 import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, type DomainProgressInput } from '../submission/domainProgress.ts';
 import { decisionText } from '../submission/format.ts';
 import { holderOf } from '../submission/holder.ts';
-import { baseDefinition, blockContent, longDate, NOT_ANSWERED, SAMPLE_NOTICE, type ExportMeta } from './pdfCommon.ts';
+import { baseDefinition, blockContent, longDate, NOT_ANSWERED, SAMPLE_NOTICE, sentences, type ExportMeta } from './pdfCommon.ts';
 
 export type ExportLine =
   | { kind: 'field'; label: string; text: string; note?: string | undefined }
@@ -41,6 +42,8 @@ type Questions = readonly Pick<Question, 'id' | 'label'>[];
 const labelOf = (questions: Questions, id: QuestionId): string => questions.find((q) => q.id === id)?.label ?? id;
 const field = (label: string, text: string, note?: string): ExportLine => ({ kind: 'field', label, text, note });
 const text = (t: string): ExportLine => ({ kind: 'text', text: t });
+/** A state of an IT domain requirement in words, never the name it has in the code. */
+const stateWords = (state: string): string => (state in STATE_WORDS ? STATE_WORDS[state as keyof typeof STATE_WORDS].label : state);
 const asText = (q: Question | undefined, v: AnswerValue): string => (q ? formatAnswer(q, v) : typeof v === 'string' ? v : JSON.stringify(v));
 
 function answerLines(questions: readonly Question[], ids: readonly QuestionId[], answers: Readonly<Record<QuestionId, AnswerValue | undefined>>): ExportLine[] {
@@ -61,9 +64,10 @@ function domainSection(input: DomainProgressInput, undecided: readonly { label: 
   const { rows, total, signed, notInvolved } = domainProgress(input);
   const lines: ExportLine[] = rows.map((r) =>
     field(
-      `${r.label}: ${r.status}`,
-      [r.why ? `Why: ${r.why}` : '', r.comment ? `“${r.comment}”` : '', r.withdrawn ? `Sign-off withdrawn: ${r.withdrawn}` : ''].filter(Boolean).join('. '),
-      r.notes.join('. ') || undefined,
+      // A PDF is kept: the day always has its year.
+      `${r.label}: ${r.signed && r.signedOffAt ? `Signed off on ${longDate(r.signedOffAt)}` : r.status}`,
+      sentences([r.why ? `Why: ${r.why}` : '', r.comment ? `“${r.comment}”` : '', r.withdrawn ? `Sign-off withdrawn: ${r.withdrawn}` : '']),
+      sentences(r.notes) || undefined,
     ),
   );
   for (const r of notInvolved) lines.push(field(`${r.label}: Not involved`, r.reason));
@@ -73,9 +77,19 @@ function domainSection(input: DomainProgressInput, undecided: readonly { label: 
 
 function doorLines(items: readonly SubmitterDoorItem[], questions: readonly Question[]): ExportLine[] {
   return items.flatMap((d): ExportLine[] => {
-    const lines: ExportLine[] = [field(d.label, d.reason || d.state)];
+    const lines: ExportLine[] = [field(d.label, d.reason || stateWords(d.state))];
     const c = d.content;
-    if (c?.answers) for (const [id, v] of Object.entries(c.answers)) lines.push(field(labelOf(questions, id), asText(questions.find((q) => q.id === id), v)));
+    if (c?.answers)
+      for (const [id, v] of Object.entries(c.answers))
+        lines.push(
+          field(
+            labelOf(questions, id),
+            asText(
+              questions.find((q) => q.id === id),
+              v,
+            ),
+          ),
+        );
     if (c?.externalForm) lines.push(field('Form status', [c.externalForm.status, c.externalForm.reference].filter(Boolean).join(', ')));
     if (c?.document) lines.push({ kind: 'document', ...c.document });
     return lines;
@@ -116,21 +130,29 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
     lines:
       v.scores.length > 0
         ? v.scores.map((s) =>
-            field(`${s.label}: ${s.score}${s.scaleMax !== undefined ? ` of ${s.scaleMax}` : ''}${s.rubricLabel ? ` (${s.rubricLabel})` : ''}`, s.rationale, [`Confirmed by ${s.confirmedBy}`, s.outdatedLabel].filter(Boolean).join('. ')),
+            field(
+              `${s.label}: ${s.score}${s.scaleMax !== undefined ? ` of ${s.scaleMax}` : ''}${s.rubricLabel ? ` (${s.rubricLabel})` : ''}`,
+              s.rationale,
+              sentences([`Confirmed by ${s.confirmedBy}`, s.outdatedLabel]),
+            ),
           )
         : [text('No confirmed score yet.')],
   });
   // Nothing about the summary unless the owner may read text of it.
-  if (v.committeeSummary !== undefined) sections.push({ heading: 'Summary for the committee', lines: [text(v.committeeSummary), ...(v.committeeSummaryOutdatedLabel ? [text(v.committeeSummaryOutdatedLabel)] : [])] });
+  if (v.committeeSummary !== undefined)
+    sections.push({ heading: 'Summary for the committee', lines: [text(v.committeeSummary), ...(v.committeeSummaryOutdatedLabel ? [text(v.committeeSummaryOutdatedLabel)] : [])] });
   if (v.doors && v.doors.length > 0) sections.push({ heading: 'IT domain work', lines: doorLines(v.doors, questions) });
   sections.push({
     heading: 'Files',
     lines:
       v.attachments.length > 0
-        ? v.attachments.map((a) => field(a.displayName, a.status === 'removed' ? (a.removedAt ? longDate(a.removedAt) : '') : [a.statusLabel, a.documentKind].filter(Boolean).join('. ')))
+        ? v.attachments.map((a) => field(a.displayName, a.status === 'removed' ? (a.removedAt ? longDate(a.removedAt) : '') : sentences([a.statusLabel, a.documentKind])))
         : [text('No files.')],
   });
-  sections.push({ heading: 'History', lines: v.history.length > 0 ? v.history.map((h) => field(`${longDate(h.at)}, ${h.actor}`, `${h.label}${h.reason ? ` (“${h.reason}”)` : ''}`)) : [text('Nothing yet.')] });
+  sections.push({
+    heading: 'History',
+    lines: v.history.length > 0 ? v.history.map((h) => field(`${longDate(h.at)}, ${h.actor}`, `${h.label}${h.reason ? ` (“${h.reason}”)` : ''}`)) : [text('Nothing yet.')],
+  });
   return {
     reference: v.reference,
     title: `${v.reference ? `${v.reference} ` : ''}${v.title || 'Untitled idea'}`,
@@ -162,7 +184,11 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
   const submitterIds = definition.views.find((v) => v.id === submitterViewId)?.questionIds ?? [];
   const visible = (id: QuestionId): boolean => isQuestionVisible(definition, record.answers, id);
   const said = answerLines(definition.questions, submitterIds.filter(visible), record.answers);
-  const recorded = answerLines(definition.questions, Object.keys(record.answers).filter((k) => !submitterIds.includes(k) && visible(k)), record.answers);
+  const recorded = answerLines(
+    definition.questions,
+    Object.keys(record.answers).filter((k) => !submitterIds.includes(k) && visible(k)),
+    record.answers,
+  );
   const sections: ExportSection[] = [
     { heading: 'Where it is', lines: [field('Stage', i.stageLabel), field('Assigned to', i.assignee ?? 'Not assigned'), field('Submitted by', record.submitter.name)] },
     { heading: 'What the submitter said', lines: said.length > 0 ? said : [text('The submitter has not answered anything.')] },
@@ -192,7 +218,13 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
     if (a?.confirmedBy === undefined) return [];
     const max = definition.rubrics?.find((x) => x.id === a.rubricId)?.scale.max;
     const outdated = i.confirmedOutdated?.domains[r.domain] === true;
-    return [field(`${domainLabel(r.domain)}: ${a.score}${max !== undefined ? ` of ${max}` : ''}`, a.rationale, [`Confirmed by ${a.confirmedBy}`, outdated ? CONFIRMED_BEFORE_CHANGE : ''].filter(Boolean).join('. '))];
+    return [
+      field(
+        `${domainLabel(r.domain)}: ${a.score}${max !== undefined ? ` of ${max}` : ''}`,
+        a.rationale,
+        sentences([`Confirmed by ${a.confirmedBy}`, outdated ? CONFIRMED_BEFORE_CHANGE : '']),
+      ),
+    ];
   });
   sections.push({ heading: 'Scores', lines: scores.length > 0 ? scores : [text('No confirmed score yet.')] });
   const cs = record.committeeSummary;
@@ -200,20 +232,26 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
     heading: 'Summary for the committee',
     lines:
       cs?.confirmedBy !== undefined
-        ? [field('Confirmed summary', cs.text, [`Confirmed by ${cs.confirmedBy}`, i.confirmedOutdated?.summary === true ? CONFIRMED_BEFORE_CHANGE : ''].filter(Boolean).join('. '))]
+        ? [field('Confirmed summary', cs.text, sentences([`Confirmed by ${cs.confirmedBy}`, i.confirmedOutdated?.summary === true ? CONFIRMED_BEFORE_CHANGE : '']))]
         : [text('It has not been written yet.')],
   });
   if (i.doors && i.doors.requirements.length > 0) {
     const lines: ExportLine[] = [];
     for (const r of i.doors.requirements) {
-      lines.push(field(r.label, r.reason || r.state));
+      lines.push(field(r.label, r.reason || stateWords(r.state)));
       const snap = i.snapshots.find((s) => s.requirementId === r.requirementId);
       if (snap) lines.push({ kind: 'document', seq: snap.seq, issuedAt: snap.issuedAt, model: snap.model });
     }
     lines.push(...answerLines(definition.questions, Object.keys(i.doors.answers), i.doors.answers));
     sections.push({ heading: 'IT domain work', lines });
   }
-  return { reference: record.reference, title: `${record.reference ? `${record.reference} ` : ''}${record.title || 'Untitled idea'}`, subtitle: i.typeLabel, sections, sample: i.sample === true };
+  return {
+    reference: record.reference,
+    title: `${record.reference ? `${record.reference} ` : ''}${record.title || 'Untitled idea'}`,
+    subtitle: i.typeLabel,
+    sections,
+    sample: i.sample === true,
+  };
 }
 
 function lineContent(l: ExportLine): Content[] {
@@ -229,7 +267,10 @@ function lineContent(l: ExportLine): Content[] {
 }
 
 export function requestPdfDefinition(ex: RequestExport, meta: ExportMeta): TDocumentDefinitions {
-  const content: Content[] = [{ text: ex.title, style: 'h1', headlineLevel: 1 }, { text: ex.subtitle, style: 'meta' }];
+  const content: Content[] = [
+    { text: ex.title, style: 'h1', headlineLevel: 1 },
+    { text: ex.subtitle, style: 'meta' },
+  ];
   if (ex.sample || meta.sample) content.push({ text: SAMPLE_NOTICE, style: 'banner' });
   for (const s of ex.sections) {
     content.push({ text: s.heading, style: 'h2', headlineLevel: 2 });

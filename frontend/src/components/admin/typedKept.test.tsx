@@ -48,7 +48,10 @@ function Box({ api, record, initial }: { api: TypingApi; record: (w: string) => 
 }
 
 /** Pressing a page button without moving focus out of the box (the change comes from outside). */
-const press = (name: string) => act(async () => { screen.getByRole('button', { name }).click(); });
+const press = (name: string) =>
+  act(async () => {
+    screen.getByRole('button', { name }).click();
+  });
 
 describe('CommitInput: spaces at the end', () => {
   it('puts the trimmed words in the box when they are sent, and says nothing was changed under them after the own save', async () => {
@@ -147,7 +150,9 @@ describe('ContactFields', () => {
     const name = screen.getByRole('textbox', { name: 'Owner: name' });
     await user.clear(name);
     await user.type(name, 'Ada Name');
-    await act(async () => { screen.getByRole('button', { name: 'they change it' }).click(); });
+    await act(async () => {
+      screen.getByRole('button', { name: 'they change it' }).click();
+    });
     expect(name).toHaveValue('Ada Name');
     expect(screen.getByRole('textbox', { name: 'Owner: email' })).toHaveValue('bo@example.org'); // not typed in: follows
     expect(await screen.findByText(/Someone else changed this while you were typing/)).toBeInTheDocument();
@@ -158,7 +163,7 @@ describe('ContactFields', () => {
   });
 });
 describe('ContactList', () => {
-  it('keeps typed words in a contact when another administrator changes that contact\'s email', async () => {
+  it("keeps typed words in a contact when another administrator changes that contact's email", async () => {
     const user = userEvent.setup();
     const t = fakeTyping();
     function List() {

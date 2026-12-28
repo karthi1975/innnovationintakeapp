@@ -37,7 +37,10 @@ describe('unsaved edits', () => {
   it('two failed edits are both replayed by Try again, and the line stays Not saved until then', async () => {
     const { result } = await open();
     fake.failEdits = 2;
-    await act(async () => { await result.current.send(label('q.size', 'A')); await result.current.send(label('q.cost', 'B')); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'A'));
+      await result.current.send(label('q.cost', 'B'));
+    });
     expect(result.current.status).toEqual({ kind: 'failed' });
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.status?.kind).toBe('saved'));
@@ -47,9 +50,13 @@ describe('unsaved edits', () => {
   it('a newer saved edit of the same item is not put back by Try again', async () => {
     const { result } = await open();
     fake.failEdits = 1;
-    await act(async () => { await result.current.send(label('q.size', 'OLD')); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'OLD'));
+    });
     expect(result.current.status).toEqual({ kind: 'failed' });
-    await act(async () => { await result.current.send(label('q.size', 'NEW')); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'NEW'));
+    });
     expect(labelOf('q.size')).toBe('NEW');
     expect(result.current.status?.kind).toBe('saved');
     act(() => result.current.retry());
@@ -91,7 +98,10 @@ describe('unsaved edits', () => {
     const { result } = await open();
     fake.otherAdminEdit(label('q.size', 'Theirs 1'));
     fake.otherAdminEdit(label('q.cost', 'Theirs 2'));
-    await act(async () => { await result.current.send({ ...label('q.size', 'M1') }); await result.current.send(label('q.cost', 'M2')); });
+    await act(async () => {
+      await result.current.send({ ...label('q.size', 'M1') });
+      await result.current.send(label('q.cost', 'M2'));
+    });
     expect(result.current.conflictsWaiting).toBe(2);
     const first = result.current.conflict?.entity;
     act(() => result.current.dismissConflict());
@@ -103,16 +113,22 @@ describe('unsaved edits', () => {
     async function setup() {
       const hook = await open();
       fake.failEdits = 1;
-      await act(async () => { await hook.result.current.send(label('q.cost', 'Cost mine')); });
+      await act(async () => {
+        await hook.result.current.send(label('q.cost', 'Cost mine'));
+      });
       fake.otherAdminEdit(label('q.size', 'Theirs'));
-      await act(async () => { await hook.result.current.send(label('q.size', 'Size mine')); });
+      await act(async () => {
+        await hook.result.current.send(label('q.size', 'Size mine'));
+      });
       expect(hook.result.current.conflict).not.toBeNull();
       expect(hook.result.current.status).toEqual({ kind: 'failed' });
       return hook;
     }
     it('See theirs keeps the failed edit of the other item', async () => {
       const { result } = await setup();
-      await act(async () => { await result.current.seeTheirs(); });
+      await act(async () => {
+        await result.current.seeTheirs();
+      });
       expect(result.current.status).toEqual({ kind: 'failed' });
       act(() => result.current.retry());
       await waitFor(() => expect(labelOf('q.cost')).toBe('Cost mine'));
@@ -120,7 +136,9 @@ describe('unsaved edits', () => {
     });
     it('Reapply mine saves mine and keeps the failed edit of the other item', async () => {
       const { result } = await setup();
-      await act(async () => { await result.current.reapplyMine(); });
+      await act(async () => {
+        await result.current.reapplyMine();
+      });
       expect(labelOf('q.size')).toBe('Size mine');
       expect(result.current.status).toEqual({ kind: 'failed' });
     });
@@ -148,19 +166,25 @@ describe('unsaved edits', () => {
     it('an edit of the same item made while Try again is reading is not overwritten by the older one', async () => {
       const { result } = await open();
       fake.failEdits = 1;
-      await act(async () => { await result.current.send(label('q.size', 'OLD')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'OLD'));
+      });
       wrap((c, real) => (isDraftRead(c) ? new Promise((r) => setTimeout(r, 150)).then(() => real(c as never)) : undefined));
       act(() => result.current.retry());
-      await act(async () => { await result.current.send(label('q.size', 'NEW')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'NEW'));
+      });
       await idle();
       await new Promise((r) => setTimeout(r, 300));
       expect(labelOf('q.size')).toBe('NEW');
     });
 
-    it('Try again does not overwrite another administrator\'s change to the same item: it becomes a conflict', async () => {
+    it("Try again does not overwrite another administrator's change to the same item: it becomes a conflict", async () => {
       const { result } = await open();
       fake.failEdits = 1;
-      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'Mine'));
+      });
       fake.otherAdminEdit(label('q.size', 'Theirs'));
       act(() => result.current.retry());
       await waitFor(() => expect(result.current.conflict?.entity).toBe('question:q.size'));
@@ -171,20 +195,30 @@ describe('unsaved edits', () => {
     it('a newer edit folded into a failed one keeps the older base, so their change in between is a conflict', async () => {
       const { result } = await open();
       fake.failEdits = 1;
-      await act(async () => { await result.current.send(label('q.size', 'OLD')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'OLD'));
+      });
       fake.otherAdminEdit(label('q.size', 'Theirs'));
-      await act(async () => { await result.current.send(label('q.cost', 'Moves the revision on')); });
-      await act(async () => { await result.current.send(label('q.size', 'NEW')); });
+      await act(async () => {
+        await result.current.send(label('q.cost', 'Moves the revision on'));
+      });
+      await act(async () => {
+        await result.current.send(label('q.size', 'NEW'));
+      });
       expect(result.current.conflict).not.toBeNull();
       expect(labelOf('q.size')).toBe('Theirs');
     });
 
-    it('Reapply mine uses the newest base: it is the person\'s choice', async () => {
+    it("Reapply mine uses the newest base: it is the person's choice", async () => {
       const { result } = await open();
       fake.otherAdminEdit(label('q.size', 'Theirs'));
-      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'Mine'));
+      });
       expect(result.current.conflict).not.toBeNull();
-      await act(async () => { await result.current.reapplyMine(); });
+      await act(async () => {
+        await result.current.reapplyMine();
+      });
       expect(labelOf('q.size')).toBe('Mine');
     });
 
@@ -194,11 +228,15 @@ describe('unsaved edits', () => {
       wrap((c, real) => {
         if (lost && isEdit(c)) {
           lost = false;
-          return real(c as never).then(() => { throw new AxiosError('Network Error', 'ERR_NETWORK', c as never); });
+          return real(c as never).then(() => {
+            throw new AxiosError('Network Error', 'ERR_NETWORK', c as never);
+          });
         }
         return undefined;
       });
-      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'Mine'));
+      });
       expect(result.current.status).toEqual({ kind: 'failed' });
       const sent = fake.edits().length;
       act(() => result.current.retry());
@@ -214,11 +252,21 @@ describe('unsaved edits', () => {
       wrap((c) => {
         if (once && isEdit(c)) {
           once = false;
-          return Promise.reject(new AxiosError('Unauthorized', '401', c as never, {}, { data: { error: { code: 'UNAUTHENTICATED', message: 'Sign in again.' } }, status: 401, statusText: '', headers: {}, config: c as never }));
+          return Promise.reject(
+            new AxiosError(
+              'Unauthorized',
+              '401',
+              c as never,
+              {},
+              { data: { error: { code: 'UNAUTHENTICATED', message: 'Sign in again.' } }, status: 401, statusText: '', headers: {}, config: c as never },
+            ),
+          );
         }
         return undefined;
       });
-      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'Mine'));
+      });
       expect(result.current.status).toEqual({ kind: 'failed' });
       expect(result.current.problem).toBeNull();
       act(() => result.current.retry());
@@ -228,16 +276,29 @@ describe('unsaved edits', () => {
     it('R6: a draft read that comes back older than a save made meanwhile is not put back on screen', async () => {
       const { result } = await open();
       fake.failEdits = 1;
-      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'Mine'));
+      });
       fake.otherAdminEdit(label('q.size', 'Theirs'));
-      wrap((c, real) => (isDraftRead(c) ? real(c as never).then(async (r) => { await new Promise((x) => setTimeout(x, 150)); return r; }) : undefined));
+      wrap((c, real) =>
+        isDraftRead(c)
+          ? real(c as never).then(async (r) => {
+              await new Promise((x) => setTimeout(x, 150));
+              return r;
+            })
+          : undefined,
+      );
       act(() => result.current.retry());
       await new Promise((r) => setTimeout(r, 40));
-      await act(async () => { await result.current.send(label('q.cost', 'Saved meanwhile')); });
+      await act(async () => {
+        await result.current.send(label('q.cost', 'Saved meanwhile'));
+      });
       await new Promise((r) => setTimeout(r, 400));
       expect(result.current.definition.questions.find((q) => q.id === 'q.cost')?.label).toBe('Saved meanwhile');
       expect(result.current.revision).toBe(fake.draftOf().revision);
-      await act(async () => { await result.current.send(label('q.cost', 'Next')); });
+      await act(async () => {
+        await result.current.send(label('q.cost', 'Next'));
+      });
       expect(result.current.conflict?.entity).toBe('question:q.size'); // theirs, from the retry; nothing about the cost
       expect(labelOf('q.cost')).toBe('Next');
     });
@@ -245,7 +306,9 @@ describe('unsaved edits', () => {
     it('R7: your own newer edit of the item (another window) with different values is a conflict to choose', async () => {
       const { result } = await open();
       fake.failEdits = 1;
-      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'Mine'));
+      });
       fake.otherAdminEdit(label('q.size', 'From the other window'), 'Ada Park');
       act(() => result.current.retry());
       await waitFor(() => expect(result.current.conflict?.entity).toBe('question:q.size'));
@@ -270,11 +333,15 @@ describe('unsaved edits', () => {
       wrap((c, real) => {
         if (lost && isEdit(c)) {
           lost = false;
-          return real(c as never).then(() => { throw new AxiosError('Network Error', 'ERR_NETWORK', c as never); });
+          return real(c as never).then(() => {
+            throw new AxiosError('Network Error', 'ERR_NETWORK', c as never);
+          });
         }
         return undefined;
       });
-      await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' }); });
+      await act(async () => {
+        await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' });
+      });
       expect(labelOf('q.size')).toBeUndefined();
       expect(result.current.status).toEqual({ kind: 'failed' });
       act(() => result.current.retry());
@@ -286,10 +353,14 @@ describe('unsaved edits', () => {
     it('R12: Reapply mine says so when the read fails, and keeps the change waiting', async () => {
       const { result } = await open();
       fake.otherAdminEdit(label('q.size', 'Theirs'));
-      await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+      await act(async () => {
+        await result.current.send(label('q.size', 'Mine'));
+      });
       expect(result.current.conflict).not.toBeNull();
       wrap((c) => (isDraftRead(c) ? Promise.reject(new AxiosError('Network Error', 'ERR_NETWORK', c as never)) : undefined));
-      await act(async () => { await result.current.reapplyMine(); });
+      await act(async () => {
+        await result.current.reapplyMine();
+      });
       expect(result.current.problem).toMatch(/could not read the latest draft/);
       expect(result.current.conflict).not.toBeNull();
     });
@@ -303,8 +374,12 @@ describe('round 3: judged against the item as the person saw it', () => {
   it('S1: after a failed save, removing the same item and Try again finishes both with no false conflict', async () => {
     const { result } = await open();
     fake.failEdits = 1;
-    await act(async () => { await result.current.send(label('q.notes', 'Changed')); });
-    await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.notes' }); });
+    await act(async () => {
+      await result.current.send(label('q.notes', 'Changed'));
+    });
+    await act(async () => {
+      await result.current.send({ op: 'remove', collection: 'question', id: 'q.notes' });
+    });
     act(() => result.current.retry());
     await new Promise((r) => setTimeout(r, 400));
     expect(result.current.conflict).toBeNull();
@@ -319,8 +394,12 @@ describe('round 3: judged against the item as the person saw it', () => {
     [a[a.length - 1], a[a.length - 2]] = [a[a.length - 2]!, a[a.length - 1]!];
     const b = [...a].reverse();
     fake.failEdits = 1;
-    await act(async () => { await result.current.send(reorder(a)); });
-    await act(async () => { await result.current.send(reorder(b)); });
+    await act(async () => {
+      await result.current.send(reorder(a));
+    });
+    await act(async () => {
+      await result.current.send(reorder(b));
+    });
     act(() => result.current.retry());
     await new Promise((r) => setTimeout(r, 400));
     expect(result.current.conflict).toBeNull();
@@ -328,10 +407,11 @@ describe('round 3: judged against the item as the person saw it', () => {
     expect(viewIds()).toEqual(b);
   });
 
-  it('S2: a quick edit made after a reply that reports someone else\'s change is still a conflict', async () => {
+  it("S2: a quick edit made after a reply that reports someone else's change is still a conflict", async () => {
     const { result } = await open();
     const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
-    api.defaults.adapter = ((c: { url?: string; data?: string }) => (isEditTo(c, 'q.size') ? new Promise((r) => setTimeout(r, 120)).then(() => real(c as never)) : real(c as never))) as never;
+    api.defaults.adapter = ((c: { url?: string; data?: string }) =>
+      isEditTo(c, 'q.size') ? new Promise((r) => setTimeout(r, 120)).then(() => real(c as never)) : real(c as never)) as never;
     fake.otherAdminEdit(label('q.size', 'Theirs'));
     await act(async () => {
       const first = result.current.send(label('q.cost', 'Cost first'));
@@ -347,7 +427,9 @@ describe('round 3: judged against the item as the person saw it', () => {
   it('S4: a conflict with your own earlier change says "You", not your name as if someone else', async () => {
     const { result } = await open();
     fake.otherAdminEdit(label('q.size', 'From another window'), 'Ada Park');
-    await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'Mine'));
+    });
     expect(result.current.conflict?.message).toMatch(/^You changed/);
   });
 });
@@ -368,18 +450,26 @@ describe('an edit sent after a reply arrived and before React has drawn it', () 
   it('is judged against the text still on screen: a change by someone else in that reply is a conflict, never overwritten', async () => {
     const { result, client } = await open();
     fake.failEdits = 1;
-    await act(async () => { await result.current.send(label('q.size', 'Mine')); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'Mine'));
+    });
     fake.otherAdminEdit(label('q.cost', 'BEA'), 'Bea Lin');
     let seen: string | undefined;
     let sent: Promise<boolean> | undefined;
-    const gap = inTheGap(client, () => true, () => {
-      seen = costOnScreen(result);
-      sent = result.current.send(label('q.cost', 'MINE'));
-    });
+    const gap = inTheGap(
+      client,
+      () => true,
+      () => {
+        seen = costOnScreen(result);
+        sent = result.current.send(label('q.cost', 'MINE'));
+      },
+    );
     result.current.retry(); // reads the newest draft, which holds Bea's text
     await waitFor(() => expect(sent).toBeDefined());
     gap.stop();
-    await act(async () => { await sent; });
+    await act(async () => {
+      await sent;
+    });
     expect(seen).toBe('What will it cost?'); // Bea's text was not drawn yet
     expect(labelOf('q.cost')).toBe('BEA');
     expect(result.current.conflict?.message).toMatch(/^Bea Lin changed/);
@@ -388,23 +478,31 @@ describe('an edit sent after a reply arrived and before React has drawn it', () 
   it('two quick edits of the same item by the same person are never a conflict with themselves', async () => {
     const { result, client } = await open();
     let second: Promise<boolean> | undefined;
-    const gap = inTheGap(client, () => labelOf('q.cost') === 'First', () => {
-      second = result.current.send(label('q.cost', 'Second'));
-    });
+    const gap = inTheGap(
+      client,
+      () => labelOf('q.cost') === 'First',
+      () => {
+        second = result.current.send(label('q.cost', 'Second'));
+      },
+    );
     const first = result.current.send(label('q.cost', 'First'));
     await waitFor(() => expect(second).toBeDefined());
     gap.stop();
-    await act(async () => { await Promise.all([first, second]); });
+    await act(async () => {
+      await Promise.all([first, second]);
+    });
     expect(await second).toBe(true);
     expect(labelOf('q.cost')).toBe('Second');
     expect(result.current.conflict).toBeNull();
     expect(result.current.status?.kind).toBe('saved');
   });
 
-  it('an edit made while another is on its way keeps its own item\'s revision, though the first reply brings a newer one', async () => {
+  it("an edit made while another is on its way keeps its own item's revision, though the first reply brings a newer one", async () => {
     const { result } = await open();
     fake.otherAdminEdit(label('q.cost', 'BEA'), 'Bea Lin');
-    await act(async () => { await Promise.all([result.current.send(label('q.size', 'Mine')), result.current.send(label('q.cost', 'MINE'))]); });
+    await act(async () => {
+      await Promise.all([result.current.send(label('q.size', 'Mine')), result.current.send(label('q.cost', 'MINE'))]);
+    });
     expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['Mine', 'BEA']);
     expect(result.current.conflict?.message).toMatch(/^Bea Lin changed/);
   });
@@ -413,11 +511,19 @@ describe('an edit sent after a reply arrived and before React has drawn it', () 
 it('Try again ends as Saved when it sends one edit and finds that the last one was already kept (only its reply was lost)', async () => {
   const { result } = await open();
   fake.failEdits = 1;
-  await act(async () => { await result.current.send(label('q.size', 'A')); });
+  await act(async () => {
+    await result.current.send(label('q.size', 'A'));
+  });
   const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
   api.defaults.adapter = ((c: { url?: string; data?: string }) =>
-    isEditTo(c, 'q.cost') ? real(c as never).then(() => { throw new AxiosError('Network Error', 'ERR_NETWORK', c as never); }) : real(c as never)) as never;
-  await act(async () => { await result.current.send(label('q.cost', 'B')); });
+    isEditTo(c, 'q.cost')
+      ? real(c as never).then(() => {
+          throw new AxiosError('Network Error', 'ERR_NETWORK', c as never);
+        })
+      : real(c as never)) as never;
+  await act(async () => {
+    await result.current.send(label('q.cost', 'B'));
+  });
   expect(result.current.status).toEqual({ kind: 'failed' });
   act(() => result.current.retry());
   await waitFor(() => expect(result.current.status?.kind).toBe('saved'));
@@ -428,18 +534,28 @@ describe('Reapply mine while another save of ours is still on its way', () => {
   it('waits for that save, and tells of a second change by someone else that came meanwhile before it goes over it', async () => {
     const { result } = await open();
     fake.otherAdminEdit(label('q.size', 'Theirs 1'));
-    await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'Size mine'));
+    });
     expect(result.current.conflict).not.toBeNull();
     // the reply to a save of another item is slow, and meanwhile the same administrator changes q.size again
     const real = api.defaults.adapter as unknown as (c: never) => Promise<unknown>;
-    api.defaults.adapter = ((c: { url?: string; data?: string }) => (isEditTo(c, 'q.cost') ? new Promise((r) => setTimeout(r, 150)).then(() => real(c as never)) : real(c as never))) as never;
+    api.defaults.adapter = ((c: { url?: string; data?: string }) =>
+      isEditTo(c, 'q.cost') ? new Promise((r) => setTimeout(r, 150)).then(() => real(c as never)) : real(c as never)) as never;
     let slow: Promise<boolean> = Promise.resolve(false);
-    act(() => { slow = result.current.send(label('q.cost', 'Cost mine')); });
+    act(() => {
+      slow = result.current.send(label('q.cost', 'Cost mine'));
+    });
     fake.otherAdminEdit(label('q.size', 'Theirs 2'));
-    await act(async () => { await result.current.reapplyMine(); await slow; });
+    await act(async () => {
+      await result.current.reapplyMine();
+      await slow;
+    });
     expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['Theirs 2', 'Cost mine']);
     expect(result.current.conflict?.again).toBe(true);
-    await act(async () => { await result.current.reapplyMine(); });
+    await act(async () => {
+      await result.current.reapplyMine();
+    });
     expect([labelOf('q.size'), labelOf('q.cost')]).toEqual(['Size mine', 'Cost mine']);
     expect(result.current.conflict).toBeNull();
   });
@@ -451,14 +567,18 @@ describe('A second change to the same item while its conflict waits (H2)', () =>
   async function conflicted() {
     const hook = await open();
     fake.otherAdminEdit(label('q.size', 'Theirs'));
-    await act(async () => { await hook.result.current.send(label('q.size', 'Size mine')); });
+    await act(async () => {
+      await hook.result.current.send(label('q.size', 'Size mine'));
+    });
     expect(hook.result.current.conflict).not.toBeNull();
     return hook;
   }
 
   it('keeps the first change waiting, adds the second to it, and shows the second on screen', async () => {
     const { result } = await conflicted();
-    await act(async () => { await result.current.send(help('q.size', 'Help mine')); });
+    await act(async () => {
+      await result.current.send(help('q.size', 'Help mine'));
+    });
     expect(result.current.conflict?.mine).toMatchObject({ op: 'update', set: { label: 'Size mine', help: 'Help mine' } });
     expect(result.current.conflictsWaiting).toBe(1);
     const q = result.current.definition.questions.find((x) => x.id === 'q.size');
@@ -470,10 +590,16 @@ describe('A second change to the same item while its conflict waits (H2)', () =>
   it('Reapply mine tells of their later change first, then sends both on top of it, and their other fields stay', async () => {
     const { result } = await conflicted();
     fake.otherAdminEdit(help('q.size', 'Their help')); // later, they also change a field I did not touch yet
-    await act(async () => { await result.current.send({ op: 'update', collection: 'question', id: 'q.size', set: { caption: 'Cap mine' } }); });
-    await act(async () => { await result.current.reapplyMine(); });
+    await act(async () => {
+      await result.current.send({ op: 'update', collection: 'question', id: 'q.size', set: { caption: 'Cap mine' } });
+    });
+    await act(async () => {
+      await result.current.reapplyMine();
+    });
     expect([labelOf('q.size'), result.current.conflict?.again]).toEqual(['Theirs', true]);
-    await act(async () => { await result.current.reapplyMine(); });
+    await act(async () => {
+      await result.current.reapplyMine();
+    });
     const q = fake.draftOf().definition.questions.find((x) => x.id === 'q.size');
     expect([q?.label, q?.caption, q?.help]).toEqual(['Size mine', 'Cap mine', 'Their help']);
     expect(result.current.conflict).toBeNull();
@@ -481,9 +607,13 @@ describe('A second change to the same item while its conflict waits (H2)', () =>
 
   it('Keep theirs gives up both, and the boxes show theirs', async () => {
     const { result } = await conflicted();
-    await act(async () => { await result.current.send(help('q.size', 'Help mine')); });
+    await act(async () => {
+      await result.current.send(help('q.size', 'Help mine'));
+    });
     act(() => result.current.dismissConflict());
-    await act(async () => { await result.current.seeTheirs(); });
+    await act(async () => {
+      await result.current.seeTheirs();
+    });
     expect(result.current.conflict).toBeNull();
     expect(labelOf('q.size')).toBe('Theirs');
   });
@@ -498,15 +628,21 @@ describe('A change that cannot be folded into the waiting conflict waits behind 
     const { result } = await open();
     const before = requiredOf('q.size');
     fake.otherAdminEdit(label('q.size', 'Theirs'));
-    await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'Size mine'));
+    });
     let ok = false;
-    await act(async () => { ok = await result.current.send(required('q.size', before !== true)); });
+    await act(async () => {
+      ok = await result.current.send(required('q.size', before !== true));
+    });
     expect(ok).toBe(true);
     expect(result.current.problem).toBeNull();
     expect(result.current.conflict?.also).toEqual([required('q.size', before !== true)]);
     expect(result.current.definition.questions.find((x) => x.id === 'q.size')?.required).toBe(before !== true);
     expect(requiredOf('q.size')).toBe(before); // nothing sent over theirs
-    await act(async () => { await result.current.reapplyMine(); });
+    await act(async () => {
+      await result.current.reapplyMine();
+    });
     expect([labelOf('q.size'), requiredOf('q.size')]).toEqual(['Size mine', before !== true]);
     expect(result.current.conflict).toBeNull();
   });
@@ -515,13 +651,19 @@ describe('A change that cannot be folded into the waiting conflict waits behind 
     const { result } = await open();
     const before = requiredOf('q.size');
     fake.otherAdminEdit(required('q.size', before !== true));
-    await act(async () => { await result.current.send(required('q.size', before === true ? false : true)); });
+    await act(async () => {
+      await result.current.send(required('q.size', before === true ? false : true));
+    });
     expect(result.current.conflict).not.toBeNull();
     let ok = false;
-    await act(async () => { ok = await result.current.send(labelEdit('q.size', 'Size mine')); });
+    await act(async () => {
+      ok = await result.current.send(labelEdit('q.size', 'Size mine'));
+    });
     expect(ok).toBe(true);
     expect(result.current.definition.questions.find((x) => x.id === 'q.size')?.label).toBe('Size mine');
-    await act(async () => { await result.current.reapplyMine(); });
+    await act(async () => {
+      await result.current.reapplyMine();
+    });
     expect(labelOf('q.size')).toBe('Size mine');
     expect(requiredOf('q.size')).toBe(before === true ? false : true);
   });
@@ -529,11 +671,17 @@ describe('A change that cannot be folded into the waiting conflict waits behind 
   it('text conflict, then the question removed: the removal waits, Reapply mine removes it', async () => {
     const { result } = await open();
     fake.otherAdminEdit(label('q.size', 'Theirs'));
-    await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
-    await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' }); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'Size mine'));
+    });
+    await act(async () => {
+      await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' });
+    });
     expect(result.current.conflict?.mine).toMatchObject({ op: 'remove' });
     expect(labelOf('q.size')).toBe('Theirs');
-    await act(async () => { await result.current.reapplyMine(); });
+    await act(async () => {
+      await result.current.reapplyMine();
+    });
     expect(labelOf('q.size')).toBeUndefined();
     expect(result.current.conflict).toBeNull();
   });
@@ -541,9 +689,13 @@ describe('A change that cannot be folded into the waiting conflict waits behind 
   it('a removal waiting, then text typed: it is refused with the reason, and nothing is lost silently', async () => {
     const { result } = await open();
     fake.otherAdminEdit(label('q.size', 'Theirs'));
-    await act(async () => { await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' }); });
+    await act(async () => {
+      await result.current.send({ op: 'remove', collection: 'question', id: 'q.size' });
+    });
     let ok = true;
-    await act(async () => { ok = await result.current.send(label('q.size', 'Size mine')); });
+    await act(async () => {
+      ok = await result.current.send(label('q.size', 'Size mine'));
+    });
     expect(ok).toBe(false);
     expect(result.current.problem).toMatch(/waiting to be removed.*Reapply mine.*Keep theirs/);
     expect(result.current.conflict).not.toBeNull();
@@ -553,11 +705,14 @@ describe('A change that cannot be folded into the waiting conflict waits behind 
     const { result } = await open();
     const before = requiredOf('q.size');
     fake.otherAdminEdit(label('q.size', 'Theirs'));
-    await act(async () => { await result.current.send(label('q.size', 'Size mine')); });
-    await act(async () => { await result.current.send(required('q.size', before !== true)); });
+    await act(async () => {
+      await result.current.send(label('q.size', 'Size mine'));
+    });
+    await act(async () => {
+      await result.current.send(required('q.size', before !== true));
+    });
     act(() => result.current.dismissConflict());
     expect(result.current.conflict).toBeNull();
     expect(result.current.conflictsWaiting).toBe(0);
   });
 });
-

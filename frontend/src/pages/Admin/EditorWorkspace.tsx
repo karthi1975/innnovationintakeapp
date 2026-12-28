@@ -106,6 +106,12 @@ export function EditorWorkspace({ typeId, type, initial, refreshFailed, onRefres
     setDone(`The draft of ${type.label} was discarded.`);
     at.go(null);
   });
+  // "Discarded" (or published) tells what just happened; once the person edits again it is old news and goes. The line is taken out of the page in one step.
+  const doneAt = useRef(editor.edits);
+  useEffect(() => {
+    if (done === null) doneAt.current = editor.edits;
+    else if (editor.edits !== doneAt.current) setDone(null);
+  }, [done, editor.edits]);
   const doneRef = useRef<HTMLDivElement>(null);
   // After publishing (or discarding) the keyboard is taken to the message that says so, but never out of a box the person is writing in by then.
   useEffect(() => {
