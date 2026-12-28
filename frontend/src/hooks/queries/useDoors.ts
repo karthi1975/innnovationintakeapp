@@ -12,6 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listsChanged } from './listsChanged.ts';
 import { doorService } from '../../services/doorService.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
+import { noteDoorWrite, snapshotReviews } from './ownReads.ts';
 import { WORKSPACE_SUBMISSION_KEY, WORKSPACE_VIEW_KEY } from './useWorkspace.ts';
 
 /** One question's revision, to be stored with that question's own value (a revision never goes in without its value). */
@@ -42,6 +43,7 @@ export function useDoorActions(id: string) {
    * states) and the request's workspace (the analyst's and governance's "not yet" lists) are read again.
    */
   const refresh = async (): Promise<void> => {
+    const before = snapshotReviews(qc, id);
     await Promise.all([
       qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) }),
       qc.invalidateQueries({ queryKey: ['review', id] }),
@@ -50,6 +52,7 @@ export function useDoorActions(id: string) {
       // A door's answers are part of what a sign-off covers: a change can make one out of date, and so move the request in the queues.
       listsChanged(qc),
     ]);
+    noteDoorWrite(qc, id, before);
   };
   /**
    * A write that finds the requirement changed by someone else (409) reads the overview again, so the screen shows what is

@@ -52,6 +52,8 @@ import { KeepSize } from './KeepSize.tsx';
 import { ListedReviewTitle } from './ListedReviewTitle.tsx';
 import { useBackToList } from '../../hooks/useBackToList.ts';
 import { reviewScope } from '../../hooks/stepRecord.ts';
+import { useSeenVersion, type SeenVersion } from '../../hooks/useSeenVersion.ts';
+import { useQueryClient } from '@tanstack/react-query';
 
 /** The label is always words, never colour alone. */
 const TRIGGER_LABEL = { needed: 'Needed', toCheck: 'To check', alsoNeeded: 'Also needed', changedByHand: 'Changed by hand', addedByAi: 'Added automatically by AI' } as const;
@@ -112,6 +114,8 @@ export function DomainReview() {
 function DomainReviewFor({ id, domain }: { id: string; domain: string }) {
   const review = useReview(id, domain);
   const submission = useWorkspaceSubmission(id);
+  const qc = useQueryClient();
+  const seenVersion = useSeenVersion(review.data?.version, id, reviewScope(domain)); // what a write is conditional on: the version this reviewer saw
   // A Reload after a lost answer must read the review and the request (and not be trapped by any other panel that cannot be read).
   const readKeys = useMemo(() => [REVIEW_KEY(id, domain), WORKSPACE_SUBMISSION_KEY(id)], [id, domain]);
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
@@ -125,14 +129,14 @@ function DomainReviewFor({ id, domain }: { id: string; domain: string }) {
   if (!staffData || !definition.data || !review.data) return <NotAvailable />;
   // The same elements on every render, so a failed re-read adds the notice without rebuilding the page (what is typed stays).
   return (
-    <ReadAgainProvider keys={readKeys}>
+    <ReadAgainProvider keys={readKeys} after={() => seenVersion.own(qc.getQueryData<DomainReviewDetail>(REVIEW_KEY(id, domain))?.version ?? seenVersion.get())}>
       <ReReadNotice failed={reads.failed} />
-      <Loaded id={id} domain={domain} detail={review.data} answers={staffData.submission.answers} definition={definition.data} />
+      <Loaded id={id} domain={domain} seen={seenVersion} detail={review.data} answers={staffData.submission.answers} definition={definition.data} />
     </ReadAgainProvider>
   );
 }
 
-function Loaded({ id, domain, detail, answers, definition }: { id: string; domain: string; detail: DomainReviewDetail; answers: Record<string, AnswerValue>; definition: Definition }) {
+function Loaded({ id, domain, seen: seenVersion, detail, answers, definition }: { id: string; seen: SeenVersion; domain: string; detail: DomainReviewDetail; answers: Record<string, AnswerValue>; definition: Definition }) {
   const styles = useStyles();
   const me = useMe();
   const act = useReviewActions(id, domain);
@@ -306,7 +310,7 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
                                 detail.actions.assignToMe.allowed && me.data
                                   ? () => {
                                       const from = detail.assignee && !detail.assignedToMe ? detail.assignee.name : null;
-                                      act.assign.mutate({ oid: me.data.oid, expectedVersion: detail.version }, { onSuccess: () => setTookFrom(from), onError: (e) => void describeError(e) });
+                                      act.assign.mutate({ oid: me.data.oid, expectedVersion: seenVersion.get() }, { onSuccess: (r) => { seenVersion.own(r.review.version); setTookFrom(from); }, onError: (e) => void describeError(e) });
                                     }
                                   : undefined
                               }
@@ -400,10 +404,10 @@ function Loaded({ id, domain, detail, answers, definition }: { id: string; domai
                     actorName={me.data?.name}
                     {...(blockedWords ? { blockedWords } : {})}
                     onSignOff={async (comment) => {
-                      await act.signOff.mutateAsync({ comment, expectedVersion: detail.version });
+                      seenVersion.own((await act.signOff.mutateAsync({ comment, expectedVersion: seenVersion.get() })).review.version);
                     }}
                     onWithdraw={async (reason) => {
-                      await act.withdraw.mutateAsync({ reason, expectedVersion: detail.version });
+                      seenVersion.own((await act.withdraw.mutateAsync({ reason, expectedVersion: seenVersion.get() })).review.version);
                     }}
                   />
                 </KeepSize>

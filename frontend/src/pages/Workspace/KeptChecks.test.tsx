@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { axe } from 'vitest-axe';
+import { recordBarAssign } from '../../hooks/stepRecord.ts';
 import { keptCheckLine } from '../../components/routing/AppKeptChecks.tsx';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeWorkspaceApi, type FakeRecord } from '../../test/fakeWorkspaceApi.ts';
@@ -150,5 +151,21 @@ describe('keptCheckLine punctuation', () => {
     ['It uses AI!', 'It uses AI!”'],
   ])('quote %s', (quote, tail) => {
     expect(keptCheckLine({ ...base, quote })).toMatch(new RegExp(`${tail.replace(/[.?!]/g, '\\$&')}$`));
+  });
+});
+
+describe('the command bar assign, then Keep No, then a step', () => {
+  it('gives no false "someone else changed it": the page follows its own two steps in turn', async () => {
+    const user = userEvent.setup();
+    await open([withData], { stage: 'assessment' });
+    fake.externalEdit('r1'); // stands for the bar's own assign: one version further
+    recordBarAssign('r1', (fake as unknown as { must: (id: string) => { version: number } }).must('r1').version);
+    await user.click(within(panel()).getByRole('button', { name: 'Keep No' }));
+    await waitFor(() => expect(writes(/kept-checks/)).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Request more information…' }));
+    await user.type(screen.getByRole('textbox', { name: /Your message to/ }), 'Which unit would use it?');
+    await user.click(screen.getByRole('button', { name: /^Request more information$/ }));
+    await waitFor(() => expect(writes(/transitions/).length).toBeGreaterThan(0));
+    expect(screen.queryByText(/This request changed/)).toBeNull();
   });
 });

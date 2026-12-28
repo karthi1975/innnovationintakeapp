@@ -32,6 +32,19 @@ describe('an item in its own words', () => {
     expect(itemWords(def, key)).toBe(words);
   });
 
+  it('a fact or an AI task with no words of its own is said without its code name', () => {
+    expect(itemWords(def, 'derivedFact:routedCount')).toBe('a fact worked out from the answers');
+    expect(itemWords(def, 'aiTask:domainScore')).toBe('an AI task');
+    expect(itemWords(def, 'aiTask:prefill')).not.toMatch(/prefill|domainScore/);
+  });
+
+  it('a long label is cut with “…” so that the title stays short', () => {
+    const long = { ...def, questions: [{ id: 'q.long', label: 'W'.repeat(120) }] } as unknown as Definition;
+    const w = itemWords(long, 'question:q.long');
+    expect(w.length).toBeLessThanOrEqual(80);
+    expect(w).toMatch(/…”$/);
+  });
+
   it('uses the id only when nothing else names it', () => {
     expect(itemWords(def, 'question:q.bare')).toBe('the question “q.bare”');
     expect(itemWords(def, 'question:gone')).toBe('the question “gone”');

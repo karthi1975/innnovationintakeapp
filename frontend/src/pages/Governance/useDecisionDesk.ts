@@ -14,6 +14,7 @@ import { answersToSend, governanceViewId, missingQuestions, missingSentence, sho
 import { decisionSentence } from '../../components/governance/restate.ts';
 import { isAnswerLost, isDefiniteRefusal } from '../../components/reviewer/answerLost.ts';
 import { joinNames } from '../../components/signoff/index.ts';
+import type { SeenVersion } from '../../hooks/useSeenVersion.ts';
 import { useGovernanceActions } from '../../hooks/queries/useDomains.ts';
 import { toApiFailure } from '../../services/submissionService.ts';
 
@@ -23,6 +24,7 @@ export type Problem = { kind: 'changed' } | { kind: 'failed'; text: string; relo
 export interface DecisionDeskInput {
   id: string;
   data: StaffSubmissionResponse;
+  seen: SeenVersion;
   definition: Definition;
   peers: readonly { domain: string; label: string; status: string }[];
   values: Choices;
@@ -39,7 +41,7 @@ export interface DecisionDeskInput {
   onRefresh: () => void;
 }
 
-export function useDecisionDesk({ id, data, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh }: DecisionDeskInput) {
+export function useDecisionDesk({ id, data, seen, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh }: DecisionDeskInput) {
   const act = useGovernanceActions(id);
   const sub = data.submission;
   const viewId = governanceViewId(definition);
@@ -115,11 +117,12 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
     const key = JSON.stringify(answers);
     let wasSaved = false;
     try {
-      let version = data.version;
+      let version = seen.get();
       if (saved.current !== null && saved.current.key === key) version = saved.current.version;
       else {
-        const res = await act.save.mutateAsync({ viewId, answers, commit: true, expectedVersion: saved.current?.version ?? data.version });
+        const res = await act.save.mutateAsync({ viewId, answers, commit: true, expectedVersion: saved.current?.version ?? seen.get() });
         saved.current = { version: res.version, key };
+        seen.own(res.version);
         version = res.version;
         const next: Choices = { ...(held ?? sub.answers) };
         for (const [q, v] of Object.entries(answers))
@@ -128,7 +131,7 @@ export function useDecisionDesk({ id, data, definition, peers, values, setValue,
         setHeld(next);
       }
       wasSaved = true;
-      await act.record.mutateAsync({ transitionId: 'recordDecision', expectedVersion: version });
+      seen.own((await act.record.mutateAsync({ transitionId: 'recordDecision', expectedVersion: version })).submission.version);
       onDone('recorded', 'The decision was recorded.');
     } catch (error) {
       const p = describe(error);

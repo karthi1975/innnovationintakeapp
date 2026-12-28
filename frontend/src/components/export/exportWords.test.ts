@@ -36,7 +36,16 @@ const view = (over: Partial<SubmitterView> = {}): SubmitterView =>
     ...over,
   }) as SubmitterView;
 const door = (state: string) =>
-  ({ requirementId: `r-${state}`, domain: 'security', label: `Requirement ${state.length}`, kind: 'questions', state, reason: '', nothingSaved: false, content: undefined }) as never;
+  ({
+    requirementId: `r-${state}`,
+    domain: 'security',
+    label: `Requirement ${state.length}`,
+    kind: 'questions',
+    state,
+    reason: '',
+    nothingSaved: false,
+    content: undefined,
+  }) as never;
 const textFor = (v: SubmitterView): string => textOf(requestPdfDefinition(submitterRequestExport(v, definition, 'Innovation'), meta)).join('\n');
 
 describe('every status in words', () => {
@@ -84,14 +93,20 @@ describe('no sentence ended twice', () => {
 
 describe('no heading or label alone at the foot of a page', () => {
   const def = baseDefinition('t', [{ text: 'x' }], meta) as unknown as { pageBreakBefore?: (node: object, q: { getFollowingNodesOnPage: () => object[] }) => boolean };
-  const asks = (node: object, following: number): boolean => def.pageBreakBefore!(node, { getFollowingNodesOnPage: () => Array.from({ length: following }, () => ({})) });
+  const asks = (node: object, following: number, next: object = {}): boolean =>
+    def.pageBreakBefore!(node, { getFollowingNodesOnPage: () => Array.from({ length: following }, (_, i) => (i === 0 ? next : {})) });
   it('breaks before a heading or a label that has too little after it on its page', () => {
     expect(typeof def.pageBreakBefore).toBe('function');
     expect(asks({ headlineLevel: 2, style: 'h2' }, 0)).toBe(true);
-    expect(asks({ headlineLevel: 2, style: 'h2' }, 1)).toBe(true); // its label would be alone with it
-    expect(asks({ headlineLevel: 2, style: 'h2' }, 2)).toBe(false);
     expect(asks({ style: 'label' }, 0)).toBe(true);
     expect(asks({ style: 'label' }, 1)).toBe(false);
     expect(asks({ text: 'plain' }, 0)).toBe(false);
+  });
+  it('a heading needs its label with it only when a label follows; a heading with one line after it stays (one page stays one page)', () => {
+    const h = { headlineLevel: 2, style: 'h2' };
+    expect(asks(h, 1, { text: 'One line of words.' })).toBe(false);
+    expect(asks(h, 1, { text: 'A long text that may split over the page', style: 'body' })).toBe(false);
+    expect(asks(h, 1, { text: 'Question', style: 'label' })).toBe(true); // its label would be alone with it
+    expect(asks(h, 2, { text: 'Question', style: 'label' })).toBe(false);
   });
 });

@@ -26,11 +26,14 @@ import { density, media, mediaQuery, textStyle } from '../../theme/density.ts';
 import { useGovernanceActions } from '../../hooks/queries/useDomains.ts';
 import { DecidedBody, ReopenFoot } from './DecidedPane.tsx';
 import { RecordFoot } from './RecordFoot.tsx';
+import type { SeenVersion } from '../../hooks/useSeenVersion.ts';
 import { useDecisionDesk, type Choices } from './useDecisionDesk.ts';
 
 export interface GovernanceDeskProps {
   id: string;
   data: StaffSubmissionResponse;
+  /** The version this person saw (see `useSeenVersion`): what every write is conditional on. */
+  seen: SeenVersion;
   definition: Definition;
   peers: readonly ReviewPeerView[];
   doors: readonly DoorRequirementView[];
@@ -74,6 +77,7 @@ const useStyles = makeStyles({
 export function GovernanceDesk({
   id,
   data,
+  seen,
   definition,
   peers,
   doors,
@@ -105,6 +109,7 @@ export function GovernanceDesk({
   const desk = useDecisionDesk({
     id,
     data,
+    seen,
     definition,
     peers,
     values,
@@ -213,7 +218,7 @@ export function GovernanceDesk({
               onReopen={async (reason) => {
                 onAttempt();
                 try {
-                  await act.record.mutateAsync({ transitionId: 'reopen', expectedVersion: data.version, reason });
+                  seen.own((await act.record.mutateAsync({ transitionId: 'reopen', expectedVersion: seen.get(), reason })).submission.version);
                 } catch (e) {
                   if (!definite(e)) onUnconfirmed('reopen');
                   throw e;

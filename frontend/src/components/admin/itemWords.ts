@@ -30,6 +30,7 @@ export function itemWords(definition: Definition, key: string): string {
   const kind = key.slice(0, at);
   const id = key.slice(at + 1);
   const words = KIND[kind] ?? kind;
+  if (kind === 'aiTask') return 'an AI task';
   if (BY_DOMAIN.has(kind)) {
     const label = definition.domains?.find((d) => d.id === id)?.label;
     return `the ${words} for ${label ?? id}`;
@@ -41,7 +42,10 @@ export function itemWords(definition: Definition, key: string): string {
     // a draft that cannot be read here: the id says which
   }
   const named = item ? FIELDS.map((f) => item[f]).find((v): v is string => typeof v === 'string' && v.trim() !== '') : undefined;
-  return `the ${words} “${named ?? id}”`;
+  if (kind === 'derivedFact' && named === undefined) return 'a fact worked out from the answers';
+  const shown = named ?? id;
+  const room = 80 - `the ${words} “”`.length;
+  return `the ${words} “${shown.length > room ? `${shown.slice(0, room - 1).trimEnd()}…` : shown}”`;
 }
 
 /** The server's sentence for a change somebody else made after this person opened the item, with the time as people say it, and without the id. */

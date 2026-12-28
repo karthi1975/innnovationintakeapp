@@ -31,7 +31,7 @@ function Panel({ commands, onChoose }: { commands: readonly Command[]; onChoose:
   return (
     <FluentProvider theme={utahHealthTheme}>
       <AppDialog open modalType="modal">
-        <CommandPanel data={data} commands={commands} outcome={null} busy={false} onChoose={onChoose} onClose={() => undefined} />
+        <CommandPanel data={data} commands={commands} outcome={null} working={null} onChoose={onChoose} onClose={() => undefined} />
       </AppDialog>
     </FluentProvider>
   );
@@ -94,7 +94,7 @@ describe('M2: the active entry is kept by what it is, not where it is', () => {
     const second = await screen.findByRole('option', { name: /Request 2/ });
     fireEvent.pointerDown(second);
     rerender(<Panel commands={[step(9), step(1), step(2)]} onChoose={chosen} />);
-    fireEvent.click(await screen.findByRole('option', { name: /Request 9/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Request 9/ }), { detail: 1 });
     expect(chosen).toHaveBeenCalledWith(expect.objectContaining({ id: 'step:2' }));
   });
 });

@@ -4,6 +4,7 @@
  * and that is put straight into the page; the request's and the review's versions move, so the pages that hold
  * them are read again.
  */
+import { recordOwnMove, reviewScope } from '../stepRecord.ts';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useContext, useState } from 'react';
 import { readJobStatus, type AiJobStatus } from '../../services/aiService.ts';
@@ -32,6 +33,7 @@ export function useScoreDecision(id: string, domain: string) {
   return useMutation({
     mutationFn: (body: Parameters<typeof aiStaffService.decideScore>[2]) => aiStaffService.decideScore(id, domain, body),
     onSuccess: async (res) => {
+      recordOwnMove(id, { kind: 'exact', version: res.version }, reviewScope(domain)); // the decision moved the review by one and says to what
       qc.setQueryData(SCORE_KEY(id, domain), res);
       await qc.invalidateQueries({ queryKey: ['review', id, domain] });
     },

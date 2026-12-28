@@ -104,6 +104,7 @@ export function useCommandAssign(domainLabels: ReadonlyMap<string, string>) {
         const review = does.item;
         const res = await domainService.assign(review.id, review.domain, { oid, expectedVersion: review.version });
         recordStep(review.id, res.review.version, reviewScope(review.domain));
+        recordBarAssign(review.id, res.review.version, reviewScope(review.domain));
         await qc.invalidateQueries({ queryKey: ['domainQueue', review.typeId, review.domain] });
         void qc.invalidateQueries({ queryKey: ['review', review.id] });
         return {

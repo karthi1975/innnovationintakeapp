@@ -29,15 +29,37 @@ export function takeStep(id: string, scope = 'request'): void {
  * was this person's own step), once; no other step is recorded here, so a page never follows a version it did not see.
  */
 const barAssigns = new Map<string, number>();
-export const recordBarAssign = (id: string, version: number): void => void barAssigns.set(id, version);
-export function takeBarAssign(id: string): number | undefined {
-  const v = barAssigns.get(id);
-  barAssigns.delete(id);
+export const recordBarAssign = (id: string, version: number, scope = 'request'): void => void barAssigns.set(keyOf(id, scope), version);
+export function takeBarAssign(id: string, scope = 'request'): number | undefined {
+  const v = barAssigns.get(keyOf(id, scope));
+  barAssigns.delete(keyOf(id, scope));
   return v;
+}
+
+/**
+ * What this person's OWN writes on a page moved, in the order they finished, for the page to follow (see `useSeenVersion`). Only what their write
+ * moved: `exact` is a version the write itself answered with (it must be exactly one further); `door` is a door save, which moves the review by one
+ * only when it took an unassigned review (the first save), seen as the review going from not mine to mine. Anything else moved is not theirs.
+ */
+export type OwnMove = { kind: 'exact'; version: number } | { kind: 'door'; prev: { version: number; mine: boolean }; next: { version: number; mine: boolean } };
+const ownMoves = new Map<string, OwnMove[]>();
+export function recordOwnMove(id: string, move: OwnMove, scope = 'request'): void {
+  ownMoves.set(keyOf(id, scope), [...(ownMoves.get(keyOf(id, scope)) ?? []), move]);
+}
+export function takeOwnMoves(id: string, scope = 'request'): OwnMove[] {
+  const moves = ownMoves.get(keyOf(id, scope)) ?? [];
+  ownMoves.delete(keyOf(id, scope));
+  return moves;
+}
+/** Notes left by an earlier visit never count: a page drops them when it reads for the first time and when it goes away. */
+export function discardNotes(id: string, scope = 'request'): void {
+  ownMoves.delete(keyOf(id, scope));
+  barAssigns.delete(keyOf(id, scope));
 }
 
 /** For tests. */
 export function resetSteps(): void {
   steps.clear();
   barAssigns.clear();
+  ownMoves.clear();
 }

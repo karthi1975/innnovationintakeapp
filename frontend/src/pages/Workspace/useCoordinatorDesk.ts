@@ -70,9 +70,9 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
   const message = left.includes(MESSAGE);
   useUnsaved('reason', left.length > (message ? 1 : 0));
   useUnsaved('message', message);
-  // Autosave follows the version only for this page's own writes (the server refuses with 409 when anyone else changed the request).
+  // Autosave follows the version only for this page's own writes (409 when anyone else changed the request); the bar's "Assign to me" is one of them.
   const followDismiss = (version: number): void => {
-    if (version === auto.version() + 1) auto.setVersion(version);
+    for (const v of [takeBarAssign(id), version]) if (v === auto.version() + 1) auto.setVersion(v);
   };
 
   const setDone = useCallback((text: string) => setDoneNote((d) => ({ text, seq: (d?.seq ?? 0) + 1 })), []);
@@ -104,7 +104,7 @@ export function useCoordinatorDesk({ submission, view, definition, onStep, onRel
     if (again.doubt) throw new WriteBlocked(); // nothing is saved or sent before the page was read again; typed answers stay
     if (!onlineManager.isOnline()) throw new WriteOffline(); // offline: refused at once, not after autosave's tries
     if (!(await auto.flush())) throw new Error('Your answers are not all saved yet. Use Try again beside the save status, then continue.');
-    followDismiss(takeBarAssign(id) ?? 0); // the command bar's "Assign to me" on this request is this person's own step: follow it
+    followDismiss(0);
     return auto.version();
   };
 

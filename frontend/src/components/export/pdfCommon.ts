@@ -42,12 +42,16 @@ export function sentences(parts: readonly (string | undefined)[]): string {
 
 /**
  * A heading is never left alone at the foot of a page, and neither is the label of a question: unless its first line of words (and, for a heading
- * that is followed by a label, the label with it) comes after it on the same page, it starts the next page. pdfmake asks, for each node, which
+ * that is followed by a label, the label with it; a long text may split) comes after it on the same page, it starts the next page. pdfmake asks, for each node, which
  * nodes follow it on its page.
  */
 const keepWithNext = (node: { headlineLevel?: number; style?: string | string[] }, following: readonly unknown[]): boolean => {
   const style = Array.isArray(node.style) ? node.style : [node.style];
-  if (node.headlineLevel !== undefined || style.includes('h3')) return following.length < 2;
+  if (node.headlineLevel !== undefined || style.includes('h3')) {
+    const next = following[0] as { style?: string | string[] } | undefined;
+    const nextStyle = Array.isArray(next?.style) ? next.style : [next?.style];
+    return following.length < (nextStyle.includes('label') ? 2 : 1);
+  }
   return style.includes('label') && following.length < 1;
 };
 

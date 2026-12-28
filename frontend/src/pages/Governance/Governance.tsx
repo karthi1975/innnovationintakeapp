@@ -30,6 +30,7 @@ import { ReviewFailed } from '../../components/signoff/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { useReview } from '../../hooks/queries/useDomains.ts';
 import { useListedRequest, useStaffDefinition } from '../../hooks/queries/useQueues.ts';
+import { useSeenVersion } from '../../hooks/useSeenVersion.ts';
 import { isStaffResponse, useWorkspaceSubmission, WORKSPACE_SUBMISSION_KEY } from '../../hooks/queries/useWorkspace.ts';
 import { installWriteGate } from '../../services/writeGate.ts';
 import { ListedTitle } from '../Workspace/ListedTitle.tsx';
@@ -65,6 +66,7 @@ function GovernanceFor({ id }: { id: string }) {
   const qc = useQueryClient();
   const submission = useWorkspaceSubmission(id);
   const staffData = isStaffResponse(submission.data) ? submission.data : undefined;
+  const seen = useSeenVersion(staffData?.version, id); // what a write is conditional on: the version this person saw, not the newest read
   const definition = useStaffDefinition(staffData?.submission.typeId, staffData?.definitionVersion);
   // Any review gives the whole list of peers. The decision closes the reviews, so an open one is preferred but a
   // signed-off one (and then any) still shows who signed after the decision.
@@ -100,11 +102,7 @@ function GovernanceFor({ id }: { id: string }) {
     () =>
       installWriteGate({
         inDoubt: () => doubtNow.current,
-        lost: () => {
-          losses.current += 1;
-          doubtNow.current = true;
-          setDoubt(true);
-        },
+        lost: hold,
       }),
     [],
   );
@@ -209,6 +207,7 @@ function GovernanceFor({ id }: { id: string }) {
   // Once the fresh data is drawn the matter is settled for good: it does not come back at a later Reload.
   // The read itself is finished whether or not anything was in doubt: a Reload from the "blocked" notice must not leave "reading" behind (the next press would be ignored).
   if (fresh) {
+    if (staffData) seen.own(staffData.version); // a read they asked for (Reload) is one they now see
     if (unconfirmed !== null || doubt) {
       setDoubt(false);
       setUnconfirmed(null);
@@ -236,6 +235,7 @@ function GovernanceFor({ id }: { id: string }) {
               key={`${sub.stage}:${reloads}`}
               id={id}
               data={staffData}
+              seen={seen}
               definition={definition.data}
               peers={review.data?.peers ?? []}
               doors={doors.data?.requirements ?? []}

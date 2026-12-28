@@ -34,11 +34,11 @@ function slowReads(): { release: () => void } {
 
 const withdraw = () => {
   Object.assign(kit.fake.of('security'), { status: 'awaiting', reviewer: undefined, signedOffAt: undefined });
-  kit.fake.version += 1;
+  // a sign-off touches only the domain's review: the request's version does not move
 };
 const signAgain = () => {
   Object.assign(kit.fake.of('security'), { status: 'signedOff', reviewer: 'Someone Else', signedOffAt: '2026-12-03T09:00:00.000Z' });
-  kit.fake.version += 1;
+  // a sign-off touches only the domain's review: the request's version does not move
 };
 
 describe('governance: a read under way when a write of the page is lost', () => {

@@ -11,11 +11,11 @@ const record = () => screen.getByRole('button', { name: RECORD });
 
 const withdraw = () => {
   Object.assign(fake().of('security'), { status: 'awaiting', reviewer: undefined, signedOffAt: undefined });
-  fake().version += 1;
+  // a sign-off touches only the domain's review: the request's version does not move
 };
 const signAgain = () => {
   Object.assign(fake().of('security'), { status: 'signedOff', reviewer: 'Someone Else', signedOffAt: '2026-12-03T09:00:00.000Z' });
-  fake().version += 1;
+  // a sign-off touches only the domain's review: the request's version does not move
 };
 
 describe('a sign-off withdrawn while the page is open', () => {

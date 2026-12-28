@@ -60,7 +60,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
   // Drawn from the first opening on (it then keeps its closing movement and its return of the cursor); a page that never opens it carries nothing of it.
   const [used, setUsed] = useState(false);
   const [outcome, setOutcome] = useState<AssignOutcome | null>(null);
-  const [looking, setLooking] = useState(false);
+  const [looking, setLooking] = useState<string | null>(null);
   // While the app is hidden behind the sign-in page the bar is shut and does nothing: no lock on the page, no shortcut, no read, and it does not open by itself afterwards.
   const behind = useSessionBehind();
   const me = useMe();
@@ -82,6 +82,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
   const show = useCallback((): void => {
     opener.current = document.activeElement;
     setOutcome(null);
+    setLooking(null);
     setUsed(true);
     setOpen(true);
   }, []);
@@ -142,8 +143,10 @@ function Bar({ pages }: { pages: readonly Page[] }) {
       try {
         await domainService.review(id, domain);
         return reviewHref({ id, domain });
-      } catch {
-        // not a review of this domain: the next one
+      } catch (error) {
+        // Only "not a review of this domain" (403, 404) means the next one; any other failure is a failure.
+        const status = toApiFailure(error).status;
+        if (status !== 403 && status !== 404) throw error;
       }
     }
     return `/submissions/${id}`;
@@ -162,7 +165,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
     } else {
       // A whole reference number: the server checks the right to read it. "No such number" and "not yours" are said the same way.
       const reference = c.does.reference;
-      setLooking(true);
+      setLooking(reference);
       try {
         const found = await submissionService.byReference(reference);
         const to = await landing(found.id);
@@ -179,7 +182,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
             : { ok: false, title: `We could not look up ${reference}.`, text: 'Nothing changed. Try again in a moment.' },
         );
       } finally {
-        setLooking(false);
+        if (ticket.current === mine) setLooking(null);
       }
     }
   };
@@ -201,7 +204,14 @@ function Bar({ pages }: { pages: readonly Page[] }) {
       </AppButton>
       {used ? (
         <AppDialog open={open} modalType="modal" onOpenChange={(_, d) => setOpen(d.open)}>
-          <CommandPanel data={data} commands={commands} outcome={outcome} busy={busy || looking} onChoose={(c) => void choose(c)} onClose={() => setOpen(false)} />
+          <CommandPanel
+            data={data}
+            commands={commands}
+            outcome={outcome}
+            working={looking !== null ? `Looking for ${looking}…` : busy ? 'Assigning…' : null}
+            onChoose={(c) => void choose(c)}
+            onClose={() => setOpen(false)}
+          />
         </AppDialog>
       ) : null}
     </>

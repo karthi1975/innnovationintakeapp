@@ -109,12 +109,13 @@ export interface CommandPanelProps {
   commands: readonly Command[];
   /** What happened to the one write, or to a lookup that found nothing. */
   outcome: AssignOutcome | null;
-  busy: boolean;
+  /** What is going on, said while it does ('Looking for …', 'Assigning…'); null when nothing. */
+  working: string | null;
   onChoose: (command: Command) => void | Promise<void>;
   onClose: () => void;
 }
 
-export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose }: CommandPanelProps) {
+export function CommandPanel({ data, commands, outcome, working, onChoose, onClose }: CommandPanelProps) {
   const styles = useStyles();
   const uid = useId();
   const [typed, setTyped] = useState('');
@@ -154,7 +155,8 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
     }
   };
   const choose = async (c: Command): Promise<void> => {
-    if (busy || gate.current) return;
+    // Going to a page always works; a look-up or an assign on its way holds only the next look-up or assign.
+    if (gate.current || (working !== null && c.does.kind !== 'go')) return;
     gate.current = true;
     try {
       await onChoose(c);
@@ -166,7 +168,8 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
   };
 
   const cutShown = shown.some((s) => s.cut === true);
-  const say = data.state === 'loading' ? 'Loading your requests' : `${countWords(flat.length, typed)}${cutShown ? `. ${CUT_WORDS}` : ''}`;
+  const say =
+    working ?? (outcome?.ok === true ? outcome.words : data.state === 'loading' ? 'Loading your requests' : `${countWords(flat.length, typed)}${cutShown ? `. ${CUT_WORDS}` : ''}`);
   return (
     <DialogSurface
       className={styles.surface}
@@ -221,8 +224,9 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
                         if (down.current) window.clearTimeout(down.current.timer);
                         down.current = { command: c, timer: window.setTimeout(() => (down.current = null), 1500) };
                       }}
-                      onClick={() => {
-                        const meant = down.current?.command ?? c;
+                      onClick={(e) => {
+                        // A click with no press of its own (voice control, a key) means the row clicked.
+                        const meant = e.detail === 0 ? c : (down.current?.command ?? c);
                         if (down.current) window.clearTimeout(down.current.timer);
                         down.current = null;
                         void choose(meant);
@@ -258,7 +262,8 @@ export function CommandPanel({ data, commands, outcome, busy, onChoose, onClose 
             </div>
           ) : null}
           {data.state === 'ready' && data.empty && typed.trim() === '' ? <p className={styles.words}>No open requests need you right now.</p> : null}
-          {flat.length === 0 && typed.trim() !== '' && data.state !== 'loading' ? <p className={styles.words}>{`Nothing matches “${typed.trim()}”.`}</p> : null}
+          {flat.length === 0 && typed.trim() !== '' && data.state !== 'loading' && !outcome ? <p className={styles.words}>{`Nothing matches “${typed.trim()}”.`}</p> : null}
+          {working ? <p className={styles.words}>{working}</p> : null}
           {outcome ? (
             outcome.ok ? (
               <p className={styles.words}>{outcome.words}</p>

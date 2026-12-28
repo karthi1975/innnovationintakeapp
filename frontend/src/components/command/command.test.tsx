@@ -226,7 +226,7 @@ describe('Assign to me, the one write', () => {
     const { user, box } = await open();
     await user.type(box, 'alpha');
     await user.click(await screen.findByRole('option', { name: /Assign to me: Alpha lab booking/ }));
-    expect(await screen.findByText('Assigned to you.')).toBeInTheDocument();
+    expect(await screen.findAllByText('Assigned to you.')).toHaveLength(2); // seen, and said politely
     expect(fake.records.get('r1')?.assignee?.oid).toBe(BEA.oid);
     expect(fake.calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
   });

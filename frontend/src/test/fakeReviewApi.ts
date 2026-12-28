@@ -348,6 +348,8 @@ export class FakeReviewApi {
       }
       // As the real server: the stage is judged before the version (policy `saveAnswers`, code WRONG_STAGE, status 409).
       if (this.stage !== 'governance' && !this.me.roles.includes('admin')) this.fail(config, 'WRONG_STAGE', `Answers can't be changed while the request is in "${this.stage === 'decided' ? 'Decided' : this.stage}".`);
+      // As the real server: a save is conditional on the version the page saw (409 CONFLICT when the request moved).
+      if (req.expectedVersion !== undefined && req.expectedVersion !== this.version) this.fail(config, 'CONFLICT', 'Someone else changed this request.', { currentVersion: this.version, entity: 'submission' });
       for (const [k, v] of Object.entries(req.answers)) {
         if (v === null) delete this.answers[k];
         else this.answers[k] = v;
