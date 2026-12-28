@@ -3,7 +3,7 @@
  * domains said and the request (3/5) beside the decision (2/5); one column below that, in the same order, with a link to the decision at
  * the top. Only the stage decides what the decision pane holds: the form and "Record decision", or the decided words and "Reopen…".
  */
-import { makeStyles } from '@fluentui/react-components';
+import { makeStyles, Text } from '@fluentui/react-components';
 import type { ReviewPeerView } from '@intake/shared/api/review';
 import type { DoorRequirementView } from '@intake/shared/api/doors';
 import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
@@ -28,6 +28,7 @@ import { DecidedBody, ReopenFoot } from './DecidedPane.tsx';
 import { RecordFoot } from './RecordFoot.tsx';
 import type { SeenVersion } from '../../hooks/useSeenVersion.ts';
 import { useDecisionDesk, type Choices } from './useDecisionDesk.ts';
+import { noteWords, type DeskStart } from './savedMerge.ts';
 
 export interface GovernanceDeskProps {
   id: string;
@@ -56,6 +57,9 @@ export interface GovernanceDeskProps {
   onUnconfirmed: (kind: 'record' | 'reopen') => void;
   onAttempt: () => void;
   onRefresh: () => void;
+  /** What a colleague saved since the page opened (after a Reload), see `savedMerge`. */
+  notes: DeskStart['notes'];
+  onSaved: (sent: Record<string, AnswerValue | null>) => void;
 }
 
 const useStyles = makeStyles({
@@ -97,6 +101,8 @@ export function GovernanceDesk({
   onUnconfirmed,
   onAttempt,
   onRefresh,
+  notes,
+  onSaved,
 }: GovernanceDeskProps) {
   const styles = useStyles();
   const sub = data.submission;
@@ -119,8 +125,10 @@ export function GovernanceDesk({
     unconfirmed: unconfirmed === 'record',
     onUnconfirmed: () => onUnconfirmed('record'),
     onAttempt,
+    onSaved,
     onRefresh,
   });
+  const said = noteWords(definition, desk.viewId, { values, baseline, saved: {}, notes });
   const decided = sub.stage === 'decided';
   // A choice that differs from what was loaded and is not recorded is said before a link would lose it.
   useUnsaved('decision', !decided && desk.dirty);
@@ -200,7 +208,10 @@ export function GovernanceDesk({
             {decided ? (
               <DecidedBody id={id} definition={definition} viewId={desk.viewId} answers={sub.answers} />
             ) : (
-              <AppDecisionForm definition={definition} viewId={desk.viewId} values={values} onChange={setValue} today={today} prefilledOn={prefilledOn} busy={desk.busy} />
+              <>
+                {said.updated !== null ? <Text role="status">{said.updated}</Text> : null}
+                <AppDecisionForm definition={definition} viewId={desk.viewId} values={values} onChange={setValue} today={today} prefilledOn={prefilledOn} busy={desk.busy} notes={said.beside} />
+              </>
             )}
           </div>
         }

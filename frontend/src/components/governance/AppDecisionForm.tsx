@@ -31,6 +31,8 @@ export interface AppDecisionFormProps {
   /** A message under a question ("Choose what was decided."). */
   errors?: Readonly<Record<string, string>> | undefined;
   busy?: boolean | undefined;
+  /** A short line under a question, in plain words (what someone else saved since the page opened). */
+  notes?: Readonly<Record<string, string>> | undefined;
 }
 
 const useStyles = makeStyles({
@@ -59,7 +61,7 @@ const useStyles = makeStyles({
 const DATE_QUESTION_ID = 'gov.date';
 const inWords = (iso: string): string => typedDayWords(iso, { year: 'always' });
 
-export function AppDecisionForm({ definition, viewId, values, onChange, today, prefilledOn, errors = {}, busy = false }: AppDecisionFormProps) {
+export function AppDecisionForm({ definition, viewId, values, onChange, today, prefilledOn, errors = {}, busy = false, notes = {} }: AppDecisionFormProps) {
   const styles = useStyles();
   const { answers } = resolveVisibility(definition, Object.fromEntries(Object.entries(values).filter((e): e is [string, AnswerValue] => e[1] !== undefined)));
   return (
@@ -83,6 +85,11 @@ export function AppDecisionForm({ definition, viewId, values, onChange, today, p
             ) : (
               <Control question={q} value={value} onChange={(v) => onChange(q.id, v)} required={required} error={errors[q.id]} phiWarning={false} />
             )}
+            {notes[q.id] !== undefined ? (
+              <Text className={styles.note} role="status">
+                {notes[q.id]}
+              </Text>
+            ) : null}
             {q.id === DATE_QUESTION_ID && typeof value === 'string' && inWords(value) !== '' ? (
               <Text className={styles.note} role="status">
                 {value === today

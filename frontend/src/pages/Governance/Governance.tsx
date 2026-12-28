@@ -37,6 +37,7 @@ import { ListedTitle } from '../Workspace/ListedTitle.tsx';
 import { DecidedNotice } from './DecidedNotice.tsx';
 import { GovernanceDesk } from './GovernanceDesk.tsx';
 import type { Choices } from './useDecisionDesk.ts';
+import { mergeSaved, ownSaved, setChoice, startOf, type DeskStart } from './savedMerge.ts';
 
 /** One request at a time: moving to another request starts a fresh page, so the choices made do not carry over. */
 export function Governance() {
@@ -113,13 +114,9 @@ function GovernanceFor({ id }: { id: string }) {
   const [wasOpen, setWasOpen] = useState(false);
   const [words] = useState(() => new StepWords());
   const [today, setToday] = useState(() => toIso(new Date()));
-  // The day the page was opened on (the prefilled date), and whether the person has chosen a date since.
   const [openedOn, setOpenedOn] = useState(() => toIso(new Date()));
   const [dateSet, setDateSet] = useState(false);
-  const [start, setStart] = useState<{
-    values: Choices;
-    baseline: Choices;
-  } | null>(null);
+  const [start, setStart] = useState<DeskStart | null>(null);
   // Only the WORDS follow the real day (focus, the tab shown, every render). The date in the field is never changed by the page after it was shown.
   const real = toIso(new Date());
   if (real !== today) setToday(real);
@@ -164,7 +161,7 @@ function GovernanceFor({ id }: { id: string }) {
   // The choices start when the request arrives in governance (from the first read made since; the date is the real day, nothing left over, what is shown is seen).
   if (sub.stage !== 'governance' && start !== null) setStart(null);
   else if (sub.stage === 'governance' && start === null) {
-    setStart({ values: startingChoices(definition.data, sub.answers, real), baseline: startingChoices(definition.data, sub.answers, real) });
+    setStart(startOf(startingChoices(definition.data, sub.answers, real), sub.answers));
     seen.own(staffData.version);
     setOpenedOn(real);
     setDateSet(false);
@@ -208,6 +205,7 @@ function GovernanceFor({ id }: { id: string }) {
   // The read itself is finished whether or not anything was in doubt: a Reload from the "blocked" notice must not leave "reading" behind (the next press would be ignored).
   if (fresh) {
     if (staffData) seen.own(staffData.version); // a read they asked for (Reload) is one they now see
+    setStart((s) => (s === null ? s : mergeSaved(s, sub.answers, dateSet))); // what a colleague saved meanwhile
     if (unconfirmed !== null || doubt) {
       setDoubt(false);
       setUnconfirmed(null);
@@ -244,11 +242,13 @@ function GovernanceFor({ id }: { id: string }) {
               onRetryDoors={() => void doors.refetch()}
               values={values}
               baseline={start?.baseline ?? {}}
+              notes={start?.notes ?? []}
+              onSaved={(sent) => setStart((s) => (s === null ? s : ownSaved(s, sent)))}
               today={today}
               prefilledOn={dateSet ? undefined : openedOn}
               setValue={(qid, v) => {
                 if (qid === 'gov.date') setDateSet(true);
-                setStart((s) => (s === null ? s : { ...s, values: { ...s.values, [qid]: v } }));
+                setStart((s) => (s === null ? s : setChoice(s, qid, v)));
               }}
               done={doneText}
               onDone={(kind, text) => setDone({ kind, text })}

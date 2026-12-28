@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { freshServer, hooks, note, ws } from './support/coordinator.ts';
 import { mainText, openGovernance, outcome, recordButton, staged } from './support/governance.ts';
 import { REVIEW_API } from './support/domainReview.ts';
-import { api } from './support/queues.ts';
+import { api, versionOf } from './support/queues.ts';
 
 hooks('governance-trouble');
 
@@ -146,6 +146,27 @@ test.describe('trouble while recording', () => {
       expect(text, 'the decision that was recorded is the one read').toMatch(/What was the decision\?\s*Approved/);
     });
   }
+
+  test('a colleague saves Approved and a date while this page has Declined: after Reload the page says so, truly, at 1366 and 320 wide, and Record sends the choice', async ({ page }) => {
+    const id = await staged();
+    await openGovernance(page, id);
+    await outcome(page, 'Declined').check();
+    const v = await versionOf(id);
+    await api(`/api/submissions/${id}/answers`, 'ada-park', { method: 'PATCH', body: { viewId: 'governanceDecision', answers: { 'gov.decision': 'approved', 'gov.date': '2026-11-05' }, commit: true, expectedVersion: v } });
+    await recordButton(page).click({ force: true });
+    await expect(page.getByText('This request changed. Reload to see what is new.').first()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Reload' }).first().click();
+    await expect(page.getByText('Saved since you opened this page: Approved. Your choice is kept, and recording replaces what was saved.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Updated to what was saved since you opened this page: .*November 5, 2026/)).toBeVisible();
+    await expect(outcome(page, 'Declined')).toBeChecked();
+    for (const size of [{ width: 1366, height: 768 }, { width: 320, height: 800 }]) {
+      await page.setViewportSize(size);
+      const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(sideways, `no sideways scrolling at ${size.width}`).toBeLessThanOrEqual(0);
+    }
+    await recordButton(page).click();
+    await expect.poll(async () => (await ws(id)).stage, { timeout: 15_000 }).toBe('decided');
+  });
 
   test('past midnight with an outcome chosen: the date sent is the date the sentence showed', async ({ page }) => {
     const id = await staged();

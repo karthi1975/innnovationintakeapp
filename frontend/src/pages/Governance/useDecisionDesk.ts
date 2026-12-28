@@ -37,11 +37,13 @@ export interface DecisionDeskInput {
   onUnconfirmed: () => void;
   /** This person pressed the button (the page then knows a decision that appears may be their own). */
   onAttempt: () => void;
+  /** This person's own save worked: what the server holds now for the form's questions (null: cleared). */
+  onSaved: (sent: Record<string, AnswerValue | null>) => void;
   /** Read the request and the sign-offs again without starting the page over. */
   onRefresh: () => void;
 }
 
-export function useDecisionDesk({ id, data, seen, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onRefresh }: DecisionDeskInput) {
+export function useDecisionDesk({ id, data, seen, definition, peers, values, setValue, baseline, onDone, unconfirmed, onUnconfirmed, onAttempt, onSaved, onRefresh }: DecisionDeskInput) {
   const act = useGovernanceActions(id);
   const sub = data.submission;
   const viewId = governanceViewId(definition);
@@ -123,6 +125,7 @@ export function useDecisionDesk({ id, data, seen, definition, peers, values, set
         const res = await act.save.mutateAsync({ viewId, answers, commit: true, expectedVersion: saved.current?.version ?? seen.get() });
         saved.current = { version: res.version, key };
         seen.own(res.version);
+        onSaved(answers);
         version = res.version;
         const next: Choices = { ...(held ?? sub.answers) };
         for (const [q, v] of Object.entries(answers))
