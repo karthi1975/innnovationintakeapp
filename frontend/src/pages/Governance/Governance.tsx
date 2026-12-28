@@ -161,11 +161,11 @@ function GovernanceFor({ id }: { id: string }) {
   // Still in IT domain review: "Send to governance" is on the coordinator's page. `replace`, so Back does not return to a page that bounces.
   if (sub.stage === 'domainReview') return <Navigate to={back} replace />;
 
-  // The choices start when the request arrives in governance, from the first read made since, and start again if it leaves and comes back.
+  // The choices start when the request arrives in governance (from the first read made since; the date is the real day, nothing left over, what is shown is seen).
   if (sub.stage !== 'governance' && start !== null) setStart(null);
   else if (sub.stage === 'governance' && start === null) {
-    // A fresh arrival in governance: the date is prefilled as the real day now (the one time the page sets it), and nothing is left over from before.
     setStart({ values: startingChoices(definition.data, sub.answers, real), baseline: startingChoices(definition.data, sub.answers, real) });
+    seen.own(staffData.version);
     setOpenedOn(real);
     setDateSet(false);
     setDone(null);

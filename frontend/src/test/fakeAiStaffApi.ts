@@ -124,6 +124,8 @@ export class FakeAiStaffApi {
   followUps: FollowUpsResponse = sampleFollowUps();
   /** The draft the next committee-summary job makes (default: the version 1 draft). */
   nextSummaryDraft?: NonNullable<CommitteeSummaryResponse['draft']>;
+  /** Runs when a summary confirm raises the request's version, as the server does (summary.ts:107); a test links it to the request's own fake. */
+  onRequestMoved?: () => void;
   /** What a job ends in. */
   outcome: JobOutcome = 'succeeded';
   /** The proposals the next follow-up job makes. */
@@ -206,8 +208,8 @@ export class FakeAiStaffApi {
       const d = this.score.draft;
       if (!d || d.suggestionId !== req.suggestionId) this.fail(config, 'CONFLICT', 'That draft was already dealt with.', { currentVersion: this.score.version });
       delete this.score.draft;
-      this.score.version += 1;
       if (req.decision !== 'reject') {
+        this.score.version += 1; // the server writes the review for accept and edit only (review/score.ts); a reject leaves the version as it is
         const rubric = this.score.rubric;
         this.score.confirmed = {
           score: req.decision === 'edit' ? (req.editedScore ?? d.score) : d.score,
@@ -232,7 +234,10 @@ export class FakeAiStaffApi {
       const { suggestionId: _s, jobId: _j, status: _st, ...structure } = d;
       void [_s, _j, _st];
       delete this.summary.draft;
-      this.summary.version += 1;
+      if (req.decision !== 'reject') {
+        this.summary.version += 1; // summary.ts:107 raises the request for accept and edit only
+        this.onRequestMoved?.();
+      }
       if (req.decision !== 'reject') this.summary.confirmed = { ...(req.decision === 'accept' ? structure : {}), text: req.decision === 'edit' ? (req.editedText ?? d.text) : d.text, confirmedBy: 'Bea Lin', confirmedAt: WHEN, edited: req.decision === 'edit' };
       return this.ok(config, this.summary);
     }

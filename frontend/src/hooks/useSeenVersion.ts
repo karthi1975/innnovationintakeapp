@@ -9,7 +9,7 @@
  * Any other change meets the server's 409 and the page says "This request changed", keeping the choices.
  */
 import { useEffect, useRef } from 'react';
-import { discardNotes, takeBarAssign, takeOwnMoves } from './stepRecord.ts';
+import { discardNotes, takeOwnMoves } from './stepRecord.ts';
 
 export interface SeenVersion {
   /** The version to send with a write. */
@@ -36,11 +36,9 @@ export function useSeenVersion(version: number | undefined, id: string, scope = 
         const s = seen.current;
         if (s === undefined) continue;
         if (m.kind === 'exact') {
-          if (m.version === s + 1) seen.current = m.version;
+          if (m.version === s + 1 && (m.sent === undefined || m.sent === s)) seen.current = m.version;
         } else if (m.next.version === s + 1 && m.prev.version === s && !m.prev.mine && m.next.mine) seen.current = m.next.version;
       }
-      const bar = takeBarAssign(id, scope);
-      if (seen.current !== undefined && bar === seen.current + 1) seen.current = bar;
       return seen.current ?? latest.current ?? 0;
     },
     own: (v) => {

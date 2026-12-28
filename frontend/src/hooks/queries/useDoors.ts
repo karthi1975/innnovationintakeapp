@@ -42,8 +42,7 @@ export function useDoorActions(id: string) {
    * After any door write: the door list, every domain's review of this request (its sign-off blockers and requirement
    * states) and the request's workspace (the analyst's and governance's "not yet" lists) are read again.
    */
-  const refresh = async (): Promise<void> => {
-    const before = snapshotReviews(qc, id);
+  const refreshAfter = async (before: ReturnType<typeof snapshotReviews>): Promise<void> => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: DOORS_QUERY_KEY(id) }),
       qc.invalidateQueries({ queryKey: ['review', id] }),
@@ -54,6 +53,7 @@ export function useDoorActions(id: string) {
     ]);
     noteDoorWrite(qc, id, before);
   };
+  const refresh = (): Promise<void> => refreshAfter(snapshotReviews(qc, id));
   /**
    * A write that finds the requirement changed by someone else (409) reads the overview again, so the screen shows what is
    * there now and "try again" sends the version that is there now.
@@ -72,8 +72,10 @@ export function useDoorActions(id: string) {
       }),
     /** Saves answers. What the caller typed and has not saved stays; the rest is read again, so a requirement marked answered shows its new state. */
     saveAnswers: useMutation({
+      // The reviews are looked at BEFORE the write is sent: a read that lands while it is on its way must not decide whether the save took the review.
+      onMutate: () => snapshotReviews(qc, id),
       mutationFn: (body: SaveDoorAnswersRequest) => doorService.saveAnswers(id, body),
-      onSuccess: refresh,
+      onSuccess: (_res, _body, before) => refreshAfter(before ?? snapshotReviews(qc, id)),
     }),
     updateExternalForm: useMutation({
       mutationFn: (v: { rid: string; body: UpdateExternalFormRequest }) => doorService.updateExternalForm(id, v.rid, v.body),

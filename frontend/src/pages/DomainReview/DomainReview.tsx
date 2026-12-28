@@ -140,6 +140,7 @@ function Loaded({ id, domain, seen: seenVersion, detail, answers, definition }: 
   const styles = useStyles();
   const me = useMe();
   const act = useReviewActions(id, domain);
+  const qc = useQueryClient();
   const doors = useDoorsOverview(id);
   // Text kept from the AI brief with "Add to my sign-off note"; the sign-off box appends it. Nothing is signed or saved by it.
   const [addedNote, setAddedNote] = useState<{ seq: number; text: string } | undefined>();
@@ -189,9 +190,16 @@ function Loaded({ id, domain, seen: seenVersion, detail, answers, definition }: 
     if (f.code === 'CONFLICT') return 'This review changed since you opened it. It was read again; look at it and try again.';
     return f.error?.blockedBy?.length ? f.error.blockedBy.join(' ') : f.message;
   };
+  // After a refusal the review is read again; once that read is drawn, what the reviewer sees is what the next write is conditional on
+  // (one refusal, then the retry goes through). A read that failed changes nothing: the old version stays, and the page offers to read again.
+  const readAgainAndFollow = async (): Promise<void> => {
+    await act.reread();
+    const state = qc.getQueryState<DomainReviewDetail>(REVIEW_KEY(id, domain));
+    if (state?.status === 'success' && state.data) seenVersion.own(state.data.version);
+  };
   const describeError = (error: unknown): string => {
     const f = toApiFailure(error);
-    if (f.code === 'CONFLICT' || f.error?.blockedBy?.length) void act.reread();
+    if (f.code === 'CONFLICT' || f.error?.blockedBy?.length) void readAgainAndFollow();
     return reasonOf(error);
   };
 

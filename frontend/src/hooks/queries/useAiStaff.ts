@@ -32,8 +32,9 @@ export function useScoreDecision(id: string, domain: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: Parameters<typeof aiStaffService.decideScore>[2]) => aiStaffService.decideScore(id, domain, body),
-    onSuccess: async (res) => {
-      recordOwnMove(id, { kind: 'exact', version: res.version }, reviewScope(domain)); // the decision moved the review by one and says to what
+    onSuccess: async (res, body) => {
+      // Accept and edit write the review (one further); a reject writes nothing and answers with the review as it is (backend review/score.ts).
+      if (body.decision !== 'reject') recordOwnMove(id, { kind: 'exact', version: res.version, sent: body.expectedVersion }, reviewScope(domain));
       qc.setQueryData(SCORE_KEY(id, domain), res);
       await qc.invalidateQueries({ queryKey: ['review', id, domain] });
     },
@@ -44,7 +45,9 @@ export function useSummaryDecision(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: Parameters<typeof aiStaffService.decideSummary>[1]) => aiStaffService.decideSummary(id, body),
-    onSuccess: async (res) => {
+    onSuccess: async (res, body) => {
+      // Accept and edit raise the REQUEST by one (backend review/summary.ts:107); a reject writes nothing.
+      if (body.decision !== 'reject') recordOwnMove(id, { kind: 'exact', version: res.version, sent: body.expectedVersion });
       qc.setQueryData(SUMMARY_KEY(id), res);
       await qc.invalidateQueries({ queryKey: ['workspace'] });
     },

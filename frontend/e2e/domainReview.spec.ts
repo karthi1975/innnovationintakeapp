@@ -719,3 +719,41 @@ test.describe('check 21: the coordinator page is as the baseline', () => {
     });
   }
 });
+
+// Review round 3, M1: after a refusal ("changed since you opened it") the retry WORKS; and a copy cached from an earlier visit is never the version a write is sent at.
+test.describe('a refusal is followed by a retry that works', () => {
+  const colleagueTakes = async (id: string): Promise<void> => {
+    const as = { 'X-Local-Persona': 'reviewer-two-domains', 'content-type': 'application/json' };
+    const me = (await (await fetch(`${REVIEW_API}/api/me`, { headers: as })).json()) as { oid: string };
+    const now = (await (await fetch(`${REVIEW_API}/api/submissions/${id}/domains/compliance`, { headers: as })).json()) as { version: number };
+    const res = await fetch(`${REVIEW_API}/api/submissions/${id}/domains/compliance/assignee`, { method: 'PUT', headers: as, body: JSON.stringify({ oid: me.oid, expectedVersion: now.version }) });
+    expect(res.ok, `the colleague took the review: ${res.status} ${await res.clone().text()}`).toBe(true);
+  };
+  const take = (page: Page): Locator => page.getByRole('button', { name: /^(Assign to me|Take over from)/ });
+
+  test('M1a: a colleague took it after the page opened: one refusal, then the same button goes through', async ({ page }) => {
+    const id = await requestId('compliance', ROBOT);
+    await openReview(page, 'compliance', id, VIEWS.laptop);
+    await colleagueTakes(id);
+    await take(page).click();
+    await expect(page.getByText(/changed since you opened it/i).first()).toBeVisible();
+    await expect(take(page)).toHaveText(/Take over from Mo Tanaka/);
+    await take(page).click();
+    await expect(page.getByText(/^Taken over from Mo Tanaka/)).toBeVisible();
+  });
+
+  test('M1b: the page is opened again with an older copy cached, a colleague changed it meanwhile: the first press goes through', async ({ page }) => {
+    const id = await requestId('compliance', ROBOT);
+    await openReview(page, 'compliance', id, VIEWS.laptop);
+    // leave by the app (the copy stays cached), let the colleague change it, and come back by the app
+    await page.evaluate(() => { history.pushState({}, '', '/domains'); dispatchEvent(new PopStateEvent('popstate')); });
+    await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await expect(take(page)).toHaveCount(0);
+    await colleagueTakes(id);
+    await page.goBack();
+    await take(page).waitFor();
+    await take(page).click();
+    await expect(page.getByText(/^(Taken over from|Assigned to you)/)).toBeVisible();
+    await expect(page.getByText(/changed since you opened it/i)).toHaveCount(0);
+  });
+});

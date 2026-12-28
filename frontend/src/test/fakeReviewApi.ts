@@ -99,6 +99,8 @@ export class FakeReviewApi {
   /** Further rows of the "needs another look" and "signed off" kinds (the finished fold, the merged read). */
   extraStale = 0;
   extraSigned = 0;
+  /** While set, a read of a review fails with a server error. */
+  failReviewReads = false;
   /** When set, the next queue read fails (once). */
   queueFailsOnce = false;
   /** Queue reads wait for this while it is set: a slow answer. */
@@ -262,7 +264,10 @@ export class FakeReviewApi {
       const r = this.reviews.find((x) => x.domain === domain);
       if (!r || !(this.me.domains.includes(domain) || this.me.roles.includes('ba') || this.me.roles.includes('admin'))) this.fail(config, 'FORBIDDEN', 'This review is not yours.');
       const sub = rv[3];
-      if (method === 'GET' && sub === undefined) return this.ok(config, this.detail(r));
+      if (method === 'GET' && sub === undefined) {
+        if (this.failReviewReads) this.fail(config, 'INTERNAL', 'The review could not be read.');
+        return this.ok(config, this.detail(r));
+      }
       const req = (body ?? {}) as { expectedVersion?: number; reason?: string; comment?: string; oid?: string | null };
       if (sub !== 'misroute-flags') {
         if (this.conflictOnce) {

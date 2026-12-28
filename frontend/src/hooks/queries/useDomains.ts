@@ -6,6 +6,7 @@
 import type { DomainQueueItem, DomainQueueResponse, DomainReviewDetail, ReviewStatus } from '@intake/shared/api/review';
 import type { SaveAnswersRequest, TransitionRequest } from '@intake/shared/api/submissions';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { domainService } from '../../services/domainService.ts';
 import { submissionService } from '../../services/submissionService.ts';
 import { listsChanged } from './listsChanged.ts';
@@ -98,8 +99,15 @@ export function useAssignFromQueue(typeId: string, domain: string) {
   });
 }
 
+/**
+ * The review for its page. What a write is conditional on is taken from what this page draws first, so a copy cached by an earlier visit is never
+ * drawn: while the read made since the page opened is under way the page is loading, and if that read fails the page says so (with a way to try
+ * again) instead of showing the old copy with its old version.
+ */
 export function useReview(id: string, domain: string | undefined) {
-  return useQuery<DomainReviewDetail>({
+  const qc = useQueryClient();
+  const cachedAtOpen = useState(() => qc.getQueryState(REVIEW_KEY(id, domain ?? ''))?.dataUpdatedAt)[0];
+  const query = useQuery<DomainReviewDetail>({
     queryKey: REVIEW_KEY(id, domain ?? ''),
     queryFn: () => domainService.review(id, domain ?? ''),
     enabled: domain !== undefined && domain !== '',
@@ -107,6 +115,11 @@ export function useReview(id: string, domain: string | undefined) {
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
+  if (cachedAtOpen !== undefined && query.dataUpdatedAt === cachedAtOpen) {
+    if (query.isFetching) return { ...query, data: undefined, isPending: true, isSuccess: false, isError: false, status: 'pending' } as unknown as typeof query;
+    if (query.isError) return { ...query, data: undefined } as unknown as typeof query;
+  }
+  return query;
 }
 
 /** The reviewer's writes. Each is conditional on the review's version, which the caller reads from the page. */
