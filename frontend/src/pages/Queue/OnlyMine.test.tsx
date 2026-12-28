@@ -6,6 +6,7 @@ import { resetTravel } from '../../components/motion/index.ts';
 import { resetOpened } from '../../hooks/openedRow.ts';
 import { resetSteps } from '../../hooks/stepRecord.ts';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
+import { queueService } from '../../services/queueService.ts';
 import { BEA, FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
 
@@ -22,6 +23,7 @@ beforeEach(() => {
   fake.add({ id: 'm1', title: 'Mine already', ageDays: 2, assignee: BEA });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   fake.uninstall();
   usePersonaStore.setState({ personaId: null });
@@ -130,5 +132,22 @@ describe('"Only mine" after assigning', () => {
     await barAssign(user);
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Assign to me/ })).toBeNull());
     expect(within(await screen.findByRole('region', { name: 'Preview' })).getByText(/^Assigned to/)).toBeInTheDocument();
+  });
+
+  it("from the request's own page when the answer was lost: it may have been done, so the lists are read again", async () => {
+    const user = userEvent.setup();
+    const { router, client } = renderApp('/');
+    await openedEarlier(user);
+    await router.navigate('/submissions/t1/workspace');
+    const press = await screen.findByRole('button', { name: /^Assign to me, / });
+    const real = queueService.assign.bind(queueService);
+    vi.spyOn(queueService, 'assign').mockImplementationOnce(async (...a) => {
+      await real(...a);
+      throw Object.assign(new Error('Network Error'), { isAxiosError: true, code: 'ERR_NETWORK' });
+    });
+    await user.click(press);
+    await waitFor(() => expect(fake.records.get('t1')?.assignee?.oid).toBe(BEA.oid));
+    await waitFor(() => expect(client.getQueryState(['queue', 'innovation', 'work', false])?.isInvalidated).toBe(true));
+    expect(client.getQueryData(['queue', 'innovation', 'work', true])).toBeUndefined();
   });
 });

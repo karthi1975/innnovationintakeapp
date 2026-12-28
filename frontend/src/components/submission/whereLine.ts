@@ -114,11 +114,17 @@ const BACK_STEPS = ['reopen', 'backToTriage', 'backToAssessment'];
 
 /**
  * How a request came (back) to the intake coordinator, from the last step that moved it: reopened, or sent back by the coordinator. A later
- * entry that moves nothing (a file, a note) does not change it. Nothing when it came another way or has moved on.
+ * entry that moves nothing (a file, a note) does not change it, and a step that was undone counts as never taken. Nothing when it came another way or has moved on.
  */
 export function cameBack(stageId: string, history: readonly Step[]): Pick<WhereInput, 'reopened' | 'back'> {
   if (stageId !== 'assessment' && stageId !== 'triage') return {};
-  const last = history.findLast((h) => h.toStage !== undefined || BACK_STEPS.includes(h.action));
+  const moves: Step[] = [];
+  for (const h of history) {
+    // The server undoes only the newest step.
+    if (h.action === 'undo') moves.pop();
+    else if (h.toStage !== undefined || BACK_STEPS.includes(h.action)) moves.push(h);
+  }
+  const last = moves.at(-1);
   if (last === undefined || !BACK_STEPS.includes(last.action)) return {};
   return last.action === 'reopen' ? { reopened: { reason: last.reason } } : { back: { reason: last.reason } };
 }

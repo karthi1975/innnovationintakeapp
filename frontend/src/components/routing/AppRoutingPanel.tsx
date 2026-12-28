@@ -36,6 +36,8 @@ export interface AppRoutingPanelProps {
   describeError: (error: unknown) => string;
   /** The newest AI check of this request (ARCH ai-routing-adds): one status line over the rows. Absent when no check ran. */
   aiCheck?: AiRoutingCheckView | undefined;
+  /** Who decided, when the decision holds no name: `intakeRoleInText` of the request's type. */
+  decider?: string | undefined;
   /**
    * Opens the "Add IT domains" dialog with that domain ticked (used by the kept-checks panel). A new `token` asks again; the dialog
    * opens only when the domain is on the screen and can be added.
@@ -67,7 +69,7 @@ export function stateOf(r: RoutingDomainRow): { word: string; variant: AppBadgeV
   return r.mode === 'manual' ? { word: 'Needs your decision', variant: 'warning' } : { word: 'Cannot be decided yet', variant: 'warning' };
 }
 
-export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onAdd, onClear, onConfirm, describeError, aiCheck, addRequest }: AppRoutingPanelProps) {
+export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide, onAdd, onClear, onConfirm, describeError, aiCheck, addRequest, decider = 'the analyst' }: AppRoutingPanelProps) {
   const styles = useStyles();
   const uid = useId();
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -217,7 +219,7 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
               ) : (
                 <>
                   {r.reason ? <p className={styles.text}>{r.reason}</p> : null}
-                  {decision ? <span className={styles.muted}>{`${r.mode === 'manual' ? 'Decided' : 'Overridden'} by ${decision.by ?? 'the analyst'}.`}</span> : null}
+                  {decision ? <span className={styles.muted}>{`${r.mode === 'manual' ? 'Decided' : 'Overridden'} by ${decision.by ?? decider}.`}</span> : null}
                 </>
               )}
               {r.routed === null && r.missingFacts.length > 0 && r.mode === 'computed' ? <span className={styles.muted}>{`Waiting for: ${r.missingFacts.join('; ')}.`}</span> : null}
@@ -260,7 +262,7 @@ export function AppRoutingPanel({ routing, requestName, flaggedDomains, onDecide
                     {flaggedDomains.has(r.domain) ? <AppBadge variant="danger">Flagged as misrouted</AppBadge> : null}
                   </div>
                   {r.reason ? <p className={styles.text}>{r.reason}</p> : null}
-                  {decision ? <span className={styles.muted}>{`${r.mode === 'manual' ? 'Decided' : 'Overridden'} by ${decision.by ?? 'the analyst'}.`}</span> : null}
+                  {decision ? <span className={styles.muted}>{`${r.mode === 'manual' ? 'Decided' : 'Overridden'} by ${decision.by ?? decider}.`}</span> : null}
                   {routing.canChange && decision ? (
                     <div className={styles.actions}>
                       <AppButton variant="ghost" onClick={() => setChoice({ type: 'clear', row: r })}>{`Remove the ${r.mode === 'manual' ? 'decision' : 'override'} for ${r.label}…`}</AppButton>

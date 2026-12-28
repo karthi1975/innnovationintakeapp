@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { runSeed } from '../../src/local/seed/index.ts';
 import { PERSONAS } from '../../src/local/personas.ts';
 import { frontDoorExample } from '../../src/local/seed/frontDoor/examples.ts';
+import { SENT_AT_PAGE } from '../../src/usecases/submissions/response.ts';
 import { apiFor } from '../helpers/api.ts';
 import { buildTestDeps, type TestRuntime } from '../helpers/deps.ts';
 
@@ -65,6 +66,36 @@ describe('the committee summary they edited', () => {
 });
 
 describe('staff read the day a request was sent', () => {
+  it('a sent time that cannot be read never fails the answer, also after a step was saved: it is left out and logged', async () => {
+    const reader = rt.deps.submissionReader;
+    const read = reader.history.bind(reader);
+    reader.history = (hid, opts, page) => (page?.limit === SENT_AT_PAGE ? Promise.reject(new TypeError('SECRET words')) : read(hid, opts, page));
+    const got = await call('submissions.get', 'bea-lin', { params: { id } });
+    expect(got.status).toBe(200);
+    expect(got.body).not.toHaveProperty('sentAt');
+    const version = got.body.version as number;
+    const step = await call('submissions.transition', 'bea-lin', { params: { id }, body: { transitionId: 'backToTriage', reason: 'Look again.', expectedVersion: version } });
+    expect(step.status).toBe(200);
+    const logged = rt.logger.events.filter((e) => e.event.kind === 'error');
+    expect(logged[0]).toEqual({ level: 'warn', event: { kind: 'error', route: 'submissions.sentAt', code: 'INTERNAL', errName: 'TypeError' } });
+    expect(JSON.stringify(rt.logger.events)).not.toContain('SECRET');
+  });
+
+  it('reads only a few pages for it', async () => {
+    const reader = rt.deps.submissionReader;
+    const read = reader.history.bind(reader);
+    let pages = 0;
+    reader.history = async (hid, opts, page) => {
+      if (page?.limit !== SENT_AT_PAGE) return read(hid, opts, page);
+      pages += 1;
+      return { items: [], cursor: 'more' };
+    };
+    const got = await call('submissions.get', 'bea-lin', { params: { id } });
+    expect(got.status).toBe(200);
+    expect(got.body).not.toHaveProperty('sentAt');
+    expect(pages).toBe(3);
+  });
+
   it('the time of the send, not the time the draft was started; a requester is sent no such field', async () => {
     const agg = (await rt.deps.submissionReader.load(id))!;
     const events = (await rt.deps.submissionReader.history(id, { staff: true })).items;

@@ -4,7 +4,7 @@
 //   6 DomainError / ConflictError mapped to a response   7 anything else => metadata-only log + 500.
 import type { ZodType } from 'zod';
 import { ConflictError } from '@intake/shared/ports/errors';
-import { safeId, type MetadataEvent } from '@intake/shared/ports/logger';
+import { errorName, safeId, type MetadataEvent } from '@intake/shared/ports/logger';
 import { can } from '@intake/shared/policy/index';
 import type { FieldErrors } from '@intake/shared/api/common';
 import { InvalidCursorError } from '../adapters/table/ItemTable.ts';
@@ -113,14 +113,7 @@ function mapError(error: unknown, deps: HandlerDeps, routeId: ReturnType<typeof 
     return conflict('This was changed by someone else. Reload and try again.', error.currentVersion === undefined ? {} : { currentVersion: error.currentVersion });
   }
   // Never log the message: it may carry item content. Only the error class name, sanitised.
-  const raw = error instanceof Error ? error.name : 'Error';
-  let errName;
-  try {
-    errName = safeId(raw);
-  } catch {
-    errName = safeId('Error');
-  }
-  const event: MetadataEvent = { kind: 'error', route: routeId, code: 'INTERNAL', errName };
+  const event: MetadataEvent = { kind: 'error', route: routeId, code: 'INTERNAL', errName: errorName(error) };
   try {
     deps.logger.error(event);
   } catch {

@@ -420,6 +420,11 @@ describe('Submitter projection: shown', () => {
 });
 
 describe('Submitter projection: withheld (deep scan for seeded HIDE markers)', () => {
+  it('says whether the IT domains can work on it now', () => {
+    const at = (stage: string) => project(rich({ stage })).domainWork;
+    expect([at('domainReview'), at('triage'), at('moreInfo'), at('withdrawn')]).toEqual(['open', 'paused', 'paused', 'ended']);
+  });
+
   it('contains no HIDE marker anywhere, keys included', () => {
     const view = project(rich());
     expect(markers(view, 'HIDE-')).toEqual([]);

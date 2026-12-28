@@ -11,6 +11,7 @@ import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
 import type { RoutingDecisionView, WorkspaceView } from '@intake/shared/api/workspace';
 import type { Definition } from '@intake/shared/definitions/types';
 import { decidingAnswers, type RoutingDecision } from '@intake/shared/engine/routing/index';
+import { intakeRoleInText } from '@intake/shared/policy/roleLabel';
 import { useMemo } from 'react';
 import { AppMessageBar } from '../../components/common/index.ts';
 import { useEvidence, useRequestText } from '../../components/evidence/index.ts';
@@ -148,6 +149,7 @@ export function WorkPane({ d, submission, view, definition, requestName, stepDon
             routing={routing}
             aiCheck={view.aiRoutingCheck}
             requestName={requestName}
+            decider={intakeRoleInText(definition)}
             flaggedDomains={new Set(openFlags.map((f) => f.domain))}
             describeError={d.describeError}
             onDecide={d.decide}

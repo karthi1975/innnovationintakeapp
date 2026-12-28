@@ -115,6 +115,37 @@ describe('the one line under the title', () => {
     expect(screen.queryByRole('heading', { name: /IT domains working on this/ })).toBeNull();
   });
 
+  it('and a question asked after that: the IT domains are still paused, not "asked N days ago"', async () => {
+    fake.add({
+      id: 'b3',
+      stage: 'moreInfo',
+      reference: 'ITR-2026-0001',
+      answers: COMPLETE_ROUND1,
+      routing,
+      domainReviews: reviews.map((r) => ({ domain: r.domain, label: r.label, status: 'awaiting' as const, openedAt: '2026-12-20T10:00:00.000Z' })),
+    });
+    renderApp('/submissions/b3');
+    const list = await screen.findByRole('list', { name: 'IT domains' });
+    expect(within(list).getAllByText('Paused').length).toBeGreaterThan(0);
+    expect(within(list).queryByText(/^Asked|^Not started/)).toBeNull();
+    expect(screen.queryByRole('heading', { name: /IT domains working on this/ })).toBeNull();
+  });
+
+  it('not taken forward with IT domains that had not signed off: not finished', async () => {
+    fake.add({
+      id: 'b4',
+      stage: 'disqualified',
+      reference: 'ITR-2026-0001',
+      answers: COMPLETE_ROUND1,
+      routing,
+      domainReviews: reviews.map((r) => ({ domain: r.domain, label: r.label, status: 'awaiting' as const, openedAt: '2026-12-20T10:00:00.000Z' })),
+    });
+    renderApp('/submissions/b4');
+    const list = await screen.findByRole('list', { name: 'IT domains' });
+    expect(within(list).getAllByText('Not finished').length).toBeGreaterThan(0);
+    expect(within(list).queryByText(/^Asked|^Not started/)).toBeNull();
+  });
+
   it('a send-back whose reason the requester may not read says only where the request is', async () => {
     fake.add({
       id: 'b2',

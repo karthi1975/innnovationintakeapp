@@ -75,6 +75,9 @@ export function useWorkspaceActions(id: string) {
     mutationFn: async ({ oid, expectedVersion }: { oid: string; expectedVersion: number }) => queueService.assign(id, { oid, expectedVersion }),
     onSuccess: (res) => {
       patchView((w) => ({ ...w, ...(res.assignee ? { assignee: res.assignee, assignedToMe: true } : {}) }));
+    },
+    // Also after a failure: a lost answer may have been done.
+    onSettled: () => {
       mineChanged(qc);
       void listsChanged(qc);
     },

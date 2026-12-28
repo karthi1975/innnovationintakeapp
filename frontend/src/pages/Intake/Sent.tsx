@@ -154,7 +154,7 @@ export function Sent() {
         </div>
       </AppFold>
       <div role="status" aria-live="polite" className={styles.live}>
-        {arrived.length > 0 ? `Your request was also sent to ${listInWords(arrived)}.` : null}
+        {arrived.length > 0 ? `Your request was ${first?.length ? 'also ' : ''}sent to ${listInWords(arrived)}.` : null}
       </div>
       {picture && submission.data && isSubmitterView(submission.data) ? <SentPicture view={v} definitionVersion={submission.data.definitionVersion} /> : null}
       {next ? <Text>{next}</Text> : null}

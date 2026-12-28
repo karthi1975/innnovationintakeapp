@@ -21,6 +21,18 @@ const base: RoutingPreview = {
 };
 const props = { requestName: 'ITR-1', flaggedDomains: new Set<string>(), onDecide: async () => {}, onAdd: async () => {}, onClear: async () => {}, onConfirm: async () => {}, describeError: String };
 
+describe('AppRoutingPanel: a decision kept without a name', () => {
+  const override = { routed: true, reason: 'r', at: '2026-01-01T00:00:00.000Z' } as unknown as RoutingDomainRow['override'];
+  const rows = [{ ...row, override }, { ...row, domain: 'data', label: 'Data', routed: false, override }] as RoutingDomainRow[];
+  it('says who decides on this request type, on both lists', () => {
+    renderWithProviders(<AppRoutingPanel routing={{ ...base, rows }} {...props} decider="the intake coordinator" />);
+    expect(screen.getAllByText('Overridden by the intake coordinator.')).toHaveLength(2);
+    cleanup();
+    renderWithProviders(<AppRoutingPanel routing={{ ...base, rows }} {...props} />);
+    expect(screen.getAllByText('Overridden by the analyst.')).toHaveLength(2);
+  });
+});
+
 describe('AppRoutingPanel confirmation (QA C-1)', () => {
   it('asks to confirm routing when the definition needs a confirmation (as before)', () => {
     renderWithProviders(<AppRoutingPanel routing={base} {...props} />);

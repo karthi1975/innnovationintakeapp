@@ -7,6 +7,7 @@ import type { AuthContext } from '@intake/shared/ports/models';
 import type { SubmissionResponse, TransitionAction } from '@intake/shared/api/submissions';
 import { actorHoldsRole, actorMayRun, evaluateTransition, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import { presentChecks, type AiCheckItem } from '@intake/shared/engine/checks/index';
+import { errorName, safeId, type MetadataLogger } from '@intake/shared/ports/logger';
 import type { SuggestionStore } from '@intake/shared/ports/ai';
 import { isChecksTask, storedAiChecks } from '../../ai/tasks/aiChecks.ts';
 import { effectiveAnswers } from '@intake/shared/engine/answers/index';
@@ -26,7 +27,7 @@ import { loadSponsorFacts, sponsorBlockReasons, sponsorDepsOf } from './sponsorF
 import type { SponsorFacts } from '@intake/shared/engine/answers/index';
 
 /** The submission ports, plus the door store when the caller has it (the HTTP deps always do). */
-export type DoorAwareDeps = SubmissionDeps & { doors?: DoorStore; attachments?: AttachmentStore; attachmentConfig?: AttachmentConfig; aiSuggestions?: SuggestionStore };
+export type DoorAwareDeps = SubmissionDeps & { doors?: DoorStore; attachments?: AttachmentStore; attachmentConfig?: AttachmentConfig; aiSuggestions?: SuggestionStore; logger?: MetadataLogger };
 
 /**
  * The AI checks stored for this request that may stand (see `presentChecks`): none unless the type's prefill task asks for checks.
@@ -48,6 +49,9 @@ export async function loadDoorScopeFor(deps: DoorAwareDeps, loaded: LoadedSubmis
 
 const HISTORY_PAGE = 200;
 const HISTORY_MAX_PAGES = 25;
+/** The draft's saves come before the send in the history, so a page is not small. */
+export const SENT_AT_PAGE = 100;
+const SENT_AT_MAX_PAGES = 3;
 
 /** All events the audience may see (the projection needs the whole list to place the decision). */
 export async function loadAllHistory(deps: Pick<SubmissionDeps, 'submissionReader'>, id: string, staff: boolean): Promise<HistoryEvent[]> {
@@ -64,17 +68,26 @@ export async function loadAllHistory(deps: Pick<SubmissionDeps, 'submissionReade
 
 /**
  * When the request was sent: its first `submit` event. The record keeps only when the draft was started, so the history is read, oldest first,
- * and only as far as that event. A draft (no reference yet) is not looked up.
+ * only as far as that event and never more than a few pages. A draft (no reference yet) is not looked up. It is one line on a page, so a read
+ * that fails never fails the answer (the step it follows may be saved already): it is logged and the field is left out.
  */
-async function sentAtOf(deps: Pick<SubmissionDeps, 'submissionReader'>, ws: Pick<WorkflowSubmission, 'id' | 'reference'>): Promise<string | undefined> {
+async function sentAtOf(deps: DoorAwareDeps, ws: Pick<WorkflowSubmission, 'id' | 'reference'>): Promise<string | undefined> {
   if (ws.reference === undefined) return undefined;
-  let cursor: string | undefined;
-  for (let i = 0; i < HISTORY_MAX_PAGES; i += 1) {
-    const page = await deps.submissionReader.history(ws.id, { staff: true }, { limit: 20, ...(cursor ? { cursor } : {}) });
-    const sent = page.items.find((e) => e.action === 'submit');
-    if (sent) return sent.at;
-    cursor = page.cursor;
-    if (!cursor) break;
+  try {
+    let cursor: string | undefined;
+    for (let i = 0; i < SENT_AT_MAX_PAGES; i += 1) {
+      const page = await deps.submissionReader.history(ws.id, { staff: true }, { limit: SENT_AT_PAGE, ...(cursor ? { cursor } : {}) });
+      const sent = page.items.find((e) => e.action === 'submit');
+      if (sent) return sent.at;
+      cursor = page.cursor;
+      if (!cursor) break;
+    }
+  } catch (error) {
+    try {
+      deps.logger?.warn({ kind: 'error', route: safeId('submissions.sentAt'), code: 'INTERNAL', errName: errorName(error) });
+    } catch {
+      /* logging never throws */
+    }
   }
   return undefined;
 }

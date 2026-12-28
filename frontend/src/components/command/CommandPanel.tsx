@@ -132,7 +132,7 @@ export function CommandPanel({ data, commands, outcome, working, onChoose, onTyp
   const visible = useVisibleHeight(small);
   const shown: Shown[] = useMemo(() => showCommands(commands, typed, data.state !== 'loading'), [commands, typed, data.state]);
   const flat = shown.flatMap((s) => s.items);
-  const start = startOf(flat, typed);
+  const start = startOf(flat, typed, data.state === 'ready' && !data.cut);
   const current = active === null ? undefined : active === 'first' ? start : flat.find((c) => c.id === active);
   const optionId = (c: Command): string => `${uid}-${c.id.replace(/\s/g, '_')}`;
   // Pinned or dropped as the list arrives (state adjusted while drawing, never after).

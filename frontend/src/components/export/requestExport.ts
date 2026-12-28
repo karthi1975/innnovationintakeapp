@@ -8,12 +8,13 @@ import { CONFIRMED_BEFORE_CHANGE } from '@intake/shared/api/ai';
 import { isAnswered, isQuestionVisible } from '@intake/shared/engine/answers/index';
 import type { DocumentModel } from '@intake/shared/engine/doors/index';
 import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
+import { domainWorkOf } from '@intake/shared/policy/domainWork';
 import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/project';
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { formatAnswer } from '../fields/registry.ts';
 import { STATE_WORDS } from '../doors/doorWords.ts';
-import { CLOSED_STAGES, DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, domainsAtWork, type DomainProgressInput } from '../submission/domainProgress.ts';
+import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, domainsAtWork, type DomainProgressInput } from '../submission/domainProgress.ts';
 import { decisionText } from '../submission/format.ts';
 import { holderOf } from '../submission/holder.ts';
 import { baseDefinition, blockContent, longDate, NOT_ANSWERED, SAMPLE_NOTICE, sentences, type ExportMeta } from './pdfCommon.ts';
@@ -72,8 +73,8 @@ function domainSection(input: DomainProgressInput, undecided: readonly { label: 
   );
   for (const r of notInvolved) lines.push(field(`${r.label}: Not involved`, r.reason));
   for (const u of undecided) lines.push(field(`${u.label}: Not decided yet`, ''));
-  if (lines.length === 0 && input.stageId !== undefined && CLOSED_STAGES.includes(input.stageId)) return { heading: 'IT domains on this request', lines: [text('No IT domain was asked.')] };
-  return { heading: domainProgressHeading(total, signed, domainsAtWork(input.stageId)), lines: lines.length > 0 ? lines : [text(DOMAIN_PROGRESS_EMPTY)] };
+  if (lines.length === 0 && input.work === 'ended') return { heading: 'IT domains on this request', lines: [text('No IT domain was asked.')] };
+  return { heading: domainProgressHeading(total, signed, domainsAtWork(input.work, input.reviews)), lines: lines.length > 0 ? lines : [text(DOMAIN_PROGRESS_EMPTY)] };
 }
 
 function doorLines(items: readonly SubmitterDoorItem[], questions: readonly Question[]): ExportLine[] {
@@ -109,7 +110,7 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
     Object.keys(v.answers).filter((k) => !round1.includes(k) && !decisionIds.includes(k)),
     plain,
   );
-  const closed = v.disqualification !== undefined || CLOSED_STAGES.includes(v.stage.id);
+  const closed = v.disqualification !== undefined || v.domainWork === 'ended';
   const where: ExportLine[] = v.disqualification
     ? [field('Where it is', `Not going forward, ${longDate(v.disqualification.at)}`), field('Reason given', v.disqualification.reason)]
     : [field('Where it is', v.stage.label), ...(closed ? [] : [field('Who has it now', holderOf(v, v.stage.id === 'draft'))])];
@@ -127,7 +128,7 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
   sections.push({ heading: 'Your answers', lines: mine.length > 0 ? mine : [text('You have not answered any questions yet.')] });
   // As on the page: said only when there is something the requester may read.
   if (recorded.length > 0) sections.push({ heading: 'What the intake team recorded', lines: recorded });
-  sections.push(domainSection({ routing: v.routing, reviews: v.domainReviews, items: v.doors, stageId: v.stage.id }));
+  sections.push(domainSection({ routing: v.routing, reviews: v.domainReviews, items: v.doors, work: v.domainWork }));
   if (v.scores.length > 0 || v.noScores !== true) sections.push({
     heading: 'Scores',
     lines:
@@ -192,7 +193,8 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
     Object.keys(record.answers).filter((k) => !submitterIds.includes(k) && visible(k)),
     record.answers,
   );
-  const closed = definition.workflow.stages.find((s) => s.id === record.stage)?.kind === 'terminal';
+  const work = domainWorkOf(definition.workflow.stages.find((s) => s.id === record.stage));
+  const closed = work === 'ended';
   const holder = closed ? (i.assignee ? [field('Was assigned to', i.assignee)] : []) : [field('Assigned to', i.assignee ?? 'Not assigned')];
   const sections: ExportSection[] = [
     { heading: 'Where it is', lines: [field('Stage', i.stageLabel), ...holder, field('Submitted by', record.submitter.name)] },
@@ -213,7 +215,7 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
           ...(r.status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
           ...(r.withdrawal ? { withdrawalReason: r.withdrawal.reason } : {}),
         })),
-        stageId: record.stage,
+        work,
       },
       i.routing.rows.filter((r) => r.routed === null),
     ),

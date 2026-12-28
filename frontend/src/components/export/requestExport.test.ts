@@ -527,6 +527,7 @@ describe('a decided or closed request does not say that somebody still has it, o
   const sectionsOf = (v: SubmitterView) => submitterRequestExport(v, definition, 'IT request').sections;
   const decided = view({
     stage: { id: 'decided', label: 'Decided' },
+    domainWork: 'ended',
     whatHappensNext: '',
     scores: [],
     noScores: true,
@@ -548,7 +549,7 @@ describe('a decided or closed request does not say that somebody still has it, o
   });
 
   it('a withdrawn request names no holder either, and says no IT domain was asked', () => {
-    const t = textFor(view({ stage: { id: 'withdrawn', label: 'Withdrawn' }, routing: [], domainReviews: [] }));
+    const t = textFor(view({ stage: { id: 'withdrawn', label: 'Withdrawn' }, domainWork: 'ended', routing: [], domainReviews: [] }));
     expect(t).not.toContain('Who has it now');
     expect(t).not.toContain(DOMAIN_PROGRESS_EMPTY);
     expect(t).toContain('No IT domain was asked.');
@@ -568,11 +569,21 @@ describe('a decided or closed request does not say that somebody still has it, o
   });
 
   it('back with the intake coordinator: the intake team has it, not the IT domains that were asked', () => {
-    const back = view({ stage: { id: 'triage', label: 'With the intake coordinator' }, domainReviews: [{ domain: 'security', label: 'Security', status: 'awaiting', openedAt: '2026-01-04T00:00:00.000Z' }] });
+    const back = view({ stage: { id: 'triage', label: 'With the intake coordinator' }, domainWork: 'paused', domainReviews: [{ domain: 'security', label: 'Security', status: 'awaiting', openedAt: '2026-01-04T00:00:00.000Z' }] });
     const t = textFor(back);
     expect(t).toContain(HOLDER_INTAKE);
     expect(t).not.toContain(HOLDER_DOMAINS);
     expect(t).toContain('Security: Paused');
+  });
+
+  it('a question after that: still paused; an ended request: not finished', () => {
+    const domainReviews = [{ domain: 'security', label: 'Security', status: 'awaiting' as const, openedAt: '2026-01-04T00:00:00.000Z' }];
+    const asked = textFor(view({ stage: { id: 'moreInfo', label: 'Waiting for you' }, domainWork: 'paused', domainReviews }));
+    expect(asked).toContain('Security: Paused');
+    expect(asked).not.toContain('IT domains working on this');
+    const ended = textFor(view({ stage: { id: 'disqualified', label: 'Not taken forward' }, domainWork: 'ended', disqualification: { reason: 'x', at: '2026-01-05T00:00:00.000Z' }, domainReviews }));
+    expect(ended).toContain('Security: Not finished');
+    expect(ended).not.toContain('Not started');
   });
 
   describe('the staff file', () => {
@@ -585,11 +596,13 @@ describe('a decided or closed request does not say that somebody still has it, o
         workflow: {
           stages: [
             { id: 'draft', kind: 'draft', editable: [{ viewId: 'round1', roles: ['submitter'] }] },
+            { id: 'triage', kind: 'active', editable: [] },
+            { id: 'domainReview', kind: 'active', signOffOpen: true, editable: [] },
             { id: 'decided', kind: 'terminal', editable: [] },
           ],
         },
       }) as unknown as Definition;
-    const record = (stage: string) => ({ id: 'R1', reference: 'R', title: 'T', stage, submitter: { oid: 'o', name: 'Sam Ortiz' }, answers: { 'basics.title': 'T' }, domainReviews: [] }) as never;
+    const record = (stage: string, domainReviews: unknown[] = []) => ({ id: 'R1', reference: 'R', title: 'T', stage, submitter: { oid: 'o', name: 'Sam Ortiz' }, answers: { 'basics.title': 'T' }, domainReviews }) as never;
     const file = (stage: string, rubrics: unknown[], assignee?: string): string =>
       textOf(
         requestPdfDefinition(
@@ -602,6 +615,13 @@ describe('a decided or closed request does not say that somebody still has it, o
       const t = file('decided', []);
       expect(t).not.toMatch(/Not assigned|Assigned to|\byet\b|Scores|Summary for the committee|working on this/);
       expect(file('decided', [], 'Bea Lin')).toContain('Was assigned to');
+    });
+    it('an unsigned domain by the stage: paused, at work or not finished', () => {
+      const said = (stage: string): string =>
+        textOf(requestPdfDefinition(staffRequestExport({ record: record(stage, [{ domain: 'security', status: 'awaiting' }]), definition: def([]), typeLabel: 'IT request', stageLabel: stage, routing: { rows: [] } as never, snapshots: [] }), meta)).join('\n');
+      expect(said('triage')).toContain('Security: Paused');
+      expect(said('domainReview')).toContain('Security: Not started');
+      expect(said('decided')).toContain('Security: Not finished');
     });
     it('an open request reads as before', () => {
       const t = file('triage', [{ id: 'r' }]);

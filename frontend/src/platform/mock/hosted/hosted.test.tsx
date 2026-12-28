@@ -29,7 +29,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   usePersonaStore.setState({ personaId: null });
-  useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false, endsAt: null });
+  useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false });
   calls = [];
   routes = {};
   vi.stubGlobal(
@@ -347,7 +347,7 @@ describe('signed-out line on a fresh load', () => {
     await u.type(screen.getByLabelText('Password'), 'fake-pass-1{Enter}');
     await waitFor(() => expect(sessionStorage.getItem(SIGNED_IN_MARK_KEY)).toBe('1'));
     first.unmount();
-    useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false, endsAt: null });
+    useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false });
     renderGate();
     expect(await screen.findByText(ENDED)).toBeInTheDocument();
   });
@@ -389,7 +389,7 @@ describe('the hour is said only when it is why (QA-known-problems 12)', () => {
     renderGate();
     await u.type(await screen.findByLabelText('User name'), 'tester-one');
     await u.type(screen.getByLabelText('Password'), 'fake-pass-1{Enter}');
-    await waitFor(() => expect(sessionStorage.getItem(SESSION_END_KEY)).toBe(String(Date.parse('2020-01-01T00:00:00Z'))));
+    await waitFor(() => expect(localStorage.getItem(SESSION_END_KEY)).toBe(String(Date.parse('2020-01-01T00:00:00Z'))));
     routes['GET /access/session'] = notSignedIn;
     hosted.handleUnauthorized();
     expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
@@ -398,25 +398,40 @@ describe('the hour is said only when it is why (QA-known-problems 12)', () => {
   it('a fresh load knows it too, and a deliberate sign out forgets it', async () => {
     routes['GET /access/session'] = notSignedIn;
     sessionStorage.setItem(SIGNED_IN_MARK_KEY, '1');
-    sessionStorage.setItem(SESSION_END_KEY, String(Date.now() - 1000));
+    localStorage.setItem(SESSION_END_KEY, String(Date.now() - 1000));
     const first = renderGate();
     expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
     first.unmount();
-    useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false, endsAt: null });
+    useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false });
     routes['GET /access/session'] = signedIn;
     routes['POST /access/sign-out'] = () => ({ status: 204 });
     renderGate();
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out of the test site' }));
     await screen.findByRole('heading', { name: /sign in/i });
-    expect(sessionStorage.getItem(SESSION_END_KEY)).toBeNull();
+    expect(localStorage.getItem(SESSION_END_KEY)).toBeNull();
   });
 
   it("a clock on this computer that is wrong does not matter: the time left is counted from the server's own time", async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ signedIn: true, username: 'tester-one', expiresAt: '2020-01-01T01:00:00Z' }), { status: 200, headers: { 'content-type': 'application/json', date: 'Wed, 01 Jan 2020 00:00:00 GMT' } })));
     renderGate();
     await screen.findByRole('button', { name: 'Sign out of the test site' });
-    const left = Number(sessionStorage.getItem(SESSION_END_KEY)) - Date.now();
+    const left = Number(localStorage.getItem(SESSION_END_KEY)) - Date.now();
     expect(left).toBeGreaterThan(59 * 60_000);
     expect(left).toBeLessThanOrEqual(60 * 60_000);
+  });
+
+  it.each([
+    ['signed out there again', () => localStorage.removeItem(SESSION_END_KEY)],
+    ['signed in there, the end not known here', () => localStorage.setItem(SESSION_END_KEY, String(Date.now() + 40 * 60_000))],
+  ])('a new session began in another tab after this one saw its hour end: %s, neutral words', async (_, elsewhere) => {
+    routes['GET /access/session'] = signedInToTheEnd; // this tab saw the first session, whose hour is over
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    await screen.findByText('the app');
+    elsewhere();
+    routes['GET /access/session'] = notSignedIn;
+    hosted.handleUnauthorized();
+    expect(await screen.findByText(ENDED)).toBeInTheDocument();
+    expect(screen.queryByText(EXPIRED)).toBeNull();
   });
 });

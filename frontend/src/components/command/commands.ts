@@ -41,6 +41,8 @@ export interface Sources {
   pages: readonly Page[];
   /** The request the person is on, when the address names one. */
   here?: string | undefined;
+  /** The IT domain whose review the person is on, when the address names one. */
+  hereDomain?: string | undefined;
   /** The name of each IT domain, said on the rows of a reviewer of more than one. */
   domainLabels?: ReadonlyMap<string, string> | undefined;
 }
@@ -52,13 +54,17 @@ export const reviewHref = (i: Pick<DomainQueueItem, 'id' | 'domain'>): string =>
 const heldBy = (i: { assignee?: { name: string } | undefined; assignedToMe: boolean }): string => (i.assignee && !i.assignedToMe ? `Now with ${i.assignee.name}` : '');
 const joined = (...parts: string[]): string => parts.filter((p) => p !== '').join(' · ');
 
-export function buildCommands({ work, reviews, pages, here, domainLabels }: Sources): Command[] {
+export function buildCommands({ work, reviews, pages, here, hereDomain, domainLabels }: Sources): Command[] {
   const out: Command[] = [];
   // A reviewer of two domains sees one request twice: the rows say which domain each is for.
   const many = new Set(reviews.map((r) => r.domain)).size > 1;
   const inDomain = (r: DomainQueueItem): string => (many ? ` (${domainLabels?.get(r.domain) ?? r.domain})` : '');
   const listed = new Set<string>();
   const group = (id: string, base: CommandGroup): CommandGroup => (here === id ? 'On this request' : base);
+
+  // The one "Assign to me" of the open page: of the request on a request page, of that domain's review on a review page. Any other stands among the requests.
+  const ownsPage = (item: WorkItem | DomainQueueItem): boolean =>
+    here === item.id && ('domain' in item ? item.domain : undefined) === hereDomain;
 
   for (const item of work) {
     const step = nextStep(item);
@@ -74,13 +80,13 @@ export function buildCommands({ work, reviews, pages, here, domainLabels }: Sour
     if (!item.assignedToMe)
       out.push({
         id: `assign:${item.id}`,
-        group: 'Requests',
+        group: ownsPage(item) ? 'On this request' : 'Requests',
         label: `Assign to me: ${nameOf(item)}`,
         note: joined(refOf(item), heldBy(item)),
         quiet: true,
         does: { kind: 'assign', source: 'work', item },
       });
-    out.push({ id: `request:${item.id}`, group: 'Requests', label: nameOf(item), note: joined(refOf(item), whyWords(item)), quiet: true, does: { kind: 'go', href: step.href } });
+    out.push({ id: `request:${item.id}`, group: group(item.id, 'Requests'), label: nameOf(item), note: joined(refOf(item), whyWords(item)), quiet: true, does: { kind: 'go', href: step.href } });
   }
   for (const item of reviews) {
     const again = item.reviewStatus !== 'awaiting';
@@ -94,7 +100,7 @@ export function buildCommands({ work, reviews, pages, here, domainLabels }: Sour
     if (!item.assignedToMe)
       out.push({
         id: `assignReview:${item.id}:${item.domain}`,
-        group: 'Requests',
+        group: ownsPage(item) ? 'On this request' : 'Requests',
         label: `Assign to me: ${nameOf(item)}${inDomain(item)}`,
         note: joined(refOf(item), heldBy(item)),
         quiet: true,
@@ -105,7 +111,7 @@ export function buildCommands({ work, reviews, pages, here, domainLabels }: Sour
       listed.add(item.id);
       out.push({
         id: `request:${item.id}`,
-        group: 'Requests',
+        group: group(item.id, 'Requests'),
         label: nameOf(item),
         note: joined(refOf(item), item.submitterName),
         quiet: true,
@@ -143,7 +149,7 @@ export function showCommands(all: readonly Command[], typed: string, lookup = tr
     const reference = trimmed.toUpperCase();
     list = [...list, { id: `lookup:${reference}`, group: 'Requests', label: `Open ${reference}`, note: 'Look it up', does: { kind: 'lookup', reference } }];
   }
-  // "Assign to me" stands among the requests, after every request that matches: opening one always comes before taking it, whatever group it is in.
+  // "Assign to me" stands last in its group, after the open request's own rows or after every request that matches: opening one comes before taking it.
   const first = (c: Command): number => (c.does.kind === 'assign' ? 1 : 0);
   return GROUPS.map((g): Shown => {
     const all = list.filter((c) => c.group === g && (words.length > 0 || c.quiet !== true)).sort((a, b) => first(a) - first(b));
@@ -152,9 +158,18 @@ export function showCommands(all: readonly Command[], typed: string, lookup = tr
   }).filter((s) => s.items.length > 0);
 }
 
-/** The entry that Enter means before the person moves: the first one, but "Assign to me" (the one write) only when they typed the word "assign". */
-export function startOf(flat: readonly Command[], typed: string): Command | undefined {
-  return typed.toLowerCase().includes('assign') ? flat[0] : flat.find((c) => c.does.kind !== 'assign');
+/**
+ * The entry that Enter means before the person moves: the first one that is not "Assign to me" (the one write). That one only when the word
+ * "assign" is typed and it is clear which request is meant: the open one, or the only one that matches when every list was read whole (`complete`).
+ * Otherwise nothing is chosen, and the person moves to the one they mean.
+ */
+export function startOf(flat: readonly Command[], typed: string, complete: boolean): Command | undefined {
+  const opens = flat.find((c) => c.does.kind !== 'assign');
+  if (!typed.toLowerCase().includes('assign') || (opens && opens === flat[0])) return opens;
+  const takes = flat.filter((c) => c.does.kind === 'assign');
+  const here = takes.filter((c) => c.group === 'On this request');
+  if (here.length === 1) return here[0];
+  return opens ?? (complete && takes.length === 1 ? takes[0] : undefined);
 }
 
 /** The words said politely after every change: the count, or that nothing matches. */

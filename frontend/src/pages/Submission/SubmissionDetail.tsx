@@ -104,7 +104,7 @@ function Detail({
       )
     : [];
 
-  const progress = domainProgress({ routing: v.routing, reviews: v.domainReviews, items: doors.data?.submitterItems ?? v.doors, stageId: v.stage.id });
+  const progress = domainProgress({ routing: v.routing, reviews: v.domainReviews, items: doors.data?.submitterItems ?? v.doors, work: v.domainWork });
   const deciders = decidersOf(v, definition);
   const rows = withRuleWords(progress.rows, deciders);
   const words = decisionWords(v);

@@ -13,6 +13,7 @@ import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/t
 import { CONFIRMED_BEFORE_CHANGE } from '../api/ai.ts';
 import { REMOVED_FOR_OWNER, STATUS_LABEL } from '../api/attachments.ts';
 import { decisionIsRecorded, governanceBodyOf, ownQuestionIds, reviewStatusNow } from './requesterFields.ts';
+import { domainWorkOf, type DomainWork } from './domainWork.ts';
 import { intakeRoleInText, reviewerLabel } from './roleLabel.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
 
@@ -137,6 +138,8 @@ export interface SubmitterView {
   title: string;
   typeId: string;
   stage: { id: string; label: string };
+  /** Whether the IT domains can work on it now: a domain that has not signed off reads as paused or not finished where they cannot. Absent from an older server. */
+  domainWork?: DomainWork;
   /** When the request entered this stage: the same date as in the list, so both give the same age. The server always sends it. */
   stageEnteredAt: IsoTimestamp;
   whatHappensNext: string;
@@ -406,6 +409,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
     title: sub.title,
     typeId: sub.typeId,
     stage: { id: sub.stage, label: current?.label ?? sub.stage },
+    domainWork: domainWorkOf(current),
     stageEnteredAt: sub.stageEnteredAt,
     whatHappensNext: current?.whatHappensNext ?? '',
     stageStrip,

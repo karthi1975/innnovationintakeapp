@@ -4,6 +4,7 @@
  */
 import { isWorking } from '@intake/shared/engine/progress/index';
 import type { SubmitterDoorItem, SubmitterView } from '@intake/shared/policy/project';
+import type { DomainWork } from '@intake/shared/policy/domainWork';
 import type { StateName } from '../progress/stateWords.ts';
 import { STATE_WORDS } from '../doors/doorWords.ts';
 import type { AppBadgeVariant } from '../common/AppBadge.tsx';
@@ -17,15 +18,15 @@ export interface DomainProgressInput {
   reviews: readonly ReviewIn[];
   /** What the owner may read of each IT domain requirement (state and reason only for `status`). */
   items?: readonly SubmitterDoorItem[] | undefined;
-  /** Where the request is. At the intake coordinator an IT domain that was asked and has not signed off is paused, not waiting or working. */
-  stageId?: string | undefined;
+  /** What the IT domains can do where the request is now. Not known: as if they can work. */
+  work?: DomainWork | undefined;
 }
 
-const AT_COORDINATOR = ['triage', 'assessment'];
-/** The stages after which nobody works on a request any more. */
-export const CLOSED_STAGES = ['decided', 'disqualified', 'withdrawn'];
-/** Whether the IT domains can be at work on a request in this stage; an unknown stage says yes, as before. */
-export const domainsAtWork = (stageId: string | undefined): boolean => stageId === undefined || ![...AT_COORDINATOR, ...CLOSED_STAGES].includes(stageId);
+/**
+ * Whether the heading may say the IT domains are working on it: not on an ended request, and not where they were asked and cannot work now.
+ * Before any was asked (a first question to the requester) nothing was stopped, so it says what it always said.
+ */
+export const domainsAtWork = (work: DomainWork | undefined, reviews: readonly unknown[]): boolean => work !== 'ended' && !(work === 'paused' && reviews.length > 0);
 
 export interface DomainProgressRow {
   key: string;
@@ -72,7 +73,7 @@ const quoted = (quotes: readonly string[]): string => {
 const whyOf = (r: SubmitterView['routing'][number] | undefined): string | undefined =>
   r?.addedByAi === true ? `${r.reason}${r.quotes && r.quotes.length > 0 ? ` Your request says ${quoted(r.quotes)}.` : ''}` : r?.reason;
 
-export function domainProgress({ routing, reviews, items = [], stageId }: DomainProgressInput): {
+export function domainProgress({ routing, reviews, items = [], work }: DomainProgressInput): {
   rows: DomainProgressRow[];
   total: number;
   signed: number;
@@ -99,10 +100,11 @@ export function domainProgress({ routing, reviews, items = [], stageId }: Domain
         withdrawn: review.withdrawalReason,
       };
     }
+    const stopped = { variant: 'neutral' as const, signed: false, state: 'waiting' as const, comment: review?.comment, withdrawn: review?.withdrawalReason };
+    if (work === 'ended') return { ...base, ...stopped, status: 'Not finished' };
     if (review?.status === 'needsReReview')
       return { ...base, status: 'Needs another look', variant: 'warning', signed: false, state: 'again', comment: review.comment, withdrawn: review.withdrawalReason };
-    if (review !== undefined && stageId !== undefined && AT_COORDINATOR.includes(stageId))
-      return { ...base, status: 'Paused', variant: 'neutral', signed: false, state: 'waiting', withdrawn: review.withdrawalReason };
+    if (review !== undefined && work === 'paused') return { ...base, ...stopped, status: 'Paused' };
     return {
       ...base,
       status: started ? 'Working on it' : 'Not started',
@@ -133,7 +135,7 @@ export function domainProgress({ routing, reviews, items = [], stageId }: Domain
 
 /**
  * The heading over the list: "IT domains working on this: 1 of 3 signed off", or just the name while nothing is routed yet. `atWork` false
- * (`domainsAtWork`: at the intake coordinator, or closed) says "on this request" instead, because nobody is working on it then.
+ * (`domainsAtWork`) says "on this request" instead, because nobody is working on it then.
  */
 export const domainProgressHeading = (total: number, signed: number, atWork = true): string =>
   total > 0 ? `IT domains ${atWork ? 'working on this' : 'on this request'}: ${signed} of ${total} signed off` : 'IT domains working on this';

@@ -19,6 +19,12 @@ export function safeId(value: string): SafeId {
   return value as SafeId;
 }
 
+/** The class name of an error, for a log. Never its message: that may carry item content. */
+export function errorName(error: unknown): SafeId {
+  const raw = error instanceof Error ? error.name : 'Error';
+  return (SAFE_ID.test(raw) ? raw : 'Error') as SafeId;
+}
+
 /**
  * Why a model suggestion was dropped (prefill): a closed set of codes, never text. `unknownKey`: a key the model
  * made up; `shape`: an entry that is not an object with a text quote; `value`: an answer that does not fit its

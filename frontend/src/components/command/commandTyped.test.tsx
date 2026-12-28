@@ -6,7 +6,10 @@ import { resetSteps } from '../../hooks/stepRecord.ts';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { submissionService } from '../../services/submissionService.ts';
 import { BEA, FakeWorkspaceApi } from '../../test/fakeWorkspaceApi.ts';
+import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
+import { queueService } from '../../services/queueService.ts';
+import { buildCommands, showCommands, startOf } from './commands.ts';
 
 let fake: FakeWorkspaceApi;
 beforeEach(() => {
@@ -111,5 +114,125 @@ describe('what was said of one number goes when something else is typed', () => 
     expect(screen.queryByText(/We could not find ITR-2026-9999\./)).toBeNull();
     expect(within(screen.getByRole('dialog')).getAllByRole('alert')).toHaveLength(1);
     expect(router.state.location.pathname).toBe('/home');
+  });
+});
+
+describe('"assign" and Enter take the request that is open, or nothing when it is not clear which', () => {
+  it("on a request's own page it is that request, under \"On this request\", whatever comes first in the work list", async () => {
+    const { user, box } = await open('/submissions/r2/workspace');
+    await user.type(box, 'assign');
+    const here = within(screen.getByRole('group', { name: 'On this request' })).getAllByRole('option');
+    expect(here.map((o) => o.textContent)).toEqual([expect.stringMatching(/^Assign to me: Gamma ward tablets/)]);
+    await user.keyboard('{Enter}');
+    await screen.findAllByText('Assigned to you.');
+    expect(fake.records.get('r2')?.assignee?.oid).toBe(BEA.oid);
+    expect(fake.records.get('r1')?.assignee).toBeUndefined();
+  });
+
+  it('there its title opens it first, and "Assign to me" stands after it in the same group', async () => {
+    const { user, box } = await open('/submissions/r2/workspace');
+    await user.type(box, 'gamma');
+    const here = within(screen.getByRole('group', { name: 'On this request' })).getAllByRole('option');
+    expect(here.map((o) => o.textContent)).toEqual([expect.stringMatching(/^Gamma ward/), expect.stringMatching(/^Assign to me: Gamma/)]);
+  });
+
+  it('with no request open and several to take, nothing is chosen; one left is', async () => {
+    const { user, box } = await open();
+    await user.type(box, 'assign');
+    expect(options()).toHaveLength(2);
+    expect(box).not.toHaveAttribute('aria-activedescendant');
+    await user.keyboard('{Enter}');
+    expect(writes()).toHaveLength(0);
+    await user.type(box, ' gamma');
+    await user.keyboard('{Enter}');
+    await screen.findAllByText('Assigned to you.');
+    expect(fake.records.get('r2')?.assignee?.oid).toBe(BEA.oid);
+  });
+
+  it('while the lists are still being read, one row may not be the only one: nothing is chosen', () => {
+    const work = [{ id: 'r1', typeId: 'innovation', reference: 'INN-2026-0001', title: 'Beta', stage: { id: 'triage' }, assignedToMe: false, version: 1, group: 'waiting', why: { kind: 'submitter' } }] as never;
+    const flat = showCommands(buildCommands({ work, reviews: [], pages: [] }), 'assign').flatMap((s) => s.items);
+    expect(startOf(flat, 'assign', false)).toBeUndefined();
+    expect(startOf(flat, 'assign', true)?.id).toBe('assign:r1');
+  });
+
+  it.each(['a list could not be read', 'the server cut a list short'])('%s: the only row shown may not be the only one, so nothing is chosen; the open request still is', async (why) => {
+    const real = queueService.work.bind(queueService);
+    fake.records.delete('r2');
+    if (why.startsWith('a list')) fake.types.push({ ...fake.types[0]!, id: 'grant', label: 'Grant', order: 2 });
+    vi.spyOn(queueService, 'work').mockImplementation(async (typeId, mine) => {
+      if (why.startsWith('the server')) return { ...(await real(typeId, mine)), truncated: true };
+      if (typeId !== 'innovation') throw refused(500);
+      return real(typeId, mine);
+    });
+    const { user, box, router } = await open();
+    await user.type(box, 'assign');
+    expect(options()).toHaveLength(1);
+    expect(box).not.toHaveAttribute('aria-activedescendant');
+    await user.keyboard('{Escape}');
+    await router.navigate('/submissions/r1/workspace');
+    await user.click(await screen.findByRole('button', { name: 'Find a request or page' }));
+    await user.type(await screen.findByRole('combobox'), 'assign');
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveAttribute('aria-activedescendant'));
+  });
+
+  it('the open request is never cut off by the other ones', () => {
+    const work = Array.from({ length: 30 }, (_, i) => ({ id: `r${i}`, typeId: 'innovation', reference: `INN-2026-00${i + 10}`, title: `T${i}`, stage: { id: 'triage' }, assignedToMe: false, version: 1, group: 'waiting', why: { kind: 'submitter' } })) as never;
+    const shown = showCommands(buildCommands({ work, reviews: [], pages: [], here: 'r29' }), 'assign');
+    expect(shown[0]).toMatchObject({ group: 'On this request', items: [{ id: 'assign:r29' }] });
+    expect(startOf(shown.flatMap((s) => s.items), 'assign', true)?.id).toBe('assign:r29');
+  });
+
+  it("on a review's page it is the review of that IT domain, also for a reviewer of two", () => {
+    const review = (id: string, domain: string) => ({ id, domain, typeId: 'innovation', reference: 'INN-2026-0001', title: 'Same', submitterName: 'Sam', reviewStatus: 'awaiting', assignedToMe: false, version: 1 });
+    const reviews = [review('r0', 'security'), review('r1', 'security'), review('r1', 'legal')] as never;
+    const flat = showCommands(buildCommands({ work: [], reviews, pages: [], here: 'r1', hereDomain: 'legal' }), 'assign').flatMap((s) => s.items);
+    expect(startOf(flat, 'assign', true)?.id).toBe('assignReview:r1:legal');
+  });
+
+  it("on the reviewer's own page Enter takes the open review", async () => {
+    fake.uninstall();
+    const reviewer = new FakeReviewApi();
+    reviewer.install();
+    usePersonaStore.setState({ personaId: 'reviewer-security' });
+    try {
+      const { user, box } = await open('/submissions/r1/domains/security');
+      await user.type(box, 'assign');
+      expect(within(await screen.findByRole('group', { name: 'On this request' })).getAllByRole('option')).toHaveLength(1);
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(reviewer.writes()).toHaveLength(1));
+      expect(reviewer.writes()[0]?.path).toBe('/submissions/r1/domains/security/assignee');
+    } finally {
+      reviewer.uninstall();
+    }
+  });
+});
+
+describe('typing while an assign is on its way', () => {
+  it('its late "Assigned to you." names the request; a failure is still said', async () => {
+    const { user, box } = await open();
+    const real = queueService.assign.bind(queueService);
+    let go: () => void = () => undefined;
+    const slow = vi.spyOn(queueService, 'assign').mockImplementation(async (...a) => {
+      await new Promise<void>((r) => (go = r));
+      return real(...a);
+    });
+    await user.type(box, 'assign beta');
+    await user.keyboard('{Enter}');
+    await user.clear(box);
+    await user.type(box, 'gamma');
+    go();
+    const reference = fake.records.get('r1')!.reference;
+    expect(await screen.findAllByText(`${reference}: Assigned to you.`)).not.toHaveLength(0);
+    slow.mockImplementation(async () => {
+      await new Promise<void>((r) => (go = r));
+      throw refused(409);
+    });
+    await user.clear(box);
+    await user.type(box, 'assign gamma');
+    await user.keyboard('{Enter}');
+    await user.type(box, 'x');
+    go();
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${fake.records.get('r2')!.reference} was not assigned to you.`);
   });
 });

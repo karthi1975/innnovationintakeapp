@@ -42,6 +42,15 @@ describe('the Sent page follows the request for a short time', () => {
     expect(home).toHaveFocus();
   });
 
+  it('the first IT domain of a request that had none: "sent to", not "also sent to"', async () => {
+    fake.add({ id: 'p1', stage: 'triage', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1, domainReviews: [] });
+    const { router } = renderApp('/', { follow: { everyMs: 30, reads: 6 } });
+    await act(() => router.navigate('/submissions/p1/sent', { state: {} }));
+    await screen.findByRole('heading', { level: 1, name: 'Your request was sent' });
+    fake.submissions.get('p1')!.domainReviews = [review('Data', 'data')];
+    expect(await screen.findByText('Your request was sent to Data.')).toBeInTheDocument();
+  });
+
   it('says nothing when nothing changed, and stops after its few reads', async () => {
     await open({ everyMs: 10, reads: 3 });
     await waitFor(() => expect(reads()).toBe(4));

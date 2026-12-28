@@ -7,7 +7,7 @@ import { decidersOf, withRuleWords } from '../Submission/requestFacts.ts';
 
 export function SentPicture({ view, definitionVersion }: { view: SubmitterView; definitionVersion: number }) {
   const definition = useDefinition(view.typeId, definitionVersion);
-  const progress = domainProgress({ routing: view.routing, reviews: view.domainReviews, items: view.doors, stageId: view.stage.id });
+  const progress = domainProgress({ routing: view.routing, reviews: view.domainReviews, items: view.doors, work: view.domainWork });
   if (progress.rows.length === 0) return null;
   const rows = withRuleWords(progress.rows, decidersOf(view, definition.data));
   const sentOn = (view.history.find((h) => h.action === 'submit') ?? view.history[0])?.at;

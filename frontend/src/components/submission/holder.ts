@@ -12,14 +12,14 @@ export const HOLDER_YOU = 'You';
 export const HOLDER_DOMAINS = 'The IT domains';
 export const HOLDER_INTAKE = 'The intake team';
 
-type HolderInput = Pick<SubmitterView, 'assignee' | 'domainReviews'> & { infoRequest?: unknown; stage?: { id: string } };
+type HolderInput = Pick<SubmitterView, 'assignee' | 'domainReviews' | 'domainWork'> & { infoRequest?: unknown; stage?: { id: string } };
 
 /** Who has the request now, for the request page and the Sent page. `drafting` is true while the person still holds it. */
 export function holderOf(v: HolderInput, drafting: boolean): string {
   // The server still sends the request for information after the reply: it is the person's to answer only while the request is asked.
   if (drafting || (v.infoRequest && (v.stage === undefined || v.stage.id === 'moreInfo'))) return HOLDER_YOU;
   if (v.assignee?.name) return v.assignee.name;
-  if (v.stage?.id !== 'triage' && v.stage?.id !== 'assessment' && v.domainReviews.some((r) => r.status !== 'signedOff')) return HOLDER_DOMAINS;
+  if (v.domainWork !== 'paused' && v.domainReviews.some((r) => r.status !== 'signedOff')) return HOLDER_DOMAINS;
   return HOLDER_INTAKE;
 }
 

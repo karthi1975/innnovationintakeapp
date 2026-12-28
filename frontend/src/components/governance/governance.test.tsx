@@ -220,6 +220,9 @@ describe('the sentence the record button stands on', () => {
     });
     expect(sentence).toContain('Sam Ortiz does not read it.');
     expect(sentence).toContain('An admin or a business analyst can reopen it.');
+    // On an IT request the same role is the intake coordinator.
+    const it = decisionSentence({ ...base, definition: { ...base.definition, workflow: { routingConfirmation: 'none' } }, transitions: quiet, answers: { 'gov.decision': 'approved' } });
+    expect(it).toContain('An admin or an intake coordinator can reopen it.');
   });
 
   it('names who may reopen in words', () => {

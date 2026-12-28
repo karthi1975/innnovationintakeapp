@@ -51,6 +51,7 @@ export const isApple = (): boolean =>
 const otherDialogOpen = (): boolean => document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]') !== null;
 
 const hereOf = (pathname: string): string | undefined => /^\/submissions\/([^/]+)/.exec(pathname)?.[1];
+const hereDomainOf = (pathname: string): string | undefined => /^\/submissions\/[^/]+\/domains\/([^/]+)/.exec(pathname)?.[1];
 
 function Bar({ pages }: { pages: readonly Page[] }) {
   const styles = useStyles();
@@ -67,7 +68,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
   const data = useCommandData(open && !behind);
   const { assign, busy } = useCommandAssign(data.domainLabels);
   const commands = useMemo(
-    () => buildCommands({ work: data.work, reviews: data.reviews, pages, here: hereOf(pathname), domainLabels: data.domainLabels }),
+    () => buildCommands({ work: data.work, reviews: data.reviews, pages, here: hereOf(pathname), hereDomain: hereDomainOf(pathname), domainLabels: data.domainLabels }),
     [data.work, data.reviews, data.domainLabels, pages, pathname],
   );
   // Which look-up or choice is the latest: one that comes back after the bar was closed, or after something else was chosen, goes nowhere.
@@ -168,7 +169,10 @@ function Bar({ pages }: { pages: readonly Page[] }) {
       // The page the person is already on is not opened again: that would drop what its address says (/?view=mine).
       if (c.does.href !== pathname) void navigate(c.does.href);
     } else if (c.does.kind === 'assign') {
-      setOutcome(await assign(c.does));
+      const { item } = c.does;
+      const said = await assign(c.does);
+      // Other words were typed meanwhile, so other results are on screen: what was done names its request (a failure always does).
+      setOutcome(said.ok && ticket.current !== mine ? { ...said, words: `${item.reference ?? item.title}: ${said.words}` } : said);
     } else {
       // A whole reference number: the server checks the right to read it. "No such number" and "not yours" are said the same way.
       const reference = c.does.reference;

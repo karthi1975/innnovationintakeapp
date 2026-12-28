@@ -16,6 +16,7 @@ import type { AiJobErrorCode, AiSuggestionResponse, DecideSuggestionsBatchReques
 import { aiErrorMessage } from '@intake/shared/api/ai';
 import type { AnswerValue, Definition } from '@intake/shared/definitions/types';
 import { isAnswered, isQuestionVisible, sameValue, validateAnswer, validateFollowUpAnswer, viewComplete } from '@intake/shared/engine/answers/index';
+import { domainWorkOf } from '@intake/shared/policy/domainWork';
 import { AI_PROVENANCE_EDITED_LABEL, AI_PROVENANCE_LABEL, FOLLOW_UP_LABEL, type SubmitterView } from '@intake/shared/policy/project';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { api } from '../services/api.ts';
@@ -245,6 +246,7 @@ export class FakeSubmissionApi {
       title: typeof s.answers['basics.title'] === 'string' ? s.answers['basics.title'] : '',
       typeId: s.typeId,
       stage: { id: s.stage, label: stage?.label ?? s.stage },
+      domainWork: domainWorkOf(stage),
       whatHappensNext: stage?.whatHappensNext ?? '',
       stageStrip: flow.map((x, i) => ({ id: x.id, label: x.label, state: i < at ? 'done' : i === at ? 'current' : 'upcoming' })),
       owner: { name: s.ownerName },
