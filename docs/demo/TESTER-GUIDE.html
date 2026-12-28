@@ -7,764 +7,1445 @@
   @page { size: Letter; margin: 13mm 14mm; }
   body { font: 10pt/1.4 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #1a1a1a; font-variant-ligatures: none; max-width: 760px; margin: 0 auto; padding: 12px; }
   h1 { font-size: 17pt; color: #8a0000; margin: 0 0 2px; }
-  h2 { font-size: 12.5pt; border-bottom: 2px solid #8a0000; padding-bottom: 2px; margin: 16px 0 6px; break-after: avoid; }
-  h3 { font-size: 10.5pt; margin: 10px 0 3px; break-after: avoid; }
+  h2 { font-size: 13pt; color: #8a0000; border-bottom: 2px solid #8a0000; padding-bottom: 2px; margin: 16px 0 6px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 18px 0 1px; padding-top: 6px; border-top: 1px solid #c8c8c8; break-after: avoid; }
+  h2 + p + h3, h3.plain { border-top: 0; margin-top: 10px; padding-top: 0; }
+  h4 { font-size: 10pt; margin: 8px 0 2px; break-after: avoid; }
   p, li { margin: 2px 0; }
-  ol, ul { margin: 3px 0; padding-left: 20px; }
+  .meta { color: #555; font-size: 9pt; break-after: avoid; }
+  .meta + p { break-after: avoid; }
+  ol, ul { margin: 3px 0; padding-left: 22px; }
   table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; }
   th, td { border: 1px solid #c8c8c8; padding: 3px 6px; text-align: left; vertical-align: top; }
   th { background: #f3e9e9; }
-  td.a { width: 44%; font-weight: 600; }
+  td.a { width: 46%; font-weight: 600; }
   .see { background: #eef6ee; padding: 3px 7px; margin: 3px 0; }
   .warn { background: #fff6d9; padding: 3px 7px; margin: 3px 0; }
   .sub { color: #555; }
   code { font: 9pt Menlo, monospace; background: #f1f1f1; padding: 1px 3px; }
-  figure { margin: 6px 0 10px; break-inside: avoid; }
+  figure { margin: 5px 0 8px; break-inside: avoid; }
   figure img { max-width: 100%; height: auto; border: 1px solid #b8b8b8; display: block; }
   figcaption { font-size: 8.5pt; color: #555; margin-top: 2px; }
   .nb { white-space: nowrap; }
   .keep { break-inside: avoid; }
   .newpage { break-before: page; }
   tr, table { break-inside: avoid; }
-  table.long { break-inside: auto; }
+  table.ans { margin: 0; } table.ans + table.ans { margin-top: -1px; } table.ans + :not(table) { margin-top: 6px; }
   tr.g { break-after: avoid; }
-  ol:has(+ .see), .warn:has(+ ol) { break-after: avoid; }
+  table.chk { font-size: 8.4pt; line-height: 1.25; margin: 0 0 6px; table-layout: fixed; }
+  table.chk td { padding: 2px 5px; }
+  table.chk .sm td { background: #faf5f5; font-weight: 600; }
+  ol:has(+ .see), ol:has(+ .warn), .warn:has(+ ol), ol:has(+ table) { break-after: avoid; }
   .see, .warn, li { break-inside: avoid; }
   ol:has(+ figure), .see:has(+ figure), .warn:has(+ figure), .see:has(+ .warn + figure), table:has(+ figure) { break-after: avoid; }
-  .sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #888; margin-right: 6px; vertical-align: -1px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .see, .warn, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sw { display: inline-block; width: 11px; height: 11px; border: 1px solid #888; margin-right: 6px; vertical-align: -1px; }
+  .sw, .see, .warn, th, code, table.chk .sm td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table.chk a { color: inherit; text-decoration: none; }
+  .known { border: 1.5px solid #8a0000; padding: 2px 10px 4px; margin: 10px 0; break-inside: avoid; }
 </style>
 </head>
 <body>
 
 <h1>Innovation Intake test site: tester guide</h1>
-<p class="sub">About 50 minutes. The screen pictures come from a copy of the site on a developer's computer, with the same sample data. They were taken while following these steps. The AI sentences in them are examples written for this guide. Dates, counts of days and reference numbers will differ on your screen.</p>
+<p class="sub">42 tests in 7 sittings, 4 hours 26 minutes in all. You can stop after any sitting. The first one holds the essentials.</p>
 
 <table>
-  <tr><th>Address</th><td><code>https://app-production-d334f2e9.up.railway.app</code></td></tr>
+  <tr><th style="width:16%">Address</th><td><code>https://app-production-d334f2e9.up.railway.app</code></td></tr>
   <tr><th>User name</th><td><code>tester</code></td></tr>
   <tr><th>Password</th><td>The person who invited you sends it separately. It is not written in this guide.</td></tr>
 </table>
+<p class="warn"><b>Made-up data only.</b> Do not type real patient or personal information. All the people and requests on the site are made up. The AI on this site is a test service, not the University's.</p>
 
-<p class="warn"><b>Made-up data only.</b> This is a test site. Do not type real patient or personal information. All the people and requests on it are made up. The AI on this site is a test service, not the University's.</p>
-
-<h3>Five things to know first</h3>
+<h3 class="plain">How to use this guide</h3>
 <ul>
-  <li><b>You are signed out after one hour.</b> Sign in again and you return to the same page. Your answers are saved as you go.</li>
-  <li><b>Answer exactly as written here.</b> A different answer changes which IT domains the request goes to. A sent request cannot be edited; start a new one instead.</li>
-  <li><b>Copy the long text answers from this guide.</b> If you have the PDF, check that a pasted answer has no line break in the middle.</li>
-  <li><b>Titles and rows move briefly.</b> This happens when you open a request or your own step changes a list. To switch it off, turn on "reduce motion" in your computer's own settings.</li>
-  <li><b>On a phone, "on the right" means further down.</b> Scroll down to find it. The preview beside the lists is for wide screens only. In the form, the list of parts is a menu at the top: press "Part 1 of 5" to open it. The top menu scrolls away with the page; scroll up to see it again.</li>
+  <li><b>Start with freshly loaded sample data,</b> and do the tests in the printed order. Test 1 shows how to tell that the data is fresh. While you test, nobody else should use the site.</li>
+  <li><b>"Pick Bea Lin"</b> means: press <b>Switch person</b>, on the right side of the gray bar at the top, and press that name.</li>
+  <li><b>Text to type</b> looks <code>like this</code>. Copy it. If you copy from the PDF, check that no line break came with it.</li>
+  <li><b>Green box:</b> what you should see. <b>Yellow box:</b> a caution, or what to do if the result differs.</li>
+  <li><b>Mark each test</b> under Works or Problem. Press its name to go to it. "Once" means that the test uses up a sample: it works again only after the data is reloaded. "Two tabs" means that you play two people; test 28 shows how.</li>
 </ul>
 
-<h3>What the colours mean</h3>
-<table>
-  <tr><th style="width:22%">In this guide</th><th>Meaning</th></tr>
-  <tr><td><span class="sw" style="background:#eef6ee"></span>Green box</td><td>"You should see": what the screen shows after the step.</td></tr>
-  <tr><td><span class="sw" style="background:#fff6d9"></span>Yellow box</td><td>A caution, or what to do if the result differs.</td></tr>
+<h3 class="plain">Checklist</h3>
+<table class="chk">
+<colgroup><col style="width:26px"><col><col style="width:96px"><col style="width:30px"><col style="width:88px"><col style="width:44px"><col style="width:54px"><col style="width:120px"></colgroup>
+<tr class="g"><th colspan="8">Sitting 1. The essentials · about 41 minutes</th></tr>
+<tr class="g sm"><td>No.</td><td>What it proves</td><td>Person</td><td>Min.</td><td>Mark</td><td>Works</td><td>Problem</td><td>Note</td></tr>
+<tr><td>1</td><td><a href="#t1">Sign in, and check that the data is fresh</a></td><td>Anyone</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>2</td><td><a href="#t2">One request, from first question to decision</a></td><td>Sam, Dev, Bea</td><td>10</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>3</td><td><a href="#t3">Fixed rules choose the IT domains</a></td><td>Sam</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>4</td><td><a href="#t4">AI adds an IT domain, and shows why</a></td><td>Sam, Bea, Lena</td><td>8</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>5</td><td><a href="#t5">AI helps a reviewer, who then signs off</a></td><td>Dana</td><td>5</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>6</td><td><a href="#t6">The coordinator asks, the requester answers</a></td><td>Bea, Jamie</td><td>4</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>7</td><td><a href="#t7">Record a decision: Approved</a></td><td>Bea, Sam</td><td>4</td><td>once</td><td></td><td></td><td></td></tr>
 </table>
-<table>
-  <tr><th style="width:22%">On the test site</th><th>Meaning</th></tr>
-  <tr><td><span class="sw" style="background:#f5f7f7"></span>Pale grey bar</td><td>The top of every page. It says TEST SITE: made-up data only. At its right end are "Switch person" and "Sign out of the test site".</td></tr>
-  <tr><td><span class="sw" style="background:#e2e6e6"></span>Grey badge</td><td>Nothing has happened yet, or a plain label: "Not started", "Waiting for review", "Draft", "Needed".</td></tr>
-  <tr><td><span class="sw" style="background:#e3f4da; border-color:#3e7f22"></span>Green badge, tick or box</td><td>Done or settled: "Signed off", "Complete", "Decided", or "Your request was sent".</td></tr>
-  <tr><td><span class="sw" style="background:#3e7f22; border-color:#3e7f22"></span>Small bars in a row</td><td>Each bar is one IT domain. A green bar has signed off.</td></tr>
-  <tr><td><span class="sw" style="background:#fff; border-color:#50606a; border-radius:50%"></span>Small circle</td><td>In the form and on a request page. Empty: not done yet. Half full: being worked on. Green with a tick: done.</td></tr>
-  <tr><td><span class="sw" style="background:#ddebed"></span>Blue-grey badge</td><td>Where a request is now, on the governance page: "With governance".</td></tr>
-  <tr><td><span class="sw" style="background:#eef1f2; border-style:dotted"></span>Grey box, dotted edge</td><td>"AI draft, not checked" or "Written by AI, not checked": AI wrote it and no person has confirmed it.</td></tr>
-  <tr><td><span class="sw" style="background:#be0000"></span>Red</td><td>The main button on a page, the page you are on, or the answer you chose.</td></tr>
-  <tr><td><span class="sw" style="background:#1f4a50"></span>Teal text</td><td>A link, or a small action such as "Change". Press it.</td></tr>
-  <tr><td><span class="sw" style="background:#fdf3f4; border-color:#d9707a"></span>Pink box</td><td>An error or a refusal, such as "You do not have access to this request."</td></tr>
-  <tr><td><span class="sw" style="background:#fff9f5; border-color:#e8935c"></span>Orange-tinted box</td><td>A notice to read before you continue, such as "This is not a sign-in."</td></tr>
+<table class="chk">
+<colgroup><col style="width:26px"><col><col style="width:96px"><col style="width:30px"><col style="width:88px"><col style="width:44px"><col style="width:54px"><col style="width:120px"></colgroup>
+<tr class="g"><th colspan="8">Sitting 2. The requester · about 40 minutes</th></tr>
+<tr class="g sm"><td>No.</td><td>What it proves</td><td>Person</td><td>Min.</td><td>Mark</td><td>Works</td><td>Problem</td><td>Note</td></tr>
+<tr><td>8</td><td><a href="#t8">A draft for later; a business owner not listed</a></td><td>Sam, Jamie</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>9</td><td><a href="#t9">A missing answer; an answer changed</a></td><td>Sam</td><td>5</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>10</td><td><a href="#t10">Files: add, download, remove, refuse</a></td><td>Sam</td><td>7</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>11</td><td><a href="#t11">Read a request; others stay closed</a></td><td>Jamie, Sam</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>12</td><td><a href="#t12">Signed out while writing</a></td><td>Sam</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>13</td><td><a href="#t13">The connection is lost while you write</a></td><td>Sam</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>14</td><td><a href="#t14">The connection is lost while you send</a></td><td>Bea, Sam</td><td>8</td><td></td><td></td><td></td><td></td></tr>
 </table>
-<p class="sub">No colour carries meaning alone. Every badge and box also says what it means in words.</p>
+<table class="chk">
+<colgroup><col style="width:26px"><col><col style="width:96px"><col style="width:30px"><col style="width:88px"><col style="width:44px"><col style="width:54px"><col style="width:120px"></colgroup>
+<tr class="g"><th colspan="8">Sitting 3. The intake coordinator · about 37 minutes</th></tr>
+<tr class="g sm"><td>No.</td><td>What it proves</td><td>Person</td><td>Min.</td><td>Mark</td><td>Works</td><td>Problem</td><td>Note</td></tr>
+<tr><td>15</td><td><a href="#t15">The work queue: look ahead, take one</a></td><td>Bea</td><td>4</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>16</td><td><a href="#t16">Find a request, a page or an action</a></td><td>Bea</td><td>7</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>17</td><td><a href="#t17">Add and remove an IT domain by hand</a></td><td>Bea</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>18</td><td><a href="#t18">End a request, and undo it</a></td><td>Bea, Jamie</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>19</td><td><a href="#t19">Details: similar requests, files and history</a></td><td>Bea</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>20</td><td><a href="#t20">A reviewer says "not for us"</a></td><td>Cal, Bea</td><td>6</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>21</td><td><a href="#t21">Take a request back from the IT domains</a></td><td>Bea, Sam</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+</table>
+<table class="chk">
+<colgroup><col style="width:26px"><col><col style="width:96px"><col style="width:30px"><col style="width:88px"><col style="width:44px"><col style="width:54px"><col style="width:120px"></colgroup>
+<tr class="g"><th colspan="8">Sitting 4. Reviewers and governance · about 32 minutes</th></tr>
+<tr class="g sm"><td>No.</td><td>What it proves</td><td>Person</td><td>Min.</td><td>Mark</td><td>Works</td><td>Problem</td><td>Note</td></tr>
+<tr><td>22</td><td><a href="#t22">A review with many questions</a></td><td>Art</td><td>6</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>23</td><td><a href="#t23">Take back a sign-off</a></td><td>Dana, Sam</td><td>4</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>24</td><td><a href="#t24">The connection is lost during a review</a></td><td>Lee</td><td>5</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>25</td><td><a href="#t25">AI drafts a summary for the committee</a></td><td>Bea</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>26</td><td><a href="#t26">A decision with a past date: Deferred</a></td><td>Bea, Jamie</td><td>5</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>27</td><td><a href="#t27">A decision is reopened and made again</a></td><td>Ada, Sam, Bea</td><td>7</td><td>once</td><td></td><td></td><td></td></tr>
+</table>
+<table class="chk">
+<colgroup><col style="width:26px"><col><col style="width:96px"><col style="width:30px"><col style="width:88px"><col style="width:44px"><col style="width:54px"><col style="width:120px"></colgroup>
+<tr class="g"><th colspan="8">Sitting 5. Two people on one request · about 29 minutes</th></tr>
+<tr class="g sm"><td>No.</td><td>What it proves</td><td>Person</td><td>Min.</td><td>Mark</td><td>Works</td><td>Problem</td><td>Note</td></tr>
+<tr><td>28</td><td><a href="#t28">Two tabs, two people</a></td><td>Bea, Ada</td><td>3</td><td>two tabs</td><td></td><td></td><td></td></tr>
+<tr><td>29</td><td><a href="#t29">Two people decide on the same request</a></td><td>Bea, Ada, Dev</td><td>10</td><td>once, two tabs</td><td></td><td></td><td></td></tr>
+<tr><td>30</td><td><a href="#t30">Two people on the coordinator's page</a></td><td>Bea, Ada</td><td>5</td><td>two tabs</td><td></td><td></td><td></td></tr>
+<tr><td>31</td><td><a href="#t31">One review, open twice</a></td><td>Lena</td><td>7</td><td>once, two tabs</td><td></td><td></td><td></td></tr>
+<tr><td>32</td><td><a href="#t32">Your own draft, open twice</a></td><td>Sam</td><td>4</td><td>two tabs</td><td></td><td></td><td></td></tr>
+</table>
+<table class="chk">
+<colgroup><col style="width:26px"><col><col style="width:96px"><col style="width:30px"><col style="width:88px"><col style="width:44px"><col style="width:54px"><col style="width:120px"></colgroup>
+<tr class="g"><th colspan="8">Sitting 6. The administrator · about 44 minutes</th></tr>
+<tr class="g sm"><td>No.</td><td>What it proves</td><td>Person</td><td>Min.</td><td>Mark</td><td>Works</td><td>Problem</td><td>Note</td></tr>
+<tr><td>33</td><td><a href="#t33">Approved business owners</a></td><td>Ada, Sam</td><td>9</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>34</td><td><a href="#t34">The form editor: try, undo, discard</a></td><td>Ada</td><td>8</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>35</td><td><a href="#t35">Add a question and publish it</a></td><td>Ada, Sam</td><td>12</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>36</td><td><a href="#t36">Move a request to the new version</a></td><td>Ada</td><td>4</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>37</td><td><a href="#t37">Two administrators at the same time</a></td><td>Ada</td><td>7</td><td>two tabs</td><td></td><td></td><td></td></tr>
+<tr><td>38</td><td><a href="#t38">A new request type</a></td><td>Ada, Sam</td><td>4</td><td>once</td><td></td><td></td><td></td></tr>
+</table>
+<table class="chk">
+<colgroup><col style="width:26px"><col><col style="width:96px"><col style="width:30px"><col style="width:88px"><col style="width:44px"><col style="width:54px"><col style="width:120px"></colgroup>
+<tr class="g"><th colspan="8">Sitting 7. PDF files, closed pages, and any device · about 43 minutes</th></tr>
+<tr class="g sm"><td>No.</td><td>What it proves</td><td>Person</td><td>Min.</td><td>Mark</td><td>Works</td><td>Problem</td><td>Note</td></tr>
+<tr><td>39</td><td><a href="#t39">The PDF of a request</a></td><td>Sam, Bea</td><td>6</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>40</td><td><a href="#t40">Pages a person may not open</a></td><td>Everyone</td><td>6</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>41</td><td><a href="#t41">Keyboard only</a></td><td>Dana</td><td>6</td><td>once</td><td></td><td></td><td></td></tr>
+<tr><td>42</td><td><a href="#t42">Phone, tablet, zoom, browsers, reader</a></td><td>You</td><td>25</td><td></td><td></td><td></td><td></td></tr>
+</table>
 
-<h2>Start: sign in and pick a person</h2>
-<ol>
-  <li>Open the address.</li>
-  <li>Type the user name and the password.</li>
-  <li>Press <b>Sign in</b>.</li>
-</ol>
-<figure><img width="250" src="tester-guide/01-sign-in.png" alt="The sign-in page with User name and Password fields and a Sign in button"><figcaption>The sign-in page.</figcaption></figure>
-<p class="warn"><b>If you see "The user name or password is not right.",</b> type both again. If it stays, ask the person who invited you.</p>
-<p class="see"><b>You should see:</b> the page <b>Pick who to be</b>. This is not a second sign-in. You choose a made-up person to act as, so you can see the site from each role.</p>
-<figure><img width="563" src="tester-guide/02-pick-person.png" alt="The Pick who to be page listing submitters, the intake coordinator, domain reviewers and an admin"><figcaption>Pick who to be. This guide uses Sam Ortiz, Jamie Doe, Bea Lin, Lena Fox, Dana Cho, Dev Patel and Ada Park.</figcaption></figure>
-<p>To change person at any time, press <b>Switch person</b> at the right end of the grey bar at the top.</p>
-<div class="keep">
-<h3>Who reviews for which IT domain</h3>
+
+<h2 class="newpage">Before you start</h2>
+<h3 class="plain">Who reviews for which IT domain</h3>
 <table>
   <tr><td>Security: <b>Dana Cho</b></td><td>Compliance: <b>Cal Reyes</b></td><td>Legal: <b>Lena Fox</b></td></tr>
   <tr><td>Architecture: <b>Art Nakamura</b></td><td>Data: <b>Dev Patel</b></td><td>Applications / Portfolio: <b>Pia Olsen</b></td></tr>
   <tr><td>Innovation: <b>Ira Quinn</b></td><td>AI: <b>Rae Kim</b></td><td>Project Management: <b>Lee Ortiz</b></td></tr>
 </table>
-</div>
+<p>Requesters: <b>Sam Ortiz</b> and <b>Jamie Doe</b>. Intake coordinator: <b>Bea Lin</b>. Administrator: <b>Ada Park</b>.</p>
 
-<div class="part">
-<h2>Part 1. Fixed rules route a request from its answers · Sam Ortiz · 5 minutes</h2>
-<p>The requester answers plain questions. Fixed rules turn the answers into IT domains. The rules use no AI. After you send, AI also reads the request once and may add an IT domain. Part 2 shows that.</p>
-<ol>
-  <li>Pick <b>Sam Ortiz</b>.</li>
-  <li>Press <b>Start an IT request</b>.</li>
+<h3 class="plain">One more IT domain than this guide says?</h3>
+<p>AI reads each request once after it is sent, and once when the sample data is loaded. It may add an IT domain. It never removes one. So a request can show one or two IT domains more than this guide says, with "Added automatically by AI" or "Added by AI:". This is right, and every test still works:</p>
+<ul>
+  <li>On four samples it can happen: <span class="nb">ITR-2026-0001</span>, <span class="nb">0002</span>, <span class="nb">0003</span> and <span class="nb">0005</span>. Then <span class="nb">ITR-2026-0003</span> waits for the added domain and stands under "Waiting on others". No test needs that request.</li>
+  <li>On a request that you wrote, the added domain must sign off before governance. Test 2 says what to do.</li>
+  <li>Numbers such as "2 need you" and "With 4 IT domains" can then differ too.</li>
+</ul>
+
+<h3 class="plain">Which test uses which sample</h3>
+<table>
+  <tr><th style="width:45%">Sample request</th><th>Tests, in this order</th></tr>
+  <tr><td><span class="nb">ITR-2026-0001</span> Medication robot</td><td>5, 23 and 41 (Security), 20 (Compliance), 31 (Legal)</td></tr>
+  <tr><td><span class="nb">ITR-2026-0002</span> Lab results flow</td><td>11 (reading), 15 (assigned to Bea), 22 (Architecture), 24 (Project Management), 36 (new version)</td></tr>
+  <tr><td><span class="nb">ITR-2026-0003</span> Weekly staffing dashboard</td><td>None. It is there to try things out.</td></tr>
+  <tr><td><span class="nb">ITR-2026-0004</span> Student portal feature</td><td>11 and 19 (reading), 27 (second decision)</td></tr>
+  <tr><td><span class="nb">ITR-2026-0005</span> Two more licences</td><td>6, 16, 17, 18, 19, 30</td></tr>
+  <tr><td><span class="nb">ITR-2026-0006</span> Equipment loan booking page</td><td>16 (reading), 25, 26 (Deferred)</td></tr>
+  <tr><td><span class="nb">ITR-2026-0007</span> Room booking screens</td><td>7 (Approved), 39 (reading)</td></tr>
+  <tr><td><span class="nb">ITR-2026-0008</span> Shared inbox tool</td><td>29 (Declined)</td></tr>
+  <tr><td>The draft Visitor badge printers</td><td>9, 14, 42</td></tr>
+  <tr><td>Your own requests</td><td>Shared folder: 2, 39. Patient reminder texts: 3, 21. Late booking predictor: 4. Label printer: 8, 10, 12, 13, 32, 33.</td></tr>
+</table>
+
+<h3 class="plain">Good to know</h3>
+<ul>
+  <li><b>You are signed out after one hour.</b> Sign in again and you return to the same page. Answers are saved as you go.</li>
+  <li><b>A sent request cannot be edited.</b> If you gave a wrong answer, start a new one.</li>
+  <li><b>AI words differ each time.</b> The AI sentences in the pictures are examples written for this guide. Dates, counts of days and reference numbers differ on your screen too.</li>
+  <li><b>"On the right" is further down in a narrow window</b> or on a phone.</li>
+  <li><b>What colors mean on the site:</b> green is done or signed off; red is the main button or your choice; teal text can be pressed; a gray box with a dotted edge was written by AI and not checked. The same is always said in words too.</li>
+</ul>
+
+<h2 class="newpage">Sitting 1. The essentials · about 41 minutes</h2>
+<p>Do this one first. It follows requests from the first question to the decision.</p>
+
+<h3 id="t1">Test 1. Sign in, and check that the data is fresh</h3>
+<p class="meta">Anyone · 5 minutes</p>
+<p>Only people with the password get in. Then you choose which made-up person to be.</p>
+<ol start="1">
+  <li>Open the address. Leave both boxes empty and press <b>Sign in</b>.</li>
 </ol>
-<figure><img width="575" src="tester-guide/03-home.png" alt="Sam Ortiz's Home with the lists Needs you and On its way, one line for each request, and the Start an IT request button"><figcaption>Sam Ortiz's Home. "Needs you" comes first, and it has the red button.</figcaption></figure>
+<p class="see"><b>You should see:</b> "Enter your user name and password."</p>
+<ol start="2">
+  <li>Type the user name <code>tester</code> and the password <code>wrong</code>. Press <b>Sign in</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The user name or password is not right."</p>
+<figure><img width="250" src="tester-guide/01-sign-in.png" alt="The sign-in page with User name and Password fields and a Sign in button"><figcaption>The sign-in page.</figcaption></figure>
+<p class="warn"><b>Try a wrong password only once.</b> After five wrong tries the site makes you wait.</p>
 <ol start="3">
-  <li>Give the answers below, part by part. Press <b>Continue</b> at the end of each part.</li>
+  <li>Type the user name and the real password. Press <b>Sign in</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> one part of the form at a time. The heading is the name of the part, with "Part 1 of 5" below it. The list of parts is on the left. "Of 5" always means a part of the form, not of this guide.</p>
-<h3>Part 1 of 5: Your request</h3>
-<table>
-  <tr><td class="a">What is the name of your request?</td><td>Patient reminder texts for clinic visits</td></tr>
-  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then choose <b>Riley Chen</b> from the list.</td></tr>
-  <tr><td class="a">What business problem are you trying to solve?</td><td>Patients miss clinic visits because reminders go out by letter and arrive late.</td></tr>
-</table>
-<h3>Part 2 of 5: Outcome</h3>
-<table>
-  <tr><td class="a">Who will use or benefit from the solution?</td><td>Patients and clinic schedulers</td></tr>
-  <tr><td class="a">What outcome do you expect?</td><td>Fewer missed visits</td></tr>
-  <tr><td class="a">How will you know the project is successful?</td><td>Missed visits fall by a quarter</td></tr>
-  <tr><td class="a">The two other questions</td><td>Leave empty.</td></tr>
-</table>
-<h3>Part 3 of 5: IT services</h3>
-<table>
-  <tr><td class="a">Can this request be completed entirely through an existing, approved IT service without changing the service?</td><td>Yes</td></tr>
-  <tr><td class="a">Will this request require a new or changed agreement?</td><td>No</td></tr>
-</table>
-<h3>Part 4 of 5: Design and data</h3>
-<table>
-  <tr><td class="a">Does this request require a new solution or a new technical design?</td><td>No</td></tr>
-  <tr><td class="a">Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td>Yes. A new question appears below it.</td></tr>
-  <tr><td class="a">Will it use patient health information or other personal information about people?</td><td>Yes. Two more questions appear.</td></tr>
-  <tr><td class="a">Will anyone outside the University hold, host, process or receive this information?</td><td>Yes</td></tr>
-  <tr><td class="a">What patient or personal information would it use, and who would see it?</td><td>Patient names, phone numbers and appointment times. A texting vendor would receive them.</td></tr>
-  <tr><td class="a">Does this request involve an application?</td><td>No</td></tr>
-</table>
-<figure><img width="430" src="tester-guide/04-new-questions.png" alt="Part 4 of 5 with the patient information questions that appeared after answering Yes"><figcaption>Part 4 of 5. The patient information questions appear only when they matter. Until you answer it, a new one is marked "New question".</figcaption></figure>
-<h3>Part 5 of 5: New work, AI and effort</h3>
-<table>
-  <tr><td class="a">Is this request intended to create a new product, service, or invention?</td><td>No</td></tr>
-  <tr><td class="a">Will the solution use artificial intelligence or machine learning?</td><td>No</td></tr>
-  <tr><td class="a">Could it affect the safety of patients or staff?</td><td>Yes</td></tr>
-  <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
-</table>
-<h3>Check and send</h3>
-<p class="see"><b>You should see:</b> the heading "Check and send". Under "Where it goes": "Based on your answers, this request needs review by 5 IT domains." Each domain shows the answers that brought it in. Your other answers are on the right. The button at the bottom reads <b>Send to 5 IT domains</b>.</p>
-<figure><img width="350" src="tester-guide/05-rules-check.png" alt="Where it goes on the Check and send page: the request needs review by 5 IT domains"><figcaption>"Where it goes", before sending.</figcaption></figure>
-<p class="warn"><b>The request is not sent yet.</b> The next step sends it.</p>
+<p class="see"><b>You should see:</b> the page "Pick who to be". This is not a second sign-in. You choose a made-up person to act as.</p>
+<figure><img width="430" src="tester-guide/02-pick-person.png" alt="The Pick who to be page listing submitters, the intake coordinator, domain reviewers and an admin"><figcaption>Pick who to be.</figcaption></figure>
 <ol start="4">
-  <li>Press <b>Send to 5 IT domains</b>.</li>
+  <li>Pick <b>Sam Ortiz</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Your request was sent", a reference number, and a line from your request to each of the 5 IT domains. Below them: "When all have signed off, a governance body decides."</p>
-<figure><img width="544" src="tester-guide/06a-sent.png" alt="The page Your request was sent with a line from the request to each of five IT domains"><figcaption>Sent. One line for each IT domain.</figcaption></figure>
+<p class="see"><b>You should see:</b> Sam's page "Home". "Needs you" comes first.</p>
+<figure><img width="430" src="tester-guide/03-home.png" alt="Sam Ortiz's Home with the lists Needs you and On its way, one line for each request, and the Start an IT request button"><figcaption>Sam Ortiz's Home.</figcaption></figure>
 <ol start="5">
-  <li>Press <b>See this request</b>.</li>
+  <li>Compare Sam's Home with this table. Then press <b>Switch person</b>, on the right side of the gray bar at the top, and pick <b>Jamie Doe</b>. Compare again.</li>
 </ol>
-<p class="see"><b>You should see:</b> one bold line that says where the request is: "With 5 IT domains, none signed off yet." Below it is a picture of the way: Sent, the five IT domains, Governance, Decided. The five are Security, Compliance, Legal, Data and Project Management.</p>
-<ol start="6">
-  <li>Press the name <b>Project Management</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> a small box that says why it was asked: "4 other IT domains are involved: Security, Compliance, Legal, Data." Every name opens such a box.</p>
-<p class="warn"><b>If you see more than five domains,</b> AI added one. Its box starts "Added automatically by AI". That is allowed; note it as feedback.</p>
-<figure><img width="637" src="tester-guide/06-rules-result.png" alt="The sent request: the line With 5 IT domains, none signed off yet, the picture of the five domains, and the open box for Project Management"><figcaption>The sent request, with the box for Project Management open.</figcaption></figure>
-</div>
-<div class="part">
-<h2>Part 2. AI adds what the answers missed · Sam Ortiz, Bea Lin, Lena Fox · 7 minutes</h2>
-<p>This requester answers "No" to everything, but their own words say otherwise. After Send, AI reads the text once and may add an IT domain. AI can add a domain. It never removes one.</p>
-<ol>
-  <li>As <b>Sam Ortiz</b>, press <b>Home</b>.</li>
-  <li>Press <b>Start an IT request</b>.</li>
-  <li>Give the answers below. Press <b>Continue</b> at the end of each part.</li>
-</ol>
-<h3>Parts 1 and 2 of 5</h3>
 <table>
-  <tr><td class="a">What is the name of your request?</td><td>Late booking predictor for clinic visits</td></tr>
-  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then choose <b>Riley Chen</b> from the list.</td></tr>
-  <tr><td class="a">What business problem are you trying to solve?</td><td>The tool is machine learning software that learns from past clinic booking records to predict which bookings will run late. The vendor will host it and wants us to accept their terms of use before we pilot it.</td></tr>
-  <tr><td class="a">Who will use or benefit from the solution?</td><td>Clinic schedulers</td></tr>
-  <tr><td class="a">What outcome do you expect?</td><td>Fewer late bookings</td></tr>
-  <tr><td class="a">How will you know the project is successful?</td><td>Late bookings fall by a quarter</td></tr>
+  <tr><th style="width:14%">Person</th><th style="width:46%">Request</th><th>Fresh data says</th></tr>
+  <tr><td>Sam Ortiz</td><td>Visitor badge printers for clinic check-in</td><td>Draft. 7 questions left.</td></tr>
+  <tr><td></td><td>Student portal feature… <span class="nb">ITR-2026-0004</span></td><td>Approved by EAC</td></tr>
+  <tr><td></td><td>Medication robot… <span class="nb">ITR-2026-0001</span></td><td>none signed off yet</td></tr>
+  <tr><td></td><td>Room booking screens… <span class="nb">ITR-2026-0007</span></td><td>With governance (EAC)</td></tr>
+  <tr><td>Jamie Doe</td><td>Two more licences… <span class="nb">ITR-2026-0005</span></td><td>With the intake coordinator</td></tr>
+  <tr><td></td><td>Lab results flow… <span class="nb">ITR-2026-0002</span></td><td>1 signed off</td></tr>
+  <tr><td></td><td>Equipment loan… <span class="nb">ITR-2026-0006</span> and Shared inbox… <span class="nb">ITR-2026-0008</span></td><td>With governance (EAC)</td></tr>
 </table>
-<figure><img width="520" src="tester-guide/07-ai-page1.png" alt="Part 1 of 5 filled in for the late booking predictor request"><figcaption>Part 1 of 5, filled in.</figcaption></figure>
-<h3>Parts 3 to 5 of 5: every answer says nothing is needed</h3>
-<table>
-  <tr><td class="a">Can this request be completed entirely through an existing, approved IT service…?</td><td>Yes</td></tr>
-  <tr><td class="a">Will this request require a new or changed agreement?</td><td>No</td></tr>
-  <tr><td class="a">Does this request require a new solution or a new technical design?</td><td>No</td></tr>
-  <tr><td class="a">Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td>No</td></tr>
-  <tr><td class="a">Does this request involve an application?</td><td>No</td></tr>
-  <tr><td class="a">Is this request intended to create a new product, service, or invention?</td><td>No</td></tr>
-  <tr><td class="a">Will the solution use artificial intelligence or machine learning?</td><td>No</td></tr>
-  <tr><td class="a">Could it affect the safety of patients or staff?</td><td>No</td></tr>
-  <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
-</table>
-<h3>Check and send</h3>
-<p class="see"><b>You should see:</b> "Check these answers before you send" with two checks. One quotes "terms of use" against the agreement answer. One quotes "machine learning" against the AI answer. Each says "Found by: a keyword in the answer". These two checks are a word match, not AI.</p>
-<figure><img width="400" src="tester-guide/08-ai-checks.png" alt="The Check and send page with two answer checks, each with Change my answer and No is right buttons"><figcaption>Check and send. The form noticed the words and asks twice.</figcaption></figure>
-<ol start="4">
-  <li>Press <b>No is right</b> on the first check. This requester insists.</li>
-  <li>Press <b>No is right</b> on the second check.</li>
-  <li>Scroll down to the end of the page. The button reads <b>Send to the intake coordinator</b>, because the answers route no IT domain.</li>
+<p class="warn"><b>If a line differs,</b> somebody has used the data. Ask for the sample data to be reloaded before you go on.</p>
+
+<h3 id="t2">Test 2. One request, from first question to decision</h3>
+<p class="meta">Sam, Dev and Bea · 10 minutes</p>
+<p>The whole way of a request: write, send, sign off, send to governance, decide, read the decision.</p>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Start an IT request</b>.</li>
+  <li>Give these answers. Press <b>Continue</b> at the end of each part.</li>
 </ol>
-<p class="warn"><b>The request is not sent yet.</b> The next step sends it.</p>
-<ol start="7">
-  <li>Press <b>Send to the intake coordinator</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "Your request was sent" and "The intake coordinator decides who reviews it." Below are two buttons: <b>See this request</b> and <b>Home</b>. You need neither now.</p>
-<figure><img width="652" src="tester-guide/09-ai-sent.png" alt="The Your request was sent page with the words The intake coordinator decides who reviews it"><figcaption>Sent. The request is with the intake coordinator.</figcaption></figure>
-<ol start="8">
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Bea Lin</b>, the intake coordinator.</li>
-</ol>
-<p class="see"><b>You should see:</b> the <b>Work queue</b>, with two groups: "Needs you" and "Waiting on others". Under "Needs you" is "Late booking predictor for clinic visits". The line below the title says "Choose who reviews it".</p>
-<figure><img width="563" src="tester-guide/10-queue.png" alt="The Work queue with the groups Needs you and Waiting on others"><figcaption>The coordinator's work queue. The line under each title says what happens next.</figcaption></figure>
-<p>Pressing the <b>title</b> opens the request. Pressing the row beside the title shows a preview on the right.</p>
-<div class="keep">
-<ol start="10">
-  <li>Press the title <b>Late booking predictor for clinic visits</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the request on the left and your work on the right. Under <b>IT domains</b>: "AI added Legal and AI after reading the request." The Legal and AI rows say "Added by AI:" and the first words of Sam's sentence. Press those words, and the whole sentence turns yellow on the left. Project Management is in the list too, because two other domains are. Each row says "Not sent yet".</p>
-<p class="warn"><b>If the AI line is not there yet,</b> wait five seconds and reload the page.</p>
-<figure><img width="686" src="tester-guide/11-coordinator.png" alt="The coordinator's page: the request on the left, the IT domains on the right, and the red button Send to domain review at the bottom"><figcaption>The coordinator's page. Example. The AI's words differ each time.</figcaption></figure>
-</div>
-<p><b>Details</b>, at the top right, holds similar requests, files, the history and Export to PDF. You do not need it for this guide.</p>
-<ol start="11">
-  <li>Press <b>Why</b> under the Legal row.</li>
-</ol>
-<p class="see"><b>You should see:</b> three parts. "The request says" is the requester's sentence, word for word. "AI's reading" is in a grey box with a dotted edge, marked "Written by AI, not checked". "Why that routes here" is the fixed reason. Each row has a "Remove…" button, so a person can take the domain off. Do not press it.</p>
-<figure><img width="567" src="tester-guide/12-why.png" alt="The Why details for the Legal row showing the request's words, AI's reading and why that routes here"><figcaption>Why Legal was added. Example. The AI's words differ each time.</figcaption></figure>
-<ol start="12">
-  <li>Find the red button <b>Send to domain review</b>, at the bottom right. Beside it: "Sends it to Legal, AI and Project Management today. You cannot undo this."</li>
-</ol>
-<p class="warn"><b>The IT domains cannot review it yet.</b> The next step sends it to them.</p>
-<ol start="13">
-  <li>Press <b>Send to domain review</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "Send to domain review: done." Each row now says "Waiting, today".</p>
-<ol start="14">
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Lena Fox</b>, the Legal reviewer.</li>
-  <li>In the <b>Legal review queue</b>, under <b>Needs you</b>, press the title <b>Late booking predictor for clinic visits</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> on the right, under "Why Legal was asked", the badge "Added automatically by AI" and Sam's own sentence. If a sentence is cut short, <b>Read all of it</b> shows the rest.</p>
-<ol start="17">
-  <li>Press <b>Read the AI's reason</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "AI's reading", marked "Written by AI, not checked", and "Why that routes here". Below them: "Not assigned." The button "Not for Legal? Flag as misrouted…" lets the reviewer tell the coordinator. Do not press it.</p>
-<figure><img width="567" src="tester-guide/13-legal.png" alt="The box Why Legal was asked with the badge Added automatically by AI and the opened reason"><figcaption>Why Legal was asked, with the AI's reason open. Example. The AI's words differ each time.</figcaption></figure>
-<ol start="18">
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Sam Ortiz</b>.</li>
-  <li>On Home, open <b>Late booking predictor for clinic visits</b>.</li>
-</ol>
-<ol start="21">
-  <li>Press the name <b>Legal</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> a box with "Added automatically by AI. Your request says" and Sam's own words. The requester does not see the AI's sentence.</p>
-<figure><img width="682" src="tester-guide/14-requester.png" alt="Sam Ortiz's request page with the box for Legal open"><figcaption>The requester's view. Example. The words AI picks may differ.</figcaption></figure>
-<p class="warn"><b>If the AI adds something else, or nothing:</b> note it as feedback. The AI is cautious by design. If the line reads "AI read the request and added no IT domain.", the coordinator can add domains by hand. If it reads "AI could not check this request. It is routed by the answers alone.", the AI service could not be reached; the request still works.</p>
-</div>
-<div class="part">
-<h2>Part 3. AI helps a reviewer, and the reviewer signs · Dana Cho · 4 minutes</h2>
-<ol>
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Dana Cho</b>, the Security reviewer.</li>
-  <li>In the <b>Security review queue</b>, under <b>Needs you</b>, press the title <b>Medication robot for inpatient rooms</b> (<span class="nb">ITR-2026-0001</span>).</li>
-  <li>On the right, under <b>What Security needs</b>, press <b>Draft answers with AI</b>. Wait up to a minute.</li>
-</ol>
-<p class="see"><b>You should see:</b> "No answer could be drafted. The brief is below." Under the question is a "Brief" of points. Each is marked "AI draft, not checked". Each shows the requester's own words first, then "AI's reading:". Above them: "Drafted from this request only. No past request was close enough to use."</p>
-<p class="warn"><b>If you see "Nothing was drafted.",</b> AI could not help this time. Your answers are as they were. Press <b>Try again</b>, or go on without the points.</p>
-<figure><img width="567" src="tester-guide/15-brief.png" alt="The question with the AI brief below it. Each point has Add to my sign-off note and Dismiss"><figcaption>The AI brief. Only the reviewing team sees it. Example. The AI's words differ each time.</figcaption></figure>
-<ol start="5">
-  <li>On one point, press <b>Add to my sign-off note</b>. You may need to scroll inside the right side to see the button.</li>
-</ol>
-<p class="see"><b>You should see:</b> the text of the point in the comment box under "Your sign-off", at the bottom right. Nothing is signed yet. <b>Sign off for Security</b> is greyed out. Beside it: "First, answer the question above." The AI points do not answer the question for you.</p>
-<ol start="6">
-  <li>In the box <b>What is the anticipated security risk classification?</b> type: <code>Moderate. It handles medication names and room numbers on the hospital network.</code></li>
-  <li>Click outside the box, so the answer saves.</li>
-</ol>
-<p class="see"><b>You should see:</b> "First, answer the question above." goes away. The page says "You are recording: <span class="nb">ITR-2026-0001</span> signed off for Security, by Dana Cho, today." and "You can sign off now." <b>Sign off for Security</b> turns red.</p>
-<figure><img width="470" src="tester-guide/16-signoff-ready.png" alt="The Your sign-off box with the comment, the words You can sign off now, and the red Sign off for Security button"><figcaption>The question is answered, so sign-off is allowed. Example. The AI's words differ each time.</figcaption></figure>
-<ol start="8">
-  <li>Press <b>Sign off for Security</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "Signed off by Dana Cho" with the date and your comment, and a "Withdraw sign-off…" button. The badge beside the title says "Signed off". The first small bar is green.</p>
-<figure><img width="470" src="tester-guide/17-signed-off.png" alt="The Your sign-off box showing Signed off by Dana Cho"><figcaption>Signed off. Example. The AI's words differ each time.</figcaption></figure>
-<p class="warn"><b>This part works once.</b> After someone signs off, the next tester finds it already signed. To try it again, press "Withdraw sign-off…" and give a reason, or ask for the sample data to be reloaded.</p>
-</div>
-<h2>Part 4. Pages you may not open · Jamie Doe, Sam Ortiz · 3&nbsp;minutes</h2>
-<ol>
-  <li>Press <b>Switch person</b>, and pick <b>Jamie Doe</b>.</li>
-  <li>On Home, open <b>Equipment loan booking page for the simulation lab</b> (<span class="nb">ITR-2026-0006</span>).</li>
-  <li>Copy the address from the browser's address bar.</li>
-  <li>Press <b>Switch person</b>, and pick <b>Sam Ortiz</b>, who does not own this request.</li>
-  <li>Paste the address into the address bar, and press Enter.</li>
-</ol>
-<p class="see"><b>You should see:</b> "You do not have access to this request. You can only open requests you sent in." None of its content shows.</p>
-<figure><img width="574" src="tester-guide/18-no-access.png" alt="The message You do not have access to this request"><figcaption>Refused.</figcaption></figure>
-<ol start="6">
-  <li>In the address bar, delete everything after <code>.app</code>. Type <code>/admin</code> there, and press Enter.</li>
-</ol>
-<p class="see"><b>You should see:</b> "You cannot open this page". Only an administrator can. There is one button: <b>Go to your start page</b>.</p>
-<ol start="7">
-  <li>Do the same with <code>/nowhere</code>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "We could not find that page", with the same one button.</p>
-<ol start="8">
-  <li>Press <b>Go to your start page</b>. Sam's Home opens.</li>
-</ol>
-<h2 class="newpage">Part 5. Governance: all four decisions, end to end · 10 minutes</h2>
-<p>When every IT domain has signed off, the intake coordinator sends the request to a governance body. The body decides outside the app. The coordinator records the decision. The requester then reads it.</p>
-<p>Each script below stands alone. Scripts A to C record a decision on a sample request. Script D takes a new request from its first question to its decision.</p>
-<table>
-  <tr><th style="width:30%">Decision</th><th>Meaning</th><th style="width:28%">Script and request</th></tr>
-  <tr><td>Approved</td><td>The request goes ahead.</td><td>A · <span class="nb">ITR-2026-0007</span></td></tr>
-  <tr><td>Declined</td><td>The request does not go ahead.</td><td>B · <span class="nb">ITR-2026-0008</span></td></tr>
-  <tr><td>Deferred</td><td>It will be looked at later, or kept in the backlog.</td><td>C · <span class="nb">ITR-2026-0006</span></td></tr>
-  <tr><td>Needs further investigation</td><td>The governance body wants more facts before it decides.</td><td>D · a new request</td></tr>
-</table>
-<p class="warn"><b>The coordinator cannot change a recorded decision.</b> Only an admin can reopen it. Check your choice before you press the button. A decided request leaves the coordinator's work queue, so Scripts A to C each work once until the sample data is reloaded.</p>
-<p><b>In a narrow window</b> the decision is below what the IT domains said. Press <b>Go to the decision</b>, near the top, to jump to it.</p>
-<h3>Script A: Approved · Bea Lin, then Sam Ortiz</h3>
-<ol>
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Bea Lin</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the <b>Work queue</b>. Under "Waiting on others" is <span class="nb">ITR-2026-0007</span>, "Room booking screens outside conference rooms". The line below the title says "Waiting for EAC" and for how many days.</p>
-<p class="warn"><b>If <span class="nb">ITR-2026-0007</span> is not in the list,</b> someone has already decided it. Ask for the sample data to be reloaded.</p>
-<figure><img width="563" src="tester-guide/19a-queue.png" alt="The Work queue. Under Waiting on others, three requests wait for EAC"><figcaption>The work queue. Three sample requests wait for EAC.</figcaption></figure>
-<ol start="3">
-  <li>Under <b>Waiting on others</b>, press the title <b>Room booking screens outside conference rooms</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the page headed "<span class="nb">ITR-2026-0007</span> Room booking screens outside conference rooms", with "Governance" under it. On the left is "What the IT domains said": every domain is "Signed off", with its note. On the right is "The decision". The button <b>Record decision</b> is greyed out. Beside it: "Choose what was decided."</p>
-<ol start="4">
-  <li>On the right, under "Which governance body decided?", check that <b>EAC</b> is chosen. Leave it.</li>
-  <li>Under "What was the decision?", choose <b>Approved</b>. The line under the choices explains the last two.</li>
-  <li>Check that the date is today. Leave it.</li>
-</ol>
-<p class="see"><b>You should see:</b> above the button, "Records “Approved” by EAC," and today's date, then "Sam Ortiz reads it at once. Only an admin can reopen it." The button turns red.</p>
-<figure><img width="354" src="tester-guide/19b-form.png" alt="The decision with EAC and Approved chosen, the date, the sentence that says what will be recorded, and the red button Record decision"><figcaption>The right side of the page. Next, press the red button.</figcaption></figure>
-<ol start="7">
-  <li>Press <b>Record decision</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "The decision was recorded." The badge beside the title says "Decided". On the right are EAC, Approved, the date, and "Recorded by Bea Lin" with the date.</p>
-<figure><img width="686" src="tester-guide/19-a-recorded.png" alt="The governance page with the message The decision was recorded. What the IT domains said on the left, the decision on the right"><figcaption>The decision is recorded.</figcaption></figure>
-<ol start="8">
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Sam Ortiz</b>.</li>
-  <li>On Home, find <b>Room booking screens outside conference rooms</b>. The line below it says "Approved by EAC" and today's date. Press the title.</li>
-</ol>
-<p class="see"><b>You should see:</b> the bold line "Approved by EAC on" and today's date. In the picture below it, "Governance" and "Decided" have green ticks.</p>
-<figure><img width="637" src="tester-guide/20-a-requester.png" alt="Sam Ortiz's request page with the line Approved by EAC and the picture of its way"><figcaption>What Sam Ortiz reads.</figcaption></figure>
-<h3 class="newpage">Script B: Declined · Bea Lin, then Jamie Doe</h3>
-<ol>
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Bea Lin</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the <b>Work queue</b>. Under "Waiting on others" is <span class="nb">ITR-2026-0008</span>, "Shared inbox tool for the facilities help desk". The line below the title says "Waiting for EAC" and for how many days.</p>
-<p class="warn"><b>If <span class="nb">ITR-2026-0008</span> is not in the list,</b> someone has already decided it. Ask for the sample data to be reloaded.</p>
-<ol start="3">
-  <li>Under <b>Waiting on others</b>, press the title <b>Shared inbox tool for the facilities help desk</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the page headed "<span class="nb">ITR-2026-0008</span> Shared inbox tool for the facilities help desk", with "Governance" under it. On the left is "What the IT domains said": every domain is "Signed off", with its note. On the right is "The decision". The button <b>Record decision</b> is greyed out. Beside it: "Choose what was decided."</p>
-<ol start="4">
-  <li>On the right, under "Which governance body decided?", check that <b>EAC</b> is chosen. Leave it.</li>
-  <li>Under "What was the decision?", choose <b>Declined</b>.</li>
-  <li>Check that the date is today. Leave it.</li>
-</ol>
-<p class="see"><b>You should see:</b> above the button, "Records “Declined” by EAC," and today's date, then "Jamie Doe reads it at once. Only an admin can reopen it." The button turns red.</p>
-<ol start="7">
-  <li>Press <b>Record decision</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "The decision was recorded." The badge beside the title says "Decided". On the right are EAC, Declined, the date, and "Recorded by Bea Lin" with the date.</p>
-<ol start="8">
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Jamie Doe</b>.</li>
-  <li>On Home, find <b>Shared inbox tool for the facilities help desk</b>. The line below it says "Declined by EAC" and today's date. Press the title.</li>
-</ol>
-<p class="see"><b>You should see:</b> the bold line "Declined by EAC on" and today's date. In the picture below it, "Governance" and "Decided" have green ticks.</p>
-<h3>Script C: Deferred · Bea Lin, then Jamie Doe</h3>
-<ol>
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Bea Lin</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the <b>Work queue</b>. Under "Waiting on others" is <span class="nb">ITR-2026-0006</span>, "Equipment loan booking page for the simulation lab". The line below the title says "Waiting for EAC" and for how many days.</p>
-<p class="warn"><b>If <span class="nb">ITR-2026-0006</span> is not under "Waiting on others",</b> someone has already decided or reopened it. Ask for the sample data to be reloaded.</p>
-<ol start="3">
-  <li>Under <b>Waiting on others</b>, press the title <b>Equipment loan booking page for the simulation lab</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the page headed "<span class="nb">ITR-2026-0006</span> Equipment loan booking page for the simulation lab", with "Governance" under it. On the left is "What the IT domains said": every domain is "Signed off", with its note. On the right is "The decision". The button <b>Record decision</b> is greyed out. Beside it: "Choose what was decided."</p>
-<ol start="4">
-  <li>On the right, under "Which governance body decided?", check that <b>EAC</b> is chosen. Leave it.</li>
-  <li>Under "What was the decision?", choose <b>Deferred</b>.</li>
-  <li>Check that the date is today. Leave it.</li>
-</ol>
-<p class="see"><b>You should see:</b> above the button, "Records “Deferred” by EAC," and today's date, then "Jamie Doe reads it at once. Only an admin can reopen it." The button turns red.</p>
-<ol start="7">
-  <li>Press <b>Record decision</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "The decision was recorded." The badge beside the title says "Decided". On the right are EAC, Deferred, the date, and "Recorded by Bea Lin" with the date.</p>
-<ol start="8">
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Jamie Doe</b>.</li>
-  <li>On Home, find <b>Equipment loan booking page for the simulation lab</b>. The line below it says "Deferred by EAC" and today's date. Press the title.</li>
-</ol>
-<p class="see"><b>You should see:</b> the bold line "Deferred by EAC on" and today's date. In the picture below it, "Governance" and "Decided" have green ticks.</p>
-<h3>Extra: an admin reopens the decision, and a second one is made · Ada Park, Jamie Doe, Bea Lin</h3>
-<p>Do this straight after Script C, while Jamie Doe's request is open.</p>
-<ol start="11">
-  <li>Copy the address of the page from the address bar.</li>
-  <li>Press <b>Switch person</b>, and pick <b>Ada Park</b>.</li>
-  <li>Paste the address into the address bar, and press Enter. Press <b>Open it in the workspace</b>.</li>
-  <li>Press <b>Details</b>, at the top right. Then press <b>Sign-offs and governance</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the page "Governance" with the recorded decision. The button <b>Reopen…</b> is at the bottom right. Only an admin has it.</p>
-<ol start="15">
-  <li>Press <b>Reopen…</b> at the bottom right.</li>
-  <li>Under "Why is it being reopened?", type <b>Test of reopening</b>. The button <b>Reopen</b> turns red.</li>
-</ol>
-<figure><img width="300" src="tester-guide/32-reopen.png" alt="The box Why is it being reopened with a reason, and the red button Reopen"><figcaption>The reason is written. Jamie Doe will read it.</figcaption></figure>
-<ol start="17">
-  <li>Press <b>Reopen</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "<span class="nb">ITR-2026-0006</span> was reopened." Below it: "This request is in “With the intake coordinator”. Governance opens after IT domain review."</p>
-<ol start="18">
-  <li>Press <b>Switch person</b>, and pick <b>Jamie Doe</b>.</li>
-  <li>On Home, open <b>Equipment loan booking page for the simulation lab</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the bold line "Reopened. It is with the intake coordinator again.", with your reason. The old decision is gone.</p>
-<ol start="20">
-  <li>Press <b>Switch person</b>, and pick <b>Bea Lin</b>.</li>
-  <li>Under <b>Needs you</b>, press the title <b>Equipment loan booking page for the simulation lab</b>.</li>
-  <li>Press <b>Send to domain review</b>. The earlier sign-offs stay.</li>
-  <li>Under "Which governance body decides?", choose <b>EAC</b>. Press <b>Send to governance</b>.</li>
-  <li>Press <b>Record decision</b>. The governance page opens.</li>
-  <li>Under "What was the decision?", choose <b>Approved</b>. Press <b>Record decision</b>.</li>
-  <li>Press <b>Switch person</b>, and pick <b>Jamie Doe</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> on Home, the second decision: "Approved by EAC on" and today's date.</p>
-<h3 class="newpage">Script D: Needs further investigation · Sam Ortiz, Dev Patel, Bea Lin, then Sam Ortiz</h3>
-<p>You write a new request, send it, sign it off for one IT domain (Data), send it to governance and record the decision. Do every step in order. Nobody else can see the request until you <b>send</b> it.</p>
-<h3>D1. Sam Ortiz fills in the request</h3>
-<ol>
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Sam Ortiz</b>.</li>
-  <li>Press <b>Start an IT request</b>.</li>
-  <li>Give the answers below. Press <b>Continue</b> at the end of each part. Then go to D2.</li>
-</ol>
-<table class="long">
+<table class="ans">
   <tr class="g"><th colspan="2">Part 1 of 5: Your request</th></tr>
   <tr><td class="a">What is the name of your request?</td><td>Shared folder for clinic supply counts</td></tr>
-  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then <b>choose</b> <b>Riley Chen</b> from the list.</td></tr>
+  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then choose <b>Riley Chen</b> from the list.</td></tr>
   <tr><td class="a">What business problem are you trying to solve?</td><td>Supply counts sit in separate spreadsheets and the totals are retyped every week.</td></tr>
+</table>
+<table class="ans">
   <tr class="g"><th colspan="2">Part 2 of 5: Outcome</th></tr>
-  <tr><td class="a">Who will use or benefit from the solution?</td><td>Clinic supply staff</td></tr>
+  <tr><td class="a">Who will use or benefit from the solution?</td><td>Clinic supply staff, led by Łukasz Wójcik</td></tr>
   <tr><td class="a">What outcome do you expect?</td><td>One shared count</td></tr>
   <tr><td class="a">How will you know the project is successful?</td><td>No retyping of totals</td></tr>
-  <tr><td class="a">The two optional questions</td><td>Leave empty.</td></tr>
+  <tr><td class="a">The two other questions</td><td>Leave empty.</td></tr>
+</table>
+<table class="ans">
   <tr class="g"><th colspan="2">Part 3 of 5: IT services</th></tr>
   <tr><td class="a">Can this request be completed entirely through an existing, approved IT service…?</td><td><b>Yes</b></td></tr>
   <tr><td class="a">Will this request require a new or changed agreement?</td><td>No</td></tr>
+</table>
+<table class="ans">
   <tr class="g"><th colspan="2">Part 4 of 5: Design and data</th></tr>
   <tr><td class="a">Does this request require a new solution or a new technical design?</td><td>No</td></tr>
   <tr><td class="a">Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td><b>Yes</b>. A new question appears below it.</td></tr>
   <tr><td class="a">Will it use patient health information or other personal information about people?</td><td>No</td></tr>
   <tr><td class="a">Does this request involve an application?</td><td>No</td></tr>
+</table>
+<table class="ans">
   <tr class="g"><th colspan="2">Part 5 of 5: New work, AI and effort</th></tr>
   <tr><td class="a">Is this request intended to create a new product, service, or invention?</td><td>No</td></tr>
   <tr><td class="a">Will the solution use artificial intelligence or machine learning?</td><td>No</td></tr>
   <tr><td class="a">Could it affect the safety of patients or staff?</td><td>No</td></tr>
   <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
 </table>
-<h3>D2. Sam Ortiz checks and sends the request</h3>
-<p class="see"><b>You should see:</b> the heading "Check and send". Under "Where it goes": "Based on your answers, this request needs review by 1 IT domain." Below it: <b>Data</b>.</p>
-<figure><img width="520" src="tester-guide/23-d-check.png" alt="The Check and send page showing that the request needs review by 1 IT domain, Data"><figcaption>Check and send. The request is still a draft: "Draft, not sent".</figcaption></figure>
+<p class="see"><b>You should see:</b> "Check and send". Under "Where it goes": "Based on your answers, this request needs review by 1 IT domain." Below it: "Data".</p>
+<figure><img width="480" src="tester-guide/23-d-check.png" alt="The Check and send page showing that the request needs review by 1 IT domain, Data"><figcaption>Check and send. The request is still a draft: "Draft, not sent".</figcaption></figure>
+<ol start="3">
+  <li>Go to the end of the page. Press <b>Send to 1 IT domain</b>. Nobody else sees the request before this step.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Your request was sent" and a reference number, with a line from your request to "Data". Write the number down.</p>
+<figure><img width="460" src="tester-guide/24-d-sent.png" alt="The page Your request was sent with a reference number and a line from the request to Data"><figcaption>Sent.</figcaption></figure>
+<ol start="4">
+  <li>Wait ten seconds, then reload the page. The page does not change by itself when AI adds an IT domain.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Your request was sent" again, with the same number.</p>
+<p class="warn"><b>If the line now also goes to other IT domains,</b> AI added them. At least three people must then sign off, not one. After step 7, do the same as each of them: open the request, answer every question marked "(required)" with made-up text, click outside the box, and sign off. The list in "Before you start" gives their names.</p>
 <ol start="5">
-  <li>Scroll down to the end of the page.</li>
+  <li>Pick <b>Dev Patel</b>. Under "Needs you", press the title <b>Shared folder for clinic supply counts</b>.</li>
+  <li>On the right, in the box <b>What are the data requirements?…</b>, type <code>Small. A few hundred rows a week, updated daily.</code> Click outside the box, so the answer saves.</li>
 </ol>
-<p class="warn"><b>The request is not sent yet.</b> The next step sends it. If you leave it out, nobody else can see the request and the rest of this script cannot work.</p>
-<ol start="6">
-  <li>Press <b>Send to 1 IT domain</b>.</li>
-</ol>
-<figure><img width="520" src="tester-guide/23b-d-send.png" alt="The red button Send to 1 IT domain at the end of the Check and send page"><figcaption>The button at the end of the page.</figcaption></figure>
-<p class="see"><b>You should see:</b> "Your request was sent", a reference number such as <span class="nb">ITR-2026-0011</span>, and a line from your request to <b>Data</b>. Below it: "When all have signed off, a governance body decides."</p>
-<figure><img width="544" src="tester-guide/24-d-sent.png" alt="The page Your request was sent with a reference number and a line from the request to Data"><figcaption>Sent.</figcaption></figure>
-<p class="warn"><b>If the line also goes to other IT domains,</b> AI added one. Go on, and read "If AI adds an IT domain" at the end of this script before you start D4.</p>
+<p class="see"><b>You should see:</b> "You can sign off now."</p>
 <ol start="7">
-  <li>Write down your reference number.</li>
-  <li>Press <b>See this request</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> the bold line "With 1 IT domain, not signed off yet." In the picture below it, Data says "Asked today".</p>
-<figure><img width="637" src="tester-guide/25-d-request.png" alt="The request page with the line With 1 IT domain, not signed off yet, and the picture with Data"><figcaption>Sam's request, waiting for Data.</figcaption></figure>
-<h3>D3. Dev Patel signs off for Data</h3>
-<ol start="9">
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Dev Patel</b>, the Data reviewer.</li>
-</ol>
-<p class="see"><b>You should see:</b> the <b>Data review queue</b>. Under "Needs you" is "Shared folder for clinic supply counts".</p>
-<figure><img width="563" src="tester-guide/26-d-queue.png" alt="The Data review queue with Shared folder for clinic supply counts under Needs you"><figcaption>The Data review queue. Your request is the one named Shared folder for clinic supply counts.</figcaption></figure>
-<p class="warn"><b>If your request is not in the queue,</b> it was not sent. Switch to <b>Sam Ortiz</b>. On his Home, press <b>Continue</b> next to it. Then scroll down and press <b>Send to 1 IT domain</b>.</p>
-<ol start="11">
-  <li>Under <b>Needs you</b>, press the title <b>Shared folder for clinic supply counts</b>. Other requests in the list ask the same question; do not open them.</li>
-  <li>On the right, under <b>What Data needs</b>, find the box <b>What are the data requirements? (volume, latency, interoperability)</b>. Type: <code>Small. A few hundred rows a week, updated daily, no links to other systems.</code></li>
-  <li>Click outside the box, so the answer saves.</li>
-</ol>
-<p class="see"><b>You should see:</b> at the bottom right, under "Your sign-off": "You can sign off now."</p>
-<ol start="14">
   <li>Press <b>Sign off for Data</b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> "Signed off by Dev Patel" with the date.</p>
-<figure><img width="567" src="tester-guide/27-d-signed.png" alt="The Your sign-off box showing Signed off by Dev Patel"><figcaption>Signed off for Data.</figcaption></figure>
-<h3>D4. Bea Lin sends it to governance</h3>
-<ol start="15">
-  <li>Press <b>Switch person</b>, at the top right.</li>
+<ol start="8">
   <li>Pick <b>Bea Lin</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the <b>Work queue</b>. Under "Needs you", the line below "Shared folder for clinic supply counts" says "All signed off. Choose who decides".</p>
-<figure><img width="563" src="tester-guide/28-d-ready.png" alt="The work queue. Under Needs you is Shared folder for clinic supply counts with the line All signed off. Choose who decides"><figcaption>Your request is the one named Shared folder for clinic supply counts.</figcaption></figure>
-<p class="warn"><b>Check the name.</b> <span class="nb">ITR-2026-0003</span>, "Weekly staffing dashboard with an approved AI tool", shows the same words. It is not your request.</p>
-<ol start="17">
+<p class="see"><b>You should see:</b> the "Work queue". Under "Needs you", the line below your request says "All signed off. Choose who decides".</p>
+<figure><img width="520" src="tester-guide/28-d-ready.png" alt="The work queue. Under Needs you is Shared folder for clinic supply counts with the line All signed off. Choose who decides"><figcaption>Your request is the one named Shared folder for clinic supply counts.</figcaption></figure>
+<p class="warn"><b>If your request is under "Waiting on others",</b> the line below it says who must still sign off. If it says "and 2 others", press the small bars at the right end of its row, and read all the names on the right. Sign off as each of them, as said after step 4.</p>
+<ol start="9">
   <li>Press the title <b>Shared folder for clinic supply counts</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the request on the left and your work on the right. At the bottom right is the question "Which governance body decides?" The button <b>Send to governance</b> is greyed out. Beside it: "First, choose which body decides."</p>
-<ol start="18">
-  <li>Under "Which governance body decides?", choose <b>DEC</b>. The button turns red.</li>
+<p class="see"><b>You should see:</b> at the bottom right, "Which governance body decides?" The button "Send to governance" is grayed out: "First, choose which body decides."</p>
+<ol start="10">
+  <li>Choose <b>DEC</b>. Press the red button <b>Send to governance</b>. You cannot undo this.</li>
 </ol>
-<figure><img width="567" src="tester-guide/28b-d-next.png" alt="The question Which governance body decides with DEC chosen, and the red button Send to governance"><figcaption>DEC is chosen, at the bottom right.</figcaption></figure>
-<p class="warn"><b>The request is not with governance yet.</b> The next step sends it. You cannot undo it.</p>
-<ol start="19">
-  <li>Press the red button <b>Send to governance</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "Send to governance: done." The line under the title says "With governance". The red button at the bottom right now says <b>Record decision</b>.</p>
-<figure><img width="686" src="tester-guide/29-d-sent-governance.png" alt="The coordinator's page with the message Send to governance: done, and the red button Record decision"><figcaption>Sent to governance.</figcaption></figure>
-<h3>D5. Bea Lin records the decision</h3>
-<ol start="20">
+<figure><img width="520" src="tester-guide/28b-d-next.png" alt="The question Which governance body decides with DEC chosen, and the red button Send to governance"><figcaption>DEC is chosen, at the bottom right.</figcaption></figure>
+<p class="see"><b>You should see:</b> "Send to governance: done." The red button now says "Record decision".</p>
+<ol start="11">
   <li>Press <b>Record decision</b>. This only opens the page. Nothing is recorded yet.</li>
 </ol>
-<p class="see"><b>You should see:</b> the page headed with your reference number and "Shared folder for clinic supply counts", with "Governance" under it. On the left is what Data said. On the right is "The decision".</p>
-<ol start="21">
-  <li>On the right, check that <b>DEC</b> is chosen. If it is not, choose it.</li>
-  <li>Under "What was the decision?", choose <b>Needs further investigation</b>.</li>
-  <li>Check that the date is today. Leave it.</li>
+<p class="see"><b>You should see:</b> the page "Governance". On the left, "What the IT domains said". On the right, "The decision", with DEC chosen.</p>
+<ol start="12">
+  <li>Under "What was the decision?", choose <b>Needs further investigation</b>. Leave today's date.</li>
 </ol>
-<p class="see"><b>You should see:</b> above the button, "Records “Needs further investigation” by DEC," and today's date. The button turns red.</p>
-<ol start="24">
+<p class="see"><b>You should see:</b> above the button, "Records “Needs further investigation” by DEC," and today's date.</p>
+<ol start="13">
   <li>Press <b>Record decision</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "The decision was recorded." On the right are DEC, Needs further investigation, the date, and "Recorded by Bea Lin".</p>
-<figure><img width="686" src="tester-guide/30-d-recorded.png" alt="The governance page with the message The decision was recorded, and the decision on the right"><figcaption>The decision is recorded.</figcaption></figure>
-<h3>D6. Sam Ortiz reads the decision</h3>
-<ol start="25">
-  <li>Press <b>Switch person</b>, at the top right.</li>
-  <li>Pick <b>Sam Ortiz</b>.</li>
-  <li>On Home, find <b>Shared folder for clinic supply counts</b>. The line below it says "Needs further investigation by DEC" and today's date. Press the title.</li>
+<p class="see"><b>You should see:</b> "The decision was recorded."</p>
+<ol start="14">
+  <li>Pick <b>Sam Ortiz</b>. On Home, press <b>Shared folder for clinic supply counts</b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> the bold line "Needs further investigation by DEC on" and today's date. In the picture below it, "Governance" and "Decided" have green ticks.</p>
-<figure><img width="637" src="tester-guide/31-d-decision.png" alt="Sam Ortiz's request page with the line Needs further investigation by DEC and the picture of its way"><figcaption>What Sam Ortiz reads.</figcaption></figure>
-<div class="keep">
-<h3>If AI adds an IT domain in Script D</h3>
-<p>AI reads each request after it is sent and may add an IT domain. Then Project Management joins too, because two other domains are involved. So at least three people must sign off, not one. The page "Your request was sent" shows a line to each of them.</p>
-<ul>
-  <li>Until all have signed off, Bea finds your request under "Waiting on others". The line below the title says who it waits for.</li>
-  <li>Switch to each of those reviewers. The table "Who reviews for which IT domain" near the start of this guide gives the names.</li>
-  <li>For each one, open your request from the Domain queue. Answer every question marked "(required)" with any made-up text. Click outside the box. Then sign off.</li>
-  <li>Go back to step 15 in D4. Please note as feedback which domain AI added.</li>
-</ul>
-</div>
+<figure><img width="560" src="tester-guide/31-d-decision.png" alt="Sam Ortiz's request page with the line Needs further investigation by DEC and the picture of its way"><figcaption>What Sam Ortiz reads.</figcaption></figure>
 
-<h2 class="newpage">Part 6. Follow one request as the requester · Bea Lin, Jamie Doe · 5&nbsp;minutes</h2>
-<p>The intake coordinator asks a question. The requester finds it on Home, answers it, and sees where the request is.</p>
-<ol>
-  <li>Press <b>Switch person</b>, and pick <b>Bea Lin</b>.</li>
-  <li>Under <b>Needs you</b>, press the title <b>Two more licences for the survey tool</b>.</li>
-  <li>At the bottom right, press <b>Request more information…</b></li>
-  <li>In the box "Your message to Jamie Doe", type <b>Who will use the two new licences?</b></li>
+<h3 id="t3">Test 3. Fixed rules choose the IT domains</h3>
+<p class="meta">Sam · 5 minutes</p>
+<p>The answers decide which IT domains must look. New questions appear only when they matter. No AI is used for this.</p>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Start an IT request</b>.</li>
+  <li>Give these answers. Press <b>Continue</b> at the end of each part.</li>
+</ol>
+<table class="ans">
+  <tr class="g"><th colspan="2">Part 1 of 5: Your request</th></tr>
+  <tr><td class="a">What is the name of your request?</td><td>Patient reminder texts for clinic visits</td></tr>
+  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then choose <b>Riley Chen</b>.</td></tr>
+  <tr><td class="a">What business problem are you trying to solve?</td><td>Patients miss clinic visits because reminders go out by letter and arrive late.</td></tr>
+</table>
+<table class="ans">
+  <tr class="g"><th colspan="2">Part 2 of 5: Outcome</th></tr>
+  <tr><td class="a">Who will use or benefit from the solution?</td><td>Patients and clinic schedulers</td></tr>
+  <tr><td class="a">What outcome do you expect?</td><td>Fewer missed visits</td></tr>
+  <tr><td class="a">How will you know the project is successful?</td><td>Missed visits fall by a quarter</td></tr>
+</table>
+<table class="ans">
+  <tr class="g"><th colspan="2">Part 3 of 5: IT services</th></tr>
+  <tr><td class="a">Can this request be completed entirely through an existing, approved IT service…?</td><td>Yes</td></tr>
+  <tr><td class="a">Will this request require a new or changed agreement?</td><td>No</td></tr>
+</table>
+<table class="ans">
+  <tr class="g"><th colspan="2">Part 4 of 5: Design and data</th></tr>
+  <tr><td class="a">Does this request require a new solution or a new technical design?</td><td>No</td></tr>
+  <tr><td class="a">Will the solution read, create, change, transfer, or store nonpublic data in a new way?</td><td><b>Yes</b>. A new question appears.</td></tr>
+  <tr><td class="a">Will it use patient health information or other personal information about people?</td><td><b>Yes</b>. Two more questions appear.</td></tr>
+  <tr><td class="a">Will anyone outside the University hold, host, process or receive this information?</td><td>Yes</td></tr>
+  <tr><td class="a">What patient or personal information would it use, and who would see it?</td><td>Patient names, phone numbers and appointment times. A texting vendor would receive them.</td></tr>
+  <tr><td class="a">Does this request involve an application?</td><td>No</td></tr>
+</table>
+<table class="ans">
+  <tr class="g"><th colspan="2">Part 5 of 5: New work, AI and effort</th></tr>
+  <tr><td class="a">Is this request intended to create a new product, service, or invention?</td><td>No</td></tr>
+  <tr><td class="a">Will the solution use artificial intelligence or machine learning?</td><td>No</td></tr>
+  <tr><td class="a">Could it affect the safety of patients or staff?</td><td><b>Yes</b></td></tr>
+  <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
+</table>
+<figure><img width="400" src="tester-guide/04-new-questions.png" alt="Part 4 of 5 with the patient information questions that appeared after answering Yes"><figcaption>Part 4 of 5. A question that has just appeared is marked "New question".</figcaption></figure>
+<p class="see"><b>You should see:</b> under "Where it goes": "Based on your answers, this request needs review by 5 IT domains." Each one shows the answers that brought it in. IT domains that are not needed are listed too, under "Not needed".</p>
+<figure><img width="330" src="tester-guide/05-rules-check.png" alt="Where it goes on the Check and send page: the request needs review by 5 IT domains"><figcaption>"Where it goes", before sending.</figcaption></figure>
+<ol start="3">
+  <li>Press <b>Send to 5 IT domains</b>. Then press <b>See this request</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "With 5 IT domains, none signed off yet."</p>
+<ol start="4">
+  <li>In the picture, press the name <b>Project Management</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> a box that says why Project Management joined: because other IT domains are involved.</p>
+<figure><img width="600" src="tester-guide/06-rules-result.png" alt="The request page with the box for Project Management open"><figcaption>Press a name to see why it was asked and where it stands.</figcaption></figure>
+<ol start="5">
+  <li>Press <b>Close</b> in the box.</li>
+</ol>
+
+<h3 id="t4">Test 4. AI adds an IT domain, and shows why</h3>
+<p class="meta">Sam, Bea and Lena · 8 minutes</p>
+<p>The requester's answers say that nothing is needed, but the text says something else. AI finds the sentence.</p>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Start an IT request</b>. Give these answers.</li>
+</ol>
+<table class="ans">
+  <tr class="g"><th colspan="2">Part 1 of 5: Your request</th></tr>
+  <tr><td class="a">What is the name of your request?</td><td>Late booking predictor for clinic visits</td></tr>
+  <tr><td class="a">Business owner</td><td>Type <code>Riley</code>, then choose <b>Riley Chen</b>.</td></tr>
+  <tr><td class="a">What business problem are you trying to solve?</td><td>The tool is machine learning software that learns from past clinic booking records to predict which bookings will run late. The vendor will host it and wants us to accept their terms of use before we pilot it.</td></tr>
+</table>
+<table class="ans">
+  <tr class="g"><th colspan="2">Part 2 of 5: Outcome</th></tr>
+  <tr><td class="a">Who will use or benefit from the solution?</td><td>Clinic schedulers</td></tr>
+  <tr><td class="a">What outcome do you expect?</td><td>Fewer late bookings</td></tr>
+  <tr><td class="a">How will you know the project is successful?</td><td>Late bookings fall by a quarter</td></tr>
+</table>
+<table class="ans">
+  <tr class="g"><th colspan="2">Parts 3 to 5 of 5</th></tr>
+  <tr><td class="a">Can this request be completed entirely through an existing, approved IT service…?</td><td>Yes</td></tr>
+  <tr><td class="a">All the other Yes or No questions</td><td>No</td></tr>
+  <tr><td class="a">How much total IT work do you expect this request to require?</td><td>80 hours or less</td></tr>
+</table>
+<p class="see"><b>You should see:</b> "Check these answers before you send", with two checks. One quotes "terms of use", the other "machine learning". Each says "Found by: a keyword in the answer". This is a word match, not AI.</p>
+<figure><img width="380" src="tester-guide/08-ai-checks.png" alt="The Check and send page with two answer checks, each with Change my answer and No is right buttons"><figcaption>The form noticed the words and asks twice.</figcaption></figure>
+<ol start="2">
+  <li>Press <b>No is right</b> on both checks. This requester insists.</li>
+  <li>Press <b>Send to the intake coordinator</b>, at the end of the page.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Your request was sent" and "The intake coordinator decides who reviews it."</p>
+<ol start="4">
+  <li>Wait ten seconds. Pick <b>Bea Lin</b>. Under "Needs you", press the title <b>Late booking predictor for clinic visits</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> under "IT domains", for example: "AI added Legal and AI after reading the request." Each row it added says "Added by AI:" with the first words of Sam's sentence. Press those words, and the whole sentence turns yellow on the left.</p>
+<p class="warn"><b>If the AI line is not there yet,</b> wait five seconds and reload the page. If AI added something else or nothing, note it as feedback; the AI is cautious by design. With nothing added, press <b>Legal</b>, give a reason, and press <b>Add Legal</b>. Then go on at step 6.</p>
+<figure><img width="640" src="tester-guide/11-coordinator.png" alt="The coordinator's page: the request on the left, the IT domains on the right, and the red button Send to domain review at the bottom"><figcaption>The coordinator's page. Example: the AI's words differ each time.</figcaption></figure>
+<ol start="5">
+  <li>Press <b>Why</b> under the Legal row.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The request says", with the requester's own sentence. Then "AI's reading", marked "Written by AI, not checked". Then "Why that routes here", the fixed reason.</p>
+<figure><img width="520" src="tester-guide/12-why.png" alt="The Why details for the Legal row showing the request's words, AI's reading and why that routes here"><figcaption>Why Legal was added. Example: the AI's words differ each time.</figcaption></figure>
+<ol start="6">
+  <li>Press the red button <b>Send to domain review</b>, at the bottom right. You cannot undo this.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Send to domain review: done." Each row now says "Waiting, today".</p>
+<ol start="7">
+  <li>Pick <b>Lena Fox</b>. In the Legal review queue, press the title <b>Late booking predictor for clinic visits</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> on the right, under "Why Legal was asked", the badge "Added automatically by AI" and Sam's own sentence. <b>Read the AI's reason</b> shows the rest.</p>
+<ol start="8">
+  <li>Pick <b>Sam Ortiz</b>. On Home, press <b>Late booking predictor for clinic visits</b>. In the picture, press the name <b>Legal</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> a box with "Added automatically by AI. Your request says" and Sam's own words. The requester does not see the AI's sentence.</p>
+<figure><img width="600" src="tester-guide/14-requester.png" alt="Sam Ortiz's request page with the box for Legal open"><figcaption>The requester's view. Example: the words AI picks may differ.</figcaption></figure>
+<ol start="9">
+  <li>Press <b>Close</b> in the box.</li>
+</ol>
+
+<h3 id="t5">Test 5. AI helps a reviewer, who then signs off</h3>
+<p class="meta">Dana · 5 minutes · uses <span class="nb">ITR-2026-0001</span> · works once</p>
+<p>AI writes points for the reviewer. Only a person can answer the question and sign.</p>
+<ol start="1">
+  <li>Pick <b>Dana Cho</b>. In the Security review queue, press the title <b>Medication robot for inpatient rooms</b> (<span class="nb">ITR-2026-0001</span>).</li>
+  <li>On the right, under "What Security needs", press <b>Draft answers with AI</b>. Wait up to a minute.</li>
+</ol>
+<p class="see"><b>You should see:</b> "No answer could be drafted. The brief is below." Scroll down on the right. Under the question is a "Brief" of points, each marked "AI draft, not checked". Each shows the requester's own words first, then "AI's reading:".</p>
+<figure><img width="430" src="tester-guide/15-brief.png" alt="The question with the AI brief below it. Each point has Add to my sign-off note and Dismiss"><figcaption>The AI brief. Only the reviewing team sees it. Example: the AI's words differ each time.</figcaption></figure>
+<p class="warn"><b>If you see "Nothing was drafted.",</b> AI could not help this time. Press <b>Try again</b>, or go on without the points.</p>
+<ol start="3">
+  <li>On one point, press <b>Add to my sign-off note</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the text of the point in the comment box, at the bottom right. "Sign off for Security" stays grayed out: "First, answer the question above."</p>
+<ol start="4">
+  <li>In the box <b>What is the anticipated security risk classification?</b> type <code>Moderate. It handles medication names and room numbers on the hospital network.</code> Click outside the box.</li>
+</ol>
+<p class="see"><b>You should see:</b> "You can sign off now." The button turns red.</p>
+<figure><img width="430" src="tester-guide/16-signoff-ready.png" alt="The Your sign-off box with the comment, the words You can sign off now, and the red Sign off for Security button"><figcaption>The question is answered, so sign-off is allowed.</figcaption></figure>
+<ol start="5">
+  <li>Press <b>Sign off for Security</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Signed off by Dana Cho" with the date and your comment, and the button "Withdraw sign-off…". The first small bar beside the title is green.</p>
+
+<h3 id="t6">Test 6. The coordinator asks, the requester answers</h3>
+<p class="meta">Bea and Jamie · 4 minutes · uses <span class="nb">ITR-2026-0005</span></p>
+<p>A question finds the requester without email.</p>
+<ol start="1">
+  <li>Pick <b>Bea Lin</b>. Press the title <b>Two more licences for the survey tool</b> (<span class="nb">ITR-2026-0005</span>).</li>
+  <li>At the bottom right, press <b>Request more information…</b> In the box "Your message to Jamie Doe", type <code>Who will use the two new licences?</code></li>
   <li>Press the red button <b>Request more information</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Request more information: done." At the bottom right: "Waiting for Jamie Doe, today."</p>
-<ol start="6">
-  <li>Press <b>Switch person</b>, and pick <b>Jamie Doe</b>.</li>
+<p class="see"><b>You should see:</b> "Request more information: done." and "Waiting for Jamie Doe, today."</p>
+<ol start="4">
+  <li>Pick <b>Jamie Doe</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> under "Needs you", the request, with "Bea Lin asked you for more information, today." below it. Its button <b>Answer</b> is the only red one. The other requests are under "On its way".</p>
-<figure><img width="500" src="tester-guide/33-answer.png" alt="Jamie Doe's Home. Needs you holds one request with the red button Answer. The others are under On its way"><figcaption>Jamie Doe's Home. One request needs an answer.</figcaption></figure>
-<ol start="7">
-  <li>Press <b>Answer</b>. The page "Answer 1 question" opens, with Bea's question at the top.</li>
-  <li>In the box, type <b>Two new project assistants on the survey team.</b></li>
+<p class="see"><b>You should see:</b> under "Needs you", "Bea Lin asked you for more information, today." Its button "Answer" is the only red one.</p>
+<figure><img width="470" src="tester-guide/33-answer.png" alt="Jamie Doe's Home. Needs you holds one request with the red button Answer. The others are under On its way"><figcaption>Jamie Doe's Home. One request needs an answer.</figcaption></figure>
+<ol start="5">
+  <li>Press <b>Answer</b>. In the box, type <code>Two new project assistants on the survey team.</code></li>
   <li>Press <b>Send my answers to Bea Lin</b>.</li>
 </ol>
 <p class="see"><b>You should see:</b> "Your answers were sent".</p>
-<ol start="10">
+<ol start="7">
   <li>Press <b>See this request</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the bold line "With the intake coordinator, today." After it: "Next, they decide who reviews it. They may ask you for more."</p>
-<ol start="11">
-  <li>Press <b>Home</b>. Then press <b>Lab results flow between two systems</b>, a request that is further on its way.</li>
-  <li>In the picture, press the name <b>Security</b>.</li>
+<p class="see"><b>You should see:</b> the bold line "With the intake coordinator, today."</p>
+
+<h3 id="t7">Test 7. Record a decision: Approved</h3>
+<p class="meta">Bea and Sam · 4 minutes · uses <span class="nb">ITR-2026-0007</span> · works once</p>
+<p>The governance body decides outside the app. The coordinator records it, and the requester reads it.</p>
+<ol start="1">
+  <li>Pick <b>Bea Lin</b>. Under "Waiting on others", press the title <b>Room booking screens outside conference rooms</b> (<span class="nb">ITR-2026-0007</span>).</li>
 </ol>
-<p class="see"><b>You should see:</b> a box with three things: the answer that brought Security in, the reviewer's comment, and "Signed off" with the date.</p>
-<h2 class="newpage">Part 7. Write, check, send and reply · Sam Ortiz, Bea Lin · 5&nbsp;minutes</h2>
-<p>This part looks at the requester's four pages: the form, "Check and send", the reply and the "sent" page. It uses a sample draft and works once.</p>
-<ol>
-  <li>Press <b>Switch person</b>, and pick <b>Sam Ortiz</b>.</li>
-  <li>Under <b>Needs you</b>, press <b>Continue</b> next to "Visitor badge printers for clinic check-in".</li>
+<p class="see"><b>You should see:</b> the page "Governance". On the left, "What the IT domains said": every domain is "Signed off", with its note. On the right, "The decision".</p>
+<ol start="2">
+  <li>Under "Which governance body decided?", check that <b>EAC</b> is chosen. Under "What was the decision?", choose <b>Approved</b>. Leave today's date.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Design and data", with "Part 4 of 5" below it. In the list of parts, the first three have a green tick.</p>
+<p class="see"><b>You should see:</b> above the button, "Records “Approved” by EAC," and today's date, then "Sam Ortiz reads it at once. Only an admin can reopen it."</p>
+<figure><img width="290" src="tester-guide/19b-form.png" alt="The decision with EAC and Approved chosen, the date, the sentence that says what will be recorded, and the red button Record decision"><figcaption>The right side of the page.</figcaption></figure>
 <ol start="3">
-  <li>Press the small <b>i</b> beside the first question. It opens one line that says why we ask.</li>
+  <li>Press <b>Record decision</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The decision was recorded." The badge beside the title says "Decided".</p>
+<ol start="4">
+  <li>Pick <b>Sam Ortiz</b>. On Home, press <b>Room booking screens outside conference rooms</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the bold line "Approved by EAC on" and today's date.</p>
+
+<h2 class="newpage">Sitting 2. The requester · about 40 minutes</h2>
+<p>Drafts, files, reading an answer, signing out and a lost connection. Tests 8, 10, 12 and 13 use the same draft: do them in this order.</p>
+
+<h3 id="t8">Test 8. A draft for later; a business owner not listed</h3>
+<p class="meta">Sam and Jamie · 5 minutes</p>
+<p>A draft is private and waits for its writer. Only approved business owners can be chosen.</p>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Start an IT request</b>. As the name, type <code>Label printer for the mail room</code>.</li>
+  <li>In the box <b>Business owner</b>, type <code>Zzz</code>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "No approved sponsor matches “Zzz”." and who to contact. "You cannot send this request until your sponsor is on the list."</p>
+<ol start="3">
+  <li>Delete Zzz. Type <code>Maria</code>, then choose <b>Maria Gomez</b>.</li>
+  <li>As the business problem, type <code>Labels are written by hand, and parcels go to the wrong floor.</code> Press <b>Continue</b>. Then press <b>Finish later</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> Sam's "Home". Under "Needs you" is "Label printer for the mail room", with "Draft." and how many questions are left.</p>
+<ol start="5">
+  <li>Pick <b>Jamie Doe</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> Jamie's Home does not show Sam's draft.</p>
+<ol start="6">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Continue</b> beside "Label printer for the mail room".</li>
+</ol>
+<p class="see"><b>You should see:</b> the part of the form where you stopped. In the list of parts on the left, the first part has a green tick.</p>
+
+<h3 id="t9">Test 9. A missing answer; an answer changed</h3>
+<p class="meta">Sam · 5 minutes · uses the sample draft · works once</p>
+<p>The form says what is missing. "Check and send" shows where the request goes and lets you change an answer there.</p>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Continue</b> beside "Visitor badge printers for clinic check-in".</li>
+</ol>
+<p class="see"><b>You should see:</b> "Design and data", with "Part 4 of 5" below it.</p>
+<ol start="2">
+  <li>Press the small <b>i</b> beside the first question.</li>
+</ol>
+<p class="see"><b>You should see:</b> one line that says why we ask: "New designs are reviewed by Architecture."</p>
+<ol start="3">
   <li>Press <b>Continue</b> without an answer.</li>
 </ol>
 <p class="see"><b>You should see:</b> "3 questions still need an answer." Each of them says "Answer this question to continue."</p>
-<figure><img width="400" src="tester-guide/36-form.png" alt="Part 4 of 5 of the form with the list of parts on the left and three questions marked Answer this question to continue"><figcaption>One part at a time. The list of parts is on the left.</figcaption></figure>
+<figure><img width="380" src="tester-guide/36-form.png" alt="Part 4 of 5 of the form with the list of parts on the left and three questions marked Answer this question to continue"><figcaption>One part at a time. The list of parts is on the left.</figcaption></figure>
+<ol start="4">
+  <li>Answer <b>No</b> to all three. Press <b>Continue</b>. Answer <b>No</b> to the next three, then <b>80 hours or less</b>. Press <b>Continue</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Check and send". Under "Where it goes" are Security, Compliance and Project Management. The button reads "Send to 3 IT domains".</p>
 <ol start="5">
-  <li>Answer <b>No</b> to all three. Press <b>Continue</b>.</li>
-  <li>Answer <b>No</b> to the next three, then <b>80 hours or less</b>. Press <b>Continue</b>.</li>
+  <li>Under <b>Security</b>, press the answer <b>No</b> beside "Existing IT service". The question opens right there. Choose <b>Yes</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Check and send". Under "Where it goes" are Security, Compliance and Project Management. The button reads <b>Send to 3 IT domains</b>.</p>
-<ol start="7">
-  <li>Under <b>Security</b>, press the answer <b>No</b> beside "Existing IT service". The question opens right there.</li>
-  <li>Choose <b>Yes</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "No longer Security, Compliance and Project Management. Undo". The button now reads <b>Send to the intake coordinator</b>.</p>
-<figure><img width="600" src="tester-guide/37-check.png" alt="The Check and send page with the question about an existing IT service open under Where it goes, and the other answers on the right"><figcaption>An answer is changed on the page itself. The other answers are on the right.</figcaption></figure>
-<ol start="9">
-  <li>Press <b>Undo</b>. The three IT domains come back.</li>
-  <li>Choose <b>Yes</b> again. Press <b>Done</b>. The question closes.</li>
-  <li>Press <b>Send to the intake coordinator</b>.</li>
-  <li>When you see "Your request was sent", reload the page. It says the same.</li>
-  <li>Press <b>Switch person</b>, and pick <b>Bea Lin</b>.</li>
-  <li>Press the title <b>Visitor badge printers for clinic check-in</b>.</li>
-  <li>Press <b>Request more information…</b> Type <b>How many printers do you need?</b></li>
-  <li>Press the red button <b>Request more information</b>.</li>
-  <li>Press <b>Switch person</b>, and pick <b>Sam Ortiz</b>. Press <b>Answer</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> one page, "Answer 1 question", with Bea's question and one box. <b>Send my answers to Bea Lin</b> is greyed out. Beside it: "Answer every question to send."</p>
-<ol start="18">
-  <li>In the box, type <b>Six, one for each clinic entrance.</b> The button turns red.</li>
-</ol>
-<figure><img width="400" src="tester-guide/38-reply.png" alt="The page Answer 1 question with the question from Bea Lin, the answer in the box and the red button Send my answers to Bea Lin"><figcaption>The reply is one page with one button.</figcaption></figure>
-<ol start="19">
-  <li>Press <b>Send my answers to Bea Lin</b>.</li>
-  <li>When you see "Your answers were sent", reload the page. It says the same.</li>
-</ol>
-<h2 class="newpage">Extra: the connection is lost · Bea Lin, Sam Ortiz</h2>
-<p>Optional. Do it straight after Parts 6 and 7. It shows that your text is kept and nothing is sent by itself.</p>
-<ol>
-  <li>Press <b>Switch person</b>, and pick <b>Bea Lin</b>.</li>
-  <li>Under <b>Needs you</b>, press the title <b>Two more licences for the survey tool</b>.</li>
-  <li>Press <b>Request more information…</b> Type <b>Do you need them by a certain day?</b> Do not send it yet.</li>
-  <li>Turn off Wi-Fi on your computer. If a network cable is plugged in, take it out.</li>
-  <li>Press the red button <b>Request more information</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> at once, "It was not done. You are offline, so nothing was sent." Your text is still there.</p>
-<figure><img width="440" src="tester-guide/35-offline.png" alt="The message box with the typed question and the message It was not done. You are offline, so nothing was sent"><figcaption>No connection. Nothing was sent, and your text is kept.</figcaption></figure>
+<p class="see"><b>You should see:</b> "No longer Security, Compliance and Project Management." with "Undo". The button now reads "Send to the intake coordinator".</p>
+<figure><img width="560" src="tester-guide/37-check.png" alt="The Check and send page with the question about an existing IT service open under Where it goes, and the other answers on the right"><figcaption>An answer is changed on the page itself.</figcaption></figure>
 <ol start="6">
-  <li>Turn Wi-Fi on again, and wait until you are connected. The message stays until you press again.</li>
+  <li>Press <b>Undo</b>. The three IT domains come back. Choose <b>Yes</b> again. Press <b>Done</b>.</li>
+  <li>Press <b>Send to the intake coordinator</b>. When you see "Your request was sent", reload the page.</li>
+</ol>
+<p class="see"><b>You should see:</b> the same page again: "Your request was sent". Nothing is sent twice.</p>
+
+<h3 id="t10">Test 10. Files: add, download, remove, refuse</h3>
+<p class="meta">Sam · 7 minutes</p>
+<p>Files are checked before anybody can open them. Wrong kinds and large files are refused.</p>
+<p><b>Prepare two files.</b> First, a small spreadsheet: in Excel, type the table below and save it as <code>Mail room count</code>. Then make a ZIP file of it: right-click the file and choose <b>Compress</b> (Mac) or <b>Compress to ZIP file</b> (Windows).</p>
+<table style="width:60%">
+  <tr><th style="width:12%"></th><th>A</th><th>B</th><th>C</th></tr>
+  <tr><th>1</th><td>Item</td><td>Count</td><td>Checked</td></tr>
+  <tr><th>2</th><td>Labels</td><td>120</td><td>FALSE</td></tr>
+  <tr><th>3</th><td>Tape</td><td>30</td><td>TRUE</td></tr>
+  <tr><th>4</th><td>Total</td><td><code>=B2+B3</code></td><td></td></tr>
+</table>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Continue</b> beside "Label printer for the mail room". At the end of the page, press <b>Files (0)</b>.</li>
+  <li>Press <b>Choose a file</b>, and choose the spreadsheet.</li>
+</ol>
+<p class="see"><b>You should see:</b> after a few seconds, "No virus found by the sample check" and "Download". On this site the virus check is only a stand-in.</p>
+<figure><img width="440" src="tester-guide/50-files.png" alt="The open box Files with one spreadsheet that is ready, and the buttons Download and Remove"><figcaption>A file that is ready.</figcaption></figure>
+<ol start="3">
+  <li>Press <b>Download</b>. Open the file from your downloads folder.</li>
+</ol>
+<p class="see"><b>You should see:</b> the spreadsheet as you made it: the total is 150, and C2 says FALSE. The site stores the file. It does not read what is in it.</p>
+<ol start="4">
+  <li>Press <b>Choose a file</b>, and choose the ZIP file.</li>
+</ol>
+<p class="see"><b>You should see:</b> scroll down: "was not added. This kind of file can't be attached." and the kinds that are allowed.</p>
+<ol start="5">
+  <li>Press <b>Remove…</b> beside the spreadsheet. Then press <b>Keep the file</b>.</li>
+  <li>Press <b>Remove…</b> again. Then press the red button <b>Remove Mail room count.xlsx</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "A file was removed", and "So far: 0 files". Nobody can open it any more.</p>
+<ul>
+  <li>Only if you have an allowed file of more than 25 MB, for example a long PDF: add it. It is refused with its size and "Files can be at most 25 MB."</li>
+</ul>
+
+<h3 id="t11">Test 11. Read a request; others stay closed</h3>
+<p class="meta">Jamie and Sam · 5 minutes · uses <span class="nb">ITR-2026-0002</span>, <span class="nb">ITR-2026-0004</span></p>
+<p>The requester sees where the request is, and what a reviewer wrote. Nobody else can open it.</p>
+<ol start="1">
+  <li>Pick <b>Jamie Doe</b>. On Home, press <b>Lab results flow between two systems</b> (<span class="nb">ITR-2026-0002</span>).</li>
+</ol>
+<p class="see"><b>You should see:</b> the bold line says how many IT domains have it and that 1 has signed off. The picture below it shows each one. "Security" is green: "Signed off". "Architecture" says "Working on it".</p>
+<ol start="2">
+  <li>In the picture, press the name <b>Security</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> a box with the answer that brought Security in, the reviewer's comment, and "Signed off".</p>
+<ol start="3">
+  <li>Press <b>Close</b>. Then press <b>Your answers</b>, <b>Not needed</b> and <b>History</b>, one after another.</li>
+</ol>
+<p class="see"><b>You should see:</b> the answers as Jamie gave them, the IT domains that are not needed, and each step with its date and the person. Answers cannot be changed after sending.</p>
+<ol start="4">
+  <li>Copy the address from the browser's address bar. Pick <b>Sam Ortiz</b>. Paste the address into the address bar, and press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> "You do not have access to this request." and "You can only open requests you sent in." Nothing of the request shows.</p>
+<figure><img width="520" src="tester-guide/18-no-access.png" alt="The message You do not have access to this request"><figcaption>Refused.</figcaption></figure>
+<ol start="5">
+  <li>Press <b>Home</b>. Press <b>Student portal feature with a scheduling integration</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the bold line "Approved by EAC" with the date, and "Comment" beside each IT domain in the picture.</p>
+<ol start="6">
+  <li>Press the name <b>Security</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the comment of the reviewer.</p>
+<ol start="7">
+  <li>Press <b>Close</b>.</li>
+</ol>
+
+<h3 id="t12">Test 12. Signed out while writing</h3>
+<p class="meta">Sam · 5 minutes</p>
+<p>Each sign-in ends after one hour. What you typed is kept. You need not wait the hour: signing out in a second tab does the same.</p>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Continue</b> beside "Label printer for the mail room".</li>
+  <li>Open a second tab in the same browser, and open the same address in it. Press <b>Sign out of the test site</b>, at the top right.</li>
+</ol>
+<p class="see"><b>You should see:</b> in the second tab, the sign-in page.</p>
+<ol start="3">
+  <li>Go back to the first tab. In the box <b>Who will use or benefit from the solution?</b>, type <code>The mail room team.</code> Click outside the box.</li>
+</ol>
+<p class="see"><b>You should see:</b> "You were signed out after one hour. Sign in again to continue." and "What you typed is still on this page, saved nowhere but here. Sign in as the same user to save it."</p>
+<figure><img width="230" src="tester-guide/52-signed-out.png" alt="The sign-in page with the message You were signed out after one hour and What you typed is still on this page"><figcaption>Signed out in the middle of writing.</figcaption></figure>
+<ol start="4">
+  <li>Sign in again.</li>
+</ol>
+<p class="see"><b>You should see:</b> the same page and the same person. Your sentence is in the box, and the page says "Saved" with the time.</p>
+<ol start="5">
+  <li>Close the second tab.</li>
+</ol>
+
+<h3 id="t13">Test 13. The connection is lost while you write</h3>
+<p class="meta">Sam · 5 minutes</p>
+<p>Nothing you typed is lost, and it is saved when the connection is back.</p>
+<ol start="1">
+  <li>Stay on the page of test 12. Turn off Wi-Fi on your computer. If a network cable is plugged in, take it out.</li>
+  <li>In the box <b>What outcome do you expect?</b>, type <code>Every parcel has a printed label.</code> Click outside the box.</li>
+</ol>
+<p class="see"><b>You should see:</b> at the top, "Not saved. Trying again…" and "Your last answer is not saved yet." Your words stay in the box.</p>
+<figure><img width="600" src="tester-guide/53-not-saved.png" alt="The form with the message Not saved. Trying again, and Your last answer is not saved yet"><figcaption>No connection while writing.</figcaption></figure>
+<p class="warn"><b>After about half a minute</b> the message turns red: "Not saved. We could not reach the server.", with "Try again". That is right too.</p>
+<ol start="3">
+  <li>Press <b>Home</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the site asks first: "Leave and lose 1 unsaved answer?"</p>
+<ol start="4">
+  <li>Press <b>Stay</b>. Turn Wi-Fi on again, and wait until you are connected. If you see <b>Try again</b>, press it.</li>
+</ol>
+<p class="see"><b>You should see:</b> after a few seconds, "Saved" with the time. Your words are still in the box.</p>
+
+<h3 id="t14">Test 14. The connection is lost while you send</h3>
+<p class="meta">Bea and Sam · 8 minutes · uses the sample draft</p>
+<p>Nothing is sent by itself, and nothing is sent twice. Needs the request of test 9.</p>
+<ol start="1">
+  <li>Pick <b>Bea Lin</b>. Press the title <b>Visitor badge printers for clinic check-in</b>. Press <b>Request more information…</b> Type <code>How many printers do you need?</code> Do not send it yet.</li>
+  <li>Turn off Wi-Fi. Then press the red button <b>Request more information</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> at once, "It was not done." and "You are offline, so nothing was sent." Your text is still there.</p>
+<figure><img width="420" src="tester-guide/35-offline.png" alt="The message box with the typed question and the message It was not done. You are offline, so nothing was sent"><figcaption>No connection. Nothing was sent, and your text is kept.</figcaption></figure>
+<ol start="3">
+  <li>Turn Wi-Fi on again, and wait until you are connected. Press <b>Request more information</b> again.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Request more information: done."</p>
+<ol start="4">
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Answer</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the page "Answer 1 question", with Bea's question. The button "Send my answers to Bea Lin" is grayed out: "Answer every question to send."</p>
+<ol start="5">
+  <li>In the box, type <code>Six, one for each clinic entrance.</code> Wait until the page says "Saved". Turn off Wi-Fi again. Press <b>Send my answers to Bea Lin</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "You are offline, so nothing was sent." Your answer is still in the box.</p>
+<ol start="6">
+  <li>Turn Wi-Fi on again, and wait until you are connected. Press <b>Send my answers to Bea Lin</b> again.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Your answers were sent".</p>
+<p class="warn"><b>If you see "We could not tell whether it was sent.",</b> the connection broke in the middle. Press <b>Reload</b> when you are connected. If your answer is still in the box, it was not sent: send it again. If it says "whether it was done" on Bea's page, do the same there.</p>
+
+<h2 class="newpage">Sitting 3. The intake coordinator · about 37 minutes</h2>
+<p>The work queue, the box "Find a request or page", IT domains by hand, ending a request and undoing it.</p>
+
+<h3 id="t15">Test 15. The work queue: look ahead, take one</h3>
+<p class="meta">Bea · 4 minutes · uses <span class="nb">ITR-2026-0002</span></p>
+<p>The coordinator sees what needs them first, and can take a request without opening it.</p>
+<ol start="1">
+  <li>Pick <b>Bea Lin</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Work queue" with two groups: "Needs you" and "Waiting on others". The line under each title says what happens next. Each small bar is one IT domain; a green one has signed off.</p>
+<figure><img width="520" src="tester-guide/10-queue.png" alt="The Work queue with the groups Needs you and Waiting on others"><figcaption>The work queue.</figcaption></figure>
+<ol start="2">
+  <li>Under "Waiting on others", press the small bars at the right end of the row <b>Lab results flow between two systems</b>, not the title.</li>
+</ol>
+<p class="see"><b>You should see:</b> on the right, a preview: the request, who has it, and what happens next. In a narrow window there is no preview.</p>
+<p class="warn"><b>If the request opens,</b> press <b>‹ Work queue</b> and try again.</p>
+<ol start="3">
+  <li>In the preview, press <b>Assign to me</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Assigned to you." with "Undo".</p>
+<ol start="4">
+  <li>Turn on <b>Only mine</b>, at the top.</li>
+</ol>
+<p class="see"><b>You should see:</b> only the requests that Bea has taken.</p>
+<ol start="5">
+  <li>Turn <b>Only mine</b> off again.</li>
+</ol>
+
+<h3 id="t16">Test 16. Find a request, a page or an action</h3>
+<p class="meta">Bea · 7 minutes · uses <span class="nb">ITR-2026-0005</span></p>
+<p>One box finds everything the person may open. Use the button, the keyboard or a finger.</p>
+<ol start="1">
+  <li>As <b>Bea Lin</b>, press <b>Find a request or page</b>, at the top.</li>
+</ol>
+<p class="see"><b>You should see:</b> a box with "You can do now", "Pages" and "Close".</p>
+<figure><img width="430" src="tester-guide/54-find.png" alt="The open box Find a request or page with You can do now and Pages"><figcaption>The box, before you type.</figcaption></figure>
+<ol start="2">
+  <li>Type <code>loan</code>.</li>
+</ol>
+<p class="see"><b>You should see:</b> first an action, "Assign to me: Equipment loan booking page for the simulation lab". Below it, under "Requests", the request itself and where it is.</p>
+<p class="warn"><b>The first line is an action.</b> Enter at once would assign the request to you.</p>
+<ol start="3">
+  <li>Press the down arrow key until the request is marked, not the action. Press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> the request opens.</p>
+<ol start="4">
+  <li>Press <b>Command K</b> on a Mac, or <b>Control K</b> on Windows. Type <code>ITR-2025-0003</code>. Press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> an old request opens, although it is not in the queue.</p>
+<ol start="5">
+  <li>Open the box again. Type <code>zebra</code>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Nothing matches “zebra”."</p>
+<ol start="6">
+  <li>Delete it, and type <code>ITR-2026-0123</code>. Press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> "We could not find <span class="nb">ITR-2026-0123</span>. Check the number, or ask the person who has it."</p>
+<ol start="7">
+  <li>Press Escape.</li>
+</ol>
+<p class="see"><b>You should see:</b> the box closes, and the page is as it was.</p>
+<ol start="8">
+  <li>Press <b>Find a request or page</b> again. Type <code>my</code>. Press <b>My requests</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the page "Home". A coordinator can send in requests too.</p>
+<ol start="9">
+  <li>Press <b>Find a request or page</b> again. Type <code>licences</code>. Press <b>Assign to me: Two more licences for the survey tool</b>. Then press Escape.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Assigned to you." The box stays open until you press Escape.</p>
+
+<h3 id="t17">Test 17. Add and remove an IT domain by hand</h3>
+<p class="meta">Bea · 5 minutes · uses <span class="nb">ITR-2026-0005</span></p>
+<p>A person decides in the end. Each change needs a reason, and nobody is told before it is sent.</p>
+<ol start="1">
+  <li>Pick <b>Bea Lin</b>. Press the title <b>Two more licences for the survey tool</b> (<span class="nb">ITR-2026-0005</span>).</li>
+</ol>
+<p class="warn"><b>If AI already added an IT domain here,</b> it is in the list with "Added by AI:". Leave it, and go on.</p>
+<ol start="2">
+  <li>On the right, press <b>Compliance</b>. Under "Why should Compliance review it?", type <code>The survey may ask about staff.</code> Press <b>Add Compliance</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Added Compliance." Its row says "Not sent yet" and "Added by Bea Lin".</p>
+<ol start="3">
+  <li>Press <b>Why not the others?</b></li>
+</ol>
+<p class="see"><b>You should see:</b> a short text for each IT domain that was not asked, with the answer that decided it.</p>
+<ol start="4">
+  <li>In the Compliance row, press <b>Remove…</b> Under "Why should Compliance not review it?", type <code>Not needed after all.</code> Press <b>Remove Compliance</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Removed Compliance." and "Removed by hand: Compliance, Bea Lin".</p>
+<ol start="5">
+  <li>Press <b>Take back…</b> Type <code>Test.</code> Press <b>Back to the rule for Compliance</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Took back the removal of Compliance." The list is as the rules made it.</p>
+
+<h3 id="t18">Test 18. End a request, and undo it</h3>
+<p class="meta">Bea and Jamie · 5 minutes · uses <span class="nb">ITR-2026-0005</span></p>
+<p>A request can be ended with a reason. The requester reads it. It can be undone until something else happens.</p>
+<ol start="1">
+  <li>As <b>Bea Lin</b>, stay on <span class="nb">ITR-2026-0005</span>. Press <b>Disqualify…</b> Under "Why is it being disqualified?", type <code>Already covered by the campus contract.</code> Press the red button <b>Disqualify</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Disqualify: done." The line under the title says "Not taken forward".</p>
+<ol start="2">
+  <li>Pick <b>Jamie Doe</b>. On Home, press <b>Two more licences for the survey tool</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the bold line "Not taken forward." with Bea's reason.</p>
+<ol start="3">
+  <li>Pick <b>Bea Lin</b>. The request is not in the queue any more. Press <b>Find a request or page</b>, type <code>ITR-2026-0005</code>, and press Enter.</li>
+  <li>Press <b>Undo “Disqualify”…</b> Under "Why are you undoing it?", type <code>Closed by mistake.</code> Press <b>Undo Disqualify</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Disqualify was undone." The request is "With the intake coordinator" again.</p>
+
+<h3 id="t19">Test 19. Details: similar requests, files and history</h3>
+<p class="meta">Bea · 5 minutes · uses <span class="nb">ITR-2026-0004</span>, <span class="nb">ITR-2026-0005</span></p>
+<p>Everything about a request that is not needed every day is behind one button.</p>
+<ol start="1">
+  <li>As <b>Bea Lin</b>, press <b>Find a request or page</b>, type <code>ITR-2026-0004</code>, and press Enter. It is the student portal request, already decided.</li>
+  <li>Press <b>Details</b>, at the top right.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Similar requests", with <span class="nb">ITR-2025-0005</span>, "Scheduling add-on for the student portal", and the words that both share. Below: "Files", "Other actions" and "History".</p>
+<figure><img width="350" src="tester-guide/56-details.png" alt="The Details panel with one similar past request, files, other actions and the history"><figcaption>Details. The words both requests share are shown.</figcaption></figure>
+<ol start="3">
+  <li>Beside the similar request, press <b>Not similar</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Hidden:" and its name, with "Undo".</p>
+<ol start="4">
+  <li>Press <b>Undo</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the request is back in the list.</p>
+<ol start="5">
+  <li>Look at <b>History</b>: each step with its date and person. Press <b>Close</b>.</li>
+  <li>Open <span class="nb">ITR-2026-0005</span> in the same way. Press <b>Details</b>, then <b>Files</b>. Press <b>Choose a file</b>, and choose the spreadsheet of test 10.</li>
+</ol>
+<p class="see"><b>You should see:</b> the file, with Bea's name and the time. "The submitter will see this file."</p>
+<ol start="7">
+  <li>Press <b>Remove…</b> Under "Why are you removing it?", type <code>Wrong request.</code> Press <b>Remove Mail room count.xlsx</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "This file was removed" and "Reason: Wrong request."</p>
+<ol start="8">
+  <li>Press <b>Close</b>.</li>
+</ol>
+
+<h3 id="t20">Test 20. A reviewer says "not for us"</h3>
+<p class="meta">Cal and Bea · 6 minutes · uses <span class="nb">ITR-2026-0001</span> · works once</p>
+<p>A reviewer can send a wrong routing back. The coordinator answers with a reason.</p>
+<ol start="1">
+  <li>Pick <b>Cal Reyes</b>. Press the title <b>Medication robot for inpatient rooms</b> (<span class="nb">ITR-2026-0001</span>).</li>
+  <li>Press <b>Not for Compliance? Flag as misrouted…</b> Under "Why does this not belong with your IT domain?", type <code>No billing or privacy question here.</code> Press the button <b>Send flag</b>, which also names the request.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Sent to the intake coordinator." and "Open: waiting for the intake coordinator".</p>
+<ol start="3">
+  <li>Pick <b>Bea Lin</b>. Press the title <b>Medication robot for inpatient rooms</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> at the top of the right side, "Compliance says it is not for them", with Cal's words.</p>
+<figure><img width="520" src="tester-guide/57-flag.png" alt="The box Compliance says it is not for them with the reviewer's words and the buttons Remove Compliance and Keep Compliance"><figcaption>The coordinator decides.</figcaption></figure>
+<ol start="4">
+  <li>Press <b>Keep Compliance…</b> Type <code>The robot handles names of patients.</code> Press <b>Keep Compliance</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Kept Compliance."</p>
+<ol start="5">
+  <li>Pick <b>Cal Reyes</b>. Open the same request.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Resolved: domain kept" and Bea's reason.</p>
+
+<h3 id="t21">Test 21. Take a request back from the IT domains</h3>
+<p class="meta">Bea and Sam · 5 minutes</p>
+<p>The coordinator can call a request back while the IT domains work on it. Needs the request of test 3.</p>
+<ol start="1">
+  <li>Pick <b>Bea Lin</b>. Press the title <b>Patient reminder texts for clinic visits</b>. Press <b>Details</b>. Under "Other actions", press <b>Back to the intake coordinator…</b></li>
+  <li>Under "Your reason", type <code>The vendor has changed.</code> Press the red button <b>Back to the intake coordinator</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Back to the intake coordinator: done."</p>
+<ol start="3">
+  <li>Pick <b>Sam Ortiz</b>. On Home, press <b>Patient reminder texts for clinic visits</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the bold line "With the intake coordinator, today."</p>
+<ol start="4">
+  <li>Press <b>History</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the step "Back to the intake coordinator" with Bea's reason, "The vendor has changed."</p>
+<ol start="5">
+  <li>Pick <b>Bea Lin</b>. Under "Needs you", press the title <b>Patient reminder texts for clinic visits</b>. Press <b>Send to domain review</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Send to domain review: done."</p>
+
+<h2 class="newpage">Sitting 4. Reviewers and governance · about 32 minutes</h2>
+<p>Reviewing, taking a sign-off back, a lost connection, the summary for the committee, a past date and a second decision.</p>
+
+<h3 id="t22">Test 22. A review with many questions</h3>
+<p class="meta">Art · 6 minutes · uses <span class="nb">ITR-2026-0002</span> · works once</p>
+<p>A reviewer cannot sign before every required question is answered. AI may draft some answers; the reviewer decides.</p>
+<ol start="1">
+  <li>Pick <b>Art Nakamura</b>. Press the title <b>Lab results flow between two systems</b> (<span class="nb">ITR-2026-0002</span>).</li>
+</ol>
+<p class="see"><b>You should see:</b> on the left, the request; on the right, "Why Architecture was asked" and "What Architecture needs". "Sign off for Architecture" is grayed out.</p>
+<ol start="2">
+  <li>Press <b>Draft answers with AI</b>. Wait up to a minute.</li>
+</ol>
+<p class="see"><b>You should see:</b> scroll down inside the right side: for some questions a gray box with a dotted edge, "AI draft, not checked": the requester's own words, then "AI's reading:". If the AI has nothing to offer, it says that it found nothing it could back with words from this request; then go on at step 4.</p>
+<figure><img width="440" src="tester-guide/66-ai-answer.png" alt="A question with a gray box below it that says AI draft, not checked, with the buttons Use, Edit and Dismiss"><figcaption>A drafted answer. Example: the AI's words differ each time.</figcaption></figure>
+<ol start="3">
+  <li>Under one drafted answer, press <b>Use</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the AI's answer is in the box of that question. You can change it.</p>
+<ol start="4">
+  <li>Answer every question marked "(required)" that is still empty: made-up text, any choice, or a number beside a $ sign. Some have a sample answer already; leave those. After the last one, click outside it, so that it saves.</li>
+</ol>
+<p class="see"><b>You should see:</b> "You can sign off now."</p>
+<ol start="5">
+  <li>In the box <b>Comment</b>, type <code>Uses the systems we have.</code> Then press <b>‹ Domain queue</b>, at the top, without signing.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Leave and lose your comment?" A comment is kept only when you sign.</p>
+<ol start="6">
+  <li>Press <b>Stay</b>. Press <b>Sign off for Architecture</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Signed off by Art Nakamura" with the date and your comment.</p>
+<ol start="7">
+  <li>Press <b>‹ Domain queue</b>. Press <b>Finished</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the request is in the list "Finished", not under "Needs you".</p>
+
+<h3 id="t23">Test 23. Take back a sign-off</h3>
+<p class="meta">Dana and Sam · 4 minutes · uses <span class="nb">ITR-2026-0001</span> · works once</p>
+<p>Until the decision, a reviewer can take a sign-off back with a reason. Needs test 5.</p>
+<ol start="1">
+  <li>Pick <b>Dana Cho</b>. Press <b>Finished</b>. Press the title <b>Medication robot for inpatient rooms</b> (<span class="nb">ITR-2026-0001</span>).</li>
+  <li>Press <b>Withdraw sign-off…</b> Under "Why are you withdrawing it?", type <code>New facts about the network.</code> Press the button <b>Withdraw sign-off on <span class="nb">ITR-2026-0001</span></b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Withdrawn by Dana Cho", with your reason. "Sign off for Security" is back.</p>
+<ol start="3">
+  <li>Pick <b>Sam Ortiz</b>. On Home, press <b>Medication robot for inpatient rooms</b>. In the picture, press the name <b>Security</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> a box with "Sign-off withdrawn", Dana's reason, and "Working on it".</p>
+<ol start="4">
+  <li>Press <b>Close</b>.</li>
+</ol>
+
+<h3 id="t24">Test 24. The connection is lost during a review</h3>
+<p class="meta">Lee · 5 minutes · uses <span class="nb">ITR-2026-0002</span> · works once</p>
+<p>A comment stays on the page, and nothing is signed without a connection.</p>
+<ol start="1">
+  <li>Pick <b>Lee Ortiz</b>. Turn off Wi-Fi. Then press the title <b>Lab results flow between two systems</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Loading the review…" The page cannot come without a connection.</p>
+<ol start="2">
+  <li>Turn Wi-Fi on again, and wait until you are connected.</li>
+</ol>
+<p class="see"><b>You should see:</b> the review opens by itself after a few seconds. If it does not, reload the page.</p>
+<ol start="3">
+  <li>Answer every question marked "(required)". Click outside each box. In the box <b>Comment</b>, type <code>One small team can do it.</code></li>
+  <li>Turn off Wi-Fi again. Press <b>Sign off for Project Management</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "It was not signed off." and "You are offline, so nothing was sent." Your comment is still in the box.</p>
+<ol start="5">
+  <li>Turn Wi-Fi on again, and wait until you are connected. Press <b>Sign off for Project Management</b> again.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Signed off by Lee Ortiz" with your comment.</p>
+
+<h3 id="t25">Test 25. AI drafts a summary for the committee</h3>
+<p class="meta">Bea · 5 minutes · uses <span class="nb">ITR-2026-0006</span></p>
+<p>AI drafts what the IT domains said. Nobody else sees it until the coordinator has confirmed it.</p>
+<ol start="1">
+  <li>Pick <b>Bea Lin</b>. Press the title <b>Equipment loan booking page for the simulation lab</b> (<span class="nb">ITR-2026-0006</span>).</li>
+  <li>Under "Summary for the committee", press <b>Draft insights with AI</b>. Wait up to a minute.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Draft, not confirmed", with "Points by domain". If the IT domains do not agree, "Where the domains differ" comes first. Each point shows the words it was taken from.</p>
+<figure><img width="560" src="tester-guide/58-insights.png" alt="The draft summary for the committee with the points by domain and the buttons Confirm, Edit and Reject"><figcaption>The draft. Example: the AI's words differ each time.</figcaption></figure>
+<ol start="3">
+  <li>Compare two points with what the IT domains wrote. Then press <b>Edit…</b> Change one word in the box "Your summary". Press <b>Confirm my edited summary</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Confirmed by Bea Lin", with your words. The governance body's summary is now part of the request.</p>
+
+<h3 id="t26">Test 26. A decision with a past date: Deferred</h3>
+<p class="meta">Bea and Jamie · 5 minutes · uses <span class="nb">ITR-2026-0006</span> · works once</p>
+<p>The date is the day the governance body decided. The page warns before it loses a choice.</p>
+<ol start="1">
+  <li>As <b>Bea Lin</b>, stay on the page "Governance" of <span class="nb">ITR-2026-0006</span>. Under "What was the decision?", choose <b>Deferred</b>.</li>
+  <li>Make the browser window narrow, about half the screen. Go to the top of the page, and press <b>Go to the decision</b>. If you do not see this button, make the window narrower.</li>
+</ol>
+<p class="see"><b>You should see:</b> the page jumps to "The decision".</p>
+<ol start="3">
+  <li>Make the window wide again. Press the date box, and choose an earlier day.</li>
+</ol>
+<p class="see"><b>You should see:</b> above the button, "Records “Deferred” by EAC," with the day that you chose.</p>
+<ol start="4">
+  <li>Press <b>Work queue</b>, at the top, without recording.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Leave and lose your decision?"</p>
+<ol start="5">
+  <li>Press <b>Stay</b>. Then press <b>Record decision</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The decision was recorded." with the past day, and "Recorded by Bea Lin" with today's date.</p>
+<ol start="6">
+  <li>Pick <b>Jamie Doe</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> on Home, under the request: "Deferred by EAC on" and the past day.</p>
+
+<h3 id="t27">Test 27. A decision is reopened and made again</h3>
+<p class="meta">Ada, Sam and Bea · 7 minutes · uses <span class="nb">ITR-2026-0004</span> · works once</p>
+<p>A recorded decision can be changed only by an administrator, with a reason that the requester reads.</p>
+<ol start="1">
+  <li>Pick <b>Ada Park</b>. Press <b>Find a request or page</b>, type <code>ITR-2026-0004</code>, and press Enter. Press <b>Details</b>. Then press <b>Sign-offs and governance</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the page "Governance" with the recorded decision, and the button "Reopen…". Only an administrator has it.</p>
+<ol start="2">
+  <li>Press <b>Reopen…</b> Under "Why is it being reopened?", type <code>Test of reopening.</code> Press <b>Reopen</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "<span class="nb">ITR-2026-0004</span> was reopened."</p>
+<ol start="3">
+  <li>Pick <b>Sam Ortiz</b>. On Home, press <b>Student portal feature with a scheduling integration</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the bold line "Reopened. It is with the intake coordinator again." and your reason. The old decision is gone.</p>
+<ol start="4">
+  <li>Pick <b>Bea Lin</b>. Press the title <b>Student portal feature with a scheduling integration</b>. Press <b>Send to domain review</b>. The earlier sign-offs stay.</li>
+</ol>
+<p class="warn"><b>If AI adds an IT domain now,</b> that reviewer must sign off first, as in test 2.</p>
+<ol start="5">
+  <li>Under "Which governance body decides?", choose <b>EAC</b>. Press <b>Send to governance</b>. Press <b>Record decision</b>. The governance page opens.</li>
+  <li>Under "What was the decision?", choose <b>Approved</b>. Press <b>Record decision</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The decision was recorded."</p>
+<ol start="7">
+  <li>Pick <b>Sam Ortiz</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> on Home, under the request: "Approved by EAC on" and today's date.</p>
+
+<h2 class="newpage">Sitting 5. Two people on one request · about 29 minutes</h2>
+<p>What happens when somebody else changes the same thing. You play both people, in two tabs.</p>
+
+<h3 id="t28">Test 28. Two tabs, two people</h3>
+<p class="meta">Bea and Ada · 3 minutes · two tabs</p>
+<p>Each tab keeps its own person. You need this for tests 29 to 32 and 37.</p>
+<ol start="1">
+  <li>In your first tab, pick <b>Bea Lin</b>. This is tab A.</li>
+  <li>Open a new tab: Command T on a Mac, Control T on Windows. Open the same address in it. This is tab B.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Pick who to be". You need not sign in again.</p>
+<ol start="3">
+  <li>In tab B, pick <b>Ada Park</b>. She may do everything that Bea may do.</li>
+  <li>Reload tab A.</li>
+</ol>
+<p class="see"><b>You should see:</b> tab A is still "Bea Lin".</p>
+<ul>
+  <li>To see both at once, pull one tab out into its own window. A private window or a second browser works too; there you sign in again.</li>
+</ul>
+<p class="warn"><b>Do not use "Duplicate tab".</b> Always open an empty new tab.</p>
+
+<h3 id="t29">Test 29. Two people decide on the same request</h3>
+<p class="meta">Bea, Ada and Dev · 10 minutes · uses <span class="nb">ITR-2026-0008</span> · works once · two tabs</p>
+<p>Nobody's decision is replaced without a warning. Follow the order exactly.</p>
+<ol start="1">
+  <li><b>Tab A:</b> as Bea, press the title <b>Shared inbox tool for the facilities help desk</b> (<span class="nb">ITR-2026-0008</span>). Under "What was the decision?", choose <b>Declined</b>. Do not record it yet.</li>
+  <li><b>Tab B:</b> as Ada, open the same request. Choose <b>Approved</b>. Do not record it yet.</li>
+  <li>Open a third tab, <b>tab C</b>, and pick <b>Dev Patel</b>. Press <b>Finished</b>. Press the title <b>Shared inbox tool for the facilities help desk</b>. Press <b>Withdraw sign-off…</b>, type <code>I must check one thing.</code>, and press the button <b>Withdraw sign-off on <span class="nb">ITR-2026-0008</span></b>.</li>
+  <li><b>Tab B:</b> press <b>Record decision</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "That did not work. Data has not signed off yet. Your choices are saved, but the decision was not recorded."</p>
+<ol start="5">
+  <li><b>Tab C:</b> as Dev, press <b>Sign off for Data</b> again.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Signed off by Dev Patel".</p>
+<ol start="6">
+  <li><b>Tab A:</b> press <b>Record decision</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "This request changed." "Nothing was recorded. Every choice you made is kept."</p>
+<ol start="7">
+  <li>Press <b>Reload</b> in that message.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Saved since you opened this page: Approved. Your choice is kept, and recording replaces what was saved." Declined is still chosen.</p>
+<figure><img width="330" src="tester-guide/60-saved-since.png" alt="The decision with Declined chosen and the note Saved since you opened this page: Approved"><figcaption>Bea sees what Ada chose, before she records.</figcaption></figure>
+<ol start="8">
+  <li>Press <b>Record decision</b> again.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The decision was recorded." On the right: "Declined" and "Recorded by Bea Lin".</p>
+<ol start="9">
+  <li><b>Tab B:</b> press <b>Reload</b> or reload the page.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Someone else recorded a decision while this page was open." Ada sees Bea's decision, and her own choice was not recorded.</p>
+<ol start="10">
+  <li>Close tab C.</li>
+</ol>
+
+<h3 id="t30">Test 30. Two people on the coordinator's page</h3>
+<p class="meta">Bea and Ada · 5 minutes · uses <span class="nb">ITR-2026-0005</span> · two tabs</p>
+<p>The second person is told, and what they typed is kept.</p>
+<ol start="1">
+  <li><b>Tab A:</b> as Bea, press <b>Work queue</b>, then the title <b>Two more licences for the survey tool</b> (<span class="nb">ITR-2026-0005</span>). Press <b>Request more information…</b> Type <code>Do you need them by a certain day?</code> Do not send it yet.</li>
+  <li><b>Tab B:</b> as Ada, open the same request. Press <b>Security</b>, type <code>The tool holds names.</code>, and press <b>Add Security</b>. If Security is in the list already, take another IT domain.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Added Security."</p>
+<ol start="3">
+  <li><b>Tab A:</b> press the red button <b>Request more information</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "This request changed. Reload to see what is new." and "It was not done." Your text is still there.</p>
+<figure><img width="520" src="tester-guide/61-changed.png" alt="The message This request changed, with the button Reload, and the typed question still in its box"><figcaption>Bea is told that somebody was faster.</figcaption></figure>
+<ol start="4">
+  <li>Press <b>Reload</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Security" is in the list, "Added by Ada Park". Your text is still in the box.</p>
+<ol start="5">
   <li>Press <b>Request more information</b> again.</li>
 </ol>
 <p class="see"><b>You should see:</b> "Request more information: done."</p>
-<p class="warn"><b>If you see "We could not tell whether it was done.",</b> press <b>Reload</b> in that message when you are connected. If your text is still there, it was not sent: press <b>Request more information</b> again.</p>
-<ol start="8">
-  <li>Press <b>Undo "Request more information"…</b> at the bottom right.</li>
-  <li>Under "Why are you undoing it?", type <b>Only a test</b>.</li>
-  <li>Press <b>Undo Request more information</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "Request more information was undone." The request is with the intake coordinator again. Under <b>Details</b>, the History keeps the earlier question and "Their reply".</p>
-<h3>The same, for the requester</h3>
-<ol start="11">
-  <li>Close Details if it is open. Press <b>‹ Work queue</b>, at the top. Then press the title <b>Visitor badge printers for clinic check-in</b>.</li>
-  <li>Press <b>Request more information…</b> Type <b>When do you need them?</b></li>
-  <li>Press the red button <b>Request more information</b>.</li>
-  <li>Press <b>Switch person</b>, and pick <b>Sam Ortiz</b>. Press <b>Answer</b>.</li>
-  <li>Press <b>Earlier questions (1)</b>. It shows the first question and Sam's reply.</li>
-  <li>In the box, type <b>By the end of March.</b> Wait until the page says "Saved".</li>
-  <li>Turn off Wi-Fi again.</li>
-  <li>Press <b>Send my answers to Bea Lin</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "You are offline, so nothing was sent." Your answer is still in the box.</p>
-<ol start="19">
-  <li>Turn Wi-Fi on again, and wait until you are connected.</li>
-  <li>Press <b>Send my answers to Bea Lin</b> again.</li>
-</ol>
-<p class="see"><b>You should see:</b> "Your answers were sent".</p>
-<p class="warn"><b>If you see "We could not tell whether it was sent.",</b> the connection broke while it was being sent. You can read the box but not change it, and Send waits: "First, press Reload." Press <b>Reload</b> when you are connected. If your answer is still in the box, it was not sent: send it again. "Check and send" works the same way.</p>
-<figure><img width="400" src="tester-guide/39-lost.png" alt="The reply page with the message We could not tell whether it was sent, the red button Reload, and Send greyed out with First, press Reload"><figcaption>It is not known whether the answer was sent. Reload shows what happened.</figcaption></figure>
 
-<h2 class="newpage">Part 8. Change the form as an administrator · Ada Park · 8&nbsp;minutes</h2>
-<p>An administrator changes the questions and rules in a <b>draft</b>. Nobody else sees a draft until it is published. You will change a rule, see what it would do, and undo it. You do not publish.</p>
-<p class="warn"><b>One tester at a time.</b> Everyone who acts as Ada Park shares the same draft. Use a computer, not a phone.</p>
-<ol>
-  <li>Press <b>Switch person</b>, and pick <b>Ada Park</b>. Press <b>Sponsors</b>, at the top.</li>
-  <li>Beside <b>Daniel Okafor</b>, press <b>Make inactive</b>.</li>
+<h3 id="t31">Test 31. One review, open twice</h3>
+<p class="meta">Lena · 7 minutes · uses <span class="nb">ITR-2026-0001</span> · works once · two tabs</p>
+<p>Two reviewers of the same IT domain can meet on one page. This site has one reviewer for each, so you play Lena Fox twice.</p>
+<ol start="1">
+  <li>Pick <b>Lena Fox</b> in tab A and in tab B. In both, press the title <b>Medication robot for inpatient rooms</b> (<span class="nb">ITR-2026-0001</span>).</li>
+  <li><b>Tab A:</b> in the box <b>How complex will legal and privacy review be?</b>, type <code>Simple.</code> Click outside the box.</li>
+  <li><b>Tab B:</b> in the same box, type <code>Two weeks of work.</code> Click outside the box.</li>
 </ol>
-<p class="see"><b>You should see:</b> at once, "Daniel Okafor is now inactive." with <b>Undo</b>. His badge says "Inactive".</p>
-<figure><img width="560" src="tester-guide/40-sponsors.png" alt="The list of approved sponsors with the message Daniel Okafor is now inactive and the link Undo"><figcaption>It happens at once, and you can undo it.</figcaption></figure>
+<p class="see"><b>You should see:</b> "Someone else changed" and the question, with "Their answer" and "Your answer".</p>
+<figure><img width="360" src="tester-guide/62-keep.png" alt="The box Someone else changed with Their answer, Your answer and the buttons Keep theirs and Keep mine"><figcaption>You choose which answer stays.</figcaption></figure>
+<ol start="4">
+  <li>Press <b>Keep mine</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Two weeks of work." is in the box.</p>
+<ol start="5">
+  <li>In tab B, in the box <b>Comment</b>, type <code>Please keep it to one unit.</code> Do not sign yet.</li>
+  <li><b>Tab A:</b> reload the page. Press <b>Sign off for Legal</b>. Then press <b>Withdraw sign-off…</b>, type <code>Signed too early.</code>, and press the button <b>Withdraw sign-off on <span class="nb">ITR-2026-0001</span></b>.</li>
+  <li><b>Tab B:</b> press <b>Sign off for Legal</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "It was not signed off. This review changed since you opened it. It was read again; look at it and try again." Your comment is still there.</p>
+<ol start="8">
+  <li>Press <b>Sign off for Legal</b> again.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Signed off by Lena Fox" with your comment.</p>
+
+<h3 id="t32">Test 32. Your own draft, open twice</h3>
+<p class="meta">Sam · 4 minutes · two tabs</p>
+<p>The same question answered in two tabs. Needs the draft of test 8.</p>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b> in tab A and in tab B. In both, press <b>Continue</b> beside "Label printer for the mail room".</li>
+  <li><b>Tab A:</b> in the box <b>How will you know the project is successful?</b>, type <code>No lost parcels.</code> Click outside the box.</li>
+  <li><b>Tab B:</b> in the same box, type <code>Fewer lost parcels.</code> Click outside the box.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Someone else changed" and the question, with "Their answer" and "Your answer".</p>
+<ol start="4">
+  <li>Press <b>Keep theirs</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "No lost parcels." is in the box.</p>
+<ol start="5">
+  <li>Close tab B.</li>
+</ol>
+
+<h2 class="newpage">Sitting 6. The administrator · about 44 minutes</h2>
+<p>The list of business owners, the form editor, publishing, and a new request type. Do this sitting after sitting 1 to 5: it changes the form for everybody.</p>
+
+<h3 id="t33">Test 33. Approved business owners</h3>
+<p class="meta">Ada and Sam · 9 minutes</p>
+<p>The administrator keeps the list that requesters choose from. The site calls them sponsors.</p>
+<ol start="1">
+  <li>Pick <b>Ada Park</b>. Press <b>Sponsors</b>, at the top. Press <b>Add a sponsor</b>, then <b>Save sponsor</b> with empty boxes.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Enter the sponsor's name." and a message at each other box that is needed.</p>
+<ol start="2">
+  <li>Type the name <code>Łukasz Wójcik</code>, the work email <code>m.gomez@example.org</code>, the department <code>Patient Services</code> and the title <code>Director</code>. Press <b>Save sponsor</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "m.gomez@example.org is already used by Maria Gomez. Each sponsor needs a different email."</p>
 <ol start="3">
-  <li>Press <b>Undo</b>. His badge says "Active" again.</li>
-  <li>Press <b>Request types</b>, at the top. Beside <b>IT request</b>, press <b>Edit</b>.</li>
-  <li>If you see "No draft is open", press <b>Start a draft</b>.</li>
+  <li>Change the email to <code>l.wojcik@example.org</code>. Press <b>Save sponsor</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> three columns: the list on the left, what you edit in the middle, and "Preview", "Checks" and "Changes" on the right. Each column scrolls on its own. At the top: "0 changes".</p>
-<p class="warn"><b>If the button says "Edit the draft",</b> somebody has changes in it. Ask the other testers before you go on.</p>
+<p class="see"><b>You should see:</b> "Łukasz Wójcik added."</p>
+<ol start="4">
+  <li>In the box <b>Find a sponsor</b>, type <code>wojcik</code>. Press <b>Edit</b> beside the name. Change the title to <code>Director of Patient Services</code>. Press <b>Save sponsor</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Łukasz Wójcik saved."</p>
+<ol start="5">
+  <li>Delete <code>wojcik</code>. Beside <b>Daniel Okafor</b>, press <b>Make inactive</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Daniel Okafor is now inactive." with "Undo".</p>
+<figure><img width="520" src="tester-guide/40-sponsors.png" alt="The list of approved sponsors with the message Daniel Okafor is now inactive and the link Undo"><figcaption>It happens at once, and you can undo it.</figcaption></figure>
 <ol start="6">
-  <li>On the left, press <b>Routing rules (9)</b>. Below it, press <b>Architecture</b>.</li>
+  <li>Press <b>Undo</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> the rule as a sentence: "Does this request require a new solution or a new technical design?" is one of "Yes", "Unsure". On the right, under "Try this rule": none of the past requests would change.</p>
+<p class="see"><b>You should see:</b> "Undone." and "Active" beside the name again.</p>
 <ol start="7">
-  <li>In the middle, tick <b>No</b>.</li>
+  <li>Under "Who submitters contact to add a sponsor", change <b>Name or team</b> to <code>Intake team (test)</code>. Press <b>Save contact</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> on the right, how many past requests would change, for example "8 of 14 past requests would change", and their names. "Requests already sent keep their routing." On the left, Architecture is marked "Changed". <b>Publish…</b> is greyed out, because this rule causes errors.</p>
-<figure><img width="640" src="tester-guide/41-rule.png" alt="The form editor in three columns: the list, the rule for Architecture with Yes, No and Unsure ticked, and the past requests that would change"><figcaption>The rule in the middle, and what it would change on the right. Your numbers may differ.</figcaption></figure>
+<p class="see"><b>You should see:</b> "Contact saved."</p>
 <ol start="8">
-  <li>On the right, press <b>Changes</b>. Then press <b>Undo this change</b>.</li>
+  <li>Pick <b>Sam Ortiz</b>. Press <b>Continue</b> beside "Label printer for the mail room". In the list of parts, press <b>Your request</b>. Beside the business owner, press <b>Change</b>. Type <code>wojcik</code>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "No changes yet compared with version 1." The rule is as it was.</p>
+<p class="see"><b>You should see:</b> "1 sponsor matches." with the name, title, department and email of Łukasz Wójcik.</p>
 <ol start="9">
-  <li>In the box <b>Search the definition</b>, type <b>outcome</b>. Press <b>What outcome do you expect?</b></li>
-  <li>In the box <b>Short name</b>, delete the text and type <b>The outcome that you expect</b>. Click outside the box.</li>
+  <li>Press <b>Łukasz Wójcik</b>.</li>
 </ol>
-<p class="see"><b>You should see:</b> "Up to 24 characters. This is 27." On the left, the question is marked "Not saved". The page keeps your words, but it cannot save them yet.</p>
-<figure><img width="400" src="tester-guide/42-not-saved.png" alt="The question What outcome do you expect with a short name that is too long, marked Not saved in the list"><figcaption>Too long to save. The list says so.</figcaption></figure>
-<ol start="11">
-  <li>On the right, press <b>Checks</b>. In the first warning, press <b>Go to it</b>. "Security questions" opens in the middle.</li>
-  <li>Press <b>Discard draft…</b>, at the top. The box says "You will lose edits not saved in 1 item." Press <b>Discard the draft</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "The draft of IT request was discarded." The form is as you found it. You can stop here.</p>
-<h3 class="newpage">Optional last step: publish a small change</h3>
-<p class="warn"><b>Publishing changes the form for every tester.</b> Agree with the others first. A published version cannot be deleted. Do all the steps below: the last ones put the form back.</p>
-<ol start="13">
-  <li>Search for <b>outcome</b> again, and press <b>What outcome do you expect?</b></li>
-  <li>In the box <b>Note under the question</b>, type <b>One line is enough.</b> Click outside the box.</li>
-  <li>Press <b>Publish…</b>, at the top right.</li>
-</ol>
-<p class="see"><b>You should see:</b> in the middle, "Publish IT request version 2" (your number may be higher), "It publishes 1 change." and "9 warnings need your tick before this is published." Nothing is published yet. <b>Cancel</b> goes back.</p>
-<figure><img width="400" src="tester-guide/43-publish.png" alt="The publish step with one change, nine warnings, the tick box, a box for notes, the red button Publish IT request version 2 and Cancel"><figcaption>The last look before publishing.</figcaption></figure>
-<ol start="16">
-  <li>Tick <b>I have read the warnings and want to publish anyway</b>.</li>
-  <li>Press the red button <b>Publish IT request version 2</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "Published IT request version 2." New requests now show "One line is enough." under that question. Requests already started keep the old form.</p>
-<ol start="18">
-  <li>Press <b>Version history</b>, at the top. It says "Version 2, the one new requests use". Version 1 says "Set up with the app". Press <b>Close</b>.</li>
-  <li>Put the form back: delete the text in <b>Note under the question</b>. Click outside the box.</li>
-  <li>Press <b>Publish…</b>, tick the box again, and press <b>Publish IT request version 3</b>.</li>
-</ol>
-<p class="see"><b>You should see:</b> "Published IT request version 3." The note is gone from new requests.</p>
+<p class="see"><b>You should see:</b> the new business owner in the request, and "Change" beside it.</p>
 
-<h2>Sending feedback</h2>
+<h3 id="t34">Test 34. The form editor: try, undo, discard</h3>
+<p class="meta">Ada · 8 minutes</p>
+<p>Nobody else sees a draft of the form until it is published. Use a computer, not a phone.</p>
+<ol start="1">
+  <li>Pick <b>Ada Park</b>. Press <b>Request types</b>, at the top. Beside <b>IT request</b>, press <b>Edit</b>. If you see "No draft is open", press <b>Start a draft</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the list on the left, what you edit in the middle, and "Preview", "Checks" and "Changes" on the right. At the top: "0 changes".</p>
+<ol start="2">
+  <li>On the left, scroll down and press <b>Routing rules (9)</b>. Below it, press <b>Architecture</b>. In the middle, tick <b>No</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> on the right, how many "past requests would change", and which ones. "Requests already sent keep their routing." Architecture is marked "Changed", and "Publish…" is grayed out.</p>
+<figure><img width="600" src="tester-guide/41-rule.png" alt="The form editor in three columns: the list, the rule for Architecture with Yes, No and Unsure ticked, and the past requests that would change"><figcaption>The rule in the middle, and what it would change on the right. Your numbers may differ.</figcaption></figure>
+<ol start="3">
+  <li>On the right, press <b>Changes</b>. Press <b>Undo this change</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "No changes yet compared with version 1."</p>
+<ol start="4">
+  <li>In the box <b>Search the definition</b>, type <code>outcome</code>. Press <b>What outcome do you expect?</b> In the box <b>Short name</b>, type <code>The outcome that you expect</code> in place of the old text. Click outside the box.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Up to 24 characters. This is 27." On the left, the question is marked "Not saved".</p>
+<ol start="5">
+  <li>On the right, press <b>Checks</b>. In the first warning, press <b>Go to it</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the part that the warning is about opens in the middle.</p>
+<ol start="6">
+  <li>Press <b>Discard draft…</b>, at the top. Press the red button <b>Discard the draft</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The draft of IT request was discarded." The form is as you found it.</p>
+
+<h3 id="t35">Test 35. Add a question and publish it</h3>
+<p class="meta">Ada and Sam · 12 minutes · works once</p>
+<p>A new question with its own answers appears only when it matters. Requests already started keep the old form.</p>
+<p class="warn"><b>Publishing changes the form for every tester,</b> and a published version cannot be deleted.</p>
+<ol start="1">
+  <li>As <b>Ada Park</b>, stay in the editor. If you see "No draft is open", press <b>Start a draft</b>. Then press <b>Add a question</b>, on the left.</li>
+  <li>In the box <b>Question</b>, type <code>How much of the work would the AI do?</code> As <b>Answer type</b>, choose <b>Choose one</b>. As <b>Section</b>, choose <b>What the work involves: new products, AI and effort</b>. Press <b>Add this question</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Added “How much of the work would the AI do?”" The new question is open in the middle.</p>
+<ol start="3">
+  <li>As <b>Answer 1</b>, type <code>A small part</code>. As <b>Answer 2</b>, type <code>Most of it</code>. Click outside the box.</li>
+  <li>Scroll down to "Show or hide", and press <b>Add a condition</b>. In the list "Choose a question", choose <b>Will the solution use artificial intelligence or machine learning?</b> In the list "Choose how", choose <b>is one of</b>. Tick <b>Yes</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Shown only when “Will the solution use artificial intelligence or machine learning?” is one of “Yes”."</p>
+<ol start="5">
+  <li>On the right, press <b>Checks</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> scroll down on the right: a warning that says "How much of the work would the AI do?" is in no view, so nobody can answer it. A view is a page of the form.</p>
+<ol start="6">
+  <li>On the left, scroll down and press <b>Pages (12)</b>. Below it, press <b>Your request</b>. In the middle, scroll down to the end. In the list <b>Add a question to this page</b>, choose <b>How much of the work would the AI do?</b> Press <b>Add to this page</b>.</li>
+  <li>In the box <b>Page group of “How much of the work…”</b>, type <code>newAndEffort</code>. Click outside the box. This puts it in part 5 of the form.</li>
+  <li>Press <b>Publish…</b>, at the top right. Tick <b>I have read the warnings and want to publish anyway</b>. Press the red button <b>Publish IT request version 2</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Published IT request version 2. Requests already started keep their version; new requests use version 2."</p>
+<ol start="9">
+  <li>Press <b>Version history</b>, at the top.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Version 2, the one new requests use". Version 1 says "Set up with the app".</p>
+<ol start="10">
+  <li>Press <b>Close</b>. Pick <b>Sam Ortiz</b>. Press <b>Start an IT request</b>. In the list of parts on the left, press <b>New work, AI and effort</b>. Under the question about artificial intelligence, choose <b>Yes</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> scroll down: the last question on the page is "How much of the work would the AI do?", marked "New question". Another question above it has that mark too.</p>
+<ol start="11">
+  <li>Choose <b>No</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> the question is gone again.</p>
+<p>An "Untitled request" stays on Sam's Home. Leave it there.</p>
+
+<h3 id="t36">Test 36. Move a request to the new version</h3>
+<p class="meta">Ada · 4 minutes · uses <span class="nb">ITR-2026-0002</span> · works once</p>
+<p>A request keeps the form it started with. An administrator can move it, with a reason. Needs test 35.</p>
+<ol start="1">
+  <li>Pick <b>Ada Park</b>. Press <b>Work queue</b>. Press the title <b>Lab results flow between two systems</b>. Press <b>Details</b>. Under "Other actions", press <b>Move to another version…</b></li>
+</ol>
+<p class="see"><b>You should see:</b> "This request is on version 1. Moving it is an exception: other requests stay where they are."</p>
+<ol start="2">
+  <li>As <b>Move to</b>, choose <b>Version 2 (latest)</b>. As <b>Reason</b>, type <code>Try the new question.</code> Press <b>Move request</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Moved from version 1 to version 2." and "Every answer carried over."</p>
+<ol start="3">
+  <li>Press <b>Close</b>.</li>
+</ol>
+
+<h3 id="t37">Test 37. Two administrators at the same time</h3>
+<p class="meta">Ada · 7 minutes · two tabs</p>
+<p>The second one is told, and can put their change on top. This site has one administrator, so you play Ada Park twice.</p>
+<ol start="1">
+  <li>Pick <b>Ada Park</b> in tab A and in a new tab B. In both, press <b>Request types</b>, then <b>Edit</b> beside <b>IT request</b>.</li>
+  <li>If tab A says "No draft is open", press <b>Start a draft</b> there, and reload tab B.</li>
+  <li>In both tabs, search for <code>outcome</code>, and press <b>What outcome do you expect?</b></li>
+  <li><b>Tab A:</b> in the box <b>Note under the question</b>, type <code>One line is enough.</code> Click outside the box.</li>
+  <li><b>Tab B:</b> in the same box, type <code>Two lines are enough.</code> Click outside the box.</li>
+</ol>
+<p class="see"><b>You should see:</b> "You changed the question “What outcome do you expect?” in another window. Your change here was not saved:" and your words.</p>
+<figure><img width="600" src="tester-guide/64-reapply.png" alt="The message that the question was changed in another window with the buttons See the other version, Reapply mine and Keep the other version"><figcaption>Three ways to go on.</figcaption></figure>
+<ol start="6">
+  <li>Press <b>See the other version</b>. Look at it.</li>
+  <li>Press <b>Reapply mine</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Two lines are enough." is in the box and saved.</p>
+<ol start="8">
+  <li><b>Tab B:</b> press <b>Discard draft…</b>, then the red button <b>Discard 1 change</b>. Close tab B.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The draft of IT request was discarded."</p>
+
+<h3 id="t38">Test 38. A new request type</h3>
+<p class="meta">Ada and Sam · 4 minutes · works once</p>
+<p>Optional. A new type can be started here but not finished: its steps cannot be set on this site yet. It cannot be removed either, until the sample data is loaded again.</p>
+<ol start="1">
+  <li>As <b>Ada Park</b>, press <b>Request types</b>, then <b>New request type</b>.</li>
+  <li>Type the name <code>Equipment request</code>, the description <code>Ask for equipment.</code> and the reference code <code>ITR</code>. The identifier fills itself. Press <b>Create request type</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "The code ITR is already used by another request type."</p>
+<ol start="3">
+  <li>Change the code to <code>EQR</code>. Press <b>Create request type</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "“Equipment request” was created. It cannot be started until a version is published."</p>
+<ol start="4">
+  <li>Pick <b>Sam Ortiz</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> Home offers only "Start an IT request". The new type is not there.</p>
+<ol start="5">
+  <li>Press <b>Start an IT request</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> from now on, one more page comes first, with the button "Start the questions".</p>
+<ol start="6">
+  <li>Press <b>Home</b>.</li>
+</ol>
+
+<h2 class="newpage">Sitting 7. PDF files, closed pages, and any device · about 43 minutes</h2>
+<p>What the exports look like, who may open what, and the site with a keyboard, a phone and other browsers.</p>
+
+<h3 id="t39">Test 39. The PDF of a request</h3>
+<p class="meta">Sam and Bea · 6 minutes</p>
+<p>Everybody who may open a request can take it away as a PDF. Needs the request of test 2.</p>
+<ol start="1">
+  <li>Pick <b>Sam Ortiz</b>. On Home, press <b>Shared folder for clinic supply counts</b>. At the end of the page, press <b>Export to PDF</b>. Open the file from your downloads folder.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Downloaded" and the name of the file: your reference number and "-request.pdf".</p>
+<p><b>Look for these in the PDF:</b></p>
+<ul>
+  <li>"Decided" under "Where it is", and the decision "Needs further investigation" by DEC;</li>
+  <li>dates in the form December 28, 2026;</li>
+  <li>the name Łukasz Wójcik, with every letter as it should be;</li>
+  <li>every page has its number, and no heading stands alone at the foot of a page.</li>
+</ul>
+<ol start="2">
+  <li>Pick <b>Bea Lin</b>. Press <b>Find a request or page</b>, type <code>ITR-2026-0007</code>, and press Enter. Press <b>Details</b>. Under "Other actions", press <b>Export to PDF</b>. Open the file.</li>
+</ol>
+<p class="see"><b>You should see:</b> the coordinator's PDF of <span class="nb">ITR-2026-0007</span>, with what each IT domain answered.</p>
+<ol start="3">
+  <li>Press <b>Close</b>, at the end of Details.</li>
+</ol>
+
+<h3 id="t40">Test 40. Pages a person may not open</h3>
+<p class="meta">Everyone · 6 minutes</p>
+<p>Typing an address does not open a page that a person may not see.</p>
+<p>In the address bar, delete everything after <code>.app</code>, type the ending, and press Enter. Do it as the person in the first column.</p>
+<table>
+  <tr><th style="width:18%">Person</th><th style="width:22%">Ending</th><th>You should see</th></tr>
+  <tr><td>Sam Ortiz</td><td><code>/domains</code></td><td>You cannot open this page</td></tr>
+  <tr><td>Sam Ortiz</td><td><code>/admin</code></td><td>You cannot open this page</td></tr>
+  <tr><td>Bea Lin</td><td><code>/domains</code></td><td>You cannot open this page</td></tr>
+  <tr><td>Bea Lin</td><td><code>/admin/sponsors</code></td><td>You cannot open this page</td></tr>
+  <tr><td>Dana Cho</td><td><code>/admin</code></td><td>You cannot open this page</td></tr>
+  <tr><td>Ada Park</td><td><code>/domains</code></td><td>You cannot open this page</td></tr>
+  <tr><td>Anyone</td><td><code>/nowhere</code></td><td>We could not find that page</td></tr>
+</table>
+<p class="see"><b>You should see:</b> each time, one button "Go to your start page". Press it: the person's own first page opens.</p>
+<ol start="1">
+  <li>Now a page of one request. Pick <b>Bea Lin</b>, press the title <b>Medication robot for inpatient rooms</b>, and copy the address. Pick <b>Sam Ortiz</b>, paste the address into the address bar, and press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> "This page is not available to you."</p>
+<ol start="2">
+  <li>Do the same as <b>Dana Cho</b>.</li>
+</ol>
+<p class="see"><b>You should see:</b> "This page is not available to you."</p>
+<ol start="3">
+  <li>As Dana Cho, press <b>Go to your start page</b>, open the same request, and copy the address. Pick <b>Cal Reyes</b> and paste it.</li>
+</ol>
+<p class="see"><b>You should see:</b> "This page is not available to you."</p>
+
+<h3 id="t41">Test 41. Keyboard only</h3>
+<p class="meta">Dana · 6 minutes · uses <span class="nb">ITR-2026-0001</span> · works once</p>
+<p>Everything can be done without a mouse. Needs test 23.</p>
+<p class="warn"><b>In Safari,</b> first turn on "Press Tab to highlight each item on a webpage" in Settings, Advanced.</p>
+<ol start="1">
+  <li>Pick <b>Dana Cho</b>. From now on, do not touch the mouse. Press Tab until a frame is around the first request in the list. Then press the down arrow and the up arrow.</li>
+</ol>
+<p class="see"><b>You should see:</b> the frame moves from request to request. You always see where you are.</p>
+<ol start="2">
+  <li>Go to <b>Medication robot for inpatient rooms</b> with the arrows, and press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> the request opens, with "Why Security was asked".</p>
+<ol start="3">
+  <li>Press Tab, up to about 20 times, until the box <b>Comment</b> has a red line at its bottom. Type <code>Signed with the keyboard.</code> Press Tab until it is on <b>Sign off for Security</b>, and press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> "Signed off by Dana Cho" with your comment.</p>
+<ol start="4">
+  <li>Press Command K on a Mac, or Control K on Windows. Type <code>queue</code>. Press Enter.</li>
+</ol>
+<p class="see"><b>You should see:</b> the "Security review queue".</p>
+
+<h3 id="t42">Test 42. Phone, tablet, zoom, browsers, reader</h3>
+<p class="meta">You · 25 minutes</p>
+<p>We tried these sizes and settings only in Chrome on a computer. Nobody has tested a real phone, a real tablet, Safari, Firefox, Edge or a screen reader yet. So every line here is worth a note.</p>
+<p>Do this test last, and only the lines for which you have the device.</p>
+<table>
+  <tr><th style="width:13%">With</th><th style="width:51%">Do this</th><th>This should happen</th></tr>
+  <tr><td>Phone</td><td>Sign in. As Sam, open Label printer for the mail room with <b>Continue</b>. Press the button that begins with "Part".</td><td>One column, no sideways scrolling. The parts of the form open as a list.</td></tr>
+  <tr><td>Phone, touch</td><td>As Bea, press the button with the magnifying glass, at the top right. Type <code>robot</code>, and press the request, not the action above it. Then press the same button again, and <b>Close</b>.</td><td>The box fills the screen. The request opens, with the IT domains and your next step below it. <b>Close</b> brings you back.</td></tr>
+  <tr><td>Tablet</td><td>As Bea, look at the work queue and a request, upright and sideways.</td><td>Nothing is cut off. Upright, there may be no preview.</td></tr>
+  <tr><td>200% zoom</td><td>On a computer, press Command + or Control + until the browser says 200%. Open the work queue, a request, and Sponsors as Ada.</td><td>All text can be read without scrolling sideways. The parts stand one below the other.</td></tr>
+  <tr><td>Reduced motion</td><td>Search the settings of your computer. Mac: turn on "Reduce motion". Windows: turn off "Animation effects". Then open a request from the work queue.</td><td>The page changes at once. No title or row slides.</td></tr>
+  <tr><td>Safari, Firefox, Edge</td><td>In each one: sign in, and do tests 6 and 16. For test 6, use Visitor badge printers for clinic check-in, and answer as Sam Ortiz.</td><td>The same as in Chrome.</td></tr>
+  <tr><td>Screen reader</td><td>Mac: Command F5 turns VoiceOver on and off. Windows: Control, Windows key and Enter turn Narrator on and off. As Sam, press <b>Start an IT request</b>, and <b>Start the questions</b> if that page comes. Press <b>Continue</b> without an answer, and listen.</td><td>It says the name of the page and of each box, "required", and how many questions still need an answer.</td></tr>
+</table>
+
+<h2 class="newpage">Sending feedback</h2>
 <p>For anything that looks wrong or unclear, please note:</p>
 <ul>
-  <li>the person you were acting as, and the reference number (for example <span class="nb">ITR-2026-0011</span>);</li>
+  <li>the number of the test and of the step;</li>
+  <li>the person you were acting as, and the reference number;</li>
   <li>what you did, what you expected, and what you saw;</li>
   <li>a screen picture if you can.</li>
 </ul>
+<div class="known"><h3 class="plain">Already known, no need to report</h3>
+<p>These are faults in the site. We know them.</p>
+<ul>
+  <li><b>Tests 2, 4:</b> the page "Your request was sent" does not change by itself when AI adds an IT domain.</li>
+  <li><b>Tests 10, 19:</b> after a file is removed, "Files (1)" and old messages stay. The coordinator reads "on today".</li>
+  <li><b>Test 12:</b> "You were signed out after one hour" also shows when you signed out yourself in another tab.</li>
+  <li><b>Tests 14, 15:</b> a request sent from an old draft shows the day it was started, not the day it was sent.</li>
+  <li><b>Test 15:</b> "Only mine" can show an old list after "Assign to me", until you reload.</li>
+  <li><b>Test 16:</b> the first result assigns a request instead of opening it. "We could not find…" stays while you type something else.</li>
+  <li><b>Tests 19, 25:</b> "Business analyst" or "analyst" is written where the intake coordinator is meant.</li>
+  <li><b>Test 21:</b> the requester finds the reason only under History, and the picture still says that the IT domains were asked.</li>
+  <li><b>Tests 24, 30, 31:</b> in a low window, red messages are partly cut off. Scroll inside that part of the page.</li>
+  <li><b>Test 33:</b> typing "Lukasz" does not find Łukasz Wójcik.</li>
+  <li><b>Test 35:</b> odd words: "Initial version from the seed.", and "in no view" where the list says "Pages".</li>
+  <li><b>Test 38:</b> a new request type cannot be published or removed. Afterwards a page is called "Start an IT request request".</li>
+  <li><b>Test 39:</b> the requester's PDF of a decided request says "What the intake team recorded: Nothing yet", "Who has it now: The intake team" and "No confirmed score yet".</li>
+</ul></div>
+<h2 class="newpage">Not on this test site</h2>
+<p>These exist in the plan or in the program, but you cannot reach them here. Nothing is wrong when you do not find them.</p>
+<table>
+  <tr><th style="width:44%">What</th><th>Why</th></tr>
+  <tr><td>Withdrawing a request as the requester</td><td>There is no button for it. The coordinator can end a request (test 18).</td></tr>
+  <tr><td>A "Stop" button while AI is writing</td><td>There is none. You can go on working while you wait.</td></tr>
+  <tr><td>Taking a review over from another reviewer, a reviewer with two IT domains, two coordinators or two administrators, a person with an empty Home</td><td>The site offers no such person. Tests 31 and 37 let you play one person twice.</td></tr>
+  <tr><td>Draft scores by AI, and reading a spreadsheet or another file</td><td>The IT request has no scores. Files are only kept, checked and downloaded (test 10).</td></tr>
+  <tr><td>Documents such as a Lean Business Case with their own PDF, questionnaires to outside people, "waive" and "kept elsewhere"</td><td>The IT request uses only the question lists of the IT domains.</td></tr>
+  <tr><td>Several questions in one reply, and follow-up questions suggested by AI</td><td>The coordinator can ask one question at a time.</td></tr>
+  <tr><td>Notes on a request</td><td>There are only comments with a sign-off, and reasons for a step.</td></tr>
+  <tr><td>AI that fills in the form or checks the answers before sending</td><td>Switched off. The check in test 4 is a word match.</td></tr>
+  <tr><td>Finishing a new request type</td><td>Its steps cannot be set on the site yet (test 38).</td></tr>
+  <tr><td>Email, the University sign-in, a real virus check</td><td>Not connected here.</td></tr>
+</table>
 
 <h2>What this test site is, and is not</h2>
 <ul>
-  <li><b>It is a test copy.</b> The sign-in is one shared account. The person picker stands in for the real University sign-in, which is not connected here.</li>
-  <li><b>The data can be reloaded at any time.</b> Requests you create may disappear when it is.</li>
-  <li><b>The AI is a test service</b> (gpt-4o through a commercial provider), used with made-up text only. It is not the University's protected AI service.</li>
-  <li><b>No email is sent.</b> Anything a person needs to do appears on their Home or queue.</li>
-  <li><b>Not on this test site:</b> a reply with several questions, or with an old answer to check again. Here the coordinator can ask one question at a time.</li>
-  <li><b>Not in these steps:</b> what the requester sees when the coordinator asks something else while the reply is being written; dates read from an Excel file; the signs in a PDF export; and adding a question, a sponsor or a request type.</li>
-  <li><b>Not checked yet:</b> what the real AI does with the request in Script D; the whole guide on the live site; use on a phone; use with the keyboard only; and use with a screen reader.</li>
+  <li><b>It is a test copy.</b> Everybody shares one account. The list of people stands in for the real University sign-in.</li>
+  <li><b>The data can be loaded again at any time.</b> Requests that you wrote are then gone.</li>
+  <li><b>The AI is a test service</b> (gpt-4o through a commercial provider), for made-up text only. It has a limit for each day. When it is busy, the page says so, and everything else still works.</li>
+  <li><b>How this guide was checked.</b> Tests 1 to 41 were done step by step in Chrome on a computer, on a copy of the site with the same sample data. A program pressed the buttons, and the lost connection was simulated. The AI sentences there were written for the guide. A second tester then followed the printed words. Nothing was tried on the live site, and test 42 not on real devices.</li>
 </ul>
 
 </body>

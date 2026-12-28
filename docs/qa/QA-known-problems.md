@@ -42,3 +42,22 @@ Safari and other browsers, a real phone, a screen reader, the real AI, spreadshe
 - Spreadsheets: a Japanese reading aid can be read in place of the text; cells over 1,000 characters and columns past 30 are cut without a note; a shared formula with an error reads "NaN"; a date in ISO form gives only the year; absolute sheet links lose the sheet names, so such a HECVAT is read as a general sheet; tags with a prefix are not read.
 - A confirmed score does not say that a file was read only in part.
 - `ScoreDocumentView.note` in `shared/src/api/ai.ts`: the comment still says only "where reading stopped".
+
+## Found while the tester guide was written and followed (2026-12-28, app at `01c75cc`)
+
+None of these is fixed yet. The guide lists those a tester will meet under "Already known, no need to report".
+
+1. **First to fix:** the requester's PDF of a decided request shows the decision, but also "What the intake team recorded: Nothing yet", "Who has it now: The intake team" and "No confirmed score yet".
+2. Command bar: for a request not yet yours, the first result is "Assign to me: …", so typing a title and pressing Enter assigns it instead of opening it.
+3. Command bar: "We could not find ITR-…" stays while something else is typed, and hides "Nothing matches".
+4. The "Your request was sent" page does not change by itself when AI adds an IT domain some seconds later.
+5. A new request type can be created, but not published or removed. Once a second type exists, a page is titled "Start an IT request request".
+6. Work queue: an "Only mine" list opened earlier stays old after "Assign to me", until a reload.
+7. Files: after a removal the heading still says "Files (1)", old messages stay, and it says "Removed … on today".
+8. "Business analyst" or "analyst" is written where the intake coordinator is meant.
+9. After "Back to the intake coordinator" the requester finds the reason only under History, and the picture still says the IT domains were asked.
+10. A request sent from an old draft shows the coordinator the day it was started.
+11. Sponsor search: "Lukasz" does not find "Łukasz".
+12. "You were signed out after one hour" also shows after signing out in another tab.
+13. In a low window, red messages on the review, coordinator and sign-off areas are partly cut off.
+14. Wording: "Initial version from the seed.", and "in no view" where the list says "Pages".
