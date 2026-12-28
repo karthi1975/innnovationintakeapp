@@ -205,7 +205,7 @@ function GovernanceFor({ id }: { id: string }) {
   // The read itself is finished whether or not anything was in doubt: a Reload from the "blocked" notice must not leave "reading" behind (the next press would be ignored).
   if (fresh) {
     if (staffData) seen.own(staffData.version); // a read they asked for (Reload) is one they now see
-    setStart((s) => (s === null ? s : mergeSaved(s, sub.answers, dateSet))); // what a colleague saved meanwhile
+    setStart((s) => (s === null ? s : mergeSaved(s, sub.answers, dateSet, definition.data))); // what a colleague saved meanwhile
     if (unconfirmed !== null || doubt) {
       setDoubt(false);
       setUnconfirmed(null);

@@ -117,6 +117,23 @@ describe('Reload after a colleague saved', () => {
     expect(screen.getByRole('radio', { name: 'Declined' })).toBeChecked();
   });
 
+  it('after their own save the note is gone, also after another Reload, when the step is then refused', async () => {
+    const user = userEvent.setup();
+    await openAndChoose(user);
+    colleagueSaves({ 'gov.decision': 'approved' });
+    await refusedThenReload(user);
+    await screen.findByText(THEIRS('Approved'));
+    fake().refuseTransitionOnce = true;
+    await user.click(screen.getByRole('button', { name: RECORD }));
+    await screen.findByText(/Your choices are saved, but the decision was not recorded/);
+    expect(fake().answers['gov.decision']).toBe('declined');
+    expect(screen.queryByText(/Saved since you opened this page/)).toBeNull();
+    fake().version += 1; // a change that is not about the form
+    await refusedThenReload(user);
+    expect(screen.queryByText(/Saved since you opened this page/)).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Declined' })).toBeChecked();
+  });
+
   it('something else about the request changed: no decision field is claimed to have changed', async () => {
     const user = userEvent.setup();
     await openAndChoose(user);
