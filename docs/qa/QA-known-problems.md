@@ -45,7 +45,7 @@ Safari and other browsers, a real phone, a screen reader, the real AI, spreadshe
 
 ## Found while the tester guide was written and followed (2026-12-28, app at `01c75cc`)
 
-None of these is fixed yet. The guide lists those a tester will meet under "Already known, no need to report".
+**Fixed on the branch, not yet live** (`c55bc8f`, `cf23b1e`, `fe4da3a`; third review: pass). The test site still runs `01c75cc`, so a tester still meets them, and the guide lists them under "Already known, no need to report". Number 5 is fixed only in its wording: a new request type still cannot be published or removed.
 
 1. **First to fix:** the requester's PDF of a decided request shows the decision, but also "What the intake team recorded: Nothing yet", "Who has it now: The intake team" and "No confirmed score yet".
 2. Command bar: for a request not yet yours, the first result is "Assign to me: …", so typing a title and pressing Enter assigns it instead of opening it.
@@ -61,3 +61,12 @@ None of these is fixed yet. The guide lists those a tester will meet under "Alre
 12. "You were signed out after one hour" also shows after signing out in another tab.
 13. In a low window, red messages on the review, coordinator and sign-off areas are partly cut off.
 14. Wording: "Initial version from the seed.", and "in no view" where the list says "Pages".
+
+### For later, from the reviews of these fixes
+
+- Command bar: `assign g` can match inside the word "assign" itself and offer the only other free request.
+- A server older than the `domainWork` field makes the page fall back to the earlier wording about IT domains.
+- `LostAnswer.test.tsx`, "a step in Details", failed once under load and passed on every re-run. Cause not known.
+- `AppReasonStep.tsx`: `goRef` is never attached to anything.
+- "analyst" is still written in `RoutingEditor.tsx` and in the person picker.
+- The PDF of a request in review says "Not started" where the page says "Working on it".
