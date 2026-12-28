@@ -17,6 +17,7 @@ import { ReReadNotice } from '../../components/reviewer/rereads.tsx';
 import { useDraftResumes } from '../../hooks/queries/useDraftResumes.ts';
 import { useWaitingSubmissions } from '../../hooks/queries/useSubmissions.ts';
 import { useTypes } from '../../hooks/queries/useTypes.ts';
+import { startRequestWords } from '../../components/layout/article.ts';
 import { submissionService } from '../../services/submissionService.ts';
 import { density } from '../../theme/density.ts';
 import { useDomainWork } from './useDomainWork.ts';
@@ -28,10 +29,6 @@ const useStyles = makeStyles({
   top: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', columnGap: density.gap.section, rowGap: density.gap.inline },
   choices: { display: 'flex', flexDirection: 'column', rowGap: density.gap.inline },
 });
-
-const article = (word: string): string => (/^[aeiou]/i.test(word) ? 'an' : 'a');
-/** "Start an Innovation request", "Start an IT request": a label that already ends in "request" does not get the word twice. */
-const startLabelFor = (label: string): string => `Start ${article(label)} ${label}${/\brequest$/i.test(label.trim()) ? '' : ' request'}`;
 
 interface Older {
   items: SubmissionListItem[];
@@ -93,7 +90,7 @@ export function Home() {
     name: t.label,
     description: t.description,
     startable: t.startable,
-    startLabel: startLabelFor(t.label.trim()),
+    startLabel: startRequestWords(t.label.trim()),
   }));
   const startable = options.filter((o) => o.startable);
   const needCount = needs.length + domainWork.rows.reduce((n, r) => n + r.count, 0) + (moreNote ? 1 : 0);

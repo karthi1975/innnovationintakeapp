@@ -210,6 +210,10 @@ describe('lintDefinition', () => {
     const r = lintDefinition(d);
     expect(r.errors.map((i) => i.rule)).toContain('empty-view');
     expect(r.warnings.map((i) => i.rule)).toContain('question-not-in-view');
+    // The editor's list says "Pages", so the messages do too.
+    const said = [...r.errors, ...r.warnings].filter((x) => ['empty-view', 'question-not-in-view', 'required-never-visible'].includes(x.rule)).map((x) => x.message);
+    expect(said.join(' ')).toContain('is on no page, so nobody can answer it. Add it to a page or remove it.');
+    expect(said.join(' ')).not.toMatch(/\bview\b/);
   });
 
   it('accepts a question id that merely contains "fu." later in the id', () => {

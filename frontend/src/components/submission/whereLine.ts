@@ -22,6 +22,8 @@ export interface WhereInput {
   holder?: string | undefined;
   /** The request was reopened and is back at the intake coordinator. */
   reopened?: boolean | { reason?: string | undefined } | undefined;
+  /** The IT domains had it and it was sent back to the intake coordinator. `reason` only when the requester's own history has it. */
+  back?: { reason?: string | undefined } | undefined;
   /** Draft: required questions left. Unknown when absent. */
   left?: number | undefined;
   /** When it came to where it is now. */
@@ -79,6 +81,10 @@ export function whereLine(i: WhereInput, now: Date = new Date()): WhereWords {
         const why = typeof i.reopened === 'object' ? i.reopened.reason?.trim() : undefined;
         return { now: `Reopened. It is with ${i.holder ?? COORDINATOR} again.${why ? ` \u201C${why}\u201D` : ''}`, next: 'Next, they decide who reviews it.' };
       }
+      if (i.back) {
+        const why = i.back.reason?.trim();
+        return { now: `It is back with ${i.holder ?? COORDINATOR}.${why ? ` \u201C${why}\u201D` : ''}`, next: 'Next, they decide who reviews it.' };
+      }
       if (i.stageId === 'assessment') return { now: `Being assessed by ${i.holder ?? COORDINATOR}.`, next: 'Next, they decide which IT domains review it.' };
       return { now: withAgo(`With ${i.holder ?? COORDINATOR}`, i.movedAt, now), next: 'Next, they decide who reviews it. They may ask you for more.' };
     case 'domainReview':
@@ -103,6 +109,16 @@ export function whereLine(i: WhereInput, now: Date = new Date()): WhereWords {
   }
 }
 
-/** Reopened and still at the intake coordinator: the last step in the history is a reopen. Used by the page that has the history. */
-export const isReopened = (stageId: string, history: readonly { action: string }[]): boolean =>
-  (stageId === 'assessment' || stageId === 'triage') && history.at(-1)?.action === 'reopen';
+type Step = { action: string; toStage?: string | undefined; reason?: string | undefined };
+const BACK_STEPS = ['reopen', 'backToTriage', 'backToAssessment'];
+
+/**
+ * How a request came (back) to the intake coordinator, from the last step that moved it: reopened, or sent back by the coordinator. A later
+ * entry that moves nothing (a file, a note) does not change it. Nothing when it came another way or has moved on.
+ */
+export function cameBack(stageId: string, history: readonly Step[]): Pick<WhereInput, 'reopened' | 'back'> {
+  if (stageId !== 'assessment' && stageId !== 'triage') return {};
+  const last = history.findLast((h) => h.toStage !== undefined || BACK_STEPS.includes(h.action));
+  if (last === undefined || !BACK_STEPS.includes(last.action)) return {};
+  return last.action === 'reopen' ? { reopened: { reason: last.reason } } : { back: { reason: last.reason } };
+}

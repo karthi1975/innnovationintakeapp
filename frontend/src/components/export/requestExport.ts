@@ -13,7 +13,7 @@ import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { PinnedDefinition } from '../../services/typesService.ts';
 import { formatAnswer } from '../fields/registry.ts';
 import { STATE_WORDS } from '../doors/doorWords.ts';
-import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, type DomainProgressInput } from '../submission/domainProgress.ts';
+import { CLOSED_STAGES, DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, domainsAtWork, type DomainProgressInput } from '../submission/domainProgress.ts';
 import { decisionText } from '../submission/format.ts';
 import { holderOf } from '../submission/holder.ts';
 import { baseDefinition, blockContent, longDate, NOT_ANSWERED, SAMPLE_NOTICE, sentences, type ExportMeta } from './pdfCommon.ts';
@@ -72,7 +72,8 @@ function domainSection(input: DomainProgressInput, undecided: readonly { label: 
   );
   for (const r of notInvolved) lines.push(field(`${r.label}: Not involved`, r.reason));
   for (const u of undecided) lines.push(field(`${u.label}: Not decided yet`, ''));
-  return { heading: domainProgressHeading(total, signed), lines: lines.length > 0 ? lines : [text(DOMAIN_PROGRESS_EMPTY)] };
+  if (lines.length === 0 && input.stageId !== undefined && CLOSED_STAGES.includes(input.stageId)) return { heading: 'IT domains on this request', lines: [text('No IT domain was asked.')] };
+  return { heading: domainProgressHeading(total, signed, domainsAtWork(input.stageId)), lines: lines.length > 0 ? lines : [text(DOMAIN_PROGRESS_EMPTY)] };
 }
 
 function doorLines(items: readonly SubmitterDoorItem[], questions: readonly Question[]): ExportLine[] {
@@ -108,10 +109,11 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
     Object.keys(v.answers).filter((k) => !round1.includes(k) && !decisionIds.includes(k)),
     plain,
   );
+  const closed = v.disqualification !== undefined || CLOSED_STAGES.includes(v.stage.id);
   const where: ExportLine[] = v.disqualification
     ? [field('Where it is', `Not going forward, ${longDate(v.disqualification.at)}`), field('Reason given', v.disqualification.reason)]
-    : [field('Where it is', v.stage.label), field('Who has it now', holderOf(v, v.stage.id === 'draft'))];
-  where.push(field('What is next', v.whatHappensNext));
+    : [field('Where it is', v.stage.label), ...(closed ? [] : [field('Who has it now', holderOf(v, v.stage.id === 'draft'))])];
+  if (!closed || v.whatHappensNext !== '') where.push(field('What is next', v.whatHappensNext));
   const sections: ExportSection[] = [{ heading: 'Where your request is', lines: where }];
   if (v.decision && v.decision.fields.length > 0) {
     sections.push({
@@ -123,9 +125,10 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
     });
   }
   sections.push({ heading: 'Your answers', lines: mine.length > 0 ? mine : [text('You have not answered any questions yet.')] });
-  sections.push({ heading: 'What the intake team recorded', lines: recorded.length > 0 ? recorded : [text('Nothing yet.')] });
-  sections.push(domainSection({ routing: v.routing, reviews: v.domainReviews, items: v.doors }));
-  sections.push({
+  // As on the page: said only when there is something the requester may read.
+  if (recorded.length > 0) sections.push({ heading: 'What the intake team recorded', lines: recorded });
+  sections.push(domainSection({ routing: v.routing, reviews: v.domainReviews, items: v.doors, stageId: v.stage.id }));
+  if (v.scores.length > 0 || v.noScores !== true) sections.push({
     heading: 'Scores',
     lines:
       v.scores.length > 0
@@ -136,7 +139,7 @@ export function submitterRequestExport(v: SubmitterView, definition: PinnedDefin
               sentences([`Confirmed by ${s.confirmedBy}`, s.outdatedLabel]),
             ),
           )
-        : [text('No confirmed score yet.')],
+        : [text(closed ? 'No confirmed score.' : 'No confirmed score yet.')],
   });
   // Nothing about the summary unless the owner may read text of it.
   if (v.committeeSummary !== undefined)
@@ -189,10 +192,12 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
     Object.keys(record.answers).filter((k) => !submitterIds.includes(k) && visible(k)),
     record.answers,
   );
+  const closed = definition.workflow.stages.find((s) => s.id === record.stage)?.kind === 'terminal';
+  const holder = closed ? (i.assignee ? [field('Was assigned to', i.assignee)] : []) : [field('Assigned to', i.assignee ?? 'Not assigned')];
   const sections: ExportSection[] = [
-    { heading: 'Where it is', lines: [field('Stage', i.stageLabel), field('Assigned to', i.assignee ?? 'Not assigned'), field('Submitted by', record.submitter.name)] },
+    { heading: 'Where it is', lines: [field('Stage', i.stageLabel), ...holder, field('Submitted by', record.submitter.name)] },
     { heading: 'What the submitter said', lines: said.length > 0 ? said : [text('The submitter has not answered anything.')] },
-    { heading: 'What the intake team recorded', lines: recorded.length > 0 ? recorded : [text('Nothing yet.')] },
+    { heading: 'What the intake team recorded', lines: recorded.length > 0 ? recorded : [text(closed ? 'Nothing.' : 'Nothing yet.')] },
   ];
   const domainLabel = (id: string): string => definition.domains.find((d) => d.id === id)?.label ?? id;
   // The same single list as the request page, built by the same function from the staff record: routed rows, their reviews, not involved.
@@ -208,6 +213,7 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
           ...(r.status === 'signedOff' && r.comment ? { comment: r.comment } : {}),
           ...(r.withdrawal ? { withdrawalReason: r.withdrawal.reason } : {}),
         })),
+        stageId: record.stage,
       },
       i.routing.rows.filter((r) => r.routed === null),
     ),
@@ -226,9 +232,9 @@ export function staffRequestExport(i: StaffExportInput): RequestExport {
       ),
     ];
   });
-  sections.push({ heading: 'Scores', lines: scores.length > 0 ? scores : [text('No confirmed score yet.')] });
+  if (scores.length > 0 || (definition.rubrics ?? []).length > 0) sections.push({ heading: 'Scores', lines: scores.length > 0 ? scores : [text(closed ? 'No confirmed score.' : 'No confirmed score yet.')] });
   const cs = record.committeeSummary;
-  sections.push({
+  if (cs?.confirmedBy !== undefined || !closed) sections.push({
     heading: 'Summary for the committee',
     lines:
       cs?.confirmedBy !== undefined

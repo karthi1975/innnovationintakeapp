@@ -20,7 +20,7 @@ import { useCreateSubmission } from "../../hooks/queries/useSubmissions.ts";
 import { useDefinition, useTypes } from "../../hooks/queries/useTypes.ts";
 import { reviewQuestionIds } from "../../components/routing/index.ts";
 import { toApiFailure } from "../../services/submissionService.ts";
-import { withArticle } from "../../components/layout/article.ts";
+import { startRequestWords } from "../../components/layout/article.ts";
 import { Loading, LoadFailed } from "./pageState.tsx";
 
 const useStyles = makeStyles({
@@ -56,7 +56,7 @@ export function IdeaStart() {
   const definition = useDefinition(type?.aiDraft ? typeId : undefined, type?.publishedVersion ?? undefined);
   const describeOffered = type?.aiDraft === true && !(definition.data && reviewQuestionIds(definition.data).size > 0);
   const waitingForDefinition = type?.aiDraft === true && definition.isLoading;
-  usePageTitle(type ? `Start ${withArticle(type.label)} request` : "Start a request");
+  usePageTitle(type ? startRequestWords(type.label) : "Start a request");
 
   const begin = (mode: "describe" | "edit"): void => {
     create.mutate(
@@ -111,7 +111,7 @@ export function IdeaStart() {
     <div className={styles.page}>
       <div className={styles.head}>
         <Text as="h1" className={styles.title}>
-          {`Start ${withArticle(type.label)} request`}
+          {startRequestWords(type.label)}
         </Text>
         <p className={styles.muted}>
           {describeOffered

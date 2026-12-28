@@ -36,6 +36,8 @@ export interface DoorWorkProps {
     doorRequirements?: SubmitterDoorRequirement[] | undefined;
     /** The kinds of document the requirements use (a required document names its kind). */
     documentKinds?: DocumentKind[] | undefined;
+    /** Says what the person who handles the request is called on this type. */
+    workflow?: { routingConfirmation?: 'required' | 'none' | undefined } | undefined;
   };
   /** The request's own answers (shown as earlier answers, read by the copy panel and the document). */
   requestAnswers: Readonly<Record<QuestionId, AnswerValue>>;
@@ -109,7 +111,7 @@ export function DoorWork(props: DoorWorkProps) {
     }
     if (r.kind === 'producedDocument' && def?.kind === 'producedDocument') return <DocumentWork {...props} r={r} template={def.template} />;
     if (r.kind === 'requiredDocument' && def?.kind === 'requiredDocument') return <SlotWork {...props} r={r} kindId={def.documentKindId} minFiles={def.minFiles} />;
-    return <p style={{ margin: 0 }}>Your analyst works on this with you.</p>;
+    return <p style={{ margin: 0 }}>{`Your ${definition.workflow?.routingConfirmation === 'none' ? 'intake coordinator' : 'analyst'} works on this with you.`}</p>;
   };
 
   return (

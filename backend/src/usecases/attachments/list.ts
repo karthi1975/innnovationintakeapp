@@ -1,7 +1,7 @@
 // The files of a request, for anyone who may read it. An unfinished upload is shown only to the person who started it.
 import type { AttachmentDto, ListAttachmentsResponse } from '@intake/shared/api/attachments';
 import type { AuthContext } from '@intake/shared/ports/models';
-import { can } from '@intake/shared/policy/index';
+import { can, intakeRoleLabel } from '@intake/shared/policy/index';
 import { loadSubmission, type LoadedSubmission } from '../submissions/access.ts';
 import { authorizeReadFiles } from './access.ts';
 import type { AttachmentDeps } from './deps.ts';
@@ -26,5 +26,6 @@ export async function listAttachments(deps: AttachmentDeps, actor: AuthContext, 
     limits: limitsView(deps.attachmentConfig),
     available: deps.capabilities.attachmentsAvailable,
     scanned: deps.attachmentConfig.scanning !== 'none',
+    intakeRole: intakeRoleLabel(loaded.def),
   };
 }

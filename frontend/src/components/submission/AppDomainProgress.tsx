@@ -7,7 +7,7 @@
 import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppBadge, AppDisclosure } from '../common/index.ts';
-import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, type DomainProgressInput } from './domainProgress.ts';
+import { DOMAIN_PROGRESS_EMPTY, domainProgress, domainProgressHeading, domainsAtWork, type DomainProgressInput } from './domainProgress.ts';
 
 /** The list is built by `domainProgress`, which the PDF export uses too. */
 export type AppDomainProgressProps = DomainProgressInput;
@@ -26,7 +26,7 @@ const useStyles = makeStyles({
 export function AppDomainProgress(props: AppDomainProgressProps) {
   const styles = useStyles();
   const { rows, total, signed, notInvolved } = domainProgress(props);
-  const heading = domainProgressHeading(total, signed);
+  const heading = domainProgressHeading(total, signed, domainsAtWork(props.stageId));
   return (
     <section aria-labelledby="domain-progress-heading" className={styles.region}>
       <Text as="h2" id="domain-progress-heading" className={styles.heading}>

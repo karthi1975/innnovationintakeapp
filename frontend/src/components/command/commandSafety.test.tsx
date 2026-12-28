@@ -31,7 +31,7 @@ function Panel({ commands, onChoose }: { commands: readonly Command[]; onChoose:
   return (
     <FluentProvider theme={utahHealthTheme}>
       <AppDialog open modalType="modal">
-        <CommandPanel data={data} commands={commands} outcome={null} working={null} onChoose={onChoose} onClose={() => undefined} />
+        <CommandPanel data={data} commands={commands} outcome={null} working={null} onChoose={onChoose} onTyped={() => undefined} onClose={() => undefined} />
       </AppDialog>
     </FluentProvider>
   );
@@ -57,6 +57,7 @@ describe('M1: Enter that is held or repeated, and two Enters in one tick', () =>
     const assign = (n: number): Command => ({ ...step(n), does: { kind: 'assign', source: 'work', item: {} as never } });
     render(<Panel commands={[assign(1), assign(2)]} onChoose={chosen} />);
     const input = await box();
+    fireEvent.keyDown(input, { key: 'ArrowDown' }); // "Assign to me" is never what Enter means before the person moves
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(input).not.toHaveAttribute('aria-activedescendant'));
     fireEvent.keyDown(input, { key: 'Enter' });

@@ -912,7 +912,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "version": 0
      }
     ]
-   }
+   },
+   "sentAt": "2026-01-05T09:00:16.000Z"
   }
  },
  "owner request": {
@@ -2971,7 +2972,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
        "version": 4
       }
      ]
-    }
+    },
+    "sentAt": "2026-01-05T09:00:16.000Z"
    }
   }
  },
@@ -3919,7 +3921,8 @@ exports[`Innovation requests, with no door requirements > answer exactly as befo
       "version": 4
      }
     ]
-   }
+   },
+   "sentAt": "2026-01-05T09:00:16.000Z"
   }
  },
  "after, owner": {

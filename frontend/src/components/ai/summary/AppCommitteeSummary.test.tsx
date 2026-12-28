@@ -109,6 +109,16 @@ describe('the read-only summary on the governance page never shows a draft', () 
     expect(screen.getByText('Confirmed before the answers changed')).toBeInTheDocument();
   });
 
+  it('says who edited it by the word of the request type: the intake coordinator on an IT request, else the analyst', async () => {
+    fake.summary.confirmed = { text: 'Edited words.', confirmedBy: 'Bea Lin', confirmedAt: '2026-12-05T09:00:00.000Z', edited: true, editor: 'the intake coordinator' };
+    const { unmount } = renderAi(<AppConfirmedSummary submissionId="r1" />);
+    expect(await screen.findByText(/Edited by the intake coordinator from the AI draft/)).toBeInTheDocument();
+    unmount();
+    delete fake.summary.confirmed.editor;
+    renderAi(<AppConfirmedSummary submissionId="r1" />);
+    expect(await screen.findByText(/Edited by the analyst from the AI draft/)).toBeInTheDocument();
+  });
+
   it('says there is none yet when only a draft exists', async () => {
     fake.summary.draft = draftSummary();
     renderAi(<AppConfirmedSummary submissionId="r1" />);

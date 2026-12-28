@@ -9,12 +9,12 @@
  * effect), Consistency (the same table and form pattern as Request types).
  */
 import { Field, Input, Spinner, Text, makeStyles } from '@fluentui/react-components';
-import type { AdminSponsorDto } from '@intake/shared/api/sponsors';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { AppButton, AppDoneNote, AppMessageBar, AppRadioGroup } from '../../components/common/index.ts';
 import { IntakeContactPanel } from '../../components/admin/sponsors/IntakeContactPanel.tsx';
 import { SponsorForm } from '../../components/admin/sponsors/SponsorForm.tsx';
+import { sponsorMatches } from '../../components/fields/sponsorSearch.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { PanelProblem, PageDoubtBanner } from '../../components/reviewer/LostNotice.tsx';
 import { ReadAgainProvider } from '../../components/reviewer/ReadAgainProvider.tsx';
@@ -44,11 +44,6 @@ const SHOW = [
 /** Which form is open: a new sponsor, or the one with this id. */
 type Editing = { kind: 'new' } | { kind: 'edit'; id: string } | null;
 
-function matches(s: AdminSponsorDto, text: string): boolean {
-  const t = text.trim().toLowerCase();
-  return t === '' || [s.name, s.title, s.department, s.email].some((x) => x.toLowerCase().includes(t));
-}
-
 export function Sponsors() {
   const keys = useMemo(() => [ADMIN_SPONSORS_QUERY_KEY, SPONSORS_QUERY_KEY], []);
   return (
@@ -69,7 +64,7 @@ function SponsorsPage() {
   const [done, setDone] = useState('');
   const [conflict, setConflict] = useState(false);
   const items = list.data?.items ?? [];
-  const shown = items.filter((s) => (show === 'all' || (show === 'active') === s.active) && matches(s, text));
+  const shown = items.filter((s) => (show === 'all' || (show === 'active') === s.active) && sponsorMatches(s, text));
   const swap = useSponsorSwitch((active) => show === 'all' || (show === 'active') === active);
   const being = editing?.kind === 'edit' ? items.find((s) => s.id === editing.id) : undefined;
 

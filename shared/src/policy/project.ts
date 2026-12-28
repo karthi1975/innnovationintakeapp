@@ -13,7 +13,7 @@ import type { WorkflowEngineDef, WorkflowSubmission } from '../engine/workflow/t
 import { CONFIRMED_BEFORE_CHANGE } from '../api/ai.ts';
 import { REMOVED_FOR_OWNER, STATUS_LABEL } from '../api/attachments.ts';
 import { decisionIsRecorded, governanceBodyOf, ownQuestionIds, reviewStatusNow } from './requesterFields.ts';
-import { reviewerLabel } from './roleLabel.ts';
+import { intakeRoleInText, reviewerLabel } from './roleLabel.ts';
 import type { AuthContext, HistoryEvent, IsoTimestamp, PersonRef } from '../ports/models.ts';
 
 export interface EarlierInfo {
@@ -88,6 +88,8 @@ export interface SubmitterDoorItem {
 }
 
 export const FOLLOW_UP_LABEL = 'Drafted with AI and checked by the analyst';
+/** The same by the request type: on an IT request it is the intake coordinator who checked it. */
+export const followUpLabel = (def: Parameters<typeof intakeRoleInText>[0]): string => `Drafted with AI and checked by ${intakeRoleInText(def)}`;
 export const SAMPLE_RUBRIC_LABEL = 'Sample rubric';
 
 /** How a person dealt with an AI suggestion that became their answer. */
@@ -315,7 +317,7 @@ export function projectForSubmitter(def: ProjectionDef, viewer: Pick<AuthContext
         type: f.type,
         ...(f.options ? { options: f.options.map((o) => ({ id: o.id, label: o.label })) } : {}),
         ...(f.help !== undefined ? { help: f.help } : {}),
-        note: FOLLOW_UP_LABEL,
+        note: followUpLabel(def),
         ...(a !== undefined ? { answer: a } : {}),
       };
     };

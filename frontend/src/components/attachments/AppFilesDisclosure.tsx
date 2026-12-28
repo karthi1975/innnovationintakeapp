@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useAttachments } from '../../hooks/queries/useAttachments.ts';
 import { AppDisclosure } from '../common/index.ts';
 import { AppAttachments } from './AppAttachments.tsx';
+import { countedFiles } from './attachmentWords.ts';
 
 export interface AppFilesDisclosureProps {
   submissionId: string;
@@ -26,7 +27,7 @@ export interface AppFilesDisclosureProps {
 export function AppFilesDisclosure({ submissionId, requestName, title = 'Files', initialCount, note, audienceNote, defaultOpen, plain }: AppFilesDisclosureProps) {
   const [opened, setOpened] = useState(defaultOpen === true);
   const files = useAttachments(submissionId, opened);
-  const count = files.data?.items.length ?? initialCount;
+  const count = files.data ? countedFiles(files.data.items) : initialCount;
   return (
     <AppDisclosure quiet={plain} plain={plain} title={title} count={count} note={note} defaultOpen={defaultOpen} onToggle={(open) => open && setOpened(true)}>
       {opened ? <AppAttachments submissionId={submissionId} requestName={requestName} audienceNote={audienceNote} /> : null}

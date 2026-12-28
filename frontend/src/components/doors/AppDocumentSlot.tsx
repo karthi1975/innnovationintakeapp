@@ -11,6 +11,7 @@
  */
 import { makeStyles } from '@fluentui/react-components';
 import { allowedTypesInWords } from '@intake/shared/api/attachments';
+import { COORDINATOR_LABEL } from '@intake/shared/policy/roleLabel';
 import type { DoorRequirementView } from '@intake/shared/api/doors';
 import { useState } from 'react';
 import { useUploadFile } from '../../hooks/queries/useAttachments.ts';
@@ -82,7 +83,7 @@ export function AppDocumentSlot({ submissionId, requestName, requirement, kindId
           return (
             <>
               <p className={styles.small}>{minFiles === 1 ? 'One file is needed.' : `${minFiles} files are needed.`}</p>
-              <AppFileList submissionId={submissionId} files={files} kinds={data.kinds} label={`Files for ${requirement.label}`} empty="No file has been added for this yet." />
+              <AppFileList submissionId={submissionId} files={files} kinds={data.kinds} intakeRole={data.intakeRole} label={`Files for ${requirement.label}`} empty="No file has been added for this yet." />
               {files.length > 0 && sharedWith.length > 0 ? <p className={styles.small}>{`These files also count for ${sayList(sharedWith)}, which ask for the same document.`}</p> : null}
               {data.available ? (
                 data.canAdd ? (
@@ -113,7 +114,7 @@ export function AppDocumentSlot({ submissionId, requestName, requirement, kindId
                   ) : (
                     <p className={styles.line}>
                       {`${record && record.reasons.length > 0 ? `${record.reasons.join(' ')} ` : ''}${
-                        canWaive ? 'If the document is not needed, waive it with a reason.' : 'Ask the analyst to waive it if the document is not needed.'
+                        canWaive ? 'If the document is not needed, waive it with a reason.' : `Ask ${data.intakeRole === COORDINATOR_LABEL ? 'the intake coordinator' : 'the analyst'} to waive it if the document is not needed.`
                       }`}
                     </p>
                   )}

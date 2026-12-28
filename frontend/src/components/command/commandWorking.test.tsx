@@ -37,7 +37,7 @@ const Panel = ({
 }) => (
   <FluentProvider theme={utahHealthTheme}>
     <AppDialog open modalType="modal">
-      <CommandPanel data={data} commands={commands} outcome={outcome} working={working} onChoose={onChoose} onClose={() => undefined} />
+      <CommandPanel data={data} commands={commands} outcome={outcome} working={working} onChoose={onChoose} onTyped={() => undefined} onClose={() => undefined} />
     </AppDialog>
   </FluentProvider>
 );

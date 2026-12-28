@@ -94,6 +94,39 @@ describe('the one line under the title', () => {
     expect(screen.queryByText(/Approved/)).toBeNull();
   });
 
+  it('sent back to the intake coordinator: the reason stands by the status line, and the picture does not say the IT domains are at work', async () => {
+    fake.add({
+      id: 'b1',
+      stage: 'triage',
+      reference: 'ITR-2026-0001',
+      answers: COMPLETE_ROUND1,
+      routing,
+      domainReviews: reviews.map((r) => ({ domain: r.domain, label: r.label, status: 'awaiting' as const, openedAt: '2026-12-20T10:00:00.000Z' })),
+      history: [
+        { id: 'h1', at: '2026-12-26T10:00:00.000Z', actor: 'Bea Lin', action: 'backToTriage', label: 'Back to the intake coordinator', fromStage: 'domainReview', toStage: 'triage', reason: 'The plan changed.' },
+        { id: 'h2', at: '2026-12-26T11:00:00.000Z', actor: 'Bea Lin', action: 'attachmentAdded', label: 'File added' },
+      ],
+    });
+    renderApp('/submissions/b1');
+    expect(await screen.findByText('It is back with the intake coordinator. \u201CThe plan changed.\u201D')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'IT domains' });
+    expect(within(list).getAllByText('Paused').length).toBeGreaterThan(0);
+    expect(within(list).queryByText(/^Asked/)).toBeNull();
+    expect(screen.queryByRole('heading', { name: /IT domains working on this/ })).toBeNull();
+  });
+
+  it('a send-back whose reason the requester may not read says only where the request is', async () => {
+    fake.add({
+      id: 'b2',
+      stage: 'triage',
+      reference: 'ITR-2026-0001',
+      answers: COMPLETE_ROUND1,
+      history: [{ id: 'h1', at: '2026-12-26T10:00:00.000Z', actor: 'Bea Lin', action: 'backToTriage', label: 'Back to the intake coordinator', toStage: 'triage' }],
+    });
+    renderApp('/submissions/b2');
+    expect(await screen.findByText('It is back with the intake coordinator.')).toBeInTheDocument();
+  });
+
   it('not taken forward gives the reason, and there is no picture when no domain was asked', async () => {
     fake.add({ id: 'q1', stage: 'disqualified', reference: 'ITR-2026-0001', answers: COMPLETE_ROUND1 });
     renderApp('/submissions/q1');

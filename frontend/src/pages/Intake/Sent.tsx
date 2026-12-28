@@ -3,22 +3,24 @@
  * number, the picture (the request's title, a line to each IT domain it went to, with its mark), one sentence on what happens next, what
  * we do not do ("We do not send email"), and the way on. The lines are drawn once when it was just sent (`routedTo` comes with the
  * navigation) and are simply there when the page is opened again; a domain that arrives later (AI still reading) opens as a line
- * (moment 5), also the first one of a request that had none. Only what the page already receives is used. The sentence on what happens
+ * (moment 5), also the first one of a request that had none. The request is read again for that by itself for about a minute; a domain that
+ * arrives is said in a polite live region, and the focus stays where it is. Only what the page already receives is used. The sentence on what happens
  * next is said only where the request's own workflow (its stage strip and its stage's words) makes it true; otherwise the stage's own
  * words are used.
  */
 import { Text, makeStyles, tokens } from '@fluentui/react-components';
-import { useEffect, useMemo, useRef } from 'react';
+import { listInWords } from '@intake/shared/api/attachments';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { AppButton, AppLink, AppMessageBar } from '../../components/common/index.ts';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
 import { AppFold, AppRequestLines } from '../../components/motion/index.ts';
 import { AppStateMark } from '../../components/progress/AppStateMark.tsx';
 import { UnsentWords } from '../../components/submission/UnsentWords.tsx';
-import { useSubmission } from '../../hooks/queries/useSubmissions.ts';
+import { useFollowedSubmission } from '../../hooks/queries/useFollowedSubmission.ts';
 import type { StateName } from '../../components/progress/stateWords.ts';
 import { text as ink } from '../../theme/semantic.ts';
-import { density, textStyle } from '../../theme/density.ts';
+import { density, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { SentPicture } from './SentPicture.tsx';
 import { isSubmitterView, Loading, LoadFailed, NotSubmitterView } from './pageState.tsx';
 
@@ -31,6 +33,7 @@ const useStyles = makeStyles({
   reference: { display: 'flex', flexDirection: 'column', rowGap: tokens.spacingVerticalXXS },
   small: { ...textStyle.small, color: ink.muted },
   referenceNumber: { ...textStyle.heading, letterSpacing: '0.04em' },
+  live: { ...visuallyHidden },
   actions: { display: 'flex', flexWrap: 'wrap', columnGap: density.gap.field, rowGap: density.gap.inline },
 });
 
@@ -39,9 +42,9 @@ export function Sent() {
   const { id = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const submission = useSubmission(id);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const state = location.state as { reply?: string; routedTo?: string[]; drawn?: true } | null;
+  const submission = useFollowedSubmission(id, state?.reply === undefined);
   const subView = submission.data && isSubmitterView(submission.data) ? submission.data.view : undefined;
   // The reply is known from the page before, or from the request itself when this page is opened again: its last move was the reply.
   const reply = state?.reply ?? (subView?.history.at(-1)?.action === 'respondInfo' ? (subView.infoRequest?.askedBy ?? 'The intake team') : undefined);
@@ -63,6 +66,11 @@ export function Sent() {
     });
   }, [reply, routedTo, reviews]);
 
+  // What was there when the page opened: a domain that is not among them arrived while the person was here, and is said.
+  const [first, setFirst] = useState<string[] | undefined>(undefined);
+  if (first === undefined && submission.data !== undefined) setFirst(lineDomains.map((d) => d.label));
+  const arrived = first === undefined ? [] : lineDomains.map((d) => d.label).filter((l) => !first.includes(l));
+
   // The lines are drawn once: when the page has been drawn with them, the history entry says so, so a reload shows them still.
   const draws = submission.isSuccess && (routedTo?.length ?? 0) > 0 && state?.drawn !== true && lineDomains.length > 0;
   useEffect(() => {
@@ -71,7 +79,8 @@ export function Sent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draws]);
 
-  const ready = submission.isSuccess;
+  // Once: a later read that fails and then works must not take the focus back.
+  const ready = submission.data !== undefined;
   useEffect(() => {
     if (ready) headingRef.current?.focus({ preventScroll: true });
   }, [ready]);
@@ -144,6 +153,9 @@ export function Sent() {
           ) : null}
         </div>
       </AppFold>
+      <div role="status" aria-live="polite" className={styles.live}>
+        {arrived.length > 0 ? `Your request was also sent to ${listInWords(arrived)}.` : null}
+      </div>
       {picture && submission.data && isSubmitterView(submission.data) ? <SentPicture view={v} definitionVersion={submission.data.definitionVersion} /> : null}
       {next ? <Text>{next}</Text> : null}
       <Text>We do not send email. If we have a question, it appears on your Home page.</Text>

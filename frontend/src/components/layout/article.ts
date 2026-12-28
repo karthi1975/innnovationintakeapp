@@ -10,3 +10,6 @@ export function withArticle(label: string): string {
   const an = acronym ? /^[AEIOUFHLMNRSX]/.test(first) : /^[aeiou]/i.test(first) && !/^(uni|use|usu|eu|one)/i.test(first);
   return `${an ? 'an' : 'a'} ${label}`;
 }
+
+/** "Start an Innovation request", "Start an IT request": a label that already ends in "request" does not get the word twice. */
+export const startRequestWords = (label: string): string => `Start ${withArticle(label.trim())}${/\brequest$/i.test(label.trim()) ? '' : ' request'}`;

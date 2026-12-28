@@ -6,6 +6,7 @@
 import type { StaffSubmissionResponse } from '@intake/shared/api/submissions';
 import type { WorkspaceView } from '@intake/shared/api/workspace';
 import type { Definition } from '@intake/shared/definitions/types';
+import { followUpLabel } from '@intake/shared/policy/project';
 import { useState, type ReactNode } from 'react';
 import { AppFollowUps } from '../../components/ai/followUps/AppFollowUps.tsx';
 import { AppCommitteeSummary } from '../../components/ai/summary/AppCommitteeSummary.tsx';
@@ -66,7 +67,7 @@ export function WorkFolds({ submission, view, definition, requestName, onSendFol
       ) : null}
       {aiOn('followUps') ? (
         <Lazy title="Follow-ups">
-          <AppFollowUps submissionId={id} requestName={requestName} onSend={onSendFollowUps} />
+          <AppFollowUps submissionId={id} requestName={requestName} onSend={onSendFollowUps} markedAs={followUpLabel(definition)} />
         </Lazy>
       ) : null}
     </>

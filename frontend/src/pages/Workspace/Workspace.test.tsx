@@ -49,6 +49,17 @@ describe('Workspace: header, privacy and what the submitter said', () => {
     expect(screen.getAllByText(/Do not enter patient details/)).toHaveLength(1);
   });
 
+  it('the line under the title says the day the request was sent, not the day its draft was started', async () => {
+    await open({ createdAt: '2025-03-01T18:00:00.000Z', sentAt: '2025-04-20T18:00:00.000Z' });
+    expect(screen.getByText(/INN-2026-0001 · Sam Ortiz, April 20, 2025/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('March 1, 2025');
+  });
+
+  it('with no sent day from the server it falls back to the day the request was created', async () => {
+    await open({ createdAt: '2025-03-01T18:00:00.000Z' });
+    expect(screen.getByText(/INN-2026-0001 · Sam Ortiz, March 1, 2025/)).toBeInTheDocument();
+  });
+
   it('F9: while the requester has the request, the line says whom it waits for, true for the coordinator (not "Waiting for you")', async () => {
     const stage = fake.definition.workflow.stages.find((x) => x.id === 'moreInfo')!;
     Object.assign(stage, { owner: 'submitter', label: 'Waiting for you' });

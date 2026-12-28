@@ -14,6 +14,9 @@ export const STATUS_WORDS: Record<AttachmentStatus, { label: string; variant: Ap
   removed: { label: 'Removed', variant: 'neutral' },
 };
 
+/** How many files a request has, for the count beside "Files": a removed file is only a notice in the list, so it is not one of them. */
+export const countedFiles = (files: readonly { status: string }[]): number => files.filter((f) => f.status !== 'removed').length;
+
 export const PHI_UPLOAD_WARNING = 'Do not upload patient information.';
 
 /** Said in place of the upload control when the server has files switched off (D-43). */

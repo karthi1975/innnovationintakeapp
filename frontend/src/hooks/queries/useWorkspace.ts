@@ -5,7 +5,7 @@
  */
 import type { SubmissionResponse, StaffSubmissionResponse, TransitionRequest } from '@intake/shared/api/submissions';
 import type { ConfirmCarriedRequest, ResolveFlagRequest, RoutingAddRequest, RoutingClearRequest, RoutingDecideRequest, UndoRequest, WorkspaceView } from '@intake/shared/api/workspace';
-import { listsChanged } from './listsChanged.ts';
+import { listsChanged, mineChanged } from './listsChanged.ts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useUndrawnCopyHidden } from './drawnCopy.ts';
@@ -75,6 +75,7 @@ export function useWorkspaceActions(id: string) {
     mutationFn: async ({ oid, expectedVersion }: { oid: string; expectedVersion: number }) => queueService.assign(id, { oid, expectedVersion }),
     onSuccess: (res) => {
       patchView((w) => ({ ...w, ...(res.assignee ? { assignee: res.assignee, assignedToMe: true } : {}) }));
+      mineChanged(qc);
       void listsChanged(qc);
     },
   });

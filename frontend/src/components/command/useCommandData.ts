@@ -6,6 +6,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { domainWorkOptions, type DomainWork } from '../../hooks/queries/useDomains.ts';
 import { isStaff, useMe } from '../../hooks/queries/useMe.ts';
 import { TYPES_QUERY_KEY } from '../../hooks/queries/useTypes.ts';
+import { mineChanged } from '../../hooks/queries/listsChanged.ts';
 import { WORK_KEY } from '../../hooks/queries/useQueues.ts';
 import { WORKSPACE_SUBMISSION_KEY, WORKSPACE_VIEW_KEY } from '../../hooks/queries/useWorkspace.ts';
 import { recordBarAssign, recordStep, reviewScope } from '../../hooks/stepRecord.ts';
@@ -96,6 +97,7 @@ export function useCommandAssign(domainLabels: ReadonlyMap<string, string>) {
                 }
               : old,
           );
+          mineChanged(qc);
           // The request's own page, if it is open, reads the new version: its next step must not be refused as somebody else's change.
           void qc.invalidateQueries({ queryKey: WORKSPACE_SUBMISSION_KEY(item.id) });
           void qc.invalidateQueries({ queryKey: WORKSPACE_VIEW_KEY(item.id) });

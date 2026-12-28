@@ -105,6 +105,9 @@ export interface FakeRecord {
   reference: string;
   title: string;
   submitterName: string;
+  /** When the draft was started, and when it was sent. */
+  createdAt?: string;
+  sentAt?: string;
   assignee?: { oid: string; name: string };
   /** Round 1 answers (the submitter's) and the analyst's saved answers; the analyst's are private until published. */
   answers: Record<string, AnswerValue>;
@@ -476,8 +479,10 @@ export class FakeWorkspaceApi {
       definitionVersion: 1,
       editableViewIds: editable,
       actions: this.actions(r),
+      ...(r.sentAt ? { sentAt: r.sentAt } : {}),
       submission: {
         id: r.id,
+        ...(r.createdAt ? { createdAt: r.createdAt } : {}),
         typeId: 'innovation',
         definitionVersion: 1,
         reference: r.reference,

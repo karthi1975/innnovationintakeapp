@@ -290,6 +290,15 @@ const newIds = (a: readonly WorkItem[], b: readonly WorkItem[]): string[] => {
   return b.filter((i) => !have.has(i.id)).map((i) => i.id);
 };
 
+/** Rows as they are held, with who has each one now (assigned from the command bar or its own page): that moves nothing. A row that changed in more than that stays as it was, behind the line. */
+const withHolder = (shown: readonly WorkItem[], latest: readonly WorkItem[]): WorkItem[] => {
+  const now = new Map(latest.map((i) => [i.id, i]));
+  return shown.map((i) => {
+    const l = now.get(i.id);
+    return l === undefined || l.version <= i.version || l.group !== i.group || JSON.stringify(l.why) !== JSON.stringify(i.why) ? i : l;
+  });
+};
+
 /** Which of this person's rows changed under their own hand: only the assignee. */
 const withAssignee = (list: WorkListResponse, id: string, change: Pick<WorkItem, 'assignedToMe'> & { assignee?: WorkItem['assignee']; version: number }): WorkListResponse => ({
   ...list,
@@ -304,14 +313,15 @@ const withAssignee = (list: WorkListResponse, id: string, change: Pick<WorkItem,
 type Query = ReturnType<typeof useWorkList>;
 type Update = (next: WorkListResponse | ((list: WorkListResponse) => WorkListResponse)) => void;
 
-function WorkView({ typeId, mine, query, shown, setShown, selected, onOpened, onSelect }: { typeId: string; mine: boolean; query: Query; shown: WorkListResponse; setShown: Update; selected: string | undefined; onOpened: (id: string) => void; onSelect: (id: string) => void }) {
+function WorkView({ typeId, mine, query, shown: held, setShown, selected, onOpened, onSelect }: { typeId: string; mine: boolean; query: Query; shown: WorkListResponse; setShown: Update; selected: string | undefined; onOpened: (id: string) => void; onSelect: (id: string) => void }) {
   const styles = useStyles();
   const qc = useQueryClient();
   const me = useMe();
   const desk = useMediaQuery(mediaQuery.desk);
   const assign = useWorkAssign();
   // `shown` is the list as the reader sees it (kept by the page). A newer one waits behind "N new. Show them."; the person's own step is applied to both.
-  const latest = query.data ?? shown;
+  const latest = query.data ?? held;
+  const shown = useMemo(() => ({ ...held, items: withHolder(held.items, latest.items) }), [held, latest]);
   const addedIds = useMemo(() => newIds(shown.items, latest.items), [shown.items, latest.items]);
   const changed = changedUnder(shown.items, latest.items);
   const [note, setNote] = useState<Note | null>(null);

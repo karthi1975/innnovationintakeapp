@@ -522,3 +522,92 @@ describe("the decision in the requester's PDF", () => {
     expect(t).toContain('Approved');
   });
 });
+
+describe('a decided or closed request does not say that somebody still has it, or that more is to come', () => {
+  const sectionsOf = (v: SubmitterView) => submitterRequestExport(v, definition, 'IT request').sections;
+  const decided = view({
+    stage: { id: 'decided', label: 'Decided' },
+    whatHappensNext: '',
+    scores: [],
+    noScores: true,
+    committeeSummary: undefined as never,
+    decision: { answers: { 'gov.decision': 'approved' }, fields: [{ id: 'gov.decision', label: 'Decision', options: [{ id: 'approved', label: 'Approved' }] }] },
+  });
+
+  it('the requester of a decided request: the decision, no holder, no empty "recorded", no Scores for a type without scores', () => {
+    const headings = sectionsOf(decided).map((s) => s.heading);
+    expect(headings).toContain('The decision');
+    expect(headings).not.toContain('What the intake team recorded');
+    expect(headings).not.toContain('Scores');
+    const t = textFor(decided);
+    expect(t).not.toContain('Who has it now');
+    expect(t).not.toContain('Nothing yet.');
+    expect(t).not.toContain('No confirmed score');
+    expect(t).not.toContain('IT domains working on this');
+    expect(t).toContain('IT domains on this request: 1 of 1 signed off');
+  });
+
+  it('a withdrawn request names no holder either, and says no IT domain was asked', () => {
+    const t = textFor(view({ stage: { id: 'withdrawn', label: 'Withdrawn' }, routing: [], domainReviews: [] }));
+    expect(t).not.toContain('Who has it now');
+    expect(t).not.toContain(DOMAIN_PROGRESS_EMPTY);
+    expect(t).toContain('No IT domain was asked.');
+  });
+
+  it('a type with scores that was closed without one says so, and not "yet"', () => {
+    const t = textFor(view({ ...decided, noScores: undefined as never }));
+    expect(t).toContain('No confirmed score.');
+    expect(t).not.toContain('No confirmed score yet.');
+  });
+
+  it('an open request leaves the empty "recorded" part out too, and still says who has it', () => {
+    const t = textFor(view());
+    expect(t).not.toContain('What the intake team recorded');
+    expect(t).toContain('Who has it now');
+    expect(textFor(view({ answers: { ...view().answers, 'rec.note': { value: 'Seen.' } } }))).toContain('What the intake team recorded');
+  });
+
+  it('back with the intake coordinator: the intake team has it, not the IT domains that were asked', () => {
+    const back = view({ stage: { id: 'triage', label: 'With the intake coordinator' }, domainReviews: [{ domain: 'security', label: 'Security', status: 'awaiting', openedAt: '2026-01-04T00:00:00.000Z' }] });
+    const t = textFor(back);
+    expect(t).toContain(HOLDER_INTAKE);
+    expect(t).not.toContain(HOLDER_DOMAINS);
+    expect(t).toContain('Security: Paused');
+  });
+
+  describe('the staff file', () => {
+    const def = (rubrics: unknown[]) =>
+      ({
+        questions: definition.questions,
+        domains: [{ id: 'security', label: 'Security' }],
+        rubrics,
+        views: [{ id: 'round1', title: 'Your idea', questionIds: ['basics.title'] }],
+        workflow: {
+          stages: [
+            { id: 'draft', kind: 'draft', editable: [{ viewId: 'round1', roles: ['submitter'] }] },
+            { id: 'decided', kind: 'terminal', editable: [] },
+          ],
+        },
+      }) as unknown as Definition;
+    const record = (stage: string) => ({ id: 'R1', reference: 'R', title: 'T', stage, submitter: { oid: 'o', name: 'Sam Ortiz' }, answers: { 'basics.title': 'T' }, domainReviews: [] }) as never;
+    const file = (stage: string, rubrics: unknown[], assignee?: string): string =>
+      textOf(
+        requestPdfDefinition(
+          staffRequestExport({ record: record(stage), definition: def(rubrics), typeLabel: 'IT request', stageLabel: 'Decided', assignee, routing: { rows: [] } as never, snapshots: [] }),
+          meta,
+        ),
+      ).join('\n');
+
+    it('decided: nobody is waiting, nothing is "yet", and no Scores for a type without scores', () => {
+      const t = file('decided', []);
+      expect(t).not.toMatch(/Not assigned|Assigned to|\byet\b|Scores|Summary for the committee|working on this/);
+      expect(file('decided', [], 'Bea Lin')).toContain('Was assigned to');
+    });
+    it('an open request reads as before', () => {
+      const t = file('triage', [{ id: 'r' }]);
+      expect(t).toContain('Not assigned');
+      expect(t).toContain('No confirmed score yet.');
+      expect(t).toContain('It has not been written yet.');
+    });
+  });
+});

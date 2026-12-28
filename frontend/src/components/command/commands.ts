@@ -25,7 +25,7 @@ export interface Command {
   label: string;
   /** The reference number and the reason, in small words after the label. */
   note: string;
-  /** Hidden until something is typed: Requests, and "Assign to me" (a step of its own that is never the first thing offered). */
+  /** Hidden until something is typed: Requests, and "Assign to me" (a step of its own that is never the first thing offered: `startOf`). */
   quiet?: true;
   does: CommandDo;
 }
@@ -74,7 +74,7 @@ export function buildCommands({ work, reviews, pages, here, domainLabels }: Sour
     if (!item.assignedToMe)
       out.push({
         id: `assign:${item.id}`,
-        group: group(item.id, 'You can do now'),
+        group: 'Requests',
         label: `Assign to me: ${nameOf(item)}`,
         note: joined(refOf(item), heldBy(item)),
         quiet: true,
@@ -94,7 +94,7 @@ export function buildCommands({ work, reviews, pages, here, domainLabels }: Sour
     if (!item.assignedToMe)
       out.push({
         id: `assignReview:${item.id}:${item.domain}`,
-        group: group(item.id, 'You can do now'),
+        group: 'Requests',
         label: `Assign to me: ${nameOf(item)}${inDomain(item)}`,
         note: joined(refOf(item), heldBy(item)),
         quiet: true,
@@ -143,13 +143,18 @@ export function showCommands(all: readonly Command[], typed: string, lookup = tr
     const reference = trimmed.toUpperCase();
     list = [...list, { id: `lookup:${reference}`, group: 'Requests', label: `Open ${reference}`, note: 'Look it up', does: { kind: 'lookup', reference } }];
   }
-  // Inside a group the steps come before "Assign to me", each in the order of the list.
+  // "Assign to me" stands among the requests, after every request that matches: opening one always comes before taking it, whatever group it is in.
   const first = (c: Command): number => (c.does.kind === 'assign' ? 1 : 0);
   return GROUPS.map((g): Shown => {
     const all = list.filter((c) => c.group === g && (words.length > 0 || c.quiet !== true)).sort((a, b) => first(a) - first(b));
     const limit = words.length > 0 ? SHOWN_TYPING : SHOWN_AT_REST[g];
     return { group: g, items: all.slice(0, limit), ...(words.length > 0 && all.length > limit ? { cut: true as const } : {}) };
   }).filter((s) => s.items.length > 0);
+}
+
+/** The entry that Enter means before the person moves: the first one, but "Assign to me" (the one write) only when they typed the word "assign". */
+export function startOf(flat: readonly Command[], typed: string): Command | undefined {
+  return typed.toLowerCase().includes('assign') ? flat[0] : flat.find((c) => c.does.kind !== 'assign');
 }
 
 /** The words said politely after every change: the count, or that nothing matches. */

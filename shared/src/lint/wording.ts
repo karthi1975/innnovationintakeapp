@@ -63,7 +63,7 @@ export function lintWording(ctx: LintContext): void {
       ctx.report('id-like-label', `The label "${q.label}" of question ${q.id} looks like a technical id. Write it as a question or phrase a person would read.`, `questions[${i}].label`, entity);
     }
     if (!ctx.inView.has(q.id) && !q.required) {
-      ctx.report('question-not-in-view', `${ctx.describeQuestion(q.id)} is in no view, so nobody can answer it. Add it to a view or remove it.`, `questions[${i}]`, entity);
+      ctx.report('question-not-in-view', `${ctx.describeQuestion(q.id)} is on no page, so nobody can answer it. Add it to a page or remove it.`, `questions[${i}]`, entity);
     }
   });
   ctx.def.sections.forEach((s, i) => {

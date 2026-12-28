@@ -10,6 +10,7 @@ import type { Definition } from '@intake/shared/definitions/types';
 import { confirmationHash, confirmedBeforeChange } from '@intake/shared/engine/workflow/index';
 import { isCommitteeInsightsPayload, type CommitteeInsightsPayload } from '@intake/shared/ports/insights';
 import { ConflictError } from '@intake/shared/ports/errors';
+import { intakeRoleInText } from '@intake/shared/policy/index';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { isCommitteeSummaryPayload } from '../../ai/tasks/committeeSummary.ts';
@@ -55,6 +56,7 @@ export async function getCommitteeSummary(deps: AiDeps, actor: AuthContext, id: 
           confirmedBy: cs.confirmedBy,
           confirmedAt: cs.confirmedAt ?? ws.updatedAt,
           edited: cs.edited === true,
+          editor: intakeRoleInText(def),
           ...structureOf(confirmedDraft?.payload),
           outdated,
           ...(outdated ? { outdatedLabel: CONFIRMED_BEFORE_CHANGE } : {}),

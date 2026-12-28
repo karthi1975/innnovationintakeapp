@@ -7,12 +7,13 @@
 import { makeStyles, tokens } from '@fluentui/react-components';
 import { CheckmarkCircle16Regular, Clock16Regular, Delete16Regular, DismissCircle16Regular, Warning16Regular } from '@fluentui/react-icons';
 import type { AttachmentDto, AttachmentKindView, AttachmentStatus } from '@intake/shared/api/attachments';
+import { COORDINATOR_LABEL } from '@intake/shared/policy/roleLabel';
 import type { ReactElement, ReactNode } from 'react';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppBadge, AppButton } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
-import { formatWhen } from '../submission/format.ts';
+import { formatOnWhen, formatWhen } from '../submission/format.ts';
 import { STATUS_WORDS, formatBytes } from './attachmentWords.ts';
 
 export interface AppFileRowProps {
@@ -25,6 +26,8 @@ export interface AppFileRowProps {
   onRetag?: ((file: AttachmentDto) => void) | undefined;
   /** The change of kind is open for this file: its form, drawn under the row's text. */
   retagForm?: ReactNode;
+  /** What the person who handles this request is called; the older types say "analyst". */
+  intakeRole?: string | undefined;
   /** The link for this file is being fetched. */
   opening?: boolean | undefined;
   /** Why this file could not be opened, in words. */
@@ -60,14 +63,14 @@ const useStyles = makeStyles({
   problem: { margin: 0, color: brand.redDarker, fontWeight: tokens.fontWeightSemibold },
 });
 
-export function AppFileRow({ file, onDownload, onRemove, opening, problem, kinds, onRetag, retagForm }: AppFileRowProps) {
+export function AppFileRow({ file, onDownload, onRemove, opening, problem, kinds, onRetag, retagForm, intakeRole }: AppFileRowProps) {
   const styles = useStyles();
   const word = STATUS_WORDS[file.status];
   const statusText = file.statusLabel !== '' ? file.statusLabel : word.label;
   if (file.status === 'removed') {
     // A notice: nothing can be opened, changed or removed. Staff read who (a role), when and why; the owner reads the date only.
     const r = file.removal;
-    const when = r ? formatWhen(r.at) : '';
+    const when = r ? formatOnWhen(r.at) : '';
     return (
       <li className={styles.row}>
         <div className={styles.head}>
@@ -76,7 +79,7 @@ export function AppFileRow({ file, onDownload, onRemove, opening, problem, kinds
             {statusText}
           </AppBadge>
         </div>
-        <p className={styles.small}>{r?.by !== undefined ? `Removed by ${r.by} on ${when}.` : when ? `Removed on ${when}.` : 'Removed.'}</p>
+        <p className={styles.small}>{r?.by !== undefined ? `Removed by ${r.by} ${when}.` : when ? `Removed ${when}.` : 'Removed.'}</p>
         {r?.reason !== undefined ? <p className={styles.small}>{`Reason: ${r.reason}`}</p> : null}
       </li>
     );
@@ -115,7 +118,7 @@ export function AppFileRow({ file, onDownload, onRemove, opening, problem, kinds
             Remove…
           </AppButton>
         ) : file.mine && file.status !== 'uploading' ? (
-          <span className={styles.small}>Only an analyst can remove this now.</span>
+          <span className={styles.small}>{`Only ${intakeRole === COORDINATOR_LABEL ? 'the intake coordinator' : 'an analyst'} can remove this now.`}</span>
         ) : null}
       </div>
       {retagForm}

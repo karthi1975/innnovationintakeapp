@@ -49,7 +49,7 @@ describe('sign-in page: the look', () => {
   });
 
   it('says why the person is here again before the boxes', () => {
-    page({ expired: true, kept: true });
+    page({ expired: true, byHour: true, kept: true });
     const box = screen.getByLabelText('User name');
     for (const words of [HOSTED_WORDS.expired, HOSTED_WORDS.kept]) {
       expect(screen.getByText(words).compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

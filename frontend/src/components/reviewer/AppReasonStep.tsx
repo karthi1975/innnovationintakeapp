@@ -33,6 +33,7 @@ import { useStepWords, useWordsOf } from './stepWords.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { text } from '../../theme/semantic.ts';
 import { AppButton, AppMessageBar, type AppButtonVariant } from '../common/index.ts';
+import { whileSettling } from '../../hooks/useShowsMessages.ts';
 import { useUnsaved } from '../layout/unsaved/index.ts';
 import { AppFold } from '../motion/index.ts';
 
@@ -153,6 +154,20 @@ export function AppReasonStep({
     if (open) goRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [open, reason]);
 
+  // A failure is said above the button: it is brought into view whole, the button first so that both are when there is room. The cursor is not moved.
+  const failedRef = useRef<HTMLDivElement>(null);
+  const buttonsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const said = failedRef.current;
+    if (failure === null || !said) return undefined;
+    const show = (): void => {
+      buttonsRef.current?.scrollIntoView?.({ block: 'nearest' });
+      said.scrollIntoView?.({ block: 'nearest' });
+    };
+    show();
+    return whileSettling([said], show);
+  }, [failure]);
+
   const leave = (): void => {
     setReason('');
     onCancel();
@@ -209,15 +224,17 @@ export function AppReasonStep({
           </p>
         </div>
         {lost && !doubtSaidElsewhere && !(failure !== null && failure.text === '') ? (
-          <LostNotice earlier={!ownLost} state={again.state} onReload={() => void again.run().then((ok) => ok && setFailure(null))} />
+          <div ref={failedRef}>
+            <LostNotice earlier={!ownLost} state={again.state} onReload={() => void again.run().then((ok) => ok && setFailure(null))} />
+          </div>
         ) : failure && failure.text !== '' ? (
-          <div role="alert">
+          <div ref={failedRef} role="alert">
             <AppMessageBar intent="error" title="It was not done.">
               {failure.text} {afterFailure?.(failure.error)}
             </AppMessageBar>
           </div>
         ) : null}
-        <div className={styles.row}>
+        <div ref={buttonsRef} className={styles.row}>
           <AppButton
             variant={variant}
             disabledFocusable={!ready || busy}

@@ -6,7 +6,7 @@ import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { SubmitterView } from '@intake/shared/policy/project';
 import type { AnswerValue, QuestionId } from '@intake/shared/definitions/types';
 import { useState } from 'react';
-import { AppFilesDisclosure } from '../../components/attachments/index.ts';
+import { AppFilesDisclosure, countedFiles } from '../../components/attachments/index.ts';
 import { AppBadge, AppDisclosure } from '../../components/common/index.ts';
 import { formatAnswer } from '../../components/fields/registry.ts';
 import type { PinnedDefinition } from '../../services/typesService.ts';
@@ -120,7 +120,7 @@ export function RequestFolds({ view: v, mine, recorded, notNeeded, definitionLoa
 
       <EarlierQuestions rounds={v.earlierInfo} />
 
-      <AppFilesDisclosure plain submissionId={v.id} requestName={requestName} initialCount={v.attachments.length} />
+      <AppFilesDisclosure plain submissionId={v.id} requestName={requestName} initialCount={countedFiles(v.attachments)} />
 
       <AppDisclosure quiet plain title="History" count={v.history.length} onToggle={(open) => open && setHistoryOpened(true)}>
         {historyOpened ? <HistoryList id={v.id} /> : null}

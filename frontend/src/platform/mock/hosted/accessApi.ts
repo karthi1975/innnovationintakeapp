@@ -7,18 +7,26 @@ export const __LOCAL_ONLY_DO_NOT_DEPLOY__ = '__LOCAL_ONLY_DO_NOT_DEPLOY__';
  *   GET  /access/session   -> 200 { signedIn: true, username, expiresAt } | 401 { signedIn: false }
  *   POST /access/sign-out  -> 204
  */
-export type SessionState = { kind: 'signedIn'; username: string } | { kind: 'signedOut' } | { kind: 'unknown' };
+export type SessionState = { kind: 'signedIn'; username: string; /** When it ends, by this computer's clock; null when the server did not say. */ endsAt: number | null } | { kind: 'signedOut' } | { kind: 'unknown' };
 export type SignInResult = { kind: 'ok' } | { kind: 'invalid' } | { kind: 'tooMany'; retryAfterSeconds: number } | { kind: 'unreachable' };
 
 const SAME_ORIGIN: RequestInit = { credentials: 'same-origin', cache: 'no-store' };
+
+/** The end of the session by this computer's clock. The time left is counted from the server's own time, so a wrong clock here does not matter. */
+function endOf(res: Response, expiresAt: unknown): number | null {
+  const end = typeof expiresAt === 'string' ? Date.parse(expiresAt) : Number.NaN;
+  if (Number.isNaN(end)) return null;
+  const server = Date.parse(res.headers.get('date') ?? '');
+  return Number.isNaN(server) ? end : Date.now() + (end - server);
+}
 
 export async function getSession(): Promise<SessionState> {
   try {
     const res = await fetch('/access/session', { ...SAME_ORIGIN, headers: { accept: 'application/json' } });
     if (res.status === 401) return { kind: 'signedOut' };
     if (res.status !== 200) return { kind: 'unknown' };
-    const body = (await res.json()) as { signedIn?: unknown; username?: unknown };
-    return body.signedIn === true && typeof body.username === 'string' ? { kind: 'signedIn', username: body.username } : { kind: 'signedOut' };
+    const body = (await res.json()) as { signedIn?: unknown; username?: unknown; expiresAt?: unknown };
+    return body.signedIn === true && typeof body.username === 'string' ? { kind: 'signedIn', username: body.username, endsAt: endOf(res, body.expiresAt) } : { kind: 'signedOut' };
   } catch {
     return { kind: 'unknown' };
   }

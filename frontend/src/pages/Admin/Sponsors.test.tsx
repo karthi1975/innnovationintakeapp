@@ -113,6 +113,18 @@ describe('Sponsors: the list', () => {
     expect(screen.getByText('Robin Sample')).toBeInTheDocument();
   });
 
+  it('finds a name with letters that are not on every keyboard, typed with plain ones (QA-known-problems 11)', async () => {
+    const user = userEvent.setup();
+    fake.sponsors.push(sponsorRow('sp9', 'Łukasz Wójcik'));
+    await open();
+    for (const typed of ['Lukasz', 'Luk', 'wojcik']) {
+      await user.clear(screen.getByRole('textbox', { name: 'Find a sponsor' }));
+      await user.type(screen.getByRole('textbox', { name: 'Find a sponsor' }), typed);
+      expect(within(screen.getByRole('list', { name: 'Approved sponsors' })).getByText('Łukasz Wójcik')).toBeInTheDocument();
+      expect(screen.queryByText('Quinn Example')).toBeNull();
+    }
+  });
+
   it('says "No inactive sponsors." and "No active sponsors."', async () => {
     const user = userEvent.setup();
     fake.sponsors = [sponsorRow('sp1', 'Quinn Example')];

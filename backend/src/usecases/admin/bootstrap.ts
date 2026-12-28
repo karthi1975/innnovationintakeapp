@@ -23,7 +23,9 @@ import { ConflictError } from '@intake/shared/ports/errors';
 import type { DefinitionProvider, DefinitionStore } from '@intake/shared/ports/definitions';
 
 export const SEED_ACTOR = 'system:seed';
-export const SEED_NOTES = 'Initial version from the seed.';
+export const SEED_NOTES = 'The first version. It came with the app.';
+/** The note stores filled before this wording hold. It is never rewritten there; `versions.ts` shows it as `SEED_NOTES`. */
+export const OLD_SEED_NOTES = 'Initial version from the seed.';
 
 export interface BootstrapDeps {
   definitions: DefinitionProvider;

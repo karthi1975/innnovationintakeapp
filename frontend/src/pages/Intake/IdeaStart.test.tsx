@@ -34,6 +34,13 @@ describe('IdeaStart: two ways to begin (D-51)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Start an EDW request' })).toBeInTheDocument();
   });
 
+  it('does not say "request" twice for a type whose name already ends with it, in the heading and in the page title', async () => {
+    fake.types = [...fake.types, { id: 'itRequest', label: 'IT request', description: '', referencePrefix: 'ITR', order: 5, publishedVersion: 1, startable: true, aiDraft: false }];
+    renderApp('/new/itRequest');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Start an IT request' })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toMatch(/Start an IT request(?! request)/));
+  });
+
   it('a type without AI drafting shows only the form way in', async () => {
     const user = userEvent.setup();
     fake.types = fake.types.map((t) => (t.id === 'innovation' ? { ...t, aiDraft: false } : t));

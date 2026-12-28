@@ -20,7 +20,7 @@ import { AppBadge, AppButton, AppRadioGroup } from '../../common/index.ts';
 import { AppConditionBuilder } from '../AppConditionBuilder.tsx';
 import { useHadKept } from '../keptWords.ts';
 import { useState, type ReactNode } from 'react';
-import { notDecidedText, ROLE_NAMES, SETTING_KEYS, SETTING_LABELS, settingNumbers, stageChoices, transitionChoices, type SettingKey } from './doorModel.ts';
+import { notDecidedText, roleNames, SETTING_KEYS, SETTING_LABELS, settingNumbers, stageChoices, transitionChoices, type SettingKey } from './doorModel.ts';
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: density.gap.section },
@@ -50,6 +50,7 @@ export function SettingsEditor({ requirement: r, definition, send, answers, onAn
     setWhenMode(r.settings.appliesWhen === 'always' ? 'always' : r.settings.appliesWhen ? 'when' : null);
   }
   const s = r.settings;
+  const names = roleNames(definition);
   const save = (key: keyof RequirementSettings, value: RequirementSettings[keyof RequirementSettings]): void =>
     void send({ op: 'update', collection: 'doorRequirement', id: r.id, set: { settings: { ...s, [key]: value } } });
   const saveRecorded = (value: boolean | null): void => void send({ op: 'update', collection: 'doorRequirement', id: r.id, set: { allowRecordedElsewhere: value } } as DefinitionEdit);
@@ -90,9 +91,9 @@ export function SettingsEditor({ requirement: r, definition, send, answers, onAn
               key,
               s.responsible !== null,
               <div className={styles.list}>
-                <p className={styles.note}>Choose everyone who does the work. {responsible.length > 1 ? `${ROLE_NAMES[responsible[0]!]} is told first.` : 'The first one chosen is told first.'}</p>
+                <p className={styles.note}>Choose everyone who does the work. {responsible.length > 1 ? `${names[responsible[0]!]} is told first.` : 'The first one chosen is told first.'}</p>
                   {(['submitter', 'ba', 'reviewer'] as ResponsibleRole[]).map((role) => (
-                    <Checkbox key={role} label={ROLE_NAMES[role]} checked={responsible.includes(role)} onChange={(_, d) => save('responsible', toggle(responsible, role, d.checked === true))} />
+                    <Checkbox key={role} label={names[role]} checked={responsible.includes(role)} onChange={(_, d) => save('responsible', toggle(responsible, role, d.checked === true))} />
                   ))}
               </div>,
               () => save('responsible', null),

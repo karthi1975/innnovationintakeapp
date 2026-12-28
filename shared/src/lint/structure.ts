@@ -57,7 +57,7 @@ function lintQuestion(ctx: LintContext, q: Question, path: string): void {
     checkCondition(ctx, q.required, { kind: 'question', ownerId: q.id, decides: 'required' }, `${path}.required`, entity);
   }
   if (q.required && (!ctx.inView.has(q.id) || (q.visibleWhen && neverTrue(q.visibleWhen)))) {
-    const why = !ctx.inView.has(q.id) ? 'it is in no view' : 'its visibility condition can never be true';
+    const why = !ctx.inView.has(q.id) ? 'it is on no page' : 'its visibility condition can never be true';
     ctx.report('required-never-visible', `${ctx.describeQuestion(q.id)} is required, but ${why}, so nobody could ever answer it.`, `${path}.required`, entity);
   }
   if (q.carryForward) lintCarryForward(ctx, q, path, entity);
@@ -103,7 +103,7 @@ function lintDescribeFrom(ctx: LintContext, q: Question, describeFrom: string, m
 function lintView(ctx: LintContext, v: import('../definitions/types.ts').View, path: string): void {
   const entity = { kind: 'view', id: v.id };
   if (v.questionIds.length === 0) {
-    ctx.report('empty-view', `The view "${v.title}" (${v.id}) has no questions. Add a question or remove the view.`, `${path}.questionIds`, entity);
+    ctx.report('empty-view', `The page "${v.title}" (${v.id}) has no questions. Add a question or remove the page.`, `${path}.questionIds`, entity);
   }
   const seen = new Set<string>();
   v.questionIds.forEach((id, i) => {

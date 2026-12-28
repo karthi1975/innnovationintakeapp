@@ -8,11 +8,13 @@ import { renderWithProviders } from '../../../test/renderWithProviders.tsx';
 import type { PlatformContract } from '../../types.ts';
 import { PERSONA_STORAGE_KEY, usePersonaStore } from '../personaStore.ts';
 import * as hosted from './index.ts';
-import { SIGNED_IN_MARK_KEY, useHostedSession } from './sessionStore.ts';
+import { SESSION_END_KEY, SIGNED_IN_MARK_KEY, useHostedSession } from './sessionStore.ts';
 
 const { PlatformAuthGate, PlatformBanner } = hosted;
 const BANNER_MESSAGE = 'Made-up data only. Do not enter real patient or personal information.';
 const EXPIRED = 'You were signed out after one hour. Sign in again to continue.';
+/** Signed out, and the hour is not known to be why. */
+const ENDED = 'You are signed out. Sign in again to continue.';
 const WRONG = 'The user name or password is not right.';
 
 type Reply = { status: number; body?: unknown };
@@ -27,7 +29,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   usePersonaStore.setState({ personaId: null });
-  useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false });
+  useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false, endsAt: null });
   calls = [];
   routes = {};
   vi.stubGlobal(
@@ -44,6 +46,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const signedIn: Handler = () => ({ status: 200, body: { signedIn: true, username: 'tester-one', expiresAt: '2030-01-01T00:00:00Z' } });
+/** A session whose hour is over by the time it is refused. */
+const signedInToTheEnd: Handler = () => ({ status: 200, body: { signedIn: true, username: 'tester-one', expiresAt: '2020-01-01T00:00:00Z' } });
 const notSignedIn: Handler = () => ({ status: 401, body: { signedIn: false } });
 
 function renderGate() {
@@ -210,7 +214,7 @@ describe('hosted banner after sign-in', () => {
 
 describe('hosted signed-out redirect (expired session)', () => {
   it('a 401 from the gate sends the person to the sign-in page with the expiry line and does NOT clear the chosen person', async () => {
-    routes['GET /access/session'] = signedIn;
+    routes['GET /access/session'] = signedInToTheEnd;
     usePersonaStore.setState({ personaId: 'ana-shah' });
     renderGate();
     expect(await screen.findByText('the app')).toBeInTheDocument();
@@ -229,7 +233,7 @@ describe('hosted signed-out redirect (expired session)', () => {
   });
 
   it('after signing in again the same person is still chosen and the app returns', async () => {
-    routes['GET /access/session'] = signedIn;
+    routes['GET /access/session'] = signedInToTheEnd;
     usePersonaStore.setState({ personaId: 'ana-shah' });
     renderGate();
     await screen.findByText('the app');
@@ -291,7 +295,7 @@ describe('hosted banner content per state', () => {
   });
 
   it('sign-in page after the hour ended: only TEST SITE and the message; no person, no Switch person; person remembered', async () => {
-    routes['GET /access/session'] = signedIn;
+    routes['GET /access/session'] = signedInToTheEnd;
     usePersonaStore.setState({ personaId: 'ana-shah' });
     renderGate();
     await screen.findByText('the app');
@@ -321,7 +325,7 @@ describe('signed-out line on a fresh load', () => {
     routes['GET /access/session'] = notSignedIn;
     usePersonaStore.setState({ personaId: 'ana-shah' });
     renderGate();
-    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+    expect(await screen.findByText(ENDED)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Test site notice' })).not.toHaveTextContent(/Acting as/);
   });
 
@@ -329,7 +333,7 @@ describe('signed-out line on a fresh load', () => {
     routes['GET /access/session'] = notSignedIn;
     sessionStorage.setItem(SIGNED_IN_MARK_KEY, '1');
     renderGate();
-    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+    expect(await screen.findByText(ENDED)).toBeInTheDocument();
   });
 
   it('signing in writes the marker; a later fresh load with an invalid cookie then shows the line', async () => {
@@ -343,9 +347,9 @@ describe('signed-out line on a fresh load', () => {
     await u.type(screen.getByLabelText('Password'), 'fake-pass-1{Enter}');
     await waitFor(() => expect(sessionStorage.getItem(SIGNED_IN_MARK_KEY)).toBe('1'));
     first.unmount();
-    useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false });
+    useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false, endsAt: null });
     renderGate();
-    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+    expect(await screen.findByText(ENDED)).toBeInTheDocument();
   });
 
   it('a deliberate sign out clears the marker, so the next sign-in page is plain', async () => {
@@ -357,5 +361,62 @@ describe('signed-out line on a fresh load', () => {
     await screen.findByRole('heading', { name: /sign in/i });
     expect(sessionStorage.getItem(SIGNED_IN_MARK_KEY)).toBeNull();
     expect(screen.queryByText(EXPIRED)).toBeNull();
+  });
+});
+
+describe('the hour is said only when it is why (QA-known-problems 12)', () => {
+  it('signed out in another tab: neutral words, the app and what was typed kept behind the page', async () => {
+    routes['GET /access/session'] = signedIn; // the hour is far from over
+    usePersonaStore.setState({ personaId: 'ana-shah' });
+    renderGate();
+    await screen.findByText('the app');
+    routes['GET /access/session'] = notSignedIn;
+    hosted.handleUnauthorized();
+    expect(await screen.findByText(ENDED)).toBeInTheDocument();
+    expect(screen.queryByText(EXPIRED)).toBeNull();
+    expect(screen.getByText(/What you typed is still on this page/)).toBeInTheDocument();
+    expect(screen.getByText('the app').closest('[inert]')).not.toBeNull();
+    expect(usePersonaStore.getState().personaId).toBe('ana-shah');
+  });
+
+  it('after signing in on the page the end of the new session is learned, so the hour is said when it is over', async () => {
+    routes['GET /access/session'] = notSignedIn;
+    routes['POST /access/sign-in'] = () => {
+      routes['GET /access/session'] = signedInToTheEnd;
+      return { status: 204 };
+    };
+    const u = userEvent.setup();
+    renderGate();
+    await u.type(await screen.findByLabelText('User name'), 'tester-one');
+    await u.type(screen.getByLabelText('Password'), 'fake-pass-1{Enter}');
+    await waitFor(() => expect(sessionStorage.getItem(SESSION_END_KEY)).toBe(String(Date.parse('2020-01-01T00:00:00Z'))));
+    routes['GET /access/session'] = notSignedIn;
+    hosted.handleUnauthorized();
+    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+  });
+
+  it('a fresh load knows it too, and a deliberate sign out forgets it', async () => {
+    routes['GET /access/session'] = notSignedIn;
+    sessionStorage.setItem(SIGNED_IN_MARK_KEY, '1');
+    sessionStorage.setItem(SESSION_END_KEY, String(Date.now() - 1000));
+    const first = renderGate();
+    expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
+    first.unmount();
+    useHostedSession.setState({ phase: 'checking', username: null, expiredNotice: false, hourOver: false, endsAt: null });
+    routes['GET /access/session'] = signedIn;
+    routes['POST /access/sign-out'] = () => ({ status: 204 });
+    renderGate();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Sign out of the test site' }));
+    await screen.findByRole('heading', { name: /sign in/i });
+    expect(sessionStorage.getItem(SESSION_END_KEY)).toBeNull();
+  });
+
+  it("a clock on this computer that is wrong does not matter: the time left is counted from the server's own time", async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ signedIn: true, username: 'tester-one', expiresAt: '2020-01-01T01:00:00Z' }), { status: 200, headers: { 'content-type': 'application/json', date: 'Wed, 01 Jan 2020 00:00:00 GMT' } })));
+    renderGate();
+    await screen.findByRole('button', { name: 'Sign out of the test site' });
+    const left = Number(sessionStorage.getItem(SESSION_END_KEY)) - Date.now();
+    expect(left).toBeGreaterThan(59 * 60_000);
+    expect(left).toBeLessThanOrEqual(60 * 60_000);
   });
 });

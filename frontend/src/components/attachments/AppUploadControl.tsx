@@ -18,7 +18,7 @@ import { toApiFailure } from '../../services/submissionService.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppButton } from '../common/index.ts';
-import { PHI_UPLOAD_WARNING, STATUS_WORDS, describeUploadError } from './attachmentWords.ts';
+import { PHI_UPLOAD_WARNING, STATUS_WORDS, countedFiles, describeUploadError } from './attachmentWords.ts';
 
 export interface AppUploadControlProps {
   /** Button text, for example "Choose a file". */
@@ -46,7 +46,7 @@ export interface AppUploadControlProps {
 type Run =
   | { kind: 'idle' }
   | { kind: 'sending'; name: string; percent: number }
-  | { kind: 'added'; name: string; status: AttachmentDto['status'] }
+  | { kind: 'added'; id: string; name: string; status: AttachmentDto['status'] }
   | { kind: 'cancelled'; name: string }
   | { kind: 'refused'; message: string; retry?: File };
 
@@ -68,6 +68,14 @@ export function AppUploadControl({ label, accessibleName, acceptedInWords, exten
   const uid = useId();
   const input = useRef<HTMLInputElement>(null);
   const [run, setRun] = useState<Run>({ kind: 'idle' });
+  // When a file goes, what this control last said may be about it, or no longer true (the count, the total): it is taken back. A file on its way,
+  // and one that can still be tried again, stay.
+  const files = countedFiles(existing);
+  const [filesBefore, setFilesBefore] = useState(files);
+  if (files !== filesBefore) {
+    setFilesBefore(files);
+    if (files < filesBefore && run.kind !== 'sending' && !(run.kind === 'refused' && run.retry)) setRun({ kind: 'idle' });
+  }
   const sending = run.kind === 'sending';
   const retryFile = run.kind === 'refused' ? run.retry : undefined;
   // Pressing Cancel while a file is on its way stops the send; nothing is added.
@@ -79,7 +87,7 @@ export function AppUploadControl({ label, accessibleName, acceptedInWords, exten
     controller.current = mine;
     try {
       const added = await onUpload(file, (sent, total) => !mine.signal.aborted && setRun({ kind: 'sending', name: file.name, percent: percentOf(sent, total) }), mine.signal);
-      setRun({ kind: 'added', name: file.name, status: added.status });
+      setRun({ kind: 'added', id: added.id, name: file.name, status: added.status });
     } catch (error) {
       if (error instanceof UploadCancelled || mine.signal.aborted) {
         setRun({ kind: 'cancelled', name: file.name });
@@ -100,6 +108,8 @@ export function AppUploadControl({ label, accessibleName, acceptedInWords, exten
     else void send(file);
   };
 
+  // The file as the list has it now: its check may have finished since it was added.
+  const addedStatus = run.kind === 'added' ? (existing.find((a) => a.id === run.id)?.status ?? run.status) : undefined;
   const counted = existing.filter((a) => a.status !== 'infected' && a.status !== 'removed');
   const totalBytes = counted.reduce((n, a) => n + a.size, 0);
   // Progress is said in steps of ten, so a screen reader is not read every number.
@@ -149,7 +159,7 @@ export function AppUploadControl({ label, accessibleName, acceptedInWords, exten
       <div role="status" aria-live="polite" className={styles.live}>
         {run.kind === 'sending' ? `Uploading ${run.name}… ${spoken}%. Keep this page open until the file is added.` : null}
         {run.kind === 'cancelled' ? `The upload of ${run.name} was cancelled. Nothing was added.` : null}
-        {run.kind === 'added' ? `${run.name} was added. ${STATUS_WORDS[run.status].label}.` : null}
+        {run.kind === 'added' && addedStatus ? `${run.name} was added. ${STATUS_WORDS[addedStatus].label}.` : null}
       </div>
       <div role="alert">{run.kind === 'refused' ? <p className={styles.refusal}>{run.message}</p> : null}</div>
     </div>

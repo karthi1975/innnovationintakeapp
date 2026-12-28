@@ -30,7 +30,7 @@ export function AppConfirmedSummaryText({ confirmed, signoff, labels }: { confir
         {confirmed.outdatedLabel ? <AppBadge variant="warning">{confirmed.outdatedLabel}</AppBadge> : null}
       </div>
       {insights ? <AppInsights insights={insights} {...(signoff ? { signoff } : {})} {...(labels ? { labels } : {})} /> : <p className={styles.text}>{confirmed.text}</p>}
-      <span className={styles.small}>{`Confirmed by ${confirmed.confirmedBy}${formatWhen(confirmed.confirmedAt) ? `, ${formatWhen(confirmed.confirmedAt)}` : ''}${confirmed.edited ? '. Edited by the analyst from the AI draft' : ''}.`}</span>
+      <span className={styles.small}>{`Confirmed by ${confirmed.confirmedBy}${formatWhen(confirmed.confirmedAt) ? `, ${formatWhen(confirmed.confirmedAt)}` : ''}${confirmed.edited ? `. Edited by ${confirmed.editor ?? 'the analyst'} from the AI draft` : ''}.`}</span>
     </div>
   );
 }

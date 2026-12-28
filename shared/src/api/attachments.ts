@@ -176,6 +176,8 @@ export interface ListAttachmentsResponse {
   available: boolean;
   /** Whether files are virus-scanned here; false on a local run. */
   scanned: boolean;
+  /** What the person who handles this request is called on its type: "Intake coordinator" or "Business analyst". Absent from an older server. */
+  intakeRole?: string;
 }
 
 /** Where to send the bytes. A plain PUT of the file body to `url` with the headers given. */

@@ -4,6 +4,7 @@ import type { MisrouteFlagView, ResolveFlagRequest, ResolveFlagResponse } from '
 import type { DomainId } from '@intake/shared/definitions/types';
 import type { WorkflowSubmission } from '@intake/shared/engine/workflow/index';
 import type { MisrouteFlagRecord } from '@intake/shared/ports/flags';
+import { intakeRoleInText } from '@intake/shared/policy/index';
 import type { AuthContext, HistoryEvent } from '@intake/shared/ports/models';
 import { DomainError, invalid, notFound } from '../../http/domainError.ts';
 import { authorize, loadSubmission, toAggregate } from '../submissions/access.ts';
@@ -17,7 +18,7 @@ export async function raiseMisrouteFlag(deps: WorkspaceDeps, actor: AuthContext,
   const { ws, def } = await loadSubmission(deps, id);
   authorize('flagMisrouted', actor, { submission: ws, domain });
   const reason = input.reason.trim();
-  if (reason === '') throw invalid('Say why this request does not belong with this domain.', { reason: ['Give a reason so the analyst can decide.'] });
+  if (reason === '') throw invalid('Say why this request does not belong with this domain.', { reason: [`Give a reason so ${intakeRoleInText(def)} can decide.`] });
   const now = deps.clock.now();
   const flag: MisrouteFlagRecord = { id: deps.ids.ulid(), domain, reason, by: { oid: actor.oid, name: actor.name }, at: now, status: 'open', version: 0 };
   const event: HistoryEvent = {

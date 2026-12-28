@@ -4,6 +4,7 @@
  */
 import { Text, makeStyles, tokens } from '@fluentui/react-components';
 import type { Definition, Requirement, Stage } from '@intake/shared/definitions/types';
+import { intakeRoleLabel } from '@intake/shared/policy/roleLabel';
 import { brand } from '../../theme/colors.ts';
 import { density, textStyle } from '../../theme/density.ts';
 import { AppMessageBar } from '../common/index.ts';
@@ -22,7 +23,7 @@ const useStyles = makeStyles({
 
 const STAGE_KIND: Readonly<Record<Stage['kind'], string>> = { draft: 'Being written', active: 'In progress', terminal: 'Finished' };
 
-const roleText = (r: string): string => (r === 'ba' ? 'the business analyst' : r === 'admin' ? 'an administrator' : r === 'submitter' ? 'the submitter' : r.startsWith('domain:') ? `the ${r.slice(7)} reviewers` : r);
+const roleText = (r: string, def: Definition): string => (r === 'ba' ? `the ${intakeRoleLabel(def).toLowerCase()}` : r === 'admin' ? 'an administrator' : r === 'submitter' ? 'the submitter' : r.startsWith('domain:') ? `the ${r.slice(7)} reviewers` : r);
 
 function requirementText(r: Requirement, def: Definition): string {
   if ('viewComplete' in r) return `“${def.views.find((v) => v.id === r.viewComplete)?.title ?? r.viewComplete}” is complete`;
@@ -51,7 +52,7 @@ export function WorkflowView({ definition: def }: { definition: Definition }) {
               {s.id === def.workflow.initial ? ' (where a request starts)' : ''}
             </span>
             <span>
-              {STAGE_KIND[s.kind]}. With {s.owner === 'routedDomains' ? 'the routed domain reviewers' : roleText(s.owner)}. {s.queue ? 'It has a work queue.' : ''}
+              {STAGE_KIND[s.kind]}. With {s.owner === 'routedDomains' ? 'the routed domain reviewers' : roleText(s.owner, def)}. {s.queue ? 'It has a work queue.' : ''}
             </span>
             {s.whatHappensNext ? <span className={styles.note}>{s.whatHappensNext}</span> : null}
           </li>
@@ -65,7 +66,7 @@ export function WorkflowView({ definition: def }: { definition: Definition }) {
           <li key={t.id} className={styles.item}>
             <span className={styles.name}>{t.label}</span>
             <span>
-              From {t.from.map(stageName).join(' or ')} to {typeof t.to === 'string' ? stageName(t.to) : 'the stage it came from'}, by {t.roles.map(roleText).join(' or ')}.
+              From {t.from.map(stageName).join(' or ')} to {typeof t.to === 'string' ? stageName(t.to) : 'the stage it came from'}, by {t.roles.map((r) => roleText(r, def)).join(' or ')}.
             </span>
             {t.requires.length > 0 ? (
               <ul className={styles.inner}>

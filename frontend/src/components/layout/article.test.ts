@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withArticle } from './article.ts';
+import { startRequestWords, withArticle } from './article.ts';
 
 describe('withArticle', () => {
   it.each([
@@ -19,5 +19,16 @@ describe('withArticle', () => {
     expect(withArticle('University')).toBe('a University');
     expect(withArticle('HR')).toBe('an HR');
     expect(withArticle('SQL')).toBe('an SQL');
+  });
+});
+
+describe('startRequestWords', () => {
+  it.each([
+    ['Innovation', 'Start an Innovation request'],
+    ['IT request', 'Start an IT request'],
+    ['Data Request ', 'Start a Data Request'],
+    ['HR', 'Start an HR request'],
+  ])('%s -> %s', (label, expected) => {
+    expect(startRequestWords(label)).toBe(expected);
   });
 });

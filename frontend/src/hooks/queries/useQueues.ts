@@ -9,6 +9,7 @@ import { toApiFailure } from '../../services/submissionService.ts';
 import { queueService } from '../../services/queueService.ts';
 import { typesService } from '../../services/typesService.ts';
 import { workspaceService } from '../../services/workspaceService.ts';
+import { mineChanged } from './listsChanged.ts';
 import { useMe } from './useMe.ts';
 
 export const QUEUE_PAGE_SIZE = 25;
@@ -88,6 +89,7 @@ export function useAssignToMe(typeId: string) {
     onSuccess: (res, item) => {
       patchItem(item.id, (i) => ({ ...i, version: res.version, ...(res.assignee ? { assignee: res.assignee } : {}) }));
     },
+    onSettled: () => mineChanged(qc),
   });
 }
 
@@ -130,9 +132,11 @@ export function useQueuePreview(id: string | undefined, enabled: boolean) {
 
 /** Assigns a request to somebody, or back to nobody (the way Undo restores it). One write; nothing is changed on screen until it succeeds. */
 export function useWorkAssign() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, oid, name, expectedVersion }: { id: string; oid: string | null; name?: string; expectedVersion: number }) =>
       queueService.assign(id, { oid, ...(name !== undefined ? { name } : {}), expectedVersion }),
+    onSettled: () => mineChanged(qc),
   });
 }
 

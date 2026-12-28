@@ -10,5 +10,6 @@ export { AppFilesGate } from './AppFilesGate.tsx';
 export { AppRemoveFileDialog } from './AppRemoveFileDialog.tsx';
 export { AppUploadControl } from './AppUploadControl.tsx';
 export type { AppUploadControlProps } from './AppUploadControl.tsx';
+export { countedFiles } from './attachmentWords.ts';
 export { linkOpener } from './linkOpener.ts';
 export { useUploadSettings } from './useUploadSettings.ts';

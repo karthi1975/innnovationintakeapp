@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Definition } from '@intake/shared/definitions/types';
 import { effectiveAnswers } from '@intake/shared/engine/answers/index';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { AppFilesDisclosure } from '../../components/attachments/index.ts';
+import { AppFilesDisclosure, countedFiles } from '../../components/attachments/index.ts';
 import {
   AnswerChecksContext,
   AppRoutingSuggestions,
@@ -208,7 +208,7 @@ function IntakeFormLoaded({ submission, definition, atCheck }: { submission: Sub
           requestName={submission.view.reference ?? (submission.view.title || 'your request')}
           title="Files"
           note="optional"
-          initialCount={submission.view.attachments.length}
+          initialCount={countedFiles(submission.view.attachments)}
         />
       </HeldWhileReadOnly>
     </div>

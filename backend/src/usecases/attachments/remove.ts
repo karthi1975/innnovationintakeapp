@@ -2,7 +2,7 @@
 import type { RemoveAttachmentRequest, RemoveAttachmentResponse } from '@intake/shared/api/attachments';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { audienceFor, authorize, loadSubmission } from '../submissions/access.ts';
-import { roleLabelOf } from '@intake/shared/policy/index';
+import { intakeRoleLabel, roleLabelOf } from '@intake/shared/policy/index';
 import { authorizeReadFiles, loadRecord, policyAttachment, routedDomains } from './access.ts';
 import type { AttachmentDeps } from './deps.ts';
 import { recordFileEvent } from './history.ts';
@@ -14,7 +14,7 @@ export async function removeAttachment(deps: AttachmentDeps, actor: AuthContext,
   const reason = input.reason?.trim();
   authorize('removeAttachment', actor, { def: loaded.def, submission: loaded.ws, attachment: policyAttachment(record), reason });
   // The record stays as a row ("Removed by <role> on <date>"); the bytes do not.
-  const byRole = audienceFor(actor, loaded.ws) === 'submitter' ? 'Submitter' : roleLabelOf(actor.roles, loaded.def.domains, routedDomains(loaded));
+  const byRole = audienceFor(actor, loaded.ws) === 'submitter' ? 'Submitter' : roleLabelOf(actor.roles, loaded.def.domains, routedDomains(loaded), intakeRoleLabel(loaded.def));
   await deps.attachments.update({ ...record, status: 'removed', removal: { at: deps.clock.now(), byRole, ...(reason !== undefined && reason !== '' ? { reason } : {}) } }, record.version);
   try {
     await deps.blobs.delete(record.blobKey);

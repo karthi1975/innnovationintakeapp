@@ -3,22 +3,25 @@
  * a failure, "This request changed" with Reload, "Send or cancel the open step first", and the words of a step that cannot come back after a
  * reload (to copy). Each is announced as it appears.
  */
-import { Textarea, makeStyles } from '@fluentui/react-components';
+import { Textarea, makeStyles, mergeClasses } from '@fluentui/react-components';
 import type { WorkspaceView } from '@intake/shared/api/workspace';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { AppButton, AppMessageBar } from '../../components/common/index.ts';
 import { useUnsaved } from '../../components/layout/unsaved/index.ts';
+import { STAYS } from '../../hooks/useShowsMessages.ts';
 import { useReadAgain } from '../../components/reviewer/answerLost.ts';
 import { useStepWords } from '../../components/reviewer/index.ts';
 import { LostNotice } from '../../components/reviewer/LostNotice.tsx';
-import { density, textStyle } from '../../theme/density.ts';
-import { text } from '../../theme/semantic.ts';
+import { density, media, textStyle } from '../../theme/density.ts';
+import { surface, text } from '../../theme/semantic.ts';
 import { HeldWords, useHeldKeys } from './HeldWords.tsx';
 import type { useCoordinatorDesk } from './useCoordinatorDesk.ts';
 import type { DeskStep } from './useDeskStep.ts';
 
 const useStyles = makeStyles({
   box: { display: 'flex', flexDirection: 'column', rowGap: density.gap.field, minWidth: 0, paddingBottom: density.gap.field },
+  // The foot is short and scrolls inside itself: "This request changed" and its Reload stay at its top, the open step scrolls under them.
+  stays: { [media.desk]: { position: 'sticky', top: 0, zIndex: 1, backgroundColor: surface.card } },
   muted: { ...textStyle.body, margin: 0, color: text.muted },
 });
 
@@ -48,8 +51,10 @@ export function FootNotice({ d, view, step }: { d: ReturnType<typeof useCoordina
   const lost = d.problem?.kind === 'lost' && (!again.page || (again.doubt && d.open.kind === 'none')); // an open step with a box says it in its own box
   const refusal = d.refused && (inOpen || held);
   if (!refusal && !changed && !failed && !lost && d.orphan === null && !held) return null;
+  // Only that one short message stays; words to copy can be long, and would leave no room under them.
+  const stays = changed && !refusal && !held && d.orphan === null;
   return (
-    <div ref={box} className={styles.box} data-foot-notice="">
+    <div ref={box} className={mergeClasses(styles.box, stays && styles.stays)} data-foot-notice="" {...(stays ? { [STAYS]: '' } : {})}>
       <HeldWords d={d} view={view} step={step} />
       {refusal ? (
         <p className={styles.muted} role="status">

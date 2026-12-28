@@ -15,6 +15,9 @@ describe('holderOf: one rule for who has it now', () => {
     expect(holderOf({ domainReviews: [review('signedOff'), review('awaiting')] }, false)).toBe('The IT domains');
     expect(holderOf({ domainReviews: [review('needsReReview')] }, false)).toBe('The IT domains');
   });
+  it('says The intake team once the request went back to the intake coordinator, even with reviews still open', () => {
+    expect(holderOf({ domainReviews: [review('awaiting')], stage: { id: 'triage' } }, false)).toBe('The intake team');
+  });
   it('says The intake team when nobody else has it, including when every domain has signed', () => {
     expect(holderOf({ domainReviews: [] }, false)).toBe('The intake team');
     expect(holderOf({ domainReviews: [review('signedOff')] }, false)).toBe('The intake team');

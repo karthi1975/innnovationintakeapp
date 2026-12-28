@@ -4,7 +4,7 @@ import type { AttachmentRecord } from '@intake/shared/ports/attachments';
 import type { AuthContext } from '@intake/shared/ports/models';
 import { DomainError, invalid } from '../../http/domainError.ts';
 import { audienceFor, loadSubmission } from '../submissions/access.ts';
-import { roleLabelOf } from '@intake/shared/policy/index';
+import { intakeRoleLabel, roleLabelOf } from '@intake/shared/policy/index';
 import { authorizeUpload, routedDomains } from './access.ts';
 import type { AttachmentDeps } from './deps.ts';
 import { toDto } from './dto.ts';
@@ -43,7 +43,7 @@ export async function startAttachment(deps: AttachmentDeps, actor: AuthContext, 
     status: 'uploading',
     uploadedBy: actor.oid,
     uploadedByName: actor.name,
-    uploadedByRole: audienceFor(actor, loaded.ws) === 'submitter' ? 'Submitter' : roleLabelOf(actor.roles, loaded.def.domains, routedDomains(loaded)),
+    uploadedByRole: audienceFor(actor, loaded.ws) === 'submitter' ? 'Submitter' : roleLabelOf(actor.roles, loaded.def.domains, routedDomains(loaded), intakeRoleLabel(loaded.def)),
     uploadedAt: deps.clock.now(),
     ttl: nowSeconds + ATTACHMENT_UPLOAD_SECONDS,
     version: 1,

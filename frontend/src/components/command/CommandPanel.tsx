@@ -7,7 +7,7 @@ import { brand } from '../../theme/colors.ts';
 import { density, mediaQuery, textStyle, visuallyHidden } from '../../theme/density.ts';
 import { action, border as quiet, surface, text } from '../../theme/semantic.ts';
 import { AppButton } from '../common/index.ts';
-import { countWords, CUT_WORDS, GROUPS, showCommands, type Command, type Shown } from './commands.ts';
+import { countWords, CUT_WORDS, GROUPS, showCommands, startOf, type Command, type Shown } from './commands.ts';
 import type { AssignOutcome, CommandData } from './useCommandData.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { useVisibleHeight } from './useVisibleHeight.ts';
@@ -112,10 +112,12 @@ export interface CommandPanelProps {
   /** What is going on, said while it does ('Looking for …', 'Assigning…'); null when nothing. */
   working: string | null;
   onChoose: (command: Command) => void | Promise<void>;
+  /** The words in the box changed: what was said, or is being asked, about the ones before is over. */
+  onTyped: () => void;
   onClose: () => void;
 }
 
-export function CommandPanel({ data, commands, outcome, working, onChoose, onClose }: CommandPanelProps) {
+export function CommandPanel({ data, commands, outcome, working, onChoose, onTyped, onClose }: CommandPanelProps) {
   const styles = useStyles();
   const uid = useId();
   const [typed, setTyped] = useState('');
@@ -123,17 +125,18 @@ export function CommandPanel({ data, commands, outcome, working, onChoose, onClo
   // until the list is ready, when it is pinned by its id. null: nothing is active (after a choice, or when the chosen entry has gone).
   const [active, setActive] = useState<string | null>('first');
   // One choice at a time: a second Enter in the same tick, or while the first is on its way, sends nothing.
-  const gate = useRef(false);
+  const gate = useRef<Command | null>(null);
   // The row the finger or pointer went down on: it is the one a click means, even if the list slid under it meanwhile.
   const down = useRef<{ command: Command; timer: number } | null>(null);
   const small = useMediaQuery(mediaQuery.small);
   const visible = useVisibleHeight(small);
   const shown: Shown[] = useMemo(() => showCommands(commands, typed, data.state !== 'loading'), [commands, typed, data.state]);
   const flat = shown.flatMap((s) => s.items);
-  const current = active === null ? undefined : active === 'first' ? flat[0] : flat.find((c) => c.id === active);
+  const start = startOf(flat, typed);
+  const current = active === null ? undefined : active === 'first' ? start : flat.find((c) => c.id === active);
   const optionId = (c: Command): string => `${uid}-${c.id.replace(/\s/g, '_')}`;
   // Pinned or dropped as the list arrives (state adjusted while drawing, never after).
-  if (active === 'first' && flat[0]) setActive(flat[0].id);
+  if (active === 'first' && start) setActive(start.id);
   else if (active !== null && active !== 'first' && !flat.some((c) => c.id === active)) setActive(null);
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -157,11 +160,11 @@ export function CommandPanel({ data, commands, outcome, working, onChoose, onClo
   const choose = async (c: Command): Promise<void> => {
     // Going to a page always works; a look-up or an assign on its way holds only the next look-up or assign.
     if (gate.current || (working !== null && c.does.kind !== 'go')) return;
-    gate.current = true;
+    gate.current = c;
     try {
       await onChoose(c);
     } finally {
-      gate.current = false;
+      if (gate.current === c) gate.current = null;
       // After a write nothing is active until the person moves or types (the next row would slide under the cursor).
       if (c.does.kind === 'assign') setActive(null);
     }
@@ -197,6 +200,9 @@ export function CommandPanel({ data, commands, outcome, working, onChoose, onClo
             onChange={(e) => {
               setTyped(e.target.value);
               setActive('first');
+              // A look-up of the words before no longer holds the next choice; an assign on its way still does.
+              if (gate.current?.does.kind === 'lookup') gate.current = null;
+              onTyped();
             }}
             onKeyDown={onKey}
           />

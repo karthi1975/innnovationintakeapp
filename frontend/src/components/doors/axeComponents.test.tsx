@@ -62,6 +62,17 @@ describe('DoorWork', () => {
     expect(await axe(container, noContrast)).toHaveNoViolations();
   });
 
+  it.each([
+    ['none', 'Your intake coordinator works on this with you.'],
+    [undefined, 'Your analyst works on this with you.'],
+  ] as const)('work the person cannot do here names who does it by the request type (routingConfirmation %s)', async (routingConfirmation, words) => {
+    doors = new FakeDoorsApi([requirementView({ requirementId: 'data.form', kind: 'externalForm', label: 'Data form' })]);
+    doors.install();
+    const definition = { ...workspaceDefinition(), doorRequirements: [], workflow: { routingConfirmation } } as unknown as DoorWorkProps['definition'];
+    renderWithProviders(<DoorWork submissionId="r1" requestName="ITR-2026-0001" overview={doors.overview} definition={definition} requestAnswers={{}} workStartsOpen />);
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
   it('does not repeat the blocked reason above the list by default (the page says it beside the blocked control)', async () => {
     const def = withDoorView(workspaceDefinition(), 'sectioned');
     doors = new FakeDoorsApi([requirementView({ requirementId: 'data.intake', kind: 'questions', label: 'Data intake questions', viewId: 'doorv', actions: { saveAnswers: allowed } })]);

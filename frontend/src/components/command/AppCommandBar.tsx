@@ -135,6 +135,13 @@ function Bar({ pages }: { pages: readonly Page[] }) {
     };
   }, [open, behind]);
 
+  /** Other words are in the box: what was said goes, and a look-up of the words before them goes nowhere when it comes back. */
+  const onTyped = (): void => {
+    ticket.current += 1;
+    setOutcome(null);
+    setLooking(null);
+  };
+
   /** Where a whole reference number opens for this person: staff in the workspace, a reviewer in the review of their own domain, anybody else on the request's own page. */
   const landing = async (id: string): Promise<string> => {
     const roles = me.data?.roles ?? [];
@@ -210,6 +217,7 @@ function Bar({ pages }: { pages: readonly Page[] }) {
             outcome={outcome}
             working={looking !== null ? `Looking for ${looking}…` : busy ? 'Assigning…' : null}
             onChoose={(c) => void choose(c)}
+            onTyped={onTyped}
             onClose={() => setOpen(false)}
           />
         </AppDialog>

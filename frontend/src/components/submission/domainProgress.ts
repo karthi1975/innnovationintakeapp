@@ -17,7 +17,15 @@ export interface DomainProgressInput {
   reviews: readonly ReviewIn[];
   /** What the owner may read of each IT domain requirement (state and reason only for `status`). */
   items?: readonly SubmitterDoorItem[] | undefined;
+  /** Where the request is. At the intake coordinator an IT domain that was asked and has not signed off is paused, not waiting or working. */
+  stageId?: string | undefined;
 }
+
+const AT_COORDINATOR = ['triage', 'assessment'];
+/** The stages after which nobody works on a request any more. */
+export const CLOSED_STAGES = ['decided', 'disqualified', 'withdrawn'];
+/** Whether the IT domains can be at work on a request in this stage; an unknown stage says yes, as before. */
+export const domainsAtWork = (stageId: string | undefined): boolean => stageId === undefined || ![...AT_COORDINATOR, ...CLOSED_STAGES].includes(stageId);
 
 export interface DomainProgressRow {
   key: string;
@@ -64,7 +72,7 @@ const quoted = (quotes: readonly string[]): string => {
 const whyOf = (r: SubmitterView['routing'][number] | undefined): string | undefined =>
   r?.addedByAi === true ? `${r.reason}${r.quotes && r.quotes.length > 0 ? ` Your request says ${quoted(r.quotes)}.` : ''}` : r?.reason;
 
-export function domainProgress({ routing, reviews, items = [] }: DomainProgressInput): {
+export function domainProgress({ routing, reviews, items = [], stageId }: DomainProgressInput): {
   rows: DomainProgressRow[];
   total: number;
   signed: number;
@@ -93,6 +101,8 @@ export function domainProgress({ routing, reviews, items = [] }: DomainProgressI
     }
     if (review?.status === 'needsReReview')
       return { ...base, status: 'Needs another look', variant: 'warning', signed: false, state: 'again', comment: review.comment, withdrawn: review.withdrawalReason };
+    if (review !== undefined && stageId !== undefined && AT_COORDINATOR.includes(stageId))
+      return { ...base, status: 'Paused', variant: 'neutral', signed: false, state: 'waiting', withdrawn: review.withdrawalReason };
     return {
       ...base,
       status: started ? 'Working on it' : 'Not started',
@@ -121,9 +131,12 @@ export function domainProgress({ routing, reviews, items = [] }: DomainProgressI
   return { rows, total, signed: rows.filter((r) => r.signed).length, notInvolved: routing.filter((r) => !r.routed && !domains.includes(r.domain)) };
 }
 
-/** The heading over the list: "IT domains working on this: 1 of 3 signed off", or just the name while nothing is routed yet. */
-export const domainProgressHeading = (total: number, signed: number): string =>
-  total > 0 ? `IT domains working on this: ${signed} of ${total} signed off` : 'IT domains working on this';
+/**
+ * The heading over the list: "IT domains working on this: 1 of 3 signed off", or just the name while nothing is routed yet. `atWork` false
+ * (`domainsAtWork`: at the intake coordinator, or closed) says "on this request" instead, because nobody is working on it then.
+ */
+export const domainProgressHeading = (total: number, signed: number, atWork = true): string =>
+  total > 0 ? `IT domains ${atWork ? 'working on this' : 'on this request'}: ${signed} of ${total} signed off` : 'IT domains working on this';
 
 /** What the list says while no domain is routed yet. */
 export const DOMAIN_PROGRESS_EMPTY = 'Not decided yet. Each IT domain and the reason will be listed here.';

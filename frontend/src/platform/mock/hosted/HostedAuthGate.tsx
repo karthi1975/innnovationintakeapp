@@ -23,6 +23,7 @@ import { HOSTED_WORDS } from './words.ts';
 export function HostedAuthGate({ children }: { children: ReactNode }) {
   const phase = useHostedSession((s) => s.phase);
   const expired = useHostedSession((s) => s.expiredNotice);
+  const byHour = useHostedSession((s) => s.hourOver);
   const lastAccount = useHostedSession((s) => s.lastAccount);
   const queryClient = useQueryClient();
   // A new number starts the app afresh (another account signed in).
@@ -39,7 +40,7 @@ export function HostedAuthGate({ children }: { children: ReactNode }) {
     let live = true;
     void getSession().then((s) => {
       if (!live) return;
-      if (s.kind === 'signedIn') useHostedSession.getState().setSignedIn(s.username);
+      if (s.kind === 'signedIn') useHostedSession.getState().setSignedIn(s.username, s.endsAt);
       else useHostedSession.getState().setSignedOut(sessionWasKnown());
     });
     return () => {
@@ -60,6 +61,10 @@ export function HostedAuthGate({ children }: { children: ReactNode }) {
   const behind = phase !== 'signedIn';
 
   const signedIn = (name: string): void => {
+    // Signing in does not say when the new session ends: asked once, so that the page can later say why it ended.
+    void getSession().then((s) => {
+      if (s.kind === 'signedIn') useHostedSession.getState().setEnd(s.endsAt);
+    });
     if (keepApp && lastAccount === name.trim().toLowerCase()) {
       // The same account: nothing is emptied, so the open page keeps its answers; the waiting save goes now.
       giveFocusBack.current = true;
@@ -82,7 +87,7 @@ export function HostedAuthGate({ children }: { children: ReactNode }) {
       ) : phase === 'signedOut' ? (
         <>
           <HostedBanner />
-          <SignInPage expired={expired} kept={keepApp} onSignedIn={signedIn} />
+          <SignInPage expired={expired} byHour={byHour} kept={keepApp} onSignedIn={signedIn} />
         </>
       ) : null}
       {showApp ? (

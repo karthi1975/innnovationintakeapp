@@ -1,6 +1,6 @@
 import type { AnswerValue } from '@intake/shared/definitions/types';
 import type { CreateSubmissionRequest, SaveAnswersRequest, SubmissionResponse } from '@intake/shared/api/submissions';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type Query } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { openAsk } from '../openAsk.ts';
 import { submissionService, type SubmitTransitionRequest } from '../../services/submissionService.ts';
@@ -49,8 +49,9 @@ export function useSubmissionHistory(id: string, cursor: string | undefined, ena
  * One request as its owner sees it. A copy cached before this page opened (the describe page saved the
  * narrative after it was read) is never shown: the page waits for a read made since it opened, because
  * the form takes its starting answers once. Later refetches (window focus) are shown as they arrive.
+ * `refetchInterval`: only for a page with no form (`useFollowedSubmission`).
  */
-export function useSubmission(id: string | undefined) {
+export function useSubmission(id: string | undefined, refetchInterval: (q: Query<SubmissionResponse>) => number | false = () => false) {
   const qc = useQueryClient();
   const cachedAtOpen = useState(() => qc.getQueryState(SUBMISSION_QUERY_KEY(id ?? ''))?.dataUpdatedAt)[0];
   const query = useQuery({
@@ -60,6 +61,7 @@ export function useSubmission(id: string | undefined) {
     staleTime: 0,
     gcTime: 0,
     refetchOnMount: 'always',
+    refetchInterval,
     // The form takes its starting answers once: a re-read after the connection came back would change nothing it shows,
     // and a failed one must not replace a form that holds typed answers (W1).
     refetchOnReconnect: false,

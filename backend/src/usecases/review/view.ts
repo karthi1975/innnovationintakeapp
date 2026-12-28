@@ -5,7 +5,7 @@ import type { Definition, DomainId } from '@intake/shared/definitions/types';
 import { signOffIsCurrent } from '@intake/shared/engine/progress/index';
 import { labelMapsOf, routedReasonLines, triggerKind, type TriggerKind } from '@intake/shared/engine/routing/index';
 import { evaluateSignOff, signOffHash, evaluateWithdrawSignOff, type DomainReviewState, type WorkflowSubmission } from '@intake/shared/engine/workflow/index';
-import { can } from '@intake/shared/policy/index';
+import { can, intakeRoleInText } from '@intake/shared/policy/index';
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { DoorScope } from '../doors/scope.ts';
 import { requirementView } from '../doors/view.ts';
@@ -84,7 +84,7 @@ export function reviewActions(def: Definition, ws: WorkflowSubmission, actor: Au
     : !signOpen.allowed
       ? signOpen
       : flagged
-        ? { allowed: false, reasons: ['You already flagged this request and the analyst has not answered yet.'] }
+        ? { allowed: false, reasons: [`You already flagged this request and ${intakeRoleInText(def)} has not answered yet.`] }
         : { allowed: true, reasons: [] };
   const signOff = reasonsOf(evaluateSignOff(def, ws, actor, domain, doors?.input, doors?.options));
   return {

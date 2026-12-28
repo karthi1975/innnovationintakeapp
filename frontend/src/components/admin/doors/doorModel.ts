@@ -6,6 +6,7 @@
  */
 import type { Contact, DocumentKind, DoorRequirement, RequirementSettings, ResponsibleRole } from '@intake/shared/definitions/doors';
 import type { Definition, Stage, Transition, View } from '@intake/shared/definitions/types';
+import { intakeRoleLabel } from '@intake/shared/policy/roleLabel';
 import { freshId } from '../conditionModel.ts';
 
 export type SettingKey = keyof RequirementSettings | 'allowRecordedElsewhere';
@@ -29,11 +30,12 @@ export const KIND_NAMES: Readonly<Record<RequirementKind, string>> = {
   externalForm: 'Form in another system',
 };
 
-export const ROLE_NAMES: Readonly<Record<ResponsibleRole, string>> = {
+/** Who does the work of a requirement, by the name the request type gives the `ba` role. */
+export const roleNames = (def: Definition): Readonly<Record<ResponsibleRole, string>> => ({
   submitter: 'The request owner',
-  ba: 'The business analyst',
+  ba: `The ${intakeRoleLabel(def).toLowerCase()}`,
   reviewer: "The IT domain's reviewer",
-};
+});
 
 /** Where each undecided setting is tracked: O-29 blocks, O-30 openIn, O-31 submitterSees (REQ door requirements). A setting with no number says so. */
 export function settingNumbers(req: DoorRequirement, key: SettingKey): string[] {

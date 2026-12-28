@@ -1,6 +1,7 @@
 // The one authority for transitions (ARCH "One authority for transitions"). Pure: the server calls it before
 // every write and the browser calls it to explain why a button is disabled.
 import type { StageId, Transition } from '../../definitions/types.ts';
+import { COORDINATOR_LABEL, intakeRoleLabel } from '../../policy/roleLabel.ts';
 import { gatingReasons } from '../doors/doors.ts';
 import type { DoorsInput, StateOptions } from '../doors/types.ts';
 import type { AuthContext, HistoryEvent } from '../../ports/models.ts';
@@ -15,9 +16,10 @@ const refuse = (code: Refusal['code'], ...reasons: string[]): Refusal => ({ allo
 
 const stageLabel = (def: WorkflowEngineDef, id: StageId): string => def.workflow.stages.find((s) => s.id === id)?.label ?? id;
 
-function roleNames(t: Transition): string {
+function roleNames(def: WorkflowEngineDef, t: Transition): string {
+  const intake = intakeRoleLabel(def) === COORDINATOR_LABEL ? 'an intake coordinator' : 'a business analyst';
   return t.roles
-    .map((r) => (r === 'submitter' ? 'the person who submitted the request' : r === 'ba' ? 'a business analyst' : r === 'admin' ? 'an administrator' : `a ${r.slice(7)} reviewer`))
+    .map((r) => (r === 'submitter' ? 'the person who submitted the request' : r === 'ba' ? intake : r === 'admin' ? 'an administrator' : `a ${r.slice(7)} reviewer`))
     .join(' or ');
 }
 
@@ -32,7 +34,7 @@ export function evaluateTransition(
 ): TransitionDecision {
   const t = def.workflow.transitions.find((x) => x.id === transitionId);
   if (!t) return refuse('WRONG_STAGE', `"${transitionId}" is not a step this request type has.`);
-  if (!actorMayRun(actor, t, sub)) return refuse('WRONG_ROLE', `Only ${roleNames(t)} can do "${t.label}".`);
+  if (!actorMayRun(actor, t, sub)) return refuse('WRONG_ROLE', `Only ${roleNames(def, t)} can do "${t.label}".`);
   if (!t.from.includes(sub.stage)) {
     return refuse(
       'WRONG_STAGE',

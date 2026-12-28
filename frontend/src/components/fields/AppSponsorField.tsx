@@ -20,6 +20,7 @@ import { AppButton, AppDisclosure } from '../common/index.ts';
 import { border, pad, radius } from '../common/styles.ts';
 import { AppFieldFrame } from './AppFieldFrame.tsx';
 import { AppPersonField, formatPerson, NOT_CHECKED } from './AppPersonField.tsx';
+import { sponsorMatches } from './sponsorSearch.ts';
 import { useSponsorContext } from './SponsorContext.tsx';
 import { useFieldsReadOnly } from './readOnly.tsx';
 import type { FieldControlProps } from './types.ts';
@@ -40,11 +41,6 @@ export const formatSponsor = (q: Question, value: unknown): string => {
 const detailLine = (title: string | undefined, department: string | undefined): string => [title, department].filter((x): x is string => !!x).join(', ');
 const chipText = (p: PersonAnswer): string => [p.displayName, detailLine(p.title, p.department), p.mail].filter((x): x is string => !!x).join(' · ');
 const optionLine = (s: SponsorOptionDto): string => `${detailLine(s.title, s.department)} · ${s.email}`;
-
-const matches = (s: SponsorOptionDto, text: string): boolean => {
-  const needle = text.toLowerCase();
-  return [s.name, s.title, s.department, s.email].some((part) => part.toLowerCase().includes(needle));
-};
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', rowGap: tokens.spacingVerticalS },
@@ -132,7 +128,7 @@ function ApprovedSponsorField({ question, value, onChange, onBlur, required, err
 
   const items = query.data?.items ?? [];
   const typed = text.trim();
-  const shown = typed === '' ? items : items.filter((s) => matches(s, typed));
+  const shown = typed === '' ? items : items.filter((s) => sponsorMatches(s, typed));
   const noMatch = items.length > 0 && typed !== '' && shown.length === 0;
   const readOnly = useFieldsReadOnly();
   const listOpen = open && shown.length > 0 && !readOnly;

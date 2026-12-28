@@ -9,6 +9,7 @@
 import { makeStyles } from '@fluentui/react-components';
 import { Sparkle16Regular } from '@fluentui/react-icons';
 import type { FollowUpEdit, FollowUpProposalView, FollowUpType, FollowUpView, FollowUpsResponse } from '@intake/shared/api/followUps';
+import { FOLLOW_UP_LABEL } from '@intake/shared/policy/project';
 import { useId, useState } from 'react';
 import { FOLLOW_UPS_KEY, useDraftJob, useFollowUpActions, useFollowUps } from '../../../hooks/queries/useAiStaff.ts';
 import { staffDecisionProblem } from '../../../services/aiStaffService.ts';
@@ -30,6 +31,8 @@ export interface AppFollowUpsProps {
   requestName: string;
   /** Sends the approved questions with the message ("Request more information"). Rejects with the server's words when it cannot. */
   onSend: (followUpIds: string[], message: string) => Promise<void>;
+  /** What the submitter reads beside each question (`followUpLabel` of the request's type). */
+  markedAs?: string | undefined;
 }
 
 const TYPE_WORDS: Record<FollowUpType, string> = { longText: 'Written answer', yesNo: 'Yes or no', singleChoice: 'One choice from a list' };
@@ -47,7 +50,7 @@ const useStyles = makeStyles({
   field: { alignSelf: 'stretch' },
 });
 
-export function AppFollowUps({ submissionId, requestName, onSend }: AppFollowUpsProps) {
+export function AppFollowUps({ submissionId, requestName, onSend, markedAs = FOLLOW_UP_LABEL }: AppFollowUpsProps) {
   const list = useFollowUps(submissionId);
   if (list.isPending) return <AppPanel title="Follow-up questions">Loading the follow-up questions…</AppPanel>;
   if (list.isError) {
@@ -64,7 +67,7 @@ export function AppFollowUps({ submissionId, requestName, onSend }: AppFollowUps
       </AppPanel>
     );
   }
-  return <Loaded submissionId={submissionId} data={list.data} requestName={requestName} onSend={onSend} />;
+  return <Loaded submissionId={submissionId} data={list.data} requestName={requestName} onSend={onSend} markedAs={markedAs} />;
 }
 
 /** The question as a form: its words, and (for a choice) its options kept as they are. */
@@ -96,7 +99,7 @@ function EditQuestion({ initial, approveLabel, busy, onSubmit, onCancel }: { ini
   );
 }
 
-function Loaded({ submissionId, data, requestName, onSend }: { submissionId: string; data: FollowUpsResponse; requestName: string; onSend: AppFollowUpsProps['onSend'] }) {
+function Loaded({ submissionId, data, requestName, onSend, markedAs }: { submissionId: string; data: FollowUpsResponse; requestName: string; markedAs: string; onSend: AppFollowUpsProps['onSend'] }) {
   const styles = useStyles();
   const uid = useId();
   const job = useDraftJob(submissionId, { task: 'followUps' }, FOLLOW_UPS_KEY(submissionId));
@@ -168,7 +171,7 @@ function Loaded({ submissionId, data, requestName, onSend }: { submissionId: str
         <div role="status" aria-live="polite">
           {said}
         </div>
-        <span className={styles.small}>The AI proposes questions and you decide each one. The submitter sees only the questions you approve and send, marked "Drafted with AI and checked by the analyst".</span>
+        <span className={styles.small}>The AI proposes questions and you decide each one. The submitter sees only the questions you approve and send, marked "{markedAs}".</span>
 
         {data.proposals.length > 0 ? (
           <div className={styles.block}>

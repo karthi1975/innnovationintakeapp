@@ -172,7 +172,7 @@ Files: `backend/src/local/hosted/gate/**` (`gate.ts`, `accounts.ts`), `backend/s
 - **The sign-in page.** It is part of the React hosted build (`frontend/src/platform/mock/hosted/`): `HostedAuthGate` asks `GET /access/session`, and when signed out draws `SignInPage` in place of the app, under the banner. The address does not change, so after signing in again the person is back on the same page, with the same persona.
   - It shows the heading "Sign in to the test site", the line "Ask the person who invited you for your user name and password.", labelled fields "User name" and "Password", and a button "Sign in". Enter submits.
   - A problem shows in a block with `role="alert"` that takes focus: "The user name or password is not right.", "Too many tries. Wait N minutes, then try again.", "Enter your user name and password.", or "Could not reach the test site. Check your connection and try again." Nothing says which of the two was wrong.
-  - After a session ends while the person was working, it adds: "You were signed out after one hour. Sign in again to continue."
+  - After a session ends while the person was working, it adds: "You were signed out after one hour. Sign in again to continue." It says this only once the hour is over; when the session ended earlier (signed out in another tab): "You are signed out. Sign in again to continue."
   - Nothing is written to browser storage. The server cookie is the session.
 - **Sign-in contract** (JSON, `cache-control: no-store`).
   - `POST /access/sign-in`, `content-type: application/json`, body at most 2 KB, `{ "username", "password" }`.
@@ -222,7 +222,7 @@ Files: `backend/src/local/hosted/gate/**` (`gate.ts`, `accounts.ts`), `backend/s
   - `PlatformAuthGate`: `HostedAuthGate`. It checks the site session first and draws the sign-in page when signed out. When signed in it renders the existing `MockAuthGate` (`frontend/src/platform/mock/MockAuthGate.tsx`) given an optional `banner` prop and title prefix. Today that gate draws `MockBanner` directly on the picker screen, so without this change the picker would show the wrong banner.
   - `platformDocumentTitle`: `[TEST] <title>`.
   - `PlatformTestControls`: `null`, so the `/local/controls` route does not exist (`frontend/src/router/routes.tsx` already skips it when null).
-  - `handleUnauthorized`: calls `GET /access/session`. Signed in (200) → the persona is unknown to the server, so clear it (today's behaviour). Signed out (401) → the one hour ran out, so show the sign-in page in place with the "signed out after one hour" line, and keep the persona so the same person returns to the same page. If the check itself fails, nothing changes. Without this, `frontend/src/services/api.ts` would send an expired visitor back to the picker in a loop.
+  - `handleUnauthorized`: calls `GET /access/session`. Signed in (200) → the persona is unknown to the server, so clear it (today's behaviour). Signed out (401) → the session ended, so show the sign-in page in place with the line above, and keep the persona so the same person returns to the same page. If the check itself fails, nothing changes. Without this, `frontend/src/services/api.ts` would send an expired visitor back to the picker in a loop.
 - **The sign-in page.** It is drawn under the same banner (`HostedBanner`), so it shows the same label and message at the top, as a region with the same label.
 - `RootLayout` (`frontend/src/components/layout/RootLayout.tsx`) already renders `PlatformBanner` on every page; it does not change.
 

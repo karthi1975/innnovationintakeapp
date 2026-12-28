@@ -24,6 +24,8 @@ export interface AppFileListProps {
   empty: string;
   /** The kinds of document of this request type, for changing a file's kind. */
   kinds?: readonly AttachmentKindView[] | undefined;
+  /** What the person who handles this request is called (`ListAttachmentsResponse.intakeRole`). */
+  intakeRole?: string | undefined;
 }
 
 const useStyles = makeStyles({
@@ -32,7 +34,7 @@ const useStyles = makeStyles({
   live: { margin: 0 },
 });
 
-export function AppFileList({ submissionId, files, label, empty, kinds }: AppFileListProps) {
+export function AppFileList({ submissionId, files, label, empty, kinds, intakeRole }: AppFileListProps) {
   const styles = useStyles();
   const actions = useAttachmentActions(submissionId);
   const [removing, setRemoving] = useState<AttachmentDto | null>(null);
@@ -48,6 +50,8 @@ export function AppFileList({ submissionId, files, label, empty, kinds }: AppFil
     const before = statuses.current;
     statuses.current = new Map(files.map((f) => [f.id, f.status]));
     if (!before) return;
+    // What was said about an earlier file does not stay beside a new one.
+    if (files.some((f) => !before.has(f.id))) setSaid('');
     for (const f of files) {
       const was = before.get(f.id);
       if (was !== 'scanning' && was !== 'uploading') continue;
@@ -85,6 +89,7 @@ export function AppFileList({ submissionId, files, label, empty, kinds }: AppFil
               onDownload={(x) => void open(x)}
               onRemove={setRemoving}
               kinds={kinds}
+              intakeRole={intakeRole}
               onRetag={(x) => setRetagging(x.id)}
               retagForm={
                 retagging === f.id && kinds ? (

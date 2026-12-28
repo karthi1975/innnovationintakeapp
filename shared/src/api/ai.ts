@@ -390,6 +390,8 @@ export interface ConfirmedSummaryView {
   confirmedBy: string;
   confirmedAt: IsoTimestamp;
   edited: boolean;
+  /** Who edits it on this request type, in words inside a sentence ("the intake coordinator"). Absent from an older server. */
+  editor?: string;
   /** As on `ConfirmedScoreView`. */
   outdated?: boolean;
   outdatedLabel?: string;

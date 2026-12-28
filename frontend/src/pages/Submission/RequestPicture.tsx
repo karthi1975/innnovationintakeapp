@@ -5,7 +5,7 @@
 import { Text, makeStyles } from '@fluentui/react-components';
 import type { SubmitterView } from '@intake/shared/policy/project';
 import { AppDomainName } from '../../components/domainFacts/index.ts';
-import { AppRequestLanes, domainProgressHeading, type DomainProgressRow } from '../../components/submission/index.ts';
+import { AppRequestLanes, domainProgressHeading, domainsAtWork, type DomainProgressRow } from '../../components/submission/index.ts';
 import { density, visuallyHidden } from '../../theme/density.ts';
 import { factsOf } from './requestFacts.ts';
 import type { DomainDeciders } from '@intake/shared/engine/routing/index';
@@ -29,7 +29,7 @@ export function RequestPicture({ view, rows, total, signed, deciders, sentOn }: 
   return (
     <section aria-labelledby="domain-progress-heading" className={styles.region}>
       <Text as="h2" id="domain-progress-heading" className={styles.heading}>
-        {domainProgressHeading(total, signed)}
+        {domainProgressHeading(total, signed, domainsAtWork(view.stage.id))}
       </Text>
       <AppRequestLanes rows={rows} stageId={view.stage.id} sentOn={sentOn} renderName={(row) => <AppDomainName facts={factsOf(row, view, deciders, new Date())} />} />
     </section>

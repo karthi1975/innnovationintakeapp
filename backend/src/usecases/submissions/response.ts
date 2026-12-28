@@ -62,6 +62,23 @@ export async function loadAllHistory(deps: Pick<SubmissionDeps, 'submissionReade
   return out;
 }
 
+/**
+ * When the request was sent: its first `submit` event. The record keeps only when the draft was started, so the history is read, oldest first,
+ * and only as far as that event. A draft (no reference yet) is not looked up.
+ */
+async function sentAtOf(deps: Pick<SubmissionDeps, 'submissionReader'>, ws: Pick<WorkflowSubmission, 'id' | 'reference'>): Promise<string | undefined> {
+  if (ws.reference === undefined) return undefined;
+  let cursor: string | undefined;
+  for (let i = 0; i < HISTORY_MAX_PAGES; i += 1) {
+    const page = await deps.submissionReader.history(ws.id, { staff: true }, { limit: 20, ...(cursor ? { cursor } : {}) });
+    const sent = page.items.find((e) => e.action === 'submit');
+    if (sent) return sent.at;
+    cursor = page.cursor;
+    if (!cursor) break;
+  }
+  return undefined;
+}
+
 export function editableViewIds(def: Definition, ws: WorkflowSubmission, actor: AuthContext): string[] {
   const stage = def.workflow.stages.find((s) => s.id === ws.stage);
   return (stage?.editable ?? []).filter((e) => e.roles.some((r) => actorHoldsRole(actor, r, ws))).map((e) => e.viewId);
@@ -127,7 +144,8 @@ export async function buildResponse(deps: DoorAwareDeps, actor: AuthContext, loa
   if (audienceFor(actor, ws) === 'staff') {
     const provenance = staffProvenance(def, ws);
     const outdated = await confirmedOutdated(deps, def, ws);
-    return { audience: 'staff', ...base, submission: ws, ...(provenance ? { provenance } : {}), ...(outdated ? { confirmedOutdated: outdated } : {}) };
+    const sentAt = await sentAtOf(deps, ws);
+    return { audience: 'staff', ...base, submission: ws, ...(sentAt !== undefined ? { sentAt } : {}), ...(provenance ? { provenance } : {}), ...(outdated ? { confirmedOutdated: outdated } : {}) };
   }
   const history = await loadAllHistory(deps, ws.id, false);
   const projected = projectForSubmitter(def, actor, { submission: ws, history, reviewDoors: doors?.input, attachments: await filesForOwner(deps, actor, loaded), confirmedOutdated: await confirmedOutdated(deps, def, ws), committeeSummaryStaffOnly: await summaryIsStaffOnly(deps.aiSuggestions, ws) });

@@ -9,6 +9,7 @@
 import { makeStyles, mergeClasses, tokens, type GriffelStyle } from '@fluentui/react-components';
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { useOverflows } from '../../hooks/useOverflows.ts';
+import { useShowsMessages } from '../../hooks/useShowsMessages.ts';
 import { useMediaQuery } from '../../hooks/useMediaQuery.ts';
 import { brand } from '../../theme/colors.ts';
 import { density, media, mediaQuery, textStyle, visuallyHidden } from '../../theme/density.ts';
@@ -35,7 +36,7 @@ export interface AppTwoPaneProps {
    * Static for the life of the component (it adds one wrapper element around the pane's content).
    */
   keepPlace?: boolean;
-  /** Opt in: in two panes the end footer is at most 30% of the window tall and scrolls inside itself beyond that. */
+  /** Opt in: in two panes the end footer is at most 30% of the window tall and scrolls inside itself beyond that, by itself when a message appears in it. */
   capEndFooter?: boolean;
   /**
    * Opt in: the end pane is one white sheet with a thin edge on the page's own tint, and the first pane has no box at all (the two sides no
@@ -193,10 +194,12 @@ export function AppTwoPane({
   const startInnerRef = useRef<HTMLDivElement>(null);
   const endBodyRef = useRef<HTMLDivElement>(null);
   const endInnerRef = useRef<HTMLDivElement>(null);
+  const endFooterRef = useRef<HTMLDivElement>(null);
   // The idea pane is a tab stop only while its content is taller than the pane, so a keyboard user can scroll it.
   const startScrolls = useOverflows(startBodyRef, [startInnerRef], twoPane);
   useKeepsPlace(startBodyRef, startInnerRef, keepPlace && twoPane);
   useKeepsPlace(endBodyRef, endInnerRef, keepPlace && twoPane);
+  useShowsMessages(endFooterRef, capEndFooter && twoPane && endFooter != null);
   const [rootAtKey, paneAtKey, bodyAtKey] = tall ? [split === 3 ? s.rootDeskThree : s.rootDesk, s.paneDesk, s.bodyDesk] : [s.rootTwo, s.paneTwo, s.bodyTwo];
   return (
     <div className={mergeClasses(s.root, rootAtKey)}>
@@ -241,7 +244,7 @@ export function AppTwoPane({
           {keepPlace ? <div ref={endInnerRef}>{endBody}</div> : endBody}
         </div>
         {endFooter ? (
-          <div className={mergeClasses(s.fixed, capEndFooter && tall && s.footerCapDesk, sheet && s.sheetFoot)} data-pane-footer="">
+          <div ref={endFooterRef} className={mergeClasses(s.fixed, capEndFooter && tall && s.footerCapDesk, sheet && s.sheetFoot)} data-pane-footer="">
             {endFooter}
           </div>
         ) : null}

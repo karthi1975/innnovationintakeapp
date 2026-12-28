@@ -91,7 +91,7 @@ export function WorkspaceLoaded({ submission, view, definition, lastStep, onStep
   // The stage's own label may be written for the requester ("Waiting for you"); the line says it for the coordinator.
   const stageDef = definition.workflow.stages.find((x) => x.id === view.stage.id);
   const stageWords = stageDef?.kind === 'active' && stageDef.owner === 'submitter' ? `Waiting for ${record.submitter.name}` : view.stage.label;
-  const sent = dayWords(record.createdAt);
+  const sent = dayWords(submission.sentAt ?? record.createdAt);
   const similar = useSimilar(id, undefined, retrievalApplies(definition));
   const similarWorthALook = (similar.data?.items.length ?? 0) > 0;
 

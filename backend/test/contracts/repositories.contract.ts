@@ -141,7 +141,7 @@ export function runRepositoryContract(name: string, make: () => Promise<Env>): v
         const saved = await definitions.saveDraft({ typeId: 'innovation', body: base, basedOnVersion: 1, revision: 0, dirty: true, updatedBy: 'ada', updatedAt: '2026-02-01T00:00:00.000Z', entityRevs }, null);
         expect((await definitions.getDraft('innovation'))?.entityRevs).toEqual(entityRevs);
         // a draft that never had a typed edit has none
-        expect((await definitions.listVersionRecords('innovation')).map((r) => [r.version, r.publishedBy, r.notes])).toEqual([[1, 'system:seed', 'Initial version from the seed.']]);
+        expect((await definitions.listVersionRecords('innovation')).map((r) => [r.version, r.publishedBy, r.notes])).toEqual([[1, 'system:seed', 'The first version. It came with the app.']]);
         const extra = { diffSummary: { added: 1, removed: 2, changed: 3 } };
         expect(await rejection(definitions.publish('innovation', base, 1, 'n', 'ada', { ...extra, expectedDraftRevision: saved.revision + 1 }))).toBeInstanceOf(ConflictError);
         expect(await definitions.listVersions('innovation')).toEqual([1]);

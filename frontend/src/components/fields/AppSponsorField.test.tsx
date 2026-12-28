@@ -345,3 +345,13 @@ describe('formatSponsor', () => {
     expect(formatSponsor(question, 'x')).toBe('');
   });
 });
+
+describe('names with letters a person may not have on their keyboard (QA-known-problems 11)', () => {
+  it.each(['Lukasz', 'Luk', 'wojcik'])('"%s" finds Łukasz Wójcik', async (typed) => {
+    const user = userEvent.setup();
+    setup(fake(list([A, B, { id: 'sp-9', name: 'Łukasz Wójcik', email: 'lw@example.org', department: 'Patient Services', title: 'Director' }])));
+    await user.type(await combo(), typed);
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+    expect(screen.getByRole('option', { name: /^Łukasz Wójcik/ })).toBeInTheDocument();
+  });
+});

@@ -11,7 +11,7 @@ import { AppSubmitterRequestExport } from '../../components/export/index.ts';
 import { AppButton } from '../../components/common/index.ts';
 import { AppPageTitle } from '../../components/layout/AppPageTitle.tsx';
 import { usePageTitle } from '../../components/layout/usePageTitle.ts';
-import { AppInfoRequestBanner, answersOf, domainProgress, isReopened, requiredLeft, whereLine } from '../../components/submission/index.ts';
+import { AppInfoRequestBanner, answersOf, domainProgress, cameBack, requiredLeft, whereLine } from '../../components/submission/index.ts';
 import { AppNeededFromYou } from '../../components/doors/index.ts';
 import { useDoorsOverview } from '../../hooks/queries/useDoors.ts';
 import { useListedMine, useSubmission } from '../../hooks/queries/useSubmissions.ts';
@@ -104,7 +104,7 @@ function Detail({
       )
     : [];
 
-  const progress = domainProgress({ routing: v.routing, reviews: v.domainReviews, items: doors.data?.submitterItems ?? v.doors });
+  const progress = domainProgress({ routing: v.routing, reviews: v.domainReviews, items: doors.data?.submitterItems ?? v.doors, stageId: v.stage.id });
   const deciders = decidersOf(v, definition);
   const rows = withRuleWords(progress.rows, deciders);
   const words = decisionWords(v);
@@ -130,7 +130,7 @@ function Detail({
     left,
     asked: info ? { by: info.askedBy, questions: info.askedQuestionIds.length + info.followUps.length, at: info.at } : undefined,
     disqualified: v.disqualification ? { reason: v.disqualification.reason } : undefined,
-    reopened: isReopened(v.stage.id, v.history) ? { reason: v.history.at(-1)?.reason } : undefined,
+    ...cameBack(v.stage.id, v.history),
   });
 
   const askedLines = (info?.askedQuestionIds ?? []).map((qid) => ({

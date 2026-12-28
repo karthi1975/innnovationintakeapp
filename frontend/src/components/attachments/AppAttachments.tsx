@@ -39,7 +39,7 @@ export function AppAttachments({ submissionId, requestName, audienceNote }: AppA
     <AppFilesGate submissionId={submissionId}>
       {(data) => (
         <div className={styles.root}>
-          <AppFileList submissionId={submissionId} files={data.items} kinds={data.kinds} label={`Files on ${requestName}`} empty="No files have been added." />
+          <AppFileList submissionId={submissionId} files={data.items} kinds={data.kinds} intakeRole={data.intakeRole} label={`Files on ${requestName}`} empty="No files have been added." />
           {data.items.some((f) => f.downloadable) ? <p className={styles.small}>Opened files are saved on this device.</p> : null}
           {data.available ? (
             data.canAdd ? (

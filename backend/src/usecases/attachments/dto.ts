@@ -1,6 +1,6 @@
 // The record as one person sees it: no storage key, and what they may do with it now.
 import { ATTACHMENT_TYPES, REMOVED_FOR_OWNER, STATUS_LABEL, allowedTypesInWords, type AttachmentConfig, type AttachmentDto, type AttachmentLimitsView } from '@intake/shared/api/attachments';
-import { can } from '@intake/shared/policy/index';
+import { can, shownRoleLabel } from '@intake/shared/policy/index';
 import type { AttachmentRecord, AttachmentStatus } from '@intake/shared/ports/attachments';
 import type { AuthContext } from '@intake/shared/ports/models';
 import type { LoadedSubmission } from '../submissions/access.ts';
@@ -20,9 +20,9 @@ export function mayRetag(actor: AuthContext, loaded: LoadedSubmission, r: Attach
 }
 
 /** Who added it, for this reader: staff read the person; the owner reads "You" or a role, never a name or an id. */
-function uploaderFor(r: AttachmentRecord, actor: AuthContext, ownerView: boolean): AttachmentDto['uploadedBy'] {
+function uploaderFor(r: AttachmentRecord, actor: AuthContext, ownerView: boolean, def: LoadedSubmission['def']): AttachmentDto['uploadedBy'] {
   if (!ownerView) return { oid: r.uploadedBy, name: r.uploadedByName ?? '' };
-  return { name: r.uploadedBy === actor.oid ? 'You' : r.uploadedByRole ?? 'Staff' };
+  return { name: r.uploadedBy === actor.oid ? 'You' : shownRoleLabel(def, r.uploadedByRole ?? 'Staff') };
 }
 
 export function toDto(r: AttachmentRecord, actor: AuthContext, loaded: LoadedSubmission, config: AttachmentConfig): AttachmentDto {
@@ -38,14 +38,14 @@ export function toDto(r: AttachmentRecord, actor: AuthContext, loaded: LoadedSub
       status: 'removed',
       statusLabel: ownerView ? REMOVED_FOR_OWNER : STATUS_LABEL.removed,
       documentKindId: ownerView ? null : r.documentKindId ?? null,
-      uploadedBy: uploaderFor(r, actor, ownerView),
+      uploadedBy: uploaderFor(r, actor, ownerView, loaded.def),
       uploadedAt: r.uploadedAt,
       mine: r.uploadedBy === actor.oid,
       downloadable: false,
       canRemove: false,
       reasonRequired: false,
       canRetag: false,
-      removal: ownerView ? { at } : { at, by: r.removal?.byRole ?? 'Staff', ...(r.removal?.reason !== undefined ? { reason: r.removal.reason } : {}) },
+      removal: ownerView ? { at } : { at, by: shownRoleLabel(loaded.def, r.removal?.byRole ?? 'Staff'), ...(r.removal?.reason !== undefined ? { reason: r.removal.reason } : {}) },
     };
   }
   const ctx = { def: loaded.def, submission: loaded.ws, attachment: policyAttachment(r), reason: 'x' };
@@ -61,7 +61,7 @@ export function toDto(r: AttachmentRecord, actor: AuthContext, loaded: LoadedSub
     status: r.status,
     statusLabel: config.statusLabels?.[r.status] ?? STATUS_LABEL[r.status],
     documentKindId: r.documentKindId ?? null,
-    uploadedBy: uploaderFor(r, actor, ownerView),
+    uploadedBy: uploaderFor(r, actor, ownerView, loaded.def),
     uploadedAt: r.uploadedAt,
     mine: r.uploadedBy === actor.oid,
     downloadable: mayDownloadStatus(r.status, config),

@@ -59,7 +59,7 @@ const useStyles = makeStyles({
  * line for a person whose hour ran out. `kept`: the page they were on is still open behind this one with what they typed;
  * the same user signing in again gets it back and saved, so the page says so.
  */
-export function SignInPage({ expired, kept = false, onSignedIn }: { expired: boolean; kept?: boolean; onSignedIn: (username: string) => void }) {
+export function SignInPage({ expired, byHour = false, kept = false, onSignedIn }: { expired: boolean; byHour?: boolean; kept?: boolean; onSignedIn: (username: string) => void }) {
   const styles = useStyles();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -118,7 +118,7 @@ export function SignInPage({ expired, kept = false, onSignedIn }: { expired: boo
         </div>
         {expired ? (
           <p className={styles.notice} role="status">
-            {HOSTED_WORDS.expired}
+            {byHour ? HOSTED_WORDS.expired : HOSTED_WORDS.ended}
           </p>
         ) : null}
         {kept ? <p className={styles.notice}>{HOSTED_WORDS.kept}</p> : null}

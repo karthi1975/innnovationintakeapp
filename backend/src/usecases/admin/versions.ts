@@ -3,6 +3,7 @@ import type { VersionDetailResponse, VersionsResponse, VersionSummary } from '@i
 import { diffDefinitions } from '@intake/shared/engine/diff/diff';
 import type { AuthContext, PublishedVersionMeta } from '@intake/shared/ports/models';
 import { notFound } from '../../http/domainError.ts';
+import { OLD_SEED_NOTES, SEED_ACTOR, SEED_NOTES } from './bootstrap.ts';
 import type { AdminDeps } from './deps.ts';
 import { requireAdmin, requireType } from './shared.ts';
 
@@ -10,7 +11,7 @@ const summary = (meta: PublishedVersionMeta, latest: number): VersionSummary => 
   version: meta.version,
   publishedBy: meta.publishedBy,
   publishedAt: meta.publishedAt,
-  notes: meta.notes,
+  notes: meta.publishedBy === SEED_ACTOR && meta.notes === OLD_SEED_NOTES ? SEED_NOTES : meta.notes,
   ...(meta.diffSummary ? { diffCounts: meta.diffSummary } : {}),
   isLatest: meta.version === latest,
 });

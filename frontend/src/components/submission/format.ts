@@ -13,6 +13,12 @@ export function formatWhen(iso: string, now: Date = new Date()): string {
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
+/** The same inside a sentence: "today 10:42" or "on 9 Dec" ("Removed on 9 Dec", but "Removed today 10:42"). */
+export function formatOnWhen(iso: string, now: Date = new Date()): string {
+  const when = formatWhen(iso, now);
+  return when === '' || sameDay(new Date(iso), now) ? when : `on ${when}`;
+}
+
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 /** The submitter view's stage strip as the strip component takes it. */
