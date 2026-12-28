@@ -113,6 +113,8 @@ test('sponsors and request types at 1440, 390 and 320: no axe failure, one colum
 test('request types: one line per type with its version and changes, an Edit link; the page says how many', async ({ page }) => {
   await open(page, '/admin');
   const lines = page.getByRole('list', { name: 'Request types' }).getByRole('listitem');
+  // The heading stands before the list has arrived.
+  await expect(lines.first()).toBeVisible();
   const n = await lines.count();
   expect(n).toBeGreaterThan(0);
   await expect(page.getByText(n === 1 ? '1 request type' : `${n} request types`)).toBeVisible();
