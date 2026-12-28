@@ -37,8 +37,8 @@
 | Wave 6: S31 to S36 (D-102), with the three-pane editor (D-103) | Built and checked (`docs/qa/QA-wave6.md`). Live on the test site 2026-12-26 (`c648478`) |
 | "Reapply mine" fix | Live on the test site 2026-12-26 (`d7100fd`) |
 | Six known problems (D-104), and four spreadsheet reading faults | Built and reviewed (`docs/qa/QA-known-problems.md`). Live on the test site 2026-12-27 (`5c6ec50`) |
-| Wave 7: S37, S38 (D-105), the command bar | Being built. Not live |
-| Four small fixes after the live look (D-107) | After wave 7. Not live |
+| Wave 7: S37, S38 (D-105), the command bar | Built, `docs/qa/QA-wave7.md`. Not live |
+| Four small fixes after the live look (D-107), and a colleague's saved change never replaced without a word | Built, `docs/qa/QA-wave7.md`. Not live |
 | All others | Not started |
 
 ## Titles and motion (D-98)

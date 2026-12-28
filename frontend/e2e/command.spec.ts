@@ -1,6 +1,6 @@
 // The command bar in real Chrome (ARCH-all-screens §8, ADR-S12, S38): from every staff page to a named request in three actions by keyboard only;
 // leaving with words that are not saved obeys the same guards as a link; the header with the control at 1440, 720, 390 and 320 px for every
-// role; the bar by touch on a phone, in landscape and on a tablet. Pictures go to COMMAND_PICTURES (outside the project).
+// role; the bar by touch on a phone, in landscape and on a tablet. Pictures are taken only when COMMAND_PICTURES names a folder.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fresh, freshServer, hooks, inDomainReview, open, signIn, W } from './support/coordinator.ts';
 import { openEditor, SPONSOR } from './support/editor.ts';
@@ -8,8 +8,11 @@ import { bulkRequests, workList, type Who } from './support/queues.ts';
 
 hooks('command');
 test.beforeEach(freshServer);
-const PICTURES = process.env['COMMAND_PICTURES'] ?? '/private/tmp/claude-501/s/143426108794/scratchpad/command/';
-const shot = (page: Page, name: string): Promise<unknown> => page.screenshot({ path: `${PICTURES}${name}.png` });
+const PICTURES = process.env['COMMAND_PICTURES'];
+/** Pictures are taken only when COMMAND_PICTURES names a folder; otherwise none are written. */
+const shot = async (page: Page, name: string): Promise<void> => {
+  if (PICTURES !== undefined && PICTURES !== '') await page.screenshot({ path: `${PICTURES}${name}.png` });
+};
 // On an Apple computer the key is Command K, elsewhere Control K (the browser says which; the tests run on this machine's).
 const KEY = process.platform === 'darwin' ? 'Meta+k' : 'Control+k';
 const NAME = 'Find a request or page';

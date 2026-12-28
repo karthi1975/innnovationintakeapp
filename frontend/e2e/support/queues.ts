@@ -53,8 +53,8 @@ export async function bulkRequests(n: number): Promise<number> {
 
 /** The version a request is at, for a step done as "somebody else". */
 export async function versionOf(id: string): Promise<number> {
-  const v = await api<{ submission: { version: number } }>(`/api/submissions/${id}/workspace`, 'bea-lin');
-  return v.submission.version;
+  const v = await api<{ version: number }>(`/api/submissions/${id}/workspace`, 'bea-lin'); // the workspace view carries the version at its top
+  return v.version;
 }
 
 /** Somebody else, in another session, sends a request that has every sign-off to governance. */
