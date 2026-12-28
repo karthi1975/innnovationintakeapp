@@ -375,7 +375,7 @@ export class FakeAdminApi {
       if (anew !== null) this.fail(config, 'CONFLICT', anew, { entity: req.draftId === undefined ? entity : 'draft', currentVersion: d.revision });
       const seen = d.entityRevs[entity];
       if (seen && seen.rev > req.baseRevision) {
-        const message = `${seen.by} changed ${describeEntityKey(entity)} while you were editing it. Your change was not saved.`;
+        const message = `${seen.by} changed ${describeEntityKey(entity)} at ${new Date().toISOString()}, after you opened it. Reload it to see their change, then redo yours.`;
         this.fail(config, 'CONFLICT', message, { entity, currentVersion: d.revision, fieldErrors: { [entity]: [message] } });
       }
       const r = applyEdit(d.definition, req.edit);

@@ -49,7 +49,7 @@ describe('Typed in the same item while theirs is being read', () => {
     await user.type(short(), 'Cost');
     await user.tab();
     await read();
-    const bar = screen.getByText(/was changed by someone else/).closest('[role="alert"]') as HTMLElement;
+    const bar = screen.getByText(/Bea Lin changed the question/).closest('[role="alert"]') as HTMLElement;
     expect(bar).toHaveTextContent(/Short name/i);
     expect(bar).not.toHaveTextContent(/Why we ask/i);
     await user.click(within(bar).getByRole('button', { name: 'Reapply mine' }));
@@ -109,7 +109,7 @@ describe('Typed in the same item while theirs is being read', () => {
     await screen.findByText(/^We could not read their version just now/);
     await user.type(short(), 'Cost');
     await user.tab();
-    const bar = screen.getByText(/was changed by someone else/).closest('[role="alert"]')!;
+    const bar = screen.getByText(/Bea Lin changed the question/).closest('[role="alert"]')!;
     expect(bar).toHaveTextContent(/Why we ask/i);
     expect(bar).toHaveTextContent(/Short name/i);
   });

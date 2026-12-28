@@ -125,7 +125,7 @@ it('several people saving at once is not a change of the item: it is not saved, 
 
 it('See theirs of an item they removed says that it is gone, not that it is on screen', async () => {
   const { result } = await conflicted();
-  expect(wordsOf(result.current.conflict!)).toContain('was changed by someone else.');
+  expect(wordsOf(result.current.conflict!)).toContain('Bea Lin changed the question');
   fake.otherAdminEdit({ op: 'remove', collection: 'question', id: 'q.size' });
   await act(async () => void (await result.current.seeTheirs()));
   const words = wordsOf(result.current.conflict!);

@@ -40,7 +40,7 @@ describe('W7: reopening the editor shows the current draft', () => {
     await user.tab();
     await screen.findByText(/^Saved /);
     expect(labelOf('q.size')).toBe('How many staff will use it? Roughly?');
-    expect(screen.queryByText(/was changed by someone else/)).toBeNull();
+    expect(screen.queryByText(/Bea Lin changed the question/)).toBeNull();
   });
 
   it('Discard counts what the server holds now, including another administrator’s edit made meanwhile', async () => {

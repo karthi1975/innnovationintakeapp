@@ -53,3 +53,10 @@ export function conflictWords(message: string, self: string | undefined): string
   const when = new Date(m[2]!).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' });
   return `${by} changed it on ${when}, after you opened it.`;
 }
+
+/** Who changed the item and when, from the server's sentence. `own`: this person, in another window. Null when the sentence does not say. */
+export function whoChanged(message: string): { own: boolean; by: string; when: string } | null {
+  const m = /^(.+?) changed .+? at (\d{4}-\d{2}-\d{2}T[\d:.]+Z), after you opened it\./.exec(message);
+  if (!m) return null;
+  return { own: m[1] === 'You', by: m[1]!, when: new Date(m[2]!).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short' }) };
+}

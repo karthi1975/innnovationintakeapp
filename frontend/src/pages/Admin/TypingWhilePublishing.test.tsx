@@ -65,7 +65,7 @@ async function goesOn(user: User, b: HTMLElement): Promise<void> {
   await user.type(b, ' line');
   await user.tab();
   await waitFor(() => expect(question('q.size').help).toBe('Budget line'));
-  expect(screen.queryByText(/was changed by someone else/)).toBeNull();
+  expect(screen.queryByText(/Bea Lin changed the question/)).toBeNull();
 }
 
 describe('Typing while a publish is on its way', () => {
@@ -92,7 +92,7 @@ describe('Typing while a publish is on its way', () => {
     await screen.findByText(/^Published Innovation version 2/);
     fake().otherAdminEdit({ op: 'update', collection: 'question', id: 'q.size', set: { help: 'Theirs' } });
     await user.tab();
-    expect(await screen.findByText(/was changed by someone else/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bea Lin changed the question/)).toBeInTheDocument();
     expect(question('q.size').help).toBe('Theirs');
     await user.click(screen.getByRole('button', { name: 'Reapply mine' }));
     await waitFor(() => expect(question('q.size').help).toBe('Budget'));

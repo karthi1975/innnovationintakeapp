@@ -312,7 +312,7 @@ describe('unsaved edits', () => {
       fake.otherAdminEdit(label('q.size', 'From the other window'), 'Ada Park');
       act(() => result.current.retry());
       await waitFor(() => expect(result.current.conflict?.entity).toBe('question:q.size'));
-      expect(result.current.conflict?.message).toMatch(/You changed .* in another window/);
+      expect(result.current.conflict?.message).toMatch(/^You changed .* after you opened it/);
       expect(labelOf('q.size')).toBe('From the other window');
     });
 

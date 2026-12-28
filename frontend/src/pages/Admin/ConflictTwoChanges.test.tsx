@@ -15,7 +15,7 @@ async function conflictThenSecondChange(user: ReturnType<typeof userEvent.setup>
   await user.clear(box(/^Question/));
   await user.type(box(/^Question/), 'Ada cost words');
   await user.tab();
-  await screen.findByText(/^The question “[^”]*” was changed by someone else\.$/);
+  await screen.findByText(/^Bea Lin changed the question “[^”]*” on .+\.$/);
   await user.type(box(/^Short name/), 'Cost');
   await user.tab();
 }
@@ -24,7 +24,7 @@ describe('a second change while the conflict waits', () => {
   it('the bar names both, and Reapply mine sends both', async () => {
     const user = userEvent.setup();
     await conflictThenSecondChange(user);
-    const bar = (await screen.findByText(/^The question “[^”]*” was changed by someone else\.$/)).closest('[role="alert"]') as HTMLElement;
+    const bar = (await screen.findByText(/^Bea Lin changed the question “[^”]*” on .+\.$/)).closest('[role="alert"]') as HTMLElement;
     expect(bar.textContent).toMatch(/Your 2 changes were not saved: Question \(“Ada cost words”\), Short name \(“Cost”\)\./);
     expect(q('q.cost')?.label).toBe('Bo cost');
     await user.click(within(bar).getByRole('button', { name: 'Reapply mine' }));
@@ -36,7 +36,7 @@ describe('a second change while the conflict waits', () => {
     const user = userEvent.setup();
     await conflictThenSecondChange(user);
     await user.click(await screen.findByRole('button', { name: 'Keep theirs' }));
-    expect(screen.queryByText(/^The question “[^”]*” was changed by someone else\.$/)).toBeNull();
+    expect(screen.queryByText(/^Bea Lin changed the question “[^”]*” on .+\.$/)).toBeNull();
     expect([q('q.cost')?.label, q('q.cost')?.shortLabel]).toEqual(['Bo cost', undefined]);
   });
 });
@@ -50,9 +50,9 @@ describe('a change of another kind to the same question while its conflict waits
     await user.clear(box(/^Question/));
     await user.type(box(/^Question/), 'Ada cost words');
     await user.tab();
-    await screen.findByText(/^The question “[^”]*” was changed by someone else\.$/);
+    await screen.findByText(/^Bea Lin changed the question “[^”]*” on .+\.$/);
   }
-  const barOf = async () => ((await screen.findByText(/^The question “[^”]*” was changed by someone else\.$/)).closest('[role="alert"]') as HTMLElement);
+  const barOf = async () => ((await screen.findByText(/^Bea Lin changed the question “[^”]*” on .+\.$/)).closest('[role="alert"]') as HTMLElement);
 
   it('Required switched: the radio shows it, the bar names both, Reapply mine saves both', async () => {
     const user = userEvent.setup();
@@ -91,7 +91,7 @@ describe('a change of another kind to the same question while its conflict waits
     const target = was === true ? 'Never' : 'Always';
     fake().otherAdminEdit({ op: 'setRequired', questionId: 'q.cost', required: target !== 'Always' });
     await user.click(within(editorRegion()).getByRole('radio', { name: target }));
-    await screen.findByText(/^The question “[^”]*” was changed by someone else\.$/);
+    await screen.findByText(/^Bea Lin changed the question “[^”]*” on .+\.$/);
     await user.clear(box(/^Question/));
     await user.type(box(/^Question/), 'Ada cost words');
     await user.tab();
@@ -121,7 +121,7 @@ it('changed again after "See theirs": Reapply mine says so, offers theirs again,
   await user.type(box(/^Short name/), 'A short name that is far too long');
   await user.tab();
   await user.click(screen.getByRole('button', { name: 'Reapply mine' }));
-  const bar = (await screen.findByText(/^The question “[^”]*” was changed again by someone else\.$/)).closest('[role="alert"]') as HTMLElement;
+  const bar = (await screen.findByText(/^Bea Lin changed the question “[^”]*” again on .+\.$/)).closest('[role="alert"]') as HTMLElement;
   expect(bar).toHaveTextContent('Your change is still waiting: Question (“Ada cost words”).');
   expect(q('q.cost')?.label).toBe('Bo cost again');
   expect(box(/^Short name/)).toHaveValue('A short name that is far too long');

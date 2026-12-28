@@ -246,8 +246,7 @@ describe('Two administrators: conflicts name who and offer the choice (Learned h
     const help = within(editorRegion()).getByRole('textbox', { name: /Why we ask/ });
     await user.type(help, 'Why we ask: budget.');
     await user.tab();
-    expect(await screen.findByText(/^The question “[^”]*” was changed by someone else\.$/)).toBeInTheDocument();
-    expect(screen.getByText(/Bea Lin changed question "q.cost" while you were editing it/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Bea Lin changed the question “[^”]*” on .+\.$/)).toBeInTheDocument();
     expect(fake().edits()[0]).toMatchObject({ baseRevision: 1 });
     await user.click(screen.getByRole('button', { name: 'See theirs' }));
     expect(await within(editorRegion()).findByDisplayValue('What is the total cost?')).toBeInTheDocument();
@@ -255,7 +254,7 @@ describe('Two administrators: conflicts name who and offer the choice (Learned h
     await user.click(screen.getByRole('button', { name: 'Reapply mine' }));
     await waitFor(() => expect(fake().edits()).toHaveLength(2));
     expect(fake().edits()[1]).toMatchObject({ baseRevision: 2, edit: { set: { help: 'Why we ask: budget.' } } });
-    await waitFor(() => expect(screen.queryByText(/^The question “[^”]*” was changed by someone else\.$/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/^Bea Lin changed the question/)).toBeNull());
     const q = fake()
       .draftOf()
       .definition.questions.find((x) => x.id === 'q.cost')!;

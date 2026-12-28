@@ -280,7 +280,7 @@ it('the bar says it in words', async () => {
   const { rerender } = renderWithProviders(
     <ConflictBar definition={{} as never} conflict={hook.result.current.conflict!} onSeeTheirs={nothing} onReapply={nothing} onDismiss={nothing} />,
   );
-  expect(screen.getByText(/^The question “[^”]*” was changed again by someone else\.$/)).toBeInTheDocument();
+  expect(screen.getByText(/^Bea Lin changed the question “[^”]*” again on .+\.$/)).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Your change is still waiting: Question (“Mine”).');
   await userEvent.click(screen.getByRole('button', { name: 'See theirs' }));
   rerender(<ConflictBar definition={{} as never} conflict={{ ...hook.result.current.conflict!, gone: true }} onSeeTheirs={nothing} onReapply={nothing} onDismiss={nothing} />);
