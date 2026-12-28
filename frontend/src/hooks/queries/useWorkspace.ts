@@ -7,7 +7,8 @@ import type { SubmissionResponse, StaffSubmissionResponse, TransitionRequest } f
 import type { ConfirmCarriedRequest, ResolveFlagRequest, RoutingAddRequest, RoutingClearRequest, RoutingDecideRequest, UndoRequest, WorkspaceView } from '@intake/shared/api/workspace';
 import { listsChanged } from './listsChanged.ts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
+import { useUndrawnCopyHidden } from './drawnCopy.ts';
 import type { AnswerValue } from '@intake/shared/definitions/types';
 import { DOORS_QUERY_KEY } from './useDoors.ts';
 import { queueService } from '../../services/queueService.ts';
@@ -24,15 +25,8 @@ export const WORKSPACE_VIEW_KEY = (id: string) => ['workspace', 'view', id] as c
  * and version once (the same rule as `useSubmission`). Reads after that (a step, "Reload") are shown as they arrive.
  */
 export function useWorkspaceSubmission(id: string) {
-  const qc = useQueryClient();
-  const cachedAtOpen = useState(() => qc.getQueryState(WORKSPACE_SUBMISSION_KEY(id))?.dataUpdatedAt)[0];
   const query = useQuery<SubmissionResponse>({ queryKey: WORKSPACE_SUBMISSION_KEY(id), queryFn: () => submissionService.get(id), staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false });
-  if (cachedAtOpen !== undefined && query.dataUpdatedAt === cachedAtOpen) {
-    if (query.isFetching) return { ...query, data: undefined, isPending: true, isSuccess: false, isError: false, status: 'pending' } as unknown as typeof query;
-    // The read made since the page opened failed: the copy cached before is still not shown.
-    if (query.isError) return { ...query, data: undefined } as unknown as typeof query;
-  }
-  return query;
+  return useUndrawnCopyHidden(WORKSPACE_SUBMISSION_KEY(id), query);
 }
 
 /**

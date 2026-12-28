@@ -6,7 +6,7 @@
 import type { DomainQueueItem, DomainQueueResponse, DomainReviewDetail, ReviewStatus } from '@intake/shared/api/review';
 import type { SaveAnswersRequest, TransitionRequest } from '@intake/shared/api/submissions';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useUndrawnCopyHidden } from './drawnCopy.ts';
 import { domainService } from '../../services/domainService.ts';
 import { submissionService } from '../../services/submissionService.ts';
 import { listsChanged } from './listsChanged.ts';
@@ -105,8 +105,6 @@ export function useAssignFromQueue(typeId: string, domain: string) {
  * again) instead of showing the old copy with its old version.
  */
 export function useReview(id: string, domain: string | undefined) {
-  const qc = useQueryClient();
-  const cachedAtOpen = useState(() => qc.getQueryState(REVIEW_KEY(id, domain ?? ''))?.dataUpdatedAt)[0];
   const query = useQuery<DomainReviewDetail>({
     queryKey: REVIEW_KEY(id, domain ?? ''),
     queryFn: () => domainService.review(id, domain ?? ''),
@@ -115,11 +113,7 @@ export function useReview(id: string, domain: string | undefined) {
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
-  if (cachedAtOpen !== undefined && query.dataUpdatedAt === cachedAtOpen) {
-    if (query.isFetching) return { ...query, data: undefined, isPending: true, isSuccess: false, isError: false, status: 'pending' } as unknown as typeof query;
-    if (query.isError) return { ...query, data: undefined } as unknown as typeof query;
-  }
-  return query;
+  return useUndrawnCopyHidden(REVIEW_KEY(id, domain ?? ''), query);
 }
 
 /** The reviewer's writes. Each is conditional on the review's version, which the caller reads from the page. */

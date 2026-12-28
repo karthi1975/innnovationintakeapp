@@ -192,14 +192,15 @@ function Loaded({ id, domain, seen: seenVersion, detail, answers, definition }: 
   };
   // After a refusal the review is read again; once that read is drawn, what the reviewer sees is what the next write is conditional on
   // (one refusal, then the retry goes through). A read that failed changes nothing: the old version stays, and the page offers to read again.
-  const readAgainAndFollow = async (): Promise<void> => {
+  const readAgainAndFollow = async (follow: boolean): Promise<void> => {
     await act.reread();
+    if (!follow) return; // a blocked sign-off is not a changed review: read again so the reasons are current, but the version seen stays
     const state = qc.getQueryState<DomainReviewDetail>(REVIEW_KEY(id, domain));
     if (state?.status === 'success' && state.data) seenVersion.own(state.data.version);
   };
   const describeError = (error: unknown): string => {
     const f = toApiFailure(error);
-    if (f.code === 'CONFLICT' || f.error?.blockedBy?.length) void readAgainAndFollow();
+    if (f.code === 'CONFLICT' || f.error?.blockedBy?.length) void readAgainAndFollow(f.code === 'CONFLICT');
     return reasonOf(error);
   };
 

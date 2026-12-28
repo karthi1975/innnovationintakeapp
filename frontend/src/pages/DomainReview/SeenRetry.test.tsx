@@ -10,6 +10,7 @@ import { recordBarAssign, resetSteps } from '../../hooks/stepRecord.ts';
 import { usePersonaStore } from '../../platform/mock/personaStore.ts';
 import { FakeReviewApi } from '../../test/fakeReviewApi.ts';
 import { renderApp } from '../../test/renderApp.tsx';
+import { reread } from '../../test/rereads.ts';
 
 let fake: FakeReviewApi;
 beforeEach(() => {
@@ -81,6 +82,39 @@ describe('M1a: opened at one version, a colleague moved it, Sign off', () => {
     await screen.findAllByText(/changed since you opened it/i);
     await user.click(await screen.findByRole('button', { name: /^Assign to me/ }));
     await waitFor(() => expect(fake.of('security').assignee?.oid).toBe(fake.me.oid));
+  });
+});
+
+describe('L3: a blocked sign-off reads again but does not move the version seen', () => {
+  it('unblocked by a colleague who also moved the review: at worst one "changed", then the retry goes through', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp('/submissions/r1/domains/security');
+    await signOff();
+    fake.of('security').signOffBlocked = ['A required answer is missing.'];
+    await user.click(await signOff());
+    await screen.findAllByText(/A required answer is missing/);
+    fake.of('security').signOffBlocked = [];
+    colleagueChange(); // their door work took the review: one further
+    await reread(client); // their door work refreshes the page
+    await user.click(await signOff());
+    await screen.findAllByText(/changed since you opened it/i);
+    notSignedOff();
+    await user.click(await signOff());
+    await screen.findByRole('button', { name: /Withdraw/ });
+    signedOff();
+  });
+  it('unblocked by the door work alone (the review did not move): goes through', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp('/submissions/r1/domains/security');
+    await signOff();
+    fake.of('security').signOffBlocked = ['A required answer is missing.'];
+    await user.click(await signOff());
+    await screen.findAllByText(/A required answer is missing/);
+    fake.of('security').signOffBlocked = [];
+    await reread(client); // the door work refreshes the page
+    await user.click(await signOff());
+    await screen.findByRole('button', { name: /Withdraw/ });
+    signedOff();
   });
 });
 

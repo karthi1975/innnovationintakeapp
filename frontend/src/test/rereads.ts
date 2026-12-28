@@ -37,3 +37,15 @@ export async function reread(client: QueryClient): Promise<void> {
     await client.refetchQueries({ type: 'active' });
   });
 }
+
+/** GET requests whose path matches answer after `ms` (a slow read: an instant fake hides what a read in progress does to a page). Returns the undo. */
+export function slowGets(path: RegExp, ms: number): () => void {
+  const inner = api.defaults.adapter as (c: never) => Promise<unknown>;
+  api.defaults.adapter = (async (c: { method?: string; url?: string }) => {
+    if ((c.method ?? 'get').toLowerCase() === 'get' && path.test(c.url ?? '')) await new Promise((done) => setTimeout(done, ms));
+    return inner(c as never);
+  }) as never;
+  return () => {
+    api.defaults.adapter = inner as never;
+  };
+}
